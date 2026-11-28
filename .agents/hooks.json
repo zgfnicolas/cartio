@@ -1,0 +1,16 @@
+{
+  "agent-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/agent-guard/guard.mjs --tool=antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

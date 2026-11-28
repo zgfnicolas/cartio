@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [],
+    "deny": [
+      "Shell(git:commit*)",
+      "Shell(git:push*)",
+      "Shell(gh:pr create*)",
+      "Shell(gh:pr merge*)",
+      "Shell(drizzle-kit:push*)",
+      "Shell(npx:drizzle-kit push*)",
+      "Shell(docker:compose down*-v*)",
+      "Shell(docker:compose down*--volumes*)",
+      "Shell(docker:volume rm*)",
+      "Shell(dropdb)",
+      "Shell(rm:-rf*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Write(**/.env)",
+      "Write(**/.env.local)",
+      "Write(**/.env.production)",
+      "Write(apps/api/drizzle/**)",
+      "Write(**/package-lock.json)"
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+# Deploy, migraciones y rollback
+
+Todo lo de esta página es configuración de despliegue: se propone y se espera confirmación. Los paneles de Render, Vercel y Supabase cambian seguido, así que verificá cada opción en su documentación antes de darla por cierta.
+
+## Render (API)
+- Integración de Git: auto-deploy en cada push a `main`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
+- Build: `npm ci && npm run build -w apps/api`. Start: el entrypoint compilado del workspace.
+- Health check: `GET /health`. Render no pasa el tráfico a la versión nueva hasta que responde, y manda `SIGTERM` a la vieja, que tiene que apagarse en orden (`node-backend-engineering`).
+- Variables de entorno en el panel, nunca en el repo. `DATABASE_URL` apunta al pooler de Supabase (`postgresql-engineering`).
+- Plan gratuito: la API duerme a los 15 minutos sin tráfico. El primer pedido después de un deploy o de una pausa tarda.
+
+## Vercel (web)
+- Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
+- Una vista previa por PR. Las vistas previas tampoco se indexan (`semantic-html-seo-a11y`) y llaman a la API de producción por el rewrite de `/api/*`, salvo que se configure otra cosa. Tenelo en cuenta antes de probar flujos que escriben datos.
+- El rewrite de `/api/*` y los headers viven en la configuración del proyecto o en `vercel.json`, que todavía no existe.
+- Producción se despliega con cada push a `main`.
+
+## Migraciones a Supabase
+Las migraciones las genera drizzle-kit y se revisan según `.agents/rules/migrations.md`. Crearlas o modificarlas requiere confirmación. Nunca se usa `drizzle-kit push` contra Supabase.
+
+**Orden:** la migración se aplica **antes** de que se despliegue el código que la usa, y tiene que funcionar con el código que está corriendo. Render despliega la versión nueva mientras la vieja sigue atendiendo.
+
+| Cambio | Cómo se parte (expand/contract) |
+|---|---|
+| Columna nueva obligatoria | 1) se agrega nullable o con default · 2) deploy que la escribe · 3) backfill · 4) `NOT NULL` en una migración posterior |
+| Renombrar una columna | Columna nueva + escritura doble + lectura de la nueva + borrar la vieja en un release posterior |
+| Borrar una columna o tabla | Primero un deploy que deja de usarla; recién después la migración que la borra |
+| Índice sobre una tabla grande | `CREATE INDEX CONCURRENTLY`, en su propia migración y fuera de una transacción |
+
+**Quién la aplica.** Dos opciones; elegí una en la Fase 6 y dejala escrita en `docs/deployment.md`:
+1. **Manual con checklist** (lo más simple para el curso): una persona de back corre `npm run db:migrate` con la cadena de conexión directa de Supabase cargada en su terminal, nunca en un archivo commiteado.
+   1. `pg_dump` antes si la migración es riesgosa.
+   2. Aplicar la migración.
+   3. Verificar con una consulta.
+   4. Recién entonces mergear el código que la usa.
+2. **Job de GitHub Actions con un environment protegido** (`produccion`): `workflow_dispatch` o push a `main`, con la cadena de conexión como secreto del environment y `concurrency` sin cancelación. Los revisores obligatorios de un environment dependen del plan y de la visibilidad del repo. Si no están disponibles, la opción manual es más segura que un job sin control.
+
+Render tiene un pre-deploy command para correr migraciones antes de cada deploy, pero no está disponible en las instancias gratuitas: verificalo antes de contar con él. Las migraciones nunca corren en el arranque del proceso.
+
+## Verificación después del deploy
+- `GET /health` en verde en Render, y la web nueva cargando en Vercel.
+- Smoke manual de un flujo crítico: login, y sumar un sello en el comercio de demo.
+- Logs de Render sin errores nuevos en los primeros minutos. Buscá por `requestId`.
+- El deploy se da por bueno después de esto, no cuando termina el build.
+
+## Rollback
+| Qué falló | Qué se hace |
+|---|---|
+| La API | En Render, volver al deploy anterior desde el panel (rollback o redeploy de ese commit). Funciona porque la migración era compatible con la versión anterior |
+| La web | En Vercel, promover el deployment anterior a producción |
+| Una migración | Hacia adelante: una migración nueva que corrige. No se revierte a mano una migración destructiva ni se edita una ya aplicada |
+| Los datos de demo | `npm run db:seed` contra la base correspondiente, con confirmación porque borra y recarga datos |
+
+Probá el rollback una vez antes de la demo y anotá cuánto tarda: un rollback que nunca se probó no es un plan.
+
+## Si algún día se publica una imagen
+Si la API pasa a desplegarse como imagen (Render admite Docker), se suman:
+- build único en `main`, tag con el SHA y promoción por digest;
+- escaneo de la imagen y attestation de procedencia;
+- credenciales por OIDC en vez de secretos largos.
+
+La imagen en sí está en `docker-containers` (`references/si-se-publica-una-imagen.md`). Hoy no aplica.
+
+## Antipatrones
+- Workflow sin `permissions`, o acciones referenciadas por tag o rama.
+- `pull_request_target` con checkout del PR, o `${{ github.event.* }}` dentro de `run:`.
+- `persist-credentials` por defecto, o secretos de producción a nivel de repo, o en el CI de PRs.
+- Un check requerido que puede quedar pendiente para siempre.
+- Jobs sin `timeout-minutes`, o cancelar un deploy o una migración en curso.
+- Migraciones en el arranque de la API, o desde el build de Render.
+- Migración destructiva en el mismo paso que el código que deja de usar la columna.
+- `drizzle-kit push` contra Supabase, o editar una migración aplicada.
+- Rollback que nunca se probó.
+- Health check que solo mira que el proceso esté vivo.
+- Tests flaky reintentados en silencio.
+- Un keep-alive con `setInterval` para que Render no duerma la API.
+- Complejidad de empresa grande para un proyecto de 4 personas.
+
+## Definition of Done
+- El CI corre en cada PR y en `main` con `agents:check`, typecheck, lint, test y build; `ci-ok` es el check requerido.
+- `permissions` mínimos, acciones por SHA, `persist-credentials: false`, `timeout-minutes` en cada job y ninguna interpolación insegura.
+- Render con `/health`, Vercel con vista previa por PR, y variables cargadas en los paneles.
+- La forma de aplicar migraciones está elegida, documentada y probada una vez, con expand/contract.
+- Rollback de la API y de la web probados y cronometrados.
+- `docs/deployment.md` con entornos, variables, migraciones y rollback (Fase 6).

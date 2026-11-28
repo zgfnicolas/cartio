@@ -1,0 +1,39 @@
+# Reglas de ejecución de Codex para Cartio (Starlark, se cargan si el proyecto es de confianza).
+# Gana la más restrictiva: forbidden > prompt > allow.
+# El guardia (scripts/agent-guard/guard.mjs) cubre los atajos; estas reglas son la red estática
+# por si el hook no llega a correr. Probar con: codex execpolicy check --rules .codex/rules/cartio.rules -- <comando>
+
+# --- Prohibido (Q30: en Codex, commit, push y PR los hace una persona) ---
+prefix_rule(pattern = ["git", "commit"], decision = "forbidden", justification = "git commit en Codex lo hace una persona.")
+prefix_rule(pattern = ["git", "push"], decision = "forbidden", justification = "git push en Codex lo hace una persona; nunca a main ni a develop.")
+prefix_rule(pattern = ["gh", "pr", "create"], decision = "forbidden", justification = "El PR lo abre una persona.")
+prefix_rule(pattern = ["gh", "pr", "merge"], decision = "forbidden", justification = "El PR lo mergea una persona.")
+prefix_rule(pattern = ["npx", "drizzle-kit", "push"], decision = "forbidden", justification = "drizzle-kit push no se usa nunca (ADR 0003).")
+prefix_rule(pattern = ["drizzle-kit", "push"], decision = "forbidden", justification = "drizzle-kit push no se usa nunca (ADR 0003).")
+prefix_rule(pattern = ["docker", "compose", "down", "-v"], decision = "forbidden", justification = "Borra el volumen de la base local: lo hace el usuario.")
+prefix_rule(pattern = ["docker", "compose", "down", "--volumes"], decision = "forbidden", justification = "Borra el volumen de la base local: lo hace el usuario.")
+prefix_rule(pattern = ["docker", "volume", "rm"], decision = "forbidden", justification = "Borrar volúmenes lo hace el usuario.")
+prefix_rule(pattern = ["dropdb"], decision = "forbidden", justification = "Borrar una base lo hace el usuario.")
+prefix_rule(pattern = ["rm", "-rf"], decision = "forbidden", justification = "Un borrado recursivo forzado no se ejecuta desde un agente.")
+
+# --- Con confirmación: base de datos (explicá qué hace, a qué base apunta, si se puede revertir y el comando) ---
+prefix_rule(pattern = ["npm", "run", "db:migrate"], decision = "prompt", justification = "Aplica migraciones.")
+prefix_rule(pattern = ["npm", "run", "db:seed"], decision = "prompt", justification = "Recarga los datos de demo.")
+prefix_rule(pattern = ["npx", "drizzle-kit", "generate"], decision = "prompt", justification = "Genera una migración.")
+prefix_rule(pattern = ["npx", "drizzle-kit", "migrate"], decision = "prompt", justification = "Aplica migraciones.")
+prefix_rule(pattern = ["psql"], decision = "prompt", justification = "Opera sobre una base.")
+
+# --- Con confirmación: dependencias, historia de Git y servicios locales ---
+prefix_rule(pattern = ["npm", "install"], decision = "prompt", justification = "Cambia dependencias (docs/stack.md).")
+prefix_rule(pattern = ["npm", "i"], decision = "prompt", justification = "Cambia dependencias (docs/stack.md).")
+prefix_rule(pattern = ["npm", "uninstall"], decision = "prompt", justification = "Cambia dependencias.")
+prefix_rule(pattern = ["npm", "update"], decision = "prompt", justification = "Cambia dependencias.")
+prefix_rule(pattern = ["git", "merge"], decision = "prompt", justification = "Cambia la historia.")
+prefix_rule(pattern = ["git", "rebase"], decision = "prompt", justification = "Reescribe la historia.")
+prefix_rule(pattern = ["git", "reset"], decision = "prompt", justification = "Puede perder cambios.")
+prefix_rule(pattern = ["git", "tag"], decision = "prompt", justification = "Publica una versión.")
+prefix_rule(pattern = ["git", "checkout"], decision = "prompt", justification = "Cambia de rama o descarta cambios.")
+prefix_rule(pattern = ["git", "switch"], decision = "prompt", justification = "Cambia de rama.")
+prefix_rule(pattern = ["docker", "compose", "up"], decision = "prompt", justification = "Cambia los servicios locales.")
+prefix_rule(pattern = ["docker", "compose", "down"], decision = "prompt", justification = "Cambia los servicios locales.")
+prefix_rule(pattern = ["rm"], decision = "prompt", justification = "Borrar archivos requiere confirmación.")

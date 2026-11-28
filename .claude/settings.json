@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run dev)",
+      "Bash(npm run agents:sync)",
+      "Bash(npm run agents:check)",
+      "Bash(node --test *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(gh issue view *)",
+      "Bash(gh pr view *)",
+      "Bash(docker compose ps)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(git tag *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch -D *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npm uninstall *)",
+      "Bash(npm update *)",
+      "Bash(npm run db:migrate)",
+      "Bash(npm run db:seed)",
+      "Bash(npx drizzle-kit *)",
+      "Bash(psql *)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose down *)",
+      "Bash(rm *)",
+      "Edit(.github/workflows/**)",
+      "Edit(docker-compose.yml)",
+      "Edit(docker/**)",
+      "Edit(.npmrc)",
+      "Edit(.nvmrc)",
+      "Edit(**/package.json)",
+      "Edit(.claude/settings.json)",
+      "Edit(.agents/hooks.json)",
+      "Edit(.codex/**)",
+      "Edit(.cursor/hooks.json)",
+      "Edit(opencode.json)",
+      "Edit(scripts/agent-guard/**)",
+      "Edit(.husky/**)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(./secrets/**)",
+      "Edit(**/.env)",
+      "Edit(**/.env.local)",
+      "Edit(**/.env.production)",
+      "Edit(apps/api/drizzle/**)",
+      "Edit(**/package-lock.json)",
+      "Bash(cat ./.env*)",
+      "Bash(cat apps/api/.env*)",
+      "Bash(cat apps/web/.env*)",
+      "Bash(git push origin main)",
+      "Bash(git push origin main *)",
+      "Bash(git push origin develop)",
+      "Bash(git push origin develop *)",
+      "Bash(git push * HEAD:main*)",
+      "Bash(git push * HEAD:develop*)",
+      "Bash(npx drizzle-kit push*)",
+      "Bash(drizzle-kit push*)",
+      "Bash(docker compose down *-v*)",
+      "Bash(docker compose down *--volumes*)",
+      "Bash(docker volume rm *)",
+      "Bash(dropdb *)",
+      "Bash(rm -rf *)",
+      "Bash(sudo *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-guard/guard.mjs\" --tool=claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/format.mjs\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

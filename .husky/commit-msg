@@ -1,0 +1,2 @@
+# Conventional Commits: tipo en inglés, scope y descripción en español (CONTRIBUTING.md).
+npx --no-install commitlint --edit "$1"

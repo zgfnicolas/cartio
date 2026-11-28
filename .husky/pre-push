@@ -1,0 +1,10 @@
+# Nunca push directo a main ni a develop (Gitflow, ADR 0010). Solo mira el destino: no corre tests.
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/develop)
+      echo "No se pushea directo a ${remote_ref#refs/heads/}: abrí un PR." >&2
+      exit 1
+      ;;
+  esac
+done
+exit 0

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "node scripts/agent-guard/guard.mjs --tool=cursor",
+        "timeout": 10,
+        "failClosed": true
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "node scripts/agent-guard/guard.mjs --tool=cursor",
+        "matcher": "^(Write|Edit|Delete|Read)$",
+        "timeout": 10,
+        "failClosed": true
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node -e \"const f='.agents/skills/impeccable/scripts/impeccable'+(process.platform==='win32'?'.cmd':'');if(require('fs').existsSync(f))require('child_process').spawnSync(f,['hook'],{stdio:'inherit',shell:true})\"",
+        "matcher": "^Write$",
+        "timeout": 5
+      }
+    ]
+  }
+}

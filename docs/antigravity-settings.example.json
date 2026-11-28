@@ -1,0 +1,55 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "default",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "command(regex:npm (test|ci|run (lint|typecheck|dev|agents:sync|agents:check)))",
+      "command(regex:node --test .*)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(git show)",
+      "command(regex:gh (issue|pr) view .*)",
+      "command(docker compose ps)"
+    ],
+    "ask": [
+      "command(git commit)",
+      "command(git push)",
+      "command(git merge)",
+      "command(git rebase)",
+      "command(git reset)",
+      "command(git tag)",
+      "command(git checkout)",
+      "command(git switch)",
+      "command(regex:git branch -[dDmM].*)",
+      "command(regex:gh pr (create|merge).*)",
+      "command(regex:npm (install|i|add|uninstall|update)( .*)?)",
+      "command(regex:npm run db:.*)",
+      "command(regex:npx drizzle-kit (generate|migrate).*)",
+      "command(regex:docker compose (up|down|build).*)",
+      "command(regex:psql .*)",
+      "command(rm)",
+      "mcp(*)"
+    ],
+    "deny": [
+      "read_file(.env)",
+      "read_file(apps/api/.env)",
+      "read_file(apps/web/.env)",
+      "write_file(.env)",
+      "write_file(apps/api/.env)",
+      "write_file(apps/web/.env)",
+      "write_file(.git/)",
+      "write_file(apps/api/drizzle/)",
+      "write_file(package-lock.json)",
+      "command(regex:cat .*\\.env)",
+      "command(regex:git push .*(main|develop)( .*)?)",
+      "command(regex:(npx )?drizzle-kit push.*)",
+      "command(regex:docker compose down .*(-v|--volumes).*)",
+      "command(regex:docker volume (rm|prune).*)",
+      "command(dropdb)",
+      "command(sudo)",
+      "command(rm -rf)"
+    ]
+  }
+}

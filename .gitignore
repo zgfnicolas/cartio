@@ -1,0 +1,33 @@
+# Dependencias y builds
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Tests
+playwright-report/
+test-results/
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+secrets/
+
+# Claude Code: archivos personales y temporales
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Plataformas
+.vercel/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json

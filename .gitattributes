@@ -1,0 +1,22 @@
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.pdf   binary
+
+package-lock.json -diff linguist-generated
+.claude/rules/**  linguist-generated
+.claude/skills/** linguist-generated
+.codex/agents/**  linguist-generated
+.opencode/agents/** linguist-generated
+apps/api/drizzle/meta/** linguist-generated

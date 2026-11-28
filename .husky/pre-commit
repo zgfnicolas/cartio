@@ -1,0 +1,2 @@
+# Formato y lint de lo que está en el stage (< 5 s). El CI repite lint y typecheck.
+npx --no-install lint-staged

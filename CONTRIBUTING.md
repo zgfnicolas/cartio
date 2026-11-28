@@ -1,0 +1,112 @@
+# Cómo contribuir
+
+## Entorno de desarrollo
+
+Requisitos: Node 26 (LTS, con [nvm](https://github.com/nvm-sh/nvm): `nvm use` lee `.nvmrc`) y Docker.
+
+1. Copiar `apps/api/.env.example` a `apps/api/.env` y `apps/web/.env.example` a `apps/web/.env`, y completar los valores. Los secretos reales nunca se suben.
+2. `docker compose up -d` levanta PostgreSQL con PostGIS y pgvector (puerto 5432), pgAdmin (http://localhost:5050) y Mailpit (http://localhost:8025).
+3. `npm ci`
+4. `npm run db:migrate && npm run db:seed`
+5. `npm run dev`
+
+Para probar la cámara y el GPS desde un celular hace falta HTTPS: ver la sección "La cámara y el GPS" en docs/sad.md.
+
+## Idiomas y nombres
+
+Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español rioplatense con voseo (ADR 0009). La tabla completa está en `AGENTS.md`. El nombre en inglés de cada término del dominio sale de [GLOSSARY.md](GLOSSARY.md); si falta un término, se agrega ahí antes de usarlo en el código.
+
+## Specs, tickets y planes
+
+- **Spec:** un issue con la plantilla "Spec" (etiqueta `spec`). Describe un objetivo completo: historias, reglas de negocio, fuera de alcance.
+- **Ticket:** un sub-issue del spec, con la plantilla "Ticket". Es una porción que se puede entregar y revisar sola, con criterios de aceptación y sus dependencias ("bloqueado por #N").
+- **Un ticket = un issue = una rama = un plan = un PR.** El plan del ticket vive en `docs/plans/<n°-issue>-<slug-en-inglés>.md` (por ejemplo `docs/plans/42-scan-merchant-qr.md`), se commitea en la misma rama y el PR muestra el plan y el código juntos.
+- Los planes grandes se dividen en fases; un agente ejecuta una fase por vez y se detiene para revisión.
+
+## Flujo de trabajo (Gitflow)
+
+| Rama | Sale de | Entra a | Para qué |
+|---|---|---|---|
+| `main` | — | — | Producción. Render y Vercel despliegan desde acá. Protegida |
+| `develop` | `main` | — | Integración. Es la rama por defecto en GitHub. Protegida |
+| `<tipo>/<n°>-<descripción>` | `develop` | `develop` (squash) | Un ticket |
+| `release/vX.Y.Z` | `develop` | `main` (merge commit) y de vuelta a `develop` | Cortar una versión: CHANGELOG y arreglos de último momento |
+| `hotfix/vX.Y.Z` | `main` | `main` (merge commit) y de vuelta a `develop` | Un arreglo urgente en producción |
+
+1. **Rama del ticket:** `<tipo>/<n°-issue>-<descripción>`, con la descripción en español, en minúsculas, kebab-case, sin tildes ni `ñ` y de 60 caracteres como máximo. Ejemplos: `feat/42-escaneo-qr-local`, `fix/57-dia-visita-medianoche`, `docs/61-roles-empleado`.
+2. **Commits** con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
+   ```text
+   <tipo>(<scope>): <descripción>
+
+   <cuerpo opcional: el porqué y el impacto>
+
+   Closes #42
+   Refs: RN-02, RN-40
+   ```
+   - **Tipo**, en inglés: `feat`, `fix`, `docs`, `refactor`, `test`, `chore` y `revert`.
+   - **Scope**, en español y opcional: el término del dominio según el glosario (`sellos`, `canjes`, `resenas`, `comercios`, `asistente`), o `api`, `web`, `shared`, `db`, `ci`, `deps` o `agents`.
+   - **Descripción**, en español, en presente y en tercera persona (`agrega`, `corrige`), sin punto final y de 72 caracteres como máximo. Ejemplo: `feat(sellos): agrega el escaneo del QR del local`.
+   - **Footer**, con las palabras que reconoce GitHub, que son en inglés: `Closes #N` cierra el issue al mergear en `develop`. Si el cambio toca una regla, `Refs: RN-xx`.
+   - commitlint valida el formato en el hook `commit-msg`.
+3. **PR** hacia `develop` con el template completo. Antes de abrirlo, corré `/evaluate` (agentes de evaluación) y resolvé lo que reporte.
+4. **Para mergear** hacen falta 1 aprobación y el CI en verde. El squash usa el título del PR como commit, así que el título sigue el mismo formato. La rama se borra al mergear.
+5. **Release:** `release/vX.Y.Z` desde `develop`. Se corta la versión en `CHANGELOG.md` (skill `release`), se abre un PR a `main` con merge commit, se pone el tag `vX.Y.Z` y se mergea de vuelta a `develop`.
+6. **Hotfix:** `hotfix/vX.Y.Z` desde `main`, con un PR a `main` y de vuelta a `develop`.
+
+Nadie hace push directo a `main` ni a `develop`. GitHub lo impide con la protección de ramas, y el hook `pre-push` lo frena antes en la máquina de cada uno.
+
+## Dependencias (política de versiones)
+
+La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](docs/stack.md). Esta sección dice cómo se elige.
+
+- Node 26.x (LTS activa); `engine-strict` en `.npmrc` impide instalar con otra versión.
+- **Versiones conocidas:** la última versión estable de una línea mayor madura, publicada hace al menos un mes y con mantenimiento activo. Nunca `beta`, `rc`, `alpha` ni `next`. Una mayor nueva se adopta después de que pasaron unos meses y de leer su guía de migración.
+- **Excepción por seguridad:** un aviso de seguridad manda sobre la antigüedad. Si la única versión sin el aviso es más nueva, se usa esa y se anota en `docs/stack.md`.
+- **Avisos:** se miran en `npm audit` **y** en los security advisories de GitHub del paquete. El endpoint de avisos de npm no siempre está al día.
+- **`deprecated`:** un paquete marcado `deprecated` se reemplaza. Hay una sola excepción: una dependencia transitiva de una decisión de un ADR (como la de drizzle-kit 0.31), que se anota en `docs/stack.md`.
+- **Paquetes abandonados** (sin releases ni actividad en más de un año) no se agregan; los que ya estén se revisan en cada release.
+- `save-exact=true`: versiones exactas, sin `^` ni `~`. El `package-lock.json` va siempre en el repo; el CI y Render instalan con `npm ci`.
+- Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes van en la raíz.
+- Antes de agregar un paquete, ver si la plataforma ya lo resuelve (`fetch`, `crypto.randomUUID`, `Intl`).
+- Dependabot propone actualizaciones una vez por semana contra `develop`. La última semana antes de la entrega se congelan las versiones.
+
+## Estándares de código
+
+- Formato con Prettier y lint con ESLint (`npm run lint`); husky y lint-staged los corren antes de cada commit.
+- TypeScript estricto, sin `any`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.
+- La API sigue la arquitectura en capas por módulo descrita en `AGENTS.md` y `docs/sad.md`.
+
+## Base de datos
+
+- El esquema vive en `apps/api/src/db/schema/`, con tablas y columnas en inglés. Los cambios se hacen con `drizzle-kit generate`, que crea la migración en `apps/api/drizzle/`.
+- Nunca se edita una migración aplicada y nunca se usa `drizzle-kit push` contra Supabase.
+- Todo cambio de esquema actualiza `docs/data_model.md` en el mismo PR.
+
+## Tests
+
+- `npm test` corre unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers.
+- Todo PR con lógica nueva incluye tests. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
+
+## Documentación
+
+Si el cambio modifica una regla de negocio, un rol, el modelo de datos o la arquitectura, se actualiza el documento de `docs/` en el mismo PR. Cada decisión técnica importante lleva un ADR nuevo en `docs/adr/` (copiar `0000-template.md`), con el nombre de archivo en inglés.
+
+## Trabajo con agentes de IA
+
+- El equipo usa Claude Code, Antigravity, Codex, Cursor y OpenCode.
+- Instrucciones comunes: `AGENTS.md`. Claude Code las importa desde `CLAUDE.md`; Antigravity las lee directamente y suma `GEMINI.md`.
+- Las reglas, los skills y los agentes se escriben una sola vez en `.agents/rules/`, `.agents/skills/` y `.agents/agents/`. `npm run agents:sync` genera:
+  - `.claude/rules/`, `.claude/skills/` y `.claude/agents/` (Claude Code; Cursor también lee esos agentes);
+  - `.codex/agents/` (Codex) y `.opencode/agents/` (OpenCode).
+
+  Los generados no se editan a mano. Las cinco herramientas leen `.agents/skills/` directamente: no hace falta copiar los skills a sus carpetas.
+- **Guardia de agentes** (`scripts/agent-guard/`): un hook revisa cada comando y cada edición antes de ejecutarla.
+  - **Bloquea siempre:** el push a `main` o `develop`, `drizzle-kit push`, `docker compose down -v`, los `.env`, las migraciones y el lockfile.
+  - **Pide confirmación:** commit, push, PR, migraciones, dependencias y la configuración de CI, Docker o de los agentes.
+  - **En Codex y Cursor**, commit, push y PR los hace una persona.
+
+  Para no depender de que el hook corra, lo crítico se repite como reglas fijas en `.claude/settings.json`, `.codex/rules/cartio.rules`, `.cursor/cli.json` y `opencode.json`. Los tests se corren con `node --test "scripts/**/*.test.mjs"`.
+- **Permisos de cada herramienta:** Claude Code, Codex, Cursor y OpenCode los toman del repo. En Antigravity son personales: copiá las reglas de `docs/antigravity-settings.example.json` a `~/.gemini/antigravity-cli/settings.json`; el hook de `.agents/hooks.json` sí viene con el repo. En Codex, aprobá los hooks una vez con `/hooks`.
+- **Antes de abrir un PR**, `/evaluate` corre en paralelo los seis agentes de evaluación de solo lectura (reglas de negocio, arquitectura, tests, seguridad, spec y documentación) y arma un informe con veredicto.
+- **Una vez por persona:** `/setup-matt-pocock-skills` configura GitHub Issues para `/to-spec`, `/to-tickets` y `/triage`.
+- Si el agente se equivoca por falta de contexto, además de arreglar el código se corrige la causa: `AGENTS.md`, una regla, un skill, un agente o el guardia.

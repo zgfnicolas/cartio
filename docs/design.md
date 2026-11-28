@@ -1,0 +1,262 @@
+# Sistema de diseño
+
+Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y color a pleno, pero sobre un fondo crema, con mucho aire y un solo color fuerte por pantalla. Lo brutal da personalidad y lo minimalista da elegancia. Este documento define colores, tipografías, tamaños, bordes, sombras y los componentes clave de la app. En el código, los valores viven una sola vez en `apps/web/src/styles/globals.css` (bloque al final).
+
+## Principios
+
+1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias.
+2. **Un color fuerte por pantalla.** El 60 % de la pantalla es `cream` y `paper`, el 30 % `ink`, y el 10 % un solo color de acción. Si hay dos botones naranja a la vista, uno sobra.
+3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es premio, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
+4. **Aire antes que adornos.** Márgenes de `space-4` como mínimo, separación de `space-6` entre tarjetas, y texto que nunca baja de 12px.
+5. **Primero el celular.** Se diseña a 375px de ancho; las áreas táctiles miden al menos 44px de alto.
+
+## Color
+
+| Token | Valor | Para qué | Texto encima |
+| --- | --- | --- | --- |
+| `cream` | #fff6e9 | Fondo de la app | `ink` (17,6:1) o `ink-muted` (6,8:1) |
+| `paper` | #ffffff | Tarjetas, inputs, diálogos | `ink` |
+| `sunken` | #f6eddc | Superficies secundarias | `ink` o `ink-muted` (6,2:1) |
+| `ink` | #111111 | Texto, bordes, sombras | — |
+| `orange` | #ff6125 | Acción principal, marca | **solo `ink`** (6,3:1) |
+| `blue` | #375ac7 | Enlaces, selección, pin del mapa, foco | **solo blanco** (6,1:1) |
+| `mustard` | #d7b324 | Estrellas y puntuación | `ink` (9,3:1) |
+| `lime` | #cdf546 | Sello obtenido, recompensa disponible | `ink` (15:1) |
+| `error` | #b42318 | Errores y acciones destructivas; como texto sobre `cream` (6,1:1) | blanco (6,6:1) |
+| `ink-muted` | #5c5650 | Texto secundario: distancias, horarios, metadatos | — |
+| `line-muted` | #e6dccb | Divisores dentro de tarjetas y listas (nunca bordes de controles) | — |
+| `orange-soft` | #ffe1d3 | Hover y avisos de la marca | `ink` |
+| `blue-soft` | #dfe5fb | Chips de filtro activos, burbujas del asistente | `ink` |
+| `success` | #1a7f37 | Texto de confirmación ("Sumaste un sello") sobre `cream` (4,7:1) | — |
+| `focus` | = `blue` | Anillo de foco de teclado | — |
+
+Los tokens son código y van en inglés (ADR 0009). En conversaciones de diseño se pueden seguir usando los nombres originales en español como alias: crema = `cream`, papel = `paper`, hundido = `sunken`, tinta = `ink`, tinta suave = `ink-muted`, línea suave = `line-muted`, naranja = `orange`, naranja suave = `orange-soft`, azul = `blue`, azul suave = `blue-soft`, mostaza = `mustard`, lima = `lime`, éxito = `success`, foco = `focus`, borde = `stroke`, borde grueso = `stroke-thick`. En el código solo aparece el nombre en inglés.
+
+Reglas que se rompen fácil:
+
+- **Nunca texto blanco sobre `orange`** (3,0:1) **ni texto `orange` sobre `cream`** (2,8:1). Los enlaces van en `blue`.
+- **Nunca texto `ink` sobre `blue`** (2,8:1).
+- `lime` se reserva para el premio: si aparece en otro lado, el usuario deja de leerla como "ganaste".
+- Naranja y azul se distinguen también por luminosidad, así que funcionan para personas con daltonismo.
+
+## Tipografía
+
+Tres familias de Google Fonts, cargadas con `@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/inter` y `@fontsource/space-mono` para no depender del CDN de Google en producción.
+
+- **Bricolage Grotesque** (`display`): títulos y logotipo, pesos 700–800, interletrado negativo. Tiene el carácter del neobrutalismo sin ser tosca.
+- **Inter** (`sans`): todo el texto de lectura y la interfaz. Legible a 12px y con números tabulares (`font-variant-numeric: tabular-nums`).
+- **Space Mono** (`mono`): precios, contadores, códigos de canje y la cuenta regresiva del QR. Es el guiño "ticket de caja".
+
+Escala (celular): `display` 40px · `h1` 32px · `h2` 24px · `h3` 20px · `body-lg` 18px · `body` 16px · `body-sm` 14px · `label` 14px semibold · `caption` 12px. En escritorio, `display` y `h1` suben un paso (48px y 40px); el resto queda igual. Mono: `price` 16px bold · `contador` 28px bold con interletrado 0,08em · `mono-sm` 12px.
+
+| Estilo | Clase de Tailwind | Familia y peso |
+| --- | --- | --- |
+| `display` | `text-display` (definida en `@theme`) | `font-display font-extrabold tracking-tight` |
+| `h1` | `text-h1` (definida en `@theme`) | `font-display font-extrabold` |
+| `h2` | `text-2xl` | `font-display font-bold` |
+| `h3` | `text-xl` | `font-display font-bold` |
+| `body-lg` | `text-lg` | `font-sans` |
+| `body` | `text-base` | `font-sans` |
+| `body-sm` | `text-sm` | `font-sans` |
+| `label` | `text-sm` | `font-sans font-semibold` |
+| `caption` | `text-xs` | `font-sans font-medium` |
+| `price`, `contador`, `mono-sm` | `text-base`, `text-[28px]`, `text-xs` | `font-mono font-bold` (`mono-sm` sin bold) |
+
+Reglas: un solo `h1` por pantalla; títulos en minúscula inicial ("Cerca tuyo", no "CERCA TUYO"); los inputs siempre a 16px o más (si no, iOS hace zoom al tocarlos); el logotipo "cartio" siempre en minúscula.
+
+## Bordes, sombras y movimiento
+
+La mecánica neobrutalista de Cartio es física: los elementos son piezas de cartón que se levantan y se aprietan.
+
+Grosores: `stroke` = 2px (`border-2`) en todo control y tarjeta; `stroke-thick` = 3px (`border-3`) en el cartón de sellos, el QR y el marcador seleccionado.
+
+- **Reposo:** borde `stroke` (2px `ink`) + `shadow-md` (4px 4px 0).
+- **Hover** (solo con mouse): la pieza sube: `translate(-2px, -2px)` + `shadow-lg`.
+- **Presionado:** la pieza baja: `translate(2px, 2px)` + `shadow-sm`.
+- **Deshabilitado:** fondo `sunken`, texto `ink-muted`, sin sombra.
+- **Foco de teclado:** anillo de 2px en `focus` (azul), separado 2px del borde.
+- Transiciones de 120 ms solo sobre `transform` y `box-shadow`; con `prefers-reduced-motion` no hay desplazamiento, solo cambia la sombra.
+
+Radios: `radius-sm` (6px) en chips e inputs, `radius-md` (12px) en botones y tarjetas, `radius-lg` (20px) en hojas y el cartón de sellos, `radius-full` en sellos y marcadores. Los radios suaves son lo que separa a Cartio del brutalismo crudo de esquinas rectas.
+
+## Espaciado y layout
+
+Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48. Coinciden con la escala de Tailwind: `space-4` es `p-4`, `gap-4`, `m-4` (16px).
+
+- Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio.
+- Panel del comercio: grilla de 12 columnas desde 1024px; en la caja (tablet), botones de al menos `space-12` (48px) de alto.
+- Tarjetas: padding `space-4`, separación `space-6`.
+
+## Íconos
+
+`lucide-react`, que ya viene con shadcn/ui: trazo de 2px (el mismo grosor que los bordes), 20px dentro de botones y 24px en navegación, siempre en `ink` o en el color del texto que acompañan. Sin íconos rellenos ni emojis en la interfaz.
+
+## Logo
+
+El ícono generado con IA ([`docs/assets/cartio-icono-borrador-assistant.png`](assets/cartio-icono-borrador-ia.png)) tiene la idea correcta: una C que es a la vez pin de ubicación y plato, con menú y tenedor. Para usarlo como ícono de app tiene tres problemas:
+
+1. **Demasiados colores:** naranja, azul, mostaza, lima, salmón y blanco. El neobrutalismo pide pocos colores planos.
+2. **Detalles que desaparecen en chico:** a 48px (el tamaño real en la pantalla de inicio del celular) las líneas del menú y el tenedor se vuelven manchas, y el mango del tenedor toca el borde.
+3. **Trazos irregulares:** los bordes y la sombra cambian de grosor de un lado al otro, típico de la generación con IA.
+
+La propuesta simplificada ([`docs/assets/cartio-icono-propuesta.svg`](assets/cartio-icono-propuesta.svg)) conserva la idea en tres piezas: pin (`blue`) = ubicación, C (`cream`) = Cartio, punto (`lime`) = el sello. Usa tres colores más la tinta, bordes de un solo grosor y sombra dura, y se lee igual a 512px que a 48px. Es un punto de partida para que el equipo la ajuste, no una versión final.
+
+<img src="assets/cartio-icono-propuesta.svg" alt="Ícono propuesto de Cartio" width="160">
+
+Logotipo: "cartio" en Bricolage Grotesque 800, minúscula, interletrado -0,03em, en `ink`.
+
+## Voz
+
+Rioplatense y breve, de vos: "Sumaste un sello", "Te faltan 3 para el café gratis", "No encontramos asado cerca tuyo todavía". Sin signos de exclamación dobles ni emojis en la interfaz.
+
+
+## Componentes
+
+Cada componente se construye sobre shadcn/ui (o HTML propio) aplicando las reglas de arriba. Hay una versión navegable con vistas previas en vivo en el [sistema de diseño de Cartio](https://claude.ai/artifact/HGMaMuH4Ay7F53WwE4RzJe) (pedir acceso al dueño); si algo difiere, manda este documento.
+
+### Botón
+
+El botón de Cartio es una pieza de cartón: borde de tinta, sombra dura, sube al pasar el mouse y se hunde al tocarlo.
+
+| Variante | Fondo | Texto | Cuándo |
+| --- | --- | --- | --- |
+| Primario | `orange` | `ink` | La acción principal de la pantalla. Uno solo a la vista. |
+| Secundario | `paper` | `ink` | Acciones alternativas ("Ver menú", "Cancelar"). |
+| Azul | `blue` | blanco | Navegación hacia afuera ("Cómo llegar") y confirmaciones del panel. |
+| Destructivo | `error` | blanco | Borrar, quitar, cancelar un canje. Siempre con confirmación. |
+
+- Alto mínimo 44px (48px en la caja del comercio), padding `space-3` × `space-4`, texto `label`.
+- Reposo `shadow-md`; hover `translate(-2px, -2px)` + `shadow-lg`; presionado `translate(2px, 2px)` + `shadow-sm`; foco anillo `focus`.
+- Deshabilitado: fondo `sunken`, texto `ink-muted`, sin sombra.
+- Ícono de lucide a 20px a la izquierda del texto, separado `space-2`. Nunca un botón solo con ícono sin `aria-label`.
+- En shadcn/ui: variante `default` = Primario, `secondary` = Secundario, `destructive` = Destructivo; agregar la variante `blue`.
+
+### Badges y chips
+
+Badges y chips marcan tipo de comercio, estado, etiquetas de productos y filtros; siempre con borde de tinta y texto corto.
+
+- **Badge** (`caption`, radio `radius-sm`): tipo de comercio en `paper`, etiquetas de producto (SIN TACC, vegano) en `sunken`. "Abierto" lleva un punto `success`; "Cerrado" va en `ink-muted` sin punto.
+- **Chip de filtro** (`label`, radio `radius-full`, `shadow-sm`): `paper` sin seleccionar, `blue-soft` seleccionado. Toda el área es tocable, mínimo 36px de alto con 8px de margen alrededor.
+- **Recompensa disponible**: el único badge en `lime`. Aparece solo cuando el cliente ya puede canjear.
+- Máximo tres badges por tarjeta; si hay más, se muestran en la ficha.
+
+### Campo de formulario
+
+Un campo de formulario es etiqueta, input y texto de ayuda, apilados con `space-1` entre sí.
+
+- Input en `paper` con borde `stroke` en `ink`, radio `radius-sm`, padding `space-3`, alto mínimo 44px, texto `body` a 16px (nunca menos: iOS hace zoom).
+- Etiqueta siempre visible arriba en `label`; el placeholder solo da un ejemplo, nunca reemplaza la etiqueta.
+- Foco: anillo `focus` + `shadow-sm`.
+- Error: borde y texto de ayuda en `error`, con el mensaje que dice cómo arreglarlo ("Tiene que tener al menos 10 caracteres"), y `aria-invalid` en el input.
+- Los mismos esquemas Zod del back validan el formulario (React Hook Form + `@hookform/resolvers`).
+
+### Tarjeta de comercio
+
+La tarjeta del listado muestra lo que el cliente necesita para decidir: quién es, qué tan lejos está, si está abierto, qué tan bien lo puntúan y cuántos sellos lleva ahí.
+
+- Superficie `paper`, borde `stroke`, radio `radius-md`, `shadow-md`, padding `space-4`; toda la tarjeta es un enlace a la ficha y sube al pasar el mouse.
+- Logo del comercio en círculo de 48px con borde de tinta; si no hay logo, sus iniciales en `display` sobre un tinte (`orange-soft` o `blue-soft`).
+- Nombre en `h3` (máximo dos líneas); debajo, tipo · distancia · horario en `body-sm` `ink-muted`.
+- Abajo, separado por una línea `line-muted`: estrella `mustard` con el puntaje y la cantidad de reseñas, y el contador de sellos en `mono-sm`. Cuando el cliente puede canjear, el contador pasa a `lime` con "Recompensa lista".
+- Sin reseñas suficientes (menos de 3), en lugar del puntaje dice "Nuevo".
+- El consumidor provee: logo o iniciales, nombre, tipo, distancia ya formateada, horario, puntaje, cantidad de reseñas y sellos del cliente.
+
+### Cartón de sellos
+
+El cartón de sellos es la pieza más importante de Cartio: muestra de un vistazo cuántos sellos tiene el cliente en un comercio, cuántos le faltan y qué gana.
+
+- Superficie `paper` con borde `stroke-thick`, radio `radius-lg` y `shadow-lg`: es la única tarjeta "más pesada" de la app.
+- Grilla de 5 columnas con `space-3` de separación; para programas de 8 o 12 sellos, 4 o 6 columnas.
+- Sello obtenido: círculo `lime` con un tilde de tinta y `shadow-sm`. Sello pendiente: `sunken` con borde punteado. El último lleva el premio ("x10") en `orange-soft`.
+- Arriba, el nombre del comercio en `h3` y el contador en `price` (mono). Abajo, en `body-sm`, cuántos faltan, qué se gana y cuándo vencen los sellos.
+- Al completarse, el botón primario "Canjear" aparece debajo del cartón.
+- Al sumar un sello, el nuevo círculo pasa de punteado a `lime` con un rebote de 200 ms (sin movimiento si el usuario pidió reducirlo).
+- Accesibilidad: `aria-label` con "Cartón de sellos: 7 de 10"; los círculos son decorativos.
+
+### Marcador del mapa
+
+Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta, el logo del comercio adentro y una punta que marca el lugar exacto.
+
+- Normal: círculo `paper` de 40px, borde `stroke`, `shadow-sm`, logo o iniciales del comercio.
+- Seleccionado: círculo `orange` de 52px con `stroke-thick` y `shadow-md`; abre una tarjeta flotante con nombre, tipo, distancia, puntaje y el enlace "Ver ficha" en `blue`.
+- Grupo (al alejar el zoom): círculo `blue` con la cantidad de comercios en `mono-sm` blanco.
+- Ubicación del cliente: punto `blue` con aro `paper` y contorno de tinta.
+- Implementación: `L.divIcon` de Leaflet con este HTML y las mismas clases; los grupos con `leaflet.markercluster` y su `iconCreateFunction`.
+- El mapa base de OpenStreetMap va con su estilo por defecto: no se recolorea, para que la atribución y la legibilidad queden intactas.
+
+## Implementación con Tailwind CSS 4 y shadcn/ui
+
+Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera las clases `bg-orange`, `text-ink`, `shadow-md`, `rounded-md`, etc.) y se mapean a las variables que usan los componentes de shadcn/ui:
+
+```css
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/inter";
+@import "@fontsource/space-mono/400.css";
+@import "@fontsource/space-mono/700.css";
+
+@theme {
+  --color-cream: #fff6e9;
+  --color-paper: #ffffff;
+  --color-sunken: #f6eddc;
+  --color-ink: #111111;
+  --color-ink-muted: #5c5650;
+  --color-line-muted: #e6dccb;
+  --color-orange: #ff6125;
+  --color-orange-soft: #ffe1d3;
+  --color-blue: #375ac7;
+  --color-blue-soft: #dfe5fb;
+  --color-mustard: #d7b324;
+  --color-lime: #cdf546;
+  --color-success: #1a7f37;
+  --color-error: #b42318;
+
+  --font-display: "Bricolage Grotesque Variable", "Arial Black", sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+
+  --text-display: 2.5rem;
+  --text-display--line-height: 1;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.05;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --shadow-sm: 2px 2px 0 0 #111111;
+  --shadow-md: 4px 4px 0 0 #111111;
+  --shadow-lg: 6px 6px 0 0 #111111;
+}
+
+/* Variables que leen los componentes de shadcn/ui */
+:root {
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-orange);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-blue);
+  --secondary-foreground: #ffffff;
+  --muted: var(--color-sunken);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-orange-soft);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-error);
+  --border: var(--color-ink);
+  --input: var(--color-ink);
+  --ring: var(--color-blue);
+  --radius: 12px;
+}
+```
+
+Al agregar cada componente con la CLI de shadcn, se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
+
+## Pendiente
+
+- Tema oscuro: no está definido; la app arranca solo en claro.
+- Ajustar el ícono con el equipo y exportarlo en 192 px y 512 px para la PWA, más la versión *maskable*.
+- Componentes que faltan: hoja inferior, diálogo, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos.

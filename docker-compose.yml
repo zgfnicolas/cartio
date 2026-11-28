@@ -1,0 +1,30 @@
+services:
+  db:
+    build: ./docker/db
+    environment:
+      POSTGRES_USER: cartio
+      POSTGRES_PASSWORD: cartio
+      POSTGRES_DB: cartio
+    ports: ["127.0.0.1:5432:5432"]   # solo esta máquina: credenciales de ejemplo
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cartio -d cartio"]
+      interval: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:9.13
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports: ["127.0.0.1:5050:80"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
+volumes:
+  pgdata:
