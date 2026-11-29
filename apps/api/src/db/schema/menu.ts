@@ -1,0 +1,82 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  unique,
+  uuid,
+  vector,
+} from "drizzle-orm/pg-core";
+import { createdAt, id, updatedAt } from "./columns.ts";
+import { merchants } from "./merchants.ts";
+
+export const menuCategories = pgTable(
+  "menu_categories",
+  {
+    id: id(),
+    merchantId: uuid().notNull(),
+    name: text().notNull(),
+    sortOrder: smallint().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ name: "pk_menu_categories", columns: [t.id] }),
+    foreignKey({
+      name: "fk_menu_categories_merchant",
+      columns: [t.merchantId],
+      foreignColumns: [merchants.id],
+    }).onDelete("restrict"),
+    unique("uq_menu_categories_merchant_name").on(t.merchantId, t.name),
+    unique("uq_menu_categories_id_merchant").on(t.id, t.merchantId), // para la FK compuesta de menu_items
+    check("ck_menu_categories_name_length", sql`char_length(name) BETWEEN 1 AND 60`),
+  ],
+);
+
+// Un producto sale del menú con available = false; no se borra (lo referencian las reseñas).
+export const menuItems = pgTable(
+  "menu_items",
+  {
+    id: id(),
+    merchantId: uuid().notNull(),
+    categoryId: uuid().notNull(),
+    name: text().notNull(),
+    description: text(),
+    priceCents: integer().notNull(),
+    photoUrl: text(),
+    tags: text().array().notNull().default(sql`'{}'::text[]`), // gluten_free, vegan, spicy...
+    available: boolean().notNull().default(true),
+    sortOrder: smallint().notNull().default(0),
+    averageScoreCache: numeric({ precision: 3, scale: 2 }),
+    reviewCount: integer().notNull().default(0),
+    embedding: vector({ dimensions: 384 }), // multilingual-e5-small
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_menu_items", columns: [t.id] }),
+    foreignKey({
+      name: "fk_menu_items_merchant",
+      columns: [t.merchantId],
+      foreignColumns: [merchants.id],
+    }).onDelete("restrict"),
+    // La categoría tiene que ser del mismo comercio.
+    foreignKey({
+      name: "fk_menu_items_category_same_merchant",
+      columns: [t.categoryId, t.merchantId],
+      foreignColumns: [menuCategories.id, menuCategories.merchantId],
+    }).onDelete("restrict"),
+    unique("uq_menu_items_id_merchant").on(t.id, t.merchantId), // para FKs compuestas
+    index("ix_menu_items_merchant_category_order").on(t.merchantId, t.categoryId, t.sortOrder),
+    index("ix_menu_items_embedding").using("hnsw", t.embedding.op("vector_cosine_ops")),
+    check("ck_menu_items_name_length", sql`char_length(name) BETWEEN 1 AND 80`),
+    check("ck_menu_items_price_cents", sql`price_cents >= 0`),
+    check("ck_menu_items_average_score", sql`average_score_cache BETWEEN 1 AND 5`),
+    check("ck_menu_items_review_count", sql`review_count >= 0`),
+  ],
+);

@@ -3,6 +3,8 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+
+## [0.1.0] - 2026-11-29
 ### Agregado
 - Estructura inicial del repositorio: monorepo con `apps/api`, `apps/web` y `packages/shared`.
 - Documentación: PRD, roles, reglas de negocio, arquitectura, modelo de datos, sistema de diseño, ADR 0001 a 0008 y roadmap.
@@ -15,9 +17,13 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Plantillas de issue "Spec" y "Ticket".
 - Guardia de agentes (`scripts/agent-guard/`) para Claude Code, Antigravity, Codex, Cursor y OpenCode, con tests en `node:test`. Bloquea el push a `main` y `develop`, `drizzle-kit push`, `down -v`, los `.env`, las migraciones y el lockfile. Pide confirmación para commit, push, PR, migraciones, dependencias y la configuración de CI, Docker o agentes. Las reglas fijas por herramienta repiten lo crítico.
 - Seis agentes de evaluación de solo lectura en `.agents/agents/` y la skill `/evaluate`; el sync los genera para Claude Code, Cursor, Codex y OpenCode.
+- Esquema completo de la base en Drizzle (`apps/api/src/db/schema/`, 23 tablas) con migraciones en `apps/api/drizzle/`, cliente de la base y scripts `db:generate`, `db:migrate`, `db:check` y `db:seed` (#1).
+- Seed de demo idempotente, que se niega a vaciar una base remota sin `SEED_ALLOW_REMOTE=1` (#1).
+- pgAdmin abre con la base local ya registrada (`docker/pgadmin/servers.json`) (#1).
 - Hooks de Git en `.husky/` (`pre-commit`, `commit-msg` y `pre-push`), `commitlint.config.mjs` y `.gitattributes`; se activan al instalar husky (Fase 1 del plan base).
 
 ### Cambiado
+- pgAdmin local pasa a modo escritorio: sin login ni contraseña maestra, publicado solo en `127.0.0.1` (#1).
 - Convención de idiomas: identificadores, tablas, rutas y variables de entorno en inglés según el glosario (`docs/data_model.md`, `docs/sad.md`, reglas de `.agents/rules/`, `.env.example`).
 - Flujo de trabajo: Gitflow con un ticket = un issue = una rama = un plan = un PR (`AGENTS.md`, `CONTRIBUTING.md`, skill `git-workflow-engineering`, template de PR, Dependabot hacia `develop`).
 - Política de versiones: excepción por seguridad, `deprecated` de los ADR y avisos de GitHub además de `npm audit`.
