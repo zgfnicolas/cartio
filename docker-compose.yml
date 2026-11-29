@@ -15,23 +15,14 @@ services:
   pgadmin:
     image: dpage/pgadmin4:9.13
     environment:
+      # No sirven para entrar en modo escritorio, pero la imagen los pide para arrancar.
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: admin
-      # Modo escritorio: sin login propio ni contraseña maestra. Solo escucha en 127.0.0.1.
-      # PGADMIN_CONFIG_SERVER_MODE: "False": modo escritorio en lugar de servidor.
-      # En modo servidor, que es el que trae la imagen por defecto, pgAdmin es una aplicación multiusuario: muestra una pantalla de login y cada usuario tiene sus propios servidores guardados. Por eso antes tenías que entrar con admin@example.com / admin.
-      # En modo escritorio, pgAdmin funciona como una aplicación personal: un solo usuario interno (pgadmin4@pgadmin.org), sin login. Abrís http://127.0.0.1:5050 y entrás directo.
-      # Por qué lo necesita servers.json: pgAdmin lo carga en el usuario por defecto, y en modo escritorio ese es el usuario interno. Lo confirmé en su base: "Cartio local" quedó asignado al usuario pgadmin4@pgadmin.org.
+      # Modo escritorio: un solo usuario interno, sin login ni contraseña maestra, y servers.json
+      # queda cargado en ese usuario. Es aceptable solo porque el puerto se publica en 127.0.0.1.
+      # Detalle y riesgo en apps/api/README.md › pgAdmin en modo escritorio.
       PGADMIN_CONFIG_SERVER_MODE: 'False'
-
-      # PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False": sin contraseña maestra.
-      # pgAdmin pide una contraseña maestra para cifrar las contraseñas que le guardás ("Save password"). Si está activada, te la pide cada vez que abrís la interfaz.
-      # Desactivada, no la pide. Las contraseñas guardadas quedan protegidas con una clave interna y no con una tuya.
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
-
-      # El riesgo y por qué es aceptable acá: sin login, cualquiera que llegue al puerto 5050 entra a pgAdmin con acceso a la base. El puerto se publica solo en 127.0.0.1 (ports: ['127.0.0.1:5050:80']), así que únicamente tu máquina llega a él: nadie de la red, aunque estés en el wifi de la facultad. Además, las credenciales son de ejemplo y la base tiene solo datos de demo. Esto sirve para desarrollo local y nunca para un pgAdmin expuesto en un servidor.
-
-      # PGADMIN_DEFAULT_EMAIL y PGADMIN_DEFAULT_PASSWORD ya no se usan para entrar, pero los dejé: la imagen los pide para arrancar.
     ports: ['127.0.0.1:5050:80']
     volumes:
       # Registra la base local cada vez que se crea el contenedor.

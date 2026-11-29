@@ -69,7 +69,10 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - el producto de una recompensa;
   - la recompensa de un canje;
   - el plato de una reseña.
-  - La reseña usa además `(visit_id, customer_id, merchant_id)`, para que la visita sea de ese cliente en ese comercio (RN-10).
+  - La reseña y el sello usan además `(visit_id, customer_id, merchant_id)`, para que la visita sea de ese cliente en ese comercio (RN-10 en `fk_reviews_visit_same_customer_merchant`, RN-01 en `fk_stamps_visit_same_customer_merchant`).
+- **Extensiones:** la migración `0000_enable_extensions` habilita `postgis` y `vector` antes del esquema. Es una migración `--custom`, porque Drizzle no genera extensiones.
+- **Tokens QR:** `ck_qr_tokens_max_ttl` impide guardar un token que viva más de 60 s (RN-03). El uso único lo garantiza el servicio con un `UPDATE ... WHERE used_at IS NULL` atómico, más `uq_visits_token_jti`.
+- **Plato reseñado:** `review_menu_items.score` y `.comment` son el puntaje y el comentario de un plato dentro de una reseña. No son el puntaje ajustado (`adjustedScore`) ni la reseña en sí, que el glosario pide no llamar `score` ni `comment`.
 - **Ubicación:** `merchants.location` lleva dos índices GIST: uno sobre `location` (consultas en grados, `&&` del mapa) y otro de expresión sobre `(location::geography)` (consultas en metros: RN-04, cerca tuyo).
 - **Embeddings:** índice HNSW `vector_cosine_ops` en `menu_items`, `reviews` y `review_menu_items`.
 - **Tipos de comercio:** `merchant_types.slug` en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.

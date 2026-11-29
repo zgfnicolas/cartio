@@ -21,8 +21,28 @@ drizzle/             # migraciones generadas (no editar a mano)
 1. `docker compose up -d` levanta PostgreSQL 17 con PostGIS y pgvector, pgAdmin y Mailpit.
 2. Copiá `.env.example` a `.env` en esta carpeta y completá `DEMO_SEED_PASSWORD` (mínimo 12 caracteres).
 3. `npm run db:migrate` aplica `drizzle/`: primero las extensiones, después el esquema.
-4. `npm run db:seed` vacía y recarga los datos de demo.
+4. `npm run db:seed` vacía y recarga los datos de demo. Solo corre contra una base local (`localhost`, `127.0.0.1` o `db`); para recargar la base de la demo en Supabase hace falta `SEED_ALLOW_REMOTE=1`, a propósito. Las migraciones a producción las corre una persona o el CI, nunca el seed.
 
 - **Esquema:** `src/db/schema/`, con un archivo por área. Después de cambiarlo, `npm run db:generate -- --name <qué-cambia>` genera la migración (con confirmación, ver `.agents/rules/migrations.md`) y `npm run db:check` verifica que el esquema y las migraciones coincidan. Nunca `drizzle-kit push`.
 - **Cuentas de demo:** `admin@cartio.test`, `owner@cartio.test`, `staff@cartio.test` y `customer@cartio.test`, todas con la contraseña de `DEMO_SEED_PASSWORD`.
 - **pgAdmin:** http://127.0.0.1:5050. El servidor "Cartio local" ya aparece registrado; la primera vez pide la contraseña de la base (`cartio`).
+
+### pgAdmin en modo escritorio
+
+`docker-compose.yml` arranca pgAdmin con dos variables:
+
+- **`PGADMIN_CONFIG_SERVER_MODE: 'False'`:** modo escritorio en lugar de servidor.
+  - En modo servidor, el de la imagen por defecto, pgAdmin es multiusuario: pide login y cada usuario guarda sus propios servidores.
+  - En modo escritorio hay un solo usuario interno (`pgadmin4@pgadmin.org`) y no hay login.
+  - `servers.json` se carga en el usuario por defecto, que en este modo es el interno. Por eso "Cartio local" aparece sin configurar nada.
+- **`PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'`:** sin contraseña maestra.
+  - pgAdmin la usa para cifrar las contraseñas guardadas con "Save password" y la pide cada vez que se abre.
+  - Sin ella, las contraseñas guardadas quedan protegidas con una clave interna.
+
+**Riesgo:** sin login, cualquiera que llegue al puerto 5050 entra a pgAdmin con acceso a la base. Es aceptable porque:
+- el puerto se publica solo en `127.0.0.1`, así que solo la propia máquina llega a él, aunque estés en una red compartida;
+- las credenciales son de ejemplo y la base tiene solo datos de demo.
+
+Nunca se usa así en un pgAdmin expuesto en un servidor.
+
+`PGADMIN_DEFAULT_EMAIL` y `PGADMIN_DEFAULT_PASSWORD` ya no sirven para entrar, pero la imagen los pide para arrancar.

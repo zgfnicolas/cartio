@@ -117,6 +117,7 @@ export const qrTokens = pgTable(
     }).onDelete("restrict"),
     index("ix_qr_tokens_unused_expires").on(t.expiresAt).where(sql`used_at IS NULL`),
     check("ck_qr_tokens_expires_after_issued", sql`expires_at > issued_at`),
+    check("ck_qr_tokens_max_ttl", sql`expires_at <= issued_at + interval '60 seconds'`), // RN-03
     check(
       "ck_qr_tokens_type_fields",
       sql`(type = 'customer' AND customer_id IS NOT NULL AND merchant_id IS NULL)
@@ -263,9 +264,12 @@ export const stamps = pgTable(
       columns: [t.merchantId],
       foreignColumns: [merchants.id],
     }).onDelete("restrict"),
-    foreignKey({ name: "fk_stamps_visit", columns: [t.visitId], foreignColumns: [visits.id] }).onDelete(
-      "restrict",
-    ),
+    // RN-01: el sello es del mismo cliente y comercio que la visita que lo generó.
+    foreignKey({
+      name: "fk_stamps_visit_same_customer_merchant",
+      columns: [t.visitId, t.customerId, t.merchantId],
+      foreignColumns: [visits.id, visits.customerId, visits.merchantId],
+    }).onDelete("restrict"),
     foreignKey({
       name: "fk_stamps_redemption",
       columns: [t.redemptionId],

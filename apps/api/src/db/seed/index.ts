@@ -14,6 +14,20 @@ if (!seedPassword || seedPassword.length < 12) {
   throw new Error("Falta DEMO_SEED_PASSWORD (mínimo 12 caracteres) para las cuentas de demo");
 }
 
+// El seed vacía todas las tablas: solo corre contra una base local, salvo permiso explícito
+// (por ejemplo, la base de la demo en Supabase, docs/sad.md). Así una DATABASE_URL de producción
+// cargada por error en el entorno no borra datos.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "db"]);
+const target = new URL(databaseUrl);
+const targetLabel = `${target.hostname}:${target.port || "5432"}${target.pathname}`;
+if (!LOCAL_HOSTS.has(target.hostname) && process.env.SEED_ALLOW_REMOTE !== "1") {
+  throw new Error(
+    `El seed vacía la base y DATABASE_URL apunta a ${targetLabel}, que no es local. ` +
+      "Si de verdad querés recargar esa base, corrélo con SEED_ALLOW_REMOTE=1.",
+  );
+}
+console.log(`Seed sobre ${targetLabel}: se vacían todas las tablas.`);
+
 const ids = {
   admin: "00000000-0000-4000-8000-000000000001",
   owner: "00000000-0000-4000-8000-000000000002",
@@ -37,8 +51,8 @@ try {
 
   await db.transaction(async (tx) => {
     // Todas las tablas del esquema, sacadas del propio esquema: sin nombres a mano.
-    const exports: unknown[] = Object.values(schema);
-    const tables = exports.filter((value): value is PgTable => is(value, PgTable));
+    const schemaExports: unknown[] = Object.values(schema);
+    const tables = schemaExports.filter((value): value is PgTable => is(value, PgTable));
     const names = sql.join(
       tables.map((table) => sql.identifier(getTableName(table))),
       sql`, `,
@@ -47,7 +61,7 @@ try {
 
     await tx.insert(schema.merchantTypes).values(merchantTypes);
 
-    const account = (id: string, email: string, name: string, role: "customer" | "admin") => ({
+    const userRow = (id: string, email: string, name: string, role: "customer" | "admin") => ({
       id,
       email,
       name,
@@ -58,10 +72,10 @@ try {
     await tx
       .insert(schema.users)
       .values([
-        account(ids.admin, "admin@cartio.test", "Admin Demo", "admin"),
-        account(ids.owner, "owner@cartio.test", "Dueña Demo", "customer"),
-        account(ids.staff, "staff@cartio.test", "Empleado Demo", "customer"),
-        account(ids.customer, "customer@cartio.test", "Cliente Demo", "customer"),
+        userRow(ids.admin, "admin@cartio.test", "Admin Demo", "admin"),
+        userRow(ids.owner, "owner@cartio.test", "Dueña Demo", "customer"),
+        userRow(ids.staff, "staff@cartio.test", "Empleado Demo", "customer"),
+        userRow(ids.customer, "customer@cartio.test", "Cliente Demo", "customer"),
       ]);
 
     await tx.insert(schema.merchants).values({

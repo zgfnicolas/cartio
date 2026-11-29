@@ -12,6 +12,8 @@ npm run dev             # web :5173 y API :3000
 npm test                # tests de todos los workspaces
 npm run lint            # ESLint + Prettier
 npm run typecheck       # tipos
+npm run db:generate -- --name <cambio>   # genera la migración desde el esquema (con permiso)
+npm run db:check        # verifica que el esquema y las migraciones coincidan
 npm run db:migrate      # aplica migraciones (con permiso)
 npm run db:seed         # recarga los datos de demo (con permiso)
 npm run agents:sync     # regenera reglas, skills y agentes de cada herramienta desde .agents/
