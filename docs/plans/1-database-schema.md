@@ -1,6 +1,6 @@
 # Plan: esquema de la base con Drizzle
 
-Fecha: 2026-11-29 · Issue: #1 · Rama: `feat/1-esquema-base-drizzle` · PR: pendiente · Estado: En revisión
+Fecha: 2026-11-29 · Issue: #1 · Rama: `feat/1-esquema-base-drizzle` · PR: #3 · Estado: En revisión
 
 ## Contexto
 Cartio necesita su base reproducible en cualquier máquina o servidor. Ya tiene el diseño relacional completo, en SQL y en español. Este ticket lo pasa a esquemas de Drizzle en inglés, con los nombres de `docs/data_model.md` y `GLOSSARY.md`, y genera las migraciones en `apps/api/drizzle/`. Docker ya levanta PostgreSQL 17 con PostGIS 3.7 y pgvector, pgAdmin y Mailpit. Solo falta registrar el servidor en pgAdmin.
