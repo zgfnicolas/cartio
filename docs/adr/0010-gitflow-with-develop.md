@@ -14,7 +14,7 @@ Estado: Aceptada
 ## Decisión
 Gitflow, con `develop` como rama por defecto en GitHub. Las reglas:
 - **Tickets:** cada uno es una rama `<tipo>/<n°-issue>-<descripción>` que entra a `develop` por PR con squash.
-- **Releases y hotfixes:** `release/vX.Y.Z` y `hotfix/vX.Y.Z` entran a `main` con merge commit. El tag `vX.Y.Z` va sobre ese merge commit, después del merge. Después vuelven a `develop` con un PR **de `main` a `develop`**, también con merge commit, para que `develop` reciba los commits de la rama y el merge de `main`. Aclaración del 2026-11-29, tras la release `v0.1.0`; la decisión no cambia.
+- **Releases y hotfixes:** `release/vX.Y.Z` y `hotfix/vX.Y.Z` entran a `main` con merge commit y tag `vX.Y.Z`, y vuelven a `develop` con un PR de `main` a `develop`.
 - **Despliegue:** Render y Vercel despliegan producción solo desde `main`.
 - **Protección:** `main` y `develop` no aceptan push directo.
 
@@ -29,3 +29,12 @@ Gitflow, con `develop` como rama por defecto en GitHub. Las reglas:
 - (−) Más ramas y más pasos que con GitHub Flow: cada release y cada hotfix se mergean dos veces.
 - (−) No hay entorno de staging para `develop`: el plan gratuito de Render tiene una sola instancia, y las vistas previas de Vercel cubren la web.
 - Dependabot apunta a `develop`.
+
+## Nota (2026-11-29)
+Tras la release `v0.1.0` se precisó cómo se vuelve a `develop`. El texto original decía solo "vuelven a `develop`", y en `v0.1.0` se volvió desde la rama de release: `develop` quedó "1 ahead, 1 behind" de `main`, porque cada rama terminó con un merge commit vacío que la otra no tenía.
+
+Desde entonces:
+- el tag va sobre el merge commit de `main`, después del merge;
+- la vuelta es un PR **de `main` a `develop`** con merge commit, que trae también ese merge.
+
+La decisión (Gitflow con `develop` por defecto) no cambia; cambia el mecanismo de vuelta. Los pasos están en `CONTRIBUTING.md`.

@@ -82,11 +82,12 @@ Una migración ya aplicada nunca se edita ni se reescribe en la historia: se cor
 
    Volver desde la rama de release deja a cada rama con un merge commit vacío que la otra no tiene: `develop` queda "1 ahead, 1 behind" de `main`, como pasó en `v0.1.0`.
 7. **Hotfix:**
-   1. `hotfix/vX.Y.Z` desde `main`;
+   1. `hotfix/vX.Y.Z` desde `main`, con el arreglo y el CHANGELOG cortado a mano como `X.Y.Z` (como el paso 5 de la skill [release](../release/SKILL.md));
    2. PR a `main` con merge commit;
    3. tag `vX.Y.Z` sobre ese merge;
    4. PR **de `main` a `develop`** con merge commit.
 8. **Tipo de merge:** squash solo para ticket → `develop`; merge commit para `release/*` → `main`, `hotfix/*` → `main` y `main` → `develop`.
+9. **Confirmación:** cada commit, push, PR, tag y borrado de rama se hace con la confirmación del usuario, pedida cada vez (AGENTS.md › Límites). Las ramas se borran con el botón de GitHub al mergear.
 
 ## 4. Hooks, multiplataforma y secretos
 

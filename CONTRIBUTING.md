@@ -53,16 +53,16 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
 3. **PR** hacia `develop` con el template completo. Antes de abrirlo, corré `/evaluate` (agentes de evaluación) y resolvé lo que reporte.
 4. **Para mergear** hacen falta 1 aprobación y el CI en verde. El squash usa el título del PR como commit, así que el título sigue el mismo formato. La rama se borra al mergear.
 5. **Release**, cuando se publica lo acumulado en `develop`:
-   1. Rama desde `develop`: `git switch develop && git pull` y después `git switch -c release/vX.Y.Z`.
+   1. Rama desde `develop`: `git switch develop && git pull --ff-only` y después `git switch -c release/vX.Y.Z`.
    2. Cortar el CHANGELOG (skill `release`): "Sin publicar" pasa a `## [X.Y.Z] - AAAA-MM-DD`. Commit `chore: versión X.Y.Z`.
    3. `git push -u origin release/vX.Y.Z` y PR **a `main`**.
    4. Merge a `main` con **Create a merge commit**.
-   5. Tag sobre el merge commit de `main`, recién después del merge: `git switch main && git pull`, luego `git tag -a vX.Y.Z -m "Versión X.Y.Z"` y `git push origin vX.Y.Z`.
+   5. Tag sobre el merge commit de `main`, recién después del merge: `git switch main && git pull --ff-only` (solo para etiquetar; en `main` no se commitea), luego `git tag -a vX.Y.Z -m "Versión X.Y.Z"` y `git push origin vX.Y.Z`.
    6. PR **de `main` a `develop`**.
-   7. Merge a `develop` con **Create a merge commit**, y borrar la rama de release.
+   7. Merge a `develop` con **Create a merge commit**, y borrar la rama de release con el botón de GitHub.
 6. **Hotfix**, para un arreglo urgente en producción:
-   1. Rama **desde `main`**: `git switch main && git pull` y después `git switch -c hotfix/vX.Y.Z`.
-   2. Arreglo (`fix(scope): …`) y CHANGELOG cortado como `X.Y.Z`.
+   1. Rama **desde `main`**: `git switch main && git pull --ff-only` y después `git switch -c hotfix/vX.Y.Z`.
+   2. Arreglo (`fix(scope): …`) y CHANGELOG cortado a mano como `X.Y.Z`, igual que el paso 5 de la skill `release` (que solo cubre `release/*`).
    3. PR **a `main`** y merge con **Create a merge commit**.
    4. Tag `vX.Y.Z` sobre el merge commit de `main`.
    5. PR **de `main` a `develop`**, con merge commit, y borrar la rama.

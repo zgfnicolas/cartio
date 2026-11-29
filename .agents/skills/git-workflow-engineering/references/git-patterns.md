@@ -16,7 +16,7 @@ Referencia de [git-workflow-engineering](../SKILL.md). Monorepo npm (`apps/api`,
 | Skills o reglas de agentes | `chore/70-skill-git` | `chore(agents): adapta la skill de git a gitflow` |
 | Dependencia | `chore/75-update-zod` | `chore(deps): actualiza zod a 4.6.7` |
 | Release | `release/v0.1.0` | `chore: versión 0.1.0`; merge commit a `main` + tag `v0.1.0` sobre ese merge; PR de `main` a `develop` |
-| Hotfix | `hotfix/v0.1.1` | `fix(auth): corrige el refresh tras el redeploy` |
+| Hotfix | `hotfix/v0.1.1` | `fix(auth): corrige el refresh tras el redeploy`; merge commit a `main` + tag `v0.1.1` sobre ese merge; PR de `main` a `develop` |
 
 Commit detallado:
 
