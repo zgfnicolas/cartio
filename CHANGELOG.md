@@ -3,6 +3,8 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+
+## [0.1.0] - 2026-11-29
 ### Agregado
 - Estructura inicial del repositorio: monorepo con `apps/api`, `apps/web` y `packages/shared`.
 - Documentación: PRD, roles, reglas de negocio, arquitectura, modelo de datos, sistema de diseño, ADR 0001 a 0008 y roadmap.
