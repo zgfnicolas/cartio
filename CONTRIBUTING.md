@@ -32,8 +32,8 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
 | `main` | — | — | Producción. Render y Vercel despliegan desde acá. Protegida |
 | `develop` | `main` | — | Integración. Es la rama por defecto en GitHub. Protegida |
 | `<tipo>/<n°>-<descripción>` | `develop` | `develop` (squash) | Un ticket |
-| `release/vX.Y.Z` | `develop` | `main` (merge commit) y de vuelta a `develop` | Cortar una versión: CHANGELOG y arreglos de último momento |
-| `hotfix/vX.Y.Z` | `main` | `main` (merge commit) y de vuelta a `develop` | Un arreglo urgente en producción |
+| `release/vX.Y.Z` | `develop` | `main` (merge commit); después, PR de `main` a `develop` (merge commit) | Cortar una versión: CHANGELOG y arreglos de último momento |
+| `hotfix/vX.Y.Z` | `main` | `main` (merge commit); después, PR de `main` a `develop` (merge commit) | Un arreglo urgente en producción |
 
 1. **Rama del ticket:** `<tipo>/<n°-issue>-<descripción>`, con la descripción en español, en minúsculas, kebab-case, sin tildes ni `ñ` y de 60 caracteres como máximo. Ejemplos: `feat/42-escaneo-qr-local`, `fix/57-dia-visita-medianoche`, `docs/61-roles-empleado`.
 2. **Commits** con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
@@ -52,8 +52,36 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
    - commitlint valida el formato en el hook `commit-msg`.
 3. **PR** hacia `develop` con el template completo. Antes de abrirlo, corré `/evaluate` (agentes de evaluación) y resolvé lo que reporte.
 4. **Para mergear** hacen falta 1 aprobación y el CI en verde. El squash usa el título del PR como commit, así que el título sigue el mismo formato. La rama se borra al mergear.
-5. **Release:** `release/vX.Y.Z` desde `develop`. Se corta la versión en `CHANGELOG.md` (skill `release`), se abre un PR a `main` con merge commit, se pone el tag `vX.Y.Z` y se mergea de vuelta a `develop`.
-6. **Hotfix:** `hotfix/vX.Y.Z` desde `main`, con un PR a `main` y de vuelta a `develop`.
+5. **Release**, cuando se publica lo acumulado en `develop`:
+   1. Rama desde `develop`: `git switch develop && git pull --ff-only` y después `git switch -c release/vX.Y.Z`.
+   2. Cortar el CHANGELOG (skill `release`): "Sin publicar" pasa a `## [X.Y.Z] - AAAA-MM-DD`. Commit `chore: versión X.Y.Z`.
+   3. `git push -u origin release/vX.Y.Z` y PR **a `main`**.
+   4. Merge a `main` con **Create a merge commit**.
+   5. Tag sobre el merge commit de `main`, recién después del merge: `git switch main && git pull --ff-only` (solo para etiquetar; en `main` no se commitea), luego `git tag -a vX.Y.Z -m "Versión X.Y.Z"` y `git push origin vX.Y.Z`.
+   6. PR **de `main` a `develop`**.
+   7. Merge a `develop` con **Create a merge commit**, y borrar la rama de release con el botón de GitHub.
+6. **Hotfix**, para un arreglo urgente en producción:
+   1. Rama **desde `main`**: `git switch main && git pull --ff-only` y después `git switch -c hotfix/vX.Y.Z`.
+   2. Arreglo (`fix(scope): …`) y CHANGELOG cortado a mano como `X.Y.Z`, igual que el paso 5 de la skill `release` (que solo cubre `release/*`).
+   3. PR **a `main`** y merge con **Create a merge commit**.
+   4. Tag `vX.Y.Z` sobre el merge commit de `main`.
+   5. PR **de `main` a `develop`**, con merge commit, y borrar la rama.
+
+**Tipo de merge por PR:**
+
+| PR | Merge |
+|---|---|
+| ticket → `develop` | Squash |
+| `release/*` → `main` | Merge commit |
+| `hotfix/*` → `main` | Merge commit |
+| `main` → `develop` | Merge commit |
+
+**Por qué la vuelta sale de `main` y no de la rama de release:**
+- La release o el hotfix tienen commits propios (el corte del CHANGELOG, algún arreglo) que `develop` no tiene hasta que vuelven.
+- Volviendo desde `main`, `develop` también recibe el merge commit de `main`, y GitHub no la muestra "behind".
+- Si se vuelve desde la rama de release, cada rama queda con un merge commit vacío que la otra no tiene. Es lo que pasó en `v0.1.0`.
+
+El tag no va en la rama de release: marca el commit exacto que llegó a producción, que es el merge commit de `main`. Los tags no viven en las ramas, así que no hay que llevarlos a `develop`.
 
 Nadie hace push directo a `main` ni a `develop`. GitHub lo impide con la protección de ramas, y el hook `pre-push` lo frena antes en la máquina de cada uno.
 

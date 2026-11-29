@@ -3,6 +3,11 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+### Cambiado
+- Flujo de versiones documentado igual en `CONTRIBUTING.md`, el ADR 0010, `AGENTS.md` y las skills `git-workflow-engineering` y `release`:
+  - el tag va sobre el merge commit de `main`, después del merge;
+  - la vuelta a `develop` es un PR de `main` a `develop` con merge commit;
+  - squash solo para los tickets (#6).
 
 ## [0.1.0] - 2026-11-29
 ### Agregado
