@@ -57,6 +57,43 @@ erDiagram
 | `review_flags` | Denuncia | Cola de moderación |
 | `favorites` | — | Comercios guardados por el cliente (deseable) |
 | `assistant_queries` | Consulta al asistente | Registro de consultas al asistente, para el límite diario |
+| `idempotency_keys` | — | Respuesta guardada de `POST /visits` y `POST /redemptions` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
+
+El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
+
+## Convenciones del esquema
+
+- **Nombres de constraints e índices:** `pk_<tabla>`, `fk_<tabla>_<qué>`, `uq_<tabla>_<columnas>`, `ck_<tabla>_<regla>`, `ix_<tabla>_<columnas>`. El repositorio traduce los errores de la base por ese nombre.
+- **"Del mismo comercio" lo impone la base, con FKs compuestas sobre `(id, merchant_id)`:**
+  - la categoría de un producto (`fk_menu_items_category_same_merchant`);
+  - el producto de una recompensa;
+  - la recompensa de un canje;
+  - el plato de una reseña.
+  - La reseña usa además `(visit_id, customer_id, merchant_id)`, para que la visita sea de ese cliente en ese comercio (RN-10).
+- **Ubicación:** `merchants.location` lleva dos índices GIST: uno sobre `location` (consultas en grados, `&&` del mapa) y otro de expresión sobre `(location::geography)` (consultas en metros: RN-04, cerca tuyo).
+- **Embeddings:** índice HNSW `vector_cosine_ops` en `menu_items`, `reviews` y `review_menu_items`.
+- **Tipos de comercio:** `merchant_types.slug` en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.
+- **Puntuación cacheada:** `average_score_cache` es el promedio simple de las reseñas publicadas, NULL con menos de 3 (RN-14). No es el puntaje ajustado de RN-15, que se calcula al consultar.
+
+## Enums
+
+| Enum | Valores |
+|---|---|
+| `user_role` | `customer`, `admin` |
+| `merchant_role` | `owner`, `staff` |
+| `verification_token_type` | `email_verification`, `password_reset` |
+| `qr_token_type` | `customer` (método A), `merchant` (método B) |
+| `visit_method` | `customer_shows`, `customer_scans` |
+| `reward_type` | `menu_item` (producto gratis), `add_on` (extra), `discount` (porcentaje) |
+| `redemption_status` | `pending`, `delivered`, `expired` |
+| `review_status` | `published`, `hidden` |
+| `meal_time` | `breakfast`, `lunch`, `afternoon_snack`, `dinner`, `late_night` |
+| `service_mode` | `dine_in`, `takeaway`, `delivery` |
+| `occasion` | `solo`, `couple`, `family`, `friends`, `work` |
+| `wait_time` | `under_10`, `from_10_to_20`, `from_20_to_40`, `over_40` |
+| `review_flag_status` | `open`, `accepted`, `rejected` |
+
+Son `pgEnum`: agregar un valor es una migración simple; quitarlo o renombrarlo exige migrar los datos.
 
 ## Diccionario de las tablas centrales
 
@@ -68,10 +105,12 @@ erDiagram
 | customer_id | UUID (FK users) | No | Quién visitó |
 | merchant_id | UUID (FK merchants) | No | Dónde |
 | method | ENUM | No | `customer_shows` (método A: el cliente muestra su QR) o `customer_scans` (método B: el cliente escanea el QR del local) |
-| staff_id | UUID (FK users) | Sí | Empleado que confirmó o generó el QR |
-| business_date | DATE | No | Día de negocio de la visita, en hora de Argentina (RN-40). `UNIQUE (customer_id, merchant_id, business_date)` aplica RN-02 (`uq_visits_customer_merchant_business_date`) |
+| staff_id | UUID (FK users) | Sí | Empleado que confirmó o generó el QR. Nunca el mismo cliente (RN-08) |
+| token_jti | UUID (FK qr_tokens, única) | No | El token QR que la probó: un token, una visita (RN-03) |
+| business_date | DATE | No | Día de negocio de la visita, en hora de Argentina (RN-40). La llena el servicio con `BUSINESS_TZ`, sin valor por defecto. `UNIQUE (customer_id, merchant_id, business_date)` aplica RN-02 (`uq_visits_customer_merchant_business_date`) |
 | created_at | TIMESTAMPTZ | No | Momento exacto, en UTC |
 | voided | BOOLEAN | No | Un sello mal cargado se anula, no se borra |
+| voided_by, voided_at, void_reason | UUID (FK users), TIMESTAMPTZ, TEXT | Sí | Quién la anuló, cuándo y por qué. `voided` es verdadero si y solo si `voided_at` tiene valor |
 
 ### `stamps`
 
@@ -143,6 +182,9 @@ Saldo de un cliente en un comercio: sellos con `redemption_id` nulo y `expires_a
 | users → sessions, verification_tokens | CASCADE | Sin usuario, sus sesiones y tokens no tienen sentido |
 | reviews → review_menu_items, review_photos, review_replies | CASCADE | Son partes de la reseña; solo se borran con ella |
 | users → merchant_members | CASCADE | La membresía no tiene valor sin el usuario |
+| users → favorites | CASCADE | La lista de favoritos es del usuario; sin él no se consulta |
+| users → idempotency_keys | CASCADE | Son respuestas guardadas de sus pedidos; sin usuario no se reintentan |
+| users → assistant_queries, review_flags, review_replies | RESTRICT | Registro de uso (RN-31) y de moderación |
 
 ## Datos sensibles
 

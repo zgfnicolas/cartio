@@ -15,6 +15,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Plantillas de issue "Spec" y "Ticket".
 - Guardia de agentes (`scripts/agent-guard/`) para Claude Code, Antigravity, Codex, Cursor y OpenCode, con tests en `node:test`. Bloquea el push a `main` y `develop`, `drizzle-kit push`, `down -v`, los `.env`, las migraciones y el lockfile. Pide confirmación para commit, push, PR, migraciones, dependencias y la configuración de CI, Docker o agentes. Las reglas fijas por herramienta repiten lo crítico.
 - Seis agentes de evaluación de solo lectura en `.agents/agents/` y la skill `/evaluate`; el sync los genera para Claude Code, Cursor, Codex y OpenCode.
+- Esquema completo de la base en Drizzle (`apps/api/src/db/schema/`, 23 tablas) con migraciones en `apps/api/drizzle/`, cliente de la base, seed de demo idempotente y scripts `db:generate`, `db:migrate`, `db:check` y `db:seed` (#1).
+- pgAdmin abre con la base local ya registrada (`docker/pgadmin/servers.json`) (#1).
 - Hooks de Git en `.husky/` (`pre-commit`, `commit-msg` y `pre-push`), `commitlint.config.mjs` y `.gitattributes`; se activan al instalar husky (Fase 1 del plan base).
 
 ### Cambiado

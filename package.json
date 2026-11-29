@@ -15,9 +15,14 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run db:generate -w apps/api --",
     "db:migrate": "npm run db:migrate -w apps/api",
+    "db:check": "npm run db:check -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "agents:sync": "node scripts/sync-agent-config.mjs",
     "agents:check": "node scripts/sync-agent-config.mjs --check"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
   }
 }
