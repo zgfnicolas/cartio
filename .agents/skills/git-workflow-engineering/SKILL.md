@@ -28,8 +28,8 @@ Mandan `AGENTS.md`, `CONTRIBUTING.md` (secciones "Specs, tickets y planes" y "Fl
 | `main` | — | — | Producción; solo recibe releases y hotfixes |
 | `develop` | `main` | — | Integración; rama por defecto en GitHub |
 | `<type>/<n°>-<descripción>` | `develop` | `develop` | Squash |
-| `release/vX.Y.Z` | `develop` | `main` y de vuelta a `develop` | Merge commit + tag `vX.Y.Z` |
-| `hotfix/vX.Y.Z` | `main` | `main` y de vuelta a `develop` | Merge commit + tag `vX.Y.Z` |
+| `release/vX.Y.Z` | `develop` | `main`; después, PR de `main` a `develop` | Merge commit en los dos + tag `vX.Y.Z` sobre el merge de `main` |
+| `hotfix/vX.Y.Z` | `main` | `main`; después, PR de `main` a `develop` | Merge commit en los dos + tag `vX.Y.Z` sobre el merge de `main` |
 
 - **Rama de ticket:** `<type>/<n°-issue>-<descripción>`, con la descripción en español, minúsculas, kebab-case, sin tildes ni `ñ` y de 60 caracteres como máximo. Ejemplos: `feat/42-escaneo-qr-local`, `fix/57-day-visit-medianoche`, `chore/63-husky-commitlint`.
 - **Un ticket = un issue = una rama = un plan = un PR.** El plan va en `docs/plans/<n°>-<slug-en-inglés>.md` (por ejemplo `docs/plans/42-scan-merchant-qr.md`) y se commitea en la misma rama.
@@ -62,7 +62,7 @@ Lo que cambia junto, va en el mismo commit:
 | un término del dominio nuevo | `GLOSSARY.md` |
 | `.agents/rules/` o `.agents/skills/` | las copias regeneradas con `npm run agents:sync` (el CI corre `agents:check`) |
 | una dependencia (con confirmación) | `package.json` del workspace, `package-lock.json` y `docs/stack.md` |
-| algo visible para usuarios o del equipo | la entrada en `CHANGELOG.md`, sección `[Sin publish]` |
+| algo visible para usuarios o del equipo | la entrada en `CHANGELOG.md`, sección `[Sin publicar]` |
 
 Una migración ya aplicada nunca se edita ni se reescribe en la historia: se corrige con una migración nueva.
 
@@ -77,9 +77,16 @@ Una migración ya aplicada nunca se edita ni se reescribe en la historia: se cor
    1. `release/vX.Y.Z` desde `develop`;
    2. cortar el `CHANGELOG.md` con la skill [release](../release/SKILL.md);
    3. PR a `main` con merge commit (sin squash);
-   4. tag `vX.Y.Z` en `main`;
-   5. PR de `main` a `develop` para traer el merge.
-7. **Hotfix:** `hotfix/vX.Y.Z` desde `main`, con un PR a `main` (merge commit y tag) y otro a `develop`.
+   4. tag `vX.Y.Z` sobre el merge commit de `main`, recién después del merge (`git tag -a vX.Y.Z -m "Versión X.Y.Z"` y `git push origin vX.Y.Z`);
+   5. PR **de `main` a `develop`** con merge commit, nunca desde la rama de release, y borrar la rama.
+
+   Volver desde la rama de release deja a cada rama con un merge commit vacío que la otra no tiene: `develop` queda "1 ahead, 1 behind" de `main`, como pasó en `v0.1.0`.
+7. **Hotfix:**
+   1. `hotfix/vX.Y.Z` desde `main`;
+   2. PR a `main` con merge commit;
+   3. tag `vX.Y.Z` sobre ese merge;
+   4. PR **de `main` a `develop`** con merge commit.
+8. **Tipo de merge:** squash solo para ticket → `develop`; merge commit para `release/*` → `main`, `hotfix/*` → `main` y `main` → `develop`.
 
 ## 4. Hooks, multiplataforma y secretos
 

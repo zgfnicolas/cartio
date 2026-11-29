@@ -15,7 +15,7 @@ Referencia de [git-workflow-engineering](../SKILL.md). Monorepo npm (`apps/api`,
 | Documentación | `docs/61-matriz-permisos` | `docs: actualiza la matriz de permisos del empleado` |
 | Skills o reglas de agentes | `chore/70-skill-git` | `chore(agents): adapta la skill de git a gitflow` |
 | Dependencia | `chore/75-update-zod` | `chore(deps): actualiza zod a 4.6.7` |
-| Release | `release/v0.1.0` | merge commit `Merge release/v0.1.0` + tag `v0.1.0` |
+| Release | `release/v0.1.0` | `chore: versión 0.1.0`; merge commit a `main` + tag `v0.1.0` sobre ese merge; PR de `main` a `develop` |
 | Hotfix | `hotfix/v0.1.1` | `fix(auth): corrige el refresh tras el redeploy` |
 
 Commit detallado:
@@ -200,7 +200,7 @@ Firma de commits opcional con SSH: `gpg.format = ssh`, `user.signingkey` con la 
 | Commiteé un `.env` o una clave | 1. Rotar ya (Supabase, Groq, secreto JWT) · 2. Avisar al equipo · 3. Limpiar la historia con `git filter-repo`, coordinado |
 | Choque de mayúsculas en Windows | `git mv agents.md tmp.md && git mv tmp.md AGENTS.md` |
 
-- **Arreglo urgente en producción:** `hotfix/vX.Y.Z` desde `main` → PR a `main` → CI en verde → merge commit y tag → Render y Vercel despliegan solos → PR de vuelta a `develop`. Si no da el tiempo, rollback por redeploy (ver [cicd-github-actions](../../cicd-github-actions/SKILL.md)).
+- **Arreglo urgente en producción:** `hotfix/vX.Y.Z` desde `main` → PR a `main` → CI en verde → merge commit y tag → Render y Vercel despliegan solos → PR **de `main` a `develop`** con merge commit. Si no da el tiempo, rollback por redeploy (ver [cicd-github-actions](../../cicd-github-actions/SKILL.md)).
 - **Migración rota ya aplicada en Supabase:** nunca `revert` del archivo de migración; nueva migración que corrige.
 
 ---

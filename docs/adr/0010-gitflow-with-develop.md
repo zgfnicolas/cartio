@@ -14,7 +14,7 @@ Estado: Aceptada
 ## Decisión
 Gitflow, con `develop` como rama por defecto en GitHub. Las reglas:
 - **Tickets:** cada uno es una rama `<tipo>/<n°-issue>-<descripción>` que entra a `develop` por PR con squash.
-- **Releases y hotfixes:** `release/vX.Y.Z` y `hotfix/vX.Y.Z` entran a `main` con merge commit y tag, y vuelven a `develop`.
+- **Releases y hotfixes:** `release/vX.Y.Z` y `hotfix/vX.Y.Z` entran a `main` con merge commit. El tag `vX.Y.Z` va sobre ese merge commit, después del merge. Después vuelven a `develop` con un PR **de `main` a `develop`**, también con merge commit, para que `develop` reciba los commits de la rama y el merge de `main`. Aclaración del 2026-11-29, tras la release `v0.1.0`; la decisión no cambia.
 - **Despliegue:** Render y Vercel despliegan producción solo desde `main`.
 - **Protección:** `main` y `develop` no aceptan push directo.
 
