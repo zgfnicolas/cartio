@@ -1,0 +1,133 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  geometry,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  time,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { users } from "./auth.ts";
+import { createdAt, id, updatedAt } from "./columns.ts";
+import { merchantRole } from "./enums.ts";
+
+// Lista cerrada de tipos de comercio. El slug va en inglés; name es el texto en español.
+export const merchantTypes = pgTable(
+  "merchant_types",
+  {
+    slug: text().notNull(),
+    name: text().notNull(),
+    sortOrder: smallint().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ name: "pk_merchant_types", columns: [t.slug] }),
+    unique("uq_merchant_types_name").on(t.name),
+    check("ck_merchant_types_slug_format", sql`slug ~ '^[a-z_]+$'`),
+  ],
+);
+
+// Un comercio se desactiva (active = false), no se borra: todo lo que cuelga usa RESTRICT.
+export const merchants = pgTable(
+  "merchants",
+  {
+    id: id(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    typeSlug: text().notNull(),
+    description: text(),
+    logoUrl: text(),
+    coverUrl: text(),
+    address: text().notNull(),
+    // Longitud, latitud. Para metros se castea a geography (RN-04, cerca tuyo).
+    location: geometry({ type: "point", mode: "xy", srid: 4326 }).notNull(),
+    phone: text(),
+    whatsapp: text(),
+    socialLinks: jsonb().notNull().default({}),
+    paymentMethods: text().array().notNull().default(sql`'{}'::text[]`),
+    services: text().array().notNull().default(sql`'{}'::text[]`), // delivery, takeaway, pet_friendly...
+    priceRange: smallint().notNull(),
+    // Promedio de reseñas publicadas; NULL con menos de 3 reseñas (RN-14).
+    averageScoreCache: numeric({ precision: 3, scale: 2 }),
+    reviewCount: integer().notNull().default(0),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_merchants", columns: [t.id] }),
+    foreignKey({
+      name: "fk_merchants_type",
+      columns: [t.typeSlug],
+      foreignColumns: [merchantTypes.slug],
+    }).onDelete("restrict"),
+    unique("uq_merchants_slug").on(t.slug),
+    index("ix_merchants_location").using("gist", t.location),
+    // El cast a geography no usa el índice de geometry: las consultas en metros repiten esta expresión.
+    index("ix_merchants_location_geography").using("gist", sql`(location::geography)`),
+    index("ix_merchants_type_active").on(t.typeSlug).where(sql`active`),
+    check("ck_merchants_name_length", sql`char_length(name) BETWEEN 2 AND 80`),
+    check("ck_merchants_slug_format", sql`slug ~ '^[a-z0-9-]+$'`),
+    check("ck_merchants_price_range", sql`price_range BETWEEN 1 AND 4`),
+    check("ck_merchants_average_score", sql`average_score_cache BETWEEN 1 AND 5`),
+    check("ck_merchants_review_count", sql`review_count >= 0`),
+  ],
+);
+
+// Franjas por día, en hora de Argentina (RN-40). Si closes_at < opens_at, termina al día siguiente.
+export const openingHours = pgTable(
+  "opening_hours",
+  {
+    id: id(),
+    merchantId: uuid().notNull(),
+    dayOfWeek: smallint().notNull(), // 0 = domingo
+    opensAt: time().notNull(),
+    closesAt: time().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_opening_hours", columns: [t.id] }),
+    foreignKey({
+      name: "fk_opening_hours_merchant",
+      columns: [t.merchantId],
+      foreignColumns: [merchants.id],
+    }).onDelete("restrict"),
+    index("ix_opening_hours_merchant_day").on(t.merchantId, t.dayOfWeek),
+    check("ck_opening_hours_day_of_week", sql`day_of_week BETWEEN 0 AND 6`),
+    check("ck_opening_hours_distinct_times", sql`opens_at <> closes_at`),
+  ],
+);
+
+// Dueño (uno por comercio) y empleados. Se consulta en cada pedido (RN-21).
+export const merchantMembers = pgTable(
+  "merchant_members",
+  {
+    userId: uuid().notNull(),
+    merchantId: uuid().notNull(),
+    role: merchantRole().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_merchant_members", columns: [t.userId, t.merchantId] }),
+    foreignKey({
+      name: "fk_merchant_members_user",
+      columns: [t.userId],
+      foreignColumns: [users.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_merchant_members_merchant",
+      columns: [t.merchantId],
+      foreignColumns: [merchants.id],
+    }).onDelete("restrict"),
+    index("ix_merchant_members_merchant").on(t.merchantId),
+    uniqueIndex("uq_merchant_members_one_owner").on(t.merchantId).where(sql`role = 'owner'`),
+  ],
+);

@@ -10,6 +10,8 @@ Requisitos: Node 26 (LTS, con [nvm](https://github.com/nvm-sh/nvm): `nvm use` le
 4. `npm run db:migrate && npm run db:seed`
 5. `npm run dev`
 
+Para cambiar la base: se edita el esquema en `apps/api/src/db/schema/`, se genera la migración con `npm run db:generate -- --name <cambio>`, se revisa el SQL (`.agents/rules/migrations.md`) y se aplica con `npm run db:migrate`. `npm run db:check` confirma que el esquema y las migraciones coinciden. Nunca `drizzle-kit push`.
+
 Para probar la cámara y el GPS desde un celular hace falta HTTPS: ver la sección "La cámara y el GPS" en docs/sad.md.
 
 ## Idiomas y nombres

@@ -29,10 +29,11 @@ Una fase por vez; una persona revisa antes de liberar la siguiente. Las fases 1 
 - [ ] `npm install` para generar el `package-lock.json`
 Criterio: `npm run lint` y `npm run typecheck` en verde; un commit dispara lint-staged y commitlint rechaza un mensaje mal formado; un push a `develop` desde la máquina se rechaza.
 
-### Fase 2 — Base de datos · Responsable: Back 2 · Estado: Pendiente
-- [ ] `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x y `pg` en `apps/api`; `drizzle.config.ts` con `casing: 'snake_case'` y `extensionsFilters: ['postgis']`
+### Fase 2 — Base de datos · Responsable: Back 2 · Estado: En curso (issue #1, plan docs/plans/1-database-schema.md)
+- [ ] `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x y `pg` en `apps/api`; `drizzle.config.ts` con `casing: 'snake_case'` y `extensionsFilters: ['postgis']`. Incluye el `package.json` y el `tsconfig` mínimos de `apps/api`, adelantados de la Fase 1
 - [ ] Migración manual `0000` con `CREATE EXTENSION IF NOT EXISTS postgis;` y `vector;` (`drizzle-kit generate --custom`)
-- [ ] Esquema inicial (nombres de docs/data_model.md): `users`, `sessions`, `verification_tokens`, `merchant_types`, `merchants`, `opening_hours`, `merchant_members`
+- [ ] Esquema completo (nombres de docs/data_model.md): las 23 tablas, de `users` a `idempotency_keys`. Se amplió desde las 7 tablas iniciales en el issue #1
+- [ ] pgAdmin con el servidor local registrado (`docker/pgadmin/servers.json`)
 - [ ] Scripts `db:migrate` y `db:seed`; seed mínimo con tipos de comercio y las cuentas de demo
 Criterio: `docker compose up -d && npm run db:migrate && npm run db:seed` corre sin errores sobre una base vacía.
 

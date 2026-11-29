@@ -5,26 +5,35 @@ services:
       POSTGRES_USER: cartio
       POSTGRES_PASSWORD: cartio
       POSTGRES_DB: cartio
-    ports: ["127.0.0.1:5432:5432"]   # solo esta máquina: credenciales de ejemplo
+    ports: ['127.0.0.1:5432:5432'] # solo esta máquina: credenciales de ejemplo
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cartio -d cartio"]
+      test: ['CMD-SHELL', 'pg_isready -U cartio -d cartio']
       interval: 5s
       retries: 10
 
   pgadmin:
     image: dpage/pgadmin4:9.13
     environment:
+      # No sirven para entrar en modo escritorio, pero la imagen los pide para arrancar.
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: admin
-    ports: ["127.0.0.1:5050:80"]
+      # Modo escritorio: un solo usuario interno, sin login ni contraseña maestra, y servers.json
+      # queda cargado en ese usuario. Es aceptable solo porque el puerto se publica en 127.0.0.1.
+      # Detalle y riesgo en apps/api/README.md › pgAdmin en modo escritorio.
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+    ports: ['127.0.0.1:5050:80']
+    volumes:
+      # Registra la base local cada vez que se crea el contenedor.
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
     depends_on:
       db:
         condition: service_healthy
 
   mailpit:
     image: axllent/mailpit:v1.34
-    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+    ports: ['127.0.0.1:8025:8025', '127.0.0.1:1025:1025']
 
 volumes:
   pgdata:
