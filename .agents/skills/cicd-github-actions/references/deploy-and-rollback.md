@@ -2,8 +2,11 @@
 
 Todo lo de esta página es configuración de despliegue: se propone y se espera confirmación. Los paneles de Render, Vercel y Supabase cambian seguido, así que verificá cada opción en su documentación antes de darla por cierta.
 
+## Entornos (estrategia B, ADR 0010)
+Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `develop` y **producción** desde `main`. Cada uno tiene su Web Service de Render, su proyecto de Supabase y sus propias variables y secretos, que nunca se comparten. Se arma en la Fase 6; antes, verificá en la página de precios que dos Web Services gratuitos entran en el cupo de la cuenta.
+
 ## Render (API)
-- Integración de Git: auto-deploy en cada push a `main`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
+- Integración de Git: el servicio de producción hace auto-deploy en cada push a `main`, y el de prueba en cada push a `develop`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
 - Build: `npm ci && npm run build -w apps/api`. Start: el entrypoint compilado del workspace.
 - Health check: `GET /health`. Render no pasa el tráfico a la versión nueva hasta que responde, y manda `SIGTERM` a la vieja, que tiene que apagarse en orden (`node-backend-engineering`).
 - Variables de entorno en el panel, nunca en el repo. `DATABASE_URL` apunta al pooler de Supabase (`postgresql-engineering`).
@@ -11,14 +14,14 @@ Todo lo de esta página es configuración de despliegue: se propone y se espera 
 
 ## Vercel (web)
 - Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- Una vista previa por PR. Las vistas previas tampoco se indexan (`semantic-html-seo-a11y`) y llaman a la API de producción por el rewrite de `/api/*`, salvo que se configure otra cosa. Tenelo en cuenta antes de probar flujos que escriben datos.
+- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Cómo se configura se decide en la Fase 6; verificalo en la documentación de Vercel.
 - El rewrite de `/api/*` y los headers viven en la configuración del proyecto o en `vercel.json`, que todavía no existe.
 - Producción se despliega con cada push a `main`.
 
 ## Migraciones a Supabase
 Las migraciones las genera drizzle-kit y se revisan según `.agents/rules/migrations.md`. Crearlas o modificarlas requiere confirmación. Nunca se usa `drizzle-kit push` contra Supabase.
 
-**Orden:** la migración se aplica **antes** de que se despliegue el código que la usa, y tiene que funcionar con el código que está corriendo. Render despliega la versión nueva mientras la vieja sigue atendiendo.
+**Orden:** la migración se aplica **antes** de que se despliegue el código que la usa, y tiene que funcionar con el código que está corriendo. Primero en la base de prueba, antes del merge a `develop`; después en producción, antes del merge de la release a `main`. Render despliega la versión nueva mientras la vieja sigue atendiendo.
 
 | Cambio | Cómo se parte (expand/contract) |
 |---|---|
@@ -33,7 +36,7 @@ Las migraciones las genera drizzle-kit y se revisan según `.agents/rules/migrat
    2. Aplicar la migración.
    3. Verificar con una consulta.
    4. Recién entonces mergear el código que la usa.
-2. **Job de GitHub Actions con un environment protegido** (`produccion`): `workflow_dispatch` o push a `main`, con la cadena de conexión como secreto del environment y `concurrency` sin cancelación. Los revisores obligatorios de un environment dependen del plan y de la visibilidad del repo. Si no están disponibles, la opción manual es más segura que un job sin control.
+2. **Job de GitHub Actions con un environment protegido** (`production`, y `staging` para la base de prueba): `workflow_dispatch` o push a `main`, con la cadena de conexión como secreto del environment y `concurrency` sin cancelación. Los revisores obligatorios de un environment dependen del plan y de la visibilidad del repo. Si no están disponibles, la opción manual es más segura que un job sin control.
 
 Render tiene un pre-deploy command para correr migraciones antes de cada deploy, pero no está disponible en las instancias gratuitas: verificalo antes de contar con él. Las migraciones nunca corren en el arranque del proceso.
 

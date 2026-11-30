@@ -62,12 +62,13 @@ Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesi�
 ### Fase 6 — CI y primer despliegue · Responsable: Back 1 · Estado: Pendiente
 - [ ] GitHub Actions: `npm ci`, lint, typecheck, tests y `npm run agents:check` en cada PR a `develop` y a `main`
 - [ ] GitHub: `develop` como rama por defecto; `main` y `develop` protegidas (PR con 1 aprobación, CI en verde, sin push directo ni force push)
-- [ ] Supabase: proyecto, extensiones, Data API desactivada, RLS en todas las tablas, migraciones aplicadas
-- [ ] Render: Web Service con Node 26 y la cadena del pooler de Supabase, que despliega solo desde `main`
-- [ ] Vercel: proyecto de `apps/web` con el rewrite de `/api/*` hacia Render; producción desde `main` y vistas previas por PR
+- [ ] Supabase: dos proyectos, prueba y producción (estrategia B, ADR 0010, nota del 2026-11-30); en cada uno, extensiones, Data API desactivada, RLS en todas las tablas y migraciones aplicadas
+- [ ] Verificar en la página de precios de Render que dos Web Services gratuitos entran en el cupo mensual de la cuenta, antes de crear el segundo
+- [ ] Render: dos Web Services con Node 26, cada uno con la cadena del pooler de su proyecto de Supabase: producción despliega solo desde `main` y prueba desde `develop`
+- [ ] Vercel: proyecto de `apps/web`; producción desde `main` con el rewrite de `/api/*` hacia la API de producción, y vistas previas por PR con el rewrite hacia la API de prueba, del mismo sitio para que funcione la cookie de sesión
 - [ ] Verificar la versión de PostGIS de Supabase y anotarla en docs/stack.md
-- [ ] `docs/deployment.md` con entornos, variables, cómo desplegar y el flujo de release (Gitflow, ADR 0010)
-Criterio: registro y login funcionan en la URL de Vercel desde un celular.
+- [ ] `docs/deployment.md` con los tres entornos (local, prueba y producción), las variables de cada uno, cómo desplegar, en qué orden se aplican las migraciones y el flujo de release (Gitflow, ADR 0010)
+Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.
 
 ## Notas de revisión
 

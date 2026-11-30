@@ -8,6 +8,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - el tag va sobre el merge commit de `main`, después del merge;
   - la vuelta a `develop` es un PR de `main` a `develop` con merge commit;
   - squash solo para los tickets (#6).
+- Estrategia de entornos para la Fase 6: `develop` se despliega a un entorno de prueba con su propia API en Render y su propia base en Supabase, y las vistas previas de Vercel dejan de llamar a producción (ADR 0010, nota del 2026-11-30; plan base; skill `cicd-github-actions`) (#8).
 
 ## [0.1.0] - 2026-11-29
 ### Agregado

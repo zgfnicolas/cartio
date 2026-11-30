@@ -27,7 +27,7 @@ Gitflow, con `develop` como rama por defecto en GitHub. Las reglas:
 - (+) `main` siempre refleja lo que está en producción, con un tag por versión.
 - (+) Los arreglos urgentes no esperan a lo que está a medio integrar en `develop`.
 - (−) Más ramas y más pasos que con GitHub Flow: cada release y cada hotfix se mergean dos veces.
-- (−) No hay entorno de staging para `develop`: el plan gratuito de Render tiene una sola instancia, y las vistas previas de Vercel cubren la web.
+- (−) No hay entorno de staging para `develop`: el plan gratuito de Render tiene una sola instancia, y las vistas previas de Vercel cubren la web. Reemplazada por la nota del 2026-11-30.
 - Dependabot apunta a `develop`.
 
 ## Nota (2026-11-29)
@@ -38,3 +38,22 @@ Desde entonces:
 - la vuelta es un PR **de `main` a `develop`** con merge commit, que trae también ese merge.
 
 La decisión (Gitflow con `develop` por defecto) no cambia; cambia el mecanismo de vuelta. Los pasos están en `CONTRIBUTING.md`.
+
+## Nota (2026-11-30)
+Se reemplaza la consecuencia "No hay entorno de staging para `develop`" (#8). Cuando se arme el despliegue (Fase 6 del plan base), los entornos van a ser estos:
+
+| Entorno | Rama | API | Base | Web |
+|---|---|---|---|---|
+| Local | la del ticket | `npm run dev` | Docker | `npm run dev` |
+| Prueba | `develop` (cada merge) | segundo Web Service de Render | segundo proyecto de Supabase | vistas previas de Vercel |
+| Producción | `main` (cada release o hotfix) | Web Service de Render | proyecto de Supabase de producción | producción de Vercel |
+
+- No se suma una rama de staging: el flujo de Git no cambia. `develop` se despliega sola al entorno de prueba.
+- Las vistas previas de Vercel dejan de llamar a la API de producción: probar un PR ya no escribe en los datos de la demo.
+- Antes de cada release, lo acumulado en `develop` se prueba desde un celular con HTTPS: la cámara (QR) y el GPS (geocerca, RN-04).
+- Las migraciones se aplican primero en la base de prueba, al mergear en `develop`, y en producción recién con la release.
+
+Queda para resolver en la Fase 6:
+- **Cupo gratuito de Render.** Lo de "una sola instancia" no está verificado. Hay que confirmar en la página de precios que dos Web Services gratuitos entran en las horas mensuales de la cuenta.
+- **Mismo sitio en las vistas previas.** La sesión depende de que la web y la API compartan sitio: la cookie del refresh es `SameSite=Strict` y se llega a la API por el rewrite de `/api/*` (ADR 0004, `docs/sad.md`). Un `VITE_API_URL` hacia otro dominio rompe la cookie, así que el rewrite de las vistas previas tiene que apuntar a la API de prueba sin dejar de ser del mismo sitio.
+- **Proyecto de prueba en pausa.** Supabase pausa un proyecto gratuito con poca actividad. Hay que despertarlo antes de probar una release.
