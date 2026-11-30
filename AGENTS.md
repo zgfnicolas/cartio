@@ -82,7 +82,7 @@ Detalle: docs/sad.md
   - PR hacia `develop`, que se mergea con squash.
 - `main` solo recibe `release/vX.Y.Z` y `hotfix/vX.Y.Z`. Nunca hagas push directo a `main` ni a `develop`.
 - **Releases y hotfixes:** merge commit a `main`, tag `vX.Y.Z` sobre ese merge (después del merge) y PR **de `main` a `develop`** con merge commit, nunca desde la rama de release.
-- **Commits:** Conventional Commits con el tipo en inglés y el scope y la descripción en español, con el scope tomado del glosario: `feat(sellos): agrega el escaneo del QR del local`. Footer con `Closes #42` y `Refs: RN-02`.
+- **Commits:** Conventional Commits con el tipo en inglés y el scope y la descripción en español, con el scope tomado del glosario: `feat(sellos): agrega el escaneo del QR del comercio`. Footer con `Closes #42` y `Refs: RN-02`.
 - Detalle en CONTRIBUTING.md y en la skill `git-workflow-engineering`.
 
 ## Límites

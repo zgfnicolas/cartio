@@ -13,7 +13,7 @@ const peakAssistantRequests = (customers * assistantQueriesPerDay) / (24 * 60) *
 const bytesPerEmbedding = 384 * 4;                                        // ~1,5 kB por producto o reseña
 const embeddings = 15 * 30 + 200;                                         // productos + reseñas ≈ 650 → ~1 MB
 ```
-Conclusión típica: la base, la CPU y la red sobran. Lo que limita son las cuotas gratuitas (pedidos por minuto y por día de Groq, envíos de Gmail, conexiones del pooler de Supabase) y que Render duerme la API. Por eso el diseño se concentra en esos límites, no en "escalar".
+Conclusión típica: la base, la CPU y la red sobran. Lo que limita son las cuotas gratuitas (pedidos y tokens por minuto de Groq, envíos de Mailjet, conexiones del pooler de Supabase) y que Render duerme la API. Por eso el diseño se concentra en esos límites, no en "escalar".
 
 ### Disponibilidad compuesta
 - En serie (todo tiene que andar): Vercel × Render × Supabase. Tres servicios al 99,9 % dan cerca de 99,7 %, y el plan gratuito no promete ni eso.
@@ -30,7 +30,7 @@ Conclusión típica: la base, la CPU y la red sobran. Lo que limita son las cuot
 | Supabase Storage | Logos, portadas, fotos de reseñas | Subida directa desde el navegador con URL firmada |
 | SSE | La respuesta del asistente en vivo | Más simple que WebSockets; la desconexión corta la llamada a Groq |
 | Groq | LLM del asistente | Proveedor intercambiable por variables de entorno; cuota gratuita |
-| Gmail SMTP | Verificación y recuperación de contraseña | Límite diario de envíos |
+| Mailjet (API HTTPS) | Verificación, recuperación de contraseña y bienvenida del dueño | 200 envíos por día; sin dominio propio puede caer en spam |
 
 ## Bloques que no usa, y cuándo harían falta
 | Bloque | Haría falta cuando… |
@@ -55,7 +55,7 @@ Cada uno de estos es una puerta que se abre con un ADR, una medición y confirma
 | Operación | Consistencia | Cómo |
 |---|---|---|
 | Sumar un sello (RN-01 a RN-04) | Fuerte | Una transacción; constraint de visita del día; token consumido con `UPDATE ... WHERE used_at IS NULL` |
-| Canjear (RN-07, RN-09) | Fuerte | Transacción con `FOR UPDATE` sobre los sellos más viejos |
+| Canjear (RN-07, RN-09) | Fuerte | Transacción con `FOR UPDATE` sobre los sellos que vencen antes |
 | Publicar una reseña (RN-10, RN-11) | Fuerte | FK a la visita + `UNIQUE` |
 | Puntaje bayesiano de un comercio (RN-15) | Puede estar algo viejo | Se calcula al consultar; si se precalcula, con la tolerancia escrita |
 | Listado y mapa | Puede tener un minuto | Caché del cliente (TanStack Query) |
@@ -69,7 +69,7 @@ UUID en todas las tablas (`db.md`). Si un ID aparece en una URL pública (la fic
 // El correo sale después de confirmar; si falla, el usuario puede pedir otro
 const { user, token } = await deps.db.transaction(async (tx) => deps.repo.register(tx, data));
 await deps.email.sendVerification(user.email, token).catch((e) => {
-  deps.logger.warn({ event: "dependencia.fallo", dependencia: "smtp", err: e }, "No se envió la verificación");
+  deps.logger.warn({ event: "dependencia.fallo", dependencia: "mail", err: e }, "No se envió la verificación");
 });
 ```
 - Si el efecto **no puede perderse** (un aviso a un sistema externo del que depende dinero), se escribe en una tabla outbox dentro de la misma transacción y otro proceso lo publica con reintentos. En Cartio no hay un caso así hoy: el correo se puede reenviar.

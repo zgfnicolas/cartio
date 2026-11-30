@@ -61,7 +61,7 @@ Hoy no hay una decisión tomada sobre el service worker. Si se agrega (`vite-plu
 ## La API dormida
 - La primera request después de 15 minutos puede tardar hasta un minuto.
 - La UI lo dice después de unos segundos ("Estamos despertando el servidor…"), con una opción para esperar o volver (ver `ux-laws-react`).
-- Al abrir la app se puede disparar un `GET /health` temprano, en paralelo con la carga del shell, para que la API vaya despertando.
+- Al abrir la app se puede disparar un `GET /api/health` temprano, en paralelo con la carga del shell, para que la API vaya despertando.
 - No uses `setInterval` en el cliente para mantener la API despierta: gasta batería y datos.
 
 ## Fallbacks por dominio

@@ -1,92 +1,248 @@
 # Reglas de negocio
 
-Cada regla tiene un ID que se cita en el código (`// RN-02`) y en el nombre de su test (`rn02 rechaza la segunda visita del día`).
+Cada regla tiene un ID que se cita en el código (`// RN-02`) y en el nombre de su test (`rn02 rechaza la segunda visita del día`). Los términos en **negrita** están en [GLOSSARY.md](../GLOSSARY.md).
+
+Los IDs no se renumeran: una regla nueva toma el primer número libre de su sección.
 
 ## Visitas y sellos
 
 ### RN-01 — Solo el servidor suma sellos
-Un sello existe solo si la API registra una visita válida, por uno de los dos métodos: el empleado escanea el QR del cliente, o el cliente escanea el QR del local. El celular nunca suma sellos por su cuenta.
+Un sello existe solo si la API registra una visita válida, por uno de los dos caminos:
+- el empleado escanea el **QR del cliente**;
+- el cliente escanea el **QR del comercio** en el **Modo caja**.
+
+El celular nunca suma sellos por su cuenta.
 - Origen: decisión del equipo (fidelización no falsificable)
 - Se aplica en: `stamps.service.ts`
 
 ### RN-02 — Una visita por día por comercio
-Un cliente suma como máximo una visita, y por lo tanto un sello, por día en cada comercio. El día se calcula en hora de Argentina (RN-40). Un segundo intento el mismo día responde 409.
+Un cliente suma como máximo una visita, y por lo tanto un sello, por día de negocio en cada comercio (RN-40). Un segundo intento el mismo día responde 409. Una **Visita anulada** sigue ocupando su día (RN-25).
+- La caja ve "Este cliente ya sumó el sello de hoy".
+- El cliente ve "Ya sumaste el sello de hoy".
 - Origen: decisión del equipo
-- Se aplica en: restricción `uq_visits_customer_merchant_business_date` (`UNIQUE (customer_id, merchant_id, business_date)`) de `visits` y en `stamps.service.ts`
+- Se aplica en: restricción `uq_visits_customer_merchant_business_date` de `visits` y en `stamps.service.ts`
 
 ### RN-03 — Tokens de QR de un solo uso
-Los tokens de los dos QR los firma el servidor, vencen a los 60 s y se pueden usar una sola vez. Un token vencido o usado se rechaza.
+Los tokens del QR del cliente y del QR del comercio los firma el servidor, vencen a los 60 s y se usan una sola vez. Las dos pantallas piden un token nuevo cada 30 s, así el QR visible siempre tiene margen. Un token vencido o usado se rechaza.
 - Se aplica en: `stamps.service.ts` (tabla `qr_tokens`)
 
-### RN-04 — Geocerca del método B
-Para sumar un sello escaneando el QR del local, la ubicación del cliente tiene que estar a menos de 150 m del comercio. Sin ubicación, se ofrece el método A.
+### RN-04 — Geocerca del QR del comercio
+Para sumar un sello escaneando el QR del comercio:
+- **Distancia:** el cliente tiene que estar a **150 m o menos** de la ubicación del comercio.
+- **Precisión:** se rechaza si el celular informa una precisión peor que 100 m, con el mensaje "Activá la ubicación precisa".
+- **Sin ubicación:** se ofrece el QR del cliente.
+- **Privacidad:** la ubicación del cliente no se guarda ni se escribe en los logs.
 
 ### RN-05 — Un sello por visita, sin importar el monto
 Cada visita válida suma exactamente un sello, independientemente de lo que se gastó.
 - Origen: decisión del equipo (2026-11-27)
 
 ### RN-06 — Vencimiento de los sellos
-Los sellos vencen a los 180 días de obtenidos (configurable por comercio en `stamp_programs.expiration_days`). El saldo cuenta solo los sellos sin canjear y sin vencer.
+Los sellos vencen a los **180 días** de obtenidos.
+- **Configuración:** el dueño puede cambiar el plazo de su comercio entre 30 y 365 días (`stamp_programs.expiration_days`).
+- **Sin efecto retroactivo:** el cambio vale solo para los sellos nuevos; cada sello guarda su vencimiento al crearse.
+- **Saldo:** el saldo cuenta los sellos que no están canjeados, no vencieron y no pertenecen a una visita anulada.
 
-### RN-08 — Separación de funciones en la caja
-Un empleado o dueño no puede confirmar una visita propia en el comercio donde trabaja.
+### RN-08 — Nadie opera en su propio comercio como cliente
+Un **Miembro del comercio** (dueño o empleado) no puede sumar sellos, pedir canjes ni reseñar en el comercio donde es miembro. Tampoco puede confirmar su propia visita ni entregarse un canje. En otros comercios es un cliente más.
+
+Si alguien pasa a ser miembro de un comercio donde ya tenía actividad como cliente:
+- conserva sus sellos, pero no puede canjearlos mientras sea miembro;
+- sus canjes pendientes en ese comercio se cancelan;
+- sus reseñas siguen publicadas.
+- Se aplica en: el servicio, contra `merchant_members`; los CHECK `ck_visits_staff_not_customer` y `ck_redemptions_delivered_by_not_customer` cubren el caso de la misma persona.
+
+### RN-25 — Anulación de visitas
+El dueño puede anular una visita de su comercio dentro de las **24 h** siguientes a registrarla, con un motivo.
+- **Sello ya canjeado:** no se puede anular si su sello ya se usó en un canje entregado. La anulación bloquea el sello (`FOR UPDATE`) y vuelve a comprobar que no esté consumido, así no compite con una entrega simultánea.
+- **Saldo y reseñas:** al anularla, su sello sale del saldo y la visita deja de habilitar una reseña nueva.
+- **Si ya tenía una reseña,** la reseña **no se oculta sola**. Queda marcada para que la revise el administrador, con una **Denuncia** automática a nombre del dueño y el motivo de la anulación (RN-16). Si el dueño ya tenía una denuncia abierta sobre esa reseña, se usa esa. El admin decide si la oculta o si la deja publicada. Así la anulación no sirve para censurar reseñas.
+- **Historial:** la visita anulada queda en el historial y **sigue ocupando el día** (RN-02). No se puede "anular y volver a sumar".
 
 ## Canjes
 
 ### RN-07 — Canje en dos pasos
-El cliente pide el canje y se crea un canje pendiente con un código que vence a los 15 min. Los sellos se descuentan recién cuando el empleado lo marca como entregado; si vence, no se descuenta nada.
+1. **Pedido.** El cliente pide el canje de una recompensa y se crea un canje pendiente con:
+   - un **Código de canje** de 6 dígitos;
+   - el costo en sellos que tenía la recompensa en ese momento;
+   - un vencimiento a los 15 min.
+2. **Saldo.** Para pedir, el saldo tiene que alcanzar. Los sellos se descuentan recién al entregar.
+3. **Uno por comercio.** El cliente puede tener **un solo canje pendiente por comercio**. Antes de crear uno nuevo, en la misma transacción, se marcan como vencidos los pendientes de ese cliente en ese comercio que ya pasaron su vencimiento. Así un canje vencido que nadie leyó no bloquea el pedido.
+4. **Entrega.** El empleado **ingresa** el código de 6 dígitos que le muestra el cliente. La lista de pendientes del **Modo caja** sirve solo para consultar.
+5. **Una sola transición.** El paso de pendiente a entregado, cancelado o vencido es atómico (`UPDATE ... WHERE status = 'pending'`). Si dos empleados entregan el mismo código, o el cliente cancela mientras se entrega, el segundo intento responde 409.
+6. **Saldo al entregar.** Al entregar se vuelve a validar el saldo. Si ya no alcanza, porque venció un sello o se anuló una visita, el canje queda vencido (ese cambio se confirma) y se responde 409.
+7. **Cancelación.** El cliente puede cancelar su canje pendiente.
+8. **Vencimiento.** Un canje pendiente vence solo a los 15 min. El vencimiento se aplica cada vez que se lee o se escribe un canje; no hay proceso en segundo plano.
 
-### RN-09 — Se descuentan los sellos más viejos
-Al entregar un canje se marcan como usados los N sellos más antiguos del cliente en ese comercio (N = costo de la recompensa), bloqueándolos dentro de la transacción para que dos canjes simultáneos no usen los mismos.
+### RN-09 — Se descuentan los sellos que vencen antes
+Al entregar un canje se marcan como usados los N sellos válidos del cliente en ese comercio que **vencen antes** (N = el costo guardado en el canje). Se bloquean dentro de la transacción para que dos entregas simultáneas no usen los mismos.
+
+### RN-26 — Recompensas
+- **Qué es.** Una recompensa es **un producto del menú del comercio, cantidad 1**, que se regala a cambio de una cantidad de sellos (entre 1 y 50). Por ejemplo, un café por 10 sellos.
+- **Varias por comercio.** Un comercio puede tener varias recompensas.
+- **Cambio de costo.** Vale solo para los canjes que se pidan después.
+- **Desactivación.** Desactivar una recompensa no cancela los canjes pendientes.
+- **Producto archivado.** Si el producto se archiva, la recompensa se desactiva sola.
 
 ## Estados
 
 ```
-Canje:  pendiente → entregado
-        pendiente → expirado
-Visita: registrada (no se edita; un sello mal cargado se anula y queda en el historial)
+Visita:  registrada → anulada                     (RN-25)
+Canje:   pendiente → entregado                     (RN-07)
+         pendiente → vencido                       (a los 15 min, o al entregar sin saldo)
+         pendiente → cancelado                     (por el cliente, por la baja del cliente o por la desactivación del comercio)
+Reseña:  publicada → oculta                        (moderación, RN-16)
+         oculta    → publicada                     (el admin la restaura, salvo que su visita esté anulada, RN-16)
+         publicada | oculta → borrada              (por su autor, RN-13, o por su baja, RN-23; no se restaura)
+Denuncia: abierta → aceptada | rechazada           (RN-16)
+Comercio: activo ⇄ desactivado                     (RN-24)
+Usuario:  activo → dado de baja                    (RN-23, irreversible)
 ```
 
 ## Reseñas
 
 ### RN-10 — Solo con visita verificada
-Toda reseña está asociada a una visita registrada del mismo cliente en el mismo comercio. Sin visita, la API rechaza la reseña.
+Toda reseña se crea sobre una visita registrada, no anulada, del mismo cliente en el mismo comercio. Sin visita, la API rechaza la reseña.
+- **Contenido obligatorio:**
+  - la puntuación general (1 a 5);
+  - **al menos un producto** del menú con su puntaje (1 a 5);
+  - un texto de **80 a 2000 caracteres**.
+- **Visita anulada después:** si la visita se anula después de reseñarla, la reseña sigue existiendo y pasa por moderación (RN-25).
 
 ### RN-11 — Una reseña por visita
-Una visita admite una sola reseña (`reviews.visit_id` es único).
+Una visita admite una sola reseña (`reviews.visit_id` es único). Si el autor la borra, esa visita no habilita otra.
 
 ### RN-12 — Ventana de 7 días
-Una visita se puede reseñar durante los 7 días siguientes.
+Una visita se puede reseñar durante los **7 × 24 h** siguientes a su registro.
 
-### RN-13 — Edición por 48 horas
-El autor puede editar su reseña durante las 48 h siguientes a publicarla.
+### RN-13 — Edición por 48 horas y borrado
+- **Edición.** El autor puede editar su reseña durante las 48 h siguientes a publicarla. Puede cambiar todo menos la visita. Al editar se recalculan la **Puntuación** y la búsqueda del asistente.
+- **Reseña oculta.** No se puede editar.
+- **Borrado.** El autor puede borrar su reseña en cualquier momento. Es un borrado lógico: deja de verse y de contar para la **Puntuación**.
 
 ### RN-14 — Puntuación visible desde 3 reseñas
-La puntuación de un comercio o de un plato se muestra cuando tiene al menos 3 reseñas; antes figura como "Nuevo".
+La **Puntuación** es un promedio simple sobre las reseñas publicadas (no ocultas ni borradas):
+- **de un comercio:** el promedio de la puntuación general de sus reseñas;
+- **de un producto:** el promedio del puntaje que ese producto recibió dentro de las reseñas (`review_menu_items.score`).
+
+Se muestra desde 3 reseñas; antes figura como "**Nuevo**".
+- **Datos.** El sistema guarda siempre la suma y la cantidad. "Nuevo" es solo cómo se muestra.
+- **Filtro.** El filtro "≥ N estrellas" usa la Puntuación y deja afuera a los "Nuevo".
+- **Mantenimiento.** Lo actualiza el servicio cada vez que una reseña se publica, se edita, se borra, se oculta o se restaura.
 
 ### RN-15 — Puntaje ajustado para comparar
-Para ordenar y recomendar se usa el promedio bayesiano: puntaje = v/(v+m)·R + m/(v+m)·C, con R el promedio del ítem, v su cantidad de reseñas, C el promedio general y m = 5.
+Para ordenar listados y para que el asistente elija "el mejor" se usa el **Puntaje ajustado** (promedio bayesiano):
+
+puntaje = v/(v+m)·R + m/(v+m)·C
+
+- R es la Puntuación del ítem (RN-14) y v su cantidad de reseñas publicadas: las del comercio, o las que incluyen al producto.
+- m = 5.
+- C es el promedio de todas las reseñas publicadas. Se calcula **por separado** para comercios y para productos.
+- Los "Nuevo" también entran en el orden con este puntaje.
+
+### RN-16 — Denuncias y moderación
+- **Quién denuncia.** Un cliente, empleado o dueño con el email verificado, incluido el dueño sobre reseñas de su propio comercio. El admin no denuncia: modera. Una denuncia por persona y reseña, con un motivo. La anulación de una visita con reseña crea una denuncia automática (RN-25).
+- **Pantalla del admin.** El admin ve las denuncias abiertas:
+  - **Aceptar** oculta la reseña y sus fotos.
+  - **Rechazar** la deja como está.
+  - En los dos casos, se resuelven a la vez todas las denuncias abiertas de esa reseña.
+- **Sin denuncia.** El admin también puede ocultar o restaurar una reseña sin que haya una denuncia. **No se puede restaurar** una reseña cuya visita está anulada, ni una borrada.
+- **Qué ve el autor.** Sigue viendo su reseña, marcada como "oculta por moderación". No se mandan mails de aviso.
+- **Puntuación.** Una reseña oculta no cuenta para la Puntuación ni para el asistente.
+- **Respuestas.** Las respuestas del dueño no se pueden denunciar.
+
+### RN-17 — Fotos de reseñas
+- **Cantidad y formato.** Una reseña puede tener hasta **3 fotos**, en JPG, PNG o WebP.
+- **Tamaño.** El celular las reduce a 1280 px de lado mayor antes de subirlas, con un máximo de 2 MB cada una.
+- **Subida:** la API firma la subida solo para el autor de una reseña propia y valida en el servidor el tipo y el tamaño. No confía en el recorte del celular. La base guarda la ruta del objeto que la API firmó, nunca una URL enviada por el cliente.
+- **Ocultamiento y borrado:**
+  - si la reseña se oculta, sus fotos dejan de verse en la app;
+  - si se borra (por su autor o por la baja), también se borran los archivos del bucket. Como el bucket es de lectura pública, es la única forma de que dejen de ser accesibles por su enlace.
+
+### RN-18 — Respuestas del dueño
+El dueño puede tener una respuesta por cada reseña publicada de su comercio, de hasta 1000 caracteres. Puede editarla o borrarla sin plazo, y después de borrarla puede volver a responder. Si la reseña se oculta o se borra, la respuesta deja de verse con ella. Los empleados no responden.
 
 ## Comercios y usuarios
 
 ### RN-20 — Alta de comercios por el administrador
-Los comercios y sus dueños los da de alta un administrador; no hay autoregistro de comercios.
+Los comercios los da de alta un administrador; no hay autoregistro de comercios.
+- **Datos obligatorios:** nombre, tipo, dirección, ubicación, **Rango de precio** y al menos un horario.
+- **Programa de sellos.** Se crea en la misma operación, con 180 días de vencimiento.
+- **Publicación.** El comercio queda publicado al crearse.
+- **Dueño con cuenta.** El admin indica el email del dueño. Si ya tiene cuenta, recibe la membresía de dueño.
+- **Dueño sin cuenta.** Se crea la cuenta con una contraseña aleatoria que nadie conoce, y se le manda un mail para que defina la suya (el mismo mecanismo que la recuperación de contraseña, con vencimiento a las 24 h).
+- **Verificación.** Definir la contraseña con ese enlace **verifica el email**. Un dueño con cuenta sin verificar recibe el mismo enlace.
+- **Un solo dueño.** Cada comercio tiene un solo dueño. Solo el admin puede transferir el comercio a otro usuario. El nuevo dueño nunca puede ser un administrador (RN-27).
 
-### RN-21 — Empleados invitados por el dueño
-Un dueño invita empleados por email; quitar un empleado le saca el acceso en el siguiente pedido.
+### RN-21 — Empleados agregados por el dueño
+El dueño **agrega** como empleado a una persona que ya tiene cuenta con el email verificado, buscándola por su email. No hay invitaciones pendientes.
+- Una persona puede ser empleada de varios comercios. Un administrador nunca puede ser empleado (RN-27).
+- Quitar a un empleado le saca el acceso en su siguiente pedido.
+- La búsqueda por email responde "No hay una cuenta verificada con ese email" si no encuentra a nadie. Es una excepción deliberada a no revelar qué emails existen, acotada por un límite de búsquedas (RNF-08).
+- El dueño ve de sus empleados el nombre y el email que él mismo ingresó.
 
 ### RN-22 — Email verificado
-Un cliente con el email sin verificar puede navegar, pero no puede sumar sellos ni reseñar.
+- **Plazos.** El enlace de verificación vence a las **24 h** y se puede reenviar hasta 3 veces por hora. El de recuperación de contraseña vence a **1 h**.
+- **Sin verificar**, un usuario solo puede navegar, editar su perfil, marcar **Favoritos** y darse de baja. No puede sumar sellos, canjear, reseñar, denunciar ni usar el asistente.
+- **Al verificar el email** se cierran las demás sesiones de esa cuenta. Así, si alguien registró el email de otra persona, pierde el acceso cuando la dueña real lo verifica y define su contraseña.
+- **Email fijo.** El email no se puede cambiar en el MVP.
+
+### RN-23 — Baja del usuario
+El usuario puede darse de baja desde su perfil, confirmando con su contraseña. Es **irreversible**.
+- **Efectos de la baja:**
+  - se cierran todas sus sesiones, y la API rechaza el access token vigente desde ese momento;
+  - su email y su nombre se reemplazan por datos anónimos, y la contraseña queda invalidada;
+  - pierde sus sellos;
+  - se cancelan sus canjes pendientes;
+  - se borran sus favoritos y sus consultas al asistente;
+  - si es empleado, pierde sus membresías.
+- **Reseñas.** Al pedir la baja, el usuario elige:
+  - **conservarlas:** siguen publicadas, firmadas como "Usuario dado de baja";
+  - **borrarlas:** borrado lógico, con borrado de sus fotos del bucket.
+
+  Si las conserva, es una seudonimización: el texto puede tener datos personales, y la pantalla de baja lo avisa.
+- **Dueños.** Un dueño no puede darse de baja hasta que el admin transfiera su comercio.
+- **Sin suspensión.** El admin no suspende cuentas en el MVP.
+
+### RN-24 — Comercio desactivado
+Solo el admin desactiva o reactiva un comercio. Mientras está desactivado:
+- no aparece en el listado, el mapa, la ficha ni el asistente;
+- sus clientes siguen viendo su cartón, pero no pueden sumar sellos ni canjear;
+- sus canjes pendientes se cancelan;
+- sus miembros no entran a su panel ni a su **Modo caja**.
+
+- **Visitas previas:** las visitas de los 7 días anteriores a la desactivación no se pueden reseñar mientras dure.
+- **Al reactivarlo,** vuelve la operación. Los canjes cancelados no se restituyen, y los sellos siguieron venciendo durante la desactivación.
+
+### RN-27 — Roles excluyentes
+Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administrador modera y da de alta comercios, pero no suma sellos, no canjea, no reseña, no denuncia ni usa el asistente. **Tampoco puede ser dueño ni empleado** de un comercio: el alta, la transferencia y la búsqueda de empleados rechazan a un administrador. Un cliente puede ser, además, dueño o empleado de comercios.
 
 ## Asistente de IA
 
 ### RN-30 — Solo datos del sistema
-El asistente responde únicamente con comercios, platos y reseñas que existen en la base, citando cada uno. Si no hay datos, lo dice. El texto de las reseñas se trata como dato, nunca como instrucción.
+El asistente responde únicamente con comercios, productos y reseñas que existen en la base, citando cada uno. Si no hay datos, lo dice. El texto de las reseñas se trata como dato, nunca como instrucción.
+- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15).
+- **Qué devuelven las herramientas:** solo comercios activos, productos no archivados y reseñas publicadas y no borradas. De cada reseña va solo el texto y los puntajes, sin datos del autor (ni nombre, ni ids de usuario, ni email).
+- **Validación:** el servidor comprueba que cada comercio y producto citado en la respuesta haya salido de las herramientas.
+- Las preferencias del usuario (vegano, sin TACC) no se usan en el MVP.
 
 ### RN-31 — Límite de uso
-Cada cliente puede hacer hasta 20 consultas por día al asistente.
+Cada cliente puede hacer hasta **20 consultas por día de negocio** (RN-40).
+- **Qué cuenta.** Solo las consultas que obtuvieron una respuesta. La consulta se **reserva al empezar**, en la misma transacción que controla el límite, y se devuelve si falla. Así varios pedidos simultáneos no superan el tope.
+- **Una a la vez.** Una consulta por vez por cliente, y como máximo 3 por minuto (RNF-08).
+- **Saturación.** Si el proveedor de IA está saturado (429), la API responde 503 con "El asistente está ocupado, probá en un minuto" y no descuenta la consulta.
+- **Sin historial.** Cada consulta es independiente.
+- **Rondas de herramientas.** Como máximo dos rondas.
+- **Retención.** Las consultas se borran a los 30 días. La purga se hace al registrar una consulta nueva, sin proceso en segundo plano.
 
 ## Tiempo
 
 ### RN-40 — Zona horaria del negocio
-Todas las reglas que hablan de "día" u "horario" (visita del día, abierto ahora, vencimientos) se calculan en `America/Argentina/Buenos_Aires`. La base guarda las fechas en UTC.
+Todas las reglas que hablan de "día" u "horario" se calculan en `America/Argentina/Buenos_Aires`: la visita del día, el límite del asistente y "abierto ahora". La base guarda los instantes en UTC. Los vencimientos de sellos, canjes y tokens son instantes, no días.
+
+### RN-41 — Horarios y "abierto ahora"
+- **Franjas por día.** Un comercio carga sus franjas por día de la semana. No se superponen dentro del mismo día ni con la parte de la franja nocturna del día anterior que pasa la medianoche.
+- **Medianoche.** Una franja puede pasar la medianoche (20:00–02:00): cuenta como abierta hasta las 02:00 del día siguiente.
+- **Las 24 h.** Abrir las 24 h se carga como 00:00–00:00.
+- **Sin horarios.** Un comercio sin horarios cargados nunca figura "abierto".
+- **Fuera del MVP.** Feriados y cierres temporales.

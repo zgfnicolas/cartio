@@ -15,7 +15,7 @@ await deps.db.transaction(async (tx) => {
   // ... repositorios con tx
 }, { isolationLevel: "read committed" });    // el default; subirlo solo por una anomalía concreta
 ```
-- Cortas: sin Groq, Storage ni SMTP adentro. Los efectos externos van después del commit (`system-design`).
+- Cortas: sin Groq, Storage ni envío de mails adentro. Los efectos externos van después del commit (`system-design`).
 - Si el callback lanza, Drizzle hace rollback y el error sube. `tx.rollback()` revierte a propósito lanzando `TransactionRollbackError`.
 - `SET LOCAL` (por ejemplo `lock_timeout` para una migración de datos) solo dentro de la transacción: con el pooler en modo transacción, un `SET` suelto no sirve.
 - `tx.transaction(...)` anidado crea un savepoint. Casi nunca hace falta en Cartio: si lo usás, que sea a propósito.

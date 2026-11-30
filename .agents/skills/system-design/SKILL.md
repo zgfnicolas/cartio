@@ -21,7 +21,7 @@ Esta skill da el método y las decisiones; la implementación se deriva:
 | Tema | Cartio |
 |---|---|
 | Forma | Monolito modular: una API Express con módulos en capas (ADR 0008) y una PWA React. Etapa 1 de la evolución |
-| Infraestructura | Vercel (web), Render (API, una instancia gratuita), Supabase (PostgreSQL 17 con PostGIS y pgvector, Storage), Groq, Gmail SMTP (ADR 0005) |
+| Infraestructura | Vercel (web), Render (API de prueba y de producción, gratuitas), Supabase (PostgreSQL 17 con PostGIS y pgvector, Storage), Groq, Mailjet (ADR 0005: Render gratuito bloquea SMTP) |
 | Sin | Tareas en segundo plano: lo que vence se calcula al consultar (docs/sad.md). Sin Redis, colas ni réplicas |
 | Escala | La demo: 15 comercios, 20 clientes, unas 200 reseñas (docs/prd.md). Equipo de 4 personas, 3 semanas |
 
@@ -42,7 +42,7 @@ Esta skill da el método y las decisiones; la implementación se deriva:
 | 2. Estimación | Pedidos por minuto en el pico, filas al final del curso, tamaño de lo que se guarda. Con la cuenta visible |
 | 3. API | Endpoints con request y response, paginación, idempotencia y errores (`api-engineering`) |
 | 4. Modelo de datos | Tablas, claves, constraints que imponen las RN, índices desde las consultas |
-| 5. Diagrama | Quién llama a quién: navegador → Vercel → Render → Supabase / Groq / SMTP |
+| 5. Diagrama | Quién llama a quién: navegador → Vercel → Render → Supabase / Groq / Mailjet |
 | 6. Puntos difíciles | Los 2 o 3 que deciden si funciona: concurrencia, consistencia, latencia de una dependencia |
 | 7. Fallos | Qué pasa si cae cada pieza y qué se rompe primero a 10× |
 | 8. Cierre | Trade-offs, alternativas descartadas, ADR y disparador de la siguiente etapa |

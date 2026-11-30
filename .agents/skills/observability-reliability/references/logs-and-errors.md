@@ -12,7 +12,7 @@ Un evento por hecho importante, con un nombre estable (`domain.action`) en `even
 | `assistant.responded` | info | `durationMs`, `tools` (nombres), `results` (cantidad) |
 | `assistant.no_results` | info | `tools`, sin el texto de la pregunta |
 | `auth.refresh_reused` | warn | `userId`, sesiones revocadas (cantidad) |
-| `dependencia.fallo` | warn | `dependencia` (`groq`, `storage`, `smtp`), `type` (`timeout`, `5xx`, `429`), `attempt` |
+| `dependencia.fallo` | warn | `dependencia` (`groq`, `storage`, `mail`), `type` (`timeout`, `5xx`, `429`), `attempt` |
 | `breaker.open` | warn | `dependencia` |
 | `tripwire` | warn | `case`, `owner` (`pragmatic-engineering`) |
 

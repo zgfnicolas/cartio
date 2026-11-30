@@ -45,7 +45,7 @@ En Zod 4 se usa `z.url()`, no `z.string().url()`, que está deprecado.
 
 ### Web (Vite): build-time vs runtime
 - Todo `VITE_*` se hornea en `vite build` y es público. Ningún secreto va con ese prefijo.
-- La web no tiene secretos. Las claves de Groq, Supabase y SMTP viven solo en la API.
+- La web no tiene secretos. Las claves de Groq, Supabase y Mailjet viven solo en la API.
 - Como Vercel reescribe `/api/*` hacia Render, la web llama a rutas relativas (`/api/v1/...`) y no necesita una URL de API por entorno.
 
 ## Scripts como API del repo

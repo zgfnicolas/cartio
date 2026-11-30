@@ -6,7 +6,7 @@ Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y col
 
 1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias.
 2. **Un color fuerte por pantalla.** El 60 % de la pantalla es `cream` y `paper`, el 30 % `ink`, y el 10 % un solo color de acción. Si hay dos botones naranja a la vista, uno sobra.
-3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es premio, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
+3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es recompensa, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
 4. **Aire antes que adornos.** Márgenes de `space-4` como mínimo, separación de `space-6` entre tarjetas, y texto que nunca baja de 12px.
 5. **Primero el celular.** Se diseña a 375px de ancho; las áreas táctiles miden al menos 44px de alto.
 
@@ -36,7 +36,7 @@ Reglas que se rompen fácil:
 
 - **Nunca texto blanco sobre `orange`** (3,0:1) **ni texto `orange` sobre `cream`** (2,8:1). Los enlaces van en `blue`.
 - **Nunca texto `ink` sobre `blue`** (2,8:1).
-- `lime` se reserva para el premio: si aparece en otro lado, el usuario deja de leerla como "ganaste".
+- `lime` se reserva para la recompensa: si aparece en otro lado, el usuario deja de leerla como "ganaste".
 - Naranja y azul se distinguen también por luminosidad, así que funcionan para personas con daltonismo.
 
 ## Tipografía
@@ -167,7 +167,7 @@ El cartón de sellos es la pieza más importante de Cartio: muestra de un vistaz
 
 - Superficie `paper` con borde `stroke-thick`, radio `radius-lg` y `shadow-lg`: es la única tarjeta "más pesada" de la app.
 - Grilla de 5 columnas con `space-3` de separación; para programas de 8 o 12 sellos, 4 o 6 columnas.
-- Sello obtenido: círculo `lime` con un tilde de tinta y `shadow-sm`. Sello pendiente: `sunken` con borde punteado. El último lleva el premio ("x10") en `orange-soft`.
+- Sello obtenido: círculo `lime` con un tilde de tinta y `shadow-sm`. Sello pendiente: `sunken` con borde punteado. El último lleva la recompensa ("x10") en `orange-soft`.
 - Arriba, el nombre del comercio en `h3` y el contador en `price` (mono). Abajo, en `body-sm`, cuántos faltan, qué se gana y cuándo vencen los sellos.
 - Al completarse, el botón primario "Canjear" aparece debajo del cartón.
 - Al sumar un sello, el nuevo círculo pasa de punteado a `lime` con un rebote de 200 ms (sin movimiento si el usuario pidió reducirlo).

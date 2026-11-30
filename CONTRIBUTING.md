@@ -30,7 +30,7 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
 | Rama | Sale de | Entra a | Para qué |
 |---|---|---|---|
 | `main` | — | — | Producción. Render y Vercel despliegan desde acá. Protegida |
-| `develop` | `main` | — | Integración. Es la rama por defecto en GitHub. Protegida |
+| `develop` | `main` | — | Integración. Es la rama por defecto en GitHub. Protegida. Desde la Fase 6 se despliega al entorno de prueba (ADR 0010, `docs/deployment.md`) |
 | `<tipo>/<n°>-<descripción>` | `develop` | `develop` (squash) | Un ticket |
 | `release/vX.Y.Z` | `develop` | `main` (merge commit); después, PR de `main` a `develop` (merge commit) | Cortar una versión: CHANGELOG y arreglos de último momento |
 | `hotfix/vX.Y.Z` | `main` | `main` (merge commit); después, PR de `main` a `develop` (merge commit) | Un arreglo urgente en producción |
@@ -47,7 +47,7 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
    ```
    - **Tipo**, en inglés: `feat`, `fix`, `docs`, `refactor`, `test`, `chore` y `revert`.
    - **Scope**, en español y opcional: el término del dominio según el glosario (`sellos`, `canjes`, `resenas`, `comercios`, `asistente`), o `api`, `web`, `shared`, `db`, `ci`, `deps` o `agents`.
-   - **Descripción**, en español, en presente y en tercera persona (`agrega`, `corrige`), sin punto final y de 72 caracteres como máximo. Ejemplo: `feat(sellos): agrega el escaneo del QR del local`.
+   - **Descripción**, en español, en presente y en tercera persona (`agrega`, `corrige`), sin punto final y de 72 caracteres como máximo. Ejemplo: `feat(sellos): agrega el escaneo del QR del comercio`.
    - **Footer**, con las palabras que reconoce GitHub, que son en inglés: `Closes #N` cierra el issue al mergear en `develop`. Si el cambio toca una regla, `Refs: RN-xx`.
    - commitlint valida el formato en el hook `commit-msg`.
 3. **PR** hacia `develop` con el template completo. Antes de abrirlo, corré `/evaluate` (agentes de evaluación) y resolvé lo que reporte.
@@ -98,7 +98,7 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 - `save-exact=true`: versiones exactas, sin `^` ni `~`. El `package-lock.json` va siempre en el repo; el CI y Render instalan con `npm ci`.
 - Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes van en la raíz.
 - Antes de agregar un paquete, ver si la plataforma ya lo resuelve (`fetch`, `crypto.randomUUID`, `Intl`).
-- Dependabot propone actualizaciones una vez por semana contra `develop`. La última semana antes de la entrega se congelan las versiones.
+- Dependabot propone actualizaciones una vez por semana contra `develop`. Desde la semana 2 del MVP se congelan las versiones: solo se aceptan parches de seguridad.
 
 ## Estándares de código
 
@@ -115,7 +115,8 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 ## Tests
 
 - `npm test` corre unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers.
-- Todo PR con lógica nueva incluye tests. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
+- Todo PR con lógica nueva incluye tests **en el mismo ticket**: unitarios y de servicio siempre, y de integración con Testcontainers cuando la regla la garantiza la base. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
+- En la semana 3 se suma un único E2E con Playwright que recorre el guion de `docs/demo-script.md`.
 
 ## Documentación
 

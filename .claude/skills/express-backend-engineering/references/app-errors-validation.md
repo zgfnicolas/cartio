@@ -36,8 +36,8 @@ export function createApp(env: Env, deps: Deps, logger: Logger): Express {
   app.use(helmet());
   app.use(cors({ origin: [env.WEB_ORIGIN], credentials: true, maxAge: 600 }));
 
-  app.get('/health', (_req, res) => { res.json({ status: 'ok' }); }); // vida: sin consultar dependencias
-  app.get('/health/ready', async (_req, res) => {
+  app.get('/api/health', (_req, res) => { res.json({ status: 'ok' }); }); // vida: sin consultar dependencias
+  app.get('/api/health/ready', async (_req, res) => {
     if (deps.lifecycle.shuttingDown) return void res.status(503).json({ status: 'shuttingDown' });
     res.status((await deps.dbReady()) ? 200 : 503).json({ status: 'ok' });
   });

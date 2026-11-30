@@ -41,7 +41,7 @@ Todos los módulos tienen los cuatro archivos; lo que cambia es cuánto se extra
 | Situación | Qué hacer |
 |---|---|
 | CRUD con reglas triviales (`menu`, buena parte de `admin`) | Servicio delgado; nada más |
-| Una regla que no depende de la base ni de HTTP (RN-02 día de negocio, RN-03 vencimiento del QR, RN-09 sellos más viejos primero, RN-13 ventana de 48 h) | Función pura en `<module>.rules.ts`, testeada sin dobles |
+| Una regla que no depende de la base ni de HTTP (RN-02 día de negocio, RN-03 vencimiento del QR, RN-09 sellos que vencen antes primero, RN-13 ventana de 48 h) | Función pura en `<module>.rules.ts`, testeada sin dobles |
 | Un servicio que pasa las ~400 líneas | Partirlo por caso de uso dentro del módulo (`redemptions.request.ts`, `redemptions.deliver.ts`), con el mismo `<module>.service.ts` como entrada |
 | Un segundo consumidor del mismo caso de uso (HTTP + una tarea programada) | Ambos llaman al mismo servicio |
 

@@ -4,44 +4,69 @@
 
 | Rol | Quién es | Cómo obtiene el rol |
 |---|---|---|
-| Cliente | Persona que come en los comercios | Autoregistro con email verificado |
-| Empleado | Personal de caja de un comercio | Lo invita el dueño de ese comercio |
-| Dueño | Responsable de un comercio | Lo da de alta un administrador junto con el comercio |
+| Visitante | Persona que usa Cartio sin iniciar sesión | No tiene cuenta, o no inició sesión |
+| Cliente | Persona que come en los comercios | Autoregistro; casi todo exige el email verificado (RN-22) |
+| Empleado | Personal de caja de un comercio | Lo agrega el dueño de ese comercio (RN-21) |
+| Dueño | Responsable de un comercio | Lo da de alta un administrador junto con el comercio (RN-20) |
 | Administrador | Equipo de Cartio | Se crea por seed; no hay alta desde la app |
 
-Cliente y administrador son roles globales (`customer` y `admin` en el código) y viajan en el token. Dueño y empleado son roles **por comercio** (`owner` y `staff`, tabla `merchant_members`) y se consultan en cada pedido, para que quitar a un empleado tenga efecto inmediato. Una misma persona puede ser cliente y, a la vez, dueño o empleado de un comercio.
+- **Roles globales:** cliente y administrador (`customer` y `admin` en el código). Viajan en el token y son **excluyentes** (RN-27).
+- **Roles por comercio:** dueño y empleado (`owner` y `staff`, tabla `merchant_members`). Se consultan en cada pedido, para que quitar a un empleado tenga efecto inmediato.
+- **Combinación:** un cliente puede ser, además, dueño o empleado de uno o varios comercios.
+- **Dueño:** cada comercio tiene uno solo (RN-20).
 
 ## Matriz de permisos
 
-| Acción | Cliente | Empleado | Dueño | Admin |
-|---|:-:|:-:|:-:|:-:|
-| Ver comercios, menús y reseñas | ✓ | ✓ | ✓ | ✓ |
-| Ver y editar su perfil | ✓ | ✓ | ✓ | ✓ |
-| Mostrar su QR para sumar un sello | ✓ | | | |
-| Escanear el QR del local | ✓ | | | |
-| Ver sus cartones de sellos y su historial | ✓ | | | |
-| Pedir un canje | ✓ | | | |
-| Reseñar una visita propia | ✓ | | | |
-| Editar su reseña | ✓ | | | |
-| Denunciar una reseña | ✓ | ✓ | ✓ | |
-| Consultar al asistente de IA | ✓ | | | |
-| Confirmar una visita escaneando el QR del cliente | | ✓ | ✓ | |
-| Generar el QR del local | | ✓ | ✓ | |
-| Ver y entregar canjes pendientes | | ✓ | ✓ | |
-| Editar perfil, horarios y ubicación del comercio | | | ✓ | |
-| Gestionar menú y recompensas | | | ✓ | |
-| Invitar y quitar empleados | | | ✓ | |
-| Responder reseñas | | | ✓ | |
-| Ver métricas del comercio | | | ✓ | |
-| Dar de alta comercios y dueños | | | | ✓ |
-| Moderar denuncias | | | | ✓ |
+✓ = permitido. Lo que no figura, se niega. Las acciones de empleado y dueño valen **solo para su comercio**. Las que dicen "verificado" exigen el email verificado (RN-22).
 
-Las acciones de empleado y dueño valen **solo para su comercio**.
+| Acción | Visitante | Cliente | Empleado | Dueño | Admin |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Ver comercios activos, menús, reseñas publicadas y el mapa | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Registrarse, iniciar sesión, recuperar la contraseña y definirla con un enlace de bienvenida | ✓ | | | | |
+| Cerrar sesión | | ✓ | ✓ | ✓ | ✓ |
+| Verificar el email y pedir el reenvío del enlace (RN-22) | | ✓ | ✓ | ✓ | |
+| Ver y editar su perfil (salvo el email) | | ✓ | ✓ | ✓ | ✓ |
+| Darse de baja (RN-23; el dueño, solo después de que transfieran su comercio) | | ✓ | ✓ | ✓* | |
+| Marcar y quitar favoritos | | ✓ | | | |
+| Mostrar su QR para sumar un sello (verificado) | | ✓ | | | |
+| Escanear el QR del comercio (verificado, RN-04) | | ✓ | | | |
+| Ver sus cartones, su historial de visitas y sus canjes | | ✓ | | | |
+| Pedir y cancelar un canje (verificado) | | ✓ | | | |
+| Reseñar una visita propia y pedir la URL firmada para sus fotos (verificado) | | ✓ | | | |
+| Editar su reseña (48 h) y borrarla | | ✓ | | | |
+| Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
+| Consultar al asistente de IA (verificado) | | ✓ | | | |
+| Usar el **Modo caja** | | | ✓ | ✓ | |
+| Confirmar una visita escaneando el QR del cliente | | | ✓ | ✓ | |
+| Mostrar el QR del comercio | | | ✓ | ✓ | |
+| Ver los canjes pendientes y entregarlos con el código | | | ✓ | ✓ | |
+| Anular una visita (24 h, RN-25) | | | | ✓ | |
+| Ver el historial de visitas y canjes del comercio | | | | ✓ | |
+| Editar perfil, horarios, ubicación y rango de precio del comercio, y pedir URLs firmadas para sus imágenes | | | | ✓ | |
+| Gestionar menú: productos, categorías, agotado y archivado | | | | ✓ | |
+| Gestionar recompensas y el vencimiento de los sellos | | | | ✓ | |
+| Agregar y quitar empleados (RN-21) | | | | ✓ | |
+| Responder reseñas y editar o borrar sus respuestas (RN-18) | | | | ✓ | |
+| Ver métricas del comercio | | | | ✓ | |
+| Dar de alta comercios y dueños (RN-20) | | | | | ✓ |
+| Editar cualquier comercio y transferir el dueño | | | | | ✓ |
+| Ver todos los comercios, incluidos los desactivados, y desactivarlos o reactivarlos (RN-24) | | | | | ✓ |
+| Ver las denuncias, resolverlas y ocultar o restaurar reseñas (RN-16) | | | | | ✓ |
+
+**Notas:**
+- **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos en el comercio donde son miembros** (RN-08).
+- *** Baja del dueño:** mientras sea dueño de un comercio, la baja se rechaza; primero el admin lo transfiere (RN-23).
+- **Administrador:** no denuncia, no opera como cliente y no puede ser dueño ni empleado (RN-27).
+- **Métricas del comercio:** visitas por día, canjes entregados y Puntuación de los últimos 30 días.
 
 ## Reglas especiales
 
-- Un cliente solo ve y opera sus propios sellos, canjes, visitas y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.
-- En el modo caja, el comercio sale de la ruta y se valida contra la membresía del empleado; nunca del cuerpo del pedido.
-- Un empleado no puede confirmar su propia visita como cliente en el comercio donde trabaja.
-- Un cliente solo puede editar su reseña durante las 48 h siguientes a publicarla (RN-13).
-- Un recurso de otro usuario o de otro comercio responde 404, no 403, para no revelar que existe.
+- Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.
+- En el **Modo caja**, el comercio sale de la ruta y se valida contra la membresía del usuario en cada pedido, nunca contra el cuerpo del pedido. Cada miembro entra con su propia sesión, y sus acciones quedan a su nombre.
+- Un miembro del comercio no suma sellos, no canjea ni reseña en su propio comercio (RN-08).
+- Un comercio desactivado no deja operar a sus miembros (RN-24).
+- Códigos de respuesta de los permisos:
+  - **401:** sin sesión, o con una sesión vencida o de un usuario dado de baja.
+  - **403:** rol equivocado en una ruta global, email sin verificar (RN-22) o un miembro que opera como cliente en su propio comercio (RN-08).
+  - **404:** un recurso de otro usuario o de otro comercio, para no revelar que existe.
+  - El resto de los códigos está en `docs/sad.md` › Errores.

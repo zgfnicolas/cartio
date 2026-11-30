@@ -39,16 +39,19 @@ npm install @cartio/shared -w apps/web
 - Solo se puede importar lo que figura en `exports`; cualquier otro camino falla al resolver. Mantené pocas entradas y estables.
 - Exportar con nombre desde `index.ts`, sin un `export *` de todo el árbol, deja ver qué es público.
 
-## Fuente `.ts` o `dist`: decisión abierta
-La web (Vite) compila TypeScript venga de donde venga, pero la API corre en Node en runtime. La forma de `exports` depende de cómo arranque la API, y eso lo define la Fase 3. **No la tomes por tu cuenta: proponela.**
+## Cómo se consume `shared` (ADR 0012, propuesta)
 
-| Opción | Cómo | A favor | En contra |
-|---|---|---|---|
-| Fuente | `exports` apunta a `.ts`. Vite lo compila; la API lo corre con el type stripping de Node o lo compila en su build | Sin paso de build ni `dist` desactualizado | Node solo quita tipos "borrables": nada de `enum`, `namespace` ni parameter properties (`erasableSyntaxOnly` en el tsconfig). Los imports relativos llevan `.ts`. Verificá cómo trata Node un paquete enlazado por symlink desde `node_modules` |
-| Compilado | `tsc` a `dist/` con `.d.ts`; `exports` con `types` y `default` | Node corre JS plano; el mismo artefacto en todos lados | Hay que compilar `shared` antes que las apps, en `npm run build` y en `dev` |
-| Condición propia | `exports` con una condición (`"@cartio/source": "./src/index.ts"`) además de `types` y `default`. TypeScript con `customConditions` y Vite con `resolve.conditions` | El editor y Vite leen la fuente, Node lee `dist` | Más configuración que mantener |
+El ADR 0012 está en estado "Propuesta" y se verifica en la Fase 1. La opción propuesta:
+- `packages/shared` tiene su `tsconfig` con `composite` y compila a `dist`.
+- `exports` declara `types` y `default` hacia `dist`, más una condición de desarrollo (por ejemplo `"@cartio/source"`) que apunta a `src/index.ts`. Vite y el editor la usan con `resolve.conditions` y `customConditions`.
+- La API compila con `tsc -b`, que construye primero `shared`. En producción, Node ejecuta solo JavaScript.
 
-Con la opción compilada hay que cuidar el orden. `npm run build --workspaces` sigue el orden del array `workspaces` del `package.json` raíz, y ahí `apps/*` va antes que `packages/*`. Si las apps necesitan el `dist` de `shared`, el script raíz lo compila primero (`npm run build -w packages/shared && ...`).
+Lo que ya se sabe y vale para cualquier opción:
+- **`tsc` no reescribe `@cartio/shared`:** si `exports` apunta a un `.ts`, el JavaScript compilado lo sigue importando.
+- **No incluyas `packages/shared/src` en el `tsconfig` de la API:** cambia la raíz común y mueve la salida (`dist/apps/api/src/server.js`).
+- **Sintaxis borrable:** en `shared`, nada de `enum`, `namespace` ni parameter properties (`erasableSyntaxOnly`), porque en desarrollo la API corre los `.ts` directo.
+
+Si la prueba de la Fase 1 sale distinta, se cambia el ADR antes de seguir. No improvises otra configuración.
 
 ## Dependencias fantasma
 npm sube (hoist) las dependencias al `node_modules` de la raíz. Por eso `apps/web` puede importar algo declarado solo en `apps/api` y funcionar en local, hasta que un cambio de versión o un deploy lo rompe.
@@ -65,7 +68,7 @@ npm sube (hoist) las dependencias al `node_modules` de la raíz. Por eso `apps/w
 | Síntoma | Causa probable |
 |---|---|
 | `Cannot find module '@cartio/shared'` en la API | Falta declararlo en `apps/api/package.json`, o falta correr `npm ci` después del cambio |
-| Funciona en local y falla en Render o Vercel | Una dependencia fantasma, el `dist` de `shared` sin compilar en el build, o un import fuera de `exports` |
+| Funciona en local y falla en Render o Vercel | Una dependencia fantasma, el build de la API sin resolver `shared` como fija el ADR 0012, o un import fuera de `exports` |
 | `ERR_PACKAGE_PATH_NOT_EXPORTED` | Se importa un camino que `exports` no declara |
 | Node falla con un `enum` en `shared` | La opción de fuente con type stripping no admite sintaxis que no se pueda borrar |
 | Una dependencia nueva cambia el lockfile en muchos lugares | Se instaló sin `-w` o en la raíz |

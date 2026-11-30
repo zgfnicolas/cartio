@@ -53,10 +53,10 @@ export async function login(email: Email, password: string, meta: CustomerMeta) 
   const user = await deps.repo.findByEmail(email);
   const ok = await argon2.verify(user?.passwordHash ?? HASH_FAKE, password); // tiempo homogéneo
   if (!user || !ok) throw new UnauthenticatedError('Email o contraseña incorrectos'); // mensaje único
-  return deps.sessions.create(user, meta); // access + refresh (ver tokens-y-sesiones.md)
+  return deps.sessions.create(user, meta); // access + refresh (ver tokens-and-sessions.md)
 }
 ```
 - Un mismo mensaje y un tiempo parecido exista o no la cuenta.
-- `loginLimiter` (`express-backend-engineering`): 10 intentos cada 15 minutos por IP + email, sin contar los exitosos.
+- `loginLimiter` (`express-backend-engineering`): 5 intentos fallidos cada 15 minutos **por cuenta y por IP** (RNF-08), sin contar los exitosos. El límite por cuenta también se aplica a emails que no existen.
 - Ante muchas cuentas distintas fallando desde la misma red (credential stuffing): log de seguridad y un límite por IP más estricto.
 - Si el email no está verificado, el login funciona (RN-22: puede navegar) y el token incluye `emailVerified`. Las acciones que lo exigen lo chequean en el servidor.

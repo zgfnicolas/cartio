@@ -4,17 +4,17 @@ Cartio reúne los menús de restaurantes, cafeterías, heladerías, comida rápi
 
 ## Funcionalidades principales
 
-- Listado y mapa de comercios con filtros (cercanía, puntuación, tipo, abierto ahora)
-- Ficha del comercio con menú, puntuación y enlace a Google Maps
-- Sellos por visita: el cliente muestra su QR o escanea el QR rotativo del local
-- Recompensas canjeables con los sellos (vencen a los 6 meses)
-- Reseñas detalladas, solo de visitas verificadas
+- Listado y mapa de comercios con filtros (cercanía, puntuación, tipo, abierto ahora, rango de precio y etiquetas), visibles sin cuenta
+- Ficha del comercio con menú, puntuación, horarios y enlace a Google Maps; favoritos
+- Sellos por visita: el cliente muestra su QR o escanea el QR rotativo del comercio
+- Recompensas canjeables con los sellos (un producto de regalo; los sellos vencen a los 180 días por defecto)
+- Reseñas detalladas con fotos, solo de visitas verificadas, con respuestas del dueño y moderación
 - Asistente de IA: "¿Dónde se come el mejor asado?"
-- Panel del comercio: menú, recompensas, modo caja y métricas
+- Panel del comercio: perfil, menú, recompensas, empleados, modo caja y métricas
 
 ## Stack
 
-Frontend: React + Vite + TypeScript, Tailwind CSS + shadcn/ui, Leaflet · Backend: Node 26 + Express 5 + TypeScript, Drizzle ORM · Base de datos: PostgreSQL con PostGIS y pgvector · IA: Groq + embeddings locales con Transformers.js · Despliegue: Vercel, Render y Supabase
+Frontend: React + Vite + TypeScript, Tailwind CSS + shadcn/ui, Leaflet · Backend: Node 26 + Express 5 + TypeScript, Drizzle ORM · Base de datos: PostgreSQL con PostGIS y pgvector · IA: Groq + embeddings locales con Transformers.js · Despliegue: Vercel, Render y Supabase (planes gratuitos) · Mails: Mailjet
 
 ## Inicio rápido
 
@@ -45,12 +45,15 @@ npm run dev                   # web en http://localhost:5173, API en http://loca
 - [Librerías y versiones](docs/stack.md)
 - [Sistema de diseño](docs/design.md)
 - [Decisiones de arquitectura](docs/adr/)
+- [Producto (PRD)](docs/prd.md)
+- [Despliegue y entornos](docs/deployment.md)
+- [Guion de la demo](docs/demo-script.md)
 - [Roadmap](docs/roadmap.md)
 - [Cómo contribuir](CONTRIBUTING.md)
 
 ## Estado
 
-En armado: hoy el repositorio tiene la documentación, la configuración y la base de datos de desarrollo. Las apps se construyen siguiendo [docs/plans/2026-11-30_project-foundation.md](docs/plans/2026-11-30_project-foundation.md); hasta terminar su fase 1, los comandos de `npm` del inicio rápido todavía no funcionan.
+En armado: hoy el repositorio tiene la documentación, la configuración y la base de datos de desarrollo con su esquema. Las apps se construyen siguiendo [docs/plans/2026-11-30_project-foundation.md](docs/plans/2026-11-30_project-foundation.md). Ya funcionan `docker compose up -d` y los scripts `db:*`; `npm run dev`, `npm test`, `npm run lint` y `npm run typecheck` llegan con su fase 1.
 
 ## Licencia
 

@@ -3,12 +3,12 @@
 ## Health checks
 | Endpoint | Pregunta | Depende de | Si falla |
 |---|---|---|---|
-| `/health` | ¿El proceso responde? | Nada más que el proceso | Render lo reinicia |
-| `/health/ready` | ¿Puede atender? | La base, con timeout corto | 503: no recibe tráfico; también al apagar |
+| `/api/health` | ¿El proceso responde? | Nada más que el proceso | Render lo reinicia |
+| `/api/health/ready` | ¿Puede atender? | La base, con timeout corto | 503: no recibe tráfico; también al apagar |
 
 - Responden `{ "status": "ok" }` sin versiones, hosts ni topología.
 - Se excluyen del log de requests para no llenarlo (`autoLogging.ignore` en `pino-http`).
-- En Render, el health check apunta a `/health`. `/health/ready` sirve para verificar a mano después de un deploy o para el plan de la demo.
+- En Render, el health check apunta a `/api/health`. `/api/health/ready` sirve para verificar a mano después de un deploy o para el plan de la demo.
 
 ## Objetivos de los recorridos
 Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay objetivos claros para la demo (docs/prd.md › Métricas de éxito):
@@ -34,10 +34,10 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 ## Runbook de la demo
 | Situación | Señal | Qué hacer |
 |---|---|---|
-| La API dormida | El primer pedido tarda hasta un minuto | Pedir `/health` unos minutos antes de empezar |
-| Supabase pausado | `/health/ready` en 503; errores de conexión | Reactivarlo desde el panel el día anterior y correr el seed (con confirmación) |
+| La API dormida | El primer pedido tarda hasta un minuto | Pedir `/api/health` unos minutos antes de empezar |
+| Supabase pausado | `/api/health/ready` en 503; errores de conexión | Reanudarlo desde el panel de Supabase el día anterior y confirmar con `/api/health/ready`. **Nunca correr el seed para despertarlo:** vacía la base |
 | Groq sin cuota o caído | `dependencia.fallo` con 429 o 5xx; breaker abierto | Seguir la demo sin el asistente; el resto anda. Si está previsto, cambiar el proveedor por variable de entorno |
-| Correos que no llegan | No llega la verificación | Revisar spam y el límite diario de Gmail; tener una cuenta de demo ya verificada |
+| Correos que no llegan | No llega la verificación | Revisar spam y el límite diario de Mailjet (200 envíos); tener una cuenta de demo ya verificada |
 | Un deploy rompió algo | 5xx nuevos después del deploy | Rollback en Render o Vercel (`cicd-github-actions`) |
 | Sin señal en el lugar | Todo tarda o falla | Plan B: video corto del flujo o entorno local con el celular por `@vitejs/plugin-basic-ssl` |
 
@@ -47,12 +47,12 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 | Error inesperado en un servicio | 500 `problem+json` con `requestId`, un único log `error` con stack, sin internos en la respuesta |
 | Groq lento (fake con demora) | Timeout dentro del presupuesto, `dependencia.fallo`, mensaje claro en la web |
 | Groq caído 5 veces seguidas | `breaker.open`; las siguientes consultas fallan rápido |
-| La base no responde | `/health/ready` en 503; los flujos muestran "reintentá"; ningún sello falso |
+| La base no responde | `/api/health/ready` en 503; los flujos muestran "reintentá"; ningún sello falso |
 | Segundo sello el mismo día | 409 con `code` estable, log `info` `visit.rejected` |
 | Refresh token reutilizado | Sesiones revocadas, log `warn` `auth.refresh_reused` |
 
 ## Monitoreo externo (opcional)
-- Un chequeo de uptime gratuito contra `/health` avisa si la API cae. Ojo: al pedir `/health` periódicamente, también evita que Render la duerma. Eso cambia el comportamiento del plan gratuito y consume sus horas: revisá los términos de Render, decidilo a conciencia y no lo uses como keep-alive.
+- Un chequeo de uptime gratuito contra `/api/health` avisa si la API cae. Ojo: al pedir `/api/health` periódicamente, también evita que Render la duerma. Eso cambia el comportamiento del plan gratuito y consume sus horas: revisá los términos de Render, decidilo a conciencia y no lo uses como keep-alive.
 - Cualquier servicio así es un tercero: va al inventario de `web-compliance-readiness` y requiere confirmación.
 
 ## OpenTelemetry: decisión opcional
@@ -71,7 +71,7 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 - `200` con `success: false`.
 - Stack o SQL en la respuesta.
 - Todo fallo de una dependencia convertido en 500.
-- `/health` que consulta la base.
+- `/api/health` que consulta la base.
 - Un ping de uptime usado como keep-alive.
 - Alertas o monitoreo que nadie mira.
 

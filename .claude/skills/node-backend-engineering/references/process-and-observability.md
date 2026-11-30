@@ -63,7 +63,7 @@ Fallback siempre seguro: si falla la verificación de permisos, se niega (fail c
 
 ## Apagado ordenado
 El código está en `express-backend-engineering` (`server.ts`). Lo esencial:
-1. Marcar "apagando": `/health/ready` responde 503.
+1. Marcar "apagando": `/api/health/ready` responde 503.
 2. `server.close()` y esperar las requests en curso; `closeIdleConnections()`.
 3. Cerrar el pool de PostgreSQL.
 4. Un timeout de salida forzada, menor que el período de gracia de Render.

@@ -8,13 +8,13 @@ Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `devel
 ## Render (API)
 - Integración de Git: el servicio de producción hace auto-deploy en cada push a `main`, y el de prueba en cada push a `develop`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
 - Build: `npm ci && npm run build -w apps/api`. Start: el entrypoint compilado del workspace.
-- Health check: `GET /health`. Render no pasa el tráfico a la versión nueva hasta que responde, y manda `SIGTERM` a la vieja, que tiene que apagarse en orden (`node-backend-engineering`).
+- Health check: `GET /api/health`. Render no pasa el tráfico a la versión nueva hasta que responde, y manda `SIGTERM` a la vieja, que tiene que apagarse en orden (`node-backend-engineering`).
 - Variables de entorno en el panel, nunca en el repo. `DATABASE_URL` apunta al pooler de Supabase (`postgresql-engineering`).
 - Plan gratuito: la API duerme a los 15 minutos sin tráfico. El primer pedido después de un deploy o de una pausa tarda.
 
 ## Vercel (web)
 - Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Cómo se configura se decide en la Fase 6; verificalo en la documentación de Vercel.
+- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura con `vercel.ts` según `VERCEL_ENV` (`docs/deployment.md`).
 - El rewrite de `/api/*` y los headers viven en la configuración del proyecto o en `vercel.json`, que todavía no existe.
 - Producción se despliega con cada push a `main`.
 
@@ -31,7 +31,7 @@ Las migraciones las genera drizzle-kit y se revisan según `.agents/rules/migrat
 | Índice sobre una tabla grande | `CREATE INDEX CONCURRENTLY`, en su propia migración y fuera de una transacción |
 
 **Quién la aplica.** Dos opciones; elegí una en la Fase 6 y dejala escrita en `docs/deployment.md`:
-1. **Manual con checklist** (lo más simple para el curso): una persona de back corre `npm run db:migrate` con la cadena de conexión directa de Supabase cargada en su terminal, nunca en un archivo commiteado.
+1. **Manual con checklist** (lo más simple para el curso): una persona de back corre `npm run db:migrate` con la cadena del **pooler de Supabase en modo sesión** (puerto 5432) cargada en su terminal, nunca en un archivo commiteado. La conexión directa es solo IPv6 y el modo transacción no sirve para DDL (`docs/deployment.md`).
    1. `pg_dump` antes si la migración es riesgosa.
    2. Aplicar la migración.
    3. Verificar con una consulta.
@@ -41,7 +41,7 @@ Las migraciones las genera drizzle-kit y se revisan según `.agents/rules/migrat
 Render tiene un pre-deploy command para correr migraciones antes de cada deploy, pero no está disponible en las instancias gratuitas: verificalo antes de contar con él. Las migraciones nunca corren en el arranque del proceso.
 
 ## Verificación después del deploy
-- `GET /health` en verde en Render, y la web nueva cargando en Vercel.
+- `GET /api/health` en verde en Render, y la web nueva cargando en Vercel.
 - Smoke manual de un flujo crítico: login, y sumar un sello en el comercio de demo.
 - Logs de Render sin errores nuevos en los primeros minutos. Buscá por `requestId`.
 - El deploy se da por bueno después de esto, no cuando termina el build.
@@ -82,7 +82,7 @@ La imagen en sí está en `docker-containers` (`references/if-an-image-is-publis
 ## Definition of Done
 - El CI corre en cada PR y en `main` con `agents:check`, typecheck, lint, test y build; `ci-ok` es el check requerido.
 - `permissions` mínimos, acciones por SHA, `persist-credentials: false`, `timeout-minutes` en cada job y ninguna interpolación insegura.
-- Render con `/health`, Vercel con vista previa por PR, y variables cargadas en los paneles.
+- Render con `/api/health`, Vercel con vista previa por PR, y variables cargadas en los paneles.
 - La forma de aplicar migraciones está elegida, documentada y probada una vez, con expand/contract.
 - Rollback de la API y de la web probados y cronometrados.
 - `docs/deployment.md` con entornos, variables, migraciones y rollback (Fase 6).

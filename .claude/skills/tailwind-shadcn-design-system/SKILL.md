@@ -11,7 +11,7 @@ Prioridades: correctitud → accesibilidad → consistencia → reutilización �
 
 ## 0. El sistema en una pantalla
 - **Pieza de cartón:** `border-2 border-ink shadow-md` en reposo; `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg`; `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`; transición de 120 ms solo sobre `transform` y `box-shadow`; con `motion-reduce` no hay desplazamiento.
-- **Color con significado:** `orange` = acción (texto encima siempre `ink`), `blue` = navegación, selección y foco (texto encima siempre blanco), `lime` = premio (solo sellos y recompensas), `mustard` = puntuación, `error` = destructivo. Un solo color fuerte por pantalla; el resto es `cream`, `paper` y `ink`.
+- **Color con significado:** `orange` = acción (texto encima siempre `ink`), `blue` = navegación, selección y foco (texto encima siempre blanco), `lime` = recompensa (solo sellos y recompensas), `mustard` = puntuación, `error` = destructivo. Un solo color fuerte por pantalla; el resto es `cream`, `paper` y `ink`.
 - **Superficies:** fondo `bg-cream`, tarjetas e inputs `bg-paper`, secundarias `bg-sunken`; divisores internos `border-line-muted`.
 - **Radios:** `rounded-sm` (chips e inputs), `rounded-md` (botones y tarjetas), `rounded-lg` (hojas y cartón de sellos), `rounded-full` (sellos y marcadores).
 - **Tamaños:** mobile primero a 375 px; áreas táctiles de 44 px o más (48 px en la caja del comercio); inputs a 16 px o más.

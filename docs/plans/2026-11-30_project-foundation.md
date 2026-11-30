@@ -1,75 +1,155 @@
 # Plan: base del proyecto (semana 1)
 
-Fecha: 2026-11-30 · Issue: — · PR: — · Estado: Pendiente
+Fecha: 2026-11-30 · Última revisión: 2026-11-30 (#10) · Estado: En curso
+
+Plan de arranque, anterior a la convención de "un ticket = un plan". Cada fase se trabaja como un ticket propio: un issue, una rama y un PR. La Fase 2 fue el issue #1.
 
 ## Objetivo
 
-Dejar el monorepo funcionando de punta a punta: herramientas, base de datos, API con autenticación, web con el sistema de diseño, y un primer despliegue. Al terminar, el inicio rápido del README funciona en una máquina limpia.
+Dejar el monorepo funcionando de punta a punta: herramientas, base de datos, API con autenticación, web con el sistema de diseño, CI y despliegue en los dos entornos. Al terminar, el inicio rápido del README funciona en una máquina limpia.
 
 ## Contexto que el agente debe leer
 
 - AGENTS.md y CONTRIBUTING.md (idiomas, Gitflow y política de versiones)
 - GLOSSARY.md (nombres en inglés de cada término)
-- docs/stack.md (versiones exactas)
-- docs/sad.md (estructura de la API y conceptos transversales)
-- docs/data_model.md
-- docs/business_rules.md (RN-20 a RN-22 y RN-40)
+- docs/stack.md (versiones exactas y límites de los servicios)
+- docs/sad.md (estructura de la API, entornos y conceptos transversales)
+- docs/deployment.md (entornos, variables y migraciones)
+- docs/data_model.md (incluida la migración 0003 propuesta)
+- docs/business_rules.md (RN-20 a RN-27 y RN-40)
 - docs/roles.md
 - docs/design.md
+- ADR 0005, 0010, 0011 y 0012
+
+## Orden y responsables
+
+```
+Fase 1 (herramientas) ──► Fase 3a (esqueleto de la API: app, health, build) ──► Fase 6a (esqueleto desplegado, días 2–3)
+                     ├──► Fase 3 (resto de la API base) ──► Fase 4 (autenticación)
+                     ├──► Fase 5 (web base; su criterio necesita la Fase 4)
+                     └──► Sistema de diseño y mapa con MSW (en paralelo)
+Fase 2 (base de datos): hecha
+Fase 6b (CI y despliegue completo) después de la Fase 4
+```
+
+| Persona | Fases |
+|---|---|
+| Back 1 | 1, 3 y 4 |
+| Back 2 | 2 (hecha), 6a, 6b y el seed de demo |
+| Front 1 | 5 |
+| Front 2 | Componentes de `docs/design.md` y el mapa, con datos simulados (MSW) sobre los esquemas de `packages/shared` |
 
 ## Fases
 
-Una fase por vez; una persona revisa antes de liberar la siguiente. Las fases 1 a 4 son de back y la 5 de front; la 5 puede empezar en paralelo apenas termine la fase 1.
+Una fase por vez por persona; alguien del equipo revisa antes de liberar la siguiente.
 
-### Fase 1 — Herramientas del monorepo · Responsable: Back 1 · Estado: Pendiente
-- [ ] `package.json` mínimo en `apps/api`, `apps/web` y `packages/shared` con `"type": "module"` y `engines`
-- [ ] Dependencias de desarrollo de la raíz con las versiones de docs/stack.md (verificadas el día de la instalación): `typescript` 6.0.3, `eslint`, `typescript-eslint`, `prettier`, `husky`, `lint-staged`, `@commitlint/cli`, `@commitlint/config-conventional`, `concurrently`
-- [ ] `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`; configuración plana de ESLint; husky activado con el script `"prepare": "husky"`, usando los hooks que ya están en `.husky/` (`pre-commit`, `commit-msg` y `pre-push`) y el `commitlint.config.mjs` de la raíz. No correr `husky init`: pisa `.husky/pre-commit`
-- [ ] Script `"test:scripts": "node --test \"scripts/**/*.test.mjs\""` en la raíz, incluido en `npm test` (tests del guardia de agentes y del sync)
-- [ ] `npm install` para generar el `package-lock.json`
-Criterio: `npm run lint` y `npm run typecheck` en verde; un commit dispara lint-staged y commitlint rechaza un mensaje mal formado; un push a `develop` desde la máquina se rechaza.
+### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Pendiente
+- [ ] `package.json` mínimo en `apps/web` y `packages/shared` con `"type": "module"` y `engines` (el de `apps/api` ya existe)
+- [ ] **Prueba del ADR 0012:** armar `packages/shared` con un esquema mínimo y probar la opción 1 (referencias de proyecto con `tsc -b` y una condición de desarrollo en `exports`). Si falla, probar la opción 2 (bundler). Anotar en el ADR el resultado, el build, el arranque y el layout de `dist`, y pasarlo a "Aceptada"
+- [ ] Dependencias de desarrollo de la raíz con las versiones de docs/stack.md, verificadas el día de la instalación:
+  - `typescript` 6.0.3, `eslint`, `typescript-eslint` y `prettier`;
+  - `husky`, `lint-staged`, `@commitlint/cli` y `@commitlint/config-conventional`;
+  - `concurrently`.
+- [ ] Configuración de TypeScript:
+  - `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`;
+  - `apps/api/tsconfig.json` lo extiende;
+  - la configuración de build de la API y de `shared` que salga de la prueba del ADR 0012.
+- [ ] Configuración plana de ESLint.
+- [ ] husky:
+  - se activa con el script `"prepare": "husky"`, usando los hooks que ya están en `.husky/` y el `commitlint.config.mjs` de la raíz;
+  - no correr `husky init`, porque pisa `.husky/pre-commit`.
+- [ ] Script `"test:scripts": "node --test \"scripts/**/*.test.mjs\""` en la raíz, incluido en `npm test`
+- [ ] `npm test` y `npm run lint` **fallan si ningún workspace define el script**: se sacan los `--if-present`
+- [ ] `npm install` para actualizar el `package-lock.json`
 
-### Fase 2 — Base de datos · Responsable: Back 2 · Estado: En curso (issue #1, plan docs/plans/1-database-schema.md)
-- [ ] `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x y `pg` en `apps/api`; `drizzle.config.ts` con `casing: 'snake_case'` y `extensionsFilters: ['postgis']`. Incluye el `package.json` y el `tsconfig` mínimos de `apps/api`, adelantados de la Fase 1
-- [ ] Migración manual `0000` con `CREATE EXTENSION IF NOT EXISTS postgis;` y `vector;` (`drizzle-kit generate --custom`)
-- [ ] Esquema completo (nombres de docs/data_model.md): las 23 tablas, de `users` a `idempotency_keys`. Se amplió desde las 7 tablas iniciales en el issue #1
-- [ ] pgAdmin con el servidor local registrado (`docker/pgadmin/servers.json`)
-- [ ] Scripts `db:migrate` y `db:seed`; seed mínimo con tipos de comercio y las cuentas de demo
-Criterio: `docker compose up -d && npm run db:migrate && npm run db:seed` corre sin errores sobre una base vacía.
+Criterio:
+- `npm run lint`, `npm run typecheck` y `npm test` en verde, corriendo algo de verdad;
+- un commit dispara lint-staged, y commitlint rechaza un mensaje mal formado;
+- un push a `develop` desde la máquina se rechaza.
 
-### Fase 3 — API base · Responsable: Back 1 · Estado: Pendiente
+### Fase 2 — Base de datos · Back 2 · Estado: Hecha (issue #1, PR #3, plan docs/plans/1-database-schema.md)
+- [x] `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x y `pg` en `apps/api`; `drizzle.config.ts` con `casing: 'snake_case'` y `extensionsFilters: ['postgis']`
+- [x] Migración manual `0000` con las extensiones `postgis` y `vector`
+- [x] Esquema completo: las 23 tablas, de `users` a `idempotency_keys`
+- [x] pgAdmin con el servidor local registrado
+- [x] Scripts `db:generate`, `db:migrate`, `db:check` y `db:seed`; seed mínimo con tipos de comercio y cuentas de demo
+
+Pendientes que salieron de la revisión del MVP (#10), cada uno como ticket propio:
+- [ ] **Migración 0003**, con los cambios propuestos en `docs/data_model.md`. Se genera y aplica con permiso.
+- [ ] **Tests de las restricciones de la base:** se reabre el #2, bloqueado por la Fase 3 (Vitest y Testcontainers).
+
+### Fase 6a — Esqueleto desplegado · Back 2 · Estado: Pendiente
+Objetivo: descubrir los bloqueos de los servicios gratuitos en los días 2–3, no en la semana 3.
+
+Depende de la **Fase 3a**, la parte mínima de la Fase 3: `app.ts`, `server.ts`, `/api/health`, `/api/health/ready`, los scripts de build y arranque, y el control de `PROXY_SECRET`. Back 1 la entrega primero.
+
+El esqueleto se despliega desde `develop` al entorno de **producción**, solo esta vez y antes de que exista contenido real. Cuando llegue la primera release, producción pasa a desplegar desde `main` (ADR 0010).
+- [ ] API mínima con `GET /api/health` y `GET /api/health/ready` (consulta a la base) desplegada en Render, con Node 26. Si Render no lo ofrece, se avisa para el ADR de Node 24
+- [ ] Supabase: proyecto de producción con las extensiones; se confirma la versión de PostGIS y se anota en docs/stack.md
+- [ ] Vercel: proyecto de `apps/web` con una página mínima, el rewrite de `/api/*` hacia Render y el header de `PROXY_SECRET`
+- [ ] Un mail de prueba enviado por la API de Mailjet desde Render
+- [ ] Prueba de SSE a través del rewrite de Vercel
+- [ ] Medición de la memoria de la API con el modelo de embeddings int8 cargado
+- [ ] Medición de cuántos saltos de proxy llegan a Express, para fijar `trust proxy`
+- [ ] Resultados anotados en `docs/deployment.md` y en los riesgos de `docs/stack.md`
+
+Criterio: `/api/health/ready` responde 200 por la URL de Vercel y el mail llega.
+
+### Fase 3 — API base · Back 1 · Estado: Pendiente
 - [ ] Express 5 con `app.ts` (sin `listen`) y `server.ts`; variables de entorno validadas con Zod
-- [ ] `helmet`, `pino-http` con `X-Request-Id`, middleware único de errores en formato RFC 9457
-- [ ] OpenAPI generado desde Zod en `/api/docs`; `GET /health`
-- [ ] Cierre ordenado con `SIGTERM`; Vitest + Supertest configurados
-Criterio: `GET /health` responde 200 con su test en verde.
+- [ ] Scripts `build` (con `tsc -p tsconfig.build.json`), `start` (`node dist/server.js`), `dev` y `test` (ADR 0012)
+- [ ] `helmet`; `pino-http` con `X-Request-Id` y redacción de credenciales y ubicación; middleware único de errores en formato RFC 9457
+- [ ] `Cache-Control: no-store` por defecto en las respuestas privadas
+- [ ] OpenAPI generado desde Zod en `/api/docs`; `GET /api/health` y `GET /api/health/ready`
+- [ ] Cierre ordenado con `SIGTERM`; Vitest, Supertest y Testcontainers configurados
 
-### Fase 4 — Autenticación · Responsable: Back 1 · Estado: Pendiente
-- [ ] Registro con argon2id y verificación de email (Mailpit en local)
-- [ ] Login, refresh rotativo con detección de reutilización, logout, recuperación de contraseña
-- [ ] Middlewares `requireAuth`, `requireRole`, `requireMembership`; límites de intentos
-- [ ] Tests de cada flujo, incluido RN-22
+Criterio: `GET /api/health` responde 200 con su test en verde, y un test de integración corre contra Testcontainers.
+
+### Fase 4 — Autenticación · Back 1 · Estado: Pendiente
+- [ ] Registro con argon2id, aceptación de términos y verificación de email
+  - el enlace vence a las 24 h y se reenvía hasta 3 veces por hora;
+  - Mailpit en local, Mailjet en prueba y producción.
+- [ ] Login, refresh rotativo con detección de reutilización, logout
+- [ ] Recuperación de contraseña: el enlace vence a 1 h y, al cambiarla, se cierran las sesiones
+- [ ] Middlewares `requireAuth`, `requireVerified`, `requireRole`, `requireMembership`
+- [ ] Límites de intentos por cuenta y por IP (RNF-08)
+- [ ] Tests de cada flujo, incluidos RN-22 y RN-27
+
 Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las sesiones.
 
-### Fase 5 — Web base · Responsable: Front 1 · Estado: Pendiente
+### Fase 5 — Web base · Front 1 · Estado: Pendiente
 - [ ] Vite + React + TypeScript; Tailwind CSS 4 con los tokens de docs/design.md; `shadcn` inicializado
 - [ ] Fontsource (Bricolage Grotesque, Inter, Space Mono); React Router; TanStack Query
-- [ ] Proxy de Vite de `/api` a `localhost:3000`; `@vitejs/plugin-basic-ssl` para probar en el celular
-- [ ] Cliente HTTP propio sobre `fetch`, tipado con los esquemas de `packages/shared` (ADR 0011), con renovación de sesión ante un 401 y errores RFC 9457
-- [ ] Pantallas de registro, verificación, login y recuperación de contraseña
+- [ ] Proxy de Vite de `/api` a `localhost:3000`, sin CORS; `@vitejs/plugin-basic-ssl` para probar en el celular
+- [ ] Cliente HTTP propio sobre `fetch`, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
+- [ ] PWA instalable: la interfaz en caché y la API siempre por red; "Sin conexión" sin red
+- [ ] Pantallas de registro, verificación, login y recuperación de contraseña, y página de términos y privacidad
+
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.
 
-### Fase 6 — CI y primer despliegue · Responsable: Back 1 · Estado: Pendiente
-- [ ] GitHub Actions: `npm ci`, lint, typecheck, tests y `npm run agents:check` en cada PR a `develop` y a `main`
-- [ ] GitHub: `develop` como rama por defecto; `main` y `develop` protegidas (PR con 1 aprobación, CI en verde, sin push directo ni force push)
-- [ ] Supabase: dos proyectos, prueba y producción (estrategia B, ADR 0010, nota del 2026-11-30); en cada uno, extensiones, Data API desactivada, RLS en todas las tablas y migraciones aplicadas
-- [ ] Verificar en la página de precios de Render que dos Web Services gratuitos entran en el cupo mensual de la cuenta, antes de crear el segundo
-- [ ] Render: dos Web Services con Node 26, cada uno con la cadena del pooler de su proyecto de Supabase: producción despliega solo desde `main` y prueba desde `develop`
-- [ ] Vercel: proyecto de `apps/web`; producción desde `main` con el rewrite de `/api/*` hacia la API de producción, y vistas previas por PR con el rewrite hacia la API de prueba, del mismo sitio para que funcione la cookie de sesión
-- [ ] Verificar la versión de PostGIS de Supabase y anotarla en docs/stack.md
-- [ ] `docs/deployment.md` con los tres entornos (local, prueba y producción), las variables de cada uno, cómo desplegar, en qué orden se aplican las migraciones y el flujo de release (Gitflow, ADR 0010)
+### Fase 6b — CI y despliegue completo · Back 2 · Estado: Pendiente
+- [ ] GitHub Actions: `npm ci`, lint, typecheck, tests (con Testcontainers) y `npm run agents:check` en cada PR a `develop` y a `main`, con un check agregador
+- [ ] GitHub:
+  - el check del CI pasa a ser obligatorio en `main` y en `develop`;
+  - aprobaciones de los PR según lo que decida el equipo (pendiente).
+  - `develop` ya es la rama por defecto, y las dos ramas ya están protegidas sin push directo ni force push.
+- [ ] Supabase: proyecto de prueba (el segundo gratuito); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
+- [ ] Render: segundo Web Service, que despliega desde `develop` contra la base de prueba; las dos APIs duermen
+- [ ] Vercel: `vercel.ts` para que las vistas previas reescriban `/api/*` hacia la API de prueba (dependencia `@vercel/config`, con permiso); vistas previas protegidas
+- [ ] `docs/deployment.md` completo: variables de cada entorno y flujo de release
+
 Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.
+
+## Después del plan base
+
+- **E2E del guion de la demo:** ticket de Front 1 para la semana 3, con Playwright y axe, más su job en el CI (`docs/demo-script.md` › Qué cubre el E2E).
+
+- **Seed de demo:** ticket de Back 2.
+  - Datos: 15 comercios con los 5 tipos, 20 clientes y unas 200 reseñas que cumplen las reglas.
+  - Casos: algunos comercios "Nuevo", y un cliente al que le falta un sello para su recompensa.
+  - Embeddings ya calculados.
+- **Specs del producto (semanas 2 y 3):** los arma el equipo según `CONTRIBUTING.md`.
 
 ## Notas de revisión
 
-—
+- 2026-11-30 (#10): se reordenó el plan después de la revisión del MVP. El esqueleto desplegado se adelanta a la Fase 6a, se reparten responsables y la Fase 2 queda marcada como hecha.

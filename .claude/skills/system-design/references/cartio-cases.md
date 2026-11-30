@@ -15,7 +15,7 @@ Cada caso sigue el método: requisitos, puntos difíciles y fallos. Las reglas c
   - la medianoche de Argentina: RN-40.
 - **Fallos:**
   - la base cae: no se suma nada y se muestra "reintentá";
-  - la precisión del GPS es baja: decisión abierta de RN-04 (no inventar una política, preguntar).
+  - la precisión del GPS es peor que 100 m: se rechaza con "Activá la ubicación precisa" y se ofrece el QR del cliente (RN-04).
 - **Descartado:** QR fijo impreso (no prueba la compra) y validar en el celular (falsificable).
 
 ## Asistente con búsqueda semántica (ADR 0006, RN-30, RN-15)
@@ -53,8 +53,8 @@ Cada caso sigue el método: requisitos, puntos difíciles y fallos. Las reglas c
 - **Puntos difíciles:** que la foto no se pueda listar ni sobrescribir desde afuera, el tipo y el tamaño, y las fotos huérfanas si el usuario abandona.
 - **Fallos:** si Storage falla, la reseña se publica sin foto o se ofrece reintentar; el texto no se pierde.
 
-## Canje con los sellos más viejos (RN-06, RN-07, RN-09)
-- **Requisito:** el cliente pide una recompensa; se descuentan los sellos vigentes más viejos y se genera un código válido por 15 minutos que el empleado entrega.
+## Canje con los sellos que vencen antes (RN-06, RN-07, RN-09)
+- **Requisito:** el cliente pide una recompensa; se descuentan los sellos vigentes que vencen antes y se genera un código válido por 15 minutos que el empleado entrega.
 - **Diseño:** una transacción con `FOR UPDATE` sobre los sellos vigentes del cliente en ese comercio, ordenados por antigüedad. Para el código: un canje pendiente con vencimiento. Lo que vence se calcula al consultar, sin jobs (`layered-architecture` tiene el servicio de ejemplo).
 - **Puntos difíciles:** dos pedidos simultáneos (los locks en orden) y el doble toque (idempotencia).
 - **Fallos:** si la base cae a mitad de camino, la transacción se revierte entera: no queda un canje sin sellos ni sellos consumidos sin canje.

@@ -10,17 +10,17 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 
 | Componente | Versión | Nota |
 |---|---|---|
-| Node.js | 26.x LTS | `.nvmrc` y `engine-strict` |
+| Node.js | 26.x LTS | `.nvmrc` y `engine-strict`. Vercel lo ofrece (y es su versión por defecto); en Render está **sin confirmar**: se prueba en el primer deploy y, si falla, todo el proyecto baja a 24 LTS con un ADR |
 | PostgreSQL | 17 | La versión mayor de Supabase (ADR 0002) |
 | Imagen local | `postgis/postgis:17-3.7` | Los tags `17-3.5` y `17-3.6` quedaron congelados. Trae Debian trixie; ya no incluye `postgis_tiger_geocoder` ni `address_standardizer`, que no usamos |
-| PostGIS | 3.7 local | **Sin verificar en Supabase**: el repo de Supabase lista 3.3.7 sin aclarar la versión de Postgres. Confirmar en el proyecto real con `SELECT extversion FROM pg_extension WHERE extname = 'postgis'` y anotar el desvío acá; las funciones que usamos (`ST_DWithin`, KNN `<->`, `&&`) existen en las dos |
-| pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | La 0.9 todavía no salió |
+| PostGIS | 3.7 local · 3.3.7 en Supabase | Supabase publica 3.3.7 para Postgres 17 (repo `supabase/postgres`, 2026-11-30). **Regla:** solo se usan funciones que existen en la 3.3 (`ST_DWithin`, KNN `<->`, `&&`, cast a `geography`). Confirmar en el proyecto real con `SELECT extversion FROM pg_extension WHERE extname = 'postgis'` en la Fase 6 |
+| pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | Supabase ofrece 0.8.2 para Postgres 17 |
 
 ## API (`apps/api`)
 
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
-| express | 5.3.0 | — | Servidor HTTP (ADR 0008) | — |
+| express | 5.3.0 | — | Servidor HTTP (elegido en el armado del proyecto; las capas, en el ADR 0008) | — |
 | pg | 8.23.1 | — | Driver de PostgreSQL | postgres.js |
 | drizzle-orm | 0.45.4 | — | ORM (ADR 0003) | 1.0 está en RC: no se adopta |
 | drizzle-kit | 0.31.11 | — | Migraciones | Trae `@esbuild-kit/esm-loader` marcado `deprecated`: excepción aceptada por el ADR 0003 |
@@ -32,14 +32,22 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | express-rate-limit | 8.7.5 | 8.7.5 | Límites de intentos | ≤ 8.7.4 tiene un aviso que desactiva el límite |
 | jose | 6.2.15 | — | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
-| nodemailer | 10.6.1 | 10.4.1 | Correo SMTP | Muchos avisos en 2026: revisar cada semana |
-| openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006) | **Sin verificar** la compatibilidad de la v7 con Groq: probarla en la fase del asistente |
-| @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
+| nodemailer | 10.6.1 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana |
+| openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006); modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
+| @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
 | @supabase/storage-js | 2.119.0 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
 | vitest | 5.1.0 | 5.0.5 | Tests | — |
 | supertest | 7.3.2 | — | Tests HTTP | — |
 | testcontainers, @testcontainers/postgresql | 12.2.1 | — | PostgreSQL real en los tests | Las dos en la misma versión |
 | @types/express, @types/pg, @types/supertest, @types/nodemailer | 5.0.6, 8.23.1, 7.2.1, 8.0.2 | — | Tipos | — |
+
+## Compartido (`packages/shared`)
+
+Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con referencias de proyecto y una condición de desarrollo en `exports`), que se verifica en la Fase 1.
+
+| Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
+|---|---|---|---|---|
+| zod | 4.6.7 | 4.6.6 | Esquemas de requests, responses y listas cerradas | **Una sola versión en todo el monorepo** (`npm ls zod` sin duplicados); la API y la web la usan desde acá |
 
 ## Web (`apps/web`)
 
@@ -71,6 +79,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | msw | 3.0.4 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
 | @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | — |
+| @vercel/config | a fijar en la Fase 6 | — | `vercel.ts`: el rewrite de `/api/*` apunta a la API de prueba en las vistas previas y a la de producción en producción | **Pendiente de permiso** (dependencia nueva). Sin ella, `vercel.json` no puede elegir el destino según el entorno |
 
 ## Herramientas (raíz)
 
@@ -87,7 +96,17 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |
 | concurrently | 10.0.7 | — | `npm run dev` de API y web | — |
 | @types/node | 26.6.6 | — | Tipos de Node 26 | — |
-| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E y accesibilidad (opcional) | — |
+| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Obligatorios desde la semana 3 |
+
+## Servicios externos (planes gratuitos, relevado el 2026-11-30)
+
+| Servicio | Para qué | Límite que importa |
+|---|---|---|
+| Render | API (prueba y producción) | 512 MB y 0,1 CPU; 750 h por mes compartidas; duerme a los 15 min; **SMTP bloqueado**; sin *pre-deploy command* |
+| Vercel (Hobby) | Web | Rewrite externo con 120 s de timeout y caché según `Cache-Control`; vistas previas protegidas con login |
+| Supabase | Base y Storage | 2 proyectos activos; 500 MB de base; 1 GB de Storage; pausa tras una semana sin actividad |
+| Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, 1.000 por día y 8.000 tokens por minuto |
+| Mailjet | Mails de cuenta | 200 por día; remitente validado sin dominio propio; riesgo de spam |
 
 ## Descartados
 
@@ -97,11 +116,14 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | html5-qrcode, qr-scanner | Abandonados |
 | happy-dom | Avisos graves recientes; jsdom alcanza |
 | Prisma | ADR 0003 |
+| Gmail SMTP en producción | Render gratuito bloquea SMTP (ADR 0005, nota 2026-11-30) |
+| Resend | Exige un dominio propio para enviar a cualquier destinatario |
 
 ## Riesgos abiertos
 
-1. **PostGIS en Supabase:** sin verificar (ver arriba).
-2. **openai v7 con Groq:** sin verificar; probarlo antes de construir el asistente.
+1. **PostGIS en Supabase:** 3.3.7; confirmar en el proyecto real (ver arriba).
+2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
 3. **`barcode-detector`:** de dónde se sirve el `.wasm`.
-4. **`@huggingface/transformers`:** binarios nativos en `npm ci` y memoria en el plan gratuito de Render.
+4. **`@huggingface/transformers`:** binarios nativos en `npm ci` y memoria en el plan gratuito de Render; medir el RSS en el primer deploy.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `vite`, `react-router`; Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
+6. **Node 26 en Render:** sin confirmar; se prueba en el primer deploy.

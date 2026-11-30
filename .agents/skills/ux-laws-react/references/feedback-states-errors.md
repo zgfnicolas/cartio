@@ -65,7 +65,7 @@ El progreso refleja el estado real. Una animación para aparentar velocidad est�
 Un toast que desaparece nunca es el único lugar de algo crítico (WCAG 2.2.1): repetilo en la pantalla.
 
 ## Permisos de cámara y ubicación
-1. **Antes del pedido del navegador**, una pantalla propia que explica para qué: "Usamos la cámara solo para leer el QR del local" o "Con tu ubicación te mostramos los comercios cerca tuyo".
+1. **Antes del pedido del navegador**, una pantalla propia que explica para qué: "Usamos la cámara solo para leer el QR del comercio" o "Con tu ubicación te mostramos los comercios cerca tuyo".
 2. Botón primario para seguir y uno secundario para "Ahora no".
 3. **Si dice que no**, hay alternativa: el cliente muestra su QR en la caja en vez de escanear (HU en docs/prd.md); el listado funciona sin distancia.
 4. Si el permiso quedó bloqueado, se explica cómo habilitarlo en el navegador, sin insistir en cada pantalla.
