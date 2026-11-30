@@ -83,7 +83,7 @@ Las migraciones las genera `drizzle-kit` y se revisan según `.agents/rules/migr
 - **Modo transacción** (6543): no sirve para DDL.
 - **Conexión directa:** es solo IPv6.
 
-La cadena va en la terminal, nunca en un archivo commiteado.
+La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-kit no falla: se conecta a la base local de Docker. Antes de seguir, confirmá que la línea `drizzle-kit → host:puerto/base` muestre el pooler de Supabase y no `localhost`.
 
 ### Al crear un proyecto de Supabase
 

@@ -27,7 +27,13 @@ export function resolveDatabaseUrl(env: Env): string {
 
 // host:puerto/base, sin usuario ni contraseña: para mostrar a qué base se conecta un comando.
 export function describeDatabaseTarget(url: string): string {
-  const target = new URL(url);
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    // El TypeError de new URL trae la cadena completa en `input`, con la contraseña: no se propaga.
+    throw new Error("DATABASE_URL no es una URL válida (revisá que la contraseña esté codificada)");
+  }
   return `${target.hostname}:${target.port || String(DEFAULT_DB_PORT)}${target.pathname}`;
 }
 

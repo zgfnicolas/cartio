@@ -39,7 +39,16 @@ describe("resolveDatabaseUrl", () => {
     );
   });
 
-  for (const invalid of ["abc", "0", "70000", "54.32", "-1"]) {
+  for (const valid of ["1", "65535", " 5433 "]) {
+    it(`acepta DB_PORT en el rango: "${valid}"`, () => {
+      assert.equal(
+        resolveDatabaseUrl({ DB_PORT: valid }),
+        `postgresql://cartio:cartio@localhost:${valid.trim()}/cartio`,
+      );
+    });
+  }
+
+  for (const invalid of ["abc", "0", "65536", "70000", "54.32", "-1"]) {
     it(`rechaza DB_PORT inválido: "${invalid}"`, () => {
       assert.throws(() => resolveDatabaseUrl({ DB_PORT: invalid }), /DB_PORT inválido/);
     });
@@ -51,6 +60,21 @@ describe("describeDatabaseTarget", () => {
     const label = describeDatabaseTarget("postgresql://user:secret@pooler.example.com:6543/postgres");
     assert.equal(label, "pooler.example.com:6543/postgres");
     assert.doesNotMatch(label, /secret|user/);
+  });
+
+  it("muestra un host IPv6 local", () => {
+    assert.equal(describeDatabaseTarget("postgresql://u:p@[::1]:5433/cartio"), "[::1]:5433/cartio");
+  });
+
+  it("rechaza una URL inválida sin mostrar la contraseña en el error", () => {
+    assert.throws(
+      () => describeDatabaseTarget("postgresql://user:s3cr3t@[mal/db"),
+      (error: unknown) =>
+        error instanceof Error &&
+        /no es una URL válida/.test(error.message) &&
+        !JSON.stringify({ ...error, message: error.message }).includes("s3cr3t") &&
+        error.cause === undefined,
+    );
   });
 
   it("muestra el 5432 cuando la URL no trae puerto", () => {
