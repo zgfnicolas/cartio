@@ -5,7 +5,6 @@ import {
   foreignKey,
   index,
   integer,
-  numeric,
   pgTable,
   primaryKey,
   smallint,
@@ -14,7 +13,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
-import { createdAt, id, updatedAt } from "./columns.ts";
+import { createdAt, id, timestamptz, updatedAt } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 
 export const menuCategories = pgTable(
@@ -50,9 +49,11 @@ export const menuItems = pgTable(
     priceCents: integer().notNull(),
     photoUrl: text(),
     tags: text().array().notNull().default(sql`'{}'::text[]`), // gluten_free, vegan, spicy...
-    available: boolean().notNull().default(true),
+    available: boolean().notNull().default(true), // false = agotado: sigue en el menú, tachado
+    archivedAt: timestamptz(), // salió del menú; no se borra (RN-26)
     sortOrder: smallint().notNull().default(0),
-    averageScoreCache: numeric({ precision: 3, scale: 2 }),
+    // Suma y cantidad del puntaje del producto en las reseñas publicadas; Puntuación = suma / cantidad (RN-14).
+    scoreSum: integer().notNull().default(0),
     reviewCount: integer().notNull().default(0),
     embedding: vector({ dimensions: 384 }), // multilingual-e5-small
     createdAt: createdAt(),
@@ -76,7 +77,7 @@ export const menuItems = pgTable(
     index("ix_menu_items_embedding").using("hnsw", t.embedding.op("vector_cosine_ops")),
     check("ck_menu_items_name_length", sql`char_length(name) BETWEEN 1 AND 80`),
     check("ck_menu_items_price_cents", sql`price_cents >= 0`),
-    check("ck_menu_items_average_score", sql`average_score_cache BETWEEN 1 AND 5`),
     check("ck_menu_items_review_count", sql`review_count >= 0`),
+    check("ck_menu_items_score_sum", sql`score_sum BETWEEN review_count AND review_count * 5`),
   ],
 );

@@ -67,12 +67,13 @@ export const idempotencyKeys = pgTable(
     userId: uuid().notNull(),
     key: text().notNull(),
     route: text().notNull(),
+    requestHash: text().notNull(), // la misma clave con otro cuerpo responde 422
     httpStatus: smallint().notNull(),
     response: jsonb().notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    primaryKey({ name: "pk_idempotency_keys", columns: [t.userId, t.key] }),
+    primaryKey({ name: "pk_idempotency_keys", columns: [t.userId, t.route, t.key] }),
     foreignKey({
       name: "fk_idempotency_keys_user",
       columns: [t.userId],

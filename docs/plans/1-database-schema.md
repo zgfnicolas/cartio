@@ -38,6 +38,8 @@ Cartio necesita su base reproducible en cualquier máquina o servidor. Ya tiene 
 - 🔐 **`apps/api/.env.example`:** agrego `DATABASE_URL=postgres://cartio:cartio@127.0.0.1:5432/cartio` y `SEED_PASSWORD`. Es un `.env.example`, pero el guardia lo trata como configuración de entorno.
 
 ### 4. Esquema (`apps/api/src/db/schema/`)
+
+> Nota (#12): las migraciones 0003 y 0004 cambiaron parte de lo que sigue. Se eliminaron `reward_type`, el descuento y el límite diario de las recompensas, y `average_score_cache`. `redemption_status` suma `cancelled`. El esquema vigente está en `docs/data_model.md`.
 Un archivo por área. Los enums van en `enums.ts` y `index.ts` reexporta todo. Los comentarios van en español y citan las RN.
 
 | Archivo | Tablas |

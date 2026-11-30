@@ -22,6 +22,20 @@
       "when": 1795980476521,
       "tag": "0002_stamps_visit_fk_and_qr_ttl",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796064784375,
+      "tag": "0003_mvp_definitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796064798358,
+      "tag": "0004_score_sum",
+      "breakpoints": true
     }
   ]
 }
