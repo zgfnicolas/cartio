@@ -7,7 +7,6 @@ import {
   index,
   integer,
   jsonb,
-  numeric,
   pgTable,
   primaryKey,
   smallint,
@@ -56,8 +55,8 @@ export const merchants = pgTable(
     paymentMethods: text().array().notNull().default(sql`'{}'::text[]`),
     services: text().array().notNull().default(sql`'{}'::text[]`), // delivery, takeaway, pet_friendly...
     priceRange: smallint().notNull(),
-    // Promedio de reseñas publicadas; NULL con menos de 3 reseñas (RN-14).
-    averageScoreCache: numeric({ precision: 3, scale: 2 }),
+    // Suma y cantidad de la puntuación general de las reseñas publicadas; Puntuación = suma / cantidad (RN-14).
+    scoreSum: integer().notNull().default(0),
     reviewCount: integer().notNull().default(0),
     active: boolean().notNull().default(true),
     createdAt: createdAt(),
@@ -78,8 +77,8 @@ export const merchants = pgTable(
     check("ck_merchants_name_length", sql`char_length(name) BETWEEN 2 AND 80`),
     check("ck_merchants_slug_format", sql`slug ~ '^[a-z0-9-]+$'`),
     check("ck_merchants_price_range", sql`price_range BETWEEN 1 AND 4`),
-    check("ck_merchants_average_score", sql`average_score_cache BETWEEN 1 AND 5`),
     check("ck_merchants_review_count", sql`review_count >= 0`),
+    check("ck_merchants_score_sum", sql`score_sum BETWEEN review_count AND review_count * 5`),
   ],
 );
 
@@ -102,7 +101,11 @@ export const openingHours = pgTable(
     }).onDelete("restrict"),
     index("ix_opening_hours_merchant_day").on(t.merchantId, t.dayOfWeek),
     check("ck_opening_hours_day_of_week", sql`day_of_week BETWEEN 0 AND 6`),
-    check("ck_opening_hours_distinct_times", sql`opens_at <> closes_at`),
+    // 00:00–00:00 = abierto las 24 h (RN-41).
+    check(
+      "ck_opening_hours_distinct_times",
+      sql`opens_at <> closes_at OR (opens_at = '00:00' AND closes_at = '00:00')`,
+    ),
   ],
 );
 

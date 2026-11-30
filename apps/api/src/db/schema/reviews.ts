@@ -29,21 +29,27 @@ export const reviews = pgTable(
     customerId: uuid().notNull(), // copiados de la visita para consultar rápido
     merchantId: uuid().notNull(),
     overall: smallint().notNull(),
-    food: smallint().notNull(),
-    service: smallint().notNull(),
-    ambience: smallint().notNull(),
-    cleanliness: smallint().notNull(),
-    valueForMoney: smallint().notNull(),
-    mealTime: mealTime().notNull(),
-    serviceMode: serviceMode().notNull(),
+    // Aspectos, momento y modalidad: opcionales (HU-10).
+    food: smallint(),
+    service: smallint(),
+    ambience: smallint(),
+    cleanliness: smallint(),
+    valueForMoney: smallint(),
+    mealTime: mealTime(),
+    serviceMode: serviceMode(),
     occasion: occasion(),
     spendPerPersonCents: integer(),
     waitTime: waitTime(),
     tags: text().array().notNull().default(sql`'{}'::text[]`), // lista cerrada de etiquetas
     title: text(),
     body: text().notNull(),
-    wouldReturn: boolean().notNull(),
+    wouldReturn: boolean(),
     status: reviewStatus().notNull().default("published"),
+    // Moderación (RN-16): quién la ocultó, cuándo y por qué.
+    hiddenAt: timestamptz(),
+    hiddenBy: uuid(),
+    hiddenReason: text(),
+    deletedAt: timestamptz(), // borrada por su autor o por su baja (RN-13, RN-23)
     embedding: vector({ dimensions: 384 }),
     createdAt: createdAt(),
     editedAt: timestamptz(), // solo dentro de las 48 h (RN-13)
@@ -56,13 +62,21 @@ export const reviews = pgTable(
       columns: [t.visitId, t.customerId, t.merchantId],
       foreignColumns: [visits.id, visits.customerId, visits.merchantId],
     }).onDelete("restrict"),
+    foreignKey({
+      name: "fk_reviews_hidden_by",
+      columns: [t.hiddenBy],
+      foreignColumns: [users.id],
+    }).onDelete("restrict"),
     unique("uq_reviews_visit").on(t.visitId), // RN-11: una reseña por visita
     unique("uq_reviews_id_merchant").on(t.id, t.merchantId), // para la FK compuesta de review_menu_items
     index("ix_reviews_merchant_published_created")
       .on(t.merchantId, t.createdAt.desc())
       .where(sql`status = 'published'`),
     index("ix_reviews_customer").on(t.customerId),
-    index("ix_reviews_embedding").using("hnsw", t.embedding.op("vector_cosine_ops")),
+    // Solo lo que el asistente puede citar (RN-30).
+    index("ix_reviews_embedding")
+      .using("hnsw", t.embedding.op("vector_cosine_ops"))
+      .where(sql`status = 'published' AND deleted_at IS NULL`),
     check(
       "ck_reviews_scores",
       sql`overall BETWEEN 1 AND 5 AND food BETWEEN 1 AND 5 AND service BETWEEN 1 AND 5
@@ -70,7 +84,11 @@ export const reviews = pgTable(
     ),
     check("ck_reviews_spend_per_person", sql`spend_per_person_cents >= 0`),
     check("ck_reviews_title_length", sql`char_length(title) <= 80`),
-    check("ck_reviews_body_length", sql`char_length(body) >= 80`),
+    check("ck_reviews_body_length", sql`char_length(body) BETWEEN 80 AND 2000`), // RN-10
+    check(
+      "ck_reviews_hidden_consistency",
+      sql`(status = 'hidden') = (hidden_at IS NOT NULL AND hidden_by IS NOT NULL)`,
+    ), // RN-16
   ],
 );
 
@@ -197,6 +215,9 @@ export const reviewFlags = pgTable(
     unique("uq_review_flags_review_user").on(t.reviewId, t.userId),
     index("ix_review_flags_open_created").on(t.createdAt).where(sql`status = 'open'`),
     check("ck_review_flags_reason_length", sql`char_length(reason) BETWEEN 5 AND 500`),
-    check("ck_review_flags_resolved_consistency", sql`(status = 'open') = (resolved_at IS NULL)`),
+    check(
+      "ck_review_flags_resolved_consistency",
+      sql`(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)`,
+    ),
   ],
 );

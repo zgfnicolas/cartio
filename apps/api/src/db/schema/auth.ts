@@ -25,7 +25,9 @@ export const users = pgTable(
     photoUrl: text(),
     role: userRole().notNull().default("customer"),
     emailVerifiedAt: timestamptz(), // RN-22
-    preferences: jsonb().notNull().default({}), // vegetariano, sin TACC...
+    preferences: jsonb().notNull().default({}), // reservado; el MVP no lo usa
+    termsAcceptedAt: timestamptz(), // términos y privacidad aceptados (RNF-09)
+    deactivatedAt: timestamptz(), // baja del usuario (RN-23)
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

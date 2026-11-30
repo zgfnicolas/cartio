@@ -12,13 +12,17 @@ export const verificationTokenType = pgEnum("verification_token_type", [
   "password_reset",
 ]);
 
-// customer: QR del cliente (método A); merchant: QR del local (método B).
+// customer: QR del cliente; merchant: QR del comercio (ADR 0007).
 export const qrTokenType = pgEnum("qr_token_type", ["customer", "merchant"]);
 export const visitMethod = pgEnum("visit_method", ["customer_shows", "customer_scans"]);
 
-// menu_item: producto gratis; add_on: extra que se suma a un pedido; discount: porcentaje.
-export const rewardType = pgEnum("reward_type", ["menu_item", "add_on", "discount"]);
-export const redemptionStatus = pgEnum("redemption_status", ["pending", "delivered", "expired"]);
+// pending → delivered | expired | cancelled (RN-07).
+export const redemptionStatus = pgEnum("redemption_status", [
+  "pending",
+  "delivered",
+  "expired",
+  "cancelled",
+]);
 
 export const reviewStatus = pgEnum("review_status", ["published", "hidden"]);
 export const mealTime = pgEnum("meal_time", [
