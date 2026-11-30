@@ -18,7 +18,7 @@ La función `callExternal` de `api-engineering` ya implementa deadline, timeout 
 | Groq (asistente) | ~15 s dentro de un total de ~20 s (presupuesto de `api-engineering`) | 429/502/503/504 respetando `Retry-After`, máx. 2 | Mensaje "el asistente no está disponible"; el resto de la app sigue | Inventar una respuesta (RN-30) |
 | Embeddings locales | CPU en un worker; cola acotada | No aplica | Si la cola está llena, 503 | Bloquear el event loop |
 | Supabase Storage (URLs firmadas) | 5 s para firmar | Idempotente: máx. 2 | La reseña se publica sin foto o se pide reintentar | Perder el texto de la reseña |
-| Gmail SMTP (verificación, recuperación) | 10 s | Máx. 2 con backoff; el token no se reemite por cada intento | "No pudimos enviar el correo, reintentá"; el usuario puede pedir otro | Dar por verificado algo que no se envió |
+| Mailjet, API HTTPS (verificación, recuperación) | 10 s | Máx. 2 con backoff; el token no se reemite por cada intento | "No pudimos enviar el correo, reintentá"; el usuario puede pedir otro | Dar por verificado algo que no se envió |
 | Tiles de OpenStreetMap (navegador) | Las maneja Leaflet | — | La lista sigue funcionando sin el mapa | Que el mapa sea el único camino |
 
 ## Breaker mínimo (sin dependencias)

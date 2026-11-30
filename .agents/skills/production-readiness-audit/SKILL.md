@@ -1,6 +1,6 @@
 ---
 name: production-readiness-audit
-description: Auditoría de Cartio antes de la demo, de un lanzamiento o de un release mayor — inventario de rutas, formularios, terceros y secretos; gates automáticos (secretos en apps/web/dist y en VITE_*, source maps, placeholders, axe, headers, dependencias); revisión manual de los flujos críticos del PRD (registro, sellos por los dos métodos, canje, reseña, asistente) en un celular real; reglas RN-01 a RN-04 y RN-30 con su evidencia; operación con planes gratuitos (Render dormida, Supabase pausado, cuotas de Groq, Gmail SMTP, backups, rollback); y un informe con veredicto GO / NO GO y hallazgos P0–P3 con evidencia, responsable y retest. Orquesta las demás skills del repo y no las reemplaza. Usala siempre que se pida revisar si Cartio "está listo", preparar la demo o la entrega, hacer un checklist de lanzamiento o priorizar lo que falta, aunque el pedido solo diga "¿podemos mostrar esto?", "revisá todo" o "qué falta para entregar".
+description: Auditoría de Cartio antes de la demo, de un lanzamiento o de un release mayor — inventario de rutas, formularios, terceros y secretos; gates automáticos (secretos en apps/web/dist y en VITE_*, source maps, placeholders, axe, headers, dependencias); revisión manual de los flujos críticos del PRD (registro, sellos por los dos métodos, canje, reseña, asistente) en un celular real; reglas RN-01 a RN-04 y RN-30 con su evidencia; operación con planes gratuitos (Render dormida, Supabase pausado, cuotas de Groq, Mailjet, backups, rollback); y un informe con veredicto GO / NO GO y hallazgos P0–P3 con evidencia, responsable y retest. Orquesta las demás skills del repo y no las reemplaza. Usala siempre que se pida revisar si Cartio "está listo", preparar la demo o la entrega, hacer un checklist de lanzamiento o priorizar lo que falta, aunque el pedido solo diga "¿podemos mostrar esto?", "revisá todo" o "qué falta para entregar".
 ---
 
 # Auditoría de preparación de Cartio
@@ -14,7 +14,7 @@ Es un proceso de verificación: cómo se arregla cada cosa está en otras skills
 |---|---|
 | Qué se audita | El commit exacto y el entorno (URL de Vercel de producción o una vista previa) |
 | Para qué | La demo del curso, la entrega final o un release mayor |
-| Flujos críticos | Los de `docs/prd.md` › Métricas de éxito: encontrar un local con filtros, sumar un sello por cada método (el cliente muestra su QR o escanea el del local), canjear, dejar una reseña y recibir una respuesta útil del asistente. Más registro, verificación de email y login |
+| Flujos críticos | Los de `docs/prd.md` › Métricas de éxito: encontrar un comercio con filtros, sumar un sello con cada QR (el cliente muestra su QR o escanea el QR del comercio), canjear, dejar una reseña y recibir una respuesta útil del asistente. Más registro, verificación de email y login |
 | Dispositivos | Al menos un Android con Chrome y un iPhone con Safari, de gama media, con datos móviles |
 | Datos | Los de demo (ficticios), cargados con `npm run db:seed` |
 
@@ -55,7 +55,7 @@ Resumen: P0 n · P1 n · P2 n · P3 n
 Cada hallazgo lleva control, evidencia reproducible, riesgo, severidad, remediación, responsable con fecha, y retest. No se cierra sin retest.
 
 ## 3. Pasos
-1. **Inventario:** rutas públicas y protegidas (contra `docs/roles.md`), formularios, terceros (Supabase, Groq, Gmail, OpenStreetMap), secretos y dónde vive cada uno, permisos del navegador (cámara, ubicación).
+1. **Inventario:** rutas públicas y protegidas (contra `docs/roles.md`), formularios, terceros (Supabase, Groq, Mailjet, OpenStreetMap), secretos y dónde vive cada uno, permisos del navegador (cámara, ubicación).
 2. **Gates automáticos** sobre el commit: ver [references/gates.md](references/gates.md).
 3. **Revisión manual por dominio**, empezando por la seguridad y los flujos críticos: ver [references/checklist.md](references/checklist.md). Cada dominio deriva a su skill:
 

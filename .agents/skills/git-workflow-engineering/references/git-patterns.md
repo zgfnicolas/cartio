@@ -38,7 +38,7 @@ Refs: RN-02, RN-40
 
 ```text
 # <tipo>[(scope)]: <presente indicativo en español, ≤ 72 caracteres, sin punto>
-# Ej.: feat(sellos): agrega el escaneo del QR del local
+# Ej.: feat(sellos): agrega el escaneo del QR del comercio
 #
 # Por qué cambia y qué impacto tiene (no repitas el diff).
 # Si toca una regla de negocio, citá su ID abajo.

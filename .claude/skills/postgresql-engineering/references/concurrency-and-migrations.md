@@ -29,7 +29,7 @@ try {
 // isUniqueViolation: código 23505 y el nombre de la constraint, según el driver
 ```
 ```ts
-// RN-09 — al entregar un canje, los N sellos más viejos, bloqueados para que dos entregas no usen los mismos
+// RN-09 — al entregar un canje, los N sellos que vencen antes, bloqueados para que dos entregas no usen los mismos
 const picked = await tx.select({ id: stamps.id }).from(stamps)
   .where(and(eq(stamps.customerId, customerId), eq(stamps.merchantId, merchantId),
              isNull(stamps.redemptionId), gt(stamps.expiresAt, sql`now()`)))    // RN-06: vigentes
@@ -47,7 +47,7 @@ if (picked.length < cost) throw new ConflictError("No hay sellos suficientes");
 - Ante `40001` (serialización) o `40P01` (deadlock), se reintenta **la transacción completa**, con backoff y jitter y un tope de intentos, solo si es idempotente.
 - Timeouts para el rol o la conexión de la API: `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`.
   - Con el pooler de Supabase en modo transacción, un `SET` de sesión no sirve: usá `SET LOCAL` dentro de la transacción o configurá el rol (`ALTER ROLE … SET …`, que es un cambio de configuración: proponelo).
-- Nada de HTTP dentro de la transacción: ni Groq, ni Storage, ni SMTP.
+- Nada de HTTP dentro de la transacción: ni Groq, ni Storage, ni Mailjet.
 
 ## Migraciones (drizzle-kit)
 1. Proponer el cambio y esperar confirmación (AGENTS.md).

@@ -26,7 +26,7 @@
 - El texto interpolado lo escapa React. `dangerouslySetInnerHTML` solo con HTML sanitizado (DOMPurify u otro, que es dependencia nueva). La respuesta del asistente de IA se muestra como texto o como markdown con un renderer seguro, nunca como HTML crudo.
 - URLs dinámicas (sitio web del comercio, enlace a Google Maps): validá el protocolo (`https:`); los redirects internos (`?volver=`) solo a rutas propias.
 - Access token solo en memoria; refresh en cookie `HttpOnly` que el JS nunca ve. Nada sensible en `localStorage`.
-- `VITE_*` es público: ninguna clave de Groq, Supabase ni SMTP en la web.
+- `VITE_*` es público: ninguna clave de Groq, Supabase ni Mailjet en la web.
 - Logs y reportes de error sin tokens, contraseñas, emails ni la ubicación del usuario.
 
 ## Tests

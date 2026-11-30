@@ -3,12 +3,55 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+### Agregado
+- Definición completa del MVP, después de la revisión de producto, datos y arquitectura (#10):
+  - **Reglas de negocio nuevas:** RN-16 (moderación), RN-17 (fotos de reseñas), RN-18 (respuestas del dueño), RN-23 (baja del usuario), RN-24 (comercio desactivado), RN-25 (anulación de visitas), RN-26 (recompensas), RN-27 (roles excluyentes) y RN-41 (horarios);
+  - **PRD:** criterios de aceptación en todas las historias, seis historias nuevas (HU-22 a HU-27) y RNF medibles;
+  - **Roles:** columna "Visitante" en la matriz;
+  - **Glosario:** términos nuevos (Visitante, Modo caja, Visita anulada, QR del cliente y QR del comercio, Puntuación, Nuevo, entre otros).
+- `docs/deployment.md` (entornos, variables y checklist de migraciones manuales) y `docs/demo-script.md` (guion de 5 minutos) (#10).
+- ADR 0012 (propuesta): cómo se compila la API y cómo consume `packages/shared`; se prueba y se acepta en la Fase 1 (#10).
+- Propuesta de la migración 0003 en `docs/data_model.md`, sin generar ni aplicar (#10).
+- Test del sync que falla si una fuente de `.agents/` tiene restos de `undefined` en la prosa (#10).
+- Seguridad del MVP definida (#10):
+  - límites para recuperación, reenvío, asistente, búsqueda de empleados, mails por día y tamaño del cuerpo;
+  - header secreto del rewrite de Vercel (`PROXY_SECRET`);
+  - tabla de códigos HTTP;
+  - anti-enumeración por tiempos;
+  - fotos con ruta firmada por la API;
+  - "cerca tuyo" por `POST`;
+  - contraseñas de seed separadas para el admin (`ADMIN_SEED_PASSWORD`).
+- `apps/api/.env.example`: variables `MAIL_TRANSPORT`, `MAILJET_API_KEY`, `MAILJET_API_SECRET`, `PROXY_SECRET`, `TRUST_PROXY_HOPS`, `LLM_FALLBACK_MODEL`, `EMBEDDINGS_DTYPE`, `ADMIN_SEED_PASSWORD` y `SEED_ALLOW_REMOTE`; se quitan `SMTP_USER` y `SMTP_PASS` (#10).
+- El sync detecta y borra los archivos que sobran dentro de una skill, por ejemplo después de un renombre (#10).
+
 ### Cambiado
+- Correos de prueba y producción por la API de Mailjet, porque Render gratuito bloquea SMTP (ADR 0005, nota del 2026-11-30) (#10).
+- Embeddings con el modelo cuantizado (int8) y asistente acotado a los límites gratuitos de Groq (ADR 0006, nota del 2026-11-30) (#10).
+- Nombres "QR del cliente" y "QR del comercio" en lugar de "método A/B" y "QR del local" en la documentación y las skills (ADR 0007, nota del 2026-11-30) (#10).
+- Plan base reordenado:
+  - esqueleto desplegado en los días 2–3 (Fase 6a);
+  - responsables por persona;
+  - la Fase 2 figura como hecha;
+  - `npm test` y `npm run lint` fallan si no hay nada que correr.
+
+  Roadmap sin fechas y con el orden de recorte actualizado (#10).
+- `docs/stack.md`: sección de `packages/shared`, límites de los servicios gratuitos y PostGIS 3.3.7 en Supabase (#10).
+- Skills alineadas con las decisiones del MVP (#10):
+  - Mailjet en lugar de Gmail;
+  - el ADR 0012 como propuesta;
+  - la tabla `sessions` y el módulo `assistant` con sus nombres en inglés;
+  - la geocerca con su límite de precisión.
 - Flujo de versiones documentado igual en `CONTRIBUTING.md`, el ADR 0010, `AGENTS.md` y las skills `git-workflow-engineering` y `release`:
   - el tag va sobre el merge commit de `main`, después del merge;
   - la vuelta a `develop` es un PR de `main` a `develop` con merge commit;
   - squash solo para los tickets (#6).
+
 - Estrategia de entornos para la Fase 6: `develop` se despliega a un entorno de prueba con su propia API en Render y su propia base en Supabase, y las vistas previas de Vercel dejan de llamar a producción (ADR 0010, nota del 2026-11-30; plan base; skill `cicd-github-actions`) (#8).
+
+### Corregido
+- `.agents/rules/migrations.md` empezaba una línea con `undefined-` (#10).
+- Se borraron 65 copias de `.claude/skills/` con nombres viejos que el sync no detectaba (#10).
+- README y CONTRIBUTING: funcionalidades, estado de los comandos, congelamiento de versiones desde la semana 2 y ejemplo de commit con "QR del comercio" (#10).
 
 ## [0.1.0] - 2026-11-29
 ### Agregado

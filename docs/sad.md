@@ -2,37 +2,38 @@
 
 ## 1. Objetivos de calidad
 
-1. **Seguridad:** sellos imposibles de falsificar y datos de cada usuario aislados (RNF-01, RNF-02).
+1. **Seguridad:** sellos imposibles de falsificar y datos de cada usuario aislados (RNF-01, RNF-02, RNF-08).
 2. **Mantenibilidad:** 4 personas, 3 semanas; código predecible, con una estructura que se repite en cada módulo.
 3. **Usabilidad móvil:** la app se usa parado en la caja de un comercio (RNF-03, RNF-05, RNF-06).
 
 ## 2. Restricciones
 
-- Entrega en 3 semanas; equipo de 4 personas (2 back, 2 front).
+- Unas 3 semanas de desarrollo desde el 30/11; equipo de 4 personas (2 back, 2 front).
 - Solo servicios en su capa gratuita; sin dominio propio.
-- TypeScript en todo el stack; Node 26 LTS.
+- TypeScript en todo el stack; Node 26 LTS. Si Render no lo ofrece, todo el proyecto baja a Node 24 con un ADR.
 - Datos de demo ficticios.
 
 ## 3. Contexto (C4 nivel 1)
 
 ```mermaid
 flowchart LR
-  Cliente([Cliente]) --> Cartio[Cartio]
+  Visitante([Visitante]) --> Cartio[Cartio]
+  Cliente([Cliente]) --> Cartio
   Empleado([Empleado]) --> Cartio
   Dueno([Dueño]) --> Cartio
   Admin([Administrador]) --> Cartio
   Cartio --> Groq[Groq: LLM]
-  Cartio --> Gmail[Gmail SMTP: correos]
+  Cartio --> Mailjet[Mailjet: correos]
   Cartio --> OSM[OpenStreetMap: mapas]
   Cliente -. enlace .-> GMaps[Google Maps]
 ```
 
 ## 4. Estrategia de solución
 
-- Monolito modular: una API REST con arquitectura en capas por módulo, y una PWA en React.
-- PostgreSQL como única base de datos: relacional, con PostGIS para distancias y pgvector para la búsqueda semántica.
-- Monorepo con workspaces de npm y esquemas Zod compartidos entre front y back.
-- Sin tareas en segundo plano: todo lo que vence se calcula al consultar.
+- **Monolito modular:** una API REST con arquitectura en capas por módulo, y una PWA en React.
+- **Una sola base de datos:** PostgreSQL, relacional, con PostGIS para distancias y pgvector para la búsqueda semántica.
+- **Monorepo** con workspaces de npm y esquemas Zod compartidos entre front y back (cómo se compila y consume `packages/shared`: ADR 0012, propuesta que se verifica en la Fase 1).
+- **Sin tareas en segundo plano:** lo que vence se calcula al consultar, y las purgas se hacen al escribir (RN-07, RN-31).
 
 ## 5. Contenedores (C4 nivel 2)
 
@@ -43,45 +44,162 @@ flowchart LR
   API --> DB[(PostgreSQL + PostGIS + pgvector en Supabase)]
   API --> Storage[(Supabase Storage: imágenes)]
   API --> Groq[Groq API]
-  API --> SMTP[Gmail SMTP]
+  API --> Mail[Mailjet API HTTPS]
   Navegador -->|subida con URL firmada| Storage
 ```
 
 | Contenedor | Tecnología | Responsabilidad |
 |---|---|---|
-| Web | React, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Leaflet | Interfaz del cliente, del comercio y del admin; PWA |
+| Web | React, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Leaflet | Interfaz del visitante, del cliente, del comercio y del admin; PWA |
 | API | Node 26, Express 5, Drizzle ORM, Zod | Reglas de negocio, autenticación, autorización, agente de IA, embeddings locales |
 | Base de datos | PostgreSQL 17 con PostGIS y pgvector (Supabase) | Persistencia, distancias y búsqueda por similitud |
-| Archivos | Supabase Storage | Logos, portadas y fotos de reseñas |
+| Archivos | Supabase Storage, bucket público de lectura | Logos, portadas, fotos de productos y de reseñas |
 
 ### Estructura de la API
 
 Cada módulo (`auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`; los nombres salen de GLOSSARY.md) tiene rutas, controlador, servicio y repositorio. Las dependencias van solo hacia abajo y los módulos se comunican por sus servicios. Los servicios reciben sus dependencias por funciones fábrica, así se testean con repositorios falsos y un reloj controlado.
 
+Cómo se compila la API para producción y cómo resuelve `packages/shared` es una propuesta (ADR 0012) que se verifica en la Fase 1. Esa fase fija el comando de arranque. En desarrollo, la API corre los `.ts` directo.
+
+### Entornos
+
+| Entorno | Rama | Web | API | Base |
+|---|---|---|---|---|
+| Local | la del ticket | `npm run dev` (:5173) | `npm run dev` (:3000) | Docker (PostGIS 3.7 + pgvector), Mailpit |
+| Prueba | `develop` | vistas previas de Vercel, protegidas con login | segundo Web Service de Render | segundo proyecto de Supabase |
+| Producción | `main` | producción de Vercel | Web Service de Render | proyecto de Supabase de producción |
+
+Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de ramas: ADR 0010.
+
 ## 6. Conceptos transversales
 
-- **API:** REST en `/api/v1`, contrato OpenAPI 3.1 generado desde Zod y publicado en `/api/docs` con `@asteasolutions/zod-to-openapi`. Las rutas y los recursos van en inglés (`/api/v1/merchants`, `/api/v1/visits`). La web tipa sus llamadas con los mismos esquemas Zod de `packages/shared`, sin generar tipos (ADR 0011).
-- **Autenticación:** email y contraseña con argon2id. Access token JWT de 15 min en memoria del front; refresh token opaco en cookie `HttpOnly; Secure; SameSite=Strict`, rotado en cada uso y hasheado en `sesiones`. Si se reutiliza un refresh, se revocan todas las sesiones del usuario.
-- **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireRole`, `requireMembership`), denegar por defecto. Matriz en [roles.md](roles.md).
-- **Mismo dominio:** Vercel reenvía `/api/*` a Render, así la cookie es del propio sitio y no hace falta CORS en producción.
-- **Errores:** RFC 9457 (`application/problem+json`) desde un único middleware; los servicios lanzan errores de dominio.
+### API, errores y validación
+- **API:**
+  - REST en `/api/v1`, con contrato OpenAPI 3.1 generado desde Zod y publicado en `/api/docs` con `@asteasolutions/zod-to-openapi`.
+  - Las rutas y los recursos van en inglés (`/api/v1/merchants`, `/api/v1/visits`).
+  - La web tipa sus llamadas con los mismos esquemas Zod de `packages/shared`, sin generar tipos (ADR 0011).
+- **Salud:** `GET /api/health` (el proceso responde) y `GET /api/health/ready` (además consulta la base). Van bajo `/api`, fuera de `/v1`, para que se alcancen por el rewrite de Vercel.
+- **Errores:** RFC 9457 (`application/problem+json`) desde un único middleware; los servicios lanzan errores de dominio con un `code` estable en inglés.
+
+  | Status | Cuándo |
+  |---|---|
+  | 400 | Validación de Zod (cuerpo, parámetros o query) |
+  | 401 | Sin sesión, sesión vencida o usuario dado de baja |
+  | 403 | Rol equivocado, email sin verificar (RN-22) o un miembro operando como cliente en su comercio (RN-08) |
+  | 404 | Recurso inexistente o de otro usuario o comercio |
+  | 409 | Una regla de negocio lo impide: la visita del día (RN-02), un token usado (RN-03), un canje pendiente o ya entregado (RN-07), la reseña duplicada (RN-11) |
+  | 413 | Cuerpo de más de 100 kB |
+  | 422 | La misma `Idempotency-Key` con otro cuerpo |
+  | 429 | Un límite de RNF-08 o RN-31 |
+  | 503 | El proveedor de IA saturado o una dependencia caída |
 - **Validación:** Zod en cuerpo, parámetros, query y variables de entorno.
-- **Idempotencia:** `POST` de visitas y canjes aceptan `Idempotency-Key`.
-- **Caché:** `Cache-Control: no-store` en toda respuesta con datos de un usuario.
+- **Idempotencia:**
+  - los `POST` de visitas y canjes aceptan `Idempotency-Key`;
+  - la clave se guarda por usuario, ruta y clave, con el hash del cuerpo;
+  - la misma clave con otro cuerpo responde 422.
+
+### Autenticación y autorización
+- **Autenticación:**
+  - email y contraseña con argon2id;
+  - access token JWT de 15 min en la memoria del front;
+  - refresh token opaco en cookie `HttpOnly; Secure; SameSite=Strict`, rotado en cada uso y hasheado en la tabla `sessions`; si se reutiliza un refresh, se revocan todas las sesiones del usuario;
+  - un usuario dado de baja no inicia sesión (RN-23).
+- **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` también rechaza el access token de un usuario dado de baja.
+- **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
+- **Mismo sitio:**
+  - Vercel reenvía `/api/*` a la API del entorno: producción a la API de producción, y las vistas previas a la de prueba, con `vercel.ts`.
+  - Así la cookie es del propio sitio y **no se habilita CORS en ningún entorno**; en local, Vite hace de proxy.
+- **Solo por el proxy:**
+  - el rewrite de Vercel agrega un header con un secreto del entorno (`PROXY_SECRET`);
+  - en prueba y producción, la API rechaza los pedidos que no lo traen, salvo `/api/health`, que usa el health check de Render;
+  - así nadie llama directo a `*.onrender.com` para saltear los límites por IP.
+
+### Abuso y red
+- **Límites (RNF-08):**
+  - login: 5 intentos fallidos cada 15 min, por cuenta y por IP;
+  - registro: 5 por hora por IP;
+  - escaneo del QR del comercio: 10 por minuto;
+  - pedido de canje: 5 por hora;
+  - denuncias: 10 por día;
+  - fotos: 20 por día;
+  - recuperación de contraseña y reenvío de la verificación: 3 por hora por email y 10 por hora por IP;
+  - búsqueda de empleados: 20 por hora por dueño;
+  - asistente: 3 por minuto y una consulta por vez por cliente, además de las 20 por día (RN-31);
+  - mails: 150 por día en total, de los 200 del plan gratuito; al llegar al tope solo salen las verificaciones;
+  - cuerpo JSON: 100 kB como máximo (413);
+  - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
+  - El límite de login por cuenta se aplica también a emails inexistentes.
+- **IP del cliente:** el tráfico pasa por el proxy de Vercel y por el de Render. `trust proxy` se fija con la cantidad de saltos medida en el primer deploy (`TRUST_PROXY_HOPS`). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
+- **Caché:**
+  - `Cache-Control: no-store` en toda respuesta con datos de un usuario, y en **todo pedido que llegue con sesión** (header `Authorization` o cookie);
+  - Vercel cachea las respuestas de un rewrite externo según ese header, así que es obligatorio;
+  - solo las rutas explícitamente públicas y sin variación por usuario (listados, mapa, fichas) pueden llevar un `max-age` corto;
+  - los datos del usuario sobre esas pantallas, como los favoritos, se piden aparte (`/api/v1/me/favorites`);
+  - la búsqueda "cerca tuyo" va por `POST`, con la ubicación redondeada a unos 100 m, y no se cachea.
+
+### Tiempo y archivos
 - **Zona horaria:** fechas en UTC; reglas de "día" con el día de negocio en `America/Argentina/Buenos_Aires` (variable `BUSINESS_TZ`, RN-40).
-- **Logs:** JSON con `pino`, un `X-Request-Id` por pedido, sin contraseñas ni tokens.
-- **Asistente de IA:** LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`); embeddings con `multilingual-e5-small` en el proceso de la API (modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos la búsqueda empeora sin dar error); búsqueda por similitud con pgvector y orden por puntaje ajustado (RN-15).
+- **Imágenes:**
+  - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP;
+  - la API valida el permiso (autor de la reseña o dueño del comercio) y entrega una URL firmada de subida a una ruta que elige ella;
+  - el bucket limita el tipo y el tamaño, así que el servidor no confía en el recorte del celular;
+  - la base guarda la ruta que la API firmó, nunca una URL enviada por el cliente;
+  - al borrar una reseña o dar de baja a su autor, se borran los archivos (RN-17).
+
+### Mails
+- **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
+- **Local:** SMTP a Mailpit.
+- **Enlaces:**
+  - se arman con el `WEB_ORIGIN` del entorno;
+  - el token va en el fragmento (`#token=…`), así no queda en los logs ni viaja en el `Referer`, y la web lo canjea por `POST`;
+  - la web manda `Referrer-Policy: no-referrer`.
+- **Envío:** el mail se envía después de responder, con los errores capturados y logueados. Así el tiempo de respuesta no revela si un email existe.
+- **Plantillas:** el nombre del usuario se escapa en el HTML del mail.
+- **Spam:** la interfaz avisa "Si no te llega, revisá spam".
+
+### Logs y observabilidad
+- **Formato:** JSON con `pino`, un `X-Request-Id` por pedido.
+- **Redacción:** contraseñas, tokens, cookies, `authorization` y la ubicación del cliente (`lat`, `lng` y `accuracy` del cuerpo). La ubicación nunca viaja en la URL, así tampoco queda en los logs de Vercel ni de Render.
+- **Eventos con nombre estable:** las acciones de admin, dueño y caja (comercio creado o desactivado, dueño transferido, empleado agregado o quitado, visita anulada, reseña ocultada) son la auditoría del MVP.
+
+### Asistente de IA
+- **Herramientas:** LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`).
+- **Límites de uso:** sin historial (cada consulta es independiente), como máximo dos rondas de herramientas y un tope de tokens por respuesta. El plan gratuito permite unos 8.000 tokens por minuto para toda la app; ante un 429 se responde 503 sin descontar la consulta (RN-31).
+- **Embeddings:**
+  - `multilingual-e5-small` **cuantizado (int8)** en el proceso de la API;
+  - se descarga en el build y se carga en la primera consulta;
+  - es un modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos, la búsqueda empeora sin dar error;
+  - el orden final usa el puntaje ajustado (RN-15).
+- **Memoria:** se mide en el primer deploy, sobre los 512 MB de Render. Plan B: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
+
+### Modo caja
+- **QR del comercio:** la pantalla consulta cada 2 s si el QR ya se usó (polling). Por eso "Sello sumado" aparece en 2 s o menos (HU-07, HU-13). No hace falta tiempo real ni SSE.
+- **Renovación:** los dos QR se renuevan cada 30 s (RN-03, ADR 0007).
+
+### PWA y conexión
+- **Instalable:** la interfaz queda en caché; los datos de la API van siempre por red, sin nada del dominio offline.
+- **Sin conexión:** se muestra "Sin conexión".
+- **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente ante 502, 503 o 504 (RNF-10).
+
+### Cierre
 - **Cierre ordenado:** al recibir `SIGTERM` se terminan los pedidos en curso y se cierra el pool de la base.
 
 ### La cámara y el GPS
 
-El navegador solo permite la cámara (lector de QR) y la ubicación en contextos seguros: HTTPS o `localhost`. Para probar desde un celular contra el servidor de desarrollo, Vite corre con `@vitejs/plugin-basic-ssl`; la alternativa es probar sobre las vistas previas de Vercel. La ubicación se pide solo después de explicar para qué se usa, y la app funciona sin ella.
+El navegador solo permite la cámara (lector de QR) y la ubicación en contextos seguros: HTTPS o `localhost`.
+- **Celular contra desarrollo:** Vite corre con `@vitejs/plugin-basic-ssl`. En iOS hay que aceptar el certificado a mano.
+- **Alternativa:** probar en el entorno de prueba.
+- **Permiso de ubicación:** se pide recién cuando el usuario toca "Cerca tuyo" o escanea el QR del comercio, después de explicar para qué se usa. La app funciona sin ella.
 
 ## 7. Riesgos y deuda técnica
 
-- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda hasta un minuto en volver. Mitigación: despertarla antes de la demo.
-- **Base pausada:** Supabase pausa el proyecto gratuito tras una semana con poca actividad. Mitigación: entrar al panel y correr el seed el día anterior.
-- **Límites de Groq:** el plan gratuito limita consultas por minuto y por día. Mitigación: límite de 20 consultas por usuario y proveedor intercambiable por variables de entorno.
-- **QR del local siempre visible:** si alguien lo deja fijo en pantalla, se pierde la garantía de compra. Mitigación: el QR solo aparece al tocar "Cobrar con sello" y muere con el primer escaneo.
+- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda cerca de un minuto en volver. Las dos APIs comparten 750 horas gratis por mes, así que no se mantienen despiertas con pings. Mitigación: despertarla con `/api/health/ready` antes de la demo, y el mensaje de RNF-10.
+- **Base pausada:** Supabase pausa un proyecto gratuito tras una semana con poca actividad. Mitigación: revisar el panel y despertarla con `/api/health/ready`. **Nunca correr el seed para despertarla:** el seed vacía la base.
+- **Mails:** Render gratuito bloquea SMTP y no hay dominio propio. Mailjet con un remitente validado puede caer en spam. Mitigación: avisar en la interfaz; los usuarios de la demo se crean ya verificados.
+- **Límites de Groq:** unos 8.000 tokens por minuto para toda la app (uno o dos usuarios por minuto). Mitigación: consultas sin historial, rondas y tokens acotados, 503 claro ante un 429, y la demo de a una persona.
+- **Memoria de Render (512 MB):** API, modelo de embeddings y argon2 comparten la instancia. Mitigación: modelo int8, carga diferida y medición en el primer deploy.
+- **Node 26 en Render:** no está confirmado. Se prueba en el primer deploy; si falla, todo el proyecto baja a Node 24 con un ADR.
+- **PostGIS distinto:** 3.7 en local y 3.3 en Supabase. Mitigación: usar solo funciones de la 3.3.
+- **QR del comercio siempre visible:** si alguien lo deja fijo en pantalla, se pierde la garantía de compra. Mitigación: el QR solo aparece al tocar "Cobrar con sello", se renueva cada 30 s y muere con el primer escaneo.
 
 Decisiones de arquitectura: ver [adr/](adr/).

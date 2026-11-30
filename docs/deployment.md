@@ -1,0 +1,129 @@
+# Despliegue y entornos
+
+Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones están en los ADR 0005, 0010 y 0012. Los límites de cada servicio gratuito, en [stack.md](stack.md) › Servicios externos.
+
+> Estado: la Fase 6 del plan base todavía no se armó. Lo marcado **(a medir)** se completa en el esqueleto desplegado (Fase 6a).
+
+## Entornos
+
+| | Local | Prueba | Producción |
+|---|---|---|---|
+| Rama | la del ticket | `develop` (cada merge) | `main` (cada release o hotfix) |
+| Web | Vite en `:5173` | vistas previas de Vercel, protegidas con login | producción de Vercel |
+| API | Node en `:3000` | Web Service de Render (prueba) | Web Service de Render (producción) |
+| Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | proyecto de Supabase de prueba | proyecto de Supabase de producción |
+| Mails | Mailpit (SMTP) | Mailjet (API HTTPS) | Mailjet (API HTTPS) |
+| Datos | seed de demo | seed de demo | seed de demo, para la presentación |
+
+- **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
+- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
+- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`.
+
+## Variables por entorno
+
+La lista completa, con su descripción, está en `apps/api/.env.example` y `apps/web/.env.example`.
+
+**Regla:** cada entorno tiene **sus propios secretos**. **Nunca se repiten** entre prueba y producción, así un token de prueba no vale en producción:
+- `JWT_SECRET`, `QR_TOKEN_SECRET` y `PROXY_SECRET`;
+- `DATABASE_URL`;
+- las claves de Mailjet, Groq y Supabase;
+- `DEMO_SEED_PASSWORD` y `ADMIN_SEED_PASSWORD`.
+
+| Variable | Local | Prueba | Producción |
+|---|---|---|---|
+| `NODE_ENV` | `development` | `production` | `production` |
+| `WEB_ORIGIN` | `http://localhost:5173` | URL estable de la rama `develop` en Vercel | URL de producción de Vercel |
+| `DATABASE_URL` | Docker | pooler de Supabase de prueba, en **modo transacción** (puerto 6543) | pooler de Supabase de producción, en modo transacción |
+| `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
+| `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
+| `NODE_VERSION` (Render) | — | `26` **(a medir)** | `26` **(a medir)** |
+| `PROXY_SECRET` | vacío (sin control) | secreto propio | secreto propio; también se carga en Vercel para el header del rewrite |
+| `TRUST_PROXY_HOPS` | `0` | **(a medir)** | **(a medir)** |
+| `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
+
+- **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
+
+## Render (API)
+
+- **Build:** `npm ci && npm run build -w apps/api`, que compila la API (y `shared`) según el ADR 0012 y descarga el modelo de embeddings int8.
+- **Start:** el comando lo fija la prueba del ADR 0012 en la Fase 1 **(a medir)**.
+- **Solo por el proxy:** la API rechaza los pedidos sin el header de `PROXY_SECRET` que agrega el rewrite de Vercel, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
+- **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base y es la forma de despertar el entorno antes de la demo.
+- **Despliegue:** automático en cada push a la rama del servicio (`develop` o `main`).
+- **Memoria:** el plan da 512 MB. Uso medido con el modelo cargado: **(a medir)**.
+- **`trust proxy`:** cantidad de saltos de proxy (Vercel y Render) **(a medir)**.
+
+## Vercel (web)
+
+- **Proyecto:** root directory `apps/web`; la instalación sale de la raíz del monorepo.
+- **Rewrite de `/api/*`:** apunta a la API de **producción** en producción y a la API de **prueba** en las vistas previas.
+  - Se resuelve con `vercel.ts` según `VERCEL_ENV`, porque un `vercel.json` estático no puede elegir el destino por entorno.
+  - Requiere la dependencia `@vercel/config`, con permiso.
+- **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. No se usa un `VITE_API_URL` hacia otro dominio ni CORS.
+- **Timeout:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. SSE a través del rewrite: **(a medir)**.
+- **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
+
+## Supabase (base y Storage)
+
+- **Proyectos:** dos, prueba y producción (el máximo del plan gratuito).
+- **Extensiones:** `postgis` y `vector` (las crea la migración `0000`). Versiones reales: **(a medir)**, se esperan PostGIS 3.3.7 y pgvector 0.8.2.
+- **Data API y RLS:** al crear cada proyecto, alguien del equipo desactiva la Data API y habilita RLS en todas las tablas, como paso manual de la checklist de abajo. La API entra con su propia cadena de conexión, que no pasa por RLS.
+- **Storage:** bucket `images`, de lectura pública, con tipos JPG, PNG y WebP, y 2 MB como máximo. Las subidas usan URLs firmadas que entrega la API.
+- **Pausa:** un proyecto sin actividad durante una semana se pausa. Una conexión no lo reactiva: se reanuda desde el panel de Supabase (tarda unos minutos) y después se confirma con `/api/health/ready`. Se revisa el día anterior a la demo.
+
+## Migraciones
+
+Las migraciones las genera `drizzle-kit` y se revisan según `.agents/rules/migrations.md`. Generarlas y aplicarlas requiere el permiso del equipo. **Nunca `drizzle-kit push`.**
+
+**Quién y cómo:** una persona del equipo, a mano, desde su máquina. Ni el CI ni Render las aplican: el plan gratuito de Render no tiene *pre-deploy command*.
+
+**Conexión:**
+- **Para migrar:** el pooler de Supabase en **modo sesión** (puerto 5432).
+- **Modo transacción** (6543): no sirve para DDL.
+- **Conexión directa:** es solo IPv6.
+
+La cadena va en la terminal, nunca en un archivo commiteado.
+
+### Al crear un proyecto de Supabase
+
+1. Desactivar la Data API (Settings → API).
+2. Aplicar las migraciones (pasos de abajo).
+3. Habilitar RLS en todas las tablas del esquema `public`, sin políticas: nadie entra por la Data API.
+4. Confirmar las versiones de PostGIS y pgvector y anotarlas en `docs/stack.md`.
+
+### Checklist de cada migración
+
+1. La migración es compatible con el código que está corriendo (expand/contract). Una columna nueva obligatoria se agrega primero como nullable o con default.
+2. **Antes de mergear el ticket a `develop`**, aplicarla en la base de **prueba**:
+   ```bash
+   DATABASE_URL="<pooler de prueba, modo sesión>" npm run db:migrate
+   ```
+3. Verificar con una consulta que el cambio quedó, y que `/api/health/ready` del entorno de prueba responde.
+4. Mergear el ticket. Render despliega el código de prueba.
+5. **Antes de mergear la release a `main`**, repetir los pasos 2 y 3 contra la base de **producción**. Si la migración borra o transforma datos, hacer antes un `pg_dump`.
+6. Mergear la release. Render despliega producción.
+
+Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
+
+## Seed
+
+- **Qué hace:** vacía y recarga la base (`npm run db:seed`). Se niega a correr contra una base remota sin `SEED_ALLOW_REMOTE=1`. "Local" es un host `localhost`, `127.0.0.1` o `db`. `SEED_ALLOW_REMOTE=1` va solo en la terminal de quien lo corre, **nunca** en Render ni en Vercel.
+- **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.**
+- **Usuarios:**
+  - los de la demo se crean con el email verificado, para no depender de los mails;
+  - sus emails usan el dominio `.invalid`, así ningún mail de recuperación le llega a una persona real;
+  - los clientes usan `DEMO_SEED_PASSWORD`;
+  - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno;
+  - después de la presentación se rotan las dos contraseñas en producción.
+
+## Release
+
+El flujo de ramas está en `CONTRIBUTING.md` › Flujo de trabajo:
+- `release/vX.Y.Z` desde `develop`;
+- PR a `main` con merge commit;
+- tag sobre ese merge;
+- PR de `main` a `develop`.
+
+Antes de mergear a `main`, se aplican las migraciones pendientes en producción (checklist, paso 5).
+
+**Rollback:** Render y Vercel permiten volver a desplegar la versión anterior desde su panel. La base no se revierte: se corrige hacia adelante con una migración nueva.

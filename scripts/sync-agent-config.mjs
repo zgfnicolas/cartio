@@ -113,7 +113,16 @@ export function plan(/** @type {string} */ root) {
     if (!files.has(`.claude/rules/${name}`)) stale.push(`.claude/rules/${name}`);
   }
   for (const name of existsSync(join(root, '.claude/skills')) ? readdirSync(join(root, '.claude/skills')) : []) {
-    if (!skillNames.includes(name)) stale.push(`.claude/skills/${name}`);
+    if (!skillNames.includes(name)) {
+      stale.push(`.claude/skills/${name}`);
+      continue;
+    }
+    // Dentro de una skill que existe, sobra todo archivo que ya no está en .agents/ (por ejemplo, un renombre).
+    const copyDir = join(root, '.claude/skills', name);
+    for (const file of listFiles(copyDir)) {
+      const path = `.claude/skills/${name}/${relative(copyDir, file).replace(/\\/g, '/')}`;
+      if (!files.has(path)) stale.push(path);
+    }
   }
   for (const dir of ['.claude/agents', '.codex/agents', '.opencode/agents']) {
     for (const name of existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []) {

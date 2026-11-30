@@ -1,12 +1,12 @@
 ---
 name: observability-reliability
-description: Observabilidad y confiabilidad de Cartio sin servicios pagos — logs JSON con pino y requestId en la consola de Render, eventos de negocio con nombre estable (visita.registrada, canje.entregado, asistente.respondio), niveles correctos (validación, 404 y 409 en info; 502, 503 y 504 en warn; 500 en error, una sola vez y en el borde), redacción de contraseñas, tokens, cookies y ubicación, taxonomía de errores de dominio traducida a RFC 9457 con code estable, /health y /health/ready, objetivos simples para los recorridos de la demo, qué mirar cuando algo falla, runbook de la demo (Render dormida, Supabase pausado, Groq sin cuota), escenarios de falla con su evidencia, tests de logs sin secretos, y OpenTelemetry como decisión opcional. Usala siempre que agregues logs, un error nuevo, un endpoint de salud, una alerta o un monitoreo, investigues un fallo en producción o prepares la operación de la demo, aunque el pedido solo diga "loguear", "no sé qué pasó", "error 500", "monitoreo" o "¿cómo me entero si se cae?".
+description: Observabilidad y confiabilidad de Cartio sin servicios pagos — logs JSON con pino y requestId en la consola de Render, eventos de negocio con nombre estable (visita.registrada, canje.entregado, asistente.respondio), niveles correctos (validación, 404 y 409 en info; 502, 503 y 504 en warn; 500 en error, una sola vez y en el borde), redacción de contraseñas, tokens, cookies y ubicación, taxonomía de errores de dominio traducida a RFC 9457 con code estable, /api/health y /api/health/ready, objetivos simples para los recorridos de la demo, qué mirar cuando algo falla, runbook de la demo (Render dormida, Supabase pausado, Groq sin cuota), escenarios de falla con su evidencia, tests de logs sin secretos, y OpenTelemetry como decisión opcional. Usala siempre que agregues logs, un error nuevo, un endpoint de salud, una alerta o un monitoreo, investigues un fallo en producción o prepares la operación de la demo, aunque el pedido solo diga "loguear", "no sé qué pasó", "error 500", "monitoreo" o "¿cómo me entero si se cae?".
 ---
 
 # Observabilidad y confiabilidad en Cartio
 
 Adaptada a Cartio. Mandan `AGENTS.md`, `docs/sad.md` (logs, errores y cierre ordenado) y el plan activo en `docs/plans/`. Ya implementan piezas que esta skill no repite:
-- `pino-http`, `X-Request-Id`, redacción, `/health` y el middleware RFC 9457: `express-backend-engineering`;
+- `pino-http`, `X-Request-Id`, redacción, `/api/health` y el middleware RFC 9457: `express-backend-engineering`;
 - `AsyncLocalStorage`, métricas del event loop y errores fatales: `node-backend-engineering`;
 - `DependencyError` y fallbacks por dependencia: `web-performance-resilience`.
 
@@ -17,7 +17,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `docs/sad.md` (logs, errores y cierre ord
 |---|---|
 | Dónde se ve | Logs JSON en stdout, que se leen en el panel de Render. En local, en la consola de `npm run dev` |
 | Correlación | `X-Request-Id` por request, en cada línea por `AsyncLocalStorage`, y en el cuerpo de cada error (`requestId`) |
-| Salud | `/health` (vida, sin dependencias) y `/health/ready` (base disponible; 503 al apagar) |
+| Salud | `/api/health` (vida, sin dependencias) y `/api/health/ready` (base disponible; 503 al apagar) |
 | Métricas y traces | No hay backend de métricas. OpenTelemetry y cualquier servicio externo (APM, uptime) son decisiones opcionales con dependencias o terceros: proponelas |
 
 ## 1. Reglas duras
@@ -27,7 +27,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `docs/sad.md` (logs, errores y cierre ord
 - Cada excepción inesperada se loguea **una sola vez**, en el borde, con stack. Las capas de adentro la propagan con `cause`.
 - Lo esperado no es `error`: validación, 401, 403, 404, 409 y 429 van en `info` (o `warn` si se repite sospechosamente).
 - Ningún `catch {}` vacío. Solo se captura para recuperar, traducir, agregar contexto o limpiar.
-- `/health` no consulta dependencias; `/health/ready` sí, con un timeout corto.
+- `/api/health` no consulta dependencias; `/api/health/ready` sí, con un timeout corto.
 - Un servicio de monitoreo o de logs externo es un tercero nuevo: va al inventario de `web-compliance-readiness` y requiere confirmación.
 
 ## 2. Antes de instrumentar una feature

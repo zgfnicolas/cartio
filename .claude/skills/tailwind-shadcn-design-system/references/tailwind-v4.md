@@ -41,7 +41,7 @@ Tailwind v4 emite `@layer theme, base, components, utilities`.
 // ✓ mapa a clases completas, detectables y tipadas
 const statusRedemption = {
   pending: "bg-orange-soft text-ink",
-  delivered: "bg-lime text-ink",          // lima: es un premio
+  delivered: "bg-lime text-ink",          // lima: es una recompensa
   expired: "bg-sunken text-ink-muted",
 } as const satisfies Record<RedemptionStatus, string>;
 

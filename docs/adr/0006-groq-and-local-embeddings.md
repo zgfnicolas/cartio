@@ -23,3 +23,17 @@ LLM en Groq a través del SDK `openai` con `baseURL` configurable; embeddings co
 - (+) Costo cero y proveedor intercambiable.
 - (−) El modelo de embeddings ocupa memoria en el servidor de Render.
 - (−) Cambiar de modelo de embeddings obliga a recalcular todos los vectores.
+
+## Nota (2026-11-30)
+Ajustes por los límites de los planes gratuitos:
+- **Embeddings:** se usa la variante **cuantizada (int8)** de `multilingual-e5-small`, de unos 118 MB contra los 470 MB de la fp32. Solo esa entra en los 512 MB de Render junto con la API.
+  - Se descarga en el build y se carga en la primera consulta.
+  - Si la memoria medida en el primer deploy no alcanza, los embeddings se calculan fuera de la API (en el seed y al guardar) y la búsqueda de la consulta pasa a texto completo de PostgreSQL.
+- **Groq:** el plan gratuito permite unos 8.000 tokens por minuto y 1.000 pedidos por día para `openai/gpt-oss-120b` (https://console.groq.com/docs/rate-limits). Por eso el asistente:
+  - no guarda historial;
+  - hace como máximo dos rondas de herramientas;
+  - acota los tokens de cada respuesta;
+  - responde 503 sin descontar la consulta cuando Groq devuelve 429 (RN-31).
+
+  En la demo se usa de a una persona.
+- **Proveedor alternativo:** `openai/gpt-oss-20b` (mismos límites) queda configurado por variable de entorno.

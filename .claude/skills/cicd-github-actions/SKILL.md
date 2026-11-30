@@ -14,7 +14,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md`, el ADR 0005 y el plan 
 |---|---|
 | CI | GitHub Actions, un workflow por PR (a `develop` y a `main`) y por push a `develop` y a `main`. Hoy no existe `.github/workflows/`: lo crea la Fase 6 |
 | Ramas y entornos | Gitflow (ADR 0010): los tickets entran a `develop` y solo `release/*` y `hotfix/*` llegan a `main`. Estrategia B, que se arma en la Fase 6: `develop` despliega al entorno de prueba y `main` a producción, cada uno con su API en Render y su proyecto de Supabase; sin rama de staging |
-| API | Render: dos Web Services, prueba desde `develop` y producción desde `main`, con su integración de Git y `GET /health` como health check |
+| API | Render: dos Web Services, prueba desde `develop` y producción desde `main`, con su integración de Git y `GET /api/health` como health check |
 | Web | Vercel: producción desde `main` y vista previa por PR. El rewrite de `/api/*` va a la API de producción en producción y a la API de prueba en las vistas previas, siempre del mismo sitio (cookie `SameSite=Strict`) |
 | Base | Supabase, un proyecto de prueba y otro de producción. Migraciones con drizzle-kit desde `apps/api/drizzle/` |
 | Artefactos | No se publican imágenes ni paquetes: Render y Vercel construyen desde el commit |

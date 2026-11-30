@@ -21,7 +21,7 @@ drizzle/             # migraciones generadas (no editar a mano)
 1. `docker compose up -d` levanta PostgreSQL 17 con PostGIS y pgvector, pgAdmin y Mailpit.
 2. Copiá `.env.example` a `.env` en esta carpeta y completá `DEMO_SEED_PASSWORD` (mínimo 12 caracteres).
 3. `npm run db:migrate` aplica `drizzle/`: primero las extensiones, después el esquema.
-4. `npm run db:seed` vacía y recarga los datos de demo. Solo corre contra una base local (`localhost`, `127.0.0.1` o `db`); para recargar la base de la demo en Supabase hace falta `SEED_ALLOW_REMOTE=1`, a propósito. Las migraciones a producción las corre una persona o el CI, nunca el seed.
+4. `npm run db:seed` vacía y recarga los datos de demo. Solo corre contra una base local (`localhost`, `127.0.0.1` o `db`); para recargar la base de la demo en Supabase hace falta `SEED_ALLOW_REMOTE=1`, a propósito. Las migraciones de prueba y producción las aplica una persona, a mano, por el pooler en modo sesión (`docs/deployment.md`); nunca el CI ni el seed. `SEED_ALLOW_REMOTE=1` va solo en la terminal de quien corre el seed, nunca en Render ni en Vercel.
 
 - **Esquema:** `src/db/schema/`, con un archivo por área. Después de cambiarlo, `npm run db:generate -- --name <qué-cambia>` genera la migración (con confirmación, ver `.agents/rules/migrations.md`) y `npm run db:check` verifica que el esquema y las migraciones coincidan. Nunca `drizzle-kit push`.
 - **Cuentas de demo:** `admin@cartio.test`, `owner@cartio.test`, `staff@cartio.test` y `customer@cartio.test`, todas con la contraseña de `DEMO_SEED_PASSWORD`.

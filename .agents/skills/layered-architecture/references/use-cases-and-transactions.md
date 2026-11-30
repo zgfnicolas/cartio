@@ -1,7 +1,7 @@
 # Casos de uso, transacciones y comunicación entre módulos
 
 ## Un servicio con fábrica y transacción
-Canjear una recompensa toca tres cosas: valida el cartón, descuenta los sellos más viejos (RN-09) y crea el canje (RN-07). Todo en una transacción:
+Canjear una recompensa toca tres cosas: valida el cartón, descuenta los sellos que vencen antes (RN-09) y crea el canje (RN-07). Todo en una transacción:
 
 ```ts
 // redemptions.rules.ts — puro, testeable sin dobles
@@ -85,7 +85,7 @@ export type Deps = Awaited<ReturnType<typeof createDeps>>;
 ## Tests por capa
 | Capa | Test | Dobles |
 |---|---|---|
-| `*.rules.ts` | Unitario puro; un caso por RN (`rn09 descuenta los sellos más viejos`) | Ninguno |
+| `*.rules.ts` | Unitario puro; un caso por RN (`rn09 descuenta los sellos que vencen antes`) | Ninguno |
 | Servicio | Comportamiento del caso de uso | Repositorio falso en memoria + reloj fijo + `db.transaction` falso que ejecuta el callback |
 | Repositorio | Integración contra PostgreSQL real (Testcontainers): restricciones, PostGIS, pgvector | Ninguno |
 | Rutas | Supertest contra `createApp`: validación, políticas, errores | Base de test |

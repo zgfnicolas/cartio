@@ -1,6 +1,6 @@
 ---
 name: web-compliance-readiness
-description: Preparar y auditar Cartio antes de lanzar en privacidad, consentimiento, contenido de usuarios e IA — Argentina primero (Ley 25.326 y AAIP), inventario de datos y de terceros (Supabase, Groq, Gmail, OpenStreetMap) en el repo, ubicación y cámara con consentimiento informado, sin datos personales en logs, privacidad y términos versionados con aceptación registrada, derechos de acceso y supresión, reseñas verificadas y moderación sin ocultar las negativas, fotos y copyright, aviso de que el asistente es IA, CSP derivada de los terceros y un gap report como release gate. Usala siempre que se agregue un dato personal, un tercero, un permiso del navegador, un texto legal, una feature de reseñas o del asistente, o antes de una demo o un lanzamiento, aunque el pedido solo diga "privacidad", "términos", "¿esto se puede guardar?" o "revisá que esté todo en regla". No reemplaza asesoramiento jurídico.
+description: Preparar y auditar Cartio antes de lanzar en privacidad, consentimiento, contenido de usuarios e IA — Argentina primero (Ley 25.326 y AAIP), inventario de datos y de terceros (Supabase, Groq, Mailjet, OpenStreetMap) en el repo, ubicación y cámara con consentimiento informado, sin datos personales en logs, privacidad y términos versionados con aceptación registrada, derechos de acceso y supresión, reseñas verificadas y moderación sin ocultar las negativas, fotos y copyright, aviso de que el asistente es IA, CSP derivada de los terceros y un gap report como release gate. Usala siempre que se agregue un dato personal, un tercero, un permiso del navegador, un texto legal, una feature de reseñas o del asistente, o antes de una demo o un lanzamiento, aunque el pedido solo diga "privacidad", "términos", "¿esto se puede guardar?" o "revisá que esté todo en regla". No reemplaza asesoramiento jurídico.
 ---
 
 # Compliance de la web antes de lanzar
@@ -23,7 +23,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `docs/prd.md`, `docs/data_mode
 | Menores | Sin decisión ⚖️ (edad mínima del registro) |
 | Cobros | No hay |
 | Tracking | No hay analítica, pixels ni session replay. Agregar cualquiera es un cambio que pasa por esta skill |
-| Terceros | Supabase (base y Storage), Render (API), Vercel (web), Groq (LLM), Gmail/Nodemailer (correo), OpenStreetMap (tiles del mapa), Google Maps (link externo) |
+| Terceros | Supabase (base y Storage), Render (API), Vercel (web), Groq (LLM), Mailjet (correo), OpenStreetMap (tiles del mapa), Google Maps (link externo) |
 | Contenido de usuarios | Reseñas con fotos, respuestas del dueño, denuncias moderadas por el admin |
 | IA | Asistente que responde sobre comercios, menús y reseñas (RN-30) |
 

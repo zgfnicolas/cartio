@@ -4,9 +4,17 @@ Lenguaje del dominio de Cartio: menús de comercios gastronómicos, sellos por v
 
 ## Personas y roles
 
+**Visitante** (`Visitor`):
+Una persona que usa Cartio sin iniciar sesión. Puede ver **Comercios**, menús y **Reseñas**, y nada más.
+_Evitar_: anónimo, invitado, guest
+
 **Usuario** (`User`):
 Una cuenta registrada en Cartio. Tiene un rol global: **Cliente** o **Administrador**.
 _Evitar_: cuenta, account
+
+**Baja** (`deactivation`):
+El cierre de un **Usuario** a pedido suyo. Deja de poder usarse, pero su historial no se borra.
+_Evitar_: borrado, eliminación, delete
 
 **Cliente** (`Customer`):
 Un **Usuario** que visita **Comercios**, suma **Sellos**, pide **Canjes** y escribe **Reseñas**.
@@ -25,8 +33,12 @@ Un **Miembro del comercio** que administra su menú, sus **Recompensas** y sus *
 _Evitar_: admin, propietario, manager
 
 **Empleado** (`Staff`):
-Un **Miembro del comercio** que opera la caja: registra **Visitas** y entrega **Canjes**.
+Un **Miembro del comercio** que opera el **Modo caja**: registra **Visitas** y entrega **Canjes**.
 _Evitar_: employee, cajero, encargado
+
+**Modo caja** (`CashierMode`):
+La pantalla con la que un **Miembro del comercio**, con su propia sesión, registra **Visitas** y entrega **Canjes** en el mostrador.
+_Evitar_: punto de venta, POS, terminal
 
 ## Comercio y menú
 
@@ -34,9 +46,17 @@ _Evitar_: employee, cajero, encargado
 Un local gastronómico publicado en Cartio, con su menú, sus **Horarios** y su **Programa de sellos**.
 _Evitar_: store, shop, business, local, restaurante (es solo un tipo)
 
+**Comercio desactivado** (`inactive Merchant`):
+Un **Comercio** que el **Administrador** sacó de circulación. No se ve ni opera hasta que se reactiva, pero sus **Cartones** siguen visibles para sus **Clientes**.
+_Evitar_: comercio borrado, cerrado, suspendido
+
 **Tipo de comercio** (`MerchantType`):
 La categoría cerrada de un **Comercio**: restaurante, cafetería, heladería, comida rápida o panadería.
 _Evitar_: rubro, category
+
+**Rango de precio** (`priceRange`):
+El gasto por persona que declara el **Dueño** para su **Comercio**, de $ a $$$$.
+_Evitar_: precio promedio, categoría de precio
 
 **Horario** (`OpeningHours`):
 Las franjas en que un **Comercio** está abierto, por día de la semana.
@@ -50,15 +70,39 @@ _Evitar_: rubro, sección
 Un plato o bebida del menú de un **Comercio**, con su precio y su disponibilidad.
 _Evitar_: product, dish, plato (en el código)
 
+**Producto agotado** (`unavailable MenuItem`):
+Un **Producto** que sigue en el menú pero hoy no se puede pedir.
+_Evitar_: sin stock, deshabilitado
+
+**Producto archivado** (`archived MenuItem`):
+Un **Producto** que salió del menú. No se borra, para conservar las **Reseñas** y **Recompensas** que lo nombran.
+_Evitar_: producto borrado, eliminado
+
+**Favorito** (`Favorite`):
+Un **Comercio** que un **Cliente** marcó para encontrarlo rápido.
+_Evitar_: guardado, bookmark, seguido
+
 ## Sellos y canjes
 
 **Visita** (`Visit`):
 La prueba de una compra de un **Cliente** en un **Comercio**, validada por el servidor. Habilita un **Sello** y una **Reseña**.
 _Evitar_: check-in, compra, ticket
 
+**Visita anulada** (`voided Visit`):
+Una **Visita** que el **Dueño** invalidó. Queda en el historial y sigue ocupando su **Día de negocio**, pero no da **Sello** ni habilita **Reseña**.
+_Evitar_: visita borrada, visita cancelada
+
 **Token QR** (`QrToken`):
-Un código de un solo uso y corta vida que prueba una **Visita**. Lo muestra el **Cliente** o el **Comercio**.
+Un código de un solo uso y corta vida que prueba una **Visita**. Viaja en un **QR del cliente** o en un **QR del comercio**.
 _Evitar_: code, código QR (para el token)
+
+**QR del cliente** (`customer QR`):
+El QR que muestra el **Cliente** en su celular para que un **Empleado** lo escanee y confirme la **Visita**.
+_Evitar_: método A, QR personal
+
+**QR del comercio** (`merchant QR`):
+El QR rotativo que muestra el **Modo caja** para que el **Cliente** lo escanee cerca del mostrador.
+_Evitar_: método B, QR del local
 
 **Sello** (`Stamp`):
 La unidad de fidelidad que gana un **Cliente** por cada **Visita**. Vence según el **Programa de sellos**.
@@ -73,12 +117,16 @@ La vista de los **Sellos** vigentes de un **Cliente** en un **Comercio**.
 _Evitar_: tarjeta, wallet
 
 **Recompensa** (`Reward`):
-Lo que ofrece un **Comercio** a cambio de una cantidad de **Sellos**.
-_Evitar_: prize, premio, beneficio
+Un **Producto** del menú que un **Comercio** regala a cambio de una cantidad de **Sellos**; por ejemplo, un café por 10 **Sellos**.
+_Evitar_: prize, premio, beneficio, descuento
 
 **Canje** (`Redemption`):
-El cambio de **Sellos** por una **Recompensa**: el **Cliente** lo pide y un **Empleado** lo entrega.
+El cambio de **Sellos** por una **Recompensa**: el **Cliente** lo pide y un **Empleado** lo entrega. Mientras no se entrega, el **Cliente** puede cancelarlo, y vence solo si nadie lo entrega a tiempo.
 _Evitar_: exchange, cobro
+
+**Código de canje** (`redemption code`):
+El número corto que muestra el **Cliente** y que el **Empleado** ingresa para entregar su **Canje**.
+_Evitar_: PIN, cupón
 
 ## Reseñas
 
@@ -90,9 +138,25 @@ _Evitar_: comment, rating, opinión
 La contestación pública de un **Dueño** a una **Reseña**.
 _Evitar_: comentario, réplica
 
+**Foto de reseña** (`ReviewPhoto`):
+Una imagen que el **Cliente** adjunta a su **Reseña**.
+_Evitar_: imagen, adjunto
+
 **Denuncia** (`ReviewFlag`):
 El aviso de que una **Reseña** puede violar las normas, para que la revise un **Administrador**.
 _Evitar_: report (choca con informe), reclamo
+
+**Puntuación** (`averageScore`):
+El promedio simple de las **Reseñas** publicadas: de su puntuación general para un **Comercio**, y del puntaje que recibió el **Producto** dentro de ellas para un **Producto**. Es la que ve el usuario.
+_Evitar_: rating, nota, estrellas (en el código)
+
+**Nuevo** (`isNew`):
+La marca de un **Comercio** o **Producto** con menos de 3 **Reseñas**, que todavía no muestra **Puntuación**.
+_Evitar_: sin calificar, sin puntaje
+
+**Reseña oculta** (`hidden Review`):
+Una **Reseña** que el **Administrador** sacó de la vista pública, con o sin **Denuncia**. Deja de contar para la **Puntuación**.
+_Evitar_: reseña borrada, censurada
 
 **Puntaje ajustado** (`adjustedScore`):
 El puntaje de un **Comercio** o un **Producto** corregido por la cantidad de **Reseñas**, para comparar con justicia.

@@ -21,7 +21,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md` (entorno de desarrollo)
 - Cambiar `docker-compose.yml` o `docker/db/Dockerfile` afecta a todo el equipo: proponé el cambio y esperá confirmación.
 - La versión mayor de PostgreSQL de la imagen local es la misma que la de Supabase (lo dice el propio Dockerfile). PostGIS y pgvector, lo más cerca posible.
 - Los tests de integración (Testcontainers) usan **la misma imagen** de `docker/db/`.
-- Nada de secretos reales en el compose ni en la imagen: las claves de Groq, Supabase y Gmail viven en `apps/api/.env`, que no se toca (AGENTS.md).
+- Nada de secretos reales en el compose ni en la imagen: las claves de Groq, Supabase y Mailjet viven en `apps/api/.env`, que no se toca (AGENTS.md).
 - `docker compose down -v` borra el volumen de la base local: antes de sugerirlo, avisá que se pierden los datos (se recuperan con migrate + seed).
 
 ## 2. Referencias
