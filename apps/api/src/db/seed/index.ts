@@ -4,11 +4,12 @@ import argon2 from "argon2";
 import { getTableName, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { createDb } from "../client.ts";
+import { describeDatabaseTarget, resolveDatabaseUrl } from "../database-url.ts";
 import * as schema from "../schema/index.ts";
 
-const databaseUrl = process.env.DATABASE_URL;
+// DATABASE_URL, o en local la base de Docker en localhost:DB_PORT (src/db/database-url.ts).
+const databaseUrl = resolveDatabaseUrl(process.env);
 const seedPassword = process.env.DEMO_SEED_PASSWORD;
-if (!databaseUrl) throw new Error("Falta DATABASE_URL");
 if (!seedPassword || seedPassword.length < 12) {
   // La contraseña de las cuentas de demo nunca se escribe en el repo.
   throw new Error("Falta DEMO_SEED_PASSWORD (mínimo 12 caracteres) para las cuentas de demo");
@@ -19,7 +20,7 @@ if (!seedPassword || seedPassword.length < 12) {
 // cargada por error en el entorno no borra datos.
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "db"]);
 const target = new URL(databaseUrl);
-const targetLabel = `${target.hostname}:${target.port || "5432"}${target.pathname}`;
+const targetLabel = describeDatabaseTarget(databaseUrl);
 if (!LOCAL_HOSTS.has(target.hostname) && process.env.SEED_ALLOW_REMOTE !== "1") {
   throw new Error(
     `El seed vacía la base y DATABASE_URL apunta a ${targetLabel}, que no es local. ` +

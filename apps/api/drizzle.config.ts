@@ -1,16 +1,22 @@
 import { defineConfig } from 'drizzle-kit';
+import { describeDatabaseTarget, resolveDatabaseUrl } from './src/db/database-url.ts';
 
-// drizzle-kit no carga el .env por su cuenta: process.loadEnvFile lo lee si existe.
-try {
-  process.loadEnvFile('.env');
-} catch {
-  // Sin .env: se usan las variables del entorno (CI, Render). En producción, DATABASE_URL apunta a Supabase y no a Docker: el valor lo carga Render o el CI, no el .env de desarrollo. Si no está definida, se lanza un error más abajo.
+// drizzle-kit no carga el .env por su cuenta: process.loadEnvFile lo lee si existe. Primero el de
+// apps/api y después el de la raíz (DB_PORT); loadEnvFile no pisa lo que ya está definido, así que
+// gana el de apps/api y, por encima de los dos, lo que venga de la terminal.
+for (const file of ['.env', '../../.env']) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // Sin ese archivo: se usan las variables del entorno (CI, Render, la terminal de quien migra).
+  }
 }
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error('Falta DATABASE_URL: copiá apps/api/.env.example a apps/api/.env');
-}
+// En prueba y producción, DATABASE_URL apunta a Supabase y la carga quien migra en su terminal.
+// En local es opcional: sin ella, la base de Docker en localhost:DB_PORT (5432 por defecto).
+const url = resolveDatabaseUrl(process.env);
+// A qué base apunta, sin la contraseña: así quien migra a Supabase ve si se olvidó la cadena.
+console.log(`drizzle-kit → ${describeDatabaseTarget(url)}`);
 
 // Export por defecto que lee el CLI de drizzle-kit (generate, migrate, check). defineConfig no transforma nada: devuelve el mismo objeto y solo sirve para que TypeScript valide y autocomplete las opciones.
 export default defineConfig({

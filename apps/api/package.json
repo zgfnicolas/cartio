@@ -8,10 +8,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
-    "db:seed": "node --env-file-if-exists=.env src/db/seed/index.ts"
+    "db:seed": "node --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/seed/index.ts"
   },
   "dependencies": {
     "argon2": "0.45.2",
