@@ -12,10 +12,11 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md`, el ADR 0005 y el plan 
 ## 0. Contexto fijo
 | Tema | Cartio |
 |---|---|
-| CI | GitHub Actions, un workflow por PR y por push a `main`. Hoy no existe `.github/workflows/`: lo crea la Fase 6 |
-| API | Render: build desde el repo con su integración de Git y `GET /health` como health check |
-| Web | Vercel: build desde el repo, vista previa por PR y rewrite de `/api/*` hacia Render |
-| Base | Supabase. Migraciones con drizzle-kit desde `apps/api/drizzle/` |
+| CI | GitHub Actions, un workflow por PR (a `develop` y a `main`) y por push a `develop` y a `main`. Hoy no existe `.github/workflows/`: lo crea la Fase 6 |
+| Ramas y entornos | Gitflow (ADR 0010): los tickets entran a `develop` y solo `release/*` y `hotfix/*` llegan a `main`. Estrategia B, que se arma en la Fase 6: `develop` despliega al entorno de prueba y `main` a producción, cada uno con su API en Render y su proyecto de Supabase; sin rama de staging |
+| API | Render: dos Web Services, prueba desde `develop` y producción desde `main`, con su integración de Git y `GET /health` como health check |
+| Web | Vercel: producción desde `main` y vista previa por PR. El rewrite de `/api/*` va a la API de producción en producción y a la API de prueba en las vistas previas, siempre del mismo sitio (cookie `SameSite=Strict`) |
+| Base | Supabase, un proyecto de prueba y otro de producción. Migraciones con drizzle-kit desde `apps/api/drizzle/` |
 | Artefactos | No se publican imágenes ni paquetes: Render y Vercel construyen desde el commit |
 | Dependencias de CI | `.github/dependabot.yml` ya actualiza npm y github-actions |
 
@@ -32,10 +33,11 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md`, el ADR 0005 y el plan 
 
 ## 2. Flujo
 ```
-PR ──► CI (agents:check, typecheck, lint, test, build) ──► view preview de Vercel ──► revisión ──► merge a main
-main ──► CI ──► Render despliega la API (health check) ──► Vercel despliega la web
-migración new ──► se aplica a Supabase antes del merge que la usa (paso controlado)
-problem ──► redeploy del deploy previous en Render o Vercel
+PR del ticket ──► CI (agents:check, typecheck, lint, test, build) ──► vista previa de Vercel contra la API de prueba ──► revisión ──► squash a develop
+develop ──► CI ──► Render despliega la API de prueba (health check) ──► prueba desde un celular
+release/* o hotfix/* ──► PR a main ──► CI ──► Render despliega la API de producción ──► Vercel despliega la web ──► tag ──► PR de main a develop
+migración nueva ──► base de prueba antes del merge a develop ──► base de producción antes del merge de la release (paso controlado)
+problema ──► redeploy del deploy anterior en Render o Vercel
 ```
 
 ## 3. Referencias
