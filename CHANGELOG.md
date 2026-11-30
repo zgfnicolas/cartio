@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Puerto de la base local configurable en un solo lugar: `DB_PORT` en un `.env` opcional de la raíz (`.env.example`). Lo usan Docker Compose, drizzle-kit, el seed y la API; sin definirlo, se usa el 5432. En local, `DATABASE_URL` pasa a ser opcional (`resolveDatabaseUrl` en `apps/api/src/db/database-url.ts`, con sus tests); en producción sigue siendo obligatoria. drizzle-kit muestra a qué base se conecta.
 - Migraciones `0003_mvp_definitions` y `0004_score_sum`, con el esquema de las definiciones del MVP: recompensas como producto, canjes cancelables con costo guardado, anulación de visitas y sellos, reseñas ocultas y borradas, puntuación como suma y cantidad, baja del usuario, horario de 24 h e idempotencia por ruta (#12). Generadas; todavía no se aplicaron.
 - Definición completa del MVP, después de la revisión de producto, datos y arquitectura (#10):
   - **Reglas de negocio nuevas:** RN-16 (moderación), RN-17 (fotos de reseñas), RN-18 (respuestas del dueño), RN-23 (baja del usuario), RN-24 (comercio desactivado), RN-25 (anulación de visitas), RN-26 (recompensas), RN-27 (roles excluyentes) y RN-41 (horarios);

@@ -96,7 +96,7 @@ El esqueleto se despliega desde `develop` al entorno de **producción**, solo es
 Criterio: `/api/health/ready` responde 200 por la URL de Vercel y el mail llega.
 
 ### Fase 3 — API base · Back 1 · Estado: Pendiente
-- [ ] Express 5 con `app.ts` (sin `listen`) y `server.ts`; variables de entorno validadas con Zod
+- [ ] Express 5 con `app.ts` (sin `listen`) y `server.ts`; variables de entorno validadas con Zod. La cadena de la base sale de `resolveDatabaseUrl` (`src/db/database-url.ts`), y `dev` carga también el `.env` de la raíz (`--env-file-if-exists=../../.env` antes del de `apps/api`), para que `DB_PORT` funcione en un solo lugar. Los tests de `database-url` pasan de `node:test` a Vitest.
 - [ ] Scripts `build` (con `tsc -p tsconfig.build.json`), `start` (`node dist/server.js`), `dev` y `test` (ADR 0012)
 - [ ] `helmet`; `pino-http` con `X-Request-Id` y redacción de credenciales y ubicación; middleware único de errores en formato RFC 9457
 - [ ] `Cache-Control: no-store` por defecto en las respuestas privadas

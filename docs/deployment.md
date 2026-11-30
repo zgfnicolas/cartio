@@ -33,7 +33,8 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 |---|---|---|---|
 | `NODE_ENV` | `development` | `production` | `production` |
 | `WEB_ORIGIN` | `http://localhost:5173` | URL estable de la rama `develop` en Vercel | URL de producción de Vercel |
-| `DATABASE_URL` | Docker | pooler de Supabase de prueba, en **modo transacción** (puerto 6543) | pooler de Supabase de producción, en modo transacción |
+| `DATABASE_URL` | opcional: sin definir, Docker en `localhost:DB_PORT` | pooler de Supabase de prueba, en **modo transacción** (puerto 6543) | pooler de Supabase de producción, en modo transacción |
+| `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
 | `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
 | `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
 | `NODE_VERSION` (Render) | — | `26` **(a medir)** | `26` **(a medir)** |

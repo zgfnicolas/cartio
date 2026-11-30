@@ -4,11 +4,18 @@
 
 Requisitos: Node 26 (LTS, con [nvm](https://github.com/nvm-sh/nvm): `nvm use` lee `.nvmrc`) y Docker.
 
-1. Copiar `apps/api/.env.example` a `apps/api/.env` y `apps/web/.env.example` a `apps/web/.env`, y completar los valores. Los secretos reales nunca se suben.
-2. `docker compose up -d` levanta PostgreSQL con PostGIS y pgvector (puerto 5432), pgAdmin (http://localhost:5050) y Mailpit (http://localhost:8025).
+1. Copiar `apps/api/.env.example` a `apps/api/.env` y `apps/web/.env.example` a `apps/web/.env`, y completar los valores. Los secretos reales nunca se suben. En local, `DATABASE_URL` es opcional: sin ella, la API se conecta a la base de Docker.
+2. `docker compose up -d` levanta PostgreSQL con PostGIS y pgvector (puerto 5432, o `DB_PORT`), pgAdmin (http://localhost:5050) y Mailpit (http://localhost:8025).
 3. `npm ci`
 4. `npm run db:migrate && npm run db:seed`
 5. `npm run dev`
+
+Si `docker compose up -d` falla con `ports are not available` o `bind: An attempt was made to access a socket in a way forbidden by its access permissions`, el puerto 5432 está ocupado o Windows lo reservó (`netsh interface ipv4 show excludedportrange protocol=tcp` lo muestra). Primero probá liberarlo con `net stop winnat` y `net start winnat` en una PowerShell como administrador. Si sigue fallando, usá otro puerto. Se cambia en un solo lugar:
+
+1. Copiá `.env.example` de la raíz del repo a `.env`, en la misma carpeta (no se sube), y poné `DB_PORT=5433`. Lo toman Docker Compose, drizzle-kit, el seed y la API.
+2. `docker compose up -d` y `npm run db:migrate`. drizzle-kit muestra a qué base se conecta (`localhost:5433/cartio`).
+
+Si definiste `DATABASE_URL` en `apps/api/.env`, esa cadena gana sobre `DB_PORT`: borrala o ajustá su puerto.
 
 Para cambiar la base: se edita el esquema en `apps/api/src/db/schema/`, se genera la migración con `npm run db:generate -- --name <cambio>`, se revisa el SQL (`.agents/rules/migrations.md`) y se aplica con `npm run db:migrate`. `npm run db:check` confirma que el esquema y las migraciones coinciden. Nunca `drizzle-kit push`.
 
