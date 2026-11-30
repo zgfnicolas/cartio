@@ -12,7 +12,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - **Glosario:** términos nuevos (Visitante, Modo caja, Visita anulada, QR del cliente y QR del comercio, Puntuación, Nuevo, entre otros).
 - `docs/deployment.md` (entornos, variables y checklist de migraciones manuales) y `docs/demo-script.md` (guion de 5 minutos) (#10).
 - ADR 0012 (propuesta): cómo se compila la API y cómo consume `packages/shared`; se prueba y se acepta en la Fase 1 (#10).
-- Propuesta de la migración 0003 en `docs/data_model.md`, sin generar ni aplicar (#10).
+- Propuesta de la migración 0003 en `docs/data_model.md`, llevada al esquema en #12 (#10).
 - Test del sync que falla si una fuente de `.agents/` tiene restos de `undefined` en la prosa (#10).
 - Seguridad del MVP definida (#10):
   - límites para recuperación, reenvío, asistente, búsqueda de empleados, mails por día y tamaño del cuerpo;
@@ -48,6 +48,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - squash solo para los tickets (#6).
 
 - Estrategia de entornos para la Fase 6: `develop` se despliega a un entorno de prueba con su propia API en Render y su propia base en Supabase, y las vistas previas de Vercel dejan de llamar a producción (ADR 0010, nota del 2026-11-30; plan base; skill `cicd-github-actions`) (#8).
+
+### Eliminado
+- Columnas `rewards.type`, `rewards.discount_percent`, `rewards.daily_limit`, `merchants.average_score_cache` y `menu_items.average_score_cache`, y el enum `reward_type`. Las reemplazan la recompensa como producto y `score_sum` (#12).
 
 ### Corregido
 - `.agents/rules/migrations.md` empezaba una línea con `undefined-` (#10).

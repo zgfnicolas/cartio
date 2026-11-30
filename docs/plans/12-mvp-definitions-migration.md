@@ -1,9 +1,9 @@
-# Plan: migración 0003 con las definiciones del MVP
+# Plan: migraciones 0003 y 0004 con las definiciones del MVP
 
 Fecha: 2026-11-30 · Issue: #12 · Rama: `feat/12-migracion-definiciones-mvp` · Estado: En curso
 
 ## Contexto
-El #10 (PR #11) dejó propuestos en `docs/data_model.md` › "Cambios pendientes de migración (0003)" los cambios de esquema de la revisión del MVP. Este ticket los lleva al esquema de Drizzle, genera las migraciones y las aplica **solo en la base local de Docker**.
+El #10 (PR #11) dejó propuestos en `docs/data_model.md` los cambios de esquema de la revisión del MVP, en una sección "Cambios pendientes de migración (0003)" que este ticket retira. Este ticket los lleva al esquema de Drizzle, genera las migraciones y las aplica **solo en la base local de Docker**.
 
 ## Prerrequisitos
 - [x] Node 26 (`nvm install 26 && nvm use`): con Node 24, `npm ci` falla por `engine-strict`.
@@ -30,9 +30,19 @@ El #10 (PR #11) dejó propuestos en `docs/data_model.md` › "Cambios pendientes
 - **CHECK de cancelado:** se escribe `status::text = 'cancelled'`. El valor `cancelled` se agrega al enum en la misma migración, y PostgreSQL no permite usar un valor nuevo como literal dentro de esa transacción.
 - **Aspectos opcionales:** `ck_reviews_scores` no cambia. Un aspecto nulo hace que su `BETWEEN` dé NULL, y un CHECK con resultado NULL pasa.
 
+## Requisitos para aplicar las migraciones
+- **Tablas vacías.** La 0003 y la 0004 no rellenan datos. Requieren que estén vacías `visits`, `redemptions`, `rewards`, `idempotency_keys` y `reviews`, y que `merchants` y `menu_items` tengan `review_count = 0`. Fallan con filas porque:
+  - `redemptions.stamp_cost` e `idempotency_keys.request_hash` son `NOT NULL` sin default;
+  - `visits.staff_id` y `rewards.menu_item_id` pasan a `NOT NULL`;
+  - el CHECK de `score_sum` no tiene relleno, y `average_score_cache` se borra sin respaldo.
+- **Hoy:** solo la base local de Docker, con el seed actual, cumple la condición. Antes de `db:migrate`, se verifica con `SELECT count(*)` en cada una.
+- **Base con datos:** aplicarlas en una base con datos exige primero una migración de datos (completar `stamp_cost` y `staff_id`, recalcular `score_sum` y `review_count`).
+- **Reversión:** con una migración nueva; las columnas borradas no tienen datos.
+- **Edición a mano de la 0003**, confirmada: el `UNIQUE (id, customer_id, merchant_id)` de `redemptions` va antes de la FK compuesta de `stamps` que lo usa. Si se regenera la 0003, hay que repetir la corrección.
+
 ## Fuera de alcance
 - La lógica de servicios: canje atómico, anulación y purgas.
-- Los tests de integración: van en el #2.
+- Los tests de integración: van en el #2, que suma los casos de las restricciones nuevas (comentario en el #2).
 - Supabase.
 
 ## Notas de revisión

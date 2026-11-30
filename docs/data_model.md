@@ -99,6 +99,10 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - otro de expresión sobre `(location::geography)`, para las consultas en metros (RN-04, cerca tuyo).
 - **Embeddings:**
   - Índice HNSW `vector_cosine_ops` en `menu_items`, `reviews` y `review_menu_items`. El de `reviews` es parcial, sobre las publicadas y no borradas.
+  - Los índices de `menu_items` y `review_menu_items` no filtran estados. Por eso las búsquedas del asistente (RN-30):
+    - sobre `review_menu_items`, se unen a `reviews` con `status = 'published' AND deleted_at IS NULL`;
+    - sobre `menu_items`, filtran `archived_at IS NULL` y el comercio activo.
+  - Una consulta sobre `reviews` repite el mismo predicado del índice parcial, para que lo use y no devuelva filas excluidas.
   - El embedding se recalcula cuando cambia el texto: alta y edición de reseñas y de productos.
 - **Tipos de comercio:** `merchant_types.slug` va en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.
 - **Puntuación cacheada (RN-14):** `score_sum` + `review_count` guardan siempre la suma y la cantidad de reseñas publicadas. La **Puntuación** es `score_sum / review_count`. "Nuevo" (menos de 3) se decide al mostrar. El **Puntaje ajustado** de RN-15 se calcula al consultar. Lo mantiene el servicio en la misma transacción que cambia la reseña.
@@ -210,7 +214,6 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | stamp_cost | SMALLINT 1–50 | No | Costo actual; el canje guarda el suyo |
 | active | BOOLEAN | No | Se desactiva a mano o al archivar el producto |
 
-
 ### `stamp_programs`
 
 | Campo | Tipo | Nulo | Descripción |
@@ -298,7 +301,7 @@ Hay un único pendiente por cliente y comercio: `UNIQUE (customer_id, merchant_i
 | would_return | BOOLEAN | Sí | ¿Volvería? |
 | status | ENUM | No | `published` o `hidden` (RN-16, RN-25) |
 | hidden_at, hidden_by, hidden_reason | TIMESTAMPTZ, UUID (FK users), TEXT | Sí | Quién la ocultó, cuándo y por qué |
-| deleted_at | TIMESTAMPTZ | Sí | Borrada por su autor (RN-13): no se ve ni cuenta |
+| deleted_at | TIMESTAMPTZ | Sí | Borrada por su autor o por su baja (RN-13, RN-23): no se ve ni cuenta. Sigue ocupando su visita (RN-11) |
 | embedding | vector(384) | Sí | Para el asistente; se recalcula al editar |
 | created_at, edited_at | TIMESTAMPTZ | No / Sí | RN-12, RN-13 |
 
@@ -314,6 +317,7 @@ El servicio garantiza, porque la base no puede, que haya al menos un producto re
 
 ### `idempotency_keys`
 
+Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento devuelva lo mismo.
 
 - **Clave primaria:** `(user_id, route, key)`, para que la misma clave no choque entre rutas.
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
@@ -331,7 +335,7 @@ El servicio garantiza, porque la base no puede, que haya al menos un producto re
 | users → merchant_members | CASCADE | La membresía no tiene valor sin el usuario |
 | users → favorites | CASCADE | La lista de favoritos es del usuario |
 | users → idempotency_keys | CASCADE | Son respuestas guardadas de sus pedidos |
-| users → assistant_queries, review_flags, review_replies | RESTRICT | Registro de uso (RN-31) y de moderación |
+| users → assistant_queries, review_flags, review_replies, reviews.hidden_by | RESTRICT | Registro de uso (RN-31) y de moderación |
 
 ## Baja del usuario (anonimización, RN-23)
 
@@ -341,7 +345,7 @@ En una sola transacción:
 - **`verification_tokens`:** se borran.
 - **`stamps`:** los disponibles se marcan como vencidos (`expires_at = now()`).
 - **`redemptions`:** las pendientes pasan a `cancelled`.
-- **`favorites`, `assistant_queries`:** se borran.
+- **`favorites`, `assistant_queries`, `idempotency_keys`:** se borran.
 - **`merchant_members`:** se borran sus membresías de empleado. Si es dueño, la baja se rechaza.
 - **`reviews`:** según lo que eligió el usuario, se conservan o se marcan con `deleted_at`. Las fotos de las borradas se eliminan del bucket.
 - **Lo que se conserva:** las visitas y los canjes, y las reseñas que el usuario eligió conservar, con el usuario anonimizado. Es una seudonimización: el texto de una reseña conservada puede tener datos personales.
@@ -356,18 +360,3 @@ En una sola transacción:
 | Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda, y los logs la redactan (`lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | Se borran a los 30 días; las procesa un proveedor externo (Groq) |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |
-
-## Migraciones del MVP
-
-- **`0003_mvp_definitions`:**
-  - recompensas como producto;
-  - costo y estado `cancelled` de los canjes, con un pendiente por cliente y comercio;
-  - visitas y sellos anulados;
-  - reseñas con campos opcionales, ocultas y borradas;
-  - baja y términos del usuario;
-  - horario de 24 h;
-  - idempotencia por ruta;
-  - CHECK de consistencia.
-- **`0004_score_sum`:** `score_sum` en `merchants` y `menu_items`, y `menu_items.archived_at`. Va aparte porque drizzle-kit pregunta en forma interactiva si es un renombre cuando en la misma tabla se borra una columna y se agrega otra.
-- **Orden corregido en la 0003:** el `UNIQUE (id, customer_id, merchant_id)` de `redemptions` se crea antes de la FK compuesta de `stamps` que lo usa.
-- **`'cancelled'`:** se agrega al enum en la misma migración. El CHECK de cancelado compara `status::text` para no usar el valor nuevo como literal en esa transacción.
