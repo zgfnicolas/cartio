@@ -1,4 +1,4 @@
-import { timestamp, uuid } from "drizzle-orm/pg-core";
+import { timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Helpers de columnas comunes. Los ids se declaran como columna y la PK va con nombre
 // explícito en la configuración de cada tabla (pk_<tabla>).

@@ -32,7 +32,8 @@ export function checkGraph(deps) {
   const state = new Map();
   const visit = (/** @type {number} */ n, /** @type {number[]} */ path) => {
     if (state.get(n) === 'done') return;
-    if (state.get(n) === 'visiting') throw new Error(`Ciclo: ${[...path, n].map((x) => `#${x}`).join(' → ')}`);
+    if (state.get(n) === 'visiting')
+      throw new Error(`Ciclo: ${[...path, n].map((x) => `#${x}`).join(' → ')}`);
     state.set(n, 'visiting');
     for (const b of deps[n] ?? []) visit(b, [...path, n]);
     state.set(n, 'done');
@@ -106,7 +107,9 @@ export function addScope(body, items) {
   if (body.includes(depData.SCOPE_HEADING)) return body;
   const section = `${depData.SCOPE_HEADING}\n\n${items.map((i) => `- ${i}`).join('\n')}\n\n`;
   const anchor = body.indexOf('## Rama, plan y PR');
-  return anchor === -1 ? `${body.trimEnd()}\n\n${section}` : `${body.slice(0, anchor)}${section}${body.slice(anchor)}`;
+  return anchor === -1
+    ? `${body.trimEnd()}\n\n${section}`
+    : `${body.slice(0, anchor)}${section}${body.slice(anchor)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -129,9 +132,10 @@ function loadIssues() {
   /** @type {string | null} */
   let after = null;
   do {
-    const data = /** @type {{ repository: { issues: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, nodes: GqlIssue[] } } }} */ (
-      graphql(ISSUES_QUERY, { owner: REPO.owner, name: REPO.name, after })
-    );
+    const data =
+      /** @type {{ repository: { issues: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, nodes: GqlIssue[] } } }} */ (
+        graphql(ISSUES_QUERY, { owner: REPO.owner, name: REPO.name, after })
+      );
     for (const issue of data.repository.issues.nodes) issues.set(issue.number, issue);
     const page = data.repository.issues.pageInfo;
     after = page.hasNextPage ? page.endCursor : null;
@@ -144,15 +148,26 @@ function main() {
   const apply = values.apply;
   const deps = /** @type {Record<number, number[]>} */ (depData.DEPENDENCIES);
   checkGraph(deps);
-  console.log(apply ? 'APLICANDO cambios en GitHub' : 'SIMULACIÓN: no se cambia nada (agregá --apply para aplicar)');
+  console.log(
+    apply
+      ? 'APLICANDO cambios en GitHub'
+      : 'SIMULACIÓN: no se cambia nada (agregá --apply para aplicar)',
+  );
 
   const repoPath = `repos/${REPO.owner}/${REPO.name}`;
   const issues = loadIssues();
   const titles = new Map([...issues.values()].map((i) => [i.number, i.title]));
   /** @type {Record<number, number[]>} */
-  const current = Object.fromEntries(Object.keys(deps).map((n) => [n, issues.get(Number(n))?.blockedBy.nodes.map((b) => b.number) ?? []]));
+  const current = Object.fromEntries(
+    Object.keys(deps).map((n) => [
+      n,
+      issues.get(Number(n))?.blockedBy.nodes.map((b) => b.number) ?? [],
+    ]),
+  );
   // Lo que hay hoy en GitHub puede tener un ciclo transitorio (una corrida que se cortó a la mitad).
-  const currentOnlyInGraph = Object.fromEntries(Object.entries(current).map(([n, bs]) => [n, bs.filter((b) => b in deps)]));
+  const currentOnlyInGraph = Object.fromEntries(
+    Object.entries(current).map(([n, bs]) => [n, bs.filter((b) => b in deps)]),
+  );
   let today = '';
   try {
     checkGraph(currentOnlyInGraph);
@@ -170,7 +185,11 @@ function main() {
     if (!issue) throw new Error(`#${number} no existe en GitHub`);
     const { add, remove } = diffBlockers(current[number] ?? [], desired);
 
-    let body = replaceSection(issue.body.replace(/\r\n/g, '\n'), depData.BLOCKED_HEADING, renderBlocked(desired, titles));
+    let body = replaceSection(
+      issue.body.replace(/\r\n/g, '\n'),
+      depData.BLOCKED_HEADING,
+      renderBlocked(desired, titles),
+    );
     const scope = depData.SCOPE_ADDITIONS[number];
     if (scope) body = addScope(body, scope);
     const bodyChanged = body !== issue.body.replace(/\r\n/g, '\n');
@@ -180,12 +199,17 @@ function main() {
     const parts = [];
     if (remove.length > 0) parts.push(`- ${remove.map((n) => `#${n}`).join(', ')}`);
     if (add.length > 0) parts.push(`+ ${add.map((n) => `#${n}`).join(', ')}`);
-    if (bodyChanged) parts.push(scope && !issue.body.includes(depData.SCOPE_HEADING) ? 'cuerpo y alcance' : 'cuerpo');
+    if (bodyChanged)
+      parts.push(
+        scope && !issue.body.includes(depData.SCOPE_HEADING) ? 'cuerpo y alcance' : 'cuerpo',
+      );
     console.log(`  #${number} ${parts.join(' · ')}`);
   }
   const removed = changes.reduce((n, c) => n + c.remove.length, 0);
   const added = changes.reduce((n, c) => n + c.add.length, 0);
-  console.log(`${changes.length} tickets con cambios: ${removed} bloqueos que se sacan y ${added} que se agregan`);
+  console.log(
+    `${changes.length} tickets con cambios: ${removed} bloqueos que se sacan y ${added} que se agregan`,
+  );
   if (!apply) return;
 
   const databaseId = (/** @type {number} */ n) => {
@@ -195,9 +219,16 @@ function main() {
   };
   // Tres pasadas: GitHub rechaza agregar un bloqueo que cierre un ciclo con uno viejo todavía
   // presente, así que primero se sacan todos los viejos, después se agregan los nuevos.
-  for (const c of changes) for (const n of c.remove) rest('DELETE', `${repoPath}/issues/${c.number}/dependencies/blocked_by/${databaseId(n)}`);
-  for (const c of changes) for (const n of c.add) rest('POST', `${repoPath}/issues/${c.number}/dependencies/blocked_by`, { issue_id: databaseId(n) });
-  for (const c of changes) if (c.body !== null) rest('PATCH', `${repoPath}/issues/${c.number}`, { body: c.body });
+  for (const c of changes)
+    for (const n of c.remove)
+      rest('DELETE', `${repoPath}/issues/${c.number}/dependencies/blocked_by/${databaseId(n)}`);
+  for (const c of changes)
+    for (const n of c.add)
+      rest('POST', `${repoPath}/issues/${c.number}/dependencies/blocked_by`, {
+        issue_id: databaseId(n),
+      });
+  for (const c of changes)
+    if (c.body !== null) rest('PATCH', `${repoPath}/issues/${c.number}`, { body: c.body });
   console.log('Listo.');
 }
 

@@ -44,7 +44,9 @@ const SHELL_TOOLS = {
 
 /** Rutas tocadas por un `apply_patch` de Codex. */
 export function patchPaths(/** @type {string} */ patch) {
-  return [...patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm)].map((m) => (m[1] ?? m[2] ?? '').trim());
+  return [
+    ...patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm),
+  ].map((m) => (m[1] ?? m[2] ?? '').trim());
 }
 
 /**
@@ -55,12 +57,15 @@ export function patchPaths(/** @type {string} */ patch) {
 export function toActions(/** @type {string} */ tool, /** @type {any} */ event, root = REPO_ROOT) {
   if (!event || typeof event !== 'object') return null;
   const file = (/** @type {unknown} */ p, /** @type {'read' | 'write'} */ operation) =>
-    typeof p === 'string' && p ? { kind: /** @type {const} */ ('file'), path: normalizePath(p, root), operation } : null;
+    typeof p === 'string' && p
+      ? { kind: /** @type {const} */ ('file'), path: normalizePath(p, root), operation }
+      : null;
 
   if (tool === 'claude') {
     const name = event.tool_name;
     const input = event.tool_input ?? {};
-    if (SHELL_TOOLS.claude.has(name)) return typeof input.command === 'string' ? [{ kind: 'shell', command: input.command }] : null;
+    if (SHELL_TOOLS.claude.has(name))
+      return typeof input.command === 'string' ? [{ kind: 'shell', command: input.command }] : null;
     const op = WRITE_TOOLS.claude.has(name) ? 'write' : READ_TOOLS.claude.has(name) ? 'read' : null;
     if (!op) return []; // otra herramienta (Grep, Glob…): no hay nada que evaluar
     const a = file(input.file_path ?? input.notebook_path, op);
@@ -70,8 +75,15 @@ export function toActions(/** @type {string} */ tool, /** @type {any} */ event, 
   if (tool === 'antigravity') {
     const name = event.toolCall?.name;
     const args = event.toolCall?.args ?? {};
-    if (SHELL_TOOLS.antigravity.has(name)) return typeof args.CommandLine === 'string' ? [{ kind: 'shell', command: args.CommandLine }] : null;
-    const op = WRITE_TOOLS.antigravity.has(name) ? 'write' : READ_TOOLS.antigravity.has(name) ? 'read' : null;
+    if (SHELL_TOOLS.antigravity.has(name))
+      return typeof args.CommandLine === 'string'
+        ? [{ kind: 'shell', command: args.CommandLine }]
+        : null;
+    const op = WRITE_TOOLS.antigravity.has(name)
+      ? 'write'
+      : READ_TOOLS.antigravity.has(name)
+        ? 'read'
+        : null;
     if (!op) return [];
     const a = file(args.TargetFile ?? args.AbsolutePath ?? args.FilePath, op);
     return a ? [a] : null;
@@ -83,7 +95,11 @@ export function toActions(/** @type {string} */ tool, /** @type {any} */ event, 
     if (name === 'apply_patch') {
       const text = Array.isArray(command) ? command.join('\n') : command;
       if (typeof text !== 'string') return null;
-      return patchPaths(text).map((p) => ({ kind: 'file', path: normalizePath(p, root), operation: 'write' }));
+      return patchPaths(text).map((p) => ({
+        kind: 'file',
+        path: normalizePath(p, root),
+        operation: 'write',
+      }));
     }
     if (SHELL_TOOLS.codex.has(name)) {
       const text = Array.isArray(command) ? command.join(' ') : command;
@@ -96,7 +112,8 @@ export function toActions(/** @type {string} */ tool, /** @type {any} */ event, 
     if (typeof event.command === 'string') return [{ kind: 'shell', command: event.command }]; // beforeShellExecution
     const name = event.tool_name;
     const input = event.tool_input ?? {};
-    if (SHELL_TOOLS.cursor.has(name)) return typeof input.command === 'string' ? [{ kind: 'shell', command: input.command }] : null;
+    if (SHELL_TOOLS.cursor.has(name))
+      return typeof input.command === 'string' ? [{ kind: 'shell', command: input.command }] : null;
     const op = WRITE_TOOLS.cursor.has(name) ? 'write' : READ_TOOLS.cursor.has(name) ? 'read' : null;
     if (!op) return [];
     const a = file(input.file_path ?? input.path ?? input.target_file, op);
@@ -106,12 +123,21 @@ export function toActions(/** @type {string} */ tool, /** @type {any} */ event, 
 }
 
 /** Respuesta en el formato de cada herramienta. `null` = no imprimir nada (sigue el flujo normal). */
-export function formatResponse(/** @type {string} */ tool, /** @type {{ decision: string, reason: string }} */ verdict) {
+export function formatResponse(
+  /** @type {string} */ tool,
+  /** @type {{ decision: string, reason: string }} */ verdict,
+) {
   const { decision, reason } = verdict;
   if (tool === 'claude') {
     // "allow" no se devuelve: aprobaría solo y saltearía los permisos de settings.json.
     if (decision === 'allow') return null;
-    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason } };
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: decision,
+        permissionDecisionReason: reason,
+      },
+    };
   }
   if (tool === 'antigravity') {
     return { decision: decision === 'ask' ? 'force_ask' : decision, ...(reason ? { reason } : {}) };
@@ -119,32 +145,60 @@ export function formatResponse(/** @type {string} */ tool, /** @type {{ decision
   if (tool === 'codex') {
     // El hook de Codex no admite "ask": lo cubren las reglas `prompt` de .codex/rules.
     if (decision !== 'deny') return null;
-    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason,
+      },
+    };
   }
   if (tool === 'cursor') {
-    return { permission: decision, ...(reason ? { user_message: reason, agent_message: reason } : {}) };
+    return {
+      permission: decision,
+      ...(reason ? { user_message: reason, agent_message: reason } : {}),
+    };
   }
   return null;
 }
 
 function currentBranch(root = REPO_ROOT) {
   try {
-    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+    return (
+      execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 1500,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() || null
+    );
   } catch {
     return null;
   }
 }
 
 /** Evalúa un evento completo. Exportada para los tests. */
-export function decide(/** @type {string} */ tool, /** @type {string} */ rawInput, root = REPO_ROOT, context = {}) {
+export function decide(
+  /** @type {string} */ tool,
+  /** @type {string} */ rawInput,
+  root = REPO_ROOT,
+  context = {},
+) {
   let event;
   try {
     event = JSON.parse(rawInput);
   } catch {
-    return { decision: 'deny', reason: 'El guardia no pudo leer el evento: bloquea lo que no entiende.' };
+    return {
+      decision: 'deny',
+      reason: 'El guardia no pudo leer el evento: bloquea lo que no entiende.',
+    };
   }
   const actions = toActions(tool, event, root);
-  if (actions === null) return { decision: 'deny', reason: 'El guardia no reconoció la acción: bloquea lo que no entiende.' };
+  if (actions === null)
+    return {
+      decision: 'deny',
+      reason: 'El guardia no reconoció la acción: bloquea lo que no entiende.',
+    };
   const ctx = {
     currentBranch: () => currentBranch(root),
     fileExists: (/** @type {string} */ p) => existsSync(join(root, p)),
@@ -163,7 +217,9 @@ function main() {
   const flag = process.argv.find((a) => a.startsWith('--tool='));
   const tool = flag?.slice('--tool='.length) ?? '';
   if (!SUPPORTED.has(tool)) {
-    process.stderr.write(`agent-guard: --tool inválido (${tool || 'vacío'}). Opciones: ${[...SUPPORTED].join(', ')}.\n`);
+    process.stderr.write(
+      `agent-guard: --tool inválido (${tool || 'vacío'}). Opciones: ${[...SUPPORTED].join(', ')}.\n`,
+    );
     process.exit(2);
   }
   let raw = '';

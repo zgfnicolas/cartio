@@ -19,7 +19,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const GENERATED_MARK = 'Generado desde .agents/';
 
 /** Comandos de lectura que pueden correr los agentes de evaluación. */
-export const READ_ONLY_COMMANDS = ['git diff *', 'git log *', 'git show *', 'git status', 'gh issue view *', 'gh pr view *'];
+export const READ_ONLY_COMMANDS = [
+  'git diff *',
+  'git log *',
+  'git show *',
+  'git status',
+  'gh issue view *',
+  'gh pr view *',
+];
 
 export function parseFrontmatter(/** @type {string} */ text, /** @type {string} */ file) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
@@ -38,13 +45,17 @@ const yamlString = (/** @type {string} */ s) => JSON.stringify(s);
 /** @returns {Record<string, string>} ruta relativa a la raíz → contenido */
 export function renderAgent(/** @type {string} */ name, /** @type {string} */ source) {
   const { fields, body } = parseFrontmatter(source, `.agents/agents/${name}.md`);
-  if (fields.name !== name) throw new Error(`.agents/agents/${name}.md: el name del frontmatter tiene que ser "${name}"`);
+  if (fields.name !== name)
+    throw new Error(`.agents/agents/${name}.md: el name del frontmatter tiene que ser "${name}"`);
   if (!fields.description) throw new Error(`.agents/agents/${name}.md: falta description`);
   const prompt = body.replace(/^\s+/, '');
   const mark = `${GENERATED_MARK}agents/${name}.md con npm run agents:sync. No editar acá.`;
-  if (prompt.includes("'''")) throw new Error(`.agents/agents/${name}.md: el prompt no puede contener '''`);
+  if (prompt.includes("'''"))
+    throw new Error(`.agents/agents/${name}.md: el prompt no puede contener '''`);
 
-  const claudeTools = ['Read', 'Grep', 'Glob', ...READ_ONLY_COMMANDS.map((c) => `Bash(${c})`)].join(', ');
+  const claudeTools = ['Read', 'Grep', 'Glob', ...READ_ONLY_COMMANDS.map((c) => `Bash(${c})`)].join(
+    ', ',
+  );
   const claude =
     `---\nname: ${name}\ndescription: ${yamlString(fields.description)}\ntools: ${claudeTools}\nmodel: sonnet\n` +
     `readonly: true\n---\n<!-- ${mark} -->\n\n${prompt}`;
@@ -60,7 +71,12 @@ export function renderAgent(/** @type {string} */ name, /** @type {string} */ so
   ];
   const opencode =
     `---\ndescription: ${yamlString(fields.description)}\nmode: subagent\npermissions:\n` +
-    rules.map((r) => `  - action: ${r.action}\n    resource: ${yamlString(r.resource)}\n    effect: ${r.effect}\n`).join('') +
+    rules
+      .map(
+        (r) =>
+          `  - action: ${r.action}\n    resource: ${yamlString(r.resource)}\n    effect: ${r.effect}\n`,
+      )
+      .join('') +
     `---\n<!-- ${mark} -->\n\n${prompt}`;
 
   return {
@@ -83,36 +99,55 @@ export function plan(/** @type {string} */ root) {
     const notice = `<!-- ${GENERATED_MARK}rules/${name} con npm run agents:sync. No editar acá. -->\n`;
     let frontmatter = '';
     if (fields.trigger === 'glob') {
-      const paths = (fields.globs ?? '').split(',').map((g) => g.trim()).filter(Boolean);
+      const paths = (fields.globs ?? '')
+        .split(',')
+        .map((g) => g.trim())
+        .filter(Boolean);
       frontmatter = `---\npaths:\n${paths.map((p) => `  - "${p}"`).join('\n')}\n---\n`;
     } else if (fields.trigger !== 'always_on') {
-      throw new Error(`${file}: trigger "${fields.trigger}" sin equivalente en Claude Code (usar glob o always_on)`);
+      throw new Error(
+        `${file}: trigger "${fields.trigger}" sin equivalente en Claude Code (usar glob o always_on)`,
+      );
     }
     files.set(`.claude/rules/${name}`, `${frontmatter}${notice}${body.replace(/^\n+/, '\n')}`);
   }
 
   // Skills: copia exacta de cada carpeta
   const skillsDir = join(root, '.agents/skills');
-  const skillNames = readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const skillNames = readdirSync(skillsDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name);
   for (const skill of skillNames) {
     for (const file of listFiles(join(skillsDir, skill))) {
-      files.set(`.claude/skills/${skill}/${relative(join(skillsDir, skill), file).replace(/\\/g, '/')}`, readFileSync(file, 'utf8'));
+      files.set(
+        `.claude/skills/${skill}/${relative(join(skillsDir, skill), file).replace(/\\/g, '/')}`,
+        readFileSync(file, 'utf8'),
+      );
     }
   }
 
   // Agentes
   const agentsDir = join(root, '.agents/agents');
-  for (const name of existsSync(agentsDir) ? readdirSync(agentsDir).filter((n) => n.endsWith('.md')) : []) {
-    const rendered = renderAgent(name.replace(/\.md$/, ''), readFileSync(join(agentsDir, name), 'utf8'));
+  for (const name of existsSync(agentsDir)
+    ? readdirSync(agentsDir).filter((n) => n.endsWith('.md'))
+    : []) {
+    const rendered = renderAgent(
+      name.replace(/\.md$/, ''),
+      readFileSync(join(agentsDir, name), 'utf8'),
+    );
     for (const [path, content] of Object.entries(rendered)) files.set(path, content);
   }
 
   // Sobrantes
   const stale = [];
-  for (const name of existsSync(join(root, '.claude/rules')) ? readdirSync(join(root, '.claude/rules')) : []) {
+  for (const name of existsSync(join(root, '.claude/rules'))
+    ? readdirSync(join(root, '.claude/rules'))
+    : []) {
     if (!files.has(`.claude/rules/${name}`)) stale.push(`.claude/rules/${name}`);
   }
-  for (const name of existsSync(join(root, '.claude/skills')) ? readdirSync(join(root, '.claude/skills')) : []) {
+  for (const name of existsSync(join(root, '.claude/skills'))
+    ? readdirSync(join(root, '.claude/skills'))
+    : []) {
     if (!skillNames.includes(name)) {
       stale.push(`.claude/skills/${name}`);
       continue;
@@ -137,7 +172,9 @@ export function plan(/** @type {string} */ root) {
 
 function listFiles(/** @type {string} */ dir) {
   if (!existsSync(dir)) return /** @type {string[]} */ ([]);
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listFiles(join(dir, e.name)) : [join(dir, e.name)]));
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(join(dir, e.name)) : [join(dir, e.name)],
+  );
 }
 
 /** Aplica el plan (o solo lo compara con --check). Devuelve las diferencias. */
@@ -166,10 +203,14 @@ function main() {
   const checkOnly = process.argv.includes('--check');
   const differences = sync(root, { checkOnly });
   if (checkOnly && differences.length > 0) {
-    console.error(`La configuración generada no está al día con .agents/. Corré npm run agents:sync.\n- ${differences.join('\n- ')}`);
+    console.error(
+      `La configuración generada no está al día con .agents/. Corré npm run agents:sync.\n- ${differences.join('\n- ')}`,
+    );
     process.exit(1);
   }
-  console.log(differences.length ? `Actualizado:\n- ${differences.join('\n- ')}` : 'Todo estaba al día.');
+  console.log(
+    differences.length ? `Actualizado:\n- ${differences.join('\n- ')}` : 'Todo estaba al día.',
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
