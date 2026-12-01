@@ -109,7 +109,7 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
   - npm no instala versiones con menos de 3 días. Para un parche de seguridad urgente, `--min-release-age=0`, anotado en el PR.
 - Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes van en la raíz.
 - Antes de agregar un paquete, ver si la plataforma ya lo resuelve (`fetch`, `crypto.randomUUID`, `Intl`).
-- Dependabot propone actualizaciones una vez por semana contra `develop`, con versiones publicadas hace al menos 30 días (90 para una mayor; 7 días para las GitHub Actions). Las actualizaciones de seguridad no esperan, siempre que el repo tenga activas *Dependabot alerts* y *Dependabot security updates*. Desde la semana 2 del MVP se congelan las versiones: solo se aceptan parches de seguridad.
+- Dependabot propone actualizaciones una vez por semana contra `develop`, con versiones publicadas hace al menos 30 días (90 para una mayor; 7 días para las GitHub Actions). Las actualizaciones de seguridad no esperan, siempre que el repo tenga activas *Dependabot alerts* y *Dependabot security updates*. Una mayor que el proyecto todavía no puede usar se ignora con una regla `ignore` en `.github/dependabot.yml`, con su motivo y su condición de salida en `docs/stack.md` (hoy, TypeScript 7). Desde la semana 2 del MVP se congelan las versiones: solo se aceptan parches de seguridad.
 
 ## Estándares de código
 

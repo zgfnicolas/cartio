@@ -12,6 +12,11 @@ updates:
     cooldown:
       default-days: 30 # CONTRIBUTING: "publicada hace al menos un mes"
       semver-major-days: 90 # CONTRIBUTING: una mayor nueva, "después de unos meses"
+    ignore:
+      # TypeScript 7: typescript-eslint exige typescript <6.1.0 (docs/stack.md, #117).
+      # Sacar esta regla cuando typescript-eslint soporte TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       dependencias-de-desarrollo:
         dependency-type: development
