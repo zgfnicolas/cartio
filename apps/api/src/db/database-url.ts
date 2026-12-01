@@ -5,7 +5,8 @@
 // Es la única fuente de la cadena de conexión (DATABASE_URL). La usan:
 //   - drizzle.config.ts → drizzle-kit (db:migrate, db:check, db:generate);
 //   - src/db/seed/index.ts → el seed de demo (db:seed);
-//   - desde la Fase 3, la configuración de la API cuando arranca el servidor.
+//   - a futuro, la configuración de la API cuando arranca el servidor (Fase 3 del plan base,
+//     docs/plans/2026-11-30_project-foundation.md: hoy ese código todavía no existe).
 //
 // Una DATABASE_URL tiene cinco partes:
 //
@@ -15,20 +16,21 @@
 //
 // Cómo se resuelve en cada entorno:
 //
-//   | Entorno                 | Dónde corre        | Base                    | De dónde sale la URL                    |
-//   |-------------------------|--------------------|-------------------------|-----------------------------------------|
-//   | Desarrollo (tu máquina) | npm run dev / CLI  | Docker, en localhost    | Se arma acá con DB_PORT (5432 si falta) |
-//   | Prueba                  | Render (develop)   | Supabase de prueba      | DATABASE_URL del panel de Render        |
-//   | Producción              | Render (main)      | Supabase de producción  | DATABASE_URL del panel de Render        |
-//   | Migración a Supabase    | Terminal de alguien| Supabase (sesión, 5432) | DATABASE_URL escrita en esa terminal    |
+//   | Entorno              | Dónde corre      | Base                   | De dónde sale la URL    |
+//   |----------------------|------------------|------------------------|-------------------------|
+//   | Desarrollo           | Tu máquina       | Docker, en localhost   | Se arma acá con DB_PORT |
+//   | Prueba               | Render (develop) | Supabase de prueba     | Panel de Render         |
+//   | Producción           | Render (main)    | Supabase de producción | Panel de Render         |
+//   | Migrar a Supabase    | Tu terminal      | Supabase (sesión 5432) | La terminal             |
 //
-// Por qué en desarrollo no hace falta DATABASE_URL: en local la dirección siempre es la de Docker
-// (usuario, clave y base "cartio", en localhost) y solo puede cambiar el puerto. Ese puerto se define
-// una sola vez, en DB_PORT del .env de la raíz, y lo leen Docker Compose (para publicar la base) y
-// esta función (para conectarse). Así el puerto no se repite en dos archivos.
+// Por qué en desarrollo no hace falta DATABASE_URL: en local la dirección siempre es la de
+// Docker (usuario, clave y base "cartio", en localhost) y solo puede cambiar el puerto. Ese
+// puerto se define una sola vez, en DB_PORT del .env de la raíz, y lo leen Docker Compose (para
+// publicar la base) y esta función (para conectarse). Así el puerto no se repite.
 //
-// Puertos en desarrollo: adentro del contenedor PostgreSQL siempre escucha en el 5432. DB_PORT es
-// el puerto de tu máquina donde Docker lo publica (docker-compose.yml: '127.0.0.1:${DB_PORT:-5432}:5432').
+// Puertos en desarrollo: adentro del contenedor PostgreSQL siempre escucha en el 5432. DB_PORT
+// es el puerto de tu máquina donde Docker lo publica:
+//   docker-compose.yml → ports: ['127.0.0.1:${DB_PORT:-5432}:5432']
 // Se cambia cuando el 5432 de Windows está ocupado (otro PostgreSQL instalado) o reservado.
 // =============================================================================================
 
@@ -104,7 +106,8 @@ export function resolveDatabaseUrl(env: Env): string {
  * @example
  * describeDatabaseTarget("postgresql://user:secret@x.supabase.com:6543/postgres");
  * // → "x.supabase.com:6543/postgres"
- * describeDatabaseTarget("postgresql://cartio:cartio@localhost/cartio"); // → "localhost:5432/cartio"
+ * describeDatabaseTarget("postgresql://cartio:cartio@localhost/cartio");
+ * // → "localhost:5432/cartio"
  */
 export function describeDatabaseTarget(url: string): string {
   let target: URL;

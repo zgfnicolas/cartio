@@ -20,9 +20,15 @@
 //       → la variable de la terminal gana sobre los .env
 //       → imprime "drizzle-kit → <host de Supabase>:5432/postgres" y migra Supabase
 //     Si alguien se olvida la variable, la línea muestra "localhost": hay que cortar ahí.
+//     La cadena lleva la contraseña y la terminal guarda el historial (Git Bash y PowerShell):
+//     en Git Bash, con HISTCONTROL=ignorespace, empezá el comando con un espacio; en PowerShell,
+//     cargá la variable con $env:DATABASE_URL = Read-Host para no escribirla en el comando.
 //
-//   El CI y Render no corren migraciones (docs/deployment.md): si lo hicieran, no hay .env y la
-//   DATABASE_URL vendría de las variables del entorno, igual que en la terminal.
+//   El CI y Render no corren migraciones: si lo hicieran, no hay .env y la DATABASE_URL vendría
+//   de las variables del entorno, igual que en la terminal.
+//
+//   El procedimiento completo para migrar prueba y producción (qué cadena usar, el checklist y
+//   el orden respecto del merge) está en docs/deployment.md › Migraciones: esa es la fuente.
 // =============================================================================================
 
 import { defineConfig } from 'drizzle-kit';
