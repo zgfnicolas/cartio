@@ -184,8 +184,10 @@ export const TICKET_OVERRIDES = {
   122: { kind: 'docs', areas: ['docs'], priority: 'P1' },
 };
 
-/** Issues cerrados: entran al proyecto como "Hecho", con tipo y área, sin milestone ni semana. */
-/** @type {Record<number, { kind: Kind, areas: Area[] }>} */
+/**
+ * Issues cerrados: entran al proyecto como "Hecho", con tipo y área, sin milestone ni semana.
+ * @type {Record<number, { kind: Kind, areas: Area[] }>}
+ */
 export const CLOSED_ISSUES = {
   1: { kind: 'chore', areas: ['db'] },
   6: { kind: 'docs', areas: ['docs'] },

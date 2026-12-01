@@ -1,6 +1,6 @@
 # Plan: tablero, etiquetas, milestones y relleno de los issues
 
-Fecha: 2026-12-01 · Issue: #120 (spec #119) · Rama: `chore/120-tablero-etiquetas-y-milestones` · Estado: En curso (Fase 4)
+Fecha: 2026-12-01 · Issue: #120 (spec #119) · Rama: `chore/120-tablero-etiquetas-y-milestones` · Estado: En revisión (faltan los pasos de la web de la Fase 4)
 
 ## Contexto
 Hay 14 specs (#14–#27) y 81 tickets cargados como sub-issues, con sus dependencias, pero:
@@ -202,7 +202,7 @@ Los PRs no se cargan a mano. Desde el #121, los PRs nuevos entran solos.
 
   Una segunda simulación da 0 cambios. El relleno tardó unos 12 minutos: cada llamada abre un proceso de `gh`.
 
-### Fase 4 — Vistas y cierre · Estado: En curso
+### Fase 4 — Vistas y cierre · Estado: Hecha, salvo los pasos de la web
 La API REST de Projects (`POST /users/{user}/projectsV2/{n}/views`) **crea** vistas con filtro, campos visibles y columna del tablero (`vertical_group_by`). No las edita ni las borra, y no configura las fechas del roadmap. Por eso se sumó el paso `views` al script: lista las vistas por GraphQL y crea solo las que faltan.
 
 - [x] Con OK, `--step views --apply` creó:
@@ -217,10 +217,33 @@ La API REST de Projects (`POST /users/{user}/projectsV2/{n}/views`) **crea** vis
   2. Borrar las vistas de la plantilla: "Backlog", "Priority board", "Team items", "Roadmap" y "My items".
   3. Arrastrar "Tablero" al primer lugar.
 
+  Quedan para la persona dueña del proyecto: la API no lo permite. El PR se abre igual, y este punto se cierra a mano.
+
 Después:
 - [x] `CHANGELOG.md` con la entrada.
-- [ ] `npm test`, `npm run lint` y `npm run typecheck`.
-- [ ] Evaluación con los seis agentes, commit, push y PR, con OK.
+- [x] `npm test` (19 tests), `npm run lint` y `npm run typecheck` en verde. `node --test "scripts/**/*.test.mjs"`, 65 tests en verde.
+- [x] Evaluación con los seis agentes: no hubo hallazgos altos.
+  - **Medios, resueltos:**
+    - **Seguridad:** reemplazar las opciones de Status o Prioridad borra el valor de cada item. Ahora se reemplazan solo si nadie usa el campo; si no, el script avisa y no las toca.
+    - **Arquitectura:** el script tenía `any` en los JSDoc. Ahora tiene tipos propios de lo que devuelve GitHub y `unknown` con cast en el borde.
+    - **Tests:** faltaban tests de consistencia de los datos. Ahora verifican que cada excepción apunte a un ticket, que las semanas, prioridades y Status existan como opciones, que exista el milestone del MVP, que los nombres sean únicos, el formato de los colores y que las vistas usen campos que el proyecto tiene.
+    - **Tests:** la regla "solo completa lo vacío" no tenía test. Ahora es la función pura `diffIssue`, con 5 tests.
+  - **Medios, fuera de este ticket:**
+    - **Documentación:** `/triage` usa `bug` y `enhancement`, que se borraron. El mapeo a `tipo:fix` y `tipo:feat` se sumó como criterio al #122, que arma `docs/agents/triage-labels.md`.
+    - **Spec:** faltan los pasos de la web. Se justifica arriba.
+  - **Bajos, resueltos:**
+    - la cabecera aclara qué se sobrescribe (color y descripción de las etiquetas, descripción y vencimiento de los milestones);
+    - la simulación muestra el valor anterior;
+    - las etiquetas se agregan con `POST`, sin `PATCH` del arreglo completo;
+    - un milestone o un campo que falta corta con un error claro;
+    - los nombres de las mutaciones van explícitos;
+    - se unieron los dos bloques JSDoc seguidos;
+    - hay tests de herencia y de los issues cerrados.
+  - **Bajos, sin cambios:**
+    - **Prettier:** todavía no está instalado. Lo suma la Fase 1 del plan base, y desde ahí el hook formatea cada archivo que se edita.
+    - **Idioma de los prefijos:** los prefijos de etiqueta son `tipo:` en español y `area:` (que se escribe igual en los dos idiomas, sin tilde, para que no haya problemas con filtros y URLs).
+    - **Velocidad:** una llamada a `gh` por operación es lento (12 minutos), pero el script se usa pocas veces.
+- [ ] Commit, push y PR.
 
 ## Fuera de alcance
 - Lo que hace el #121: la automatización de PRs, los formularios de issue, las etiquetas de Dependabot y los workflows del proyecto.
