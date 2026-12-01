@@ -90,21 +90,22 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 
 **Cómo se revierte:** se sacan las líneas de `.npmrc` y el bloque `allowScripts`.
 
-### Fase 2 — Cooldown de Dependabot (cambio 3) · Estado: Pendiente
+### Fase 2 — Cooldown de Dependabot (cambio 3) · Estado: Hecha (en revisión)
 **Archivo:** `.github/dependabot.yml`.
 
-- [ ] En el bloque `npm`, después de `open-pull-requests-limit`:
+- [x] En el bloque `npm`, después de `open-pull-requests-limit`:
   ```yaml
       cooldown:
         default-days: 30        # CONTRIBUTING: "publicada hace al menos un mes"
         semver-major-days: 90   # CONTRIBUTING: una mayor nueva, "después de unos meses"
   ```
-- [ ] En el bloque `github-actions`:
+- [x] En el bloque `github-actions`:
   ```yaml
       cooldown:
         default-days: 7
   ```
 - [ ] El cooldown no frena las actualizaciones de seguridad. Confirmar con el dueño del repo que *Settings › Code security › Dependabot security updates* está activado. Es configuración de GitHub y la cambia una persona.
+  - **Relevado el 2026-12-01 con `gh api`: las dos opciones están apagadas.** `automated-security-fixes` da `enabled: false` y `vulnerability-alerts` responde 404, o sea que las alertas también están apagadas. Sin las alertas, Dependabot no avisa de vulnerabilidades y el cooldown deja pasar 30 días sin ninguna red. Hay que activar primero *Dependabot alerts* y después *Dependabot security updates*.
 
 **Verificación:** el archivo es YAML válido, y la pestaña *Insights › Dependency graph › Dependabot* no muestra errores de configuración después del merge.
 
