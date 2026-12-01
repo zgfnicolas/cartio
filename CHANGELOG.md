@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Tablero del proyecto en GitHub (#120, spec #119):
+  - el proyecto "Cartio", con las columnas Backlog, Listo, En curso, En revisión y Hecho, los campos Prioridad, Tamaño y Semana, y las vistas Tablero, Specs, Por semana y Roadmap por semana;
+  - etiquetas de tipo (`tipo:*`), nivel (`spec`, `ticket`), área (`area:*`), triage, `recortable` y `dependencias`;
+  - milestones `v0.2.0 · MVP` (vence el 20/12) y `v1.0`.
+
+  Los 109 issues quedaron cargados con etiquetas, milestone, Semana y Prioridad. Lo aplica `scripts/github/sync-board.mjs`, que por defecto solo simula y solo completa lo vacío.
 - Dependabot ignora las versiones mayores de `typescript` hasta que typescript-eslint soporte TypeScript 7; los parches y las menores de la 6.x se siguen proponiendo (#117).
 - Instalación de dependencias cerrada (#113):
   - npm rechaza dependencias de Git y por URL;
