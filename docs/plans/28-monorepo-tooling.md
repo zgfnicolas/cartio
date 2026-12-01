@@ -83,7 +83,11 @@ Un agente ejecuta una fase y se detiene para revisión.
 5. [x] Scripts `format` y `format:check` en la raíz.
 6. [x] `.vscode/extensions.json` (Prettier, ESLint y EditorConfig) y `.vscode/settings.json`, solo con lo de formato. `.gitignore` deja pasar `settings.json`.
 7. [x] `npm run format`: 28 archivos (`apps/api`, `scripts/` y `dependabot.yml`). Ninguno es de `.agents/`, así que no hace falta `agents:sync`.
-   - [ ] Commits separados: la configuración; el formateo solo; y `.git-blame-ignore-revs` con el hash del formateo.
+   - [x] Commits separados: la configuración y el formateo solo (`20cb887`).
+   - [ ] **`.git-blame-ignore-revs` después del merge.**
+     - **El problema:** los PRs a `develop` se mergean con squash, que crea un commit nuevo con otro hash. Además, un squash del #28 entero mezclaría el formateo con ESLint, TypeScript y los hooks.
+     - **La decisión (2026-12-01):** la Fase 1 va en **su propio PR** (`Refs #28`). Cuando se mergee, el hash de ese squash, que contiene solo la configuración de Prettier y el formateo, se agrega a `.git-blame-ignore-revs` en el primer commit de la Fase 2.
+     - **La excepción:** el #28 queda con dos PRs, una excepción a "un ticket, un PR". El segundo PR lleva `Closes #28`.
 
 **Verificación:**
 - `npm run format:check` en verde;
