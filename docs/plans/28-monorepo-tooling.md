@@ -104,7 +104,9 @@ Un agente ejecuta una fase y se detiene para revisión.
 **Rama apilada:** `chore/28-hooks-de-git` sale de la rama de la Fase 1, porque el PR #125 todavía no se mergeó. Cuando se mergee, esta rama pasa a `develop` con `git rebase --onto develop chore/28-herramientas-del-monorepo`, se agrega el hash y se abre el PR.
 
 0. Primer commit de la fase:
-   - [ ] `.git-blame-ignore-revs` con el hash del squash del PR #125. Espera al merge.
+   - [x] `.git-blame-ignore-revs` con el hash del squash del PR #125 (`0ee90db`).
+     - **El rebase:** con OK, la rama se pasó a `develop` con `git rebase --autostash --onto develop chore/28-herramientas-del-monorepo`. El `--autostash` guarda aparte `.impeccable/hook.cache.json`, que no se commitea, y lo devuelve intacto.
+     - **La verificación:** la línea 49 de `apps/api/src/db/database-url.ts` aparece como `0ee90db` con `git blame --ignore-revs-file ""`, y como `b83bc04`, su autor real, ignorando el formateo.
    - [x] Con OK, se corrigió la skill `git-workflow-engineering` (`references/git-patterns.md` y `SKILL.md`): el ejemplo de lint-staged ya no formatea `md`. Se corrió `npm run agents:sync`, y `agents:check` da al día.
 1. [x] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
    - Suma 76 paquetes, casi todos de commitlint, todos del registro;
