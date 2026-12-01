@@ -100,21 +100,27 @@ Un agente ejecuta una fase y se detiene para revisión.
 - **Cómo se corrigió:** reinstalando `prettier@3.9.10` desde el registro. El lock volvió a apuntar al registro, con su `integrity`, y `format:check` volvió a verde. Los demás fragmentos fallaron sin efecto.
 - **Lección:** el texto con backticks se escribe con las herramientas de edición, no con `node -e "…"` en bash.
 
-### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Pendiente
-0. [ ] Primer commit de la fase:
-   - `.git-blame-ignore-revs` con el hash del squash del PR de la Fase 1;
-   - con OK, corregir la skill `git-workflow-engineering` (`.agents/skills/git-workflow-engineering/references/git-patterns.md` y su `SKILL.md`): su ejemplo de lint-staged formatea `md`, lo que contradice la decisión de la Fase 1. Después, `npm run agents:sync`.
-1. [ ] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
-2. [ ] Script `"prepare": "husky"`, que activa los hooks de `.husky/` al instalar. **No correr `husky init`:** pisa `.husky/pre-commit`.
-3. [ ] lint-staged en `package.json`. Por ahora solo con Prettier; ESLint entra en la Fase 4:
+### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Hecha (en revisión), salvo el paso 0 del hash
+**Rama apilada:** `chore/28-hooks-de-git` sale de la rama de la Fase 1, porque el PR #125 todavía no se mergeó. Cuando se mergee, esta rama pasa a `develop` con `git rebase --onto develop chore/28-herramientas-del-monorepo`, se agrega el hash y se abre el PR.
+
+0. Primer commit de la fase:
+   - [ ] `.git-blame-ignore-revs` con el hash del squash del PR #125. Espera al merge.
+   - [x] Con OK, se corrigió la skill `git-workflow-engineering` (`references/git-patterns.md` y `SKILL.md`): el ejemplo de lint-staged ya no formatea `md`. Se corrió `npm run agents:sync`, y `agents:check` da al día.
+1. [x] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
+   - Suma 76 paquetes, casi todos de commitlint, todos del registro;
+   - ninguno tiene scripts de instalación ni está `deprecated` (77 revisados en el registro);
+   - `npm audit --omit=dev` da 0.
+2. [x] Script `"prepare": "husky"`: `core.hooksPath` queda en `.husky/_`. No se corrió `husky init`.
+3. [x] lint-staged en `package.json`, por ahora solo con Prettier; ESLint entra en la Fase 4:
    ```json
    "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,css,yml,yaml}": "prettier --write" }
    ```
 
-**Verificación:**
-- un commit con un archivo mal formateado lo deja formateado;
-- `commitlint` rechaza `arreglo cosas` y acepta `chore(infra): …`;
-- un push a `develop` se rechaza en local.
+**Verificación (2026-12-01), sin commits de prueba:**
+- [x] **lint-staged:** con un archivo de prueba en el stage, `{b:1,c:"dos"}` quedó `{ b: 1, c: 'dos' }`. El archivo se sacó del stage y se borró.
+- [x] **commitlint:** rechaza `arreglo cosas` (`subject-empty`, `type-empty`) y acepta `chore(infra): activa husky, lint-staged y commitlint`.
+- [x] **pre-push:** con un destino `refs/heads/develop` sale con "No se pushea directo a develop: abrí un PR." (código 1); con una rama de ticket sale con 0.
+- **Ojo:** commitlint exige un encabezado de 72 caracteres como máximo. Desde ahora, un commit con un título más largo se rechaza en local.
 
 ### Fase 3 — TypeScript base · Estado: Pendiente
 1. [ ] `tsconfig.base.json` estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `module`/`moduleResolution` `nodenext` y `target` ES2024.

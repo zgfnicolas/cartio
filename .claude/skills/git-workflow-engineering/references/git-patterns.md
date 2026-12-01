@@ -90,9 +90,10 @@ npx --no-install lint-staged
 // package.json de la raíz
 "lint-staged": {
   "*.{ts,tsx,js,mjs}": ["eslint --fix", "prettier --write"],
-  "*.{json,md,css,yml,yaml}": "prettier --write"
+  "*.{cjs,json,css,yml,yaml}": "prettier --write"
 }
 ```
+El Markdown no pasa por Prettier: lo cubre `.editorconfig` (CONTRIBUTING › Estándares de código, `.prettierignore`).
 
 ### commit-msg: commitlint (versión en docs/stack.md)
 

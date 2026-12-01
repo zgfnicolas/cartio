@@ -11,6 +11,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   Regla en CONTRIBUTING.md; lo aplica `scripts/github/sync-dependencies.mjs`.
 
 ### Agregado
+- Hooks de Git activos (#28, Fase 2), con husky 9.1.7, lint-staged 17.6.0 y commitlint 21.2.4:
+  - el commit formatea lo que está en el stage;
+  - commitlint rechaza mensajes que no siguen Conventional Commits, o con un encabezado de más de 72 caracteres;
+  - el push directo a `main` o `develop` se rechaza en local.
+
+  Se activan solos con `npm install` (script `prepare`).
 - Formato con Prettier 3.9.10 (#28, Fase 1):
   - `npm run format` y `npm run format:check`;
   - `.prettierrc.json` explícito (100 columnas, 2 espacios, comillas simples, LF) y `.prettierignore` (lo generado, las skills de terceros, la configuración de los agentes y el Markdown);

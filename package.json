@@ -10,6 +10,7 @@
     "node": "26.x"
   },
   "scripts": {
+    "prepare": "husky",
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
@@ -25,8 +26,15 @@
     "agents:check": "node scripts/sync-agent-config.mjs --check"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.0",
     "prettier": "3.9.10",
     "typescript": "6.0.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,css,yml,yaml}": "prettier --write"
   },
   "allowScripts": {
     "argon2@0.45.2": true,
