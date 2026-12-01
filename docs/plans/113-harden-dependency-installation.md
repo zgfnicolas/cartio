@@ -139,16 +139,17 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 
 **Verificación:** `npm run lint` en verde (Prettier sobre Markdown) y los links internos apuntan a archivos que existen.
 
-### Fase 4 — Skill `js-project-configuration` (cambio 7) · Estado: Pendiente
+### Fase 4 — Skill `js-project-configuration` (cambio 7) · Estado: Hecha (en revisión)
 **Archivo fuente:** `.agents/skills/js-project-configuration/references/npm-and-supply-chain.md`. Las copias de `.claude/` y de las otras herramientas se regeneran, no se editan.
 
-- [ ] Reemplazar "allow-git=none y allow-remote=none ya son el default en npm 12: no los habilites" por: se declaran explícitos en `.npmrc` porque npm 11 los trae en `all`.
-- [ ] Actualizar el bloque `.npmrc` de la referencia al de la Fase 1.
-- [ ] Actualizar los comandos `npm approve-scripts` a los de npm 11.20: `npm install-scripts approve|deny|ls`.
-- [ ] En `SKILL.md`, tabla "Lo que ya está fijado": sumar la fila "Supply chain", que remite a la sección Instalación de `docs/stack.md`.
-- [ ] Con permiso: `npm run agents:sync`, después `npm run agents:check`.
+- [x] Reemplazar "allow-git=none y allow-remote=none ya son el default en npm 12: no los habilites" por: se declaran explícitos en `.npmrc` porque npm 11 los trae en `all`. También en la regla dura de `SKILL.md`.
+- [x] Actualizar el bloque `.npmrc` de la referencia al de la Fase 1. Los comentarios van en su propia línea, con una tabla que explica cada clave.
+- [x] Actualizar los comandos `npm approve-scripts` a los de npm 11.20: `npm install-scripts approve|deny|ls|prune`, con la advertencia del `--dry-run` y la nota de workspaces de la documentación de npm.
+- [x] Cooldown de Dependabot de la referencia: de 3/14 a 30/90, como el del repo, con la condición de tener activadas las alertas de seguridad.
+- [x] En `SKILL.md`, tabla "Lo que ya está fijado": la fila "Supply chain", que remite a la sección Instalación de `docs/stack.md`, y el cooldown en "Actualizaciones".
+- [x] Con permiso: `npm run agents:sync` regeneró las dos copias de `.claude/skills/js-project-configuration/`; `npm run agents:check` da "Todo estaba al día".
 
-**Verificación:** `npm run agents:check` en verde y `node --test "scripts/**/*.test.mjs"` en verde.
+**Verificación:** `npm run agents:check` en verde; `node --test "scripts/**/*.test.mjs"`, 46 tests en verde.
 
 ### Fase 5 — Cierre · Estado: Pendiente
 - [ ] `npm test`, `npm run lint`, `npm run typecheck` y `npm audit --omit=dev` en verde.
