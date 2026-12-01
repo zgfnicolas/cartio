@@ -109,7 +109,7 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
-| typescript | 6.0.3 | — | Tipos | La 7 (`latest`) todavía no la soporta typescript-eslint |
+| typescript | 6.0.3 | — | Tipos | La 7 (`latest`) todavía no la soporta typescript-eslint (peer `typescript <6.1.0`). `.github/dependabot.yml` ignora las mayores de `typescript` para que no la proponga cada semana (#117). **Condición de salida:** typescript-eslint con soporte para TypeScript 7; ese día se saca la regla |
 | eslint, @eslint/js | 10.14.0, 10.0.1 | — | Lint | — |
 | typescript-eslint | 8.72.1 | — | Lint con tipos | Peer `typescript <6.1.0` |
 | eslint-plugin-react-hooks | 7.1.1 | — | Reglas de hooks | — |

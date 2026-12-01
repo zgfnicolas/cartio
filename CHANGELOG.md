@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Dependabot ignora las versiones mayores de `typescript` hasta que typescript-eslint soporte TypeScript 7; los parches y las menores de la 6.x se siguen proponiendo (#117).
 - Instalación de dependencias cerrada (#113):
   - npm rechaza dependencias de Git y por URL;
   - exige aprobar los install scripts por versión (`allowScripts`: `argon2` y `esbuild`);
