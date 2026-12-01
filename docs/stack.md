@@ -21,7 +21,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 - **`allowScripts`** (en el `package.json` de la raíz) aprueba cada paquete con install scripts **por versión**. Hoy: `argon2` (binario nativo del hash) y tres versiones de `esbuild` (vienen de drizzle-kit y tsx).
 - **Un paquete nuevo con install scripts**, o una versión nueva de uno aprobado, se aprueba en el mismo PR: `npm install-scripts approve <paquete>`, después de leer qué ejecuta. Lo mismo vale para los PRs de Dependabot que suban `argon2` o `drizzle-kit`: la instalación falla hasta aprobar la versión nueva.
 - **`npm install-scripts approve --dry-run` escribe `package.json` igual** en npm 11.20: revisá con `git diff`.
-- **Cooldown:** npm espera 3 días; Dependabot, 30 para npm (90 para una mayor) y 7 para las GitHub Actions. Las actualizaciones de seguridad de Dependabot no esperan, **siempre que estén activas** *Dependabot alerts* y *Dependabot security updates* (ver el riesgo 7). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
+- **Cooldown:** npm espera 3 días; Dependabot, 30 para npm (90 para una mayor) y 7 para las GitHub Actions. Las actualizaciones de seguridad de Dependabot no esperan, **siempre que estén activas** *Dependabot alerts* y *Dependabot security updates* (ver el riesgo 7). Excepción: las mayores de `typescript` se ignoran (ver su fila). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
 
 ## Runtime y base de datos
 
@@ -109,7 +109,7 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
-| typescript | 6.0.3 | — | Tipos | La 7 (`latest`) todavía no la soporta typescript-eslint (peer `typescript <6.1.0`). `.github/dependabot.yml` ignora las mayores de `typescript` para que no la proponga cada semana (#117). **Condición de salida:** typescript-eslint con soporte para TypeScript 7; ese día se saca la regla |
+| typescript | 6.0.3 | — | Tipos | La 7 (`latest`) todavía no la soporta typescript-eslint: la versión fijada (8.72.1) y la última publicada (8.74.0) exigen `typescript <6.1.0`. `.github/dependabot.yml` ignora las mayores de `typescript` para que no la proponga cada semana (#117). **Condición de salida:** typescript-eslint con soporte para TypeScript 7; ese día se saca la regla |
 | eslint, @eslint/js | 10.14.0, 10.0.1 | — | Lint | — |
 | typescript-eslint | 8.72.1 | — | Lint con tipos | Peer `typescript <6.1.0` |
 | eslint-plugin-react-hooks | 7.1.1 | — | Reglas de hooks | — |

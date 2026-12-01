@@ -1,6 +1,6 @@
 # Plan: ignorar TypeScript 7 en Dependabot
 
-Fecha: 2026-12-01 · Issue: #117 · Rama: `chore/117-ignora-typescript-7-en-dependabot` · Estado: En revisión
+Fecha: 2026-12-01 · Issue: #117 · Rama: `chore/117-ignora-typescript-7-en-dependabot` · Estado: En revisión (PR abierto)
 
 ## Contexto
 Apenas se mergeó #114, Dependabot propuso subir `typescript` de la 6.0.3 a la 7.0.2: primero en #115 y, cuando ese se cerró solo, en #116. Los dos se cerraron sin mergear.
@@ -24,6 +24,7 @@ Una regla `ignore` en el bloque npm de `.github/dependabot.yml`, solo para las m
 
 - Los parches y las menores de la 6.x se siguen proponiendo.
 - **Descartado:** el comando `@dependabot ignore typescript major version` en el PR. Hace lo mismo, pero guarda la regla en GitHub y no en el repo, y nadie ve el motivo.
+- **Aviso de seguridad:** la regla no frena los parches ni las menores de la 6.x, que traen casi todas las correcciones. Si aparece un aviso de `typescript` que solo se corrige en la 7, Dependabot podría no proponerlo: se revisa a mano y, si hace falta, se saca la regla.
 - **Condición de salida:** typescript-eslint con soporte para TypeScript 7. Ese día se saca la regla y se actualiza la fila de `typescript` en `docs/stack.md`.
 
 ## Pasos
@@ -31,7 +32,8 @@ Una regla `ignore` en el bloque npm de `.github/dependabot.yml`, solo para las m
 - [x] `.github/dependabot.yml`: la regla `ignore` con su comentario.
 - [x] `docs/stack.md`, fila de `typescript`: la regla y la condición de salida.
 - [x] `CHANGELOG.md` › `[Sin publicar]`: una entrada.
-- [ ] Con permiso: commit, push y PR hacia `develop` con `Closes #117`, mergeado con squash.
+- [x] Con permiso: commit, push y PR hacia `develop` con `Closes #117`, mergeado con squash.
+- [x] Evaluación (seis agentes, a mano): sin hallazgos altos ni medios. Bajos resueltos: referencias a la excepción en CONTRIBUTING y en el cooldown de `docs/stack.md`, nota del aviso de seguridad y versiones de typescript-eslint. Queda para después: mencionar `ignore` en la skill `js-project-configuration`.
 
 ## Verificación
 - `npm test`, `npm run lint` y `npm run typecheck` en verde.
