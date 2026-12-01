@@ -4,7 +4,24 @@ Qué usa Cartio, en qué versión exacta y por qué. Cómo se elige una versión
 
 **Relevado el 2026-11-28** en el registro de npm y los security advisories de GitHub. Las versiones se vuelven a verificar al instalarlas (Fase 1 del plan base), aplicando la política: si salió un parche o un aviso nuevo, manda el dato del día de la instalación, y esta tabla se actualiza en el mismo PR.
 
+**Revisado el 2026-12-01 (#113):** ninguna versión fijada tiene avisos, está `deprecated` ni es beta o RC. Los parches que salieron después del relevamiento se revisan el día de la instalación (Fase 1 del plan base).
+
 Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un aviso obliga a algo más nuevo que lo habitual (excepción por seguridad).
+
+## Instalación
+
+`.npmrc` cierra la instalación (#113). npm 11.20, el que trae Node 26, deja abierto por defecto lo que se cierra acá:
+
+| Clave | Qué hace |
+|---|---|
+| `allow-git=none`, `allow-remote=none` | Rechaza dependencias que apuntan a un repo de Git o a un tarball por URL (error `EALLOWGIT`) |
+| `strict-allow-scripts=true` | Un install script que no está en `allowScripts` hace fallar la instalación |
+| `min-release-age=3` | No resuelve versiones publicadas hace menos de 3 días |
+
+- **`allowScripts`** (en el `package.json` de la raíz) aprueba cada paquete con install scripts **por versión**. Hoy: `argon2` (binario nativo del hash) y tres versiones de `esbuild` (vienen de drizzle-kit y tsx).
+- **Un paquete nuevo con install scripts**, o una versión nueva de uno aprobado, se aprueba en el mismo PR: `npm install-scripts approve <paquete>`, después de leer qué ejecuta. Lo mismo vale para los PRs de Dependabot que suban `argon2` o `drizzle-kit`: la instalación falla hasta aprobar la versión nueva.
+- **`npm install-scripts approve --dry-run` escribe `package.json` igual** en npm 11.20: revisá con `git diff`.
+- **Cooldown:** npm espera 3 días; Dependabot, 30 (90 para una mayor). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
 
 ## Runtime y base de datos
 
@@ -23,7 +40,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | express | 5.3.0 | — | Servidor HTTP (elegido en el armado del proyecto; las capas, en el ADR 0008) | — |
 | pg | 8.23.1 | — | Driver de PostgreSQL | postgres.js |
 | drizzle-orm | 0.45.4 | — | ORM (ADR 0003) | 1.0 está en RC: no se adopta |
-| drizzle-kit | 0.31.11 | — | Migraciones | Trae `@esbuild-kit/esm-loader` marcado `deprecated`: excepción aceptada por el ADR 0003 |
+| drizzle-kit | 0.31.11 | — | Migraciones | Trae `@esbuild-kit/esm-loader` y `@esbuild-kit/core-utils`, marcados `deprecated`, y con ellos `esbuild` 0.18.20, que tiene el aviso moderado GHSA-67mh-4wv8-2f99: solo afecta a `esbuild serve`, que drizzle-kit no usa, y no llega a producción (`npm audit --omit=dev` da 0). Excepción aceptada por el ADR 0003. Nunca `npm audit fix --force`: baja drizzle-kit a la 0.18.1. Tampoco un `overrides` de esbuild: rompe el rango `~0.18.20` de `core-utils`. **Condición de salida:** drizzle-kit 1.0 estable, con unos meses publicada |
 | zod | 4.6.7 | 4.6.6 | Validación | — |
 | @asteasolutions/zod-to-openapi | 9.1.0 | — | OpenAPI 3.1 desde los esquemas Zod (ADR 0011) | zod-openapi 6, que emite OpenAPI 3.2 por defecto |
 | pino | 10.4.0 | — | Logs JSON | — |
@@ -32,7 +49,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | express-rate-limit | 8.7.5 | 8.7.5 | Límites de intentos | ≤ 8.7.4 tiene un aviso que desactiva el límite |
 | jose | 6.2.15 | — | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
-| nodemailer | 10.6.1 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana |
+| nodemailer | 10.6.1 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana. **Excepción por seguridad:** toda versión ≥ 10.4.1 tiene menos de un mes; se fija la última de 10.x el día de la instalación. Se carga con `import()` dinámico solo cuando el transporte es SMTP, así producción nunca la ejecuta |
 | openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006); modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
 | @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
 | @supabase/storage-js | 2.119.0 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
@@ -40,6 +57,13 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | supertest | 7.3.2 | — | Tests HTTP | — |
 | testcontainers, @testcontainers/postgresql | 12.2.1 | — | PostgreSQL real en los tests | Las dos en la misma versión |
 | @types/express, @types/pg, @types/supertest, @types/nodemailer | 5.0.6, 8.23.1, 7.2.1, 8.0.2 | — | Tipos | — |
+
+**Resuelto sin dependencia** (#113):
+
+| Necesidad | Decisión | Por qué |
+|---|---|---|
+| Leer la cookie del refresh token (ADR 0004, Fase 4) | Función propia en el módulo `auth`: busca la cookie por nombre en el header `Cookie` y valida el valor con Zod (formato fijo en base64url). Cualquier otro valor es un 401. Para escribirla alcanza `res.cookie()` de Express | Express 5 no trae `req.cookies`. El token es opaco y lo generamos nosotros: no hace falta un parser general |
+| Contrato en `/api/docs` (ADR 0011, Fase 3) | Devuelve solo el JSON del OpenAPI 3.1. Para verlo: Swagger Editor o la extensión de OpenAPI de VS Code | Un visor de terceros servido desde el mismo origen que la cookie del refresh podría llamar a `/api/v1/auth/refresh`; `SameSite=Strict` no frena a un script del propio sitio. Si algún día se quiere un visor, solo en local |
 
 ## Compartido (`packages/shared`)
 
@@ -67,12 +91,12 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
 | lucide-react | 1.70.0 | — | Íconos | — |
-| leaflet | 1.9.4 | — | Mapa | La 2.0 está en beta |
-| react-leaflet | 5.0.0 | — | Leaflet en React | No soporta Leaflet 2 |
+| leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta (`2.0.0-beta.5`) |
+| react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2 |
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva |
 | @fontsource/bricolage-grotesque, @fontsource/inter, @fontsource/space-mono | 5.3.0 | — | Tipografías locales | Variables de Inter y Bricolage disponibles en `@fontsource-variable/*` |
 | barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. **Pendiente:** servir el `.wasm` desde el propio sitio (CSP y PWA offline) |
-| qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | `qrcode`, con repo inactivo |
+| qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Descartado: `qrcode`, con repo inactivo |
 | vite-plugin-pwa | 2.0.0 | — | PWA | Mantenimiento de Workbox 7.4 sin verificar |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.8 | — | Interacciones en tests | — |
@@ -118,6 +142,9 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 | Prisma | ADR 0003 |
 | Gmail SMTP en producción | Render gratuito bloquea SMTP (ADR 0005, nota 2026-11-30) |
 | Resend | Exige un dominio propio para enviar a cualquier destinatario |
+| cookie-parser | Sin releases desde 2024 (1.4.7) y trae `cookie` 0.7 y la firma de cookies, que no usamos. La cookie del refresh se lee con una función propia (#113) |
+| swagger-ui-express | Sin releases desde 2024 (5.0.1). `swagger-ui-dist` trae `@scarf/scarf`, cuyo `postinstall` manda telemetría. Además sirve scripts de terceros en el origen de la API (#113) |
+| @scalar/express-api-reference | Versión 0.x que publica todos los días: nunca cumple el mes de la política (#113) |
 
 ## Riesgos abiertos
 
@@ -127,3 +154,4 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 4. **`@huggingface/transformers`:** binarios nativos en `npm ci` y memoria en el plan gratuito de Render; medir el RSS en el primer deploy.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `vite`, `react-router`; Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
 6. **Node 26 en Render:** sin confirmar; se prueba en el primer deploy.
+7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).

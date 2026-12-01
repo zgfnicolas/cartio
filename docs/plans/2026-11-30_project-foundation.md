@@ -50,6 +50,11 @@ Una fase por vez por persona; alguien del equipo revisa antes de liberar la sigu
   - `typescript` 6.0.3, `eslint`, `typescript-eslint` y `prettier`;
   - `husky`, `lint-staged`, `@commitlint/cli` y `@commitlint/config-conventional`;
   - `concurrently`.
+
+  Desde #113, `.npmrc` no resuelve versiones con menos de 3 días y falla ante un install script sin aprobar: si un paquete nuevo lo tiene, se aprueba con `npm install-scripts approve <paquete>` (ver docs/stack.md › Instalación). Parches que salieron después del relevamiento, a revisar ese día; se adoptan si ya tienen un mes:
+  - `jose 6.2.19`, `vitest 5.1.2`, `react-router 8.5.3`, `msw 3.0.8`;
+  - `testcontainers 12.2.2`, `@testing-library/user-event 14.6.13`, `typescript-eslint 8.72.2`;
+  - `lint-staged 17.6.3`, `@types/node 26.6.11`, `@playwright/test 1.65.1`, `barcode-detector 3.2.5`.
 - [ ] Configuración de TypeScript:
   - `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`;
   - `apps/api/tsconfig.json` lo extiende;

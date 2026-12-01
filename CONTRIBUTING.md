@@ -101,11 +101,15 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 - **Excepción por seguridad:** un aviso de seguridad manda sobre la antigüedad. Si la única versión sin el aviso es más nueva, se usa esa y se anota en `docs/stack.md`.
 - **Avisos:** se miran en `npm audit` **y** en los security advisories de GitHub del paquete. El endpoint de avisos de npm no siempre está al día.
 - **`deprecated`:** un paquete marcado `deprecated` se reemplaza. Hay una sola excepción: una dependencia transitiva de una decisión de un ADR (como la de drizzle-kit 0.31), que se anota en `docs/stack.md`.
-- **Paquetes abandonados** (sin releases ni actividad en más de un año) no se agregan; los que ya estén se revisan en cada release.
+- **Paquetes abandonados** (sin releases ni actividad en más de un año) no se agregan, salvo una **librería terminada**: sin avisos abiertos, con peers compatibles con las versiones del proyecto y con la justificación en `docs/stack.md`. Los que ya estén se revisan en cada release.
 - `save-exact=true`: versiones exactas, sin `^` ni `~`. El `package-lock.json` va siempre en el repo; el CI y Render instalan con `npm ci`.
+- **Instalación cerrada** (`.npmrc`, detalle en [docs/stack.md](docs/stack.md) › Instalación):
+  - solo paquetes del registro de npm: sin dependencias de Git ni por URL;
+  - los install scripts se aprueban por versión en `allowScripts`, con `npm install-scripts approve <paquete>`, después de leer qué ejecutan;
+  - npm no instala versiones con menos de 3 días. Para un parche de seguridad urgente, `--min-release-age=0`, anotado en el PR.
 - Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes van en la raíz.
 - Antes de agregar un paquete, ver si la plataforma ya lo resuelve (`fetch`, `crypto.randomUUID`, `Intl`).
-- Dependabot propone actualizaciones una vez por semana contra `develop`. Desde la semana 2 del MVP se congelan las versiones: solo se aceptan parches de seguridad.
+- Dependabot propone actualizaciones una vez por semana contra `develop`, con versiones publicadas hace al menos 30 días (90 para una mayor); las actualizaciones de seguridad no esperan. Desde la semana 2 del MVP se congelan las versiones: solo se aceptan parches de seguridad.
 
 ## Estándares de código
 

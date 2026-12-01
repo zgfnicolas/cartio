@@ -111,31 +111,31 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 
 **Riesgo:** ninguno para el código. Cambia el ritmo de los PRs de Dependabot.
 
-### Fase 3 — Documentación (cambios 4, 5 y 6) · Estado: Pendiente
+### Fase 3 — Documentación (cambios 4, 5 y 6) · Estado: Hecha (en revisión)
 **Archivos:** `docs/stack.md`, `CONTRIBUTING.md` y `CHANGELOG.md`.
 
-- [ ] `docs/stack.md`, fila de `drizzle-kit`:
+- [x] `docs/stack.md`, fila de `drizzle-kit`:
   > Trae `@esbuild-kit/*` (`deprecated`) y `esbuild@0.18.20` con el aviso moderado GHSA-67mh-4wv8-2f99, que solo afecta a `esbuild serve`; drizzle-kit no lo usa y no llega a producción. Excepción del ADR 0003. Condición de salida: drizzle-kit 1.0 estable, con unos meses publicada.
-- [ ] `docs/stack.md`, fila de `nodemailer`:
+- [x] `docs/stack.md`, fila de `nodemailer`:
   > Excepción por seguridad: toda versión ≥ 10.4.1 tiene menos de un mes. Se fija la última de 10.x el día de la instalación. Se carga con `import()` dinámico solo si el transporte es SMTP, así producción nunca la ejecuta.
-- [ ] `docs/stack.md`, notas de librerías terminadas:
+- [x] `docs/stack.md`, notas de librerías terminadas:
   - `leaflet 1.9.4`: la línea 1.x es la final y la 2.0 sigue en beta;
   - `react-leaflet 5.0.0`: peers `react ^19` y `leaflet ^1.9`;
   - `qrcode.react 4.2.0`: sin dependencias y con peer `react ^19`.
-- [ ] `docs/stack.md`, sección API: decisión de la cookie del refresh (función propia con Zod, sin dependencia) y de `/api/docs` (solo el JSON).
-- [ ] `docs/stack.md`, "Descartados": `cookie-parser`, `swagger-ui-express` y `@scalar/express-api-reference`, con los motivos de la tabla de decisiones.
-- [ ] `docs/stack.md`, nueva sección "Instalación", que diga:
+- [x] `docs/stack.md`, sección API: decisión de la cookie del refresh (función propia con Zod, sin dependencia) y de `/api/docs` (solo el JSON).
+- [x] `docs/stack.md`, "Descartados": `cookie-parser`, `swagger-ui-express` y `@scalar/express-api-reference`, con los motivos de la tabla de decisiones.
+- [x] `docs/stack.md`, nueva sección "Instalación", que diga:
   - `.npmrc` cierra las fuentes y exige la allowlist de install scripts;
   - un paquete nuevo con install scripts se aprueba con `npm install-scripts approve <paquete>` en el mismo PR;
   - el piso de npm es de 3 días y el de Dependabot, de 30.
-- [ ] `CONTRIBUTING.md` › Dependencias, la regla de paquetes abandonados queda así:
+- [x] `CONTRIBUTING.md` › Dependencias, la regla de paquetes abandonados queda así:
   > **Paquetes abandonados** (sin releases ni actividad en más de un año) no se agregan, salvo una librería terminada: sin avisos abiertos, con peers compatibles con las versiones del proyecto y con la justificación en `docs/stack.md`. Se revisan en cada release.
-- [ ] `CONTRIBUTING.md` › Dependencias: una viñeta sobre `allowScripts` y `min-release-age`, con la excepción `--min-release-age=0` para un parche de seguridad urgente, anotada en el PR.
-- [ ] `docs/plans/2026-11-30_project-foundation.md`, Fase 1: una nota para revisar ese día los parches que salieron después del relevamiento:
+- [x] `CONTRIBUTING.md` › Dependencias: una viñeta sobre `allowScripts` y `min-release-age`, con la excepción `--min-release-age=0` para un parche de seguridad urgente, anotada en el PR.
+- [x] `docs/plans/2026-11-30_project-foundation.md`, Fase 1: una nota para revisar ese día los parches que salieron después del relevamiento:
   - `jose 6.2.19`, `vitest 5.1.2`, `react-router 8.5.3`, `msw 3.0.8`;
   - `testcontainers 12.2.2`, `@testing-library/user-event 14.6.13`, `typescript-eslint 8.72.2`;
   - `lint-staged 17.6.3`, `@types/node 26.6.11`, `@playwright/test 1.65.1`, `barcode-detector 3.2.5`.
-- [ ] `CHANGELOG.md` › `[Sin publicar]`: "La instalación de dependencias rechaza fuentes fuera del registro, exige aprobar los install scripts y espera 3 días antes de usar una versión nueva".
+- [x] `CHANGELOG.md` › `[Sin publicar]`: "La instalación de dependencias rechaza fuentes fuera del registro, exige aprobar los install scripts y espera 3 días antes de usar una versión nueva".
 
 **Verificación:** `npm run lint` en verde (Prettier sobre Markdown) y los links internos apuntan a archivos que existen.
 
