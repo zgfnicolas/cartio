@@ -1,0 +1,157 @@
+# Plan: herramientas del monorepo (formato, hooks, TypeScript y lint)
+
+Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En curso (Fase 1 en revisión)
+
+## Contexto
+El repo ya tiene la configuración escrita, pero no las herramientas:
+
+| Pieza | Estado |
+|---|---|
+| `.editorconfig`: UTF-8, LF, 2 espacios, línea final, sin espacios al final | ✅ Existe |
+| `.prettierrc.json`: comillas simples, punto y coma, ancho de 100, coma final | ✅ Existe, pero incompleto |
+| `.gitattributes`: LF en Git, binarios y archivos generados | ✅ Existe |
+| `.husky/` (`pre-commit`, `commit-msg`, `pre-push`) y `commitlint.config.mjs` | ✅ Existen, pero no se ejecutan |
+| `scripts/hooks/format.mjs`, que formatea lo que edita un agente | ✅ Existe, pero no hace nada sin Prettier |
+| Prettier, husky, lint-staged, commitlint, ESLint y `tsconfig.base.json` | ❌ **No están instalados** |
+| `.prettierignore`, scripts `format`, config de lint-staged y `.vscode/settings.json` | ❌ No existen |
+| `npm test` y `npm run lint` | ⚠️ Usan `--if-present`: dan verde aunque no corra nada |
+
+Criterios del #28:
+- lint, typecheck y test corren en todos los workspaces, y fallan si ninguno define el script;
+- `tsconfig.base.json` estricto, con `noUncheckedIndexedAccess`;
+- husky activo, con lint-staged, commitlint y el freno al push;
+- los tests de `scripts/` entran en `npm test`;
+- las versiones de las dependencias salen de `docs/stack.md`.
+
+## Cómo funciona el estándar de formato
+Cinco capas que aplican las mismas reglas:
+
+```text
+1. Editor     .editorconfig         Al escribir: sangría, fin de línea, UTF-8, línea final
+2. Guardar    Prettier en el editor  Al guardar: formatea el archivo entero (.vscode/settings.json)
+3. Agentes    scripts/hooks/format.mjs  Después de cada edición de un agente de IA
+4. Commit     husky + lint-staged    Solo lo que está en el stage: prettier --write (y eslint --fix desde la Fase 4)
+5. CI         prettier --check       Si algo llegó sin formato, el PR falla (ticket #105)
+   Git        .gitattributes         Al guardar en Git, todo queda con LF, aunque se edite en Windows
+```
+
+**Quién manda en qué:**
+- **Prettier** manda en el formato del código, y lee `.editorconfig` para la sangría y el fin de línea.
+- **`.editorconfig`** cubre lo que Prettier no formatea y a los editores sin Prettier.
+- **ESLint** se ocupa de errores de código, no de formato: `eslint-config-prettier` apaga sus reglas de estilo.
+
+**Decisión:** 2 espacios, no tabs. Es lo que ya dice `.editorconfig`, el valor por defecto de Prettier y lo que usa el ecosistema (React, shadcn/ui, la documentación de TypeScript). Si alguien del equipo necesita tabs por accesibilidad, se cambia con `useTabs: true`.
+
+## Versiones (verificadas el 2026-12-01)
+Todas son las de `docs/stack.md`:
+- tienen al menos un mes publicadas, salvo `concurrently`;
+- ninguna tiene avisos de seguridad;
+- ninguna tiene scripts de instalación, así que no se toca `allowScripts`.
+
+| Paquete | Versión | Fase |
+|---|---|---|
+| prettier | 3.9.10 | 1 |
+| husky | 9.1.7 | 2 |
+| lint-staged | 17.6.0 | 2 |
+| @commitlint/cli, @commitlint/config-conventional | 21.2.4 | 2 |
+| eslint, @eslint/js | 10.14.0, 10.0.1 | 4 |
+| typescript-eslint | 8.72.1 | 4 |
+| eslint-config-prettier | 10.1.8 | 4 |
+| concurrently | 10.0.7 (25 días el 2026-12-01: se instala desde el 2026-12-06, o la 10.0.6) | 5 |
+
+Todas van en `devDependencies` de la raíz, con `--save-exact` (ya lo fija `.npmrc`). **Cada instalación se hace con OK.** Se revisa el diff de `package-lock.json` y se corre `npm install-scripts ls`, que tiene que quedar vacío.
+
+## Fases
+Un agente ejecuta una fase y se detiene para revisión.
+
+### Fase 0 — Rama · Estado: Hecha
+- [x] `chore/28-herramientas-del-monorepo` desde `develop` (`3aa238b`).
+
+### Fase 1 — Formato: Prettier, EditorConfig y editor · Estado: Hecha (en revisión)
+1. [x] Con OK: `npm install -D prettier@3.9.10`.
+   - El lock suma solo `prettier`, del registro y sin dependencias propias;
+   - `npm install-scripts ls` queda vacío y `npm audit --omit=dev` da 0.
+2. [x] `.prettierrc.json` explícito: ancho 100, 2 espacios, sin tabs, punto y coma, comillas simples, coma final y LF.
+3. [x] `.prettierignore` con lo generado o ajeno:
+   - `package-lock.json`, `apps/api/drizzle/`, builds y reportes;
+   - las copias generadas de `agents:sync`;
+   - **las 28 skills de terceros** de `skills-lock.json`, más `impeccable`: se instalan con un hash, y formatearlas las haría ver modificadas;
+   - **la configuración de los agentes** (`.claude/settings*.json`, `.codex/`, `.cursor/`, `.opencode/`, `opencode.json`, `.agents/hooks.json`), que AGENTS.md pide no tocar sin permiso;
+   - `.impeccable/` y `skills-lock.json`.
+   - **Decisión: Markdown (`*.md`) no se formatea con Prettier.** Prettier alinea las tablas con espacios, sin opción para desactivarlo. Los 154 `.md` crecían un 24 % (`docs/stack.md`, un 219 %), los agentes los cargan en cada sesión y editar una celda realineaba toda la columna en el diff. Los `.md` quedan con `.editorconfig`.
+4. [x] `.editorconfig`: `[*.{bat,cmd,ps1}] end_of_line = crlf`, como en `.gitattributes`.
+5. [x] Scripts `format` y `format:check` en la raíz.
+6. [x] `.vscode/extensions.json` (Prettier, ESLint y EditorConfig) y `.vscode/settings.json`, solo con lo de formato. `.gitignore` deja pasar `settings.json`.
+7. [x] `npm run format`: 28 archivos (`apps/api`, `scripts/` y `dependabot.yml`). Ninguno es de `.agents/`, así que no hace falta `agents:sync`.
+   - [ ] Commits separados: la configuración; el formateo solo; y `.git-blame-ignore-revs` con el hash del formateo.
+
+**Verificación:**
+- `npm run format:check` en verde;
+- 76 tests de `scripts/` y 19 de `npm test` en verde;
+- typecheck, `agents:check` y `db:check` en verde;
+- el hook `scripts/hooks/format.mjs` ya formatea lo que se edita (lo hizo con `.vscode/extensions.json`).
+
+**Incidente:**
+- **Qué pasó:** un comando de shell para editar este plan tenía backticks dentro de comillas dobles, y bash ejecutó los fragmentos como comandos. Uno corrió `npm install -D 3.9.10`, que dejó `prettier` como un enlace a una carpeta local inexistente (`file:3.9.10`). No se descargó ni ejecutó código de terceros.
+- **Cómo se corrigió:** reinstalando `prettier@3.9.10` desde el registro. El lock volvió a apuntar al registro, con su `integrity`, y `format:check` volvió a verde. Los demás fragmentos fallaron sin efecto.
+- **Lección:** el texto con backticks se escribe con las herramientas de edición, no con `node -e "…"` en bash.
+
+### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Pendiente
+1. [ ] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
+2. [ ] Script `"prepare": "husky"`, que activa los hooks de `.husky/` al instalar. **No correr `husky init`:** pisa `.husky/pre-commit`.
+3. [ ] lint-staged en `package.json`. Por ahora solo con Prettier; ESLint entra en la Fase 4:
+   ```json
+   "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}": "prettier --write" }
+   ```
+
+**Verificación:**
+- un commit con un archivo mal formateado lo deja formateado;
+- `commitlint` rechaza `arreglo cosas` y acepta `chore(infra): …`;
+- un push a `develop` se rechaza en local.
+
+### Fase 3 — TypeScript base · Estado: Pendiente
+1. [ ] `tsconfig.base.json` estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `module`/`moduleResolution` `nodenext` y `target` ES2024.
+2. [ ] `apps/api/tsconfig.json` extiende la base. La configuración de build de la API y de `packages/shared` sale del ADR 0012, que es el ticket #29.
+3. [ ] `package.json` mínimos en `apps/web` y `packages/shared` (`"type": "module"` y `engines`), para que existan como workspaces.
+
+**Verificación:** `npm run typecheck` en verde, y corre de verdad en `apps/api`.
+
+### Fase 4 — ESLint · Estado: Pendiente
+1. [ ] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
+2. [ ] `eslint.config.mjs` plano:
+   - `@eslint/js` recomendado;
+   - `typescript-eslint` con tipos;
+   - `eslint-config-prettier` al final;
+   - `no-explicit-any` como error (AGENTS.md: sin `any`) y `no-floating-promises`;
+   - ignora lo mismo que `.prettierignore`.
+3. [ ] Script `lint` en `apps/api` (y en los workspaces que lo necesiten).
+4. [ ] lint-staged suma `eslint --fix` para `*.{ts,tsx,js,mjs}`, antes de Prettier.
+
+**Verificación:** `npm run lint` en verde, y un `any` falla.
+
+### Fase 5 — Scripts de la raíz · Estado: Pendiente
+1. [ ] Sacar `--if-present` de `test`, `lint` y `typecheck`, para que fallen si ningún workspace define el script.
+2. [ ] `"test:scripts": "node --test \"scripts/**/*.test.mjs\""`, incluido en `npm test`.
+3. [ ] `npm run lint` corre también `format:check`.
+4. [ ] Con OK: `concurrently@10.0.7`, para `npm run dev`, si para entonces ya tiene un mes publicada.
+
+**Verificación:** `npm test`, `npm run lint` y `npm run typecheck` corren algo de verdad y fallan si se rompe algo.
+
+### Fase 6 — Documentación y cierre · Estado: Pendiente
+- [ ] `CONTRIBUTING.md`, sección "Formato y editor":
+  - las cinco capas;
+  - las extensiones recomendadas;
+  - `git config core.autocrlf false` en Windows (con `.gitattributes` alcanza: Git no convierte nada por su cuenta);
+  - `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+- [ ] `docs/stack.md`: confirmar las versiones instaladas y anotar `concurrently` si cambia.
+- [ ] `CHANGELOG.md`.
+- [ ] `npm test`, `npm run lint` y `npm run typecheck`; evaluación con los seis agentes; commit, push y PR con OK.
+
+## Fuera de alcance
+- `prettier-plugin-tailwindcss`, que ordena las clases de Tailwind: se decide al armar la web (#70).
+- El CI que corre `format:check`, lint y tests: ticket #105.
+- El ADR 0012 (cómo se compilan la API y `packages/shared`): ticket #29.
+
+## Riesgos
+- **El formateo inicial toca muchos archivos.** Va en un commit solo, ignorado por `git blame`. Conviene mergearlo rápido para que las ramas abiertas no choquen.
+- **Hooks más estrictos:** un commit que no pasa el formato o commitlint se rechaza en local. `--no-verify` lo saltea, pero el CI (#105) lo vuelve a revisar.

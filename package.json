@@ -15,6 +15,8 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:generate": "npm run db:generate -w apps/api --",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:check": "npm run db:check -w apps/api",
@@ -23,6 +25,7 @@
     "agents:check": "node scripts/sync-agent-config.mjs --check"
   },
   "devDependencies": {
+    "prettier": "3.9.10",
     "typescript": "6.0.3"
   },
   "allowScripts": {
