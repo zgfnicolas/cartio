@@ -4,7 +4,7 @@ Qué usa Cartio, en qué versión exacta y por qué. Cómo se elige una versión
 
 **Relevado el 2026-11-28** en el registro de npm y los security advisories de GitHub. Las versiones se vuelven a verificar al instalarlas (Fase 1 del plan base), aplicando la política: si salió un parche o un aviso nuevo, manda el dato del día de la instalación, y esta tabla se actualiza en el mismo PR.
 
-**Revisado el 2026-12-01 (#113):** ninguna versión fijada tiene avisos, está `deprecated` ni es beta o RC. Los parches que salieron después del relevamiento se revisan el día de la instalación (Fase 1 del plan base).
+**Revisado el 2026-12-01 (#113):** ninguna versión fijada de una dependencia directa tiene avisos, está `deprecated` ni es beta o RC. La única excepción transitiva es la de drizzle-kit (ver su fila). Los parches que salieron después del relevamiento se revisan el día de la instalación (Fase 1 del plan base).
 
 Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un aviso obliga a algo más nuevo que lo habitual (excepción por seguridad).
 
@@ -21,7 +21,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 - **`allowScripts`** (en el `package.json` de la raíz) aprueba cada paquete con install scripts **por versión**. Hoy: `argon2` (binario nativo del hash) y tres versiones de `esbuild` (vienen de drizzle-kit y tsx).
 - **Un paquete nuevo con install scripts**, o una versión nueva de uno aprobado, se aprueba en el mismo PR: `npm install-scripts approve <paquete>`, después de leer qué ejecuta. Lo mismo vale para los PRs de Dependabot que suban `argon2` o `drizzle-kit`: la instalación falla hasta aprobar la versión nueva.
 - **`npm install-scripts approve --dry-run` escribe `package.json` igual** en npm 11.20: revisá con `git diff`.
-- **Cooldown:** npm espera 3 días; Dependabot, 30 (90 para una mayor). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
+- **Cooldown:** npm espera 3 días; Dependabot, 30 para npm (90 para una mayor) y 7 para las GitHub Actions. Las actualizaciones de seguridad de Dependabot no esperan, **siempre que estén activas** *Dependabot alerts* y *Dependabot security updates* (ver el riesgo 7). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
 
 ## Runtime y base de datos
 
@@ -62,7 +62,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 
 | Necesidad | Decisión | Por qué |
 |---|---|---|
-| Leer la cookie del refresh token (ADR 0004, Fase 4) | Función propia en el módulo `auth`: busca la cookie por nombre en el header `Cookie` y valida el valor con Zod (formato fijo en base64url). Cualquier otro valor es un 401. Para escribirla alcanza `res.cookie()` de Express | Express 5 no trae `req.cookies`. El token es opaco y lo generamos nosotros: no hace falta un parser general |
+| Leer la cookie del refresh token (ADR 0004, Fase 4) | Función propia en el módulo `auth`: busca la cookie por nombre en el header `Cookie` y valida el valor con Zod (formato fijo en base64url). Para escribirla alcanza `res.cookie()` de Express. Reglas, cada una con su test:<br>1. **Cookie duplicada:** si el nombre aparece más de una vez, se rechaza; no se elige la primera ni la última (cookie tossing).<br>2. **Tamaño:** un header `Cookie` de más de 4 KB se rechaza antes de recorrerlo.<br>3. **Sin el valor en los logs:** el error no incluye el valor recibido, ni el de Zod.<br>4. **`Path=/api/v1/auth`:** el navegador la manda solo a las rutas de sesión.<br>Todo rechazo es un 401 | Express 5 no trae `req.cookies`. El token es opaco y lo generamos nosotros: no hace falta un parser general |
 | Contrato en `/api/docs` (ADR 0011, Fase 3) | Devuelve solo el JSON del OpenAPI 3.1. Para verlo: Swagger Editor o la extensión de OpenAPI de VS Code | Un visor de terceros servido desde el mismo origen que la cookie del refresh podría llamar a `/api/v1/auth/refresh`; `SameSite=Strict` no frena a un script del propio sitio. Si algún día se quiere un visor, solo en local |
 
 ## Compartido (`packages/shared`)

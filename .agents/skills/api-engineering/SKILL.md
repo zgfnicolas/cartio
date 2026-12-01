@@ -14,7 +14,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/api.md`, `docs/
 |---|---|
 | Estilo | REST + JSON en `/api/v1`. SSE solo si la IA transmite la respuesta en vivo. Sin GraphQL, gRPC ni WebSocket |
 | Consumidor | La PWA propia, que tipa sus llamadas con los mismos esquemas de `packages/shared` (ADR 0011); el OpenAPI documenta y sirve para probar |
-| Contrato | OpenAPI 3.1 generado desde los esquemas Zod, publicado en `/api/docs` |
+| Contrato | OpenAPI 3.1 generado desde los esquemas Zod, publicado en `/api/docs` como JSON, sin visor (docs/stack.md) |
 | Auth | Bearer JWT de 15 min + refresh rotativo en cookie (ADR 0004) |
 | Tenancy | El "tenant" es el comercio: dueño y empleados ven solo lo de sus comercios; el cliente, solo lo suyo |
 | Datos | PostgreSQL con Drizzle; transacciones en el servicio |

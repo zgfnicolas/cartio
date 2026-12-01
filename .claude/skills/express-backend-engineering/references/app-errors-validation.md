@@ -8,7 +8,6 @@ Antes de copiar estos ejemplos, mirá lo que ya existe en `apps/api/src/`: nombr
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
@@ -43,7 +42,7 @@ export function createApp(env: Env, deps: Deps, logger: Logger): Express {
   });
 
   app.use(express.json({ limit: '100kb' }));
-  app.use(cookieParser());
+  // Sin cookie-parser: la cookie del refresh la lee el módulo auth (docs/stack.md › Resuelto sin dependencia)
   app.use('/api', generalLimiter());
   app.use('/api/v1/reviews', reviewsRoutes(deps));
 
@@ -54,7 +53,8 @@ export function createApp(env: Env, deps: Deps, logger: Logger): Express {
 ```
 - `TRUST_PROXY_HOPS` es una variable nueva: si la agregás, sumala a `.env.example` y al esquema de entorno.
 - La compresión y los estáticos los resuelven Vercel o Render, no Express.
-- La API solo devuelve JSON: `helmet()` por defecto alcanza. `/api/docs` puede necesitar ajustar la CSP.
+- La API solo devuelve JSON: `helmet()` por defecto alcanza. `/api/docs` también es solo el JSON del OpenAPI, sin visor, así que no hay que ajustar la CSP (docs/stack.md).
+- La cookie del refresh no pasa por un middleware global: la lee una función del módulo `auth` con las reglas de docs/stack.md › Resuelto sin dependencia.
 
 ## Middleware de errores (RFC 9457)
 ```ts

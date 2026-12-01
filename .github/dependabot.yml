@@ -7,7 +7,8 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
-    # No frena las actualizaciones de seguridad, solo las de versión
+    # Solo frena las actualizaciones de versión. Las de seguridad no esperan,
+    # siempre que el repo tenga activas Dependabot alerts y security updates.
     cooldown:
       default-days: 30 # CONTRIBUTING: "publicada hace al menos un mes"
       semver-major-days: 90 # CONTRIBUTING: una mayor nueva, "después de unos meses"

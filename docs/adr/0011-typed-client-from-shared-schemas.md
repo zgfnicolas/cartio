@@ -16,7 +16,7 @@ Los esquemas Zod de los requests y responses ya viven en `packages/shared`, que 
 3. Tipar el cliente de la web directamente con los esquemas de `packages/shared`.
 
 ## Decisión
-La web tipa sus llamadas con los esquemas Zod de `packages/shared`: un cliente propio y chico sobre `fetch`. Toma los tipos de request y response de los esquemas, renueva la sesión ante un 401 y trata los errores RFC 9457. La API sigue publicando el contrato OpenAPI 3.1 en `/api/docs`, generado desde los mismos esquemas con `@asteasolutions/zod-to-openapi`.
+La web tipa sus llamadas con los esquemas Zod de `packages/shared`: un cliente propio y chico sobre `fetch`. Toma los tipos de request y response de los esquemas, renueva la sesión ante un 401 y trata los errores RFC 9457. La API sigue publicando el contrato OpenAPI 3.1 en `/api/docs`, generado desde los mismos esquemas con `@asteasolutions/zod-to-openapi`. Nota del 2026-12-01 (#113): se publica solo el JSON, sin visor; el motivo está en docs/stack.md › Resuelto sin dependencia.
 
 ## Motivos
 - Se eliminan dos dependencias casi sin mantenimiento y el choque con TypeScript 6.

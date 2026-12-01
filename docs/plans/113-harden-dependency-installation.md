@@ -135,7 +135,12 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
   - `jose 6.2.19`, `vitest 5.1.2`, `react-router 8.5.3`, `msw 3.0.8`;
   - `testcontainers 12.2.2`, `@testing-library/user-event 14.6.13`, `typescript-eslint 8.72.2`;
   - `lint-staged 17.6.3`, `@types/node 26.6.11`, `@playwright/test 1.65.1`, `barcode-detector 3.2.5`.
-- [x] `CHANGELOG.md` › `[Sin publicar]`: "La instalación de dependencias rechaza fuentes fuera del registro, exige aprobar los install scripts y espera 3 días antes de usar una versión nueva".
+- [x] `CHANGELOG.md` › `[Sin publicar]` › Agregado, tres viñetas:
+  - la instalación cerrada (fuentes, `allowScripts`, cooldown de npm y de Dependabot);
+  - lo que documenta `docs/stack.md`;
+  - las decisiones sin dependencias nuevas (cookie del refresh y `/api/docs`).
+
+  Quedaron separadas después de la evaluación.
 
 **Verificación:** `npm run lint` en verde (Prettier sobre Markdown) y los links internos apuntan a archivos que existen.
 
@@ -151,10 +156,22 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 
 **Verificación:** `npm run agents:check` en verde; `node --test "scripts/**/*.test.mjs"`, 46 tests en verde.
 
-### Fase 5 — Cierre · Estado: Pendiente
-- [ ] `npm test`, `npm run lint`, `npm run typecheck` y `npm audit --omit=dev` en verde.
-- [ ] `/evaluate`, resolviendo o justificando lo que reporte.
-- [ ] Commits, con permiso cada uno (ver la tabla).
+### Fase 5 — Cierre · Estado: En curso
+- [x] `npm test`, `npm run lint`, `npm run typecheck` y `npm audit --omit=dev` en verde, después de la Fase 4 y otra vez después de las correcciones de la evaluación.
+- [x] Evaluación: `/evaluate` solo lo puede lanzar una persona, así que se corrieron a mano sus seis agentes. Veredicto: "Faltan 4 cosas", sin hallazgos altos.
+  - **Medios, resueltos:**
+    - la skill `express-backend-engineering` usaba `cookie-parser`: se quitó del ejemplo de `app.ts` y del orden de middlewares;
+    - `dependabot.yml` y CONTRIBUTING prometían que las actualizaciones de seguridad no esperan: ahora lo condicionan a que las alertas estén activas;
+    - la decisión de la cookie del refresh no tenía reglas: ahora fija cookie duplicada, tamaño máximo de 4 KB, el valor fuera de los logs y `Path=/api/v1/auth`;
+    - esta fase.
+  - **Bajos, resueltos:**
+    - la frase de "sin avisos" de `stack.md`;
+    - los 7 días de GitHub Actions en `stack.md` y CONTRIBUTING;
+    - la entrada del CHANGELOG, separada en tres viñetas;
+    - la frase de la CSP en la skill de Express;
+    - "solo JSON" en `/api/docs`, en `sad.md`, el ADR 0011 y la skill `api-engineering`.
+  - **Bajos, para después** (ver "Pendientes que deja la evaluación").
+- [x] Commits, con permiso cada uno (ver la tabla).
 - [ ] Con permiso: push de la rama y PR hacia `develop`.
   - Título: `chore(deps): endurece la instalación de dependencias`.
   - Cuerpo armado con la skill `pr`, con `Closes #113` y el link a este plan.
@@ -168,6 +185,7 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 | 2 | `chore(ci): agrega el cooldown de Dependabot` |
 | 3 | `docs(deps): documenta las excepciones y decisiones de dependencias` |
 | 4 | `chore(agents): corrige la skill de configuración para npm 11` |
+| 5 | `docs(deps): resuelve las observaciones de la evaluación` |
 
 Cada uno con el footer `Refs: #113` y la línea `Co-Authored-By` que corresponda. El squash final lleva `Closes #113`.
 
@@ -176,3 +194,14 @@ Cada uno con el footer `Refs: #113` y la línea `Co-Authored-By` que corresponda
 - El código de la cookie del refresh (Fase 4 del plan base) y de `/api/docs` (Fase 3).
 - `lockfile-lint` y `npm audit signatures` en el CI: van en la Fase 6b, con el workflow.
 - Congelar Dependabot (`open-pull-requests-limit: 0`) desde la semana 2 del MVP.
+
+## Pendientes que deja la evaluación
+| Pendiente | Dónde va |
+|---|---|
+| Activar *Dependabot alerts* y *Dependabot security updates* | Configuración de GitHub. La activa una persona, antes del merge o justo después |
+| `"npm": ">=11.20"` en `engines`: un npm más viejo ignora sin avisar las claves nuevas de `.npmrc` | Fase 6b, después de confirmar qué npm usan Render y Vercel; con `engine-strict` el deploy podría fallar |
+| En el CI: verificar `npm config get strict-allow-scripts`, `lockfile-lint` y `npm audit signatures`; fijar las acciones por SHA | Fase 6b |
+| `/api/docs` con `Content-Type: application/json` y `nosniff`, y su fila en `docs/roles.md` | Fase 3 del plan base |
+| Tests de las cuatro reglas de la cookie del refresh | Fase 4 del plan base |
+| Test con `node:test` que verifique `.npmrc` y que `allowScripts` coincida con los paquetes del lock que tienen install scripts | Ticket aparte |
+| La skill `express-backend-engineering` usa `cors` en su ejemplo, y `docs/sad.md` dice que no se habilita CORS en ningún entorno | Ticket aparte: la contradicción ya estaba antes de este cambio |
