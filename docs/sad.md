@@ -75,7 +75,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### API, errores y validación
 - **API:**
-  - REST en `/api/v1`, con contrato OpenAPI 3.1 generado desde Zod y publicado en `/api/docs` con `@asteasolutions/zod-to-openapi`.
+  - REST en `/api/v1`, con contrato OpenAPI 3.1 generado desde Zod y publicado en `/api/docs` con `@asteasolutions/zod-to-openapi`. Solo el JSON, sin visor (docs/stack.md › Resuelto sin dependencia).
   - Las rutas y los recursos van en inglés (`/api/v1/merchants`, `/api/v1/visits`).
   - La web tipa sus llamadas con los mismos esquemas Zod de `packages/shared`, sin generar tipos (ADR 0011).
 - **Salud:** `GET /api/health` (el proceso responde) y `GET /api/health/ready` (además consulta la base). Van bajo `/api`, fuera de `/v1`, para que se alcancen por el rewrite de Vercel.

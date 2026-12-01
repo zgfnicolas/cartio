@@ -26,7 +26,8 @@ Esta skill te dice **qué proponer y por qué**. Para aplicar un cambio en esos 
 | Versiones | `save-exact=true`: sin `^` ni `~`. Solo etiqueta `latest` estable, con unos meses publicada; nunca `beta`, `rc` ni `next` |
 | Instalación en CI y Render | `npm ci`, nunca `npm install` |
 | Módulos | ESM (`"type": "module"`) |
-| Actualizaciones | Dependabot semanal, agrupado en desarrollo y producción |
+| Actualizaciones | Dependabot semanal, agrupado en desarrollo y producción, con cooldown de 30 días (90 para mayores) |
+| Supply chain | `.npmrc` con `allow-git=none`, `allow-remote=none`, `strict-allow-scripts` y `min-release-age=3`; `allowScripts` por versión en la raíz. Detalle en `docs/stack.md` › Instalación |
 | Despliegue | Web en Vercel, API en Render (ADR 0005) |
 
 ## 2. Reglas duras
@@ -34,7 +35,7 @@ Esta skill te dice **qué proponer y por qué**. Para aplicar un cambio en esos 
 - CI y builds instalan congelado (`npm ci`).
 - Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes (typescript, eslint, prettier) van en la raíz.
 - Antes de agregar una dependencia, comprobá si la plataforma ya lo resuelve: `fetch`, `crypto.randomUUID`, `structuredClone`, `Intl`, `util.parseArgs`, `--env-file`, `Temporal`.
-- Sin dependencias Git, URL o tarball. npm 12 ya las bloquea por defecto: no las habilites.
+- Sin dependencias Git, URL o tarball: `.npmrc` las rechaza con `allow-git=none` y `allow-remote=none`, porque npm 11 las permite por defecto. No las habilites.
 - Install scripts solo por allowlist (`allowScripts`) y cooldown de versiones nuevas (`min-release-age`). Ver [references/npm-and-supply-chain.md](references/npm-and-supply-chain.md).
 - Variables de entorno validadas con Zod al arrancar. Los secretos nunca van al repo, a los logs ni al bundle. Todo `VITE_*` es público.
 - `npm audit` es una señal. Nunca `npm audit fix --force` automático.

@@ -1,36 +1,50 @@
 # npm y supply chain
 
 ## .npmrc
-El de Cartio hoy tiene `engine-strict=true` y `save-exact=true`. Este es el endurecimiento recomendado para npm 12. Es un cambio de configuración: proponelo, no lo apliques sin confirmación.
+Este es el `.npmrc` de Cartio desde #113. Está versionado y no lleva tokens. Cambiarlo es un cambio de configuración: proponelo, no lo apliques sin confirmación.
 
 ```ini
-# .npmrc (proyecto) — versionado y sin tokens
-save-exact=true              # versiones directas exactas
-engine-strict=true           # engines incompatible = error
-strict-allow-scripts=true    # un install script no revisado = error (en local y en CI)
-min-release-age=3            # días: una versión publicada hace menos de 3 días no se resuelve
+engine-strict=true
+save-exact=true
+# Supply chain: npm 11.20 trae estos permisos abiertos por defecto
+allow-git=none
+allow-remote=none
+strict-allow-scripts=true
+min-release-age=3
 fund=false
-# allow-git=none y allow-remote=none ya son el default en npm 12: no los habilites
 ```
 
-`strict-peer-deps=true` también es deseable, pero puede romper la instalación actual. Probalo en una rama antes.
+| Clave | Qué hace |
+|---|---|
+| `save-exact` | Versiones directas exactas |
+| `engine-strict` | Un `engines` incompatible es un error |
+| `allow-git=none`, `allow-remote=none` | Rechaza dependencias de Git o por URL (`EALLOWGIT`). **En npm 11 el default es `all`**: se declaran siempre, aunque una versión futura las cierre por defecto |
+| `strict-allow-scripts` | Un install script no revisado es un error, en local y en CI. Sin esta clave, npm 11 lo ejecuta igual y solo avisa |
+| `min-release-age` | En días: una versión publicada hace menos de 3 días no se resuelve. No afecta a `npm ci`, que instala lo que dice el lock |
+
+- Los comentarios van en su propia línea: no pongas `# ...` al final de una clave.
+- `strict-peer-deps=true` también es deseable, pero puede romper la instalación actual. Probalo en una rama antes.
 
 ## Install scripts por allowlist
 ```jsonc
-// package.json de la raíz — la genera npm, no se escribe a mano
+// package.json de la raíz — lo genera npm, no se escribe a mano
 "allowScripts": {
-  "argon2@<versión>": true,   // binario nativo: necesita su build
-  "esbuild@<versión>": true
+  "argon2@0.45.2": true,     // binario nativo del hash
+  "esbuild@0.25.12": true,   // las tres versiones vienen de drizzle-kit y tsx
+  "esbuild@0.28.2": true,
+  "esbuild@0.18.20": true
 }
 ```
 ```bash
-npm install                                  # npm avisa qué scripts quedaron pendientes
-npm approve-scripts --allow-scripts-pending  # solo lectura: qué se bloquearía
-npm approve-scripts argon2 esbuild           # aprobar después de revisar qué ejecutan
-npm deny-scripts <paquete>                   # registrar una denegación
+npm install-scripts ls                        # qué scripts no están revisados
+npm install-scripts approve <paquete> [...]   # aprobar después de revisar qué ejecutan (fija la versión)
+npm install-scripts deny <paquete>            # registrar una denegación
+npm install-scripts prune                     # limpiar entradas de versiones que ya no están en el árbol
 ```
-- `approve-scripts` no entiende de workspaces: revisá la raíz y cada workspace.
-- Aprobá versión por versión. Aprobar por nombre (`--no-allow-scripts-pin`) solo para paquetes de mucha confianza que publican seguido.
+- **`npm install-scripts approve --dry-run` escribe `package.json` igual** (npm 11.20): no lo uses para previsualizar; revisá con `git diff` después.
+- El comando no entiende de workspaces (lo dice su documentación). En Cartio las dependencias se instalan en el `node_modules` de la raíz, así que alcanza con aprobar en el `package.json` de la raíz: `argon2` está en `apps/api` y quedó cubierto así (#113). Si un paquete con scripts queda dentro del `node_modules` de un workspace, revisá ese workspace también.
+- Aprobá versión por versión (es el default). Aprobar por nombre (`--no-allow-scripts-pin`) solo para paquetes de mucha confianza que publican seguido.
+- Un PR de Dependabot que sube un paquete con install scripts falla en la instalación hasta que alguien aprueba la versión nueva en el mismo PR. Es intencional.
 - `--ignore-scripts` global no es una política: rompe binarios nativos legítimos como `argon2`.
 
 ## Cooldown y excepciones
@@ -38,13 +52,14 @@ npm deny-scripts <paquete>                   # registrar una denegación
 ```bash
 npm install <paquete>@<versión> -w apps/api --min-release-age=0
 ```
-El cooldown de Dependabot tiene que ser igual o mayor que el de npm. Si no, abre PRs que la instalación va a rechazar:
+El cooldown de Dependabot tiene que ser igual o mayor que el de npm. Si no, abre PRs que la instalación va a rechazar. El de Cartio aplica la regla de CONTRIBUTING.md ("publicada hace al menos un mes"):
 ```yaml
-# .github/dependabot.yml — agregar en el bloque npm existente
+# .github/dependabot.yml, bloque npm
     cooldown:
-      default-days: 3
-      semver-major-days: 14
+      default-days: 30
+      semver-major-days: 90
 ```
+El cooldown no frena las actualizaciones de seguridad, pero esas solo existen si el repo tiene activadas *Dependabot alerts* y *Dependabot security updates* (Settings › Code security). Comprobalo con `gh api repos/<owner>/<repo>/automated-security-fixes`.
 
 ## Capas de la supply chain
 | Capa | Control | Qué evita |
