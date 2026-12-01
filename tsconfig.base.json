@@ -1,0 +1,26 @@
+{
+  // Reglas de TypeScript comunes a todo el monorepo (#28). Cada workspace la extiende y suma
+  // lo propio: la API, el type stripping de Node; la web, el DOM y el bundler de Vite.
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+
+    // Estricto (AGENTS.md: TypeScript estricto, sin any)
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // Módulos: imports de tipos explícitos y cada archivo compilable por separado
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    // El equipo trabaja en Windows y despliega en Linux: un import con otra capitalización falla
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  }
+}

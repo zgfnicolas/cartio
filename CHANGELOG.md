@@ -17,6 +17,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - el push directo a `main` o `develop` se rechaza en local.
 
   Se activan solos con `npm install` (script `prepare`).
+- `tsconfig.base.json` con las reglas estrictas comunes al monorepo; la API la extiende (#28, Fase 3). `apps/web` y `packages/shared` ya tienen su `package.json` y son workspaces.
 - Formato con Prettier 3.9.10 (#28, Fase 1):
   - `npm run format` y `npm run format:check`;
   - `.prettierrc.json` explícito (100 columnas, 2 espacios, comillas simples, LF) y `.prettierignore` (lo generado, las skills de terceros, la configuración de los agentes y el Markdown);

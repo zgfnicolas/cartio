@@ -1,0 +1,9 @@
+{
+  "name": "@cartio/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  }
+}

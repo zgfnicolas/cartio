@@ -122,12 +122,20 @@ Un agente ejecuta una fase y se detiene para revisión.
 - [x] **pre-push:** con un destino `refs/heads/develop` sale con "No se pushea directo a develop: abrí un PR." (código 1); con una rama de ticket sale con 0.
 - **Ojo:** commitlint exige un encabezado de 72 caracteres como máximo. Desde ahora, un commit con un título más largo se rechaza en local.
 
-### Fase 3 — TypeScript base · Estado: Pendiente
-1. [ ] `tsconfig.base.json` estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `module`/`moduleResolution` `nodenext` y `target` ES2024.
-2. [ ] `apps/api/tsconfig.json` extiende la base. La configuración de build de la API y de `packages/shared` sale del ADR 0012, que es el ticket #29.
-3. [ ] `package.json` mínimos en `apps/web` y `packages/shared` (`"type": "module"` y `engines`), para que existan como workspaces.
+### Fase 3 — TypeScript base · Estado: Hecha (en revisión)
+1. [x] `tsconfig.base.json` en la raíz con lo común a todo el monorepo:
+   - `target` ES2024, `module`/`moduleResolution` `nodenext`;
+   - estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns` y `noFallthroughCasesInSwitch`;
+   - módulos: `verbatimModuleSyntax` e `isolatedModules`;
+   - `forceConsistentCasingInFileNames`: el equipo usa Windows y se despliega en Linux;
+   - `skipLibCheck`.
+2. [x] `apps/api/tsconfig.json` extiende la base y deja solo lo propio de la API: `types: ["node"]`, el type stripping de Node 26 (`allowImportingTsExtensions`, `rewriteRelativeImportExtensions` y `erasableSyntaxOnly`) y `noEmit`. La configuración de build sale del ADR 0012 (#29). La web va a sumar el DOM y `moduleResolution: bundler` cuando se arme (#69).
+3. [x] `package.json` mínimos en `apps/web` (`@cartio/web`) y `packages/shared` (`@cartio/shared`), con `private`, `"type": "module"` y `engines`. `npm install` los registra como workspaces: el lock suma solo los dos enlaces, sin dependencias.
 
-**Verificación:** `npm run typecheck` en verde, y corre de verdad en `apps/api`.
+**Verificación (2026-12-01):**
+- [x] `npm run typecheck` en verde. `tsc --showConfig` muestra que la API hereda todas las reglas de la base.
+- [x] **El typecheck detecta errores de verdad:** con un archivo de prueba, marcó `list[0]` como `number | undefined` (`noUncheckedIndexedAccess`) y una función sin `return` final (`noImplicitReturns`). El archivo se borró.
+- [x] Pasan los 19 tests de `npm test` y los 76 de `scripts/`, además de `db:check` y `format:check`.
 
 ### Fase 4 — ESLint · Estado: Pendiente
 1. [ ] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
