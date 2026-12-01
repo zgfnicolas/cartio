@@ -43,6 +43,17 @@ Fase 6b (CI y despliegue completo) después de la Fase 4
 
 Una fase por vez por persona; alguien del equipo revisa antes de liberar la siguiente.
 
+> **Desacople del 2026-12-01 (spec #119):** los tickets de los specs 1 a 14 quedaron bloqueados solo por código. El detalle está en `docs/plans/119-decouple-ticket-dependencies.md` y la regla en CONTRIBUTING.md › Specs, tickets y planes. Cambios para esta base:
+> - #33 suma los fixtures de prueba;
+> - #34 suma el adaptador de Storage;
+> - #39 (permisos y núcleo de auth) pasa a la base y depende solo de #32.
+>
+> Después de la base, los cuatro carriles avanzan en paralelo:
+> - **Back 1:** cuenta → reseñas → asistente;
+> - **Back 2:** comercios → sellos → canjes → favoritos y métricas → mapa;
+> - **Front 1:** cuenta web → descubrimiento → cliente;
+> - **Front 2:** comercio y administración → mapa web → asistente web.
+
 ### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Pendiente
 - [ ] `package.json` mínimo en `apps/web` y `packages/shared` con `"type": "module"` y `engines` (el de `apps/api` ya existe)
 - [ ] **Prueba del ADR 0012:** armar `packages/shared` con un esquema mínimo y probar la opción 1 (referencias de proyecto con `tsc -b` y una condición de desarrollo en `exports`). Si falla, probar la opción 2 (bundler). Anotar en el ADR el resultado, el build, el arranque y el layout de `dist`, y pasarlo a "Aceptada"

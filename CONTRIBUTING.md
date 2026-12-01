@@ -29,6 +29,11 @@ Lo que ejecuta la máquina va en inglés; lo que lee una persona, en español ri
 
 - **Spec:** un issue con la plantilla "Spec" (etiqueta `spec`). Describe un objetivo completo: historias, reglas de negocio, fuera de alcance.
 - **Ticket:** un sub-issue del spec, con la plantilla "Ticket". Es una porción que se puede entregar y revisar sola, con criterios de aceptación y sus dependencias ("bloqueado por #N").
+- **Bloquear solo por código.** Un ticket queda bloqueado por otro solo si usa código que el otro escribe, para que el equipo trabaje en paralelo (spec #119):
+  - **Datos para probar:** salen de los fixtures de los tests de integración (#33), que insertan directo en la base usuarios, comercios, membresías, productos, visitas y sellos. Nunca se espera al endpoint que los crea.
+  - **Forma de una respuesta:** sale del esquema Zod en `packages/shared` (ADR 0011). Lo escribe **el primero que lo necesita**, back o front, y el otro lo reutiliza. La web trabaja con MSW sobre ese esquema, así que no espera a la API.
+  - **Integración:** la API valida cada respuesta contra el esquema compartido en sus tests. Si el esquema cambia, el PR actualiza también su handler de MSW. El E2E del guion de la demo prueba todo junto.
+  - **Dos tickets en el mismo módulo** avanzan en paralelo: se mergean de a uno y el segundo actualiza su rama. Es un conflicto de merge, no un bloqueo.
 - **Un ticket = un issue = una rama = un plan = un PR.** El plan del ticket vive en `docs/plans/<n°-issue>-<slug-en-inglés>.md` (por ejemplo `docs/plans/42-scan-merchant-qr.md`), se commitea en la misma rama y el PR muestra el plan y el código juntos.
 - Los planes grandes se dividen en fases; un agente ejecuta una fase por vez y se detiene para revisión.
 
