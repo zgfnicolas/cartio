@@ -16,8 +16,6 @@ apps/api/drizzle/
 .claude/rules/
 .claude/skills/
 .claude/agents/
-.codex/agents/
-.opencode/agents/
 
 # Skills de terceros: se instalan con su hash (skills-lock.json) y no se tocan
 .agents/skills/ask-matt/
@@ -48,9 +46,11 @@ apps/api/drizzle/
 .agents/skills/wayfinder/
 .agents/skills/wizard/
 .agents/skills/writing-for-agents/
+# impeccable no está en skills-lock.json: se instala con su propio instalador (ver .impeccable/)
 .agents/skills/impeccable/
 
-# Configuración de los agentes: no se toca sin permiso (AGENTS.md › Límites)
+# Configuración de los agentes: no se toca sin permiso (AGENTS.md › Límites).
+# .codex/ y .opencode/ también cubren sus copias generadas de agents:sync.
 .claude/settings.json
 .claude/settings.local.json
 .codex/
@@ -63,9 +63,5 @@ opencode.json
 .impeccable/
 skills-lock.json
 
-# Builds y reportes
-dist/
-build/
-coverage/
-playwright-report/
-test-results/
+# Builds y reportes: dist/, build/, coverage/, playwright-report/ y test-results/ ya están
+# en .gitignore, que Prettier respeta.

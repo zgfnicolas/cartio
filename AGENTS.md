@@ -12,6 +12,8 @@ npm run dev             # web :5173 y API :3000
 npm test                # tests de todos los workspaces
 npm run lint            # ESLint + Prettier
 npm run typecheck       # tipos
+npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)
+npm run format:check    # falla si algo no tiene formato
 npm run db:generate -- --name <cambio>   # genera la migración desde el esquema (con permiso)
 npm run db:check        # verifica que el esquema y las migraciones coincidan
 npm run db:migrate      # aplica migraciones (con permiso)

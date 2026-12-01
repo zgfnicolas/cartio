@@ -118,7 +118,11 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 
 ## Estándares de código
 
-- Formato con Prettier y lint con ESLint (`npm run lint`); husky y lint-staged los corren antes de cada commit.
+- Formato con Prettier (`npm run format`, `npm run format:check`) y lint con ESLint (`npm run lint`).
+  - **Formato:** 100 columnas, 2 espacios, comillas simples, coma final y LF. Está en `.prettierrc.json`, y `.prettierignore` deja afuera lo generado y las skills de terceros.
+  - **Markdown no pasa por Prettier:** alinea las tablas con espacios y agranda los documentos que cargan los agentes. Lo cubre `.editorconfig`.
+  - **Editor:** abrí el repo con las extensiones recomendadas de `.vscode/extensions.json`; `.vscode/settings.json` formatea al guardar.
+  - **Commit:** husky y lint-staged formatean y lintean lo que está en el stage desde la Fase 2 del #28 (`docs/plans/28-monorepo-tooling.md`).
 - TypeScript estricto, sin `any`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.
 - La API sigue la arquitectura en capas por módulo descrita en `AGENTS.md` y `docs/sad.md`.
 

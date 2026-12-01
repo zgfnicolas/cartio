@@ -3,7 +3,7 @@
 Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En curso (Fase 1 en revisión)
 
 ## Contexto
-El repo ya tiene la configuración escrita, pero no las herramientas:
+Estado al empezar el ticket (el 2026-12-01, antes de la Fase 1). El repo ya tenía la configuración escrita, pero no las herramientas:
 
 | Pieza | Estado |
 |---|---|
@@ -101,11 +101,14 @@ Un agente ejecuta una fase y se detiene para revisión.
 - **Lección:** el texto con backticks se escribe con las herramientas de edición, no con `node -e "…"` en bash.
 
 ### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Pendiente
+0. [ ] Primer commit de la fase:
+   - `.git-blame-ignore-revs` con el hash del squash del PR de la Fase 1;
+   - con OK, corregir la skill `git-workflow-engineering` (`.agents/skills/git-workflow-engineering/references/git-patterns.md` y su `SKILL.md`): su ejemplo de lint-staged formatea `md`, lo que contradice la decisión de la Fase 1. Después, `npm run agents:sync`.
 1. [ ] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
 2. [ ] Script `"prepare": "husky"`, que activa los hooks de `.husky/` al instalar. **No correr `husky init`:** pisa `.husky/pre-commit`.
 3. [ ] lint-staged en `package.json`. Por ahora solo con Prettier; ESLint entra en la Fase 4:
    ```json
-   "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}": "prettier --write" }
+   "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,css,yml,yaml}": "prettier --write" }
    ```
 
 **Verificación:**
