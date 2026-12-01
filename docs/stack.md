@@ -114,7 +114,7 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 | typescript-eslint | 8.72.1 | — | Lint con tipos | Peer `typescript <6.1.0` |
 | eslint-plugin-react-hooks | 7.1.1 | — | Reglas de hooks | — |
 | eslint-config-prettier | 10.1.8 | — | Apaga reglas que choca con Prettier | — |
-| prettier | 3.9.10 | 3.9.10 | Formato | 3.9.0 a 3.9.9 tienen un aviso |
+| prettier | 3.9.10 | 3.9.10 | Formato | 3.9.0 a 3.9.9 tienen un aviso. No formatea `*.md`: alinea las tablas con espacios y agranda los documentos (ver `.prettierignore`, #28) |
 | husky | 9.1.7 | — | Hooks de Git (`pre-commit`, `commit-msg`, `pre-push`) | Sin releases desde 2024, funciona. Alternativa: lefthook |
 | lint-staged | 17.6.0 | — | Lint y formato de lo modificado | — |
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |

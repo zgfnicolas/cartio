@@ -16,7 +16,7 @@ updates:
       # TypeScript 7: typescript-eslint exige typescript <6.1.0 (docs/stack.md, #117).
       # Sacar esta regla cuando typescript-eslint soporte TypeScript 7.
       - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
+        update-types: ['version-update:semver-major']
     groups:
       dependencias-de-desarrollo:
         dependency-type: development

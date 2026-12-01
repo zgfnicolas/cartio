@@ -46,9 +46,9 @@ const DEFAULT_DB_PORT = 5432;
 // Credenciales de ejemplo del servicio db de docker-compose.yml (POSTGRES_USER, POSTGRES_PASSWORD y
 // POSTGRES_DB). No son secretas: la base de Docker se publica solo en 127.0.0.1, o sea, solo se
 // puede entrar desde tu propia máquina. Si cambian en el compose, hay que cambiarlas acá también.
-const LOCAL_USER = "cartio";
-const LOCAL_PASSWORD = "cartio";
-const LOCAL_DATABASE = "cartio";
+const LOCAL_USER = 'cartio';
+const LOCAL_PASSWORD = 'cartio';
+const LOCAL_DATABASE = 'cartio';
 
 /**
  * Devuelve la cadena de conexión que hay que usar, según el entorno.
@@ -82,8 +82,10 @@ export function resolveDatabaseUrl(env: Env): string {
   //    en el panel de Render). Se corta acá para no conectarse a localhost por error.
   //    Ojo: quien migra a Supabase desde su terminal normalmente no tiene NODE_ENV=production; si
   //    se olvida la cadena, cae en el paso 3 y drizzle-kit lo muestra (ver drizzle.config.ts).
-  if (env.NODE_ENV === "production") {
-    throw new Error("Falta DATABASE_URL: en producción se define siempre, con la cadena de Supabase");
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'Falta DATABASE_URL: en producción se define siempre, con la cadena de Supabase',
+    );
   }
 
   // 3. Desarrollo: se arma la dirección de Docker. Solo cambia el puerto, que sale de DB_PORT
@@ -119,7 +121,7 @@ export function describeDatabaseTarget(url: string): string {
     // codificar), el TypeError de new URL guarda la cadena completa en su propiedad `input`, y
     // Node la imprime si el error no se captura: la contraseña terminaría en la terminal o en los
     // logs. Por eso se descarta ese error y se lanza uno propio, sin la cadena ni la causa.
-    throw new Error("DATABASE_URL no es una URL válida (revisá que la contraseña esté codificada)");
+    throw new Error('DATABASE_URL no es una URL válida (revisá que la contraseña esté codificada)');
   }
   // target.port viene vacío ("") cuando la URL no trae puerto: en ese caso se muestra el 5432.
   // target.pathname es "/<base>", con la barra incluida.

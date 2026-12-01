@@ -31,3 +31,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# Solo las opciones de formato compartidas; lo personal va en la configuración de usuario
+!.vscode/settings.json

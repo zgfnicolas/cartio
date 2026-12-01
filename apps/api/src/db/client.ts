@@ -1,6 +1,6 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import * as schema from "./schema/index.ts";
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import * as schema from './schema/index.ts';
 
 // Un pool por proceso: se crea en el arranque y se cierra en el apagado con db.$client.end().
 export function createDb(databaseUrl: string) {
@@ -12,7 +12,7 @@ export function createDb(databaseUrl: string) {
     statement_timeout: 10_000, // por conexión: el pooler no guarda SET de sesión
     idle_in_transaction_session_timeout: 15_000,
   });
-  return drizzle({ client: pool, schema, casing: "snake_case" });
+  return drizzle({ client: pool, schema, casing: 'snake_case' });
 }
 
 export type Db = ReturnType<typeof createDb>;

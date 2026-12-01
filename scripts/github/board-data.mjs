@@ -13,7 +13,8 @@ export const MVP_MILESTONE = 'v0.2.0 · MVP';
 export const MILESTONES = [
   {
     title: MVP_MILESTONE,
-    description: 'Las tres semanas del roadmap: la demo completa del curso en producción. La libera el #108.',
+    description:
+      'Las tres semanas del roadmap: la demo completa del curso en producción. La libera el #108.',
     dueOn: '2026-12-20T12:00:00Z',
   },
   {
@@ -28,35 +29,73 @@ export const LABELS = [
   { name: 'tipo:feat', color: '1D76DB', description: 'Funcionalidad nueva' },
   { name: 'tipo:fix', color: 'D73A4A', description: 'Corrección de un error' },
   { name: 'tipo:docs', color: '0075CA', description: 'Documentación' },
-  { name: 'tipo:chore', color: 'BFD4F2', description: 'Herramientas, configuración, CI o dependencias' },
-  { name: 'tipo:refactor', color: 'C5DEF5', description: 'Cambio interno sin cambiar el comportamiento' },
+  {
+    name: 'tipo:chore',
+    color: 'BFD4F2',
+    description: 'Herramientas, configuración, CI o dependencias',
+  },
+  {
+    name: 'tipo:refactor',
+    color: 'C5DEF5',
+    description: 'Cambio interno sin cambiar el comportamiento',
+  },
   { name: 'tipo:test', color: 'BFDADC', description: 'Tests' },
-  { name: 'spec', color: '5319E7', description: 'Issue padre: un spec con sus tickets como sub-issues' },
-  { name: 'ticket', color: 'D4C5F9', description: 'Una porción entregable de un spec: una rama, un plan y un PR' },
+  {
+    name: 'spec',
+    color: '5319E7',
+    description: 'Issue padre: un spec con sus tickets como sub-issues',
+  },
+  {
+    name: 'ticket',
+    color: 'D4C5F9',
+    description: 'Una porción entregable de un spec: una rama, un plan y un PR',
+  },
   { name: 'area:api', color: '0E8A16', description: 'apps/api' },
   { name: 'area:web', color: '2EA44F', description: 'apps/web' },
   { name: 'area:shared', color: '7FD99A', description: 'packages/shared' },
   { name: 'area:db', color: '006B75', description: 'Esquema, migraciones y seed' },
-  { name: 'area:infra', color: '5A6B7A', description: 'CI, despliegue, Docker y herramientas del monorepo' },
+  {
+    name: 'area:infra',
+    color: '5A6B7A',
+    description: 'CI, despliegue, Docker y herramientas del monorepo',
+  },
   { name: 'area:docs', color: 'C2E0C6', description: 'docs/, ADR y guías' },
   { name: 'needs-triage', color: 'FBCA04', description: 'Hay que clasificarlo' },
   { name: 'needs-info', color: 'F9D0C4', description: 'Falta información de quien lo abrió' },
   { name: 'ready-for-agent', color: '0E8A16', description: 'Listo para que lo tome un agente' },
   { name: 'ready-for-human', color: 'C2E0C6', description: 'Lo tiene que hacer una persona' },
   { name: 'wontfix', color: 'FFFFFF', description: 'No se va a hacer' },
-  { name: 'recortable', color: 'FF9F1C', description: 'Sale primero si no llega el tiempo (roadmap)' },
+  {
+    name: 'recortable',
+    color: 'FF9F1C',
+    description: 'Sale primero si no llega el tiempo (roadmap)',
+  },
   { name: 'dependencias', color: 'EDEDED', description: 'PRs de Dependabot' },
 ];
 
 /** Etiquetas por defecto de GitHub que se pasan a una nueva y después se borran. */
-export const LABEL_MIGRATIONS = { bug: 'tipo:fix', documentation: 'tipo:docs', enhancement: 'tipo:feat' };
+export const LABEL_MIGRATIONS = {
+  bug: 'tipo:fix',
+  documentation: 'tipo:docs',
+  enhancement: 'tipo:feat',
+};
 
 /** Etiquetas por defecto de GitHub que se borran (solo si no tienen issues). `accessibility` se mantiene. */
-export const LABELS_TO_DELETE = ['duplicate', 'good first issue', 'help wanted', 'invalid', 'question'];
+export const LABELS_TO_DELETE = [
+  'duplicate',
+  'good first issue',
+  'help wanted',
+  'invalid',
+  'question',
+];
 
 /** Opciones de los campos del proyecto. Los colores son los de la API de Projects. */
 export const STATUS_OPTIONS = [
-  { name: 'Backlog', color: 'GRAY', description: 'Todavía no se puede tomar o no es de esta semana' },
+  {
+    name: 'Backlog',
+    color: 'GRAY',
+    description: 'Todavía no se puede tomar o no es de esta semana',
+  },
   { name: 'Listo', color: 'BLUE', description: 'Sin bloqueos: se puede tomar' },
   { name: 'En curso', color: 'YELLOW', description: 'Alguien lo está haciendo, con su rama' },
   { name: 'En revisión', color: 'PURPLE', description: 'PR abierto' },
@@ -91,7 +130,15 @@ export const VIEWS = [
     layout: 'board',
     filter: 'label:ticket is:open',
     columnBy: 'Status',
-    fields: ['Title', 'Labels', 'Prioridad', 'Semana', 'Tamaño', 'Parent issue', 'Linked pull requests'],
+    fields: [
+      'Title',
+      'Labels',
+      'Prioridad',
+      'Semana',
+      'Tamaño',
+      'Parent issue',
+      'Linked pull requests',
+    ],
   },
   {
     name: 'Specs',
@@ -122,20 +169,68 @@ export const VIEWS = [
  * @type {Record<number, SpecRow>}
  */
 export const SPECS = {
-  14: { kind: 'chore', areas: ['api', 'infra'], week: 1, priority: 'P0', tickets: [28, 29, 30, 31, 32, 33, 2, 34] },
-  15: { kind: 'feat', areas: ['api'], week: 1, priority: 'P0', tickets: [35, 36, 37, 38, 39, 40, 41] },
-  16: { kind: 'feat', areas: ['api'], week: 2, priority: 'P1', tickets: [42, 43, 44, 45, 46, 47, 48, 49] },
+  14: {
+    kind: 'chore',
+    areas: ['api', 'infra'],
+    week: 1,
+    priority: 'P0',
+    tickets: [28, 29, 30, 31, 32, 33, 2, 34],
+  },
+  15: {
+    kind: 'feat',
+    areas: ['api'],
+    week: 1,
+    priority: 'P0',
+    tickets: [35, 36, 37, 38, 39, 40, 41],
+  },
+  16: {
+    kind: 'feat',
+    areas: ['api'],
+    week: 2,
+    priority: 'P1',
+    tickets: [42, 43, 44, 45, 46, 47, 48, 49],
+  },
   17: { kind: 'feat', areas: ['api'], week: 2, priority: 'P1', tickets: [50, 51, 52, 53, 54] },
   18: { kind: 'feat', areas: ['api'], week: 2, priority: 'P1', tickets: [55, 56, 57, 58, 59] },
-  19: { kind: 'feat', areas: ['api'], week: 2, priority: 'P1', tickets: [60, 61, 62, 63, 64, 65, 66] },
+  19: {
+    kind: 'feat',
+    areas: ['api'],
+    week: 2,
+    priority: 'P1',
+    tickets: [60, 61, 62, 63, 64, 65, 66],
+  },
   20: { kind: 'feat', areas: ['api'], week: 2, priority: 'P2', tickets: [67, 68] },
   21: { kind: 'feat', areas: ['web'], week: 1, priority: 'P0', tickets: [69, 70, 71, 72, 73, 74] },
   22: { kind: 'feat', areas: ['web'], week: 2, priority: 'P1', tickets: [75, 76, 77, 78] },
   23: { kind: 'feat', areas: ['web'], week: 2, priority: 'P1', tickets: [79, 80, 81, 82, 83, 84] },
-  24: { kind: 'feat', areas: ['web'], week: 2, priority: 'P1', tickets: [85, 86, 87, 88, 89, 90, 91, 92, 93] },
-  25: { kind: 'feat', areas: ['api', 'web'], week: 2, priority: 'P1', tickets: [94, 95, 96, 97, 98] },
-  26: { kind: 'feat', areas: ['api', 'web'], week: 3, priority: 'P1', tickets: [99, 100, 101, 102, 103] },
-  27: { kind: 'chore', areas: ['infra'], week: 3, priority: 'P1', tickets: [104, 105, 106, 107, 108] },
+  24: {
+    kind: 'feat',
+    areas: ['web'],
+    week: 2,
+    priority: 'P1',
+    tickets: [85, 86, 87, 88, 89, 90, 91, 92, 93],
+  },
+  25: {
+    kind: 'feat',
+    areas: ['api', 'web'],
+    week: 2,
+    priority: 'P1',
+    tickets: [94, 95, 96, 97, 98],
+  },
+  26: {
+    kind: 'feat',
+    areas: ['api', 'web'],
+    week: 3,
+    priority: 'P1',
+    tickets: [99, 100, 101, 102, 103],
+  },
+  27: {
+    kind: 'chore',
+    areas: ['infra'],
+    week: 3,
+    priority: 'P1',
+    tickets: [104, 105, 106, 107, 108],
+  },
   119: { kind: 'chore', areas: ['infra'], week: 1, priority: 'P1', tickets: [120, 121, 122] },
 };
 
