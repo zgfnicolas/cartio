@@ -139,18 +139,33 @@ Un agente ejecuta una fase y se detiene para revisión.
 - [x] **El typecheck detecta errores de verdad:** con un archivo de prueba, marcó `list[0]` como `number | undefined` (`noUncheckedIndexedAccess`) y una función sin `return` final (`noImplicitReturns`). El archivo se borró.
 - [x] Pasan los 19 tests de `npm test` y los 76 de `scripts/`, además de `db:check` y `format:check`.
 
-### Fase 4 — ESLint · Estado: Pendiente
-1. [ ] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
-2. [ ] `eslint.config.mjs` plano:
-   - `@eslint/js` recomendado;
-   - `typescript-eslint` con tipos;
-   - `eslint-config-prettier` al final;
-   - `no-explicit-any` como error (AGENTS.md: sin `any`) y `no-floating-promises`;
-   - ignora lo mismo que `.prettierignore`.
-3. [ ] Script `lint` en `apps/api` (y en los workspaces que lo necesiten).
-4. [ ] lint-staged suma `eslint --fix` para `*.{ts,tsx,js,mjs}`, antes de Prettier.
+### Fase 4 — ESLint · Estado: Hecha (en revisión)
+1. [x] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
+   - Suma 89 paquetes, todos del registro;
+   - ninguno tiene scripts de instalación ni está `deprecated` (96 revisados en el registro);
+   - `npm audit --omit=dev` da 0.
+2. [x] `eslint.config.mjs` plano, con `defineConfig` y `globalIgnores`:
+   - **`@eslint/js` recomendado** para todo;
+   - **TypeScript:** `recommendedTypeChecked` con `projectService`, más `no-explicit-any`, `no-floating-promises`, `no-misused-promises` y `consistent-type-imports` como error;
+   - **`.mjs` de la raíz:** reglas de JavaScript, sin tipos, con las globales de Node declaradas a mano para no sumar el paquete `globals`;
+   - **`eslint-config-prettier`** al final;
+   - **ignora** lo generado, lo de terceros y la configuración de los agentes (`.agents/`, `.claude/`, `.codex/`, `.cursor/`, `.opencode/`, `.impeccable/`, `apps/api/drizzle/`).
+   - **`node:test`:** `describe` e `it` devuelven promesas que el runner espera. En vez de apagar `no-floating-promises`, se declaran como llamadas seguras con `allowForKnownSafeCalls`.
+3. [x] Scripts:
+   - **raíz:** `"lint": "eslint . && npm run format:check"`, una sola pasada sobre todo el monorepo, incluido `scripts/`, que no es un workspace. Así, `npm run lint` corre ESLint y Prettier, como dice AGENTS.md;
+   - **`apps/api`:** `"lint": "eslint ."`, para lintear solo la API.
 
-**Verificación:** `npm run lint` en verde, y un `any` falla.
+   El ítem 3 de la Fase 5 ("`npm run lint` corre también `format:check`") queda hecho acá.
+4. [x] lint-staged: `*.{ts,tsx,js,mjs}` pasa por `eslint --fix --no-warn-ignored` y Prettier; `*.{cjs,json,css,yml,yaml}`, solo por Prettier.
+5. [x] **El código existente tenía 16 errores, todos corregidos sin cambiar comportamiento:**
+   - **14 de `no-floating-promises`** en `database-url.test.ts` (`describe` e `it` de `node:test`): se resolvieron con `allowForKnownSafeCalls`;
+   - **2 de `no-useless-assignment`** en `scripts/agent-guard/guard.mjs` y `scripts/github/sync-dependencies.mjs`: un `let x = ''` que el `try` y el `catch` reasignan siempre. Ahora es `let x;`, con su tipo en JSDoc. Los tests del guardia pasan.
+
+**Verificación (2026-12-01):**
+- [x] `npm run lint` en verde, con ESLint y `format:check`.
+- [x] **ESLint detecta errores de verdad:** con un archivo de prueba, marcó `any` (`no-explicit-any`), un `return` de `any` (`no-unsafe-return`) y una promesa sin esperar (`no-floating-promises`). El archivo se borró.
+- [x] **lint-staged frena un commit con errores:** con un `.mjs` de prueba que tenía una variable sin usar, `eslint --fix` falló y lint-staged dejó todo como estaba. El archivo se borró, y las demás modificaciones quedaron intactas.
+- [x] Pasan los 76 tests de `scripts/` y los 19 de `npm test`.
 
 ### Fase 5 — Scripts de la raíz · Estado: Pendiente
 1. [ ] Sacar `--if-present` de `test`, `lint` y `typecheck`, para que fallen si ningún workspace define el script.
