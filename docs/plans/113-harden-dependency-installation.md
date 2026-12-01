@@ -1,6 +1,6 @@
 # Plan: endurecer la instalación de dependencias y documentar sus excepciones
 
-Fecha: 2026-12-01 · Issue: #113 · Rama: `chore/113-endurece-instalacion-de-dependencias` · Estado: Pendiente
+Fecha: 2026-12-01 · Issue: #113 · Rama: `chore/113-endurece-instalacion-de-dependencias` · Estado: En revisión (PR abierto)
 
 ## Contexto
 El análisis del 2026-12-01 comparó cada versión de `docs/stack.md` con el registro de npm y con la base de avisos. Ninguna tiene avisos, ninguna está `deprecated` y ninguna es beta ni RC. El problema no son las versiones sino la instalación:
@@ -156,7 +156,7 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
 
 **Verificación:** `npm run agents:check` en verde; `node --test "scripts/**/*.test.mjs"`, 46 tests en verde.
 
-### Fase 5 — Cierre · Estado: En curso
+### Fase 5 — Cierre · Estado: Hecha (PR abierto)
 - [x] `npm test`, `npm run lint`, `npm run typecheck` y `npm audit --omit=dev` en verde, después de la Fase 4 y otra vez después de las correcciones de la evaluación.
 - [x] Evaluación: `/evaluate` solo lo puede lanzar una persona, así que se corrieron a mano sus seis agentes. Veredicto: "Faltan 4 cosas", sin hallazgos altos.
   - **Medios, resueltos:**
@@ -172,11 +172,11 @@ Las fases 1 y 2 tocan archivos de configuración: se muestra el diff y se espera
     - "solo JSON" en `/api/docs`, en `sad.md`, el ADR 0011 y la skill `api-engineering`.
   - **Bajos, para después** (ver "Pendientes que deja la evaluación").
 - [x] Commits, con permiso cada uno (ver la tabla).
-- [ ] Con permiso: push de la rama y PR hacia `develop`.
+- [x] Con permiso: push de la rama y PR hacia `develop`.
   - Título: `chore(deps): endurece la instalación de dependencias`.
   - Cuerpo armado con la skill `pr`, con `Closes #113` y el link a este plan.
   - Se mergea con squash.
-- [ ] Este plan, con el estado de cada fase actualizado, va en la misma rama.
+- [x] Este plan, con el estado de cada fase actualizado, va en la misma rama.
 
 ## Commits propuestos
 | Fase | Mensaje |
