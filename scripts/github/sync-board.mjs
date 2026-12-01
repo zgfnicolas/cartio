@@ -12,10 +12,10 @@
 //
 // Uso: node scripts/github/sync-board.mjs [--step labels|milestones|project|items|views] [--apply]
 // Necesita `gh` autenticado con los scopes `repo` y `project`.
-import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as boardData from './board-data.mjs';
+import { graphql, rest, restAll } from './gh.mjs';
 
 /**
  * @typedef {{ labels: string[], milestone: string | null, status: string, week: number | null, priority: string | null }} DesiredIssue
@@ -109,26 +109,7 @@ export function diffIssue(want, issue, itemValues) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Acceso a GitHub por `gh`
-
-const gh = (/** @type {string[]} */ args, /** @type {string | undefined} */ input) =>
-  execFileSync('gh', args, { input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
-
-/** @returns {unknown} */
-const rest = (/** @type {string} */ method, /** @type {string} */ path, /** @type {object} */ body) => {
-  const out = gh(['api', '-X', method, path, '--input', '-'], JSON.stringify(body ?? {}));
-  return out.trim() ? JSON.parse(out) : null;
-};
-
-/** @returns {unknown[]} */
-const restAll = (/** @type {string} */ path) => JSON.parse(gh(['api', path, '--paginate', '--slurp'])).flat();
-
-/** @returns {unknown} */
-const graphql = (/** @type {string} */ query, /** @type {Record<string, unknown>} */ variables = {}) => {
-  const response = JSON.parse(gh(['api', 'graphql', '--input', '-'], JSON.stringify({ query, variables })));
-  if (response.errors) throw new Error(JSON.stringify(response.errors));
-  return response.data;
-};
+// Rutas del repo
 
 const repoPath = `repos/${boardData.REPO.owner}/${boardData.REPO.name}`;
 const repoName = `${boardData.REPO.owner}/${boardData.REPO.name}`;

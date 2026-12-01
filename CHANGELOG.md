@@ -3,6 +3,13 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+### Cambiado
+- Tickets del MVP desacoplados (spec #119): un ticket queda bloqueado solo si usa código de otro. El camino crítico baja de 18 a 9 tickets y, después de la base, cuatro carriles avanzan en paralelo.
+  - #33 suma los fixtures de prueba, #34 el adaptador de Storage y #39 (núcleo de auth) pasa a la base.
+  - La web trabaja con MSW sobre los esquemas de `packages/shared` y no espera a la API.
+
+  Regla en CONTRIBUTING.md; lo aplica `scripts/github/sync-dependencies.mjs`.
+
 ### Agregado
 - Tablero del proyecto en GitHub (#120, spec #119):
   - el proyecto "Cartio", con las columnas Backlog, Listo, En curso, En revisión y Hecho, los campos Prioridad, Tamaño y Semana, y las vistas Tablero, Specs, Por semana y Roadmap por semana;
