@@ -11,6 +11,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   Regla en CONTRIBUTING.md; lo aplica `scripts/github/sync-dependencies.mjs`.
 
 ### Agregado
+- Build de `apps/api` y consumo de `packages/shared` validados y aceptados en el ADR 0012 (#29):
+  - `packages/shared` con `zod` 4.6.7, esquema inicial `healthResponseSchema`, `exports` con `"@cartio/source"`, `"types"` y `"default"`, y `tsconfig.build.json` (`composite: true`, `types: []`);
+  - `apps/api/tsconfig.build.json` con referencias de proyecto (`tsc -b`), salida plana en `apps/api/dist/` sin imports `.ts` y arranque de producción fijado en `node apps/api/dist/server.js`;
+  - desarrollo y tests de la API con `--conditions=@cartio/source` sobre Node 26 sin build previo de `shared`;
+  - `npm run build` en la raíz pasado a `scripts/run-workspaces.mjs build`.
 - Hooks de Git activos (#28, Fase 2), con husky 9.1.7, lint-staged 17.6.0 y commitlint 21.2.4:
   - el commit formatea lo que está en el stage;
   - commitlint rechaza mensajes que no siguen Conventional Commits, o con un encabezado de más de 72 caracteres;

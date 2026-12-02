@@ -1,6 +1,6 @@
 ---
 name: monorepo-architecture
-description: Arquitectura del monorepo de Cartio con npm workspaces (ADR 0001) — apps/api y apps/web desplegables por separado, packages/shared como única librería con API pública por exports, dependencias declaradas en el workspace que las usa (-w), ningún import entre apps ni deep imports, dependencias fantasma por hoisting, cómo se compila y consume shared (ADR 0012, propuesta a verificar en la Fase 1), esquemas de packages/shared como única fuente de tipos de la API y la web (ADR 0011) y OpenAPI generado desde Zod para documentar, una sola versión de las dependencias compartidas, CI que corre todo, deploy independiente en Render y Vercel, y las señales para sumar un orquestador como Turborepo. Usala siempre que crees o muevas un paquete, dos apps compartan código, agregues algo a packages/shared, aparezca un import entre workspaces, un "funciona en local pero no en Render/Vercel", o se discuta Turborepo, Nx, pnpm o separar repos, aunque el pedido solo diga "¿dónde pongo esto?", "compartir tipos" o "el monorepo".
+description: Arquitectura del monorepo de Cartio con npm workspaces (ADR 0001) — apps/api y apps/web desplegables por separado, packages/shared como única librería con API pública por exports, dependencias declaradas en el workspace que las usa (-w), ningún import entre apps ni deep imports, dependencias fantasma por hoisting, cómo se compila y consume shared (ADR 0012, aceptado: tsc -b con referencias de proyecto y condición "@cartio/source"), esquemas de packages/shared como única fuente de tipos de la API y la web (ADR 0011) y OpenAPI generado desde Zod para documentar, una sola versión de las dependencias compartidas, CI que corre todo, deploy independiente en Render y Vercel, y las señales para sumar un orquestador como Turborepo. Usala siempre que crees o muevas un paquete, dos apps compartan código, agregues algo a packages/shared, aparezca un import entre workspaces, un "funciona en local pero no en Render/Vercel", o se discuta Turborepo, Nx, pnpm o separar repos, aunque el pedido solo diga "¿dónde pongo esto?", "compartir tipos" o "el monorepo".
 ---
 
 # Monorepo de Cartio
@@ -16,7 +16,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md` (política de versiones
 | Desplegables | `apps/api` (Render) y `apps/web` (Vercel), cada uno por su lado (ADR 0005) |
 | Librería | `packages/shared`: esquemas Zod y tipos que usan la API y la web |
 | Contrato | Esquemas Zod de requests y responses en `packages/shared`; la web los usa para tipar su cliente sobre `fetch` y la API para validar y generar el OpenAPI 3.1 (ADR 0011) |
-| Scripts | Cada workspace expone sus scripts. En la raíz, `test` y `typecheck` corren con `scripts/run-workspaces.mjs` (fallan si ningún workspace define el script); `lint` corre ESLint y Prettier sobre todo el repo; solo `build` usa `--workspaces --if-present` |
+| Scripts | Cada workspace expone sus scripts. En la raíz, `build`, `test` y `typecheck` corren con `scripts/run-workspaces.mjs` (fallan si ningún workspace define el script); `lint` corre ESLint y Prettier sobre todo el repo |
 
 ## 1. Reglas duras
 - **Ningún import entre apps.** `apps/web` nunca importa de `apps/api`, ni siquiera tipos: lo compartido va a `packages/shared` o sale del contrato OpenAPI.

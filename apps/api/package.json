@@ -7,18 +7,21 @@
     "node": "26.x"
   },
   "scripts": {
+    "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --conditions=@cartio/source --test \"src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
-    "db:seed": "node --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/seed/index.ts"
+    "db:seed": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/seed/index.ts"
   },
   "dependencies": {
+    "@cartio/shared": "0.0.0",
     "argon2": "0.45.2",
     "drizzle-orm": "0.45.4",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

@@ -1,0 +1,16 @@
+{
+  // Build de producción de @cartio/shared (ADR 0012, #29).
+  // types: [] garantiza que el código publicado no dependa de Node ni del DOM.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": [],
+    "noEmit": false
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

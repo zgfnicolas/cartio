@@ -143,7 +143,7 @@ Las mismas reglas se aplican en cinco momentos:
 - **Comandos:**
   - `npm run format` formatea todo;
   - `npm run lint` corre ESLint y `format:check` sobre todo el monorepo;
-  - `npm run typecheck` y `npm test` corren en los workspaces que definen el script, y **fallan si ninguno lo define** (`scripts/run-workspaces.mjs`).
+  - `npm run build`, `npm run typecheck` y `npm test` corren en los workspaces que definen el script, y **fallan si ninguno lo define** (`scripts/run-workspaces.mjs`).
 
 ### Código
 - TypeScript estricto (`tsconfig.base.json`, que extiende cada workspace), sin `any`: ESLint lo rechaza, igual que las promesas sin `await` ni `catch`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.

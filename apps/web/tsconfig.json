@@ -2,5 +2,10 @@
   // Extiende las reglas comunes del monorepo. El DOM, `moduleResolution: bundler` y lo propio de
   // Vite se suman al armar la web (#69).
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "customConditions": ["@cartio/source"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
   "include": ["src"]
 }

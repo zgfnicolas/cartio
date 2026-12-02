@@ -1,6 +1,13 @@
 {
-  // Extiende las reglas comunes del monorepo. La configuración de build y los `exports` salen
-  // del ADR 0012 (#29).
+  // Extiende las reglas comunes del monorepo para typecheck, editor y ESLint (incluye tests).
+  // El build a dist/ vive en tsconfig.build.json (ADR 0012, #29).
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true
+  },
   "include": ["src"]
 }
