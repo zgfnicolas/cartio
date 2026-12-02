@@ -32,7 +32,7 @@ flowchart LR
 
 - **Monolito modular:** una API REST con arquitectura en capas por módulo, y una PWA en React.
 - **Una sola base de datos:** PostgreSQL, relacional, con PostGIS para distancias y pgvector para la búsqueda semántica.
-- **Monorepo** con workspaces de npm y esquemas Zod compartidos entre front y back (cómo se compila y consume `packages/shared`: ADR 0012, propuesta que se verifica en la Fase 1).
+- **Monorepo** con workspaces de npm y esquemas Zod compartidos entre front y back (`packages/shared` compilado con referencias de proyecto y condición `"@cartio/source"` en desarrollo, ADR 0012).
 - **Sin tareas en segundo plano:** lo que vence se calcula al consultar, y las purgas se hacen al escribir (RN-07, RN-31).
 
 ## 5. Contenedores (C4 nivel 2)
@@ -59,7 +59,7 @@ flowchart LR
 
 Cada módulo (`auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`; los nombres salen de GLOSSARY.md) tiene rutas, controlador, servicio y repositorio. Las dependencias van solo hacia abajo y los módulos se comunican por sus servicios. Los servicios reciben sus dependencias por funciones fábrica, así se testean con repositorios falsos y un reloj controlado.
 
-Cómo se compila la API para producción y cómo resuelve `packages/shared` es una propuesta (ADR 0012) que se verifica en la Fase 1. Esa fase fija el comando de arranque. En desarrollo, la API corre los `.ts` directo.
+La API compila para producción con `tsc -b tsconfig.build.json` (que construye primero `packages/shared` y emite JavaScript plano a `dist/`; arranque `node apps/api/dist/server.js`, ADR 0012). En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`.
 
 ### Entornos
 

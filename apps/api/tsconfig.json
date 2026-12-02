@@ -4,6 +4,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    "customConditions": ["@cartio/source"],
     // El seed y los tests corren con el type stripping nativo de Node 26: imports con .ts y solo
     // sintaxis borrable.
     "allowImportingTsExtensions": true,

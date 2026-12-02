@@ -31,27 +31,28 @@ npm install @cartio/shared -w apps/web
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./esquemas": "./src/esquemas/index.ts"
+    ".": {
+      "@cartio/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }
 ```
 - Solo se puede importar lo que figura en `exports`; cualquier otro camino falla al resolver. Mantené pocas entradas y estables.
 - Exportar con nombre desde `index.ts`, sin un `export *` de todo el árbol, deja ver qué es público.
 
-## Cómo se consume `shared` (ADR 0012, propuesta)
+## Cómo se consume `shared` (ADR 0012, aceptado en #29)
 
-El ADR 0012 está en estado "Propuesta" y se verifica en la Fase 1. La opción propuesta:
-- `packages/shared` tiene su `tsconfig` con `composite` y compila a `dist`.
-- `exports` declara `types` y `default` hacia `dist`, más una condición de desarrollo (por ejemplo `"@cartio/source"`) que apunta a `src/index.ts`. Vite y el editor la usan con `resolve.conditions` y `customConditions`.
-- La API compila con `tsc -b`, que construye primero `shared`. En producción, Node ejecuta solo JavaScript.
+- `packages/shared` tiene `tsconfig.json` (typecheck, editor, ESLint y tests) y `tsconfig.build.json` (`composite: true`, `types: []`) que compila a `dist/`.
+- `exports` declara `"@cartio/source"` hacia `./src/index.ts`, `"types"` hacia `./dist/index.d.ts` y `"default"` hacia `./dist/index.js`.
+- La API compila con `tsc -b tsconfig.build.json`, que construye primero `shared` y emite JavaScript plano a `apps/api/dist/` (arranque en producción: `node apps/api/dist/server.js`).
+- En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`, sin necesitar un build previo de `shared`. El editor y Vite usan `customConditions: ["@cartio/source"]` y `resolve.conditions: ['@cartio/source']`.
 
-Lo que ya se sabe y vale para cualquier opción:
-- **`tsc` no reescribe `@cartio/shared`:** si `exports` apunta a un `.ts`, el JavaScript compilado lo sigue importando.
+Reglas clave:
+- **`tsc` no reescribe `@cartio/shared`:** por eso `"default"` apunta a `./dist/index.js` y el desarrollo usa la condición `"@cartio/source"`.
 - **No incluyas `packages/shared/src` en el `tsconfig` de la API:** cambia la raíz común y mueve la salida (`dist/apps/api/src/server.js`).
 - **Sintaxis borrable:** en `shared`, nada de `enum`, `namespace` ni parameter properties (`erasableSyntaxOnly`), porque en desarrollo la API corre los `.ts` directo.
-
-Si la prueba de la Fase 1 sale distinta, se cambia el ADR antes de seguir. No improvises otra configuración.
 
 ## Dependencias fantasma
 npm sube (hoist) las dependencias al `node_modules` de la raíz. Por eso `apps/web` puede importar algo declarado solo en `apps/api` y funcionar en local, hasta que un cambio de versión o un deploy lo rompe.

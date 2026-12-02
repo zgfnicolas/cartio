@@ -50,10 +50,9 @@ En Zod 4 se usa `z.url()`, no `z.string().url()`, que está deprecado.
 
 ## Scripts como API del repo
 Los de la raíz están en `package.json` y se documentan en AGENTS.md. Convenciones:
-- Cada workspace expone los scripts que necesita (`dev`, `build`, `test`, `lint` y `typecheck`). La raíz los orquesta así (#28):
-  - `test` y `typecheck` usan `node scripts/run-workspaces.mjs <script>`: corren en los workspaces que lo definen y **fallan si ninguno lo define**. `--if-present` daba verde sin correr nada. `test` corre antes los tests de `scripts/`;
-  - `lint` corre `eslint .` y `format:check` sobre todo el repo en una sola pasada, incluido `scripts/`;
-  - solo `build` sigue con `--workspaces --if-present`, hasta que haya un workspace que compile.
+- Cada workspace expone los scripts que necesita (`dev`, `build`, `test`, `lint` y `typecheck`). La raíz los orquesta así (#28, #29):
+  - `build`, `test` y `typecheck` usan `node scripts/run-workspaces.mjs <script>`: corren en los workspaces que lo definen y **fallan si ninguno lo define**. `--if-present` daba verde sin correr nada. `test` corre antes los tests de `scripts/`;
+  - `lint` corre `eslint .` y `format:check` sobre todo el repo en una sola pasada, incluido `scripts/`.
 - Sin `npx` en los scripts (los binarios locales ya están en el PATH) y sin dependencias globales implícitas.
 - Hooks locales (husky + lint-staged) solo para feedback rápido. El CI es la autoridad.
 - Un script nuevo que todos usen se agrega a la sección Comandos de AGENTS.md.

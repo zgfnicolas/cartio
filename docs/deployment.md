@@ -46,8 +46,8 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 
 ## Render (API)
 
-- **Build:** `npm ci && npm run build -w apps/api`, que compila la API (y `shared`) según el ADR 0012 y descarga el modelo de embeddings int8.
-- **Start:** el comando lo fija la prueba del ADR 0012 en la Fase 1 **(a medir)**.
+- **Build:** `npm ci && npm run build -w apps/api` (`tsc -b tsconfig.build.json`, que compila primero `packages/shared` y luego `apps/api` según el ADR 0012) y descarga del modelo de embeddings int8.
+- **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` se crea en #30).
 - **Solo por el proxy:** la API rechaza los pedidos sin el header de `PROXY_SECRET` que agrega el rewrite de Vercel, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
 - **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base y es la forma de despertar el entorno antes de la demo.
 - **Despliegue:** automático en cada push a la rama del servicio (`develop` o `main`).

@@ -67,11 +67,12 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 
 ## Compartido (`packages/shared`)
 
-Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con referencias de proyecto y una condición de desarrollo en `exports`), que se verifica en la Fase 1.
+Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: []`) y expone la condición de desarrollo `"@cartio/source"` en `exports` (ADR 0012, aceptado en #29).
 
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
 | zod | 4.6.7 | 4.6.6 | Esquemas de requests, responses y listas cerradas | **Una sola versión en todo el monorepo** (`npm ls zod` sin duplicados); la API y la web la usan desde acá |
+| @types/node | 26.6.6 | — | Tipos solo para tests (`node:test`, `devDependencies`) | `tsconfig.build.json` fija `types: []` para que el código publicado no dependa de Node ni del DOM |
 
 ## Web (`apps/web`)
 

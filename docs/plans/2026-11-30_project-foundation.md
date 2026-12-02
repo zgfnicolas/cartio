@@ -54,9 +54,9 @@ Una fase por vez por persona; alguien del equipo revisa antes de liberar la sigu
 > - **Front 1:** cuenta web → descubrimiento → cliente;
 > - **Front 2:** comercio y administración → mapa web → asistente web.
 
-### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Hecha, salvo la prueba del ADR 0012 (#28, PR #125 y el PR de las fases 2 a 6; detalle en docs/plans/28-monorepo-tooling.md)
+### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Hecha (#28 y #29; detalle en docs/plans/28-monorepo-tooling.md y docs/plans/29-adr-0012-api-build-and-shared.md)
 - [x] `package.json` mínimo en `apps/web` y `packages/shared` con `"type": "module"` y `engines` (el de `apps/api` ya existe)
-- [ ] **Prueba del ADR 0012 (ticket #29):** armar `packages/shared` con un esquema mínimo y probar la opción 1 (referencias de proyecto con `tsc -b` y una condición de desarrollo en `exports`). Si falla, probar la opción 2 (bundler). Anotar en el ADR el resultado, el build, el arranque y el layout de `dist`, y pasarlo a "Aceptada"
+- [x] **Prueba del ADR 0012 (ticket #29):** armada la opción 1 (`tsconfig.build.json` con `composite` y `tsc -b`, condición `"@cartio/source"` en `exports`), verificada con Node 26 en producción y desarrollo, y ADR pasado a "Aceptada" (confirmación con Vite queda en #69)
 - [x] Dependencias de desarrollo de la raíz con las versiones de docs/stack.md, verificadas el día de la instalación (2026-12-01). Quedaron `typescript-eslint` 8.72.1, `lint-staged` 17.6.0 y `concurrently` 10.0.6: sus parches más nuevos todavía no tenían un mes publicados.
   - `typescript` 6.0.3, `eslint`, `typescript-eslint` y `prettier`;
   - `husky`, `lint-staged`, `@commitlint/cli` y `@commitlint/config-conventional`;
@@ -69,13 +69,13 @@ Una fase por vez por persona; alguien del equipo revisa antes de liberar la sigu
 - Configuración de TypeScript:
   - [x] `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`;
   - [x] `apps/api/tsconfig.json`, `apps/web/tsconfig.json` y `packages/shared/tsconfig.json` lo extienden;
-  - [ ] la configuración de build de la API y de `shared` que salga de la prueba del ADR 0012 (#29).
+  - [x] la configuración de build de la API y de `shared` que salió de la prueba del ADR 0012 (#29).
 - [x] Configuración plana de ESLint.
 - [x] husky:
   - se activa con el script `"prepare": "husky"`, usando los hooks que ya están en `.husky/` y el `commitlint.config.mjs` de la raíz;
   - no se corrió `husky init`, porque pisa `.husky/pre-commit`.
 - [x] Script `"test:scripts": "node --test \"scripts/**/*.test.mjs\""` en la raíz, incluido en `npm test`
-- [x] `npm test` y `npm run typecheck` **fallan si ningún workspace define el script** (`scripts/run-workspaces.mjs`). `npm run lint` corre ESLint y `format:check` sobre todo el repo.
+- [x] `npm run build`, `npm test` y `npm run typecheck` **fallan si ningún workspace define el script** (`scripts/run-workspaces.mjs`). `npm run lint` corre ESLint y `format:check` sobre todo el repo.
 - [x] `npm install` para actualizar el `package-lock.json`
 
 Criterio:
@@ -113,7 +113,7 @@ Criterio: `/api/health/ready` responde 200 por la URL de Vercel y el mail llega.
 
 ### Fase 3 — API base · Back 1 · Estado: Pendiente
 - [ ] Express 5 con `app.ts` (sin `listen`) y `server.ts`; variables de entorno validadas con Zod. La cadena de la base sale de `resolveDatabaseUrl` (`src/db/database-url.ts`), y `dev` carga también el `.env` de la raíz (`--env-file-if-exists=../../.env` antes del de `apps/api`), para que `DB_PORT` funcione en un solo lugar. Los tests de `database-url` pasan de `node:test` a Vitest.
-- [ ] Scripts `build` (con `tsc -p tsconfig.build.json`), `start` (`node dist/server.js`), `dev` y `test` (ADR 0012)
+- [ ] Scripts `start` (`node dist/server.js`) y `dev` (con `--conditions=@cartio/source`), y migración de `test` a Vitest (`build` con `tsc -b tsconfig.build.json` y `test` con `node:test` quedaron en #29, ADR 0012)
 - [ ] `helmet`; `pino-http` con `X-Request-Id` y redacción de credenciales y ubicación; middleware único de errores en formato RFC 9457
 - [ ] `Cache-Control: no-store` por defecto en las respuestas privadas
 - [ ] OpenAPI generado desde Zod en `/api/docs`; `GET /api/health` y `GET /api/health/ready`
