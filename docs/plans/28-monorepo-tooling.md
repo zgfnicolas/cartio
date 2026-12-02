@@ -1,6 +1,6 @@
 # Plan: herramientas del monorepo (formato, hooks, TypeScript y lint)
 
-Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En curso (Fase 1 en revisión)
+Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En revisión (fases 1 a 6)
 
 ## Contexto
 Estado al empezar el ticket (el 2026-12-01, antes de la Fase 1). El repo ya tenía la configuración escrita, pero no las herramientas:
@@ -190,15 +190,17 @@ Un agente ejecuta una fase y se detiene para revisión.
 - [x] `npm run lint` pasa.
 - [x] Un script que no define ningún workspace falla: "Ningún workspace define el script "build" (workspaces: @cartio/api, @cartio/web, @cartio/shared)", con código 1.
 
-### Fase 6 — Documentación y cierre · Estado: Pendiente
-- [ ] `CONTRIBUTING.md`, sección "Formato y editor":
-  - las cinco capas;
-  - las extensiones recomendadas;
-  - `git config core.autocrlf false` en Windows (con `.gitattributes` alcanza: Git no convierte nada por su cuenta);
-  - `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-- [ ] `docs/stack.md`: confirmar las versiones instaladas y anotar `concurrently` si cambia.
-- [ ] `CHANGELOG.md`.
-- [ ] `npm test`, `npm run lint` y `npm run typecheck`; evaluación con los seis agentes; commit, push y PR con OK.
+### Fase 6 — Documentación y cierre · Estado: En curso
+- [x] `CONTRIBUTING.md` › Estándares de código › **Formato y editor**:
+  - la tabla de las cinco capas;
+  - las extensiones recomendadas y los hooks de Git (con el tope de 72 caracteres de commitlint);
+  - `git config core.autocrlf false` y `git config blame.ignoreRevsFile .git-blame-ignore-revs`, una vez por clon (también en "Entorno de desarrollo");
+  - qué hacen `format`, `lint`, `typecheck` y `test`.
+
+  La sección "Tests" aclara que `npm test` corre también los de `scripts/`.
+- [x] `docs/stack.md`: las 11 `devDependencies` de la raíz coinciden con lo instalado (verificado con un script). `concurrently` quedó en 10.0.6, con su nota.
+- [x] `CHANGELOG.md`: una entrada por fase.
+- [ ] `npm test`, `npm run lint` y `npm run typecheck`; evaluación con los seis agentes; push y PR con `Closes #28`.
 
 ## Fuera de alcance
 - `prettier-plugin-tailwindcss`, que ordena las clases de Tailwind: se decide al armar la web (#70).
