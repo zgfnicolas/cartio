@@ -38,7 +38,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
 | `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
 | `NODE_VERSION` (Render) | — | `26` **(a medir)** | `26` **(a medir)** |
-| `PROXY_SECRET` | vacío (sin control) | secreto propio | secreto propio; también se carga en Vercel para el header del rewrite |
+| `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
 | `TRUST_PROXY_HOPS` | `0` | **(a medir)** | **(a medir)** |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
 
@@ -47,9 +47,9 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 ## Render (API)
 
 - **Build:** `npm ci && npm run build -w apps/api` (`tsc -b tsconfig.build.json`, que compila primero `packages/shared` y luego `apps/api` según el ADR 0012) y descarga del modelo de embeddings int8.
-- **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` se crea en #30).
-- **Solo por el proxy:** la API rechaza los pedidos sin el header de `PROXY_SECRET` que agrega el rewrite de Vercel, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
-- **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base y es la forma de despertar el entorno antes de la demo.
+- **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` llegó en #30). Si una variable falta o es inválida, el proceso sale con código 1 y nombra las variables, sin mostrar sus valores.
+- **Solo por el proxy:** la API rechaza con 403 (`proxy_required`) los pedidos sin el header `X-Proxy-Secret` que agrega el rewrite de Vercel, o con otro valor, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
+- **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base (2 s como máximo; 503 sin detalles si no responde, 30 por minuto por IP) y es la forma de despertar el entorno antes de la demo. Como exige el header del proxy, se llama por la URL de Vercel, no por la de Render.
 - **Despliegue:** automático en cada push a la rama del servicio (`develop` o `main`).
 - **Memoria:** el plan da 512 MB. Uso medido con el modelo cargado: **(a medir)**.
 - **`trust proxy`:** cantidad de saltos de proxy (Vercel y Render) **(a medir)**.

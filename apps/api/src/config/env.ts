@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { resolveDatabaseUrl } from '../db/database-url.ts';
+
+export type Env = {
+  NODE_ENV: 'development' | 'test' | 'production';
+  PORT: number;
+  DATABASE_URL: string;
+  PROXY_SECRET: string | undefined;
+  TRUST_PROXY_HOPS: number;
+};
+
+const nodeEnvSchema = z.enum(['development', 'test', 'production']);
+const PROXY_SECRET_MIN_LENGTH = 32;
+
+const isDigits = (value: string): boolean => /^\d+$/.test(value);
+
+// Devuelven el valor o el problema, nunca el texto recibido: así el mensaje de error no filtra
+// secretos ni datos del entorno.
+function checkPort(raw: string | undefined): { value: number; problem?: string } {
+  if (raw === undefined || raw === '') return { value: 3000 };
+  if (!isDigits(raw)) return { value: 0, problem: 'tiene que ser un número entero' };
+  const port = Number(raw);
+  if (port < 1 || port > 65535) {
+    return { value: 0, problem: 'tiene que ser un número entre 1 y 65535' };
+  }
+  return { value: port };
+}
+
+function checkTrustProxyHops(raw: string | undefined): { value: number; problem?: string } {
+  if (raw === undefined || raw === '') return { value: 0 };
+  if (!isDigits(raw)) return { value: 0, problem: 'tiene que ser un número entero' };
+  const hops = Number(raw);
+  if (hops < 0 || hops > 10) {
+    return { value: 0, problem: 'tiene que ser un número entre 0 y 10' };
+  }
+  return { value: hops };
+}
+
+/**
+ * Valida las variables de entorno de la API y devuelve la configuración tipada.
+ *
+ * @param source - Variables tal como llegan; en uso real, `process.env`.
+ * @throws {Error} Un solo error con una línea por variable con problema, sin sus valores.
+ */
+export function loadEnv(source: Readonly<Record<string, string | undefined>>): Env {
+  const problems: string[] = [];
+
+  const nodeEnvRaw = source.NODE_ENV;
+  let nodeEnv: Env['NODE_ENV'] = 'development';
+  if (nodeEnvRaw !== undefined && nodeEnvRaw !== '') {
+    const parsed = nodeEnvSchema.safeParse(nodeEnvRaw);
+    if (parsed.success) {
+      nodeEnv = parsed.data;
+    } else {
+      problems.push('- NODE_ENV: tiene que ser development, test o production');
+    }
+  }
+
+  const port = checkPort(source.PORT);
+  if (port.problem) problems.push(`- PORT: ${port.problem}`);
+
+  const hops = checkTrustProxyHops(source.TRUST_PROXY_HOPS);
+  if (hops.problem) problems.push(`- TRUST_PROXY_HOPS: ${hops.problem}`);
+
+  let databaseUrl = '';
+  if (nodeEnv === 'production' && !source.DATABASE_URL?.trim()) {
+    problems.push('- DATABASE_URL: falta; en producción es obligatoria');
+  } else {
+    try {
+      databaseUrl = resolveDatabaseUrl(source);
+    } catch {
+      // Acá el único error posible es un DB_PORT inválido; su mensaje original incluye el
+      // valor recibido, así que se reemplaza por uno sin datos.
+      problems.push('- DB_PORT: tiene que ser un número entre 1 y 65535');
+    }
+  }
+
+  const proxySecretRaw = source.PROXY_SECRET;
+  let proxySecret: string | undefined;
+  if (proxySecretRaw !== undefined && proxySecretRaw !== '') {
+    proxySecret = proxySecretRaw;
+    if (proxySecret.length < PROXY_SECRET_MIN_LENGTH) {
+      problems.push('- PROXY_SECRET: tiene que tener 32 caracteres o más');
+    }
+  } else if (nodeEnv === 'production') {
+    problems.push('- PROXY_SECRET: falta; en producción es obligatoria');
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Configuración inválida de la API:\n${problems.join('\n')}`);
+  }
+
+  return {
+    NODE_ENV: nodeEnv,
+    PORT: port.value,
+    DATABASE_URL: databaseUrl,
+    PROXY_SECRET: proxySecret,
+    TRUST_PROXY_HOPS: hops.value,
+  };
+}

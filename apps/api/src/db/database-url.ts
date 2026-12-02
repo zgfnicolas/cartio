@@ -5,8 +5,7 @@
 // Es la única fuente de la cadena de conexión (DATABASE_URL). La usan:
 //   - drizzle.config.ts → drizzle-kit (db:migrate, db:check, db:generate);
 //   - src/db/seed/index.ts → el seed de demo (db:seed);
-//   - a futuro, la configuración de la API cuando arranca el servidor (Fase 3 del plan base,
-//     docs/plans/2026-11-30_project-foundation.md: hoy ese código todavía no existe).
+//   - src/config/env.ts → la configuración de la API al arrancar (loadEnv, #30).
 //
 // Una DATABASE_URL tiene cinco partes:
 //

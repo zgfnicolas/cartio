@@ -11,6 +11,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   Regla en CONTRIBUTING.md; lo aplica `scripts/github/sync-dependencies.mjs`.
 
 ### Agregado
+- Esqueleto de la API (#30), con `express` 5.3.0 y `express-rate-limit` 8.7.5:
+  - `createApp()` sin `listen` (`src/app.ts`) y `src/server.ts`, que escucha con `keepAliveTimeout` de 65 s;
+  - variables de entorno validadas al arrancar (`src/config/env.ts`): una faltante o inválida corta el arranque y se nombra sin mostrar su valor;
+  - `GET /api/health` y `GET /api/health/ready`, que consulta la base (503 sin base, 30 por minuto por IP);
+  - control del header `X-Proxy-Secret` en prueba y producción, salvo `/api/health`, con 403 `proxy_required`;
+  - scripts `dev` y `start` de `apps/api`.
 - Build de `apps/api` y consumo de `packages/shared` validados y aceptados en el ADR 0012 (#29):
   - `packages/shared` con `zod` 4.6.7, esquema inicial `healthResponseSchema`, `exports` con `"@cartio/source"`, `"types"` y `"default"`, y `tsconfig.build.json` (`composite: true`, `types: []`);
   - `apps/api/tsconfig.build.json` con referencias de proyecto (`tsc -b`), salida plana en `apps/api/dist/` sin imports `.ts` y arranque de producción fijado en `node apps/api/dist/server.js`;
