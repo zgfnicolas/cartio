@@ -1,6 +1,6 @@
 # Plan: herramientas del monorepo (formato, hooks, TypeScript y lint)
 
-Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En curso (Fase 1 en revisión)
+Fecha: 2026-12-01 · Issue: #28 (spec #14) · Ramas: `chore/28-herramientas-del-monorepo` (Fase 1, PR #125, mergeado) y `chore/28-hooks-de-git` (fases 2 a 6) · Estado: Fase 1 mergeada (#125); fases 2 a 6 en revisión
 
 ## Contexto
 Estado al empezar el ticket (el 2026-12-01, antes de la Fase 1). El repo ya tenía la configuración escrita, pero no las herramientas:
@@ -100,64 +100,117 @@ Un agente ejecuta una fase y se detiene para revisión.
 - **Cómo se corrigió:** reinstalando `prettier@3.9.10` desde el registro. El lock volvió a apuntar al registro, con su `integrity`, y `format:check` volvió a verde. Los demás fragmentos fallaron sin efecto.
 - **Lección:** el texto con backticks se escribe con las herramientas de edición, no con `node -e "…"` en bash.
 
-### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Pendiente
-0. [ ] Primer commit de la fase:
-   - `.git-blame-ignore-revs` con el hash del squash del PR de la Fase 1;
-   - con OK, corregir la skill `git-workflow-engineering` (`.agents/skills/git-workflow-engineering/references/git-patterns.md` y su `SKILL.md`): su ejemplo de lint-staged formatea `md`, lo que contradice la decisión de la Fase 1. Después, `npm run agents:sync`.
-1. [ ] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
-2. [ ] Script `"prepare": "husky"`, que activa los hooks de `.husky/` al instalar. **No correr `husky init`:** pisa `.husky/pre-commit`.
-3. [ ] lint-staged en `package.json`. Por ahora solo con Prettier; ESLint entra en la Fase 4:
+### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Hecha (en revisión)
+**Rama:** `chore/28-hooks-de-git` empezó apilada sobre la rama de la Fase 1, mientras el PR #125 seguía abierto. Después del merge se pasó a `develop` (paso 0).
+
+0. Primer commit de la fase:
+   - [x] `.git-blame-ignore-revs` con el hash del squash del PR #125 (`0ee90db`).
+     - **El rebase:** con OK, la rama se pasó a `develop` con `git rebase --autostash --onto develop chore/28-herramientas-del-monorepo`. El `--autostash` guarda aparte `.impeccable/hook.cache.json`, que no se commitea, y lo devuelve intacto.
+     - **La verificación:** la línea 49 de `apps/api/src/db/database-url.ts` aparece como `0ee90db` con `git blame --ignore-revs-file ""`, y como `b83bc04`, su autor real, ignorando el formateo.
+   - [x] Con OK, se corrigió la skill `git-workflow-engineering` (`references/git-patterns.md` y `SKILL.md`): el ejemplo de lint-staged ya no formatea `md`. Se corrió `npm run agents:sync`, y `agents:check` da al día.
+1. [x] Con OK: `npm install -D husky@9.1.7 lint-staged@17.6.0 @commitlint/cli@21.2.4 @commitlint/config-conventional@21.2.4`.
+   - Suma 76 paquetes, casi todos de commitlint, todos del registro;
+   - ninguno tiene scripts de instalación ni está `deprecated` (77 revisados en el registro);
+   - `npm audit --omit=dev` da 0.
+2. [x] Script `"prepare": "husky"`: `core.hooksPath` queda en `.husky/_`. No se corrió `husky init`.
+3. [x] lint-staged en `package.json`, por ahora solo con Prettier. **Lo reemplazó la Fase 4**, que suma ESLint:
    ```json
    "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,css,yml,yaml}": "prettier --write" }
    ```
 
-**Verificación:**
-- un commit con un archivo mal formateado lo deja formateado;
-- `commitlint` rechaza `arreglo cosas` y acepta `chore(infra): …`;
-- un push a `develop` se rechaza en local.
+**Verificación (2026-12-01), sin commits de prueba:**
+- [x] **lint-staged:** con un archivo de prueba en el stage, `{b:1,c:"dos"}` quedó `{ b: 1, c: 'dos' }`. El archivo se sacó del stage y se borró.
+- [x] **commitlint:** rechaza `arreglo cosas` (`subject-empty`, `type-empty`) y acepta `chore(infra): activa husky, lint-staged y commitlint`.
+- [x] **pre-push:** con un destino `refs/heads/develop` sale con "No se pushea directo a develop: abrí un PR." (código 1); con una rama de ticket sale con 0.
+- **Ojo:** commitlint exige un encabezado de 72 caracteres como máximo. Desde ahora, un commit con un título más largo se rechaza en local.
 
-### Fase 3 — TypeScript base · Estado: Pendiente
-1. [ ] `tsconfig.base.json` estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `module`/`moduleResolution` `nodenext` y `target` ES2024.
-2. [ ] `apps/api/tsconfig.json` extiende la base. La configuración de build de la API y de `packages/shared` sale del ADR 0012, que es el ticket #29.
-3. [ ] `package.json` mínimos en `apps/web` y `packages/shared` (`"type": "module"` y `engines`), para que existan como workspaces.
+### Fase 3 — TypeScript base · Estado: Hecha (en revisión)
+1. [x] `tsconfig.base.json` en la raíz con lo común a todo el monorepo:
+   - `target` ES2024, `module`/`moduleResolution` `nodenext`;
+   - estricto: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns` y `noFallthroughCasesInSwitch`;
+   - módulos: `verbatimModuleSyntax` e `isolatedModules`;
+   - `forceConsistentCasingInFileNames`: el equipo usa Windows y se despliega en Linux;
+   - `skipLibCheck`.
+2. [x] `apps/api/tsconfig.json` extiende la base y deja solo lo propio de la API: `types: ["node"]`, el type stripping de Node 26 (`allowImportingTsExtensions`, `rewriteRelativeImportExtensions` y `erasableSyntaxOnly`) y `noEmit`. La configuración de build sale del ADR 0012 (#29). La web va a sumar el DOM y `moduleResolution: bundler` cuando se arme (#69).
+3. [x] `package.json` mínimos en `apps/web` (`@cartio/web`) y `packages/shared` (`@cartio/shared`), con `private`, `"type": "module"` y `engines`. `npm install` los registra como workspaces: el lock suma solo los dos enlaces, sin dependencias.
+4. [x] Después de la evaluación: `apps/web/tsconfig.json` y `packages/shared/tsconfig.json` mínimos, que extienden la base, para cumplir el criterio "extendido por cada workspace".
+   - Mientras no tengan `src/`, `tsc` da TS18003 ("No inputs were found") en esas carpetas.
+   - No afecta a `npm run typecheck`, porque ninguno de los dos define ese script.
+   - Lo propio de cada uno lo suman #69 y #29.
 
-**Verificación:** `npm run typecheck` en verde, y corre de verdad en `apps/api`.
+**Verificación (2026-12-01):**
+- [x] `npm run typecheck` en verde. `tsc --showConfig` muestra que la API hereda todas las reglas de la base.
+- [x] **El typecheck detecta errores de verdad:** con un archivo de prueba, marcó `list[0]` como `number | undefined` (`noUncheckedIndexedAccess`) y una función sin `return` final (`noImplicitReturns`). El archivo se borró.
+- [x] Pasan los 19 tests de `npm test` y los 76 de `scripts/`, además de `db:check` y `format:check`.
 
-### Fase 4 — ESLint · Estado: Pendiente
-1. [ ] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
-2. [ ] `eslint.config.mjs` plano:
-   - `@eslint/js` recomendado;
-   - `typescript-eslint` con tipos;
-   - `eslint-config-prettier` al final;
-   - `no-explicit-any` como error (AGENTS.md: sin `any`) y `no-floating-promises`;
-   - ignora lo mismo que `.prettierignore`.
-3. [ ] Script `lint` en `apps/api` (y en los workspaces que lo necesiten).
-4. [ ] lint-staged suma `eslint --fix` para `*.{ts,tsx,js,mjs}`, antes de Prettier.
+### Fase 4 — ESLint · Estado: Hecha (en revisión)
+1. [x] Con OK: `npm install -D eslint@10.14.0 @eslint/js@10.0.1 typescript-eslint@8.72.1 eslint-config-prettier@10.1.8`.
+   - Suma 89 paquetes, todos del registro;
+   - ninguno tiene scripts de instalación ni está `deprecated` (96 revisados en el registro);
+   - `npm audit --omit=dev` da 0.
+2. [x] `eslint.config.mjs` plano, con `defineConfig` y `globalIgnores`:
+   - **`@eslint/js` recomendado** para todo;
+   - **TypeScript:** `recommendedTypeChecked` con `projectService`, más `no-explicit-any`, `no-floating-promises`, `no-misused-promises` y `consistent-type-imports` como error;
+   - **`.mjs` de la raíz:** reglas de JavaScript, sin tipos, con las globales de Node declaradas a mano para no sumar el paquete `globals`;
+   - **`eslint-config-prettier`** al final;
+   - **ignora** lo generado, lo de terceros y la configuración de los agentes (`.agents/`, `.claude/`, `.codex/`, `.cursor/`, `.opencode/`, `.impeccable/`, `apps/api/drizzle/`).
+   - **`node:test`:** `describe` e `it` devuelven promesas que el runner espera. En vez de apagar `no-floating-promises`, se declaran como llamadas seguras con `allowForKnownSafeCalls`.
+3. [x] Scripts:
+   - **raíz:** `"lint": "eslint . && npm run format:check"`, una sola pasada sobre todo el monorepo, incluido `scripts/`, que no es un workspace. Así, `npm run lint` corre ESLint y Prettier, como dice AGENTS.md;
+   - **`apps/api`:** `"lint": "eslint ."`, para lintear solo la API.
 
-**Verificación:** `npm run lint` en verde, y un `any` falla.
+   El ítem 3 de la Fase 5 ("`npm run lint` corre también `format:check`") queda hecho acá.
+4. [x] lint-staged: `*.{ts,tsx,js,mjs}` pasa por `eslint --fix --no-warn-ignored` y Prettier; `*.{cjs,json,css,yml,yaml}`, solo por Prettier.
+5. [x] **El código existente tenía 16 errores, todos corregidos sin cambiar comportamiento:**
+   - **14 de `no-floating-promises`** en `database-url.test.ts` (`describe` e `it` de `node:test`): se resolvieron con `allowForKnownSafeCalls`;
+   - **2 de `no-useless-assignment`** en `scripts/agent-guard/guard.mjs` y `scripts/github/sync-dependencies.mjs`: un `let x = ''` que el `try` y el `catch` reasignan siempre. Ahora es `let x;`, con su tipo en JSDoc. Los tests del guardia pasan.
 
-### Fase 5 — Scripts de la raíz · Estado: Pendiente
-1. [ ] Sacar `--if-present` de `test`, `lint` y `typecheck`, para que fallen si ningún workspace define el script.
-2. [ ] `"test:scripts": "node --test \"scripts/**/*.test.mjs\""`, incluido en `npm test`.
-3. [ ] `npm run lint` corre también `format:check`.
-4. [ ] Con OK: `concurrently@10.0.7`, para `npm run dev`, si para entonces ya tiene un mes publicada.
+**Verificación (2026-12-01):**
+- [x] `npm run lint` en verde, con ESLint y `format:check`.
+- [x] **ESLint detecta errores de verdad:** con un archivo de prueba, marcó `any` (`no-explicit-any`), un `return` de `any` (`no-unsafe-return`) y una promesa sin esperar (`no-floating-promises`). El archivo se borró.
+- [x] **lint-staged frena un commit con errores:** con un `.mjs` de prueba que tenía una variable sin usar, `eslint --fix` falló y lint-staged dejó todo como estaba. El archivo se borró, y las demás modificaciones quedaron intactas.
+- [x] Pasan los 76 tests de `scripts/` y los 19 de `npm test`.
 
-**Verificación:** `npm test`, `npm run lint` y `npm run typecheck` corren algo de verdad y fallan si se rompe algo.
+### Fase 5 — Scripts de la raíz · Estado: Hecha (en revisión)
+1. [x] `test` y `typecheck` ya no usan `--if-present`.
+   - **El problema:** sacar `--if-present` no alcanzaba. `npm run <x> --workspaces` sin esa opción falla si **cualquier** workspace no define el script, y `apps/web` y `packages/shared` todavía no definen ninguno.
+   - **La solución:** `scripts/run-workspaces.mjs`:
+     - corre el script en los workspaces que lo definen y **falla si ninguno lo define**;
+     - lee los workspaces de los patrones del `package.json` de la raíz;
+     - llama al CLI de npm con Node (`npm_execpath`), sin shell, así funciona igual en Windows;
+     - tiene 3 tests en `run-workspaces.test.mjs`.
+   - **`lint`** ya no delega en los workspaces: corre `eslint .` sobre todo el repo (Fase 4).
+   - **`build`** sigue con `--if-present`: ningún workspace compila todavía, y lo ajusta el ticket que arme el build.
+2. [x] `"test:scripts": "node --test \"scripts/**/*.test.mjs\""`, y `npm test` lo corre primero: `npm run test:scripts && node scripts/run-workspaces.mjs test`.
+3. [x] `npm run lint` corre también `format:check`: hecho en la Fase 4.
+4. [x] Con OK: `concurrently@10.0.6`, no la 10.0.7.
+   - **Por qué:** la 10.0.7 tenía 25 días, y la política pide un mes. La 10.0.6 tiene 54 días y las mismas dependencias.
+   - **Revisión:** suma 9 paquetes del registro, ninguno `deprecated`, sin avisos ni scripts de instalación.
+   - **`docs/stack.md`** quedó actualizado.
 
-### Fase 6 — Documentación y cierre · Estado: Pendiente
-- [ ] `CONTRIBUTING.md`, sección "Formato y editor":
-  - las cinco capas;
-  - las extensiones recomendadas;
-  - `git config core.autocrlf false` en Windows (con `.gitattributes` alcanza: Git no convierte nada por su cuenta);
-  - `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-- [ ] `docs/stack.md`: confirmar las versiones instaladas y anotar `concurrently` si cambia.
-- [ ] `CHANGELOG.md`.
-- [ ] `npm test`, `npm run lint` y `npm run typecheck`; evaluación con los seis agentes; commit, push y PR con OK.
+**Verificación (2026-12-01):**
+- [x] `npm test` corre 79 tests de `scripts/` y los 19 de `apps/api`.
+- [x] `npm run typecheck` corre en `apps/api`.
+- [x] `npm run lint` pasa.
+- [x] Un script que no define ningún workspace falla: "Ningún workspace define el script "build" (workspaces: @cartio/api, @cartio/web, @cartio/shared)", con código 1.
+
+### Fase 6 — Documentación y cierre · Estado: Hecha (en revisión)
+- [x] `CONTRIBUTING.md` › Estándares de código › **Formato y editor**:
+  - la tabla de las cinco capas;
+  - las extensiones recomendadas y los hooks de Git (con el tope de 72 caracteres de commitlint);
+  - `git config core.autocrlf false` y `git config blame.ignoreRevsFile .git-blame-ignore-revs`, una vez por clon (también en "Entorno de desarrollo");
+  - qué hacen `format`, `lint`, `typecheck` y `test`.
+
+  La sección "Tests" aclara que `npm test` corre también los de `scripts/`.
+- [x] `docs/stack.md`: las 11 `devDependencies` de la raíz coinciden con lo instalado (verificado con un script). `concurrently` quedó en 10.0.6, con su nota.
+- [x] `CHANGELOG.md`: una entrada por fase.
+- [x] `npm test`, `npm run lint` y `npm run typecheck` en verde; evaluación con los seis agentes (sin hallazgos altos; los medios, resueltos: tests de `run()`, `tsconfig.json` en web y shared, el plan, el plan base y dos skills que seguían con `--if-present`); push y PR con `Closes #28`.
 
 ## Fuera de alcance
 - `prettier-plugin-tailwindcss`, que ordena las clases de Tailwind: se decide al armar la web (#70).
 - El CI que corre `format:check`, lint y tests: ticket #105.
-- El ADR 0012 (cómo se compilan la API y `packages/shared`): ticket #29.
+- El ADR 0012 (cómo se compilan la API y `packages/shared`): ticket #29. Ahí se suman los `exports` de `packages/shared` y su configuración de build; hoy su `package.json` es mínimo y no tiene código.
+- La configuración de TypeScript propia de la web (DOM, `moduleResolution: bundler`): ticket #69. Su `tsconfig.json` de este ticket solo extiende la base.
 
 ## Riesgos
 - **El formateo inicial toca muchos archivos.** Va en un commit solo, ignorado por `git blame`. Conviene mergearlo rápido para que las ramas abiertas no choquen.

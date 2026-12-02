@@ -118,7 +118,7 @@ Cómo se compila y se consume lo define el ADR 0012 (propuesta: `dist` con refer
 | husky | 9.1.7 | — | Hooks de Git (`pre-commit`, `commit-msg`, `pre-push`) | Sin releases desde 2024, funciona. Alternativa: lefthook |
 | lint-staged | 17.6.0 | — | Lint y formato de lo modificado | — |
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |
-| concurrently | 10.0.7 | — | `npm run dev` de API y web | — |
+| concurrently | 10.0.6 | — | `npm run dev` de API y web | La 10.0.7 tenía 25 días al instalar (#28): se usa la 10.0.6, con las mismas dependencias. Dependabot propone la 10.0.7 con su cooldown |
 | @types/node | 26.6.6 | — | Tipos de Node 26 | — |
 | @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Obligatorios desde la semana 3 |
 

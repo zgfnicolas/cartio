@@ -222,7 +222,8 @@ function main() {
     );
     process.exit(2);
   }
-  let raw = '';
+  /** @type {string} */
+  let raw;
   try {
     raw = readFileSync(0, 'utf8');
   } catch {

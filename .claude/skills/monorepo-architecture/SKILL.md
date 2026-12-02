@@ -16,7 +16,7 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md` (política de versiones
 | Desplegables | `apps/api` (Render) y `apps/web` (Vercel), cada uno por su lado (ADR 0005) |
 | Librería | `packages/shared`: esquemas Zod y tipos que usan la API y la web |
 | Contrato | Esquemas Zod de requests y responses en `packages/shared`; la web los usa para tipar su cliente sobre `fetch` y la API para validar y generar el OpenAPI 3.1 (ADR 0011) |
-| Scripts | La raíz orquesta con `--workspaces --if-present`; cada workspace expone `dev`, `build`, `test`, `lint` y `typecheck` |
+| Scripts | Cada workspace expone sus scripts. En la raíz, `test` y `typecheck` corren con `scripts/run-workspaces.mjs` (fallan si ningún workspace define el script); `lint` corre ESLint y Prettier sobre todo el repo; solo `build` usa `--workspaces --if-present` |
 
 ## 1. Reglas duras
 - **Ningún import entre apps.** `apps/web` nunca importa de `apps/api`, ni siquiera tipos: lo compartido va a `packages/shared` o sale del contrato OpenAPI.

@@ -54,10 +54,10 @@ Una fase por vez por persona; alguien del equipo revisa antes de liberar la sigu
 > - **Front 1:** cuenta web → descubrimiento → cliente;
 > - **Front 2:** comercio y administración → mapa web → asistente web.
 
-### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Pendiente
-- [ ] `package.json` mínimo en `apps/web` y `packages/shared` con `"type": "module"` y `engines` (el de `apps/api` ya existe)
-- [ ] **Prueba del ADR 0012:** armar `packages/shared` con un esquema mínimo y probar la opción 1 (referencias de proyecto con `tsc -b` y una condición de desarrollo en `exports`). Si falla, probar la opción 2 (bundler). Anotar en el ADR el resultado, el build, el arranque y el layout de `dist`, y pasarlo a "Aceptada"
-- [ ] Dependencias de desarrollo de la raíz con las versiones de docs/stack.md, verificadas el día de la instalación:
+### Fase 1 — Herramientas del monorepo · Back 1 · Estado: Hecha, salvo la prueba del ADR 0012 (#28, PR #125 y el PR de las fases 2 a 6; detalle en docs/plans/28-monorepo-tooling.md)
+- [x] `package.json` mínimo en `apps/web` y `packages/shared` con `"type": "module"` y `engines` (el de `apps/api` ya existe)
+- [ ] **Prueba del ADR 0012 (ticket #29):** armar `packages/shared` con un esquema mínimo y probar la opción 1 (referencias de proyecto con `tsc -b` y una condición de desarrollo en `exports`). Si falla, probar la opción 2 (bundler). Anotar en el ADR el resultado, el build, el arranque y el layout de `dist`, y pasarlo a "Aceptada"
+- [x] Dependencias de desarrollo de la raíz con las versiones de docs/stack.md, verificadas el día de la instalación (2026-12-01). Quedaron `typescript-eslint` 8.72.1, `lint-staged` 17.6.0 y `concurrently` 10.0.6: sus parches más nuevos todavía no tenían un mes publicados.
   - `typescript` 6.0.3, `eslint`, `typescript-eslint` y `prettier`;
   - `husky`, `lint-staged`, `@commitlint/cli` y `@commitlint/config-conventional`;
   - `concurrently`.
@@ -66,17 +66,17 @@ Una fase por vez por persona; alguien del equipo revisa antes de liberar la sigu
   - `jose 6.2.19`, `vitest 5.1.2`, `react-router 8.5.3`, `msw 3.0.8`;
   - `testcontainers 12.2.2`, `@testing-library/user-event 14.6.13`, `typescript-eslint 8.72.2`;
   - `lint-staged 17.6.3`, `@types/node 26.6.11`, `@playwright/test 1.65.1`, `barcode-detector 3.2.5`.
-- [ ] Configuración de TypeScript:
-  - `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`;
-  - `apps/api/tsconfig.json` lo extiende;
-  - la configuración de build de la API y de `shared` que salga de la prueba del ADR 0012.
-- [ ] Configuración plana de ESLint.
-- [ ] husky:
+- Configuración de TypeScript:
+  - [x] `tsconfig.base.json` estricto con `noUncheckedIndexedAccess`;
+  - [x] `apps/api/tsconfig.json`, `apps/web/tsconfig.json` y `packages/shared/tsconfig.json` lo extienden;
+  - [ ] la configuración de build de la API y de `shared` que salga de la prueba del ADR 0012 (#29).
+- [x] Configuración plana de ESLint.
+- [x] husky:
   - se activa con el script `"prepare": "husky"`, usando los hooks que ya están en `.husky/` y el `commitlint.config.mjs` de la raíz;
-  - no correr `husky init`, porque pisa `.husky/pre-commit`.
-- [ ] Script `"test:scripts": "node --test \"scripts/**/*.test.mjs\""` en la raíz, incluido en `npm test`
-- [ ] `npm test` y `npm run lint` **fallan si ningún workspace define el script**: se sacan los `--if-present`
-- [ ] `npm install` para actualizar el `package-lock.json`
+  - no se corrió `husky init`, porque pisa `.husky/pre-commit`.
+- [x] Script `"test:scripts": "node --test \"scripts/**/*.test.mjs\""` en la raíz, incluido en `npm test`
+- [x] `npm test` y `npm run typecheck` **fallan si ningún workspace define el script** (`scripts/run-workspaces.mjs`). `npm run lint` corre ESLint y `format:check` sobre todo el repo.
+- [x] `npm install` para actualizar el `package-lock.json`
 
 Criterio:
 - `npm run lint`, `npm run typecheck` y `npm test` en verde, corriendo algo de verdad;

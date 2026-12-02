@@ -92,7 +92,7 @@ Una migración ya aplicada nunca se edita ni se reescribe en la historia: se cor
 ## 4. Hooks, multiplataforma y secretos
 
 - **Hooks con husky:**
-  - `pre-commit`: lint-staged con Prettier y ESLint;
+  - `pre-commit`: lint-staged con Prettier y ESLint (el Markdown no pasa por Prettier);
   - `commit-msg`: commitlint con Conventional Commits;
   - `pre-push`: rechaza el push a `main` y `develop` y solo mira el nombre de la rama, sin correr tests.
 

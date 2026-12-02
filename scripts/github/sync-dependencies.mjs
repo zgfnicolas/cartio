@@ -168,7 +168,8 @@ function main() {
   const currentOnlyInGraph = Object.fromEntries(
     Object.entries(current).map(([n, bs]) => [n, bs.filter((b) => b in deps)]),
   );
-  let today = '';
+  /** @type {string} */
+  let today;
   try {
     checkGraph(currentOnlyInGraph);
     today = `${criticalPathLength(currentOnlyInGraph)} tickets`;

@@ -6,7 +6,7 @@ Requisitos: Node 26 (LTS, con [nvm](https://github.com/nvm-sh/nvm): `nvm use` le
 
 1. Copiar `apps/api/.env.example` a `apps/api/.env` y `apps/web/.env.example` a `apps/web/.env`, y completar los valores. Los secretos reales nunca se suben. En local, `DATABASE_URL` es opcional: sin ella, la API se conecta a la base de Docker.
 2. `docker compose up -d` levanta PostgreSQL con PostGIS y pgvector (puerto 5432, o `DB_PORT`), pgAdmin (http://localhost:5050) y Mailpit (http://localhost:8025).
-3. `npm ci`
+3. `npm ci` (también activa los hooks de Git). En Windows, una vez por clon: `git config core.autocrlf false` y `git config blame.ignoreRevsFile .git-blame-ignore-revs` (ver Estándares de código › Formato y editor).
 4. `npm run db:migrate && npm run db:seed`
 5. `npm run dev`
 
@@ -118,12 +118,35 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 
 ## Estándares de código
 
-- Formato con Prettier (`npm run format`, `npm run format:check`) y lint con ESLint (`npm run lint`).
-  - **Formato:** 100 columnas, 2 espacios, comillas simples, coma final y LF. Está en `.prettierrc.json`, y `.prettierignore` deja afuera lo generado y las skills de terceros.
-  - **Markdown no pasa por Prettier:** alinea las tablas con espacios y agranda los documentos que cargan los agentes. Lo cubre `.editorconfig`.
-  - **Editor:** abrí el repo con las extensiones recomendadas de `.vscode/extensions.json`; `.vscode/settings.json` formatea al guardar.
-  - **Commit:** husky y lint-staged formatean y lintean lo que está en el stage desde la Fase 2 del #28 (`docs/plans/28-monorepo-tooling.md`).
-- TypeScript estricto, sin `any`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.
+### Formato y editor
+Las mismas reglas se aplican en cinco momentos:
+
+| Cuándo | Qué | Configuración |
+|---|---|---|
+| Al escribir | Sangría, fin de línea, UTF-8, línea final | `.editorconfig` |
+| Al guardar | Prettier formatea el archivo | `.vscode/settings.json` |
+| Cuando un agente edita | Prettier formatea el archivo editado | `scripts/hooks/format.mjs` |
+| Al hacer commit | lint-staged corre `eslint --fix` y Prettier sobre lo que está en el stage; commitlint valida el mensaje | `.husky/`, `package.json` › `lint-staged`, `commitlint.config.mjs` |
+| En el PR | `npm run lint` (ESLint y `format:check`) | CI (#105) |
+
+- **Formato:** 100 columnas, 2 espacios, comillas simples, punto y coma, coma final y LF (`.prettierrc.json`). `.prettierignore` deja afuera lo generado, las skills de terceros y la configuración de los agentes.
+- **Markdown no pasa por Prettier:** Prettier alinea las tablas con espacios y agranda los documentos que cargan los agentes. Lo cubre `.editorconfig`.
+- **Editor:** abrí el repo con las extensiones recomendadas de `.vscode/extensions.json` (Prettier, ESLint y EditorConfig). Sirve para VS Code, Cursor y Antigravity.
+- **Hooks de Git:** se activan solos con `npm ci` o `npm install` (script `prepare`).
+  - Un commit con errores de lint o con un mensaje fuera de Conventional Commits se rechaza en local. Eso incluye un encabezado de más de 72 caracteres.
+  - El push directo a `main` o `develop` también se rechaza.
+- **Git en Windows, una vez por clon:**
+  ```bash
+  git config core.autocrlf false                            # .gitattributes ya normaliza a LF
+  git config blame.ignoreRevsFile .git-blame-ignore-revs    # git blame saltea los commits de solo formato
+  ```
+- **Comandos:**
+  - `npm run format` formatea todo;
+  - `npm run lint` corre ESLint y `format:check` sobre todo el monorepo;
+  - `npm run typecheck` y `npm test` corren en los workspaces que definen el script, y **fallan si ninguno lo define** (`scripts/run-workspaces.mjs`).
+
+### Código
+- TypeScript estricto (`tsconfig.base.json`, que extiende cada workspace), sin `any`: ESLint lo rechaza, igual que las promesas sin `await` ni `catch`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.
 - La API sigue la arquitectura en capas por módulo descrita en `AGENTS.md` y `docs/sad.md`.
 
 ## Base de datos
@@ -134,7 +157,7 @@ La lista de lo que usamos, con su versión y motivo, está en [docs/stack.md](do
 
 ## Tests
 
-- `npm test` corre unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers.
+- `npm test` corre los tests de `scripts/` (el guardia, el sync de los agentes y los scripts del tablero) y los de cada workspace: unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers.
 - Todo PR con lógica nueva incluye tests **en el mismo ticket**: unitarios y de servicio siempre, y de integración con Testcontainers cuando la regla la garantiza la base. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
 - En la semana 3 se suma un único E2E con Playwright que recorre el guion de `docs/demo-script.md`.
 

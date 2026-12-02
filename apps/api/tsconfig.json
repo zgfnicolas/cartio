@@ -1,22 +1,14 @@
 {
-  // Mínimo para Drizzle (issue #1). En la Fase 1 pasa a extender tsconfig.base.json de la raíz.
+  // Extiende las reglas comunes del monorepo (tsconfig.base.json) y suma lo propio de la API.
+  // La configuración de build sale del ADR 0012 (#29).
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "es2024",
-    "lib": ["es2024"],
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
     "types": ["node"],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "exactOptionalPropertyTypes": true,
-    // El seed corre con el type stripping nativo de Node 26: imports con .ts y solo sintaxis borrable.
+    // El seed y los tests corren con el type stripping nativo de Node 26: imports con .ts y solo
+    // sintaxis borrable.
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
     "noEmit": true
   },
   "include": ["src", "drizzle.config.ts"]
