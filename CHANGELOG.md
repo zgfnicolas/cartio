@@ -17,6 +17,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - el push directo a `main` o `develop` se rechaza en local.
 
   Se activan solos con `npm install` (script `prepare`).
+- Scripts de la raíz que fallan si no corren nada (#28, Fase 5):
+  - `npm test` corre los tests de `scripts/` y los de cada workspace;
+  - `npm test` y `npm run typecheck` fallan si ningún workspace define el script (`scripts/run-workspaces.mjs`);
+  - `concurrently` 10.0.6 para `npm run dev`.
 - ESLint 10 con typescript-eslint y reglas con tipos (#28, Fase 4):
   - sin `any` y sin promesas olvidadas;
   - `npm run lint` corre ESLint y Prettier sobre todo el monorepo;

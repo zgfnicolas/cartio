@@ -9,7 +9,7 @@ nvm use                 # Node 26
 docker compose up -d    # PostgreSQL (PostGIS + pgvector), pgAdmin, Mailpit
 npm ci                  # dependencias (nunca npm install en CI)
 npm run dev             # web :5173 y API :3000
-npm test                # tests de todos los workspaces
+npm test                # tests de scripts/ y de los workspaces; falla si no corre nada
 npm run lint            # ESLint + Prettier
 npm run typecheck       # tipos
 npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)

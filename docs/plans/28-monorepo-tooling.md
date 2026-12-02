@@ -167,13 +167,28 @@ Un agente ejecuta una fase y se detiene para revisión.
 - [x] **lint-staged frena un commit con errores:** con un `.mjs` de prueba que tenía una variable sin usar, `eslint --fix` falló y lint-staged dejó todo como estaba. El archivo se borró, y las demás modificaciones quedaron intactas.
 - [x] Pasan los 76 tests de `scripts/` y los 19 de `npm test`.
 
-### Fase 5 — Scripts de la raíz · Estado: Pendiente
-1. [ ] Sacar `--if-present` de `test`, `lint` y `typecheck`, para que fallen si ningún workspace define el script.
-2. [ ] `"test:scripts": "node --test \"scripts/**/*.test.mjs\""`, incluido en `npm test`.
-3. [ ] `npm run lint` corre también `format:check`.
-4. [ ] Con OK: `concurrently@10.0.7`, para `npm run dev`, si para entonces ya tiene un mes publicada.
+### Fase 5 — Scripts de la raíz · Estado: Hecha (en revisión)
+1. [x] `test` y `typecheck` ya no usan `--if-present`.
+   - **El problema:** sacar `--if-present` no alcanzaba. `npm run <x> --workspaces` sin esa opción falla si **cualquier** workspace no define el script, y `apps/web` y `packages/shared` todavía no definen ninguno.
+   - **La solución:** `scripts/run-workspaces.mjs`:
+     - corre el script en los workspaces que lo definen y **falla si ninguno lo define**;
+     - lee los workspaces de los patrones del `package.json` de la raíz;
+     - llama al CLI de npm con Node (`npm_execpath`), sin shell, así funciona igual en Windows;
+     - tiene 3 tests en `run-workspaces.test.mjs`.
+   - **`lint`** ya no delega en los workspaces: corre `eslint .` sobre todo el repo (Fase 4).
+   - **`build`** sigue con `--if-present`: ningún workspace compila todavía, y lo ajusta el ticket que arme el build.
+2. [x] `"test:scripts": "node --test \"scripts/**/*.test.mjs\""`, y `npm test` lo corre primero: `npm run test:scripts && node scripts/run-workspaces.mjs test`.
+3. [x] `npm run lint` corre también `format:check`: hecho en la Fase 4.
+4. [x] Con OK: `concurrently@10.0.6`, no la 10.0.7.
+   - **Por qué:** la 10.0.7 tenía 25 días, y la política pide un mes. La 10.0.6 tiene 54 días y las mismas dependencias.
+   - **Revisión:** suma 9 paquetes del registro, ninguno `deprecated`, sin avisos ni scripts de instalación.
+   - **`docs/stack.md`** quedó actualizado.
 
-**Verificación:** `npm test`, `npm run lint` y `npm run typecheck` corren algo de verdad y fallan si se rompe algo.
+**Verificación (2026-12-01):**
+- [x] `npm test` corre 79 tests de `scripts/` y los 19 de `apps/api`.
+- [x] `npm run typecheck` corre en `apps/api`.
+- [x] `npm run lint` pasa.
+- [x] Un script que no define ningún workspace falla: "Ningún workspace define el script "build" (workspaces: @cartio/api, @cartio/web, @cartio/shared)", con código 1.
 
 ### Fase 6 — Documentación y cierre · Estado: Pendiente
 - [ ] `CONTRIBUTING.md`, sección "Formato y editor":
