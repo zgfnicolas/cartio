@@ -16,6 +16,12 @@ src/
 drizzle/             # migraciones generadas (no editar a mano)
 ```
 
+## Arrancar la API
+
+- **Desarrollo:** `npm run dev -w apps/api` corre `src/server.ts` con `--watch` y carga el `.env` de la raíz y el de esta carpeta. `npm run dev` de la raíz también levanta la web, que llega en #69.
+- **Producción:** `npm run build -w apps/api` y `node apps/api/dist/server.js` desde la raíz (ADR 0012).
+- **Salud:** `GET /api/health` (el proceso responde) y `GET /api/health/ready` (además consulta la base). Con `PROXY_SECRET` definido, todo menos `/api/health` exige el header `X-Proxy-Secret` (docs/sad.md).
+
 ## Base de datos
 
 1. `docker compose up -d` levanta PostgreSQL 17 con PostGIS y pgvector, pgAdmin y Mailpit.

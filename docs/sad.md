@@ -110,8 +110,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - Vercel reenvía `/api/*` a la API del entorno: producción a la API de producción, y las vistas previas a la de prueba, con `vercel.ts`.
   - Así la cookie es del propio sitio y **no se habilita CORS en ningún entorno**; en local, Vite hace de proxy.
 - **Solo por el proxy:**
-  - el rewrite de Vercel agrega un header con un secreto del entorno (`PROXY_SECRET`);
-  - en prueba y producción, la API rechaza los pedidos que no lo traen, salvo `/api/health`, que usa el health check de Render;
+  - el rewrite de Vercel agrega el header `X-Proxy-Secret` con un secreto del entorno (`PROXY_SECRET`, de 32 caracteres o más);
+  - en prueba y producción, la API rechaza con 403 (`code: "proxy_required"`) los pedidos que no lo traen o traen otro, salvo `/api/health`, que usa el health check de Render. `/api/health/ready` también lo exige: se despierta por la URL de Vercel;
+  - la comparación es sobre el SHA-256 del header y del secreto, con `timingSafeEqual`, para no revelar el secreto por la longitud ni por el tiempo;
+  - en local `PROXY_SECRET` va vacío y el control queda apagado;
   - así nadie llama directo a `*.onrender.com` para saltear los límites por IP.
 
 ### Abuso y red
