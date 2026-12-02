@@ -1,6 +1,6 @@
 # Plan: herramientas del monorepo (formato, hooks, TypeScript y lint)
 
-Fecha: 2026-12-01 · Issue: #28 (spec #14) · Rama: `chore/28-herramientas-del-monorepo` · Estado: En revisión (fases 1 a 6)
+Fecha: 2026-12-01 · Issue: #28 (spec #14) · Ramas: `chore/28-herramientas-del-monorepo` (Fase 1, PR #125, mergeado) y `chore/28-hooks-de-git` (fases 2 a 6) · Estado: Fase 1 mergeada (#125); fases 2 a 6 en revisión
 
 ## Contexto
 Estado al empezar el ticket (el 2026-12-01, antes de la Fase 1). El repo ya tenía la configuración escrita, pero no las herramientas:
@@ -100,8 +100,8 @@ Un agente ejecuta una fase y se detiene para revisión.
 - **Cómo se corrigió:** reinstalando `prettier@3.9.10` desde el registro. El lock volvió a apuntar al registro, con su `integrity`, y `format:check` volvió a verde. Los demás fragmentos fallaron sin efecto.
 - **Lección:** el texto con backticks se escribe con las herramientas de edición, no con `node -e "…"` en bash.
 
-### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Hecha (en revisión), salvo el paso 0 del hash
-**Rama apilada:** `chore/28-hooks-de-git` sale de la rama de la Fase 1, porque el PR #125 todavía no se mergeó. Cuando se mergee, esta rama pasa a `develop` con `git rebase --onto develop chore/28-herramientas-del-monorepo`, se agrega el hash y se abre el PR.
+### Fase 2 — Hooks de Git: husky, lint-staged y commitlint · Estado: Hecha (en revisión)
+**Rama:** `chore/28-hooks-de-git` empezó apilada sobre la rama de la Fase 1, mientras el PR #125 seguía abierto. Después del merge se pasó a `develop` (paso 0).
 
 0. Primer commit de la fase:
    - [x] `.git-blame-ignore-revs` con el hash del squash del PR #125 (`0ee90db`).
@@ -113,7 +113,7 @@ Un agente ejecuta una fase y se detiene para revisión.
    - ninguno tiene scripts de instalación ni está `deprecated` (77 revisados en el registro);
    - `npm audit --omit=dev` da 0.
 2. [x] Script `"prepare": "husky"`: `core.hooksPath` queda en `.husky/_`. No se corrió `husky init`.
-3. [x] lint-staged en `package.json`, por ahora solo con Prettier; ESLint entra en la Fase 4:
+3. [x] lint-staged en `package.json`, por ahora solo con Prettier. **Lo reemplazó la Fase 4**, que suma ESLint:
    ```json
    "lint-staged": { "*.{ts,tsx,js,mjs,cjs,json,css,yml,yaml}": "prettier --write" }
    ```
@@ -133,6 +133,10 @@ Un agente ejecuta una fase y se detiene para revisión.
    - `skipLibCheck`.
 2. [x] `apps/api/tsconfig.json` extiende la base y deja solo lo propio de la API: `types: ["node"]`, el type stripping de Node 26 (`allowImportingTsExtensions`, `rewriteRelativeImportExtensions` y `erasableSyntaxOnly`) y `noEmit`. La configuración de build sale del ADR 0012 (#29). La web va a sumar el DOM y `moduleResolution: bundler` cuando se arme (#69).
 3. [x] `package.json` mínimos en `apps/web` (`@cartio/web`) y `packages/shared` (`@cartio/shared`), con `private`, `"type": "module"` y `engines`. `npm install` los registra como workspaces: el lock suma solo los dos enlaces, sin dependencias.
+4. [x] Después de la evaluación: `apps/web/tsconfig.json` y `packages/shared/tsconfig.json` mínimos, que extienden la base, para cumplir el criterio "extendido por cada workspace".
+   - Mientras no tengan `src/`, `tsc` da TS18003 ("No inputs were found") en esas carpetas.
+   - No afecta a `npm run typecheck`, porque ninguno de los dos define ese script.
+   - Lo propio de cada uno lo suman #69 y #29.
 
 **Verificación (2026-12-01):**
 - [x] `npm run typecheck` en verde. `tsc --showConfig` muestra que la API hereda todas las reglas de la base.
@@ -190,7 +194,7 @@ Un agente ejecuta una fase y se detiene para revisión.
 - [x] `npm run lint` pasa.
 - [x] Un script que no define ningún workspace falla: "Ningún workspace define el script "build" (workspaces: @cartio/api, @cartio/web, @cartio/shared)", con código 1.
 
-### Fase 6 — Documentación y cierre · Estado: En curso
+### Fase 6 — Documentación y cierre · Estado: Hecha (en revisión)
 - [x] `CONTRIBUTING.md` › Estándares de código › **Formato y editor**:
   - la tabla de las cinco capas;
   - las extensiones recomendadas y los hooks de Git (con el tope de 72 caracteres de commitlint);
@@ -200,12 +204,13 @@ Un agente ejecuta una fase y se detiene para revisión.
   La sección "Tests" aclara que `npm test` corre también los de `scripts/`.
 - [x] `docs/stack.md`: las 11 `devDependencies` de la raíz coinciden con lo instalado (verificado con un script). `concurrently` quedó en 10.0.6, con su nota.
 - [x] `CHANGELOG.md`: una entrada por fase.
-- [ ] `npm test`, `npm run lint` y `npm run typecheck`; evaluación con los seis agentes; push y PR con `Closes #28`.
+- [x] `npm test`, `npm run lint` y `npm run typecheck` en verde; evaluación con los seis agentes (sin hallazgos altos; los medios, resueltos: tests de `run()`, `tsconfig.json` en web y shared, el plan, el plan base y dos skills que seguían con `--if-present`); push y PR con `Closes #28`.
 
 ## Fuera de alcance
 - `prettier-plugin-tailwindcss`, que ordena las clases de Tailwind: se decide al armar la web (#70).
 - El CI que corre `format:check`, lint y tests: ticket #105.
-- El ADR 0012 (cómo se compilan la API y `packages/shared`): ticket #29.
+- El ADR 0012 (cómo se compilan la API y `packages/shared`): ticket #29. Ahí se suman los `exports` de `packages/shared` y su configuración de build; hoy su `package.json` es mínimo y no tiene código.
+- La configuración de TypeScript propia de la web (DOM, `moduleResolution: bundler`): ticket #69. Su `tsconfig.json` de este ticket solo extiende la base.
 
 ## Riesgos
 - **El formateo inicial toca muchos archivos.** Va en un commit solo, ignorado por `git blame`. Conviene mergearlo rápido para que las ramas abiertas no choquen.

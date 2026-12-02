@@ -1,0 +1,6 @@
+{
+  // Extiende las reglas comunes del monorepo. La configuración de build y los `exports` salen
+  // del ADR 0012 (#29).
+  "extends": "../../tsconfig.base.json",
+  "include": ["src"]
+}

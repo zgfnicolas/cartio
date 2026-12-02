@@ -17,6 +17,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - el push directo a `main` o `develop` se rechaza en local.
 
   Se activan solos con `npm install` (script `prepare`).
+- `.git-blame-ignore-revs`: `git blame` saltea el commit que formateó el repo (#28). En local se activa una vez con `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - Scripts de la raíz que fallan si no corren nada (#28, Fase 5):
   - `npm test` corre los tests de `scripts/` y los de cada workspace;
   - `npm test` y `npm run typecheck` fallan si ningún workspace define el script (`scripts/run-workspaces.mjs`);
@@ -25,7 +26,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - sin `any` y sin promesas olvidadas;
   - `npm run lint` corre ESLint y Prettier sobre todo el monorepo;
   - el commit corre `eslint --fix` sobre lo que está en el stage.
-- `tsconfig.base.json` con las reglas estrictas comunes al monorepo; la API la extiende (#28, Fase 3). `apps/web` y `packages/shared` ya tienen su `package.json` y son workspaces.
+- `tsconfig.base.json` con las reglas estrictas comunes al monorepo, que extienden la API, la web y `packages/shared` (#28, Fase 3). `apps/web` y `packages/shared` ya tienen su `package.json` y son workspaces.
 - Formato con Prettier 3.9.10 (#28, Fase 1):
   - `npm run format` y `npm run format:check`;
   - `.prettierrc.json` explícito (100 columnas, 2 espacios, comillas simples, LF) y `.prettierignore` (lo generado, las skills de terceros, la configuración de los agentes y el Markdown);

@@ -59,34 +59,43 @@ export function readWorkspaces(root) {
     });
 }
 
-function main() {
-  const script = process.argv[2];
+/**
+ * Corre el script en cada workspace que lo define, en orden, y corta en el primero que falla.
+ * Devuelve el código de salida: 0 si todo anduvo, 1 si ningún workspace define el script, 2 si
+ * falta el script o el CLI de npm, o el código del workspace que falló.
+ * @param {{ script: string | undefined, root: string, npmCli: string | undefined, log?: (message: string) => void }} options
+ * @returns {number}
+ */
+export function run({ script, root, npmCli, log = (m) => process.stderr.write(`${m}\n`) }) {
   if (!script) {
-    process.stderr.write('Uso: node scripts/run-workspaces.mjs <script>\n');
-    process.exit(2);
+    log('Uso: node scripts/run-workspaces.mjs <script>');
+    return 2;
   }
   /** @type {Workspace[]} */
   let targets;
   try {
-    targets = workspacesWithScript(readWorkspaces(ROOT), script);
+    targets = workspacesWithScript(readWorkspaces(root), script);
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-    process.exit(1);
+    log(error instanceof Error ? error.message : String(error));
+    return 1;
   }
-  // npm expone la ruta de su CLI cuando corre un script: se llama con Node, sin shell, así
-  // funciona igual en Windows (donde `npm` es un .cmd) y los argumentos no pasan por una shell.
-  const npmCli = process.env.npm_execpath;
   if (!npmCli) {
-    process.stderr.write('Corré este script desde npm: npm test, npm run typecheck…\n');
-    process.exit(2);
+    log('Corré este script desde npm: npm test, npm run typecheck…');
+    return 2;
   }
   for (const w of targets) {
     const result = spawnSync(process.execPath, [npmCli, 'run', script, '-w', w.dir], {
-      cwd: ROOT,
+      cwd: root,
       stdio: 'inherit',
     });
-    if (result.status !== 0) process.exit(result.status ?? 1);
+    if (result.status !== 0) return result.status ?? 1;
   }
+  return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// npm expone la ruta de su CLI cuando corre un script (npm_execpath): se llama con Node, sin
+// shell, así funciona igual en Windows (donde `npm` es un .cmd) y los argumentos no pasan por
+// una shell.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exit(run({ script: process.argv[2], root: ROOT, npmCli: process.env.npm_execpath }));
+}
