@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,
     "noEmit": true
   },
-  "include": ["src", "drizzle.config.ts"]
+  "include": ["src", "test", "vitest.config.ts", "drizzle.config.ts"]
 }

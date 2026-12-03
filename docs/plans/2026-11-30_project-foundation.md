@@ -112,14 +112,14 @@ El esqueleto se despliega desde `develop` al entorno de **producción**, solo es
 Criterio: `/api/health/ready` responde 200 por la URL de Vercel y el mail llega.
 
 ### Fase 3 — API base · Back 1 · Estado: En curso
-> **Fase 3a hecha (#30, plan docs/plans/30-api-skeleton.md):** `app.ts` sin `listen` y `server.ts`; variables validadas con Zod (`src/config/env.ts`, que usa `resolveDatabaseUrl`); `GET /api/health` y `GET /api/health/ready` (503 sin base, 30 por minuto por IP); control de `X-Proxy-Secret`; scripts `dev` (con el `.env` de la raíz) y `start`. **#32 implementado** (errores, logs, cache, OpenAPI y `SIGTERM`; plan `docs/plans/32-api-cross-cutting.md`). #33 (Vitest, Supertest y Testcontainers) queda pendiente.
+> **Fase 3a hecha (#30, plan docs/plans/30-api-skeleton.md):** `app.ts` sin `listen` y `server.ts`; variables validadas con Zod (`src/config/env.ts`, que usa `resolveDatabaseUrl`); `GET /api/health` y `GET /api/health/ready` (503 sin base, 30 por minuto por IP); control de `X-Proxy-Secret`; scripts `dev` (con el `.env` de la raíz) y `start`. **#32 implementado** (errores, logs, cache, OpenAPI y `SIGTERM`; plan `docs/plans/32-api-cross-cutting.md`). **#33 implementa Vitest, Supertest, Testcontainers, fixtures y prueba de RN-02** (plan `docs/plans/33-integration-test-infrastructure.md`).
 
 - [ ] Express 5 con `app.ts` (sin `listen`) y `server.ts`; variables de entorno validadas con Zod. La cadena de la base sale de `resolveDatabaseUrl` (`src/db/database-url.ts`), y `dev` carga también el `.env` de la raíz (`--env-file-if-exists=../../.env` antes del de `apps/api`), para que `DB_PORT` funcione en un solo lugar. Los tests de `database-url` pasan de `node:test` a Vitest.
 - [ ] Scripts `start` (`node dist/server.js`) y `dev` (con `--conditions=@cartio/source`), y migración de `test` a Vitest (`build` con `tsc -b tsconfig.build.json` y `test` con `node:test` quedaron en #29, ADR 0012)
 - [ ] `helmet`; `pino-http` con `X-Request-Id` y redacción de credenciales y ubicación; middleware único de errores en formato RFC 9457
 - [ ] `Cache-Control: no-store` por defecto en las respuestas privadas
 - [ ] OpenAPI generado desde Zod en `/api/docs`; `GET /api/health` y `GET /api/health/ready`
-- [ ] Cierre ordenado con `SIGTERM`; Vitest, Supertest y Testcontainers configurados
+- [x] Cierre ordenado con `SIGTERM`; Vitest, Supertest y Testcontainers configurados (#33)
 
 Criterio: `GET /api/health` responde 200 con su test en verde, y un test de integración corre contra Testcontainers.
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { describe, it, type TestContext } from 'node:test';
+import { afterEach, describe, it } from 'vitest';
 import { createApp } from '../app.ts';
 import {
   createDiagnosticsRouter,
@@ -21,7 +21,7 @@ const MAIL_ENV: DiagnosticsEnv = {
   EMBEDDINGS_DTYPE: 'q8',
 };
 
-async function serve(t: TestContext, deps: Partial<DiagnosticsDeps> = {}): Promise<string> {
+async function serve(deps: Partial<DiagnosticsDeps> = {}): Promise<string> {
   const app = createApp({
     env: { TRUST_PROXY_HOPS: 0, PROXY_SECRET: undefined },
     checkDatabase: () => Promise.resolve(),
@@ -30,12 +30,21 @@ async function serve(t: TestContext, deps: Partial<DiagnosticsDeps> = {}): Promi
   const server = await new Promise<Server>((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
-  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  servers.push(server);
   const { port } = server.address() as AddressInfo;
   return `http://localhost:${port}/api/_diag`;
 }
 
 const withToken = { headers: { 'x-diag-token': TOKEN } };
+const servers: Server[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    servers
+      .splice(0)
+      .map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
+  );
+});
 
 describe('loadDiagnosticsEnv', () => {
   it('sin DIAG_ENABLED=1 los diagnósticos quedan apagados', () => {
@@ -68,8 +77,8 @@ describe('loadDiagnosticsEnv', () => {
 });
 
 describe('diagnósticos', () => {
-  it('sin el token o con otro responden 404, como una ruta que no existe', async (t) => {
-    const base = await serve(t);
+  it('sin el token o con otro responden 404, como una ruta que no existe', async () => {
+    const base = await serve();
     const withoutToken = await fetch(`${base}/proxy`);
     assert.equal(withoutToken.status, 404);
     assert.equal(((await withoutToken.json()) as { code: string }).code, 'not_found');
@@ -77,8 +86,8 @@ describe('diagnósticos', () => {
     assert.equal(wrongToken.status, 404);
   });
 
-  it('proxy devuelve la cadena de X-Forwarded-For sin repetir el token', async (t) => {
-    const base = await serve(t);
+  it('proxy devuelve la cadena de X-Forwarded-For sin repetir el token', async () => {
+    const base = await serve();
     const res = await fetch(`${base}/proxy`, {
       headers: { ...withToken.headers, 'x-forwarded-for': '203.0.113.7, 198.51.100.2' },
     });
@@ -91,8 +100,8 @@ describe('diagnósticos', () => {
     assert.equal(body.ipByHops['3'], '203.0.113.7');
   });
 
-  it('sse manda los eventos configurados y cierra', async (t) => {
-    const base = await serve(t, { sseIntervalMs: 5, sseEvents: 3 });
+  it('sse manda los eventos configurados y cierra', async () => {
+    const base = await serve({ sseIntervalMs: 5, sseEvents: 3 });
     const res = await fetch(`${base}/sse`, withToken);
     assert.match(res.headers.get('content-type') ?? '', /^text\/event-stream/);
     const events = (await res.text()).split('\n\n').filter(Boolean);
@@ -100,14 +109,14 @@ describe('diagnósticos', () => {
     assert.match(events[2] ?? '', /"n":3/);
   });
 
-  it('mail llama a Mailjet con el destinatario fijo y responde 202', async (t) => {
+  it('mail llama a Mailjet con el destinatario fijo y responde 202', async () => {
     let call: { url: string; body: string } | undefined;
     const fetchImpl: typeof fetch = (input, init) => {
       const url = input instanceof Request ? input.url : input.toString();
       call = { url, body: typeof init?.body === 'string' ? init.body : '' };
       return Promise.resolve(Response.json({ Messages: [{ Status: 'success' }] }));
     };
-    const base = await serve(t, { fetchImpl });
+    const base = await serve({ fetchImpl });
     const res = await fetch(`${base}/mail`, { method: 'POST', ...withToken });
     assert.equal(res.status, 202);
     assert.deepEqual(await res.json(), { mailjetHttpStatus: 200, messageStatus: 'success' });
@@ -119,15 +128,15 @@ describe('diagnósticos', () => {
     assert.deepEqual(sent.Messages[0]?.To, [{ Email: 'destino@example.test' }]);
   });
 
-  it('mail permite uno por minuto', async (t) => {
+  it('mail permite uno por minuto', async () => {
     const fetchImpl: typeof fetch = () => Promise.resolve(Response.json({ Messages: [{}] }));
-    const base = await serve(t, { fetchImpl });
+    const base = await serve({ fetchImpl });
     assert.equal((await fetch(`${base}/mail`, { method: 'POST', ...withToken })).status, 202);
     const second = await fetch(`${base}/mail`, { method: 'POST', ...withToken });
     assert.equal(second.status, 429);
   });
 
-  it('mail responde 503 si falta la configuración de Mailjet', async (t) => {
+  it('mail responde 503 si falta la configuración de Mailjet', async () => {
     const app = createApp({
       env: { TRUST_PROXY_HOPS: 0, PROXY_SECRET: undefined },
       checkDatabase: () => Promise.resolve(),
@@ -136,7 +145,7 @@ describe('diagnósticos', () => {
     const server = await new Promise<Server>((resolve) => {
       const s = app.listen(0, () => resolve(s));
     });
-    t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+    servers.push(server);
     const { port } = server.address() as AddressInfo;
     const res = await fetch(`http://localhost:${port}/api/_diag/mail`, {
       method: 'POST',
@@ -146,9 +155,9 @@ describe('diagnósticos', () => {
     assert.equal(((await res.json()) as { code: string }).code, 'mail_not_configured');
   });
 
-  it('memory carga el modelo una sola vez y devuelve la memoria antes y después', async (t) => {
+  it('memory carga el modelo una sola vez y devuelve la memoria antes y después', async () => {
     let loads = 0;
-    const base = await serve(t, {
+    const base = await serve({
       loadEmbedder: () => {
         loads += 1;
         return Promise.resolve(() => Promise.resolve({ dims: [1, 384] }));

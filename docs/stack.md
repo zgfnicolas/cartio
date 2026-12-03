@@ -54,6 +54,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
 | @supabase/storage-js | 2.119.0 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
 | vitest | 5.1.0 | 5.0.5 | Tests | — |
+| vite | 8.4.0 | — | Peer de Vitest en `apps/api` | Vitest lo requiere para resolver su runtime en el monorepo |
 | supertest | 7.3.2 | — | Tests HTTP | — |
 | testcontainers, @testcontainers/postgresql | 12.2.1 | — | PostgreSQL real en los tests | Las dos en la misma versión |
 | @types/express, @types/pg, @types/supertest, @types/nodemailer | 5.0.6, 8.23.1, 7.2.1, 8.0.2 | — | Tipos | — |

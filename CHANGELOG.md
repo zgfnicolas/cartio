@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Infraestructura de pruebas de la API (#33): Vitest, Supertest, PostgreSQL efímero con Testcontainers, migraciones automáticas, fixtures y caso de persistencia de RN-02.
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado
