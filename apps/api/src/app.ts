@@ -1,4 +1,4 @@
-import express, { type Express } from 'express';
+import express, { type Express, type Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { Env } from './config/env.ts';
 import { buildHealthPayload, createReadyHandler } from './health.ts';
@@ -9,6 +9,7 @@ export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
   checkDatabase: () => Promise<void>;
   readyTimeoutMs?: number;
+  diagnostics?: Router; // temporal (#31): solo en la rama chore/31-diagnosticos-render
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -43,6 +44,8 @@ export function createApp(deps: AppDeps): Express {
     readyLimiter,
     createReadyHandler({ checkDatabase, timeoutMs: deps.readyTimeoutMs ?? 2000 }),
   );
+
+  if (deps.diagnostics) app.use('/api/_diag', deps.diagnostics);
 
   app.use((_req, res) =>
     sendProblem(res, { status: 404, code: 'not_found', title: 'No encontramos esta ruta' }),
