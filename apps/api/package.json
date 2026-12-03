@@ -22,11 +22,13 @@
     "@asteasolutions/zod-to-openapi": "9.1.0",
     "@cartio/shared": "0.0.0",
     "@huggingface/transformers": "4.3.2",
+    "@supabase/storage-js": "2.119.0",
     "argon2": "0.45.2",
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "express-rate-limit": "8.7.5",
     "helmet": "8.3.0",
+    "nodemailer": "10.6.2",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
@@ -35,6 +37,7 @@
   "devDependencies": {
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
+    "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11"
   }
