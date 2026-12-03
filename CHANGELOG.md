@@ -3,6 +3,9 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+### Agregado
+- Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
+
 ### Cambiado
 - Tickets del MVP desacoplados (spec #119): un ticket queda bloqueado solo si usa código de otro. El camino crítico baja de 18 a 9 tickets y, después de la base, cuatro carriles avanzan en paralelo.
   - #33 suma los fixtures de prueba, #34 el adaptador de Storage y #39 (núcleo de auth) pasa a la base.

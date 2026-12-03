@@ -93,6 +93,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   | 429 | Un límite de RNF-08 o RN-31 |
   | 503 | El proveedor de IA saturado o una dependencia caída |
 - **Validación:** Zod en cuerpo, parámetros, query y variables de entorno.
+- **Base transversal implementada en #32:** `pino-http` agrega `X-Request-Id` y logs JSON con redacción; `helmet` añade headers de seguridad; el parser JSON limita el cuerpo a 100 kB; las respuestas usan `Cache-Control: no-store` por defecto. El único middleware de errores convierte errores de Zod a 400, body-parser a 413, errores tipados a su status y errores inesperados a 500, sin exponer internals. El documento OpenAPI 3.1 se publica como JSON en `/api/docs`, generado con `@asteasolutions/zod-to-openapi` desde los mismos esquemas Zod.
 - **Idempotencia:**
   - los `POST` de visitas y canjes aceptan `Idempotency-Key`;
   - la clave se guarda por usuario, ruta y clave, con el hash del cuerpo;

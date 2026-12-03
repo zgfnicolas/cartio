@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { healthResponseSchema, type HealthResponse } from '@cartio/shared';
-import { sendProblem } from './middlewares/problem.ts';
+import { ApiError } from './middlewares/problem.ts';
 
 /** Devuelve el cuerpo validado para `GET /api/health` usando el contrato de `@cartio/shared`. */
 export function buildHealthPayload(): HealthResponse {
@@ -27,11 +27,7 @@ export function createReadyHandler(options: {
       await Promise.race([checkDatabase(), timeout]);
       res.status(200).json(buildHealthPayload());
     } catch {
-      sendProblem(res, {
-        status: 503,
-        code: 'service_unavailable',
-        title: 'El servicio no está disponible',
-      });
+      throw new ApiError(503, 'service_unavailable', 'El servicio no está disponible');
     } finally {
       clearTimeout(timer);
     }
