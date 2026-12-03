@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { describe, it } from 'vitest';
 import { buildHealthPayload } from './health.ts';
 
 describe('buildHealthPayload', () => {
@@ -9,8 +11,21 @@ describe('buildHealthPayload', () => {
 });
 
 describe('@cartio/shared', () => {
-  it('rechaza deep imports fuera de exports en @cartio/shared', async () => {
-    const deepPath = '@cartio/shared/src/index.ts';
-    await assert.rejects(() => import(deepPath), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+  it('rechaza deep imports fuera de exports en @cartio/shared', () => {
+    assert.throws(
+      () =>
+        execFileSync(
+          process.execPath,
+          ['--input-type=module', '-e', "import('@cartio/shared/src/index.ts')"],
+          {
+            cwd: resolve(import.meta.dirname, '..'),
+            stdio: 'pipe',
+          },
+        ),
+      (error: unknown) =>
+        error instanceof Error &&
+        'stderr' in error &&
+        String(error.stderr).includes('ERR_PACKAGE_PATH_NOT_EXPORTED'),
+    );
   });
 });

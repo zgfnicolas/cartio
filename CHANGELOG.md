@@ -10,6 +10,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - plantillas de verificación, recuperación, bienvenida del dueño y aviso de intento de registro, con el nombre escapado y el token en el fragmento;
   - Storage con rutas que elige el servidor, URLs firmadas de subida, validación de lo subido, borrado y URL pública;
   - `webPaths` en `packages/shared` con las rutas de la web de los enlaces.
+- Infraestructura de pruebas de la API (#33): Vitest, Supertest, PostgreSQL efímero con Testcontainers, migraciones automáticas, fixtures y caso de persistencia de RN-02.
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado

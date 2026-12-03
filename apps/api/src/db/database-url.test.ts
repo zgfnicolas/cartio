@@ -1,6 +1,5 @@
-// Con node:test y el type stripping de Node 26, sin dependencias. Pasa a Vitest en la Fase 3.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { describeDatabaseTarget, resolveDatabaseUrl } from './database-url.ts';
 
 describe('resolveDatabaseUrl', () => {

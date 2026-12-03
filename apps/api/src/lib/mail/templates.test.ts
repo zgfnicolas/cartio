@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { buildTokenLink, escapeHtml, renderMail, type MailTemplateInput } from './templates.ts';
 
 const ORIGIN = 'https://cartio.example.test';

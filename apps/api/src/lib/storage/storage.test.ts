@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { ApiError } from '../../middlewares/problem.ts';
 import { loadStorageConfig } from './storage-config.ts';
 import { createImageStorage, isImagePath, MAX_IMAGE_BYTES } from './storage.ts';

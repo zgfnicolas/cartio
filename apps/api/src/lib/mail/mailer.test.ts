@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { createMailer, type MailLogger } from './mailer.ts';
 import type { Mail } from './templates.ts';
 import { MailDeliveryError, type MailMessage, type MailTransport } from './transports.ts';

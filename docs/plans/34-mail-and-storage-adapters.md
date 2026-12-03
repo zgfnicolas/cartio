@@ -66,9 +66,9 @@ Se apoya en el #32 (ya en `develop`): `logger.ts` (pino) y `ApiError` en `middle
 | `@types/nodemailer` | 8.0.2 | `apps/api` (dev) | |
 | `@supabase/storage-js` | 2.119.0 | `apps/api` | Sin avisos; la 2.120.0 no cumple el mes |
 
-## Tests (`node:test`, como en `develop`)
+## Tests (Vitest, proyecto `unit`)
 
-El #33 (Vitest) avanza en paralelo: el que mergee segundo adapta los tests del otro (CONTRIBUTING › dos tickets en el mismo lugar).
+Se escribieron con `node:test`. El #33 se mergeó antes en `develop` y pasó la API a Vitest; al traer `develop` a esta rama, los tests de `lib/` pasaron a importar `describe` e `it` de `vitest` (CONTRIBUTING › dos tickets en el mismo lugar).
 
 - `mailer.test.ts`: no espera el envío; error del transporte capturado y logueado sin el email; tope (el 151 se saltea, salvo las verificaciones); el contador se reinicia al día siguiente; `drain()`.
 - `templates.test.ts`: nombre con `<script>` escapado; token en el fragmento y nunca en el query; `WEB_ORIGIN` sin `/` final.
@@ -104,7 +104,12 @@ El #33 (Vitest) avanza en paralelo: el que mergee segundo adapta los tests del o
   También los bajos: el transporte recibe solo `to`, `subject`, `text` y `html`; timeouts y tipo `Transporter` en SMTP; sin saltos de línea en el nombre del remitente; `drain()` en bucle; saludo "Hola:" sin nombre; tests de `SMTP_PORT`, configuración parcial de Storage y 503 de `createSignedUpload`; `sad.md`, `.env.example` y `apps/api/README.md`.
 
   **Justificado sin cambio:** las verificaciones pasan el tope sin un límite propio, como pide RNF-08; las protegen los límites por email y por IP de RNF-08 en las rutas del #35 y el #37. El contador cuenta también los envíos que fallan (conservador, como Mailjet). Fuera de este ticket: las secciones duplicadas de `CHANGELOG.md` (vienen de entradas anteriores) y mover `ApiError` fuera de `middlewares/` (#32).
-- [ ] Commit, push y PR con `Closes #34`, con OK.
+- [x] Commit, push y PR #133 con `Closes #34`.
+- [x] Conflictos con `develop` después del #33 (Vitest), resueltos con un merge de `develop` en la rama, sin reescribir la historia:
+  - `CHANGELOG.md`: quedan las entradas del #34 y del #33;
+  - `package-lock.json`: el de `develop` más `npm install`, que suma `nodemailer`, `@supabase/storage-js` y `@types/nodemailer` (`npm audit --omit=dev`: 0);
+  - los 5 archivos de tests de `lib/` importan de `vitest`;
+  - typecheck, lint y build en verde; `npm test` con 98 tests de la API (unitarios e integración con Testcontainers), 85 de scripts y 2 de shared.
 
 ## Fuera de alcance
 
