@@ -52,3 +52,15 @@ drizzle/             # migraciones generadas (no editar a mano)
 Nunca se usa así en un pgAdmin expuesto en un servidor.
 
 `PGADMIN_DEFAULT_EMAIL` y `PGADMIN_DEFAULT_PASSWORD` ya no sirven para entrar, pero la imagen los pide para arrancar.
+
+## Tests
+
+Los tests unitarios corren con Vitest y Supertest sin abrir puertos. La suite de integración usa Testcontainers y construye una imagen efímera desde `docker/db/Dockerfile`; necesitás Docker Desktop (o un daemon Docker compatible) iniciado.
+
+```bash
+npm test                         # scripts del repo, unitarios e integración
+npm run test:unit -w apps/api    # solo API unitaria
+npm run test:integration -w apps/api
+```
+
+La suite de integración nunca carga `.env`, no usa la base local ni ejecuta el seed. Al comenzar construye/arranca PostgreSQL con PostGIS y pgvector, crea una base aislada, aplica las migraciones una vez y corre las pruebas en serie. Entre casos limpia las tablas de la base efímera con `TRUNCATE ... RESTART IDENTITY CASCADE`; al terminar cierra el pool y elimina el contenedor. Si falla antes de iniciar, revisá que Docker esté disponible y que el daemon pueda construir la imagen.
