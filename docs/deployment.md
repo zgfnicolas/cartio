@@ -37,12 +37,16 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
 | `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
 | `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
+| `MAILJET_API_KEY`, `MAILJET_API_SECRET` | — | las de Mailjet | las de Mailjet |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | opcionales: sin ellas, Storage responde 503 | las del proyecto de prueba | las del proyecto de producción |
+| `STORAGE_BUCKET` | `images` | `images` | `images` |
 | `NODE_VERSION` (Render) | — | `26` **(a medir)** | `26` **(a medir)** |
 | `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
 | `TRUST_PROXY_HOPS` | `0` | **(a medir)** | **(a medir)** |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
+- **Validación (#34):** con `NODE_ENV=production`, `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https; `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY`. Los adaptadores todavía no se cargan al arrancar: lo hacen los tickets que los usan (#35, #38, #40). Antes de mergear esos tickets, las variables tienen que estar en Render.
 
 ## Render (API)
 

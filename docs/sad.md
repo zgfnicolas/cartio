@@ -91,7 +91,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   | 413 | Cuerpo de más de 100 kB |
   | 422 | La misma `Idempotency-Key` con otro cuerpo |
   | 429 | Un límite de RNF-08 o RN-31 |
-  | 503 | El proveedor de IA saturado o una dependencia caída |
+  | 503 | El proveedor de IA saturado o una dependencia caída o sin configurar (por ejemplo, Storage) |
 - **Validación:** Zod en cuerpo, parámetros, query y variables de entorno.
 - **Base transversal implementada en #32:** `pino-http` agrega `X-Request-Id` y logs JSON con redacción; `helmet` añade headers de seguridad; el parser JSON limita el cuerpo a 100 kB; las respuestas usan `Cache-Control: no-store` por defecto. El único middleware de errores convierte errores de Zod a 400, body-parser a 413, errores tipados a su status y errores inesperados a 500, sin exponer internals. El documento OpenAPI 3.1 se publica como JSON en `/api/docs`, generado con `@asteasolutions/zod-to-openapi` desde los mismos esquemas Zod.
 - **Idempotencia:**
@@ -148,6 +148,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - el bucket limita el tipo y el tamaño, así que el servidor no confía en el recorte del celular;
   - la base guarda la ruta que la API firmó, nunca una URL enviada por el cliente;
   - al borrar una reseña o dar de baja a su autor, se borran los archivos (RN-17).
+  - **Adaptador:** `src/lib/storage/` (#34), sobre `@supabase/storage-js` con la clave de servicio, que nunca sale de la API. Arma la ruta `<carpeta>/<id>/<uuid>.<ext>` (`avatars`, `merchants` o `reviews`) y firma la subida. `verifyUploadedImage` valida en el servidor lo subido (JPG, PNG o WebP de 2 MB como máximo) y, si no cumple, lo borra y responde 400 `invalid_image`. Solo lee, borra o publica rutas con la forma que arma él. Sin `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY` en local, responde 503 `storage_not_configured`.
 
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
@@ -156,8 +157,12 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - se arman con el `WEB_ORIGIN` del entorno;
   - el token va en el fragmento (`#token=…`), así no queda en los logs ni viaja en el `Referer`, y la web lo canjea por `POST`;
   - la web manda `Referrer-Policy: no-referrer`.
+  - las rutas de la web (`/verificar-email`, `/recuperar-contrasena`, `/definir-contrasena`) salen de `webPaths` en `packages/shared`, que usan la API y la web.
 - **Envío:** el mail se envía después de responder, con los errores capturados y logueados. Así el tiempo de respuesta no revela si un email existe.
-- **Plantillas:** el nombre del usuario se escapa en el HTML del mail.
+  - **Adaptador:** `src/lib/mail/` (#34). `sendInBackground` no se espera: arranca con `setImmediate`, después de la respuesta. Sin reintentos: un fallo se loguea y el usuario puede pedir el reenvío.
+  - **Logs:** `mail.sent`, `mail.failed` y `mail.skipped_daily_limit`, con el tipo de mail y el transporte; nunca el email, el token ni el mensaje de un error de SMTP, que puede traer la dirección.
+- **Tope diario (RNF-08):** 150 por día UTC, como el cupo de Mailjet; al llegar, solo salen las verificaciones. El contador vive en memoria y se pierde si Render duerme o reinicia; el respaldo es el tope propio de Mailjet (200 por día). Si los mails del día se acercan a 150, el contador pasa a la base.
+- **Plantillas:** el nombre del usuario se escapa en el HTML del mail. Hay cuatro: verificación (24 h), recuperación (1 h), bienvenida del dueño (24 h) y aviso de intento de registro con un email que ya existe (HU-01).
 - **Spam:** la interfaz avisa "Si no te llega, revisá spam".
 
 ### Logs y observabilidad
