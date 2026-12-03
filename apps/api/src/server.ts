@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { loadEnv, type Env } from './config/env.ts';
 import { createDb } from './db/client.ts';
@@ -7,6 +8,7 @@ import {
   loadDiagnosticsEnv,
   type DiagnosticsEnv,
 } from './diagnostics/diagnostics.ts';
+import { logger } from './logger.ts';
 
 let env: Env;
 let diagnosticsEnv: DiagnosticsEnv | null;
@@ -14,7 +16,10 @@ try {
   env = loadEnv(process.env);
   diagnosticsEnv = loadDiagnosticsEnv(process.env);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  logger.fatal(
+    { errorName: error instanceof Error ? error.name : 'UnknownError' },
+    'Configuración inválida',
+  );
   process.exit(1);
 }
 
@@ -24,18 +29,43 @@ const app = createApp({
   checkDatabase: () => pingDatabase(db),
   ...(diagnosticsEnv && { diagnostics: createDiagnosticsRouter({ env: diagnosticsEnv }) }),
 });
-if (diagnosticsEnv) console.info('Diagnósticos temporales activos en /api/_diag (#31)');
+if (diagnosticsEnv) logger.info('Diagnósticos temporales activos en /api/_diag (#31)');
 
-const server = app.listen(env.PORT, (error?: Error) => {
-  if (error) {
-    console.error(error.message);
-    process.exit(1);
-  }
-  console.info(`API escuchando en el puerto ${env.PORT}`);
-});
-
-// Mayores que el idle timeout del proxy de Render, para que el proxy cierre la conexión primero.
+const server = createServer(app);
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 
-// #32: reemplaza console por pino y suma el apagado ordenado ante SIGTERM.
+server.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, 'API escuchando');
+});
+
+let shuttingDown = false;
+process.once('SIGTERM', () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info('Apagado ordenado iniciado');
+
+  const forceExit = setTimeout(() => {
+    logger.error('Se agotó el tiempo para cerrar el servidor');
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+
+  server.close((error) => {
+    if (error) logger.error({ errorName: error.name }, 'Falló el cierre del servidor HTTP');
+    void db.$client
+      .end()
+      .then(() => {
+        clearTimeout(forceExit);
+        logger.info('Servidor y conexiones a la base cerrados');
+        process.exit(error ? 1 : 0);
+      })
+      .catch((closeError: unknown) => {
+        logger.error(
+          { errorName: closeError instanceof Error ? closeError.name : 'UnknownError' },
+          'Falló el cierre del pool de base de datos',
+        );
+        process.exit(1);
+      });
+  });
+});

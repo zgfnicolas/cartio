@@ -1,9 +1,15 @@
 import express, { type Express, type Router } from 'express';
+import type { IncomingMessage } from 'node:http';
 import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { randomUUID } from 'node:crypto';
 import type { Env } from './config/env.ts';
 import { buildHealthPayload, createReadyHandler } from './health.ts';
-import { sendProblem } from './middlewares/problem.ts';
+import { ApiError, errorHandler } from './middlewares/problem.ts';
 import { requireProxySecret } from './middlewares/proxy-secret.ts';
+import { openApiDocument } from './openapi.ts';
+import { logger } from './logger.ts';
 
 export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
@@ -19,6 +25,61 @@ export function createApp(deps: AppDeps): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const incomingId = req.headers['x-request-id'];
+        const requestId =
+          typeof incomingId === 'string' && /^[\w.-]{1,128}$/.test(incomingId)
+            ? incomingId
+            : randomUUID();
+        res.setHeader('X-Request-Id', requestId);
+        return requestId;
+      },
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers.x-proxy-secret',
+          'res.headers.set-cookie',
+          'res.headers.authorization',
+          'req.body.password',
+          'req.body.currentPassword',
+          'req.body.newPassword',
+          'req.body.token',
+          'req.body.refreshToken',
+          'req.body.location',
+          'req.body.latitude',
+          'req.body.longitude',
+        ],
+        censor: '[REDACTED]',
+      },
+      serializers: {
+        req: (
+          req: IncomingMessage & {
+            id?: string | number;
+            remoteAddress?: string;
+            remotePort?: number;
+          },
+        ) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url?.split('?')[0],
+          headers: req.headers,
+          remoteAddress: req.remoteAddress,
+          remotePort: req.remotePort,
+        }),
+      },
+    }),
+  );
+  app.use(helmet());
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(express.json({ limit: '100kb' }));
+
   // Sin dependencias: es el health check de Render y tiene que responder aunque caiga la base.
   app.get('/api/health', (_req, res) => {
     res.status(200).json(buildHealthPayload());
@@ -26,18 +87,16 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(requireProxySecret(env.PROXY_SECRET));
 
+  app.get('/api/docs', (_req, res) => res.json(openApiDocument));
+
   // 30 por minuto por IP (docs/sad.md › Abuso y red); estado nuevo por app para los tests.
   const readyLimiter = rateLimit({
     windowMs: 60_000,
     limit: 30,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    handler: (_req, res) =>
-      sendProblem(res, {
-        status: 429,
-        code: 'rate_limited',
-        title: 'Demasiados pedidos, probá en un minuto',
-      }),
+    handler: (_req, _res, next) =>
+      next(new ApiError(429, 'rate_limited', 'Demasiados pedidos, probá en un minuto')),
   });
   app.get(
     '/api/health/ready',
@@ -46,10 +105,8 @@ export function createApp(deps: AppDeps): Express {
   );
 
   if (deps.diagnostics) app.use('/api/_diag', deps.diagnostics);
-
-  app.use((_req, res) =>
-    sendProblem(res, { status: 404, code: 'not_found', title: 'No encontramos esta ruta' }),
-  );
+  app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
+  app.use(errorHandler);
 
   return app;
 }

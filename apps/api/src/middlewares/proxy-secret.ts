@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
-import { sendProblem } from './problem.ts';
+import { ApiError } from './problem.ts';
 
 export const PROXY_SECRET_HEADER = 'x-proxy-secret';
 
@@ -14,7 +14,7 @@ export function requireProxySecret(secret: string | undefined): RequestHandler {
   return (req, res, next) => {
     const header = req.headers[PROXY_SECRET_HEADER];
     if (typeof header !== 'string' || !timingSafeEqual(sha256(header), expected)) {
-      sendProblem(res, { status: 403, code: 'proxy_required', title: 'Acceso no permitido' });
+      next(new ApiError(403, 'proxy_required', 'Acceso no permitido'));
       return;
     }
     next();

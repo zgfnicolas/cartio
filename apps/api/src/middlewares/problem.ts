@@ -1,13 +1,77 @@
-import type { Response } from 'express';
+import type { ErrorRequestHandler, Response } from 'express';
+import { ZodError } from 'zod';
 
 export type Problem = { status: number; code: string; title: string };
 
-// Helper transitorio: #32 lo absorbe en el middleware único de errores RFC 9457.
-export function sendProblem(res: Response, problem: Problem): void {
-  res.status(problem.status).type('application/problem+json').json({
-    type: 'about:blank',
-    title: problem.title,
-    status: problem.status,
-    code: problem.code,
-  });
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly title: string;
+
+  constructor(status: number, code: string, title: string) {
+    super(title);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.title = title;
+  }
 }
+
+// Serializa un error RFC 9457 con el request id asociado al pedido.
+export function sendProblem(res: Response, problem: Problem, requestId?: string): void {
+  res
+    .status(problem.status)
+    .type('application/problem+json')
+    .json({
+      type: 'about:blank',
+      title: problem.title,
+      status: problem.status,
+      code: problem.code,
+      ...(requestId === undefined ? {} : { requestId }),
+    });
+}
+
+export function problemFor(error: unknown): Problem {
+  if (error instanceof ApiError) {
+    return { status: error.status, code: error.code, title: error.title };
+  }
+  if (error instanceof ZodError) {
+    return { status: 400, code: 'validation_failed', title: 'Revisá los datos enviados' };
+  }
+  if (isBodyTooLarge(error)) {
+    return {
+      status: 413,
+      code: 'payload_too_large',
+      title: 'El pedido supera el tamaño permitido',
+    };
+  }
+  return { status: 500, code: 'internal_error', title: 'Ocurrió un error inesperado' };
+}
+
+function isBodyTooLarge(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'type' in error &&
+    error.type === 'entity.too.large'
+  );
+}
+
+export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
+  const problem = problemFor(error);
+  req.log?.error(
+    { errorName: error instanceof Error ? error.name : 'UnknownError', code: problem.code },
+    'Falló el pedido',
+  );
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const requestId =
+    typeof req.id === 'string'
+      ? req.id
+      : typeof req.id === 'number'
+        ? req.id.toFixed(0)
+        : undefined;
+  sendProblem(res, problem, requestId);
+};

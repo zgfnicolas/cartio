@@ -31,6 +31,29 @@ describe('app', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { status: 'ok' });
     assert.equal(res.headers.get('x-powered-by'), null);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.ok(res.headers.get('x-request-id'));
+  });
+
+  it('GET /api/docs publica OpenAPI 3.1 desde los esquemas Zod', async (t) => {
+    const base = await serve(t);
+    const res = await fetch(`${base}/api/docs`);
+    assert.equal(res.status, 200);
+    const document = (await res.json()) as { openapi: string; paths: Record<string, unknown> };
+    assert.equal(document.openapi, '3.1.0');
+    assert.ok('/api/health' in document.paths);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  });
+
+  it('un cuerpo JSON mayor a 100 kB responde 413 problem+json', async (t) => {
+    const base = await serve(t);
+    const res = await fetch(`${base}/api/no-existe`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ value: 'x'.repeat(101 * 1024) }),
+    });
+    assert.equal(res.status, 413);
+    assert.equal(((await res.json()) as { code: string }).code, 'payload_too_large');
   });
 
   it('GET /api/health/ready responde 200 cuando la base responde', async (t) => {
