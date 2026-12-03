@@ -2,17 +2,29 @@ import { createApp } from './app.ts';
 import { loadEnv, type Env } from './config/env.ts';
 import { createDb } from './db/client.ts';
 import { pingDatabase } from './db/ping.ts';
+import {
+  createDiagnosticsRouter,
+  loadDiagnosticsEnv,
+  type DiagnosticsEnv,
+} from './diagnostics/diagnostics.ts';
 
 let env: Env;
+let diagnosticsEnv: DiagnosticsEnv | null;
 try {
   env = loadEnv(process.env);
+  diagnosticsEnv = loadDiagnosticsEnv(process.env);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
 
 const db = createDb(env.DATABASE_URL);
-const app = createApp({ env, checkDatabase: () => pingDatabase(db) });
+const app = createApp({
+  env,
+  checkDatabase: () => pingDatabase(db),
+  ...(diagnosticsEnv && { diagnostics: createDiagnosticsRouter({ env: diagnosticsEnv }) }),
+});
+if (diagnosticsEnv) console.info('Diagnósticos temporales activos en /api/_diag (#31)');
 
 const server = app.listen(env.PORT, (error?: Error) => {
   if (error) {
