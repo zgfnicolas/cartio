@@ -1,35 +1,21 @@
-import { createHmac } from 'node:crypto';
+import { createAccessTokenService, type AccessTokenPrincipal } from '../../src/lib/access-token.ts';
 
-const TEST_ISSUER = 'cartio-integration-tests';
-const TEST_AUDIENCE = 'cartio-api-tests';
-const TEST_SIGNING_KEY = 'only-for-tests-never-load-production-secrets';
+export const TEST_JWT_SECRET = 'only-for-tests-never-load-production-secrets-0123456789';
 
-type TestSessionOptions = {
-  userId: string;
-  role?: 'customer' | 'admin';
+type TestSessionOptions = Omit<AccessTokenPrincipal, 'emailVerified'> & {
+  emailVerified?: boolean;
   now?: Date;
 };
-
-function encode(value: object): string {
-  return Buffer.from(JSON.stringify(value)).toString('base64url');
-}
 
 export function createTestSession({
   userId,
   role = 'customer',
+  emailVerified = false,
   now = new Date(),
-}: TestSessionOptions): string {
-  const issuedAt = Math.floor(now.getTime() / 1000);
-  const header = encode({ alg: 'HS256', typ: 'JWT' });
-  const payload = encode({
-    iss: TEST_ISSUER,
-    aud: TEST_AUDIENCE,
-    sub: userId,
+}: TestSessionOptions): Promise<string> {
+  return createAccessTokenService({ secret: TEST_JWT_SECRET, now: () => now }).sign({
+    userId,
     role,
-    iat: issuedAt,
-    exp: issuedAt + 900,
+    emailVerified,
   });
-  const content = `${header}.${payload}`;
-  const signature = createHmac('sha256', TEST_SIGNING_KEY).update(content).digest('base64url');
-  return `${content}.${signature}`;
 }

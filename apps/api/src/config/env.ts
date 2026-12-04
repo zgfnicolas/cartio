@@ -5,12 +5,14 @@ export type Env = {
   NODE_ENV: 'development' | 'test' | 'production';
   PORT: number;
   DATABASE_URL: string;
+  JWT_SECRET: string | undefined;
   PROXY_SECRET: string | undefined;
   TRUST_PROXY_HOPS: number;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
 const PROXY_SECRET_MIN_LENGTH = 32;
+const JWT_SECRET_MIN_BYTES = 32;
 
 const isDigits = (value: string): boolean => /^\d+$/.test(value);
 
@@ -86,6 +88,17 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     problems.push('- PROXY_SECRET: falta; en producción es obligatoria');
   }
 
+  const jwtSecretRaw = source.JWT_SECRET;
+  let jwtSecret: string | undefined;
+  if (jwtSecretRaw !== undefined && jwtSecretRaw !== '') {
+    jwtSecret = jwtSecretRaw;
+    if (new TextEncoder().encode(jwtSecretRaw).byteLength < JWT_SECRET_MIN_BYTES) {
+      problems.push('- JWT_SECRET: tiene que tener al menos 32 bytes');
+    }
+  } else if (nodeEnv === 'production') {
+    problems.push('- JWT_SECRET: falta; en producción es obligatoria');
+  }
+
   if (problems.length > 0) {
     throw new Error(`Configuración inválida de la API:\n${problems.join('\n')}`);
   }
@@ -94,6 +107,7 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     NODE_ENV: nodeEnv,
     PORT: port.value,
     DATABASE_URL: databaseUrl,
+    JWT_SECRET: jwtSecret,
     PROXY_SECRET: proxySecret,
     TRUST_PROXY_HOPS: hops.value,
   };
