@@ -28,6 +28,8 @@ describe('app', () => {
     const document = res.body as { openapi: string; paths: Record<string, unknown> };
     assert.equal(document.openapi, '3.1.0');
     assert.ok('/api/health' in document.paths);
+    assert.ok('/api/v1/auth/register' in document.paths);
+    assert.ok('/api/v1/auth/verify-email' in document.paths);
     assert.equal(res.headers['cache-control'], 'no-store');
   });
 
@@ -37,6 +39,16 @@ describe('app', () => {
       .send({ value: 'x'.repeat(101 * 1024) });
     assert.equal(res.status, 413);
     assert.equal((res.body as { code: string }).code, 'payload_too_large');
+  });
+
+  it('un cuerpo JSON malformado responde 400 problem+json', async () => {
+    const res = await request(app())
+      .post('/api/v1/auth/register')
+      .type('json')
+      .send('{')
+      .expect(400);
+    assert.match(res.headers['content-type'] ?? '', /^application\/problem\+json/);
+    assert.equal((res.body as { code: string }).code, 'validation_failed');
   });
 
   it('GET /api/health/ready responde 200 cuando la base responde', async () => {

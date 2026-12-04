@@ -43,13 +43,24 @@ describe('requireAuth', () => {
 
   it('attaches the current active principal after verifying the access token', async () => {
     const { app, tokens, findActivePrincipal } = createProtectedApp({});
-    const token = await tokens.sign({ userId: USER_ID, role: 'customer', emailVerified: false });
+    const token = await tokens.sign({ userId: USER_ID, role: 'customer', emailVerified: true });
 
     await request(app)
       .get('/private')
       .set('Authorization', `Bearer ${token}`)
       .expect(200, { id: USER_ID, role: 'customer', emailVerified: true });
     expect(findActivePrincipal).toHaveBeenCalledOnce();
+  });
+
+  it('rn22 rechaza un access token emitido antes de verificar el email', async () => {
+    const { app, tokens } = createProtectedApp({});
+    const token = await tokens.sign({ userId: USER_ID, role: 'customer', emailVerified: false });
+
+    await request(app)
+      .get('/private')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401)
+      .expect('Content-Type', /problem\+json/);
   });
 
   it('returns 401 when the account is missing, deactivated, or changed global role', async () => {

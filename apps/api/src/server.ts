@@ -9,11 +9,19 @@ import {
   type DiagnosticsEnv,
 } from './diagnostics/diagnostics.ts';
 import { logger } from './logger.ts';
+import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
+import { createMailer } from './lib/mail/mailer.ts';
+import { createMailTransport } from './lib/mail/transports.ts';
+import { createAuthRepository } from './modules/auth/auth.repository.ts';
+import { createAuthRouter } from './modules/auth/auth.routes.ts';
+import { createAuthService } from './modules/auth/auth.service.ts';
 
 let env: Env;
+let mailConfig: MailConfig;
 let diagnosticsEnv: DiagnosticsEnv | null;
 try {
   env = loadEnv(process.env);
+  mailConfig = loadMailConfig(process.env);
   diagnosticsEnv = loadDiagnosticsEnv(process.env);
 } catch (error) {
   logger.fatal(
@@ -24,9 +32,16 @@ try {
 }
 
 const db = createDb(env.DATABASE_URL);
+const mailer = createMailer({ transport: createMailTransport(mailConfig), logger });
+const auth = createAuthRouter({
+  service: createAuthService({ repository: createAuthRepository(db) }),
+  mailer,
+  webOrigin: mailConfig.webOrigin,
+});
 const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),
+  auth,
   ...(diagnosticsEnv && { diagnostics: createDiagnosticsRouter({ env: diagnosticsEnv }) }),
 });
 if (diagnosticsEnv) logger.info('Diagnósticos temporales activos en /api/_diag (#31)');
@@ -53,17 +68,16 @@ process.once('SIGTERM', () => {
 
   server.close((error) => {
     if (error) logger.error({ errorName: error.name }, 'Falló el cierre del servidor HTTP');
-    void db.$client
-      .end()
+    void Promise.all([db.$client.end(), mailer.drain()])
       .then(() => {
         clearTimeout(forceExit);
-        logger.info('Servidor y conexiones a la base cerrados');
+        logger.info('Servidor cerrado, conexiones liberadas y envíos de mail terminados');
         process.exit(error ? 1 : 0);
       })
       .catch((closeError: unknown) => {
         logger.error(
           { errorName: closeError instanceof Error ? closeError.name : 'UnknownError' },
-          'Falló el cierre del pool de base de datos',
+          'Falló el cierre de las conexiones o de los envíos de mail',
         );
         process.exit(1);
       });

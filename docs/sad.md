@@ -105,7 +105,8 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - access token JWT de 15 min en la memoria del front;
   - refresh token opaco en cookie `HttpOnly; Secure; SameSite=Strict`, rotado en cada uso y hasheado en la tabla `sessions`; si se reutiliza un refresh, se revocan todas las sesiones del usuario;
   - un usuario dado de baja no inicia sesión (RN-23).
-- **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` también rechaza el access token de un usuario dado de baja.
+- **Registro y verificación (HU-01, RN-22):** `POST /api/v1/auth/register` devuelve el mismo `202` para un email nuevo o registrado. `POST /api/v1/auth/verify-email` recibe `token` y `newPassword`, autoriza con el enlace y devuelve `204`. En la transacción se consume el token, se cambia el hash de la contraseña, se marca el email como verificado y se revocan las sesiones previas.
+- **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
   - Vercel reenvía `/api/*` a la API del entorno: producción a la API de producción, y las vistas previas a la de prueba, con `vercel.ts`.

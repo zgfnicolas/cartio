@@ -35,10 +35,10 @@ export function problemFor(error: unknown): Problem {
   if (error instanceof ApiError) {
     return { status: error.status, code: error.code, title: error.title };
   }
-  if (error instanceof ZodError) {
+  if (error instanceof ZodError || hasBodyParserErrorType(error, 'entity.parse.failed')) {
     return { status: 400, code: 'validation_failed', title: 'Revisá los datos enviados' };
   }
-  if (isBodyTooLarge(error)) {
+  if (hasBodyParserErrorType(error, 'entity.too.large')) {
     return {
       status: 413,
       code: 'payload_too_large',
@@ -48,13 +48,8 @@ export function problemFor(error: unknown): Problem {
   return { status: 500, code: 'internal_error', title: 'Ocurrió un error inesperado' };
 }
 
-function isBodyTooLarge(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'type' in error &&
-    error.type === 'entity.too.large'
-  );
+function hasBodyParserErrorType(error: unknown, type: string): boolean {
+  return typeof error === 'object' && error !== null && 'type' in error && error.type === type;
 }
 
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
