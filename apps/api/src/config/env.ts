@@ -6,6 +6,7 @@ export type Env = {
   PORT: number;
   DATABASE_URL: string;
   JWT_SECRET: string | undefined;
+  REFRESH_TOKEN_TTL_DAYS: number;
   PROXY_SECRET: string | undefined;
   TRUST_PROXY_HOPS: number;
 };
@@ -64,6 +65,17 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
   const hops = checkTrustProxyHops(source.TRUST_PROXY_HOPS);
   if (hops.problem) problems.push(`- TRUST_PROXY_HOPS: ${hops.problem}`);
 
+  const refreshTtlRaw = source.REFRESH_TOKEN_TTL_DAYS || '7';
+  const refreshTtlDays = Number(refreshTtlRaw);
+  const refreshTtlMs = refreshTtlDays * 86_400_000;
+  if (
+    !isDigits(refreshTtlRaw) ||
+    refreshTtlDays < 1 ||
+    !Number.isFinite(new Date(Date.now() + refreshTtlMs).getTime())
+  ) {
+    problems.push('- REFRESH_TOKEN_TTL_DAYS: tiene que ser un número entero positivo válido');
+  }
+
   let databaseUrl = '';
   if (nodeEnv === 'production' && !source.DATABASE_URL?.trim()) {
     problems.push('- DATABASE_URL: falta; en producción es obligatoria');
@@ -108,6 +120,7 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     PORT: port.value,
     DATABASE_URL: databaseUrl,
     JWT_SECRET: jwtSecret,
+    REFRESH_TOKEN_TTL_DAYS: refreshTtlDays,
     PROXY_SECRET: proxySecret,
     TRUST_PROXY_HOPS: hops.value,
   };

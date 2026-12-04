@@ -1,13 +1,22 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   healthResponseSchema,
+  loginRequestSchema,
   registerRequestSchema,
   registerResponseSchema,
+  sessionResponseSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
+import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 
 const registry = new OpenAPIRegistry();
+
+registry.registerComponent('securitySchemes', 'refreshCookie', {
+  type: 'apiKey',
+  in: 'cookie',
+  name: REFRESH_COOKIE_NAME,
+});
 
 registry.registerPath({
   method: 'get',
@@ -59,6 +68,56 @@ registry.registerPath({
   responses: {
     204: { description: 'Email verificado y sesiones anteriores revocadas' },
     400: { description: 'Revisá los datos enviados o el enlace de verificación' },
+  },
+});
+
+const sessionSuccess = {
+  description: 'Access token emitido y refresh enviado en una cookie segura',
+  content: { 'application/json': { schema: sessionResponseSchema } },
+  headers: { 'Set-Cookie': { schema: { type: 'string' as const } } },
+};
+
+const sessionOriginDescription =
+  'Hacé el pedido por el rewrite del mismo origen. Si falta Sec-Fetch-Site, enviá Origin con el WEB_ORIGIN configurado.';
+
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.login}`,
+  security: [],
+  request: {
+    body: { required: true, content: { 'application/json': { schema: loginRequestSchema } } },
+  },
+  responses: {
+    200: sessionSuccess,
+    400: { description: 'Revisá los datos enviados' },
+    401: { description: 'Email o contraseña incorrectos' },
+    503: { description: 'El servicio de sesión no está disponible' },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.refresh}`,
+  description: sessionOriginDescription,
+  security: [{ refreshCookie: [] }],
+  responses: {
+    200: sessionSuccess,
+    401: { description: 'El refresh no es válido o la sesión terminó' },
+    403: { description: 'Origen no permitido' },
+    503: { description: 'El servicio de sesión no está disponible' },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.logout}`,
+  description: sessionOriginDescription,
+  security: [{ refreshCookie: [] }, {}],
+  responses: {
+    204: {
+      description: 'Sesión cerrada y cookie eliminada',
+      headers: { 'Set-Cookie': { schema: { type: 'string' } } },
+    },
+    401: { description: 'La cookie de sesión es inválida' },
+    403: { description: 'Origen no permitido' },
   },
 });
 

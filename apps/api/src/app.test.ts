@@ -25,11 +25,20 @@ describe('app', () => {
 
   it('GET /api/docs publica OpenAPI 3.1 desde los esquemas Zod', async () => {
     const res = await request(app()).get('/api/docs').expect(200);
-    const document = res.body as { openapi: string; paths: Record<string, unknown> };
+    const document = res.body as {
+      openapi: string;
+      paths: Record<string, { post?: { description?: string } }>;
+    };
     assert.equal(document.openapi, '3.1.0');
     assert.ok('/api/health' in document.paths);
     assert.ok('/api/v1/auth/register' in document.paths);
     assert.ok('/api/v1/auth/verify-email' in document.paths);
+    assert.ok('/api/v1/auth/login' in document.paths);
+    assert.ok('/api/v1/auth/refresh' in document.paths);
+    assert.ok('/api/v1/auth/logout' in document.paths);
+    for (const path of ['/api/v1/auth/refresh', '/api/v1/auth/logout']) {
+      assert.match(document.paths[path]?.post?.description ?? '', /Sec-Fetch-Site.*Origin/);
+    }
     assert.equal(res.headers['cache-control'], 'no-store');
   });
 
