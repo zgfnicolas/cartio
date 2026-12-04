@@ -16,7 +16,30 @@ describe('loadEnv', () => {
     assert.equal(env.PORT, 3000);
     assert.equal(env.TRUST_PROXY_HOPS, 0);
     assert.equal(env.PROXY_SECRET, undefined);
+    assert.equal(env.JWT_SECRET, undefined);
     assert.equal(env.DATABASE_URL, 'postgresql://cartio:cartio@localhost:5432/cartio');
+  });
+
+  it('en producción exige JWT_SECRET', () => {
+    assert.throws(
+      () => loadEnv({ ...PRODUCTION_BASE, PROXY_SECRET: LONG_SECRET }),
+      (error: Error) => {
+        assert.match(error.message, /- JWT_SECRET: falta/);
+        return true;
+      },
+    );
+  });
+
+  it('rechaza JWT_SECRET menor a 32 bytes sin mostrarlo', () => {
+    const shortSecret = 'secreto-corto';
+    assert.throws(
+      () => loadEnv({ JWT_SECRET: shortSecret }),
+      (error: Error) => {
+        assert.match(error.message, /- JWT_SECRET: tiene que tener al menos 32 bytes/);
+        assert.ok(!error.message.includes(shortSecret));
+        return true;
+      },
+    );
   });
 
   it('en producción sin PROXY_SECRET corta el arranque y nombra la variable', () => {
@@ -109,7 +132,16 @@ describe('loadEnv', () => {
   });
 
   it('acepta un PROXY_SECRET de 32 caracteres o más en producción', () => {
-    const env = loadEnv({ ...PRODUCTION_BASE, PROXY_SECRET: LONG_SECRET });
+    const env = loadEnv({ ...PRODUCTION_BASE, JWT_SECRET: LONG_SECRET, PROXY_SECRET: LONG_SECRET });
     assert.equal(env.PROXY_SECRET, LONG_SECRET);
+  });
+
+  it('acepta JWT_SECRET de al menos 32 bytes en producción', () => {
+    const env = loadEnv({
+      ...PRODUCTION_BASE,
+      PROXY_SECRET: LONG_SECRET,
+      JWT_SECRET: LONG_SECRET,
+    });
+    assert.equal(env.JWT_SECRET, LONG_SECRET);
   });
 });

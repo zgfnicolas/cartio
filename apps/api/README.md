@@ -22,6 +22,8 @@ drizzle/             # migraciones generadas (no editar a mano)
 - **Producción:** `npm run build -w apps/api` y `node apps/api/dist/server.js` desde la raíz (ADR 0012).
 - **Salud:** `GET /api/health` (el proceso responde) y `GET /api/health/ready` (además consulta la base). Con `PROXY_SECRET` definido, todo menos `/api/health` exige el header `X-Proxy-Secret` (docs/sad.md).
 
+Para usar autenticación local, definí `JWT_SECRET` en `apps/api/.env` con al menos 32 bytes aleatorios. Podés generarlo con `openssl rand -base64 48`; no reutilices secretos entre entornos. En producción es obligatorio.
+
 ## Base de datos
 
 1. `docker compose up -d` levanta PostgreSQL 17 con PostGIS y pgvector, pgAdmin y Mailpit.

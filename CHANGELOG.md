@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Autenticación y permisos reutilizables (#39): hashing Argon2id, access tokens JWT de 15 minutos y middlewares para cuenta verificada, rol global y membresía vigente del comercio; las rutas protegidas vuelven a consultar el estado de cuenta y membresía.
 - Adaptadores de mails y de Storage (#34), con `nodemailer` 10.6.2 (solo local) y `@supabase/storage-js` 2.119.0:
   - mails por SMTP a Mailpit en local y por la API HTTPS de Mailjet con `fetch` en prueba y producción (`MAIL_TRANSPORT`);
   - envío después de responder, con los errores capturados y logueados sin datos personales, y tope de 150 por día en el que solo pasan las verificaciones;

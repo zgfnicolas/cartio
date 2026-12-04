@@ -47,7 +47,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | pino-http | 11.0.0 | — | Logs por request y `X-Request-Id` | Pocas releases, pero estable |
 | helmet | 8.3.0 | — | Headers de seguridad | — |
 | express-rate-limit | 8.7.5 | 8.7.5 | Límites de intentos | ≤ 8.7.4 tiene un aviso que desactiva el límite |
-| jose | 6.2.15 | — | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
+| jose | 6.2.18 | - | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
 | nodemailer | 10.6.2 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana. **Excepción por seguridad:** toda versión ≥ 10.4.1 tiene menos de un mes; se fija la última de 10.x el día de la instalación (10.6.2 el 2026-12-03, #34; la 10.6.3 tenía menos de 3 días y `.npmrc` no la instala). Se carga con `import()` dinámico solo cuando el transporte es SMTP, así producción nunca la ejecuta |
 | openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006); modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
