@@ -106,6 +106,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 **HU-01 — Registro y verificación**
 - Dado un visitante, cuando se registra con nombre, email, una contraseña de **10 caracteres o más** y la aceptación de los términos, entonces se crea su cuenta y recibe un mail con un enlace de verificación que vence a las 24 h (RN-22).
 - Dado un email ya registrado, cuando intenta registrarse, entonces ve el mismo mensaje que un registro exitoso, en el mismo tiempo de respuesta: el mail se envía después de responder. La dueña de ese email recibe un aviso de que alguien intentó registrarse con él.
+- Dada una persona con un enlace vigente de verificación, puede abrirlo desde otro dispositivo y elegir su contraseña. Al confirmar se verifica la cuenta y se cierran las sesiones anteriores (RN-22).
 - Dado un login fallido, por contraseña incorrecta, email inexistente o usuario dado de baja, entonces el mensaje es siempre "Email o contraseña incorrectos".
 - Dado un cliente sin verificar, cuando pide reenviar el enlace, entonces se reenvía, hasta 3 veces por hora.
 - Dado un cliente sin verificar, cuando intenta sumar un sello, canjear, reseñar, denunciar o usar el asistente, entonces ve "Verificá tu email para continuar" (RN-22).

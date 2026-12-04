@@ -30,7 +30,13 @@ export function requireAuth(deps: AuthenticationDeps): RequestHandler {
       return next(new ApiError(503, 'service_unavailable', 'El servicio no está disponible'));
     }
 
-    if (!principal || principal.role !== claims.role || !isGlobalRole(principal.role)) {
+    // RN-22: un access token emitido antes de verificar no puede seguir usando la cuenta.
+    if (
+      !principal ||
+      principal.role !== claims.role ||
+      principal.emailVerified !== claims.emailVerified ||
+      !isGlobalRole(principal.role)
+    ) {
       return next(unauthenticated());
     }
 

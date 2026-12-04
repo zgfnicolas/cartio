@@ -1,0 +1,106 @@
+import { and, eq, gt, isNull } from 'drizzle-orm';
+import type { Db } from '../../db/client.ts';
+import { sessions, users, verificationTokens } from '../../db/schema/index.ts';
+
+type NewCustomer = { name: string; email: string; passwordHash: string; registeredAt: Date };
+type EmailVerification = { userId: string; tokenHash: string; createdAt: Date; expiresAt: Date };
+type VerifiedCustomer = { userId: string; passwordHash: string; verifiedAt: Date };
+
+const unverifiedCustomer = and(
+  eq(users.role, 'customer'),
+  isNull(users.emailVerifiedAt),
+  isNull(users.deactivatedAt),
+);
+
+function availableEmailToken(tokenHash: string, now: Date) {
+  return and(
+    eq(verificationTokens.tokenHash, tokenHash),
+    eq(verificationTokens.type, 'email_verification'),
+    isNull(verificationTokens.usedAt),
+    gt(verificationTokens.expiresAt, now),
+  );
+}
+
+function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update'>) {
+  return {
+    async insertCustomer({ name, email, passwordHash, registeredAt }: NewCustomer) {
+      const [customer] = await db
+        .insert(users)
+        .values({
+          name,
+          email,
+          passwordHash,
+          role: 'customer',
+          termsAcceptedAt: registeredAt,
+          createdAt: registeredAt,
+          updatedAt: registeredAt,
+        })
+        .onConflictDoNothing({ target: users.email })
+        .returning({ id: users.id });
+      return customer;
+    },
+
+    async findRegisteredName(email: string) {
+      const [user] = await db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.email, email));
+      return user?.name;
+    },
+
+    async insertEmailVerification(input: EmailVerification) {
+      await db.insert(verificationTokens).values({ ...input, type: 'email_verification' });
+    },
+
+    async lockUnverifiedCustomer(userId: string) {
+      const [customer] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, userId), unverifiedCustomer))
+        .for('update');
+      return customer !== undefined;
+    },
+
+    async consumeEmailVerification(userId: string, tokenHash: string, now: Date) {
+      const [token] = await db
+        .update(verificationTokens)
+        .set({ usedAt: now })
+        .where(and(eq(verificationTokens.userId, userId), availableEmailToken(tokenHash, now)))
+        .returning({ id: verificationTokens.id });
+      return token !== undefined;
+    },
+
+    async verifyCustomer({ userId, passwordHash, verifiedAt }: VerifiedCustomer) {
+      await db
+        .update(users)
+        .set({ passwordHash, emailVerifiedAt: verifiedAt, updatedAt: verifiedAt })
+        .where(eq(users.id, userId));
+    },
+
+    async revokeSessions(userId: string, revokedAt: Date) {
+      await db
+        .update(sessions)
+        .set({ revokedAt })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    },
+  };
+}
+
+export function createAuthRepository(db: Db) {
+  return {
+    transaction<T>(operation: (tx: ReturnType<typeof createAuthTransaction>) => Promise<T>) {
+      return db.transaction((tx) => operation(createAuthTransaction(tx)));
+    },
+
+    async findEmailVerificationUser(tokenHash: string, now: Date) {
+      const [match] = await db
+        .select({ userId: verificationTokens.userId })
+        .from(verificationTokens)
+        .innerJoin(users, eq(users.id, verificationTokens.userId))
+        .where(and(availableEmailToken(tokenHash, now), unverifiedCustomer));
+      return match?.userId;
+    },
+  };
+}
+
+export type AuthRepository = ReturnType<typeof createAuthRepository>;

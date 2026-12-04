@@ -10,11 +10,13 @@ import { ApiError, errorHandler } from './middlewares/problem.ts';
 import { requireProxySecret } from './middlewares/proxy-secret.ts';
 import { openApiDocument } from './openapi.ts';
 import { logger } from './logger.ts';
+import { authPaths } from './modules/auth/auth.routes.ts';
 
 export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
   checkDatabase: () => Promise<void>;
   readyTimeoutMs?: number;
+  auth?: Router;
   diagnostics?: Router; // temporal (#31): solo en la rama chore/31-diagnosticos-render
 };
 
@@ -104,6 +106,7 @@ export function createApp(deps: AppDeps): Express {
     createReadyHandler({ checkDatabase, timeoutMs: deps.readyTimeoutMs ?? 2000 }),
   );
 
+  if (deps.auth) app.use(authPaths.base, deps.auth);
   if (deps.diagnostics) app.use('/api/_diag', deps.diagnostics);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);

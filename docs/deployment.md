@@ -46,7 +46,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación (#34):** con `NODE_ENV=production`, `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https; `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY`. Los adaptadores todavía no se cargan al arrancar: lo hacen los tickets que los usan (#35, #38, #40). Antes de mergear esos tickets, las variables tienen que estar en Render.
+- **Validación:** desde el #35, la API carga el adaptador de mails al arrancar. Con `NODE_ENV=production`, `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https. Estas variables tienen que estar en Render antes de mergear. `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` cuando se conecte ese adaptador.
 
 ## Render (API)
 
