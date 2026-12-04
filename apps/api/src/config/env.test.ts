@@ -17,7 +17,18 @@ describe('loadEnv', () => {
     assert.equal(env.TRUST_PROXY_HOPS, 0);
     assert.equal(env.PROXY_SECRET, undefined);
     assert.equal(env.JWT_SECRET, undefined);
+    assert.equal(env.REFRESH_TOKEN_TTL_DAYS, 7);
     assert.equal(env.DATABASE_URL, 'postgresql://cartio:cartio@localhost:5432/cartio');
+  });
+
+  it('acepta un vencimiento de refresh configurable en días', () => {
+    assert.equal(loadEnv({ REFRESH_TOKEN_TTL_DAYS: '3' }).REFRESH_TOKEN_TTL_DAYS, 3);
+  });
+
+  it('rechaza plazos de refresh que no sean días enteros positivos válidos', () => {
+    for (const raw of ['0', '-1', '1.5', '99999999999999999999']) {
+      assert.throws(() => loadEnv({ REFRESH_TOKEN_TTL_DAYS: raw }), /- REFRESH_TOKEN_TTL_DAYS: /);
+    }
   });
 
   it('en producción exige JWT_SECRET', () => {

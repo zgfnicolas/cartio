@@ -1,7 +1,11 @@
 export {
+  loginRequestSchema,
+  opaqueAuthTokenSchema,
   registerRequestSchema,
   registerResponseSchema,
+  sessionResponseSchema,
   verifyEmailRequestSchema,
+  type LoginRequest,
   type RegisterRequest,
   type VerifyEmailRequest,
 } from './auth.ts';

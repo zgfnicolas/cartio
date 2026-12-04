@@ -12,6 +12,9 @@ _Evitar_: anónimo, invitado, guest
 Una cuenta registrada en Cartio. Tiene un rol global: **Cliente** o **Administrador**.
 _Evitar_: cuenta, account
 
+**Sesión** (`Session`):
+Un inicio de sesión y su familia de refresh tokens en un dispositivo. Cada rotación deja una fila en `sessions` con el mismo vencimiento absoluto.
+
 **Baja** (`deactivation`):
 El cierre de un **Usuario** a pedido suyo. Deja de poder usarse, pero su historial no se borra.
 _Evitar_: borrado, eliminación, delete

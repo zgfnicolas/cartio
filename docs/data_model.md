@@ -55,7 +55,7 @@ erDiagram
 | Tabla | Término del glosario | Para qué |
 |---|---|---|
 | `users` | Usuario | Cuentas: email, hash de contraseña, nombre, rol global (`customer` o `admin`), email verificado, términos aceptados y baja |
-| `sessions` | — | Refresh tokens hasheados, con familia, rotación y revocación |
+| `sessions` | Sesión | Una fila por refresh hasheado. Las rotaciones de un login comparten familia y vencimiento absoluto. El cierre de sesión y la reutilización revocan esa familia. |
 | `verification_tokens` | — | Tokens de un solo uso, hasheados: verificación de email (24 h) y recuperación de contraseña (1 h), que también usa el dueño nuevo para definir su contraseña (RN-20) |
 | `merchant_types` | Tipo de comercio | Lista cerrada: restaurante, cafetería, heladería, comida rápida, panadería |
 | `merchants` | Comercio | Perfil, ubicación (`geometry(Point, 4326)`), contacto, servicios, medios de pago, rango de precio, puntuación cacheada y estado activo |

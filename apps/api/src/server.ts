@@ -9,11 +9,14 @@ import {
   type DiagnosticsEnv,
 } from './diagnostics/diagnostics.ts';
 import { logger } from './logger.ts';
+import { createAccessTokenService } from './lib/access-token.ts';
 import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
 import { createMailer } from './lib/mail/mailer.ts';
 import { createMailTransport } from './lib/mail/transports.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
-import { createAuthRouter } from './modules/auth/auth.routes.ts';
+import { createAuthSessionsRepository } from './modules/auth/auth-sessions.repository.ts';
+import { createAuthSessionsService } from './modules/auth/auth-sessions.service.ts';
+import { createAuthRouter, createAuthSessionsRouter } from './modules/auth/auth.routes.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
 
 let env: Env;
@@ -32,12 +35,26 @@ try {
 }
 
 const db = createDb(env.DATABASE_URL);
+const accessTokens = env.JWT_SECRET
+  ? createAccessTokenService({ secret: env.JWT_SECRET })
+  : undefined;
 const mailer = createMailer({ transport: createMailTransport(mailConfig), logger });
 const auth = createAuthRouter({
   service: createAuthService({ repository: createAuthRepository(db) }),
   mailer,
   webOrigin: mailConfig.webOrigin,
 });
+auth.use(
+  createAuthSessionsRouter({
+    service: createAuthSessionsService({
+      repository: createAuthSessionsRepository(db),
+      signAccessToken: accessTokens && ((principal) => accessTokens.sign(principal)),
+      refreshTokenTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
+      logger,
+    }),
+    webOrigin: mailConfig.webOrigin,
+  }),
+);
 const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),

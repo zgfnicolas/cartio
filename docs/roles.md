@@ -23,7 +23,7 @@
 |---|:-:|:-:|:-:|:-:|:-:|
 | Ver comercios activos, menús, reseñas publicadas y el mapa | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Registrarse, iniciar sesión, recuperar la contraseña y definirla con un enlace de bienvenida | ✓ | | | | |
-| Cerrar sesión | | ✓ | ✓ | ✓ | ✓ |
+| Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
 | Verificar el email con el enlace de registro y elegir su contraseña (RN-22) | ✓ | ✓ | ✓ | ✓ | |
 | Pedir el reenvío del enlace de verificación (RN-22) | | ✓ | ✓ | ✓ | |
 | Ver y editar su perfil (salvo el email) | | ✓ | ✓ | ✓ | ✓ |
@@ -62,6 +62,7 @@
 
 ## Reglas especiales
 
+- La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia la cookie en el navegador.
 - En la verificación desde el enlace de registro, el token del correo identifica y autoriza la cuenta. La operación se puede completar desde otro dispositivo, sin iniciar sesión.
 - Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.
 - En el **Modo caja**, el comercio sale de la ruta y se valida contra la membresía del usuario en cada pedido, nunca contra el cuerpo del pedido. Cada miembro entra con su propia sesión, y sus acciones quedan a su nombre.

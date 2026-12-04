@@ -103,8 +103,9 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Autenticación:**
   - email y contraseña con argon2id;
   - access token JWT de 15 min en la memoria del front;
-  - refresh token opaco en cookie `HttpOnly; Secure; SameSite=Strict`, rotado en cada uso y hasheado en la tabla `sessions`; si se reutiliza un refresh, se revocan todas las sesiones del usuario;
+  - refresh token opaco en cookie `__Secure-refresh` con `HttpOnly`, `Secure`, `SameSite=Strict` y `Path=/api/v1/auth`. Se guarda hasheado en `sessions` y rota sin extender el vencimiento absoluto de su familia. Reutilizar un refresh consumido y vigente revoca esa familia;
   - un usuario dado de baja no inicia sesión (RN-23).
+- **Sesiones (#36):** `POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` devuelven `200` con el access token y la cookie de refresh. `POST /api/v1/auth/logout` revoca la familia del dispositivo, limpia la cookie y devuelve `204`. Refresh y logout verifican el origen de la solicitud con `Sec-Fetch-Site` o, si falta ese encabezado, con `Origin` y `WEB_ORIGIN`. Al cerrar sesión, la web descarta el access token en memoria. Los tokens emitidos conservan su vencimiento de 15 minutos y siguen sujetos a `requireAuth`.
 - **Registro y verificación (HU-01, RN-22):** `POST /api/v1/auth/register` devuelve el mismo `202` para un email nuevo o registrado. `POST /api/v1/auth/verify-email` recibe `token` y `newPassword`, autoriza con el enlace y devuelve `204`. En la transacción se consume el token, se cambia el hash de la contraseña, se marca el email como verificado y se revocan las sesiones previas.
 - **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.

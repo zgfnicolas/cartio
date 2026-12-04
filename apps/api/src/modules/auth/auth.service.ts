@@ -1,11 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
 import type { RegisterRequest, VerifyEmailRequest } from '@cartio/shared';
 import type { MailTemplateInput } from '../../lib/mail/templates.ts';
 import { hashPassword as defaultHashPassword } from '../../lib/password-hasher.ts';
 import type { AuthRepository } from './auth.repository.ts';
+import { createOpaqueAuthToken, hashOpaqueAuthToken } from './auth-token.ts';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
-const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 export class InvalidEmailVerificationError extends Error {}
 
@@ -24,8 +23,8 @@ export function createAuthService({
     async register({ name, email, password }: RegisterRequest): Promise<MailTemplateInput> {
       // HU-01: el trabajo de Argon2id se hace antes de saber si el email ya existe.
       const passwordHash = await hashPassword(password);
-      const token = randomBytes(32).toString('base64url');
-      const tokenHash = hashToken(token);
+      const token = createOpaqueAuthToken();
+      const tokenHash = hashOpaqueAuthToken(token);
       const registeredAt = now();
 
       return repository.transaction(async (tx) => {
@@ -48,7 +47,7 @@ export function createAuthService({
     },
 
     async verifyEmail({ token, newPassword }: VerifyEmailRequest): Promise<void> {
-      const tokenHash = hashToken(token);
+      const tokenHash = hashOpaqueAuthToken(token);
       const userId = await repository.findEmailVerificationUser(tokenHash, now());
       if (!userId) throw new InvalidEmailVerificationError();
       const passwordHash = await hashPassword(newPassword);

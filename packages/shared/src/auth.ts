@@ -5,6 +5,10 @@ const passwordSchema = z
   .min(10, 'Usá al menos 10 caracteres')
   .refine((password) => [...password].length >= 10, 'Usá al menos 10 caracteres');
 
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).meta({ format: 'email' });
+
+export const opaqueAuthTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 export const registerRequestSchema = z.strictObject({
   name: z
     .string()
@@ -12,7 +16,7 @@ export const registerRequestSchema = z.strictObject({
     .min(1)
     .refine((name) => !name.includes('\0') && [...name].length <= 80, 'Revisá el nombre')
     .meta({ maxLength: 80 }),
-  email: z.string().trim().toLowerCase().pipe(z.email()).meta({ format: 'email' }),
+  email: emailSchema,
   password: passwordSchema,
   termsAccepted: z.literal(true),
 });
@@ -22,9 +26,17 @@ export const registerResponseSchema = z.strictObject({
 });
 
 export const verifyEmailRequestSchema = z.strictObject({
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  token: opaqueAuthTokenSchema,
   newPassword: passwordSchema,
 });
 
+export const loginRequestSchema = z.strictObject({
+  email: emailSchema,
+  password: z.string().min(1),
+});
+
+export const sessionResponseSchema = z.strictObject({ accessToken: z.string().min(1) });
+
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
