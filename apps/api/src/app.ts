@@ -12,6 +12,7 @@ import { openApiDocument } from './openapi.ts';
 import { logger } from './logger.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
+import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 
 export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
@@ -19,6 +20,7 @@ export type AppDeps = {
   readyTimeoutMs?: number;
   auth?: Router;
   profile?: Router;
+  admin?: Router;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -109,6 +111,7 @@ export function createApp(deps: AppDeps): Express {
 
   if (deps.auth) app.use(authPaths.base, deps.auth);
   if (deps.profile) app.use(profilePaths.base, deps.profile);
+  if (deps.admin) app.use(adminMerchantPaths.base, deps.admin);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 

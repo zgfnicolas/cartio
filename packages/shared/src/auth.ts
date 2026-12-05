@@ -6,7 +6,12 @@ const passwordSchema = z
   .min(10, 'Usá al menos 10 caracteres')
   .refine((password) => [...password].length >= 10, 'Usá al menos 10 caracteres');
 
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).meta({ format: 'email' });
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email())
+  .meta({ format: 'email' });
 
 export const opaqueAuthTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 

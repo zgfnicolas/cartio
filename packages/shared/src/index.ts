@@ -1,4 +1,10 @@
 export {
+  createMerchantRequestSchema,
+  createMerchantResponseSchema,
+  type CreateMerchantRequest,
+  type CreateMerchantResponse,
+} from './admin-merchants.ts';
+export {
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   loginRequestSchema,

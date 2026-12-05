@@ -1,7 +1,7 @@
 import type { RegisterRequest, ResetPasswordRequest, VerifyEmailRequest } from '@cartio/shared';
 import type { MailTemplateInput } from '../../lib/mail/templates.ts';
 import { hashPassword as defaultHashPassword } from '../../lib/password-hasher.ts';
-import type { AuthRepository } from './auth.repository.ts';
+import type { AuthRepository, createOwnerAccountTransaction } from './auth.repository.ts';
 import { createOpaqueAuthToken, hashOpaqueAuthToken } from './auth-token.ts';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -22,6 +22,63 @@ function createEmailVerification(createdAt: Date, ttlMs = EMAIL_VERIFICATION_TTL
 export class InvalidEmailVerificationError extends Error {}
 export class InvalidVerificationRequesterError extends Error {}
 export class InvalidPasswordRecoveryError extends Error {}
+
+type OwnerAccountErrorCode = 'admin_cannot_own_merchant' | 'owner_unavailable';
+
+export class OwnerAccountError extends Error {
+  readonly code: OwnerAccountErrorCode;
+
+  constructor(code: OwnerAccountErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+type OwnerAccountTransaction = ReturnType<typeof createOwnerAccountTransaction>;
+type OwnerWelcomeMail = Extract<MailTemplateInput, { kind: 'owner_welcome' }>;
+
+async function prepareOwnerWelcomeMail(
+  transaction: Pick<OwnerAccountTransaction, 'insertEmailVerification'>,
+  account: { id: string; email: string; name: string },
+  merchantName: string,
+  now: Date,
+): Promise<OwnerWelcomeMail | null> {
+  const { token, record } = createEmailVerification(now);
+  if (!(await transaction.insertEmailVerification({ userId: account.id, ...record }))) return null;
+  return { kind: 'owner_welcome', to: account.email, name: account.name, merchantName, token };
+}
+
+export function createOwnerAccountService(
+  transaction: OwnerAccountTransaction,
+  now: () => Date = () => new Date(),
+) {
+  return {
+    async prepareOwner(email: string, merchantName: string) {
+      let account = await transaction.lockAccount(email);
+      if (!account) {
+        const passwordHash = await defaultHashPassword(createOpaqueAuthToken());
+        await transaction.insertCustomer({
+          name: 'Responsable del comercio',
+          email,
+          passwordHash,
+          registeredAt: now(),
+          termsAcceptedAt: null,
+        });
+        // Otra alta pudo crear la cuenta entre la búsqueda y el INSERT. Se decide con la fila bloqueada.
+        account = await transaction.lockAccount(email);
+      }
+      if (!account || account.deactivatedAt) throw new OwnerAccountError('owner_unavailable');
+      if (account.role !== 'customer') throw new OwnerAccountError('admin_cannot_own_merchant');
+      if (account.emailVerifiedAt) return { id: account.id, welcome: null };
+
+      const welcome = await prepareOwnerWelcomeMail(transaction, account, merchantName, now());
+      if (!welcome) throw new Error('No se pudo preparar el enlace de bienvenida del dueño');
+      return { id: account.id, welcome };
+    },
+  };
+}
+
+export type OwnerAccountService = ReturnType<typeof createOwnerAccountService>;
 
 type AuthServiceDeps = {
   repository: AuthRepository;
@@ -105,15 +162,7 @@ export function createAuthService({
       return repository.transaction(async (tx) => {
         const account = await tx.lockCustomerForResend(userId);
         if (!account) return null;
-        const { token, record } = createEmailVerification(now());
-        if (!(await tx.insertEmailVerification({ userId, ...record }))) return null;
-        return {
-          kind: 'owner_welcome',
-          to: account.email,
-          name: account.name,
-          merchantName,
-          token,
-        };
+        return prepareOwnerWelcomeMail(tx, account, merchantName, now());
       });
     },
 
