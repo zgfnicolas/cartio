@@ -268,5 +268,6 @@ Al agregar cada componente con la CLI de shadcn, se ajusta su variante por defec
 ## Pendiente
 
 - Tema oscuro: no está definido; la app arranca solo en claro.
-- Ajustar el ícono con el equipo y exportarlo en 192 px y 512 px para la PWA, más la versión *maskable*.
+- **Color `cream` en revisión (#69):** `#fff6e9` se parecía demasiado a la página del bootcamp. Mientras el equipo elige el definitivo, `apps/web/src/styles/globals.css` usa `#e3dad8`, igual que el manifest, el `themeColor` del layout y `apps/web/public/offline.html`. Al decidir, se cambia en esos cuatro lugares, en la tabla de Color y en el bloque de Implementación de este documento, y se revisan los contrastes. Con `#e3dad8`: `ink` 13,75:1, `ink-muted` 5,27:1 y `error` 4,79:1 pasan AA, pero **`success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a 4,5:1**: ese color no sirve como definitivo sin oscurecer esos dos. La C de los íconos provisorios sigue en `#fff6e9`.
+- Ajustar el ícono con el equipo. Mientras tanto, la PWA usa la propuesta simplificada como ícono provisorio (#69): `apps/web/public/icons/` tiene los SVG fuente (`icon.svg` y `icon-maskable.svg`) y los PNG de 192 px, 512 px, *maskable* de 512 px y `apple-touch-icon` de 180 px; `apps/web/app/icon.svg` es el favicon. Al cambiar el ícono se reemplazan esos archivos.
 - Componentes que faltan: hoja inferior, diálogo, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos.

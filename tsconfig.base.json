@@ -1,6 +1,6 @@
 {
   // Reglas de TypeScript comunes a todo el monorepo (#28). Cada workspace la extiende y suma
-  // lo propio: la API, el type stripping de Node; la web, el DOM y el bundler de Vite.
+  // lo propio: la API, el type stripping de Node; la web, el DOM y el bundler de Next.js (ADR 0013).
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],

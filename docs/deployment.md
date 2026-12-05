@@ -65,7 +65,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 
 ## Vercel (web)
 
-- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset `Other` durante la Fase 6a. En #69 pasa al preset **Next.js**: `vercel.json` deja `framework: null`, `installCommand`, `buildCommand` y `outputDirectory: "skeleton"`, conserva el bloque `routes` y se borra `skeleton/` (ADR 0013).
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a): `vercel.json` ya no tiene `framework`, `installCommand`, `buildCommand` ni `outputDirectory`, conserva solo el bloque `routes`, y `skeleton/` se borró (ADR 0013). Cambiar el preset en el panel y probar el proxy en una vista previa queda en #146.
 - **Build:** se compila `packages/shared` (`tsc -b`) antes de `next build`, porque la web consume su `dist` (ADR 0013).
 - **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
 - **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. La web no tiene una URL de API configurable (`/api/v1` es una constante) ni CORS.
