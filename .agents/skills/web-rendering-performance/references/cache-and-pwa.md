@@ -36,7 +36,7 @@ export const queryClient = new QueryClient({
 - `sw.js` con `Cache-Control: no-cache`, para que un service worker nuevo llegue en la próxima carga.
 - No hay rewrite de SPA a `index.html`: cada ruta de `app/` existe y la 404 es real (`not-found.tsx`).
 - Los headers de seguridad (CSP derivada de los terceros que se usan, `X-Content-Type-Options`, `Referrer-Policy`) van en el mismo archivo (ver `web-compliance-readiness`).
-- `apps/web/vercel.json` ya existe desde #31 con el rewrite `/api/*` (`routes` con `transforms` y `$API_ORIGIN` / `$PROXY_SECRET`). Leelo antes de proponer cambios. En #69 pasa al preset Next.js: conserva `routes` y deja `framework: null`, `installCommand`, `buildCommand` y `outputDirectory` (ADR 0013).
+- `apps/web/vercel.json` ya existe desde #31 con el rewrite `/api/*` (`routes` con `transforms` y `$API_ORIGIN` / `$PROXY_SECRET`). Leelo antes de proponer cambios. En #69 pasa al preset Next.js: conserva `routes` y deja `framework: null`, `buildCommand` y `outputDirectory` (ADR 0013). Desde #146 fija `installCommand: "npm ci --include=dev --ignore-scripts"`: con la carpeta raíz en `apps/web`, `husky` no se instala y el `prepare` de la raíz falla (`docs/deployment.md` › Vercel).
 
 ## PWA y service worker
 Decidido en el ADR 0013: `app/manifest.ts` y un service worker propio en `public/sw.js`, sin librerías (se descartaron `vite-plugin-pwa` y Serwist).
