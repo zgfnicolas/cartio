@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Web base y PWA (#69), con Next.js 16.4.6 (App Router) como frontend puro (ADR 0013):
+  - Tailwind CSS 4 con los tokens de `docs/design.md`, fuentes con `next/font/google`, TanStack Query y `components.json` de shadcn/ui;
+  - `npm run dev` levanta `shared` (recompila al cambiar), la API y la web en `:5173`, con rewrite de `/api` solo en desarrollo; `npm run dev:https` para el celular;
+  - PWA instalable con `app/manifest.ts`, íconos provisorios y un service worker propio que solo guarda `/_next/static/*` y la página "Sin conexión", y nunca intercepta `/api`;
+  - CSP con nonce por pedido en `proxy.ts` y `nosniff`, `Referrer-Policy` y `Permissions-Policy` en todo menos `/api`;
+  - tests con Vitest, Testing Library, MSW y jsdom, y reglas de Next.js y de hooks de React en ESLint.
 - Perfil con foto (#40):
   - `GET` y `PATCH /api/v1/me` para ver y editar el nombre, sin cambiar el email;
   - subida firmada a Storage en tres pasos (firmar, subir y confirmar) que reutilizan #44 y #62;

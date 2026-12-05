@@ -1,9 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": "skeleton",
   "routes": [
     {
       "src": "/api/(.*)",
@@ -13,7 +9,9 @@
         {
           "type": "request.headers",
           "op": "set",
-          "target": { "key": "x-proxy-secret" },
+          "target": {
+            "key": "x-proxy-secret"
+          },
           "args": "$PROXY_SECRET",
           "env": ["PROXY_SECRET"]
         }

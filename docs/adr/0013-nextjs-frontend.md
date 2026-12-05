@@ -43,6 +43,7 @@ Opción 2: Next.js App Router con servidor en Vercel, usado solo como frontend. 
 - **Vercel:** se mantiene `apps/web/vercel.json` con `routes` + `transforms`, resuelto por la CDN, sin invocar funciones de Next. Falta confirmarlo con el preset de Next.js: es un criterio de #69 (header, `/api/health/ready`, SSE en una vista previa, y que un `X-Proxy-Secret` mandado por el navegador no pise el del proxy). Si falla, se pasa a `proxy.ts` con un ADR nuevo.
 - **Local:** rewrite de `next.config.ts` a `http://localhost:3000`, solo en desarrollo (sin secreto).
 - **Descartado:** un Route Handler que hace `fetch` (mantiene viva una función por cada stream y obliga a reenviar cookies a mano) y `proxy.ts` como primera opción (cada pedido a `/api` pasaría por el servidor de Next).
+- **Aclaración (#69):** `proxy.ts` existe, pero solo para los headers de seguridad: es el único lugar donde Next 16 arma la CSP con un nonce por pedido. Su `matcher` excluye `/api`, `/_next/static`, `sw.js`, `offline.html`, el manifest y los íconos, así que no reenvía ni toca ningún pedido a la API, ni protege rutas. Costo: todas las páginas se renderizan por pedido (el layout raíz llama a `connection()`), sin HTML estático.
 
 ### `packages/shared`
 La web consume el `dist` compilado, igual que la API en producción. En desarrollo, `npm run dev` corre `tsc -b --watch` sobre `shared` al lado de `next dev`; en Vercel, el build compila `shared` antes de `next build`. El cierre del ADR 0012 sobre Vite queda sin efecto.

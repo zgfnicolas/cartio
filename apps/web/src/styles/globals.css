@@ -1,0 +1,77 @@
+/* Tokens del sistema de diseño de Cartio: la fuente es docs/design.md › Implementación. */
+@import 'tailwindcss';
+
+/* Las variables las define next/font en <html> (app/layout.tsx). */
+@theme inline {
+  --font-display: var(--font-bricolage), 'Arial Black', sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
+
+@theme {
+  --color-cream: #e3dad8;
+  --color-paper: #ffffff;
+  --color-sunken: #f6eddc;
+  --color-ink: #111111;
+  --color-ink-muted: #5c5650;
+  --color-line-muted: #e6dccb;
+  --color-orange: #ff6125;
+  --color-orange-soft: #ffe1d3;
+  --color-blue: #375ac7;
+  --color-blue-soft: #dfe5fb;
+  --color-mustard: #d7b324;
+  --color-lime: #cdf546;
+  --color-success: #1a7f37;
+  --color-error: #b42318;
+
+  --text-display: 2.5rem;
+  --text-display--line-height: 1;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.05;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --shadow-sm: 2px 2px 0 0 #111111;
+  --shadow-md: 4px 4px 0 0 #111111;
+  --shadow-lg: 6px 6px 0 0 #111111;
+}
+
+/* Variables que leen los componentes de shadcn/ui */
+:root {
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-orange);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-blue);
+  --secondary-foreground: #ffffff;
+  --muted: var(--color-sunken);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-orange-soft);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-error);
+  --border: var(--color-ink);
+  --input: var(--color-ink);
+  --ring: var(--color-blue);
+  --radius: 12px;
+}
+
+@layer base {
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco de teclado: anillo de 2px en azul, separado 2px del borde (docs/design.md). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
