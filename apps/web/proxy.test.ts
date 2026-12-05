@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import nextConfig from './next.config';
 import { config, proxy } from './proxy';
@@ -31,6 +31,11 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).not.toContain('unsafe-inline');
   });
 
+  it('el nonce tiene 128 bits aleatorios en base64', () => {
+    const nonce = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
+    expect(atob(nonce)).toHaveLength(16);
+  });
+
   it('genera un nonce distinto en cada pedido', () => {
     const first = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
     const second = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
@@ -44,8 +49,22 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(response.headers.get('x-middleware-request-content-security-policy')).toBe(csp);
   });
 
-  it('fuera de desarrollo no permite eval', () => {
-    expect(cspOf(proxy(new NextRequest('https://cartio.test/')))).not.toContain('unsafe-eval');
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fuera de desarrollo no permite eval y fuerza HTTPS', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).toContain('upgrade-insecure-requests');
+  });
+
+  it('en desarrollo permite eval (React lo usa para depurar) y no fuerza HTTPS', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(csp).toContain("'unsafe-eval'");
+    expect(csp).not.toContain('upgrade-insecure-requests');
   });
 });
 

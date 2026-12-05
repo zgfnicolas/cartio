@@ -1,6 +1,6 @@
 # Plan: web base y PWA
 
-Fecha: 2026-12-05 · Issue: #69 (spec #21, ticket 8.1) · Rama: `feat/69-web-base-y-pwa` · Estado: Fase 4 en curso (falta `vercel.json` con permiso y los pasos del dueño)
+Fecha: 2026-12-05 · Issue: #69 (spec #21, ticket 8.1) · Rama: `feat/69-web-base-y-pwa` · Estado: Hecho; la verificación en una vista previa pasa a #146
 
 ## Contexto
 `apps/web` solo tiene el esqueleto de #31 (`skeleton/index.html`, `vercel.json` con preset `Other`, un `package.json` vacío y un `tsconfig.json` con `customConditions`). El ADR 0013 (#141, ya en `develop`) pasó la web a Next.js App Router como frontend puro. Este ticket arma la base sobre la que se construyen los siguientes: #70 (componentes), #71 (cliente HTTP), #72–#74 (pantallas de cuenta). El blocker #28 está cerrado.
@@ -104,14 +104,26 @@ Decisiones propias del plan (se pueden objetar al revisar):
   4. Si algo de 3 falla: frenar, `proxy.ts` para `/api` con un ADR nuevo (fuera de este plan).
 - `/evaluate` antes del PR; commit, push y PR con permiso, `Closes #69`.
 
-**Avance de la Fase 4 (2026-12-05):**
-- Hecho: aclaración de `proxy.ts` en el ADR 0013, plan de #141 en "Cerrado", README de la web, CHANGELOG, ítems de la Fase 5 del plan base y nota del color en `docs/design.md`.
-- `.playwright-mcp/` (salida del MCP de Playwright) al `.gitignore`. El guardia bloqueó el borrado recursivo de la carpeta: la borra una persona.
-- **Color `cream`:** el usuario lo cambió a `#e3dad8` porque `#fff6e9` se parecía a la página del bootcamp, y va a elegir el definitivo después. El manifest, el `themeColor` y `offline.html` se alinearon a `#e3dad8`. Con ese valor, `success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a AA sobre `cream` (detalle en `docs/design.md` › Pendiente).
-- Pendiente:
-  - `apps/web/vercel.json` y el borrado de `skeleton/`: el modo automático los frenó por ser configuración de despliegue y piden el permiso explícito del usuario;
-  - el ADR 0013 pasa a "Aceptada" recién cuando la vista previa confirme el proxy (pasos del dueño 3);
-  - `docs/deployment.md`, con el resultado de esa prueba.
+**Hecho en la Fase 4 (2026-12-05):**
+- `vercel.json` sin `framework`, `installCommand`, `buildCommand` ni `outputDirectory` (solo `routes`), y `skeleton/` borrado.
+- Aclaración de `proxy.ts` en el ADR 0013, plan de #141 en "Cerrado", README de la web, CHANGELOG, `docs/deployment.md`, ítems de la Fase 5 del plan base y nota del color en `docs/design.md`.
+- *Dependabot alerts* y *security updates*: activadas por el usuario.
+- `.playwright-mcp/` al `.gitignore`; el guardia bloqueó su borrado recursivo.
+- **Color `cream`:** el usuario lo cambió a `#e3dad8` porque `#fff6e9` se parecía a la página del bootcamp y va a elegir el definitivo después. El manifest, el `themeColor` y `offline.html` se alinearon a `#e3dad8`. Con ese valor, `success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a AA (detalle en `docs/design.md` › Pendiente).
+- **Diferido a #146** (decisión del usuario, porque quien despliega no podía hacerlo ahora): el preset en el panel de Vercel, la prueba del proxy en una vista previa (`/api/health/ready`, `X-Proxy-Secret`, headers, SSE) y el ADR 0013 a "Aceptada".
+
+**`/evaluate` (2026-12-05):** sin hallazgos altos. Se resolvieron:
+- nonce con `crypto.getRandomValues` (16 bytes) en vez del texto de un UUID, con test de longitud;
+- `Strict-Transport-Security` y `Cross-Origin-Opener-Policy: same-origin` en los headers fijos, con test;
+- tests del rewrite en desarrollo y de la CSP en desarrollo y producción (`vi.stubEnv`), regla de `/api` sin el `RegExp` propio, íconos del manifest que existen en `public/`, test de inicio sin `toBeDefined`;
+- `(await headers()).get('x-nonce')` en el README; referencias a #146 en el ADR 0013, `docs/stack.md`, `docs/deployment.md` y el plan base.
+
+Justificados sin cambio:
+- `style-src` sin `'unsafe-inline'`: el build de producción en Chromium no mostró violaciones de CSP en la consola. Si un componente de #70 usa `style=""`, se suma `style-src-attr 'unsafe-inline'`, sin relajar `style-src`.
+- Formato de `vercel.json`: lo impone Prettier.
+- `NEXT_PUBLIC_MAP_TILES_URL` y `NEXT_PUBLIC_MAP_CENTER` en `apps/web/.env.example`: los usa el mapa (spec 13); el guardia no deja tocar ese archivo.
+- `routes` en `vercel.json`: es lo que probó #31 con `transforms`; si falla con el preset de Next, #146 lo resuelve con `proxy.ts` y un ADR.
+- Tests de `sw.js`: verificado a mano en Chromium; los tests automáticos van con Playwright.
 
 ## Archivos críticos
 - Nuevos: `apps/web/next.config.ts`, `apps/web/src/proxy.ts`, `apps/web/app/{layout,page,providers,manifest}.tsx|ts`, `apps/web/public/{sw.js,offline.html,icons/}`, `apps/web/src/styles/globals.css`, `apps/web/src/lib/utils.ts`, `apps/web/components.json`, `apps/web/postcss.config.mjs`, `apps/web/vitest.config.ts`, `apps/web/test/setup.ts`.

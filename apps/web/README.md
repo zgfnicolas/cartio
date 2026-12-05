@@ -40,4 +40,4 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 ## Service worker y headers
 
 - **Service worker** (`public/sw.js`): se registra solo en producción. Guarda `/_next/static/*` al usarlos y precarga `offline.html`; nunca guarda páginas ni intercepta `/api`. Para publicar un cambio de lógica del SW, subí `VERSION` en `sw.js`: la caché vieja se borra al activarse.
-- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`headers().get('x-nonce')`). Un origen nuevo (tiles del mapa, bucket de Supabase) se suma en `src/lib/security-headers.ts`, con su test.
+- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). Un origen nuevo (tiles del mapa, bucket de Supabase) se suma en `src/lib/security-headers.ts`, con su test.

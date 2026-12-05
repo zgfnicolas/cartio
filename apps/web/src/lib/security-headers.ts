@@ -6,6 +6,10 @@
 export const staticSecurityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // Vercel pone HSTS en *.vercel.app, pero no en un dominio propio.
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  // Aísla la ventana de las que abra otro sitio (window.opener).
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   {
     key: 'Permissions-Policy',
     // Solo cámara (lector de QR) y ubicación (mapa), y solo del propio sitio.
@@ -20,7 +24,8 @@ export const offlinePageCsp =
 
 /** Nonce de un solo uso: 128 bits aleatorios en base64. */
 export function createNonce(): string {
-  return btoa(crypto.randomUUID());
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
 }
 
 /** CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`. */
