@@ -17,6 +17,15 @@ export class ApiError extends Error {
   }
 }
 
+export class RateLimitError extends ApiError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super(429, 'rate_limited', 'Demasiados pedidos, probá más tarde');
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 // Serializa un error RFC 9457 con el request id asociado al pedido.
 export function sendProblem(res: Response, problem: Problem, requestId?: string): void {
   res
@@ -62,6 +71,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     next(error);
     return;
   }
+  if (error instanceof RateLimitError) res.setHeader('Retry-After', error.retryAfterSeconds);
   const requestId =
     typeof req.id === 'string'
       ? req.id

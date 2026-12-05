@@ -1,10 +1,14 @@
 import {
   loginRequestSchema,
   registerRequestSchema,
+  resendVerificationRequestSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
-import { Router } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
+import { requireRole } from '../../middlewares/authorization.ts';
+import { ApiError } from '../../middlewares/problem.ts';
 import { AUTH_PATH, readRefreshCookie, requireSessionOrigin } from './auth-cookie.ts';
+import { createAccountRateLimits, type AccountRateLimits } from './auth-rate-limits.ts';
 import {
   createAuthSessionsController,
   type AuthSessionsControllerDeps,
@@ -15,17 +19,30 @@ export const authPaths = {
   base: AUTH_PATH,
   register: '/register',
   verifyEmail: '/verify-email',
+  resendVerification: '/resend-verification',
   login: '/login',
   refresh: '/refresh',
   logout: '/logout',
 } as const;
 
-export function createAuthRouter(deps: AuthControllerDeps): Router {
+type AuthRouterDeps = AuthControllerDeps & {
+  rateLimits?: AccountRateLimits;
+  authenticate?: RequestHandler;
+};
+
+const authUnavailable: RequestHandler = (_req, _res, next) =>
+  next(new ApiError(503, 'sessions_not_configured', 'El servicio de sesión no está disponible'));
+
+const clientIp = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? '';
+
+export function createAuthRouter(deps: AuthRouterDeps): Router {
   const router = Router();
   const controller = createAuthController(deps);
+  const rateLimits = deps.rateLimits ?? createAccountRateLimits();
 
   // HU-01: el registro es público detrás del proxy de la API.
   router.post(authPaths.register, async (req, res) => {
+    rateLimits.consumeRegistration(clientIp(req));
     await controller.register(registerRequestSchema.parse(req.body), res);
   });
 
@@ -33,6 +50,21 @@ export function createAuthRouter(deps: AuthControllerDeps): Router {
   router.post(authPaths.verifyEmail, async (req, res) => {
     await controller.verifyEmail(verifyEmailRequestSchema.parse(req.body), res);
   });
+
+  router.post(
+    authPaths.resendVerification,
+    deps.authenticate ?? authUnavailable,
+    requireRole('customer'),
+    async (req, res) => {
+      resendVerificationRequestSchema.parse(req.body);
+      const ip = clientIp(req);
+      await controller.resendVerification(
+        req.user?.id,
+        (email) => rateLimits.consumeResend(ip, email),
+        res,
+      );
+    },
+  );
 
   return router;
 }
@@ -44,7 +76,7 @@ export function createAuthSessionsRouter(deps: AuthSessionsControllerDeps): Rout
 
   // El login es público. Refresh y logout se autorizan con la cookie del dispositivo.
   router.post(authPaths.login, async (req, res) => {
-    await controller.login(loginRequestSchema.parse(req.body), res);
+    await controller.login(loginRequestSchema.parse(req.body), clientIp(req), res);
   });
   router.post(authPaths.refresh, checkOrigin, async (req, res) => {
     await controller.refresh(readRefreshCookie(req.get('Cookie')), res);

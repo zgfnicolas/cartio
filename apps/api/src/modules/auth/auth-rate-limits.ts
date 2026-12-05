@@ -1,0 +1,81 @@
+import { createHmac, randomBytes } from 'node:crypto';
+import { ipKeyGenerator } from 'express-rate-limit';
+import { RateLimitError } from '../../middlewares/problem.ts';
+
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const MAIL_WINDOW_MS = 60 * 60_000;
+
+type Quota = { key: string; limit: number; windowMs: number };
+type Bucket = { hits: number; resetsAt: number };
+
+export function createAccountRateLimits({ now = Date.now }: { now?: () => number } = {}) {
+  const buckets = new Map<string, Bucket>();
+  const keySecret = randomBytes(32);
+  let nextCleanup = 0;
+
+  const emailKey = (email: string) =>
+    createHmac('sha256', keySecret).update(email.trim().toLowerCase()).digest('hex');
+
+  function consume(quotas: Quota[]) {
+    const time = now();
+    if (time >= nextCleanup) {
+      for (const [key, bucket] of buckets) {
+        if (bucket.resetsAt <= time) buckets.delete(key);
+      }
+      nextCleanup = time + LOGIN_WINDOW_MS;
+    }
+
+    const entries = quotas.map(({ key, limit, windowMs }) => {
+      const current = buckets.get(key);
+      const bucket =
+        current && current.resetsAt > time ? current : { hits: 0, resetsAt: time + windowMs };
+      return { key, limit, bucket };
+    });
+    const blocked = entries.filter(({ bucket, limit }) => bucket.hits >= limit);
+    if (blocked.length > 0) {
+      const retryAt = Math.max(...blocked.map(({ bucket }) => bucket.resetsAt));
+      throw new RateLimitError(Math.ceil((retryAt - time) / 1000));
+    }
+
+    // RNF-08: revisar ambos cupos antes de reservar evita cargos parciales.
+    for (const { key, bucket } of entries) {
+      bucket.hits += 1;
+      buckets.set(key, bucket);
+    }
+    return entries;
+  }
+
+  return {
+    consumeRegistration(ip: string) {
+      consume([
+        { key: `registration:ip:${ipKeyGenerator(ip)}`, limit: 5, windowMs: MAIL_WINDOW_MS },
+      ]);
+    },
+
+    reserveLogin(ip: string, email: string): () => void {
+      const entries = consume([
+        { key: `login:ip:${ipKeyGenerator(ip)}`, limit: 5, windowMs: LOGIN_WINDOW_MS },
+        { key: `login:email:${emailKey(email)}`, limit: 5, windowMs: LOGIN_WINDOW_MS },
+      ]);
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        for (const { key, bucket } of entries) {
+          if (buckets.get(key) !== bucket) continue;
+          bucket.hits -= 1;
+          if (bucket.hits === 0) buckets.delete(key);
+        }
+      };
+    },
+
+    consumeResend(ip: string, email: string) {
+      consume([
+        { key: `resend:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
+        { key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
+      ]);
+    },
+  };
+}
+
+export type AccountRateLimits = ReturnType<typeof createAccountRateLimits>;

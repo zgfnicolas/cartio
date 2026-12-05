@@ -8,6 +8,8 @@ import { createAccessTokenService } from './lib/access-token.ts';
 import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
 import { createMailer } from './lib/mail/mailer.ts';
 import { createMailTransport } from './lib/mail/transports.ts';
+import { requireAuth } from './middlewares/authentication.ts';
+import { createAccountRateLimits } from './modules/auth/auth-rate-limits.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthSessionsRepository } from './modules/auth/auth-sessions.repository.ts';
 import { createAuthSessionsService } from './modules/auth/auth-sessions.service.ts';
@@ -32,10 +34,19 @@ const accessTokens = env.JWT_SECRET
   ? createAccessTokenService({ secret: env.JWT_SECRET })
   : undefined;
 const mailer = createMailer({ transport: createMailTransport(mailConfig), logger });
+const authRepository = createAuthRepository(db);
+const rateLimits = createAccountRateLimits();
 const auth = createAuthRouter({
-  service: createAuthService({ repository: createAuthRepository(db) }),
+  service: createAuthService({ repository: authRepository }),
   mailer,
   webOrigin: mailConfig.webOrigin,
+  rateLimits,
+  ...(accessTokens && {
+    authenticate: requireAuth({
+      verifyAccessToken: (token) => accessTokens.verify(token),
+      findActivePrincipal: (userId) => authRepository.findActivePrincipal(userId),
+    }),
+  }),
 });
 auth.use(
   createAuthSessionsRouter({
@@ -46,6 +57,7 @@ auth.use(
       logger,
     }),
     webOrigin: mailConfig.webOrigin,
+    rateLimits,
   }),
 );
 const app = createApp({

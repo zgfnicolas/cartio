@@ -64,6 +64,7 @@
 
 - La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia la cookie en el navegador.
 - En la verificación desde el enlace de registro, el token del correo identifica y autoriza la cuenta. La operación se puede completar desde otro dispositivo, sin iniciar sesión.
+- El reenvío de verificación requiere una sesión de cliente. El destinatario sale de la cuenta autenticada.
 - Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.
 - En el **Modo caja**, el comercio sale de la ruta y se valida contra la membresía del usuario en cada pedido, nunca contra el cuerpo del pedido. Cada miembro entra con su propia sesión, y sus acciones quedan a su nombre.
 - Un miembro del comercio no suma sellos, no canjea ni reseña en su propio comercio (RN-08).

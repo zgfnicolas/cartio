@@ -2,6 +2,7 @@ import { sessionResponseSchema, type LoginRequest } from '@cartio/shared';
 import type { Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
 import { REFRESH_COOKIE_NAME, refreshCookieOptions } from './auth-cookie.ts';
+import { createAccountRateLimits, type AccountRateLimits } from './auth-rate-limits.ts';
 import {
   AuthSessionError,
   type AuthSessionsService,
@@ -11,6 +12,7 @@ import {
 export type AuthSessionsControllerDeps = {
   service: AuthSessionsService;
   webOrigin: string;
+  rateLimits?: AccountRateLimits;
   now?: () => Date;
 };
 
@@ -28,6 +30,7 @@ function toApiError(error: unknown): never {
 
 export function createAuthSessionsController({
   service,
+  rateLimits = createAccountRateLimits(),
   now = () => new Date(),
 }: AuthSessionsControllerDeps) {
   function sendSession(
@@ -43,8 +46,14 @@ export function createAuthSessionsController({
   }
 
   return {
-    async login(input: LoginRequest, res: Response) {
-      sendSession(res, await service.login(input).catch(toApiError));
+    async login(input: LoginRequest, ip: string, res: Response) {
+      const release = rateLimits.reserveLogin(ip, input.email);
+      const session = await service.login(input).catch((error: unknown) => {
+        if (!(error instanceof AuthSessionError && error.code === 'invalid_credentials')) release();
+        return toApiError(error);
+      });
+      release();
+      sendSession(res, session);
     },
 
     async refresh(refreshToken: string | undefined, res: Response) {

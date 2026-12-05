@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Límites y anti-enumeración de la cuenta (#37): cupo de registro por IP y cupos de login y reenvío por IP y email, respuesta `429` con `Retry-After` y reenvío autenticado del enlace de verificación (RNF-08, RN-22).
 - Esqueleto desplegado en producción y riesgos de planes gratuitos medidos (#31, Fase 6a):
   - Render (`cartio-api`, Virginia US East, Free) confirmado con Node `26.14.0`, build `npm ci --include=dev && npm run build -w apps/api` y `TRUST_PROXY_HOPS=4`;
   - Vercel (`cartio-web`) con `apps/web/vercel.json` (rewrite `/api/*` con variables por entorno, sin `@vercel/config`), `/api/health/ready` en `200 OK` y SSE verificado en streaming en vivo;

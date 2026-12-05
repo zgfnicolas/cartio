@@ -7,7 +7,11 @@ import type { Response } from 'express';
 import type { Mailer } from '../../lib/mail/mailer.ts';
 import { renderMail } from '../../lib/mail/templates.ts';
 import { ApiError } from '../../middlewares/problem.ts';
-import { InvalidEmailVerificationError, type AuthService } from './auth.service.ts';
+import {
+  InvalidEmailVerificationError,
+  InvalidVerificationRequesterError,
+  type AuthService,
+} from './auth.service.ts';
 
 export type AuthControllerDeps = {
   service: AuthService;
@@ -18,6 +22,7 @@ export type AuthControllerDeps = {
 const registrationAccepted = registerResponseSchema.parse({
   message: 'Revisá tu email para continuar',
 });
+const unauthenticated = () => new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
 
 export function createAuthController({ service, mailer, webOrigin }: AuthControllerDeps) {
   return {
@@ -25,6 +30,22 @@ export function createAuthController({ service, mailer, webOrigin }: AuthControl
       const mail = await service.register(input);
       res.status(202).json(registrationAccepted);
       mailer.sendInBackground(renderMail(mail, webOrigin));
+    },
+
+    async resendVerification(
+      userId: string | undefined,
+      consumeQuota: (email: string) => void,
+      res: Response,
+    ) {
+      if (!userId) throw unauthenticated();
+      const mail = await service
+        .resendVerification(userId, consumeQuota)
+        .catch((error: unknown) => {
+          if (error instanceof InvalidVerificationRequesterError) throw unauthenticated();
+          throw error;
+        });
+      res.status(202).json(registrationAccepted);
+      if (mail) mailer.sendInBackground(renderMail(mail, webOrigin));
     },
 
     async verifyEmail(input: VerifyEmailRequest, res: Response) {

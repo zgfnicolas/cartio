@@ -6,7 +6,20 @@ import { createOpaqueAuthToken, hashOpaqueAuthToken } from './auth-token.ts';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
+function createEmailVerification(createdAt: Date) {
+  const token = createOpaqueAuthToken();
+  return {
+    token,
+    record: {
+      tokenHash: hashOpaqueAuthToken(token),
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + EMAIL_VERIFICATION_TTL_MS),
+    },
+  };
+}
+
 export class InvalidEmailVerificationError extends Error {}
+export class InvalidVerificationRequesterError extends Error {}
 
 type AuthServiceDeps = {
   repository: AuthRepository;
@@ -23,9 +36,8 @@ export function createAuthService({
     async register({ name, email, password }: RegisterRequest): Promise<MailTemplateInput> {
       // HU-01: el trabajo de Argon2id se hace antes de saber si el email ya existe.
       const passwordHash = await hashPassword(password);
-      const token = createOpaqueAuthToken();
-      const tokenHash = hashOpaqueAuthToken(token);
       const registeredAt = now();
+      const { token, record } = createEmailVerification(registeredAt);
 
       return repository.transaction(async (tx) => {
         const customer = await tx.insertCustomer({ name, email, passwordHash, registeredAt });
@@ -36,13 +48,25 @@ export function createAuthService({
         }
 
         // RN-22: la base guarda solo el hash y el enlace vence a las 24 h.
-        await tx.insertEmailVerification({
-          userId: customer.id,
-          tokenHash,
-          createdAt: registeredAt,
-          expiresAt: new Date(registeredAt.getTime() + EMAIL_VERIFICATION_TTL_MS),
-        });
+        if (!(await tx.insertEmailVerification({ userId: customer.id, ...record }))) {
+          throw new Error('No se pudo crear el enlace de verificación del registro');
+        }
         return { kind: 'email_verification', to: email, name, token };
+      });
+    },
+
+    async resendVerification(
+      userId: string,
+      consumeQuota: (email: string) => void,
+    ): Promise<MailTemplateInput | null> {
+      return repository.transaction(async (tx) => {
+        // RN-22: el reenvío comparte el bloqueo del usuario con la verificación.
+        const customer = await tx.lockCustomerForResend(userId);
+        if (!customer) throw new InvalidVerificationRequesterError();
+        consumeQuota(customer.email);
+        const { token, record } = createEmailVerification(now());
+        if (!(await tx.insertEmailVerification({ userId: customer.id, ...record }))) return null;
+        return { kind: 'email_verification', to: customer.email, name: customer.name, token };
       });
     },
 
