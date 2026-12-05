@@ -25,6 +25,8 @@ export const registerResponseSchema = z.strictObject({
   message: z.literal('Revisá tu email para continuar'),
 });
 
+export const resendVerificationRequestSchema = z.strictObject({}).optional();
+
 export const verifyEmailRequestSchema = z.strictObject({
   token: opaqueAuthTokenSchema,
   newPassword: passwordSchema,

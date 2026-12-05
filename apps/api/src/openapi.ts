@@ -4,6 +4,7 @@ import {
   loginRequestSchema,
   registerRequestSchema,
   registerResponseSchema,
+  resendVerificationRequestSchema,
   sessionResponseSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
@@ -17,6 +18,22 @@ registry.registerComponent('securitySchemes', 'refreshCookie', {
   in: 'cookie',
   name: REFRESH_COOKIE_NAME,
 });
+
+registry.registerComponent('securitySchemes', 'bearerToken', {
+  type: 'http',
+  scheme: 'bearer',
+  bearerFormat: 'JWT',
+});
+
+const rateLimitResponse = {
+  description: 'Se alcanzó el límite de pedidos',
+  headers: {
+    'Retry-After': {
+      description: 'Segundos hasta poder volver a intentar',
+      schema: { type: 'integer' as const },
+    },
+  },
+};
 
 registry.registerPath({
   method: 'get',
@@ -53,6 +70,7 @@ registry.registerPath({
       content: { 'application/json': { schema: registerResponseSchema } },
     },
     400: { description: 'Revisá los datos enviados' },
+    429: rateLimitResponse,
   },
 });
 registry.registerPath({
@@ -68,6 +86,30 @@ registry.registerPath({
   responses: {
     204: { description: 'Email verificado y sesiones anteriores revocadas' },
     400: { description: 'Revisá los datos enviados o el enlace de verificación' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.resendVerification}`,
+  description: 'Pide el enlace para el email del usuario con sesión si aún no está verificado.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: false,
+      content: { 'application/json': { schema: resendVerificationRequestSchema } },
+    },
+  },
+  responses: {
+    202: {
+      description: 'Pedido de verificación recibido',
+      content: { 'application/json': { schema: registerResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: { description: 'Iniciá sesión para continuar' },
+    403: { description: 'El rol no permite el reenvío' },
+    429: rateLimitResponse,
+    503: { description: 'El servicio de sesión no está disponible' },
   },
 });
 
@@ -91,6 +133,7 @@ registry.registerPath({
     200: sessionSuccess,
     400: { description: 'Revisá los datos enviados' },
     401: { description: 'Email o contraseña incorrectos' },
+    429: rateLimitResponse,
     503: { description: 'El servicio de sesión no está disponible' },
   },
 });

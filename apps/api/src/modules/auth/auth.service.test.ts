@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthRepository } from './auth.repository.ts';
-import { createAuthService, InvalidEmailVerificationError } from './auth.service.ts';
+import {
+  createAuthService,
+  InvalidEmailVerificationError,
+  InvalidVerificationRequesterError,
+} from './auth.service.ts';
 
 const now = new Date('2026-12-04T14:00:00.000Z');
 const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';
@@ -18,8 +22,15 @@ function setup() {
   const transaction = {
     insertCustomer: vi.fn<Transaction['insertCustomer']>().mockResolvedValue({ id: userId }),
     findRegisteredName: vi.fn<Transaction['findRegisteredName']>().mockResolvedValue('Juan'),
-    insertEmailVerification: vi.fn<Transaction['insertEmailVerification']>().mockResolvedValue(),
+    insertEmailVerification: vi
+      .fn<Transaction['insertEmailVerification']>()
+      .mockResolvedValue(true),
     lockUnverifiedCustomer: vi.fn<Transaction['lockUnverifiedCustomer']>().mockResolvedValue(true),
+    lockCustomerForResend: vi.fn<Transaction['lockCustomerForResend']>().mockResolvedValue({
+      id: userId,
+      name: registration.name,
+      email: registration.email,
+    }),
     consumeEmailVerification: vi
       .fn<Transaction['consumeEmailVerification']>()
       .mockResolvedValue(true),
@@ -28,6 +39,7 @@ function setup() {
   };
   const repository: AuthRepository = {
     transaction: (run) => run(transaction),
+    findActivePrincipal: vi.fn<AuthRepository['findActivePrincipal']>(),
     findEmailVerificationUser: vi
       .fn<AuthRepository['findEmailVerificationUser']>()
       .mockResolvedValue(userId),
@@ -37,6 +49,44 @@ function setup() {
 }
 
 describe('servicio de registro y verificación', () => {
+  it('rn22 reenvía al email del usuario vigente después de consumir su cupo', async () => {
+    const { service, transaction } = setup();
+    const consumeQuota = vi.fn();
+    const mail = await service.resendVerification(userId, consumeQuota);
+
+    expect(consumeQuota).toHaveBeenCalledExactlyOnceWith(registration.email);
+    expect(mail).toMatchObject({ kind: 'email_verification', to: registration.email });
+    expect(transaction.insertEmailVerification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        userId,
+        createdAt: now,
+        expiresAt: new Date('2026-12-05T14:00:00.000Z'),
+      }),
+    );
+  });
+
+  it('rn22 un usuario ya verificado no recibe otro token de verificación', async () => {
+    const { service, transaction } = setup();
+    transaction.insertEmailVerification.mockResolvedValueOnce(false);
+    const consumeQuota = vi.fn();
+
+    await expect(service.resendVerification(userId, consumeQuota)).resolves.toBeNull();
+    expect(consumeQuota).toHaveBeenCalledExactlyOnceWith(registration.email);
+    expect(transaction.insertEmailVerification).toHaveBeenCalledOnce();
+  });
+
+  it('rn23 rechaza el reenvío si el usuario deja de estar activo antes del bloqueo', async () => {
+    const { service, transaction } = setup();
+    transaction.lockCustomerForResend.mockResolvedValueOnce(undefined);
+    const consumeQuota = vi.fn();
+
+    await expect(service.resendVerification(userId, consumeQuota)).rejects.toBeInstanceOf(
+      InvalidVerificationRequesterError,
+    );
+    expect(consumeQuota).not.toHaveBeenCalled();
+    expect(transaction.insertEmailVerification).not.toHaveBeenCalled();
+  });
+
   it('hu01 guarda los términos y el hash del enlace, con un vencimiento de 24 horas', async () => {
     const { service, transaction } = setup();
     const mail = await service.register(registration);

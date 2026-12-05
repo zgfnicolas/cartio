@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { sessions, users, verificationTokens } from '../../db/schema/index.ts';
 
@@ -6,11 +6,8 @@ type NewCustomer = { name: string; email: string; passwordHash: string; register
 type EmailVerification = { userId: string; tokenHash: string; createdAt: Date; expiresAt: Date };
 type VerifiedCustomer = { userId: string; passwordHash: string; verifiedAt: Date };
 
-const unverifiedCustomer = and(
-  eq(users.role, 'customer'),
-  isNull(users.emailVerifiedAt),
-  isNull(users.deactivatedAt),
-);
+const activeCustomer = and(eq(users.role, 'customer'), isNull(users.deactivatedAt));
+const unverifiedCustomer = and(activeCustomer, isNull(users.emailVerifiedAt));
 
 function availableEmailToken(tokenHash: string, now: Date) {
   return and(
@@ -21,7 +18,7 @@ function availableEmailToken(tokenHash: string, now: Date) {
   );
 }
 
-function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update'>) {
+function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'execute'>) {
   return {
     async insertCustomer({ name, email, passwordHash, registeredAt }: NewCustomer) {
       const [customer] = await db
@@ -48,8 +45,16 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update'>) {
       return user?.name;
     },
 
-    async insertEmailVerification(input: EmailVerification) {
-      await db.insert(verificationTokens).values({ ...input, type: 'email_verification' });
+    async insertEmailVerification({ userId, tokenHash, createdAt, expiresAt }: EmailVerification) {
+      // Mismo recorrido a PostgreSQL para el reenvío de clientes verificados y sin verificar.
+      const result = await db.execute(sql`
+        INSERT INTO ${verificationTokens} (user_id, type, token_hash, created_at, expires_at)
+        SELECT ${users.id}, 'email_verification'::verification_token_type, ${tokenHash},
+               ${createdAt.toISOString()}::timestamptz, ${expiresAt.toISOString()}::timestamptz
+        FROM ${users}
+        WHERE ${eq(users.id, userId)} AND ${unverifiedCustomer}
+      `);
+      return result.rowCount === 1;
     },
 
     async lockUnverifiedCustomer(userId: string) {
@@ -59,6 +64,19 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update'>) {
         .where(and(eq(users.id, userId), unverifiedCustomer))
         .for('update');
       return customer !== undefined;
+    },
+
+    async lockCustomerForResend(userId: string) {
+      const [customer] = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+        })
+        .from(users)
+        .where(and(eq(users.id, userId), activeCustomer))
+        .for('update');
+      return customer;
     },
 
     async consumeEmailVerification(userId: string, tokenHash: string, now: Date) {
@@ -90,6 +108,16 @@ export function createAuthRepository(db: Db) {
   return {
     transaction<T>(operation: (tx: ReturnType<typeof createAuthTransaction>) => Promise<T>) {
       return db.transaction((tx) => operation(createAuthTransaction(tx)));
+    },
+
+    async findActivePrincipal(userId: string) {
+      const [user] = await db
+        .select({ id: users.id, role: users.role, emailVerifiedAt: users.emailVerifiedAt })
+        .from(users)
+        .where(and(eq(users.id, userId), isNull(users.deactivatedAt)));
+      return user
+        ? { id: user.id, role: user.role, emailVerified: user.emailVerifiedAt !== null }
+        : null;
     },
 
     async findEmailVerificationUser(tokenHash: string, now: Date) {

@@ -27,7 +27,10 @@ describe('app', () => {
     const res = await request(app()).get('/api/docs').expect(200);
     const document = res.body as {
       openapi: string;
-      paths: Record<string, { post?: { description?: string } }>;
+      paths: Record<
+        string,
+        { post?: { description?: string; responses?: Record<string, unknown> } }
+      >;
     };
     assert.equal(document.openapi, '3.1.0');
     assert.ok('/api/health' in document.paths);
@@ -36,6 +39,13 @@ describe('app', () => {
     assert.ok('/api/v1/auth/login' in document.paths);
     assert.ok('/api/v1/auth/refresh' in document.paths);
     assert.ok('/api/v1/auth/logout' in document.paths);
+    for (const path of [
+      '/api/v1/auth/register',
+      '/api/v1/auth/login',
+      '/api/v1/auth/resend-verification',
+    ]) {
+      assert.ok(document.paths[path]?.post?.responses?.['429']);
+    }
     for (const path of ['/api/v1/auth/refresh', '/api/v1/auth/logout']) {
       assert.match(document.paths[path]?.post?.description ?? '', /Sec-Fetch-Site.*Origin/);
     }

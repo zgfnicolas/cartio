@@ -3,6 +3,7 @@ export {
   opaqueAuthTokenSchema,
   registerRequestSchema,
   registerResponseSchema,
+  resendVerificationRequestSchema,
   sessionResponseSchema,
   verifyEmailRequestSchema,
   type LoginRequest,

@@ -107,6 +107,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - un usuario dado de baja no inicia sesión (RN-23).
 - **Sesiones (#36):** `POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` devuelven `200` con el access token y la cookie de refresh. `POST /api/v1/auth/logout` revoca la familia del dispositivo, limpia la cookie y devuelve `204`. Refresh y logout verifican el origen de la solicitud con `Sec-Fetch-Site` o, si falta ese encabezado, con `Origin` y `WEB_ORIGIN`. Al cerrar sesión, la web descarta el access token en memoria. Los tokens emitidos conservan su vencimiento de 15 minutos y siguen sujetos a `requireAuth`.
 - **Registro y verificación (HU-01, RN-22):** `POST /api/v1/auth/register` devuelve el mismo `202` para un email nuevo o registrado. `POST /api/v1/auth/verify-email` recibe `token` y `newPassword`, autoriza con el enlace y devuelve `204`. En la transacción se consume el token, se cambia el hash de la contraseña, se marca el email como verificado y se revocan las sesiones previas.
+- **Reenvío de verificación (RN-22):** `POST /api/v1/auth/resend-verification` exige un access JWT de cliente y usa el email de esa cuenta. Devuelve el mismo `202` si ya verificó su email. Para una cuenta sin verificar, crea un enlace de 24 h y encola el mail después de responder.
 - **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
@@ -134,6 +135,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - cuerpo JSON: 100 kB como máximo (413);
   - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
   - El límite de login por cuenta se aplica también a emails inexistentes.
+- **Cuotas de cuenta (#37):** los contadores del registro, login y reenvío viven en memoria. El login reserva cupo por email normalizado e IP antes de verificar la contraseña y solo conserva la reserva ante credenciales inválidas. El `429` incluye `Retry-After`. Los contadores se limpian al vencer y se reinician con el proceso.
 - **IP del cliente:** el tráfico pasa por el proxy de Vercel y por el de Render. `trust proxy` se fija con la cantidad de saltos medida en el primer deploy (`TRUST_PROXY_HOPS`). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **Caché:**
   - `Cache-Control: no-store` en toda respuesta con datos de un usuario, y en **todo pedido que llegue con sesión** (header `Authorization` o cookie);
