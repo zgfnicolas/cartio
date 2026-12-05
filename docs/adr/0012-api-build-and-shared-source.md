@@ -52,3 +52,6 @@ Lo que se sabe:
   - el comando de arranque de Render (`docs/deployment.md`) quedó fijado en `node apps/api/dist/server.js`;
   - la skill `monorepo-architecture` refleja el ADR como aceptado;
   - queda por confirmar `resolve.conditions: ['@cartio/source']` dentro de Vite al implementar #69.
+
+## Nota (2026-12-05)
+La web pasó de Vite a Next.js (ADR 0013). Turbopack, el compilador por defecto de Next 16, no soporta condiciones propias de `exports`, así que **la web no usa `"@cartio/source"`**: consume el `dist` de `packages/shared`, igual que la API en producción. En desarrollo, `tsc -b --watch` lo recompila al lado de `next dev`; en Vercel, `shared` se compila antes de `next build`. El cierre pendiente sobre `resolve.conditions` de Vite en #69 queda sin efecto. La API sigue como dice este ADR.

@@ -1,6 +1,6 @@
 ---
 name: production-readiness-audit
-description: Auditoría de Cartio antes de la demo, de un lanzamiento o de un release mayor — inventario de rutas, formularios, terceros y secretos; gates automáticos (secretos en apps/web/dist y en VITE_*, source maps, placeholders, axe, headers, dependencias); revisión manual de los flujos críticos del PRD (registro, sellos por los dos métodos, canje, reseña, asistente) en un celular real; reglas RN-01 a RN-04 y RN-30 con su evidencia; operación con planes gratuitos (Render dormida, Supabase pausado, cuotas de Groq, Mailjet, backups, rollback); y un informe con veredicto GO / NO GO y hallazgos P0–P3 con evidencia, responsable y retest. Orquesta las demás skills del repo y no las reemplaza. Usala siempre que se pida revisar si Cartio "está listo", preparar la demo o la entrega, hacer un checklist de lanzamiento o priorizar lo que falta, aunque el pedido solo diga "¿podemos mostrar esto?", "revisá todo" o "qué falta para entregar".
+description: Auditoría de Cartio antes de la demo, de un lanzamiento o de un release mayor — inventario de rutas, formularios, terceros y secretos; gates automáticos (secretos en apps/web/.next/static y en NEXT_PUBLIC_*, source maps, placeholders, axe, headers, dependencias); revisión manual de los flujos críticos del PRD (registro, sellos por los dos métodos, canje, reseña, asistente) en un celular real; reglas RN-01 a RN-04 y RN-30 con su evidencia; operación con planes gratuitos (Render dormida, Supabase pausado, cuotas de Groq, Mailjet, backups, rollback); y un informe con veredicto GO / NO GO y hallazgos P0–P3 con evidencia, responsable y retest. Orquesta las demás skills del repo y no las reemplaza. Usala siempre que se pida revisar si Cartio "está listo", preparar la demo o la entrega, hacer un checklist de lanzamiento o priorizar lo que falta, aunque el pedido solo diga "¿podemos mostrar esto?", "revisá todo" o "qué falta para entregar".
 ---
 
 # Auditoría de preparación de Cartio
@@ -46,9 +46,9 @@ Resumen: P0 n · P1 n · P2 n · P3 n
 
 ## SEC-001 — Clave de Groq en el bundle de la web   [P0]
 - Control: los secretos viven solo en la API
-- Evidencia: `grep -r "gsk_" apps/web/dist` encuentra la clave en `assets/index-*.js`
+- Evidencia: `grep -r "gsk_" apps/web/.next/static` encuentra la clave en un chunk de `/_next/static/`
 - Riesgo: cualquiera consume la cuota de Groq y el asistente deja de responder en la demo
-- Remediación: quitar la variable `VITE_*`, llamar a Groq solo desde la API, **revocar y rotar** la clave
+- Remediación: quitar la variable `NEXT_PUBLIC_*`, llamar a Groq solo desde la API, **revocar y rotar** la clave
 - Responsable / fecha: Back 1 · <fecha>
 - Retest: gate de secretos en el bundle en el CI + nueva búsqueda en el build
 ```

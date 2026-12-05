@@ -43,8 +43,9 @@ it('rechaza DATABASE_URL con protocolo incorrecto', () => {
 ```
 En Zod 4 se usa `z.url()`, no `z.string().url()`, que está deprecado.
 
-### Web (Vite): build-time vs runtime
-- Todo `VITE_*` se hornea en `vite build` y es público. Ningún secreto va con ese prefijo.
+### Web (Next.js): build-time vs runtime
+- Todo `NEXT_PUBLIC_*` se hornea en `next build` y es público. Ningún secreto va con ese prefijo; cambiar uno exige volver a desplegar.
+- Solo de servidor (las lee `generateMetadata` de la ficha, ADR 0013): `API_ORIGIN` y `PROXY_SECRET`. Sin prefijo, validadas con Zod en el `env.ts` de la web.
 - La web no tiene secretos. Las claves de Groq, Supabase y Mailjet viven solo en la API.
 - Como Vercel reescribe `/api/*` hacia Render, la web llama a rutas relativas (`/api/v1/...`) y no necesita una URL de API por entorno.
 
@@ -97,7 +98,7 @@ jobs:
 - Docker (`docker-compose.yml`) es solo para el entorno local: PostgreSQL, pgAdmin y Mailpit.
 
 ## Antipatrones
-Lockfile sin versionar o editado a mano · `npm install` en CI · versión de Node implícita · techo de major para npm con `engine-strict` · install scripts sin allowlist · `--ignore-scripts` global como política · aprobar scripts sin revisar · sin cooldown, o un cooldown del bot menor que el de npm · dependencias Git o URL · `npm audit fix --force` automático · creer que audit detecta malware nuevo · overrides sin motivo ni fecha · paquetes para funciones triviales de la plataforma · `zod` en devDependencies · dependencias instaladas en la raíz cuando las usa un solo workspace · secretos en `VITE_*` · `process.env` logueado · `z.string().url()` en Zod 4 · `dotenv` por inercia · `npx` en scripts · servicios pagos (proyecto de curso).
+Lockfile sin versionar o editado a mano · `npm install` en CI · versión de Node implícita · techo de major para npm con `engine-strict` · install scripts sin allowlist · `--ignore-scripts` global como política · aprobar scripts sin revisar · sin cooldown, o un cooldown del bot menor que el de npm · dependencias Git o URL · `npm audit fix --force` automático · creer que audit detecta malware nuevo · overrides sin motivo ni fecha · paquetes para funciones triviales de la plataforma · `zod` en devDependencies · dependencias instaladas en la raíz cuando las usa un solo workspace · secretos en `NEXT_PUBLIC_*` · `process.env` logueado · `z.string().url()` en Zod 4 · `dotenv` por inercia · `npx` en scripts · servicios pagos (proyecto de curso).
 
 ## Definition of Done
 - Node 26 fijado; un solo lockfile; `npm ci` limpio desde un clon nuevo.

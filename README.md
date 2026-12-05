@@ -14,7 +14,7 @@ Cartio reúne los menús de restaurantes, cafeterías, heladerías, comida rápi
 
 ## Stack
 
-Frontend: React + Vite + TypeScript, Tailwind CSS + shadcn/ui, Leaflet · Backend: Node 26 + Express 5 + TypeScript, Drizzle ORM · Base de datos: PostgreSQL con PostGIS y pgvector · IA: Groq + embeddings locales con Transformers.js · Despliegue: Vercel, Render y Supabase (planes gratuitos) · Mails: Mailjet
+Frontend: Next.js (App Router) + React + TypeScript, Tailwind CSS + shadcn/ui, Leaflet · Backend: Node 26 + Express 5 + TypeScript, Drizzle ORM · Base de datos: PostgreSQL con PostGIS y pgvector · IA: Groq + embeddings locales con Transformers.js · Despliegue: Vercel, Render y Supabase (planes gratuitos) · Mails: Mailjet
 
 ## Inicio rápido
 

@@ -30,16 +30,16 @@ flowchart LR
 
 ## 4. Estrategia de solución
 
-- **Monolito modular:** una API REST con arquitectura en capas por módulo, y una PWA en React.
+- **Monolito modular:** una API REST con arquitectura en capas por módulo, y una PWA en Next.js (App Router) que solo hace de frontend (ADR 0013).
 - **Una sola base de datos:** PostgreSQL, relacional, con PostGIS para distancias y pgvector para la búsqueda semántica.
-- **Monorepo** con workspaces de npm y esquemas Zod compartidos entre front y back (`packages/shared` compilado con referencias de proyecto y condición `"@cartio/source"` en desarrollo, ADR 0012).
+- **Monorepo** con workspaces de npm y esquemas Zod compartidos entre front y back (`packages/shared` compilado con referencias de proyecto y condición `"@cartio/source"` en desarrollo para la API, ADR 0012; la web usa el `dist`, ADR 0013).
 - **Sin tareas en segundo plano:** lo que vence se calcula al consultar, y las purgas se hacen al escribir (RN-07, RN-31).
 
 ## 5. Contenedores (C4 nivel 2)
 
 ```mermaid
 flowchart LR
-  Navegador([Celular o tablet]) -->|HTTPS| Web[Web: React + Vite en Vercel]
+  Navegador([Celular o tablet]) -->|HTTPS| Web[Web: Next.js en Vercel]
   Web -->|/api/* reescrito por Vercel| API[API: Express en Render]
   API --> DB[(PostgreSQL + PostGIS + pgvector en Supabase)]
   API --> Storage[(Supabase Storage: imágenes)]
@@ -50,7 +50,7 @@ flowchart LR
 
 | Contenedor | Tecnología | Responsabilidad |
 |---|---|---|
-| Web | React, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Leaflet | Interfaz del visitante, del cliente, del comercio y del admin; PWA |
+| Web | Next.js (App Router), React, Tailwind CSS, shadcn/ui, TanStack Query, Leaflet | Interfaz del visitante, del cliente, del comercio y del admin; PWA. Sin acceso a la base ni reglas de negocio: los datos salen de la API (ADR 0013) |
 | API | Node 26, Express 5, Drizzle ORM, Zod | Reglas de negocio, autenticación, autorización, agente de IA, embeddings locales |
 | Base de datos | PostgreSQL 17 con PostGIS y pgvector (Supabase) | Persistencia, distancias y búsqueda por similitud |
 | Archivos | Supabase Storage, bucket público de lectura | Logos, portadas, fotos de productos y de reseñas |
@@ -60,6 +60,20 @@ flowchart LR
 Cada módulo (`auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`; los nombres salen de GLOSSARY.md) tiene rutas, controlador, servicio y repositorio. Las dependencias van solo hacia abajo y los módulos se comunican por sus servicios. Los servicios reciben sus dependencias por funciones fábrica, así se testean con repositorios falsos y un reloj controlado.
 
 La API compila para producción con `tsc -b tsconfig.build.json` (que construye primero `packages/shared` y emite JavaScript plano a `dist/`; arranque `node apps/api/dist/server.js`, ADR 0012). En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`.
+
+### Estructura de la web
+
+Next.js (App Router) usado solo como frontend (ADR 0013). No accede a la base, no tiene reglas de negocio y no importa nada de `apps/api`: lo único compartido es `packages/shared`, que la web consume compilado (`dist`), porque Turbopack no soporta la condición `"@cartio/source"`.
+
+| Dónde corre | Qué |
+|---|---|
+| Servidor de Next (Vercel) | El HTML de cada pantalla, sin datos. Solo la ficha (`/comercios/[slug]`) pide algo a la API: `generateMetadata` arma el título, la descripción y la imagen para compartirla (US 16), con 2 s de tope, caché de 1 h y un título genérico si la API no responde. Llama a Render directo con `API_ORIGIN` y `X-Proxy-Secret`, variables solo de servidor |
+| Navegador | Todos los datos, con TanStack Query y el cliente tipado de `packages/shared` (ADR 0011). Las pantallas con sesión, el mapa, el lector de QR, la cámara y el GPS son Client Components |
+
+- **Por qué los datos no se piden en el servidor:** con Render dormida la página quedaría en blanco hasta un minuto, sin el aviso de RNF-10, y los límites por IP verían la IP de Vercel.
+- **Sesión:** el servidor de Next nunca la ve (ADR 0004). El layout de las pantallas con sesión intenta el refresh al montar y, si no hay sesión, redirige al login. No se protegen rutas en el servidor: la seguridad está en la API.
+- **Superficie del servidor de Next:** sin Server Actions ni Route Handlers con lógica, `images.unoptimized: true` y sin `next/og`. Next y React se actualizan por la excepción de seguridad (`docs/stack.md`).
+- **Rutas:** las carpetas de `app/` que forman la URL van en español (`app/verificar-email`, `app/comercios/[slug]`), como excepción del ADR 0009; las de los mails salen de `webPaths`. Los grupos de rutas, componentes, hooks y `lib/` van en inglés.
 
 ### Entornos
 
@@ -112,7 +126,8 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
   - Vercel reenvía `/api/*` a la API del entorno mediante `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
-  - Así la cookie es del propio sitio y **no se habilita CORS en ningún entorno**; en local, Vite hace de proxy.
+  - Así la cookie es del propio sitio y **no se habilita CORS en ningún entorno**; en local, un rewrite de `next.config.ts`, activo solo en desarrollo, reenvía `/api` a `http://localhost:3000`.
+  - El rewrite de Vercel lo resuelve la CDN, sin pasar por el servidor de Next. Con el preset de Next.js se confirma en #69; si falla, `proxy.ts` con un ADR (ADR 0013).
 - **Solo por el proxy:**
   - el rewrite de Vercel agrega el header `X-Proxy-Secret` con un secreto del entorno (`PROXY_SECRET`, de 32 caracteres o más);
   - en prueba y producción, la API rechaza con 403 (`code: "proxy_required"`) los pedidos que no lo traen o traen otro, salvo `/api/health`, que usa el health check de Render. `/api/health/ready` también lo exige: se despierta por la URL de Vercel;
@@ -197,6 +212,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - se descarga y carga bajo demanda en la primera consulta (37,9 s en frío; 596 ms en caché, medido en #31);
   - es un modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos, la búsqueda empeora sin dar error;
   - el orden final usa el puntaje ajustado (RN-15).
+- **Chat en la web:** lee el SSE con `fetch` (`POST` con `Authorization`) y un parser propio sobre `ReadableStream`; los eventos se validan con los esquemas de `packages/shared` (ADR 0011). Sin Vercel AI SDK (ADR 0013).
 - **Memoria:** medida en Render (512 MB, #31): RSS pico **436,2 MB** y estable **422,6 MB** (~75–90 MB de margen, con `ONNXRUNTIME_NODE_INSTALL=skip`). Cargar bajo demanda en una sola instancia; plan B si luego no alcanzara: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
 
 ### Modo caja
@@ -204,7 +220,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Renovación:** los dos QR se renuevan cada 30 s (RN-03, ADR 0007).
 
 ### PWA y conexión
-- **Instalable:** la interfaz queda en caché; los datos de la API van siempre por red, sin nada del dominio offline.
+- **Instalable:** `app/manifest.ts` y un service worker propio (`public/sw.js`, sin librerías). Guarda `/_next/static/*` al usarlos y una página "Sin conexión" precargada; no intercepta `/api`: los datos de la API van siempre por red, sin nada del dominio offline (ADR 0013).
 - **Sin conexión:** se muestra "Sin conexión".
 - **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente ante 502, 503 o 504 (RNF-10).
 
@@ -214,7 +230,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### La cámara y el GPS
 
 El navegador solo permite la cámara (lector de QR) y la ubicación en contextos seguros: HTTPS o `localhost`.
-- **Celular contra desarrollo:** Vite corre con `@vitejs/plugin-basic-ssl`. En iOS hay que aceptar el certificado a mano.
+- **Celular contra desarrollo:** `npm run dev:https` (`next dev --experimental-https`, que arma un certificado con mkcert). Hay que instalar la autoridad de mkcert en el celular; el flag es experimental.
 - **Alternativa:** probar en el entorno de prueba.
 - **Permiso de ubicación:** se pide recién cuando el usuario toca "Cerca tuyo" o escanea el QR del comercio, después de explicar para qué se usa. La app funciona sin ella.
 
@@ -226,6 +242,8 @@ El navegador solo permite la cámara (lector de QR) y la ubicación en contextos
 - **Límites de Groq:** unos 8.000 tokens por minuto para toda la app (uno o dos usuarios por minuto). Mitigación: consultas sin historial, rondas y tokens acotados, 503 claro ante un 429, y la demo de a una persona.
 - **Memoria de Render (512 MB):** API, modelo de embeddings y argon2 comparten la instancia. Medido en #31: 436,2 MB pico / 422,6 MB estable (~75–90 MB de margen). Mitigación: modelo int8, carga diferida en una sola instancia y vigilar el RSS al sumar módulos.
 - **Node 26 en Render:** confirmado en #31 (`26.14.0` vía `NODE_VERSION=26`).
+- **Avisos de seguridad de Next y React:** App Router expone React Server Components; desde diciembre de 2025 hubo avisos casi todos los meses, incluidas ejecuciones remotas de código. Mitigación: la superficie mínima de "Estructura de la web" y actualizar por la excepción de seguridad, con las alertas de Dependabot activas.
+- **Proxy con el preset de Next.js:** el rewrite de `vercel.json` y el SSE se probaron en #31 con una página estática. Mitigación: confirmarlo en #69 y, si falla, `proxy.ts`.
 - **PostGIS distinto:** 3.7 en local y 3.3 en Supabase. Mitigación: usar solo funciones de la 3.3.
 - **QR del comercio siempre visible:** si alguien lo deja fijo en pantalla, se pierde la garantía de compra. Mitigación: el QR solo aparece al tocar "Cobrar con sello", se renueva cada 30 s y muere con el primer escaneo.
 

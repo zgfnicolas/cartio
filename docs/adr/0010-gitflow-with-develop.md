@@ -57,3 +57,6 @@ Queda para resolver en la Fase 6:
 - **Cupo gratuito de Render.** Lo de "una sola instancia" no está verificado. Hay que confirmar en la página de precios que dos Web Services gratuitos entran en las horas mensuales de la cuenta.
 - **Mismo sitio en las vistas previas.** La sesión depende de que la web y la API compartan sitio: la cookie del refresh es `SameSite=Strict` y se llega a la API por el rewrite de `/api/*` (ADR 0004, `docs/sad.md`). Un `VITE_API_URL` hacia otro dominio rompe la cookie, así que el rewrite de las vistas previas tiene que apuntar a la API de prueba sin dejar de ser del mismo sitio.
 - **Proyecto de prueba en pausa.** Supabase pausa un proyecto gratuito con poca actividad. Hay que despertarlo antes de probar una release.
+
+## Nota (2026-12-05)
+Desde el ADR 0013 la web es Next.js: no existe `VITE_API_URL` ni ninguna URL de API configurable (`/api/v1` es una constante), y las variables públicas llevan el prefijo `NEXT_PUBLIC_`. La regla del mismo sitio en las vistas previas no cambia: el rewrite de `apps/web/vercel.json` apunta a la API de prueba con las variables del entorno *Preview* (#31, #106).

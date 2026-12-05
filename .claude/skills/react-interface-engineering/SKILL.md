@@ -1,6 +1,6 @@
 ---
 name: react-interface-engineering
-description: Ingeniería de interfaces React 19 + TypeScript en la PWA de Cartio (apps/web, Vite, React Router) — render puro, dónde vive cada estado (local, URL con search params, servidor con TanStack Query y el cliente tipado de src/lib, global solo si hace falta), Effects correctos con cleanup, formularios con React Hook Form y los esquemas Zod de packages/shared, composición y APIs de componentes con uniones discriminadas, organización por features, Suspense y Error Boundaries, React Compiler, seguridad del cliente (token en memoria, nada de secretos ni storage sensible) y tests de comportamiento con Vitest, Testing Library y MSW. Usala siempre que crees o refactorices componentes, hooks, formularios, pantallas, manejo de estado o llamadas a la API desde la web, aunque el pedido solo diga "pantalla", "useEffect" o "no se actualiza".
+description: Ingeniería de interfaces React 19 + TypeScript en la PWA de Cartio (apps/web, Next.js App Router como frontend puro) — render puro, dónde vive cada estado (local, URL con search params, servidor con TanStack Query y el cliente tipado de src/lib, global solo si hace falta), Effects correctos con cleanup, formularios con React Hook Form y los esquemas Zod de packages/shared, composición y APIs de componentes con uniones discriminadas, organización por features, Suspense y Error Boundaries, React Compiler, seguridad del cliente (token en memoria, nada de secretos ni storage sensible) y tests de comportamiento con Vitest, Testing Library y MSW. Usala siempre que crees o refactorices componentes, hooks, formularios, pantallas, manejo de estado o llamadas a la API desde la web, aunque el pedido solo diga "pantalla", "useEffect" o "no se actualiza".
 ---
 
 # Ingeniería de interfaces con React
@@ -12,7 +12,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/web.md`, `docs/
 ## 0. Contexto fijo
 | Tema | Cartio |
 |---|---|
-| Entorno | SPA con Vite + React Router, desplegada en Vercel; la API vive en `/api/v1` por rewrite |
+| Entorno | Next.js App Router en Vercel, solo frontend (ADR 0013): rutas por carpetas de `app/`; pantallas con sesión y lo que usa el navegador como Client Components; el servidor solo arma `generateMetadata` de la ficha. La API vive en `/api/v1` por rewrite |
 | Datos del servidor | TanStack Query + el cliente propio de `src/lib/`, tipado con los esquemas de `packages/shared` (ADR 0011); nada de `fetch` suelto |
 | Formularios | React Hook Form + `@hookform/resolvers` + esquemas Zod de `packages/shared` |
 | UI | shadcn/ui en `src/components/ui/` con el estilo de docs/design.md (skill `tailwind-shadcn-design-system`) |
@@ -29,7 +29,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/web.md`, `docs/
 - Datos externos (respuestas, URL, `localStorage`, el texto que lee el escáner de QR) entran como `unknown` y se validan.
 - Cada lista y pantalla tiene estado de carga, vacío y error (regla web.md).
 - La UI no es autorización: ocultar un botón es UX; la API decide.
-- Sin secretos en el bundle (solo `VITE_*`, que es público); `dangerouslySetInnerHTML` solo con HTML sanitizado.
+- Sin secretos en el bundle (solo `NEXT_PUBLIC_*`, que es público); sin Server Actions; `dangerouslySetInnerHTML` solo con HTML sanitizado.
 
 ## 2. Dónde vive cada estado
 | Tipo | Ejemplo en Cartio | Dónde |
@@ -37,7 +37,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/web.md`, `docs/
 | Derivado | Sellos que faltan, comercios filtrados, "Abierto ahora" | Calculado en el render |
 | Efímero de UI | Hoja abierta, chip presionado, borrador de un campo | `useState` en el componente que lo usa |
 | Local complejo | Formulario de reseña en 3 pasos, flujo de canje | `useReducer` con una unión de acciones |
-| Navegable o compartible | Filtros, vista Lista/Mapa, pestaña, página | URL (`useSearchParams` de React Router), validada al leer |
+| Navegable o compartible | Filtros, vista Lista/Mapa, pestaña, página | URL (`useSearchParams` de `next/navigation`, dentro de un `<Suspense>`), validada al leer |
 | Del servidor | Comercios, menú, cartones, canjes, reseñas | TanStack Query |
 | Profundo y estable | Sesión (usuario, rol), membresía del comercio activo | Context, uno por responsabilidad |
 | Preferencia no sensible que sobrevive al refresh | Última vista elegida | `localStorage` vía `useSyncExternalStore`, validado al leer |
@@ -47,7 +47,7 @@ Antes de un `useState`: ¿se puede derivar? ¿ya existe en otro lado? ¿debería
 ## 3. Referencias
 | Archivo | Cuándo |
 |---|---|
-| [references/state-and-effects.md](references/state-and-effects.md) | URL con React Router, TanStack Query (queries, mutations, invalidación), Effects con cleanup, `useSyncExternalStore`, `useEffectEvent`, Context |
+| [references/state-and-effects.md](references/state-and-effects.md) | URL con `next/navigation`, TanStack Query (queries, mutations, invalidación), Effects con cleanup, `useSyncExternalStore`, `useEffectEvent`, Context |
 | [references/forms-and-components.md](references/forms-and-components.md) | React Hook Form + Zod, errores del servidor, UI optimista, APIs de componentes, hooks propios, DTO → view model, estructura por features |
 | [references/quality.md](references/quality.md) | Suspense y Error Boundaries, performance y Compiler, seguridad del cliente, tests con Vitest + Testing Library + MSW, antipatrones, Definition of Done |
 

@@ -26,7 +26,7 @@ Antes de dar una tarea por terminada: `npm test`, `npm run lint` y `npm run type
 Si un comando todavía no existe, el proyecto está en armado: revisá el plan activo en docs/plans/.
 
 ## Estructura
-- `apps/api/` — API REST (Express 5, Drizzle). `apps/web/` — PWA (React, Vite). `packages/shared/` — esquemas Zod y tipos compartidos.
+- `apps/api/` — API REST (Express 5, Drizzle). `apps/web/` — PWA (Next.js App Router, solo frontend: los datos salen de la API; ADR 0013). `packages/shared/` — esquemas Zod y tipos compartidos.
 - Documentación en `docs/`; decisiones técnicas en `docs/adr/`; librerías y versiones en `docs/stack.md`.
 
 ## Arquitectura de la API: capas por módulo

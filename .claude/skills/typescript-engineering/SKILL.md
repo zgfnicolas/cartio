@@ -14,7 +14,7 @@ Skills relacionadas: `node-backend-engineering` (runtime y procesos), `express-b
 ## 0. Modo de trabajo
 
 ### 0.1 Antes de escribir
-- **Runtime:** `apps/api` corre en Node 26 y `apps/web` en Vite. Revisá el `tsconfig` del workspace y el `tsconfig.base.json` antes de suponer flags.
+- **Runtime:** `apps/api` corre en Node 26 y `apps/web` en Next.js (App Router; Server y Client Components, ADR 0013). Revisá el `tsconfig` del workspace y el `tsconfig.base.json` antes de suponer flags.
 - **Estilo del repo:** funciones fábrica para inyectar dependencias (ADR 0008), errores de dominio lanzados por los servicios, Zod en los bordes. Antes de crear un helper, buscá si ya existe en `packages/shared` o en el módulo.
 - **Escala:** estimá cuánto pueden crecer las colecciones (menús, reseñas, visitas). De eso dependen la estructura y el Big-O.
 

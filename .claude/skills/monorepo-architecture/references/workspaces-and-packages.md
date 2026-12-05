@@ -5,7 +5,7 @@
 cartio/
 ├── apps/
 │   ├── api/          # Express 5 + Drizzle → Render
-│   └── web/          # Vite + React → Vercel
+│   └── web/          # Next.js (App Router, solo frontend) → Vercel
 ├── packages/
 │   └── shared/       # esquemas Zod y tipos (sin Node ni DOM)
 ├── docker/db/        # imagen local de PostgreSQL (solo desarrollo y tests)
@@ -47,7 +47,7 @@ npm install @cartio/shared -w apps/web
 - `packages/shared` tiene `tsconfig.json` (typecheck, editor, ESLint y tests) y `tsconfig.build.json` (`composite: true`, `types: []`) que compila a `dist/`.
 - `exports` declara `"@cartio/source"` hacia `./src/index.ts`, `"types"` hacia `./dist/index.d.ts` y `"default"` hacia `./dist/index.js`.
 - La API compila con `tsc -b tsconfig.build.json`, que construye primero `shared` y emite JavaScript plano a `apps/api/dist/` (arranque en producción: `node apps/api/dist/server.js`).
-- En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`, sin necesitar un build previo de `shared`. El editor y Vite usan `customConditions: ["@cartio/source"]` y `resolve.conditions: ['@cartio/source']`.
+- En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`, sin necesitar un build previo de `shared`. El editor usa `customConditions: ["@cartio/source"]`. La web (Next.js con Turbopack) no soporta esa condición y consume el `dist`: `npm run dev` corre `tsc -b --watch` sobre `shared` al lado de `next dev` (ADR 0013).
 
 Reglas clave:
 - **`tsc` no reescribe `@cartio/shared`:** por eso `"default"` apunta a `./dist/index.js` y el desarrollo usa la condición `"@cartio/source"`.

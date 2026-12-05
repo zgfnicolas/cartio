@@ -2,7 +2,7 @@
 
 ## Landmarks
 ```tsx
-// app/Layout.tsx
+// app/layout.tsx (dentro de <body>)
 <>
   <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50">
     Saltar al contenido
@@ -10,7 +10,7 @@
   <header>{/* logo y cuenta */}</header>
   <nav aria-label="Principal">{/* Explorar, Mis sellos, Asistente, Cuenta */}</nav>
   <main id="content" tabIndex={-1}>
-    <Outlet />
+    {children}
   </main>
 </>
 ```
@@ -26,7 +26,7 @@
 
 ## Enlaces y botones
 ```tsx
-<Link to={`/merchants/${slug}`}>Ver ficha de {name}</Link>        {/* navega */}
+<Link href={`/comercios/${slug}`}>Ver ficha de {name}</Link>      {/* navega (next/link) */}
 <button type="button" onClick={openFilters}>Filtros</button>        {/* ejecuta */}
 ```
 - Nunca `div` con `onClick` ni un `<button>` que navega.
@@ -73,15 +73,15 @@
 - No anuncies cada tic de la cuenta regresiva del QR: un aviso cuando faltan 10 segundos y otro cuando vence.
 - La respuesta en streaming del asistente: anunciá cuando termina, no cada fragmento.
 
-## Cambios de ruta (SPA)
+## Cambios de ruta (navegación del cliente)
 ```tsx
-export function useScreen(title: string) {
+'use client';
+export function useScreenFocus() {
   const h1Ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} · cartio`;
     h1Ref.current?.focus();          // el h1 lleva tabIndex={-1}
-  }, [title]);
+  }, []);
   return h1Ref;
 }
 ```
-React Router no mueve el foco ni cambia el título solo: cada pantalla lo hace. Si el router del proyecto ya trae un mecanismo (`handle` + un componente de título), usá ese.
+En Next.js el `<title>` lo pone la API `metadata` de cada `page.tsx` (o `generateMetadata`): no lo cambies a mano con `document.title`. El foco no se mueve solo al navegar del lado del cliente: cada pantalla lo lleva a su `h1`.
