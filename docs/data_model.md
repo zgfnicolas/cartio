@@ -170,7 +170,7 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | email | TEXT (único, minúsculas) | No | No se puede cambiar en el MVP. Con la baja se reemplaza por un valor anónimo único |
 | password_hash | TEXT | No | argon2id |
 | name | TEXT 1–80 | No | Nombre para mostrar; el nombre de pila es su primera palabra |
-| photo_url | TEXT | Sí | Foto de perfil |
+| photo_url | TEXT | Sí | Foto de perfil. Guarda la **ruta** del objeto en Storage que firmó la API (`avatars/<id>/<uuid>.<ext>`), no una URL: la URL pública la arma la API al responder (RN-17, #40) |
 | role | ENUM `user_role` | No | Rol global, excluyente (RN-27) |
 | email_verified_at | TIMESTAMPTZ | Sí | RN-22 |
 | preferences | JSONB | No | Reservado; el MVP no lo usa |

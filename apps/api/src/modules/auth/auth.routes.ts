@@ -34,7 +34,7 @@ type AuthRouterDeps = AuthControllerDeps & {
   authenticate?: RequestHandler;
 };
 
-const authUnavailable: RequestHandler = (_req, _res, next) =>
+export const authUnavailable: RequestHandler = (_req, _res, next) =>
   next(new ApiError(503, 'sessions_not_configured', 'El servicio de sesión no está disponible'));
 
 const clientIp = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? '';

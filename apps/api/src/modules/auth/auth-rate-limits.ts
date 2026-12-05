@@ -4,6 +4,7 @@ import { RateLimitError } from '../../middlewares/problem.ts';
 
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const MAIL_WINDOW_MS = 60 * 60_000;
+const PHOTO_WINDOW_MS = 24 * 60 * 60_000;
 
 type Quota = { key: string; limit: number; windowMs: number };
 type Bucket = { hits: number; resetsAt: number };
@@ -74,6 +75,11 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
         { key: `resend:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
         { key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
       ]);
+    },
+
+    // RNF-08: 20 fotos por día y por usuario, contadas al firmar la subida.
+    consumePhotoUpload(userId: string) {
+      consume([{ key: `photo:user:${userId}`, limit: 20, windowMs: PHOTO_WINDOW_MS }]);
     },
 
     consumePasswordRecovery(ip: string, email: string) {

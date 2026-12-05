@@ -49,7 +49,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` cuando se conecte ese adaptador.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
 
 ## Render (API)
 
@@ -98,6 +98,14 @@ La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-k
 2. Aplicar las migraciones (pasos de abajo).
 3. Habilitar RLS en todas las tablas del esquema `public`, sin políticas: nadie entra por la Data API.
 4. Confirmar las versiones de PostGIS y pgvector y anotarlas en `docs/stack.md`.
+5. Crear el bucket `images` (Storage → New bucket):
+   - **Public bucket:** activado;
+   - **Allowed MIME types:** `image/jpeg`, `image/png` e `image/webp`;
+   - **File size limit:** 2 MB.
+
+   Cargar en Render `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del proyecto (Settings → API).
+
+**Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` en los logs) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
 
 ### Checklist de cada migración
 

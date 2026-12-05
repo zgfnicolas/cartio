@@ -1,17 +1,23 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
+  confirmPhotoRequestSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   healthResponseSchema,
   loginRequestSchema,
+  photoUploadRequestSchema,
+  photoUploadResponseSchema,
+  profileResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
   sessionResponseSchema,
+  updateProfileRequestSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
+import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -200,6 +206,96 @@ registry.registerPath({
     },
     401: { description: 'La cookie de sesión es inválida' },
     403: { description: 'Origen no permitido' },
+  },
+});
+
+// Perfil (#40): todos los roles con sesión, también sin el email verificado (RN-22).
+const profilePath = profilePaths.base;
+const photoPath = `${profilePaths.base}${profilePaths.photo}`;
+const profileSuccess = {
+  description: 'Perfil del usuario con sesión; photoUrl es la URL pública de la foto o null',
+  content: { 'application/json': { schema: profileResponseSchema } },
+};
+const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
+const sessionsUnavailable = { description: 'El servicio de sesión no está disponible' };
+const storageUnavailable = {
+  description: 'El almacenamiento de imágenes no está configurado o no responde',
+};
+
+registry.registerPath({
+  method: 'get',
+  path: profilePath,
+  security: [{ bearerToken: [] }],
+  responses: { 200: profileSuccess, 401: profileUnauthorized, 503: sessionsUnavailable },
+});
+registry.registerPath({
+  method: 'patch',
+  path: profilePath,
+  description: 'Cambia el nombre. El email no se puede editar (RN-22).',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateProfileRequestSchema } },
+    },
+  },
+  responses: {
+    200: profileSuccess,
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${profilePaths.photoUploadUrl}`,
+  description:
+    'Firma la subida de la foto a una ruta que elige la API (RN-17). El celular sube el archivo a uploadUrl y después confirma la ruta con PUT /api/v1/me/photo.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: photoUploadRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Subida firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+    400: { description: 'La imagen tiene que ser JPG, PNG o WebP' },
+    401: profileUnauthorized,
+    429: rateLimitResponse,
+    503: storageUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: photoPath,
+  description:
+    'Confirma la foto subida: la API valida que la ruta sea suya y que el archivo sea JPG, PNG o WebP de 2 MB como máximo (RN-17), y borra la foto anterior.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    200: profileSuccess,
+    400: { description: 'La ruta no es una subida propia o la imagen no es válida' },
+    401: profileUnauthorized,
+    503: storageUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'delete',
+  path: photoPath,
+  description: 'Quita la foto de perfil y borra el archivo.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    204: { description: 'Foto quitada' },
+    401: profileUnauthorized,
   },
 });
 

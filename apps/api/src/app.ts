@@ -10,6 +10,7 @@ import { ApiError, errorHandler } from './middlewares/problem.ts';
 import { requireProxySecret } from './middlewares/proxy-secret.ts';
 import { openApiDocument } from './openapi.ts';
 import { logger } from './logger.ts';
+import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 
 export type AppDeps = {
@@ -17,6 +18,7 @@ export type AppDeps = {
   checkDatabase: () => Promise<void>;
   readyTimeoutMs?: number;
   auth?: Router;
+  profile?: Router;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -106,6 +108,7 @@ export function createApp(deps: AppDeps): Express {
   );
 
   if (deps.auth) app.use(authPaths.base, deps.auth);
+  if (deps.profile) app.use(profilePaths.base, deps.profile);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 
