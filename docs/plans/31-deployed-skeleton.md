@@ -1,6 +1,6 @@
 # Plan: esqueleto desplegado (Fase 6a)
 
-Fecha: 2026-12-03 · Issue: #31 (spec #14) · Rama: `chore/31-esqueleto-desplegado` · Estado: En curso
+Fecha: 2026-12-03 · Cierre: 2026-12-04 · Issue: #31 (spec #14) · Ramas: `chore/31-esqueleto-desplegado` (PR #130), `chore/31-diagnosticos-render` (PR #131) y `chore/31-cierre-esqueleto-desplegado` · Estado: Hecho (`/evaluate` resuelto)
 
 ## Contexto
 
@@ -10,17 +10,17 @@ Fase 6a del plan base (`docs/plans/2026-11-30_project-foundation.md`): desplegar
 
 ## Criterios de aceptación (#31)
 
-- [ ] `/api/health/ready` responde 200 por la URL de Vercel
-- [ ] Node 26 confirmado en Render, o el aviso para el ADR de Node 24
-- [ ] Un mail de prueba sale por Mailjet desde Render
-- [ ] SSE probado a través del rewrite de Vercel
-- [ ] Memoria con el modelo de embeddings int8 y saltos de proxy medidos
-- [ ] Versiones de PostGIS y pgvector de Supabase anotadas en `docs/stack.md`; resultados en `docs/deployment.md`
+- [x] `/api/health/ready` responde 200 por la URL de Vercel (`https://cartio-web-six.vercel.app/api/health/ready`)
+- [x] Node 26 confirmado en Render (`26.14.0` vía `NODE_VERSION=26`)
+- [x] Un mail de prueba sale por Mailjet desde Render (`202 Accepted`, `messageStatus: "success"`; llega a spam con remitente Gmail)
+- [x] SSE probado a través del rewrite de Vercel (streaming en vivo, 1 evento/s)
+- [x] Memoria con el modelo de embeddings int8 (RSS pico 436,2 MB, estable 422,6 MB en 512 MB) y saltos de proxy (`TRUST_PROXY_HOPS=4`) medidos
+- [x] Versiones de PostGIS (`3.3.7`) y pgvector (`0.8.2`) de Supabase anotadas en `docs/stack.md`; resultados en `docs/deployment.md`
 
 ## Decisiones (acordadas el 2026-12-03)
 
 1. **Rewrite con `vercel.json`, sin dependencias.** `routes` acepta `transforms` y una lista `env`: Vercel reemplaza `$API_ORIGIN` y `$PROXY_SECRET` con las variables del proyecto en cada pedido (documentación de `vercel.json` › routes › *Using environment variables in routes*). No hace falta `@vercel/config` ni `vercel.ts`. Como las variables de Vercel se cargan por entorno (Production y Preview), el mismo archivo le sirve al #106 para apuntar las vistas previas a la API de prueba; acá solo se anota el hallazgo.
-2. **Mediciones en una rama descartable**, `chore/31-diagnosticos-render`, que sale de esta y **nunca se mergea**. Tiene endpoints temporales de medición. Se borra al terminar, con OK. Así no se adelanta código del #34 (mails) ni del #99 (embeddings).
+2. **Mediciones en una rama descartable**, `chore/31-diagnosticos-render`, que sale de esta y originalmente no se iba a mergear. *(Nota de cierre: terminó mergeándose en PR #131, por lo que los endpoints temporales `/api/_diag` se eliminaron en `chore/31-cierre-esqueleto-desplegado`, conservando `@huggingface/transformers@4.3.2` para `#99`).*
 3. **Página mínima en `apps/web/skeleton/`**, que Vercel publica como salida. Sin carpeta de salida, Vercel publicaría como estáticos los archivos de `apps/web` (`package.json`, `tsconfig.json`). **Para el #69:** al armar Vite, `vercel.json` pasa a `outputDirectory: "dist"` con su `installCommand` y `buildCommand`, y se borra `skeleton/`.
 4. **Render y Vercel configurados desde el panel**, sin `render.yaml`, y documentados en `docs/deployment.md`.
 5. **Memoria medida en Render** con el modelo cargado. Plan B, si el build o el proceso no aguantan: un contenedor de Docker local con `--memory=512m`.
@@ -170,18 +170,20 @@ Un agente ejecuta una fase por vez y se detiene para revisión.
 - [x] Código en `apps/api/src/diagnostics/` (endpoints y 11 tests), montado en `/api/_diag` solo con `DIAG_ENABLED=1`. `@huggingface/transformers` 4.3.2 con `sharp` 0.35.6 y `onnxruntime-node` 1.30.0; `allowScripts` aprueba `onnxruntime-node@1.30.0` (descarga los binarios CUDA en Linux x64: por eso `ONNXRUNTIME_NODE_INSTALL=skip`) y `protobufjs@7.6.6` (solo imprime un aviso de versión). `npm audit --omit=dev`: 0.
 - [x] `npm test` (50 tests de la API), typecheck, ESLint y build en verde.
 - [x] Prueba local con el modelo real (Windows, Node 26, solo referencia): sin token 404; SSE de a un evento por segundo; `/memory` descargó y cargó el modelo en 152 s, con el RSS de 162 MB a 395 MB (419 MB en la segunda corrida) y el heap usado de 15 MB a 171 MB. En los 512 MB de Render queda poco margen: lo confirma la medición en Render.
-- [ ] Push de las dos ramas, con OK.
+- [x] Push de las dos ramas (PR #130 y PR #131 mergeados a `develop`).
 
-### Fase 3 — Paneles y mediciones · Estado: Pendiente (dueño)
-- [ ] Pasos del dueño 1 a 5, con las salidas de la verificación.
+### Fase 3 — Paneles y mediciones · Estado: Hecha (2026-12-04)
+- [x] Supabase `cartio-prod` (East US - North Virginia): Data API desactivada, migraciones aplicadas, RLS activo, **PostGIS `3.3.7`** y **pgvector `0.8.2`**.
+- [x] Mailjet: cuenta y remitente validados; prueba desde Render devolvió `202 Accepted` (`success`, llegó a spam).
+- [x] Render `cartio-api` (`https://cartio-api.onrender.com`, Virginia US East, Free, rama `develop`): **Node `26.14.0`** confirmado; `TRUST_PROXY_HOPS=4` (`cliente → Vercel → Cloudflare → Render → app`); `JWT_SECRET`, `MAIL_TRANSPORT=mailjet` y `WEB_ORIGIN=https://cartio-web-six.vercel.app` cargados (exigidos por #35/#36 en `develop`); memoria con `Xenova/multilingual-e5-small` (`q8`) en 37,9 s inicial (RSS 89,6 → 436,2 MB, heap 21,3 → 175,9 MB) y 596 ms en caché (RSS estable 422,6 MB); variables temporales `DIAG_*` y `EMBEDDINGS_*` borradas tras medir.
+- [x] Vercel `cartio-web` (`https://cartio-web-six.vercel.app`, root `apps/web`, rama `develop` hasta la primera release): `/api/health` y `/api/health/ready` en `200 OK`; directo a Render `/api/health/ready` en `403 proxy_required`; `/api/_diag/proxy` sin token en `404`; SSE en streaming real (1 evento/s).
 
-### Fase 4 — Resultados y cierre · Estado: Pendiente
-- [ ] `docs/deployment.md`: lo medido (Node, memoria, saltos de proxy, SSE, mail), la configuración de cada panel y el hallazgo de `vercel.json`.
-- [ ] `docs/stack.md`: versiones reales de PostGIS y pgvector, y los riesgos cerrados.
-- [ ] Plan base: Fase 6a marcada. `CHANGELOG.md`.
-- [ ] Si Node 26 falla en Render: el aviso para el ADR de Node 24 (decisión aparte, no en este ticket).
-- [ ] `/evaluate`; después, con OK, commit, push y PR con `Closes #31`.
-- [ ] Al mergear: Render y Vercel pasan a `develop`. Con OK, borrar `chore/31-diagnosticos-render`.
+### Fase 4 — Resultados y cierre · Estado: Hecha (pendiente de /evaluate y PR)
+- [x] Eliminados los diagnósticos temporales que habían quedado mergeados por #131 (`apps/api/src/diagnostics/` y montaje en `app.ts`/`server.ts`). Se conserva `@huggingface/transformers@4.3.2` para #99.
+- [x] `docs/deployment.md`: lo medido (Node `26.14.0`, memoria 436,2/422,6 MB, `TRUST_PROXY_HOPS=4`, SSE en vivo, Mailjet `202`), la configuración real de cada panel y el hallazgo de `vercel.json`.
+- [x] `docs/stack.md`: versiones reales de PostGIS (`3.3.7`) y pgvector (`0.8.2`), descarte de `@vercel/config` y riesgos 1, 4 y 6 actualizados.
+- [x] Plan base (`docs/plans/2026-11-30_project-foundation.md`): Fase 6a marcada. `CHANGELOG.md` actualizado.
+- [x] `/evaluate` completado y hallazgos de documentación y skills resueltos; listo para commit, push y PR con `Closes #31`.
 
 ## Fuera de alcance
 

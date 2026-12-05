@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Esqueleto desplegado en producción y riesgos de planes gratuitos medidos (#31, Fase 6a):
+  - Render (`cartio-api`, Virginia US East, Free) confirmado con Node `26.14.0`, build `npm ci --include=dev && npm run build -w apps/api` y `TRUST_PROXY_HOPS=4`;
+  - Vercel (`cartio-web`) con `apps/web/vercel.json` (rewrite `/api/*` con variables por entorno, sin `@vercel/config`), `/api/health/ready` en `200 OK` y SSE verificado en streaming en vivo;
+  - Supabase (`cartio-prod`, East US - North Virginia) con Data API desactivada, migraciones aplicadas, RLS activo y versiones confirmadas de PostGIS (`3.3.7`) y pgvector (`0.8.2`);
+  - Mailjet probado desde Render (`202 Accepted`) y memoria medida con `@huggingface/transformers` 4.3.2 (`ONNXRUNTIME_NODE_INSTALL=skip` en Render, conservado para #99) y `Xenova/multilingual-e5-small` (`q8`): 436,2 MB pico y 422,6 MB estable dentro de los 512 MB;
+  - eliminados los endpoints temporales `/api/_diag` de la API tras completar las mediciones.
 - Inicio, renovación y cierre de sesión (#36): JWT de 15 minutos, refresh en cookie segura con rotación y vencimiento absoluto, revocación de la familia ante reutilización y control de origen en refresh y logout (RNF-01).
 - Registro y verificación de email (#35): contratos Zod compartidos, respuesta uniforme para emails nuevos o registrados, enlace de un solo uso que vence a las 24 h y revocación de las sesiones previas al verificar y elegir la contraseña (RN-22).
 - Autenticación y permisos reutilizables (#39): hashing Argon2id, access tokens JWT de 15 minutos y middlewares para cuenta verificada, rol global y membresía vigente del comercio; las rutas protegidas vuelven a consultar el estado de cuenta y membresía.

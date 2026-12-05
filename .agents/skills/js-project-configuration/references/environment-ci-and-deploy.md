@@ -90,7 +90,7 @@ jobs:
 - Permisos mínimos (`contents: read`) y nada de secretos en jobs de PRs de forks.
 
 ## Despliegue en Render (API)
-- Build: `npm ci && npm run build -w apps/api`. Start: `node apps/api/dist/server.js` (o el entrypoint que defina el workspace).
+- Build: `npm ci --include=dev && npm run build -w apps/api` (con `ONNXRUNTIME_NODE_INSTALL=skip` en Render, #31). Start: `node apps/api/dist/server.js`.
 - Variables de entorno en el panel de Render; ningún `.env` en el repo ni en el artefacto.
 - Render manda `SIGTERM` al redeployar: el proceso tiene que apagarse en orden (ver `node-backend-engineering`).
 - El plan gratuito duerme la API después de 15 minutos sin tráfico. No uses `setInterval` para mantenerla despierta ni para crons.

@@ -10,7 +10,7 @@
 
 - Unas 3 semanas de desarrollo desde el 30/11; equipo de 4 personas (2 back, 2 front).
 - Solo servicios en su capa gratuita; sin dominio propio.
-- TypeScript en todo el stack; Node 26 LTS. Si Render no lo ofrece, todo el proyecto baja a Node 24 con un ADR.
+- TypeScript en todo el stack; Node 26 LTS (confirmado `26.14.0` en Render en #31).
 - Datos de demo ficticios.
 
 ## 3. Contexto (C4 nivel 1)
@@ -110,7 +110,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
-  - Vercel reenvía `/api/*` a la API del entorno: producción a la API de producción, y las vistas previas a la de prueba, con `vercel.ts`.
+  - Vercel reenvía `/api/*` a la API del entorno mediante `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
   - Así la cookie es del propio sitio y **no se habilita CORS en ningún entorno**; en local, Vite hace de proxy.
 - **Solo por el proxy:**
   - el rewrite de Vercel agrega el header `X-Proxy-Secret` con un secreto del entorno (`PROXY_SECRET`, de 32 caracteres o más);
@@ -134,7 +134,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - cuerpo JSON: 100 kB como máximo (413);
   - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
   - El límite de login por cuenta se aplica también a emails inexistentes.
-- **IP del cliente:** el tráfico pasa por el proxy de Vercel y por el de Render. `trust proxy` se fija con la cantidad de saltos medida en el primer deploy (`TRUST_PROXY_HOPS`). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
+- **IP del cliente:** el tráfico pasa por Vercel, Cloudflare y Render. `trust proxy` queda en `4` (`TRUST_PROXY_HOPS=4`, medido en #31). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **Caché:**
   - `Cache-Control: no-store` en toda respuesta con datos de un usuario, y en **todo pedido que llegue con sesión** (header `Authorization` o cookie);
   - Vercel cachea las respuestas de un rewrite externo según ese header, así que es obligatorio;
@@ -177,10 +177,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Límites de uso:** sin historial (cada consulta es independiente), como máximo dos rondas de herramientas y un tope de tokens por respuesta. El plan gratuito permite unos 8.000 tokens por minuto para toda la app; ante un 429 se responde 503 sin descontar la consulta (RN-31).
 - **Embeddings:**
   - `multilingual-e5-small` **cuantizado (int8)** en el proceso de la API;
-  - se descarga en el build y se carga en la primera consulta;
+  - se descarga y carga bajo demanda en la primera consulta (37,9 s en frío; 596 ms en caché, medido en #31);
   - es un modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos, la búsqueda empeora sin dar error;
   - el orden final usa el puntaje ajustado (RN-15).
-- **Memoria:** se mide en el primer deploy, sobre los 512 MB de Render. Plan B: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
+- **Memoria:** medida en Render (512 MB, #31): RSS pico **436,2 MB** y estable **422,6 MB** (~75–90 MB de margen, con `ONNXRUNTIME_NODE_INSTALL=skip`). Cargar bajo demanda en una sola instancia; plan B si luego no alcanzara: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
 
 ### Modo caja
 - **QR del comercio:** la pantalla consulta cada 2 s si el QR ya se usó (polling). Por eso "Sello sumado" aparece en 2 s o menos (HU-07, HU-13). No hace falta tiempo real ni SSE.
@@ -207,8 +207,8 @@ El navegador solo permite la cámara (lector de QR) y la ubicación en contextos
 - **Base pausada:** Supabase pausa un proyecto gratuito tras una semana con poca actividad. Mitigación: revisar el panel y despertarla con `/api/health/ready`. **Nunca correr el seed para despertarla:** el seed vacía la base.
 - **Mails:** Render gratuito bloquea SMTP y no hay dominio propio. Mailjet con un remitente validado puede caer en spam. Mitigación: avisar en la interfaz; los usuarios de la demo se crean ya verificados.
 - **Límites de Groq:** unos 8.000 tokens por minuto para toda la app (uno o dos usuarios por minuto). Mitigación: consultas sin historial, rondas y tokens acotados, 503 claro ante un 429, y la demo de a una persona.
-- **Memoria de Render (512 MB):** API, modelo de embeddings y argon2 comparten la instancia. Mitigación: modelo int8, carga diferida y medición en el primer deploy.
-- **Node 26 en Render:** no está confirmado. Se prueba en el primer deploy; si falla, todo el proyecto baja a Node 24 con un ADR.
+- **Memoria de Render (512 MB):** API, modelo de embeddings y argon2 comparten la instancia. Medido en #31: 436,2 MB pico / 422,6 MB estable (~75–90 MB de margen). Mitigación: modelo int8, carga diferida en una sola instancia y vigilar el RSS al sumar módulos.
+- **Node 26 en Render:** confirmado en #31 (`26.14.0` vía `NODE_VERSION=26`).
 - **PostGIS distinto:** 3.7 en local y 3.3 en Supabase. Mitigación: usar solo funciones de la 3.3.
 - **QR del comercio siempre visible:** si alguien lo deja fijo en pantalla, se pierde la garantía de compra. Mitigación: el QR solo aparece al tocar "Cobrar con sello", se renueva cada 30 s y muere con el primer escaneo.
 

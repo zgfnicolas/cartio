@@ -94,20 +94,20 @@ Pendientes que salieron de la revisión del MVP (#10), cada uno como ticket prop
 - [ ] **Migración 0003**, con los cambios propuestos en `docs/data_model.md`. Se genera y aplica con permiso.
 - [ ] **Tests de las restricciones de la base:** se reabre el #2, bloqueado por la Fase 3 (Vitest y Testcontainers).
 
-### Fase 6a — Esqueleto desplegado · Back 2 · Estado: Pendiente
+### Fase 6a — Esqueleto desplegado · Back 2 · Estado: Hecha (#31, plan docs/plans/31-deployed-skeleton.md)
 Objetivo: descubrir los bloqueos de los servicios gratuitos en los días 2–3, no en la semana 3.
 
 Depende de la **Fase 3a**, la parte mínima de la Fase 3: `app.ts`, `server.ts`, `/api/health`, `/api/health/ready`, los scripts de build y arranque, y el control de `PROXY_SECRET`. Back 1 la entrega primero.
 
 El esqueleto se despliega desde `develop` al entorno de **producción**, solo esta vez y antes de que exista contenido real. Cuando llegue la primera release, producción pasa a desplegar desde `main` (ADR 0010).
-- [ ] API mínima con `GET /api/health` y `GET /api/health/ready` (consulta a la base) desplegada en Render, con Node 26. Si Render no lo ofrece, se avisa para el ADR de Node 24
-- [ ] Supabase: proyecto de producción con las extensiones; se confirma la versión de PostGIS y se anota en docs/stack.md
-- [ ] Vercel: proyecto de `apps/web` con una página mínima, el rewrite de `/api/*` hacia Render y el header de `PROXY_SECRET`
-- [ ] Un mail de prueba enviado por la API de Mailjet desde Render
-- [ ] Prueba de SSE a través del rewrite de Vercel
-- [ ] Medición de la memoria de la API con el modelo de embeddings int8 cargado
-- [ ] Medición de cuántos saltos de proxy llegan a Express, para fijar `trust proxy`
-- [ ] Resultados anotados en `docs/deployment.md` y en los riesgos de `docs/stack.md`
+- [x] API mínima con `GET /api/health` y `GET /api/health/ready` (consulta a la base) desplegada en Render (`https://cartio-api.onrender.com`), con **Node `26.14.0`** confirmado
+- [x] Supabase: proyecto `cartio-prod` (East US - North Virginia) con Data API desactivada, migraciones aplicadas, RLS activo y versiones confirmadas: **PostGIS `3.3.7`** y **pgvector `0.8.2`**
+- [x] Vercel: proyecto `cartio-web` (`https://cartio-web-six.vercel.app`) con `apps/web/skeleton/`, rewrite `/api/*` vía `apps/web/vercel.json` (sin `@vercel/config`) y header `X-Proxy-Secret`
+- [x] Un mail de prueba enviado por la API de Mailjet desde Render (`202 Accepted`, llega a spam con remitente Gmail)
+- [x] Prueba de SSE a través del rewrite de Vercel (streaming en vivo de a 1 evento/s)
+- [x] Medición de la memoria de la API con el modelo de embeddings `q8` cargado (37,9 s carga inicial, RSS pico 436,2 MB, estable 422,6 MB en 512 MB)
+- [x] Medición de cuántos saltos de proxy llegan a Express: **`TRUST_PROXY_HOPS=4`** (`cliente → Vercel → Cloudflare → Render → app`)
+- [x] Resultados anotados en `docs/deployment.md` y en los riesgos de `docs/stack.md`; endpoints temporales `/api/_diag` eliminados de la API
 
 Criterio: `/api/health/ready` responde 200 por la URL de Vercel y el mail llega.
 
@@ -153,7 +153,7 @@ Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesi�
   - `develop` ya es la rama por defecto, y las dos ramas ya están protegidas sin push directo ni force push.
 - [ ] Supabase: proyecto de prueba (el segundo gratuito); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
 - [ ] Render: segundo Web Service, que despliega desde `develop` contra la base de prueba; las dos APIs duermen
-- [ ] Vercel: `vercel.ts` para que las vistas previas reescriban `/api/*` hacia la API de prueba (dependencia `@vercel/config`, con permiso); vistas previas protegidas
+- [ ] Vercel: cargar `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31); vistas previas protegidas
 - [ ] `docs/deployment.md` completo: variables de cada entorno y flujo de release
 
 Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.

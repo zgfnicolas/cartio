@@ -2,7 +2,7 @@
 
 Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones están en los ADR 0005, 0010 y 0012. Los límites de cada servicio gratuito, en [stack.md](stack.md) › Servicios externos.
 
-> Estado: la Fase 6 del plan base todavía no se armó. Lo marcado **(a medir)** se completa en el esqueleto desplegado (Fase 6a).
+> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. Quedan pendientes el entorno de prueba y el CI (Fase 6b: #105, #106).
 
 ## Entornos
 
@@ -17,7 +17,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
 - **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
-- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`.
+- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. *Excepción de la Fase 6a (#31):* hasta la primera release, tanto Render como Vercel despliegan desde `develop`.
 
 ## Variables por entorno
 
@@ -42,38 +42,39 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | — | las de Mailjet | las de Mailjet |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | opcionales: sin ellas, Storage responde 503 | las del proyecto de prueba | las del proyecto de producción |
 | `STORAGE_BUCKET` | `images` | `images` | `images` |
-| `NODE_VERSION` (Render) | — | `26` **(a medir)** | `26` **(a medir)** |
+| `NODE_VERSION` (Render) | — | `26` | `26` (confirmado `26.14.0` en #31) |
+| `ONNXRUNTIME_NODE_INSTALL` (Render) | — | `skip` | `skip` (evita bajar binarios CUDA en Linux x64 durante `npm ci`) |
 | `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
-| `TRUST_PROXY_HOPS` | `0` | **(a medir)** | **(a medir)** |
+| `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app) |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación:** desde el #35, la API carga el adaptador de mails al arrancar. Con `NODE_ENV=production`, `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https. Estas variables tienen que estar en Render antes de mergear. `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` cuando se conecte ese adaptador.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` cuando se conecte ese adaptador.
 
 ## Render (API)
 
-- **Build:** `npm ci && npm run build -w apps/api` (`tsc -b tsconfig.build.json`, que compila primero `packages/shared` y luego `apps/api` según el ADR 0012) y descarga del modelo de embeddings int8.
+- **Servicio (producción):** `cartio-api` (`https://cartio-api.onrender.com`), región **Virginia (US East)**, instancia Free, **Node `26.14.0`** vía `NODE_VERSION=26` (#31).
+- **Build:** `npm ci --include=dev && npm run build -w apps/api` (`--include=dev` porque con `NODE_ENV=production` `npm ci` omite `typescript`; `tsc -b tsconfig.build.json` compila primero `packages/shared` y luego `apps/api` según el ADR 0012). Requiere `ONNXRUNTIME_NODE_INSTALL=skip` para que `onnxruntime-node` no baje binarios CUDA en Linux x64.
 - **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` llegó en #30). Si una variable falta o es inválida, el proceso sale con código 1 y nombra las variables, sin mostrar sus valores.
 - **Solo por el proxy:** la API rechaza con 403 (`proxy_required`) los pedidos sin el header `X-Proxy-Secret` que agrega el rewrite de Vercel, o con otro valor, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
 - **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base (2 s como máximo; 503 sin detalles si no responde, 30 por minuto por IP) y es la forma de despertar el entorno antes de la demo. Como exige el header del proxy, se llama por la URL de Vercel, no por la de Render.
-- **Despliegue:** automático en cada push a la rama del servicio (`develop` o `main`).
-- **Memoria:** el plan da 512 MB. Uso medido con el modelo cargado: **(a medir)**.
-- **`trust proxy`:** cantidad de saltos de proxy (Vercel y Render) **(a medir)**.
+- **Despliegue:** automático en cada push a la rama del servicio (`develop` durante la Fase 6a; `main` a partir de la primera release).
+- **Mails (Mailjet):** probado desde Render el 2026-12-04 (`202 Accepted`, `messageStatus: "success"`). Con remitente Gmail sin dominio propio, el correo llega a **spam** (tenerlo presente en la demo).
+- **Memoria:** el plan da 512 MB. Medido el 2026-12-04 con `Xenova/multilingual-e5-small` (`q8`): 1ª corrida (descarga + carga + 1 embedding) en **37,9 s**, RSS de **89,6 MB a 436,2 MB** (heap 21,3 → 175,9 MB); 2ª corrida (`cached: true`) en **596 ms**, RSS estable en **422,6 MB**. Entra sin OOM con ~75–90 MB de margen: cargar el modelo bajo demanda (lazy) y mantener una sola instancia.
+- **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
 
 ## Vercel (web)
 
-- **Proyecto:** root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- **Rewrite de `/api/*`:** apunta a la API de **producción** en producción y a la API de **prueba** en las vistas previas.
-  - Se resuelve con `vercel.ts` según `VERCEL_ENV`, porque un `vercel.json` estático no puede elegir el destino por entorno.
-  - Requiere la dependencia `@vercel/config`, con permiso.
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset `Other` durante la Fase 6a (pasa a Vite en #69).
+- **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
 - **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. No se usa un `VITE_API_URL` hacia otro dominio ni CORS.
-- **Timeout:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. SSE a través del rewrite: **(a medir)**.
+- **Timeout y SSE:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. **SSE probado el 2026-12-04:** los eventos llegan en vivo de a 1 por segundo sin buffering (`X-Vercel-Cache: MISS`, `Cache-Control: no-store`).
 - **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
 
 ## Supabase (base y Storage)
 
-- **Proyectos:** dos, prueba y producción (el máximo del plan gratuito).
-- **Extensiones:** `postgis` y `vector` (las crea la migración `0000`). Versiones reales: **(a medir)**, se esperan PostGIS 3.3.7 y pgvector 0.8.2.
+- **Proyectos:** dos, prueba (#106) y producción (`cartio-prod`, región **East US (North Virginia)**, creado el 2026-12-04 en #31).
+- **Extensiones:** `postgis` y `vector` (las crea la migración `0000`). Versiones reales confirmadas el 2026-12-04: **PostGIS `3.3.7`** y **pgvector `0.8.2`**.
 - **Data API y RLS:** al crear cada proyecto, alguien del equipo desactiva la Data API y habilita RLS en todas las tablas, como paso manual de la checklist de abajo. La API entra con su propia cadena de conexión, que no pasa por RLS.
 - **Storage:** bucket `images`, de lectura pública, con tipos JPG, PNG y WebP, y 2 MB como máximo. Las subidas usan URLs firmadas que entrega la API.
 - **Pausa:** un proyecto sin actividad durante una semana se pausa. Una conexión no lo reactiva: se reanuda desde el panel de Supabase (tarda unos minutos) y después se confirma con `/api/health/ready`. Se revisa el día anterior a la demo.

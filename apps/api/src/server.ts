@@ -3,11 +3,6 @@ import { createApp } from './app.ts';
 import { loadEnv, type Env } from './config/env.ts';
 import { createDb } from './db/client.ts';
 import { pingDatabase } from './db/ping.ts';
-import {
-  createDiagnosticsRouter,
-  loadDiagnosticsEnv,
-  type DiagnosticsEnv,
-} from './diagnostics/diagnostics.ts';
 import { logger } from './logger.ts';
 import { createAccessTokenService } from './lib/access-token.ts';
 import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
@@ -21,11 +16,9 @@ import { createAuthService } from './modules/auth/auth.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
-let diagnosticsEnv: DiagnosticsEnv | null;
 try {
   env = loadEnv(process.env);
   mailConfig = loadMailConfig(process.env);
-  diagnosticsEnv = loadDiagnosticsEnv(process.env);
 } catch (error) {
   logger.fatal(
     { errorName: error instanceof Error ? error.name : 'UnknownError' },
@@ -59,9 +52,7 @@ const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),
   auth,
-  ...(diagnosticsEnv && { diagnostics: createDiagnosticsRouter({ env: diagnosticsEnv }) }),
 });
-if (diagnosticsEnv) logger.info('Diagnósticos temporales activos en /api/_diag (#31)');
 
 const server = createServer(app);
 server.keepAliveTimeout = 65_000;

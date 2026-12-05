@@ -17,7 +17,6 @@ export type AppDeps = {
   checkDatabase: () => Promise<void>;
   readyTimeoutMs?: number;
   auth?: Router;
-  diagnostics?: Router; // temporal (#31): solo en la rama chore/31-diagnosticos-render
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -107,7 +106,6 @@ export function createApp(deps: AppDeps): Express {
   );
 
   if (deps.auth) app.use(authPaths.base, deps.auth);
-  if (deps.diagnostics) app.use('/api/_diag', deps.diagnostics);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 
