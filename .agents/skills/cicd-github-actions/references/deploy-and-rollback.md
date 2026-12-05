@@ -7,15 +7,15 @@ Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `devel
 
 ## Render (API)
 - Integración de Git: el servicio de producción hace auto-deploy en cada push a `main`, y el de prueba en cada push a `develop`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
-- Build: `npm ci && npm run build -w apps/api`. Start: el entrypoint compilado del workspace.
+- Build: `npm ci --include=dev && npm run build -w apps/api` (con `ONNXRUNTIME_NODE_INSTALL=skip` en Render, #31). Start: `node apps/api/dist/server.js`.
 - Health check: `GET /api/health`. Render no pasa el tráfico a la versión nueva hasta que responde, y manda `SIGTERM` a la vieja, que tiene que apagarse en orden (`node-backend-engineering`).
 - Variables de entorno en el panel, nunca en el repo. `DATABASE_URL` apunta al pooler de Supabase (`postgresql-engineering`).
 - Plan gratuito: la API duerme a los 15 minutos sin tráfico. El primer pedido después de un deploy o de una pausa tarda.
 
 ## Vercel (web)
 - Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura con `vercel.ts` según `VERCEL_ENV` (`docs/deployment.md`).
-- El rewrite de `/api/*` y los headers viven en la configuración del proyecto o en `vercel.json`, que todavía no existe.
+- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura en `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` / `$PROXY_SECRET` por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
+- El rewrite de `/api/*` ya vive en `apps/web/vercel.json`; los headers de caché y seguridad de la PWA se suman ahí cuando llegue Vite (#69).
 - Producción se despliega con cada push a `main`.
 
 ## Migraciones a Supabase
