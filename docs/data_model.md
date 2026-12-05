@@ -56,7 +56,7 @@ erDiagram
 |---|---|---|
 | `users` | Usuario | Cuentas: email, hash de contraseña, nombre, rol global (`customer` o `admin`), email verificado, términos aceptados y baja |
 | `sessions` | Sesión | Una fila por refresh hasheado. Las rotaciones de un login comparten familia y vencimiento absoluto. El cierre de sesión y la reutilización revocan esa familia. |
-| `verification_tokens` | — | Tokens de un solo uso, hasheados: verificación de email (24 h) y recuperación de contraseña (1 h), que también usa el dueño nuevo para definir su contraseña (RN-20) |
+| `verification_tokens` | — | Tokens hasheados de un solo uso. El tipo `email_verification` se usa para verificar el email en el registro y en la bienvenida del dueño (24 h). El tipo `password_reset` se usa para recuperar la contraseña (1 h). |
 | `merchant_types` | Tipo de comercio | Lista cerrada: restaurante, cafetería, heladería, comida rápida, panadería |
 | `merchants` | Comercio | Perfil, ubicación (`geometry(Point, 4326)`), contacto, servicios, medios de pago, rango de precio, puntuación cacheada y estado activo |
 | `opening_hours` | Horario | Franjas de apertura por día de la semana (RN-41) |
@@ -170,7 +170,7 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | email | TEXT (único, minúsculas) | No | No se puede cambiar en el MVP. Con la baja se reemplaza por un valor anónimo único |
 | password_hash | TEXT | No | argon2id |
 | name | TEXT 1–80 | No | Nombre para mostrar; el nombre de pila es su primera palabra |
-| photo_url | TEXT | Sí | Foto de perfil |
+| photo_url | TEXT | Sí | Foto de perfil. Guarda la **ruta** del objeto en Storage que firmó la API (`avatars/<id>/<uuid>.<ext>`), no una URL: la URL pública la arma la API al responder (RN-17, #40) |
 | role | ENUM `user_role` | No | Rol global, excluyente (RN-27) |
 | email_verified_at | TIMESTAMPTZ | Sí | RN-22 |
 | preferences | JSONB | No | Reservado; el MVP no lo usa |

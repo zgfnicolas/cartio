@@ -151,6 +151,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
   - El límite de login por cuenta se aplica también a emails inexistentes.
 - **Cuotas de cuenta (#37):** los contadores del registro, login y reenvío viven en memoria. El login reserva cupo por email normalizado e IP antes de verificar la contraseña y solo conserva la reserva ante credenciales inválidas. El `429` incluye `Retry-After`. Los contadores se limpian al vencer y se reinician con el proceso.
+- **Recuperación de contraseña (#38):** la solicitud devuelve `202` con el mismo texto para cuentas elegibles e inexistentes, con cupos de recuperación separados de los de reenvío. Cambiar la contraseña consume el enlace, invalida otros enlaces de recuperación y revoca las sesiones en la misma transacción. Los JWT nuevos se validan contra su familia de sesión. Durante la transición, los JWT sin familia dejan de servir si se registró un cambio de contraseña desde que se emitieron.
 - **IP del cliente:** el tráfico pasa por el proxy de Vercel y por el de Render. `trust proxy` se fija con la cantidad de saltos medida en el primer deploy (`TRUST_PROXY_HOPS`). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **IP del cliente:** el tráfico pasa por Vercel, Cloudflare y Render. `trust proxy` queda en `4` (`TRUST_PROXY_HOPS=4`, medido en #31). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **Caché:**
@@ -164,11 +165,24 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Zona horaria:** fechas en UTC; reglas de "día" con el día de negocio en `America/Argentina/Buenos_Aires` (variable `BUSINESS_TZ`, RN-40).
 - **Imágenes:**
   - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP;
-  - la API valida el permiso (autor de la reseña o dueño del comercio) y entrega una URL firmada de subida a una ruta que elige ella;
+  - la API valida el permiso (autor de la reseña, dueño del comercio o el propio usuario para su avatar) y entrega una URL firmada de subida a una ruta que elige ella;
   - el bucket limita el tipo y el tamaño, así que el servidor no confía en el recorte del celular;
   - la base guarda la ruta que la API firmó, nunca una URL enviada por el cliente;
   - al borrar una reseña o dar de baja a su autor, se borran los archivos (RN-17).
   - **Adaptador:** `src/lib/storage/` (#34), sobre `@supabase/storage-js` con la clave de servicio, que nunca sale de la API. Arma la ruta `<carpeta>/<id>/<uuid>.<ext>` (`avatars`, `merchants` o `reviews`) y firma la subida. `verifyUploadedImage` valida en el servidor lo subido (JPG, PNG o WebP de 2 MB como máximo) y, si no cumple, lo borra y responde 400 `invalid_image`. Solo lee, borra o publica rutas con la forma que arma él. Sin `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY` en local, responde 503 `storage_not_configured`.
+  - **Flujo de subida (#40):** la reutilizan las imágenes del comercio (#44) y las fotos de reseñas (#62).
+    1. La web pide la URL firmada con el tipo de la imagen.
+    2. Sube el archivo directo a Supabase.
+    3. Confirma la ruta.
+
+    Al confirmar, la API exige una ruta de la carpeta y del dueño que corresponden. Después valida el archivo con `verifyUploadedImage` y guarda la ruta. Recién después del commit borra el archivo anterior: si falla, queda un huérfano y se loguea `profile.photo_cleanup_failed`, pero el pedido no falla. La respuesta devuelve la URL pública que arma la API, nunca la ruta.
+  - **Cupo de fotos (RNF-08):** 20 por usuario cada 24 h, en memoria como los de la cuenta (#37). Se cobra al firmar la subida.
+  - **Sin lectura de bytes:** `verifyUploadedImage` valida el tipo por la metadata del objeto y el tamaño. No descarga el archivo para revisar sus firmas binarias: el bucket ya restringe el MIME al subir y el costo de leer cada archivo no se justifica para avatares públicos de 2 MB (decisión de #40).
+
+### Perfil (#40)
+- **Rutas:** `GET /api/v1/me` y `PATCH /api/v1/me` (solo el nombre). `POST /api/v1/me/photo/upload-url` responde `201` con `{ path, uploadUrl, token }`. `PUT /api/v1/me/photo` confirma la ruta subida. `DELETE /api/v1/me/photo` quita la foto y responde `204`.
+- **Permisos:** las usan todos los roles con sesión, también sin el email verificado (RN-22, [roles.md](roles.md)). El email no se edita: un campo de más responde `400 validation_failed`.
+- **Código:** dentro del módulo `auth`, en `auth-profile.{routes,controller,service,repository}.ts`.
 
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).

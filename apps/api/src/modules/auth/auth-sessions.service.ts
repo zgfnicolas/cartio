@@ -21,7 +21,7 @@ export class AuthSessionError extends Error {
   }
 }
 
-type SignAccessToken = (principal: AccessTokenPrincipal) => Promise<string>;
+type SignAccessToken = (principal: AccessTokenPrincipal & { familyId: string }) => Promise<string>;
 type ActiveUser = NonNullable<Awaited<ReturnType<AuthSessionTransaction['lockActiveUser']>>>;
 
 export type SessionCredentials = { accessToken: string; refreshToken: string; expiresAt: Date };
@@ -55,6 +55,7 @@ async function issueSession(
     userId: user.id,
     role: user.role,
     emailVerified: user.emailVerifiedAt !== null,
+    familyId,
   });
   return { accessToken, refreshToken, expiresAt };
 }

@@ -67,4 +67,14 @@ describe('límites de la cuenta', () => {
     advance(3_600_000);
     expect(() => limits.consumeResend(ip, email)).not.toThrow();
   });
+
+  it('rnf08 limita las fotos a veinte por usuario en un día', () => {
+    const { limits, advance } = setup();
+    const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';
+    for (let count = 0; count < 20; count += 1) limits.consumePhotoUpload(userId);
+    expect(() => limits.consumePhotoUpload(userId)).toThrow(tooMany(86_400));
+    expect(() => limits.consumePhotoUpload('0f3c2a1e-0000-4000-8000-000000000001')).not.toThrow();
+    advance(86_400_000);
+    expect(() => limits.consumePhotoUpload(userId)).not.toThrow();
+  });
 });
