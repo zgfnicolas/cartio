@@ -136,7 +136,6 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
   - El límite de login por cuenta se aplica también a emails inexistentes.
 - **Cuotas de cuenta (#37):** los contadores del registro, login y reenvío viven en memoria. El login reserva cupo por email normalizado e IP antes de verificar la contraseña y solo conserva la reserva ante credenciales inválidas. El `429` incluye `Retry-After`. Los contadores se limpian al vencer y se reinician con el proceso.
-- **IP del cliente:** el tráfico pasa por el proxy de Vercel y por el de Render. `trust proxy` se fija con la cantidad de saltos medida en el primer deploy (`TRUST_PROXY_HOPS`). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **IP del cliente:** el tráfico pasa por Vercel, Cloudflare y Render. `trust proxy` queda en `4` (`TRUST_PROXY_HOPS=4`, medido en #31). Los límites críticos van además por cuenta, así que siguen funcionando aunque la IP se calcule mal.
 - **Caché:**
   - `Cache-Control: no-store` en toda respuesta con datos de un usuario, y en **todo pedido que llegue con sesión** (header `Authorization` o cookie);
