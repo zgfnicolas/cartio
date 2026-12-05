@@ -14,8 +14,8 @@ Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `devel
 
 ## Vercel (web)
 - Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: un `VITE_API_URL` hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura en `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` / `$PROXY_SECRET` por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
-- El rewrite de `/api/*` ya vive en `apps/web/vercel.json`; los headers de caché y seguridad de la PWA se suman ahí cuando llegue Vite (#69).
+- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: una URL de API hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura en `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` / `$PROXY_SECRET` por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
+- El rewrite de `/api/*` ya vive en `apps/web/vercel.json`; en #69 pasa al preset Next.js conservando `routes`, y ahí se suman los headers de seguridad y el de `sw.js` (ADR 0013).
 - Producción se despliega con cada push a `main`.
 
 ## Migraciones a Supabase

@@ -15,7 +15,7 @@
 - **Versiones:** la versión mayor de PostgreSQL de la imagen local (`docker/db/Dockerfile`) tiene que coincidir con la de Supabase. Mirá también las versiones de PostGIS y pgvector en los dos lados (`SELECT extname, extversion FROM pg_extension`).
 
 ## Roles y seguridad
-- La API no usa un superusuario cuando el proveedor lo permite. Si por las limitaciones del plan usa el rol que da Supabase, que al menos la cadena de conexión no salga del servidor (nunca en `VITE_*`, logs ni commits).
+- La API no usa un superusuario cuando el proveedor lo permite. Si por las limitaciones del plan usa el rol que da Supabase, que al menos la cadena de conexión no salga del servidor (nunca en `NEXT_PUBLIC_*`, logs ni commits).
 - La autorización de Cartio vive en la API (por objeto, en los servicios). RLS es opcional como segunda barrera; si se activa, con `FORCE`, y el contexto se pasa con `set_config(..., true)` por transacción, nunca con `SET` de sesión.
 - TLS verificando el certificado (`sslmode=verify-full` o su equivalente en el driver).
 - Logs sin sentencias completas con datos personales; `log_statement = 'all'` nunca.

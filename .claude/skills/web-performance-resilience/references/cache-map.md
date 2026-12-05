@@ -13,8 +13,8 @@ Browser: assets con hash (inmutables) + TanStack Query en memory   → web-rende
 ## Por recurso
 | Recurso | Capa y headers | Invalidación | Si no está o falla |
 |---|---|---|---|
-| Assets de la web (`/assets/*-hash.js`) | `public, max-age=31536000, immutable` (en Vercel) | Cambia el hash en el nombre | — |
-| `index.html` | Sin caché o revalidación siempre | Cada deploy | — |
+| Assets de la web (`/_next/static/*`) | `public, max-age=31536000, immutable` (lo pone Next en Vercel) | Cambia el hash en el nombre | — |
+| HTML de las pantallas y `sw.js` | Sin caché o revalidación siempre | Cada deploy | — |
 | Ficha pública y menú de un comercio | `public, max-age=60, stale-while-revalidate=300` + `ETag` → `304` | TTL corto; un cambio del dueño se ve en menos de un minuto | Se lee de la base |
 | Listado y mapa (filtros, viewport) | Sin caché HTTP compartida (combinaciones infinitas); TanStack Query en el cliente | — | Se lee de la base con índices (PostGIS) |
 | Tipos de comercio, catálogos estáticos | Caché en memoria de la API, TTL largo | Deploy o TTL | Se lee de la base |

@@ -14,7 +14,7 @@ Tailwind v4 ya declara `theme, base, components, utilities`. El CSS de Cartio se
 ```
 - `vendor` va antes de `components` y `utilities`: así las clases de Cartio pueden pisar a Leaflet sin `!important`.
 - `@import` va arriba, con `layer()`. Nunca un `@import` dentro de un bloque `@layer { }`.
-- Si Vite reordena los imports, importá el CSS de Leaflet desde `globals.css` y no desde el componente del mapa, para que quede dentro de la capa.
+- Si Next reordena el CSS entre chunks, importá el CSS de Leaflet desde `globals.css` y no desde el componente del mapa, para que quede dentro de la capa.
 
 ## Por qué "mi clase no aplica"
 1. **CSS sin capa:** un `.title { color: red }` suelto, o un CSS de terceros importado sin `layer()`, le gana a toda utility. Metelo en una capa.

@@ -9,7 +9,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 | | Local | Prueba | Producción |
 |---|---|---|---|
 | Rama | la del ticket | `develop` (cada merge) | `main` (cada release o hotfix) |
-| Web | Vite en `:5173` | vistas previas de Vercel, protegidas con login | producción de Vercel |
+| Web | Next.js en `:5173` (`next dev -p 5173`) | vistas previas de Vercel, protegidas con login | producción de Vercel |
 | API | Node en `:3000` | Web Service de Render (prueba) | Web Service de Render (producción) |
 | Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | proyecto de Supabase de prueba | proyecto de Supabase de producción |
 | Mails | Mailpit (SMTP) | Mailjet (API HTTPS) | Mailjet (API HTTPS) |
@@ -65,9 +65,12 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 
 ## Vercel (web)
 
-- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset `Other` durante la Fase 6a (pasa a Vite en #69).
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset `Other` durante la Fase 6a. En #69 pasa al preset **Next.js**: `vercel.json` deja `framework: null`, `installCommand`, `buildCommand` y `outputDirectory: "skeleton"`, conserva el bloque `routes` y se borra `skeleton/` (ADR 0013).
+- **Build:** se compila `packages/shared` (`tsc -b`) antes de `next build`, porque la web consume su `dist` (ADR 0013).
 - **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
-- **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. No se usa un `VITE_API_URL` hacia otro dominio ni CORS.
+- **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. La web no tiene una URL de API configurable (`/api/v1` es una constante) ni CORS.
+- **Variables del servidor de Next:** `API_ORIGIN` y `PROXY_SECRET`, las mismas que usa `vercel.json`, también las lee `generateMetadata` de la ficha para pedir el comercio a Render (ADR 0013). Nunca con el prefijo `NEXT_PUBLIC_`. Como `PROXY_SECRET` queda también en el servidor de Next, si se sospecha que se filtró se rota: se cambia el valor a la vez en Render y en Vercel (Production y Preview) y se vuelven a desplegar los dos. Las públicas (`NEXT_PUBLIC_MAP_TILES_URL`, `NEXT_PUBLIC_MAP_CENTER`) se hornean en el build: cambiarlas exige volver a desplegar.
+- **Proxy con el preset de Next:** el rewrite y el SSE se probaron con el preset `Other`. En #69 se repite en una vista previa (header, `/api/health/ready` y SSE); si falla, `proxy.ts` con un ADR.
 - **Timeout y SSE:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. **SSE probado el 2026-12-04:** los eventos llegan en vivo de a 1 por segundo sin buffering (`X-Vercel-Cache: MISS`, `Cache-Control: no-store`).
 - **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
 

@@ -16,21 +16,21 @@ npm audit --omit=dev --audit-level=high
 Si un test de una regla inviolable no existe, eso ya es un hallazgo (P1 o P0 según la regla).
 
 ## Secretos en el bundle de la web
-La web no tiene secretos: todo `VITE_*` es público (`js-project-configuration`). Buscá en lo que se sirve, no en el código fuente.
+El navegador no recibe secretos: todo `NEXT_PUBLIC_*` es público (`js-project-configuration`). Buscá en lo que se sirve al navegador (`apps/web/.next/static`), no en el código fuente. `PROXY_SECRET` y `API_ORIGIN` se leen en el servidor y no pueden aparecer ahí.
 ```bash
 npm run build -w apps/web
 # claves de Groq, secretos de Supabase, cadenas de conexión, claves privadas
-! grep -rAt "gsk_[A-Za-z0-9]{20,}|sb_secret_|service_role|postgres(ql)?://|-----BEGIN [A-Z ]*PRIVATE KEY" apps/web/dist \
+! grep -rAt "gsk_[A-Za-z0-9]{20,}|sb_secret_|service_role|postgres(ql)?://|-----BEGIN [A-Z ]*PRIVATE KEY" apps/web/.next/static \
   || { echo "posible secreto en el bundle"; exit 1; }
 # source maps publicados
-! find apps/web/dist -name '*.map' | grep -q . || { echo "hay source maps en el build"; exit 1; }
+! find apps/web/.next/static -name '*.map' | grep -q . || { echo "hay source maps en el build"; exit 1; }
 ```
-- Revisá también los nombres de las variables: un `VITE_*` que se llame `*_KEY`, `*_SECRET` o `*_TOKEN` es sospechoso aunque el valor no matchee.
+- Revisá también los nombres de las variables: un `NEXT_PUBLIC_*` que se llame `*_KEY`, `*_SECRET` o `*_TOKEN` es sospechoso aunque el valor no matchee.
 - Historial de Git: si se sospecha que una clave entró en algún commit, se da por comprometida aunque ya no esté (gitleaks lo busca en todo el historial).
 
 ## Placeholders y contenido de prueba
 ```bash
-! grep -rEni "lorem ipsum|TODO:|FIXME|test@test|hello@yourdomain" apps/web/src apps/web/index.html \
+! grep -rEni "lorem ipsum|TODO:|FIXME|test@test|hello@yourdomain" apps/web/src apps/web/app \
   || { echo "placeholders en la web"; exit 1; }
 ```
 - Los datos de demo son ficticios a propósito (`docs/sad.md`). Lo que se busca es texto de relleno en la interfaz, no los datos del seed.
@@ -45,7 +45,7 @@ curl -sI https://<proyecto>.vercel.app/api/v1/<ruta-con-datos-de-usuario> | grep
 - Las respuestas con datos de un usuario llevan `Cache-Control: no-store` (docs/sad.md) y no exponen `X-Powered-By` (helmet).
 - La CSP se deriva de los terceros reales: las tiles de OpenStreetMap, Supabase Storage para las imágenes y la propia API (`web-compliance-readiness`).
 - `Permissions-Policy` deja la cámara y la ubicación solo para el propio sitio.
-- La 404 de la SPA responde 200: eso es esperado. Lo que se revisa es que la pantalla sea útil y lleve `noindex` (`semantic-html-seo-a11y`).
+- La 404 es real (`app/not-found.tsx`, status 404): se revisa que la pantalla sea útil y lleve `noindex` (`semantic-html-seo-a11y`).
 
 ## Accesibilidad y flujos (E2E)
 Si el proyecto suma Playwright (es una dependencia: proponelo), estos tests cubren lo automatizable:

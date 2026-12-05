@@ -11,7 +11,7 @@
   <Suspense fallback={<MapSkeleton />}><MerchantsMap /></Suspense>
 </ErrorBoundary>
 ```
-- Las rutas de React Router con `errorElement` cubren los errores del loader y del render de la ruta.
+- El `error.tsx` de cada segmento de `app/` cubre los errores del render de la ruta; `not-found.tsx`, el 404.
 - Los Error Boundaries no capturan errores de handlers ni de mutaciones: esos se muestran con el estado de la mutación.
 - Los errores esperables (validación, 404, 403, conflictos de RN) son UI, no excepciones.
 
@@ -20,13 +20,13 @@
 - Con React Compiler activo, el código nuevo va sin `useMemo`/`useCallback`/`memo` manuales, salvo necesidad medida. Si el Compiler no está configurado, proponerlo es un cambio de tooling.
 - `useDeferredValue` para filtrar la lista mientras se escribe en la búsqueda.
 - Listas largas (menús grandes, reseñas): paginar desde la API; virtualizar solo si se midió el problema.
-- `lazy()` para lo pesado que no hace falta al entrar: el mapa (Leaflet), el lector de QR, el panel del comercio. Detalle en `web-rendering-performance`.
+- `next/dynamic` (con `ssr: false` si usa el navegador) para lo pesado que no hace falta al entrar: el mapa (Leaflet), el lector de QR, el panel del comercio. Detalle en `web-rendering-performance`.
 
 ## Seguridad en el cliente
 - El texto interpolado lo escapa React. `dangerouslySetInnerHTML` solo con HTML sanitizado (DOMPurify u otro, que es dependencia nueva). La respuesta del asistente de IA se muestra como texto o como markdown con un renderer seguro, nunca como HTML crudo.
 - URLs dinámicas (sitio web del comercio, enlace a Google Maps): validá el protocolo (`https:`); los redirects internos (`?volver=`) solo a rutas propias.
 - Access token solo en memoria; refresh en cookie `HttpOnly` que el JS nunca ve. Nada sensible en `localStorage`.
-- `VITE_*` es público: ninguna clave de Groq, Supabase ni Mailjet en la web.
+- `NEXT_PUBLIC_*` es público: ninguna clave de Groq, Supabase ni Mailjet en la web.
 - Logs y reportes de error sin tokens, contraseñas, emails ni la ubicación del usuario.
 
 ## Tests
@@ -57,7 +57,7 @@ test("rn11 muestra el conflicto y conserva lo escrito", async () => {
 - Los tests de reglas citan la RN en el nombre (AGENTS.md).
 
 ## Antipatrones
-Mutar durante el render · estado derivado sincronizado con Effects · datos del servidor copiados a `useState` o a un store · filtros, vista o paso fuera de la URL · `fetch` suelto o en un Effect · Effects para reaccionar a toques · silenciar `exhaustive-deps` · Effects sin cleanup (cámara que queda prendida) · resetear con Effects en vez de `key` · componentes definidos dentro de componentes · índices como `key` · booleanos contradictorios en props · `forwardRef` en código nuevo · reimplementar diálogos o combobox · memoización ritual con el Compiler activo · lazy loading de lo que se ve al entrar · Error Boundary como manejo de errores de mutaciones · formularios que pierden lo escrito · UI optimista en sellos o canjes · HTML de la IA sin sanitizar · tokens en `localStorage` · secretos en `VITE_*` · la UI como autorización · tests de implementación · `data-testid` como primera opción · imports internos entre features.
+Mutar durante el render · estado derivado sincronizado con Effects · datos del servidor copiados a `useState` o a un store · filtros, vista o paso fuera de la URL · `fetch` suelto o en un Effect · Effects para reaccionar a toques · silenciar `exhaustive-deps` · Effects sin cleanup (cámara que queda prendida) · resetear con Effects en vez de `key` · componentes definidos dentro de componentes · índices como `key` · booleanos contradictorios en props · `forwardRef` en código nuevo · reimplementar diálogos o combobox · memoización ritual con el Compiler activo · lazy loading de lo que se ve al entrar · Error Boundary como manejo de errores de mutaciones · formularios que pierden lo escrito · UI optimista en sellos o canjes · HTML de la IA sin sanitizar · tokens en `localStorage` · secretos en `NEXT_PUBLIC_*` · Server Actions · la UI como autorización · tests de implementación · `data-testid` como primera opción · imports internos entre features.
 
 ## Definition of Done
 - **Estado:** cada dato con un dueño; derivados calculados; estado navegable en la URL; datos del servidor en TanStack Query.

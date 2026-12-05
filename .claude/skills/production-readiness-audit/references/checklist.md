@@ -3,7 +3,7 @@
 Cada punto se marca con evidencia: un test, un comando, una captura o la descripción de la prueba manual. "Lo leí en el código" no cuenta como evidencia para las reglas inviolables.
 
 ## 1. Seguridad (`security-audit`, `identity-sessions-authorization`, `api-engineering`)
-- [ ] Ningún secreto en Git, en el bundle, en los logs ni en `VITE_*`. Las claves de Groq, Supabase y Mailjet están solo en los paneles de Render.
+- [ ] Ningún secreto en Git, en el bundle, en los logs ni en `NEXT_PUBLIC_*`. Las claves de Groq, Supabase y Mailjet están solo en los paneles de Render.
 - [ ] Toda ruta tiene política explícita, y lo no permitido se niega (`docs/roles.md`). Prueba: llamar sin token, con un cliente y con un empleado de otro comercio.
 - [ ] Autorización por objeto: pedir la visita, el canje o la reseña de otro usuario por su ID devuelve 404.
 - [ ] Mass assignment: mandar `role`, `merchantId` o `status` de más en el body no cambia nada.
@@ -65,7 +65,7 @@ En Android con Chrome y en iPhone con Safari, con datos móviles y con la URL de
 - [ ] Rollback de la API (Render) y de la web (Vercel) probado y cronometrado.
 - [ ] Las migraciones de producción coinciden con las del repo (`drizzle-kit` sin pendientes).
 - [ ] Hay a mano los logs de Render, el panel de Supabase y el de Vercel, y alguien sabe leerlos.
-- [ ] Plan B si un tercero cae en plena demo: un video corto del flujo, o la base local con `npm run dev` y `@vitejs/plugin-basic-ssl` en el celular.
+- [ ] Plan B si un tercero cae en plena demo: un video corto del flujo, o la base local con `npm run dev:https` en el celular.
 
 ## Antipatrones
 - "Funciona en mi máquina" como criterio, o auditar sin un commit fijo.
@@ -73,7 +73,7 @@ En Android con Chrome y en iPhone con Safari, con datos móviles y con la URL de
 - Formularios que se ven bien y no persisten.
 - Un "Algo salió mal" sin salida.
 - Deshabilitar el botón como única defensa contra el doble envío.
-- Un secreto en `VITE_*` "borrado" sin rotarlo.
+- Un secreto en `NEXT_PUBLIC_*` "borrado" sin rotarlo.
 - Validación solo en el front.
 - Dar las reglas RN por buenas leyendo el código.
 - Un backup que nunca se restauró, o un rollback que nunca se probó.

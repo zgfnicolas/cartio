@@ -136,11 +136,15 @@ Criterio: `GET /api/health` responde 200 con su test en verde, y un test de inte
 Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las sesiones.
 
 ### Fase 5 — Web base · Front 1 · Estado: Pendiente
-- [ ] Vite + React + TypeScript; Tailwind CSS 4 con los tokens de docs/design.md; `shadcn` inicializado
-- [ ] Fontsource (Bricolage Grotesque, Inter, Space Mono); React Router; TanStack Query
-- [ ] Proxy de Vite de `/api` a `localhost:3000`, sin CORS; `@vitejs/plugin-basic-ssl` para probar en el celular
-- [ ] Cliente HTTP propio sobre `fetch`, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
-- [ ] PWA instalable: la interfaz en caché y la API siempre por red; "Sin conexión" sin red
+> Cambio de stack (#141, ADR 0013): la web pasa de Vite a Next.js (App Router) como frontend puro.
+
+- [ ] Next.js 16.4.6 + React + TypeScript en `:5173`; Tailwind CSS 4 (`@tailwindcss/postcss`) con los tokens de docs/design.md; `shadcn` inicializado
+- [ ] Fuentes con `next/font/google` (Bricolage Grotesque, Inter, Space Mono); rutas por carpetas de `app/`; TanStack Query
+- [ ] `packages/shared` consumido desde su `dist`: `tsc -b --watch` al lado de `next dev` en `npm run dev`, y build de `shared` antes de `next build`
+- [ ] Rewrite de `/api` a `localhost:3000` en `next.config.ts`, solo en desarrollo, sin CORS; `npm run dev:https` (`next dev --experimental-https`) para probar en el celular
+- [ ] Cliente HTTP propio sobre `fetch`, solo de cliente, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
+- [ ] PWA instalable: `app/manifest.ts` y un service worker propio; la interfaz en caché y la API siempre por red; "Sin conexión" sin red
+- [ ] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto; en una vista previa, `/api/health/ready` y el SSE pasan por el rewrite (ADR 0013)
 - [ ] Pantallas de registro, verificación, login y recuperación de contraseña, y página de términos y privacidad
 
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.

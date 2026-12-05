@@ -25,7 +25,7 @@
 // ✗ rompe abrir en otra pestaña, el clic del medio y la semántica
 <div onClick={() => navigate(`/merchants/${id}`)}>Ver</div>
 // ✓
-<Link to={`/merchants/${id}`}>Ver ficha de {name}</Link>
+<Link href={`/comercios/${id}`}>Ver ficha de {name}</Link>
 ```
 - La UI usa el modelo del usuario, no el de la base: nunca un enum crudo en pantalla.
   ```ts

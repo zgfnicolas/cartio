@@ -67,4 +67,4 @@ El movimiento es opt-in. La mecánica de cartón (subir y bajar con `transform`)
 - Nombres de comercio largos: `line-clamp-2` (máximo dos líneas, docs/design.md) más el nombre completo accesible.
 - URLs e IDs largos: `overflow-wrap: anywhere`.
 - `lang="es-AR"` en el `<html>` para que `hyphens: auto` funcione.
-- Fuentes de Fontsource con `font-display: swap`; si hay salto de layout al cargar, ajustá la fuente de respaldo (`size-adjust`).
+- Fuentes con `next/font`, que ya ajusta la fuente de respaldo (`size-adjust`) para evitar saltos de layout al cargar.

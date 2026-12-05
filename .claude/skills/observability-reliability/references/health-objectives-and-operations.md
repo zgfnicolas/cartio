@@ -39,7 +39,7 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 | Groq sin cuota o caído | `dependencia.fallo` con 429 o 5xx; breaker abierto | Seguir la demo sin el asistente; el resto anda. Si está previsto, cambiar el proveedor por variable de entorno |
 | Correos que no llegan | No llega la verificación | Revisar spam y el límite diario de Mailjet (200 envíos); tener una cuenta de demo ya verificada |
 | Un deploy rompió algo | 5xx nuevos después del deploy | Rollback en Render o Vercel (`cicd-github-actions`) |
-| Sin señal en el lugar | Todo tarda o falla | Plan B: video corto del flujo o entorno local con el celular por `@vitejs/plugin-basic-ssl` |
+| Sin señal en el lugar | Todo tarda o falla | Plan B: video corto del flujo o entorno local con el celular por `npm run dev:https` |
 
 ## Escenarios de falla (probar antes de la demo, con evidencia)
 | Escenario | Resultado esperado |

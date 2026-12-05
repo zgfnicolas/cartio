@@ -41,7 +41,18 @@ Reglas que se rompen fácil:
 
 ## Tipografía
 
-Tres familias de Google Fonts, cargadas con `@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/inter` y `@fontsource/space-mono` para no depender del CDN de Google en producción.
+Tres familias de Google Fonts, cargadas con `next/font/google` (ADR 0013): Next las descarga en el build y las sirve desde el propio sitio, así el navegador nunca habla con el CDN de Google. Además las precarga y ajusta la fuente de respaldo a las mismas medidas, para que el texto no salte al cargar.
+
+```tsx
+// app/layout.tsx
+import { Bricolage_Grotesque, Inter, Space_Mono } from 'next/font/google';
+
+const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['700', '800'], variable: '--font-bricolage' });
+const sans = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const mono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono' });
+
+// <html lang="es" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+```
 
 - **Bricolage Grotesque** (`display`): títulos y logotipo, pesos 700–800, interletrado negativo. Tiene el carácter del neobrutalismo sin ser tosca.
 - **Inter** (`sans`): todo el texto de lectura y la interfaz. Legible a 12px y con números tabulares (`font-variant-numeric: tabular-nums`).
@@ -190,10 +201,13 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 
 ```css
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/inter";
-@import "@fontsource/space-mono/400.css";
-@import "@fontsource/space-mono/700.css";
+
+/* Las variables las define next/font en <html> (app/layout.tsx). */
+@theme inline {
+  --font-display: var(--font-bricolage), "Arial Black", sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
 
 @theme {
   --color-cream: #fff6e9;
@@ -210,10 +224,6 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
   --color-lime: #cdf546;
   --color-success: #1a7f37;
   --color-error: #b42318;
-
-  --font-display: "Bricolage Grotesque Variable", "Arial Black", sans-serif;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
 
   --text-display: 2.5rem;
   --text-display--line-height: 1;

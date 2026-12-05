@@ -77,34 +77,36 @@ Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: [
 
 ## Web (`apps/web`)
 
+Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#141)** en el registro de npm y en los security advisories de GitHub de `vercel/next.js` y `facebook/react`.
+
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
-| vite | 8.3.8 | 8.3.7 | Bundler y servidor de desarrollo | ≤ 8.3.6 tiene un aviso crítico (ejecución remota de código) |
-| @vitejs/plugin-react | 6.2.1 | — | React en Vite | — |
-| @vitejs/plugin-basic-ssl | 2.3.0 | — | HTTPS en desarrollo (cámara y GPS) | — |
-| react, react-dom | 19.3.1 | — | UI | Los avisos de 2026 son de los paquetes de RSC, que no usamos |
-| react-router | 8.5.1 | 8.5.1 | Rutas | Siete avisos corregidos en 8.5.1 |
-| @tanstack/react-query | 5.107.1 | — | Datos del servidor | — |
+| next | 16.4.6 | 16.4.5 | Framework: rutas por carpetas de `app/`, build con Turbopack, servidor en Vercel | **Excepción por seguridad:** toda versión sin avisos tiene menos de un mes (16.4.5 es del 2026-11-03). Avisos casi todos los meses desde diciembre de 2025, incluidas ejecuciones remotas de código en RSC, en el optimizador de imágenes y en `next/og`: sin Server Actions, `images.unoptimized: true` y sin `next/og` (ADR 0013) |
+| react, react-dom | 19.3.1 | 19.3.1 | UI | Con App Router sí se usan React Server Components: la 19.3.1 corrige la ejecución remota de código de octubre de 2026 |
+| @tanstack/react-query | 5.107.1 | — | Datos del servidor, pedidos desde el navegador | — |
 | react-hook-form | 7.91.0 | — | Formularios | La 8 está en beta |
 | @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod |
-| tailwindcss, @tailwindcss/vite | 4.3.5 | — | Estilos | — |
+| tailwindcss, @tailwindcss/postcss | 4.3.5 | — | Estilos; Next procesa el CSS con PostCSS | Los dos en la misma versión. `@tailwindcss/postcss` trae `postcss`; se agrega aparte solo si #69 muestra que hace falta |
 | radix-ui | 1.8.1 | — | Primitivas de shadcn/ui | El paquete unificado, el que usa shadcn hoy |
 | class-variance-authority | 0.7.1 | — | Variantes de componentes | Sin releases desde 2024, pero shadcn lo sigue usando |
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
 | lucide-react | 1.70.0 | — | Íconos | — |
-| leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta (`2.0.0-beta.5`) |
-| react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2 |
-| react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva |
-| @fontsource/bricolage-grotesque, @fontsource/inter, @fontsource/space-mono | 5.3.0 | — | Tipografías locales | Variables de Inter y Bricolage disponibles en `@fontsource-variable/*` |
-| barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. **Pendiente:** servir el `.wasm` desde el propio sitio (CSP y PWA offline) |
+| leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Solo en el navegador: `next/dynamic` con `ssr: false` |
+| react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141) |
+| react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license") |
+| barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
 | qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Descartado: `qrcode`, con repo inactivo |
-| vite-plugin-pwa | 2.0.0 | — | PWA | Mantenimiento de Workbox 7.4 sin verificar |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.8 | — | Interacciones en tests | — |
 | msw | 3.0.4 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
+| vitest | 5.1.0 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |
+| vite | 8.4.0 | 8.3.7 | Peer de Vitest, solo para los tests | Ya no es el bundler. La misma versión que la API |
+| @vitejs/plugin-react | 6.2.1 | — | JSX en Vitest | Peer `vite ^8` |
 | @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | — |
+
+Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs/design.md`).
 
 ## Herramientas (raíz)
 
@@ -114,6 +116,7 @@ Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: [
 | eslint, @eslint/js | 10.14.0, 10.0.1 | — | Lint | — |
 | typescript-eslint | 8.72.1 | — | Lint con tipos | Peer `typescript <6.1.0` |
 | eslint-plugin-react-hooks | 7.1.1 | — | Reglas de hooks | — |
+| @next/eslint-plugin-next | 16.4.6 | — | Reglas de Next para `apps/web` (ADR 0013) | Siempre en la misma versión que `next`. Descartado: `eslint-config-next`, que trae su propia configuración y choca con la de la raíz |
 | eslint-config-prettier | 10.1.8 | — | Apaga reglas que choca con Prettier | — |
 | prettier | 3.9.10 | 3.9.10 | Formato | 3.9.0 a 3.9.9 tienen un aviso. No formatea `*.md`: alinea las tablas con espacios y agranda los documentos (ver `.prettierignore`, #28) |
 | husky | 9.1.7 | — | Hooks de Git (`pre-commit`, `commit-msg`, `pre-push`) | Sin releases desde 2024, funciona. Alternativa: lefthook |
@@ -146,14 +149,24 @@ Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: [
 | cookie-parser | Sin releases desde 2024 (1.4.7) y trae `cookie` 0.7 y la firma de cookies, que no usamos. La cookie del refresh se lee con una función propia (#113) |
 | swagger-ui-express | Sin releases desde 2024 (5.0.1). `swagger-ui-dist` trae `@scarf/scarf`, cuyo `postinstall` manda telemetría. Además sirve scripts de terceros en el origen de la API (#113) |
 | @scalar/express-api-reference | Versión 0.x que publica todos los días: nunca cumple el mes de la política (#113) |
+| vite-plugin-pwa, Serwist (`@serwist/turbopack`, `@serwist/next`) | Service worker propio con `app/manifest.ts` (ADR 0013). Serwist sumaba tres dependencias, con menos de un mes, y `esbuild` con install scripts |
+| react-router | Las rutas son las carpetas de `app/` de Next (ADR 0013) |
+| @vitejs/plugin-basic-ssl | `next dev --experimental-https` (`npm run dev:https`) |
+| @tailwindcss/vite | Next usa PostCSS: `@tailwindcss/postcss` |
+| @fontsource-variable/bricolage-grotesque, @fontsource-variable/inter, @fontsource/space-mono | `next/font/google`, servidas desde el propio sitio |
+| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial (RN-31). Lector propio del SSE (ADR 0013) |
+| eslint-config-next | Ver `@next/eslint-plugin-next` |
+| Jest (`next/jest`) | Vitest ya está en la API |
 | @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |
 
 ## Riesgos abiertos
 
 1. ~~**PostGIS en Supabase:**~~ **Cerrado (#31):** confirmados PostGIS `3.3.7` y pgvector `0.8.2` en `cartio-prod`.
 2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
-3. **`barcode-detector`:** de dónde se sirve el `.wasm`.
+3. ~~**`barcode-detector`:**~~ **Decidido (#141):** el `.wasm` se copia a `public/` en el build de la web.
 4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo bajo demanda en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
-5. **Paquetes con avisos frecuentes:** `nodemailer`, `vite`, `react-router`; Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
+5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
 6. ~~**Node 26 en Render:**~~ **Cerrado (#31):** confirmado Node `26.14.0` vía `NODE_VERSION=26`.
 7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).
+8. **Proxy con el preset de Next.js:** `apps/web/vercel.json` (`routes` + `transforms`) y el SSE se probaron en #31 con el preset `Other`. Falta confirmarlos con el preset de Next en #69; si falla, `proxy.ts` con un ADR (ADR 0013).
+9. **HTTPS en desarrollo:** `next dev --experimental-https` es experimental. Alternativa: probar en una vista previa.

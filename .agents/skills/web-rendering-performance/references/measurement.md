@@ -4,7 +4,7 @@
 Core Web Vitals "buenos" al p75: **LCP ≤ 2,5 s · INP ≤ 200 ms · CLS ≤ 0,1**, en celular, por pantalla (listado, ficha, mapa, cartón, caja).
 
 ## Cómo medir sin servicios pagos
-- **Laboratorio:** Lighthouse y el panel Performance de Chrome con throttling de CPU 4× y red 4G lenta, sobre el build de producción (`vite build` + `vite preview`) o la vista previa de Vercel; nunca sobre el servidor de desarrollo. Sirve para regresiones, no como objetivo.
+- **Laboratorio:** Lighthouse y el panel Performance de Chrome con throttling de CPU 4× y red 4G lenta, sobre el build de producción (`next build` + `next start -p 5173`) o la vista previa de Vercel; nunca sobre el servidor de desarrollo. Sirve para regresiones, no como objetivo.
 - **Celular real:** depuración remota de Chrome en un Android de gama media para los flujos de la demo.
 - **Campo (opcional):** la librería `web-vitals` (dependencia nueva) mandando las métricas con `navigator.sendBeacon` a un endpoint propio de la API, agrupadas por ruta como plantilla (`/merchants/:slug`), sin datos personales. Proponelo solo si hay usuarios reales.
 - **Atribución:** para un INP malo, el panel Performance (long tasks, Long Animation Frames) dice qué handler bloqueó. Para el LCP, qué elemento fue y qué fase dominó (TTFB, carga del recurso o render).
@@ -29,7 +29,7 @@ Todo en un solo chunk · Leaflet o el lector de QR en el chunk de entrada · laz
 
 **Caché**
 - `staleTime` por tipo de dato; mutaciones que invalidan solo lo afectado; `clear()` al cerrar sesión.
-- Assets inmutables e `index.html` sin caché (si se toca `vercel.json`, confirmado).
+- `/_next/static/*` inmutable (lo hace Next) y `sw.js` sin caché (si se toca `vercel.json`, confirmado).
 - Ningún dato de usuario ni token QR en una caché compartida o en el service worker.
 
 **Resiliencia**

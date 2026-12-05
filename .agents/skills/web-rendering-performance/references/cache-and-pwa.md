@@ -32,28 +32,16 @@ export const queryClient = new QueryClient({
 - Al cerrar sesión: `queryClient.clear()`, para que el próximo usuario del celular no vea datos del anterior.
 
 ## vercel.json (configuración de despliegue: proponer y confirmar)
-```json
-{
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://<service>.onrender.com/api/:path*" },
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
-  ],
-  "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
-    { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
-  ]
-}
-```
-- Vite genera los assets con hash en `/assets/`: caché inmutable de un año.
-- `index.html` con `no-cache` (revalida): un deploy nuevo llega en la próxima carga.
+- Next genera los assets con hash en `/_next/static/` y Vercel ya los sirve con caché inmutable: no hace falta un header propio.
+- `sw.js` con `Cache-Control: no-cache`, para que un service worker nuevo llegue en la próxima carga.
+- No hay rewrite de SPA a `index.html`: cada ruta de `app/` existe y la 404 es real (`not-found.tsx`).
 - Los headers de seguridad (CSP derivada de los terceros que se usan, `X-Content-Type-Options`, `Referrer-Policy`) van en el mismo archivo (ver `web-compliance-readiness`).
-- `apps/web/vercel.json` ya existe desde #31 con el rewrite `/api/*` (`routes` con `transforms` y `$API_ORIGIN` / `$PROXY_SECRET`). Leelo antes de proponer cambios y sumá ahí los headers y el `outputDirectory: "dist"` cuando llegue Vite (#69).
+- `apps/web/vercel.json` ya existe desde #31 con el rewrite `/api/*` (`routes` con `transforms` y `$API_ORIGIN` / `$PROXY_SECRET`). Leelo antes de proponer cambios. En #69 pasa al preset Next.js: conserva `routes` y deja `framework: null`, `installCommand`, `buildCommand` y `outputDirectory` (ADR 0013).
 
 ## PWA y service worker
-Hoy no hay una decisión tomada sobre el service worker. Si se agrega (`vite-plugin-pwa` es una dependencia nueva):
-- **Precache solo del shell:** `index.html`, JS, CSS, fuentes e íconos. Así la app abre aunque la red esté mala.
-- **API:** `NetworkOnly` para todo lo que tenga datos de usuario o cambie (sellos, canjes, QR, cuenta). Para el menú público se puede usar `StaleWhileRevalidate`, mostrando que es una versión guardada.
+Decidido en el ADR 0013: `app/manifest.ts` y un service worker propio en `public/sw.js`, sin librerías (se descartaron `vite-plugin-pwa` y Serwist).
+- **Caché de la interfaz:** guarda `/_next/static/*` la primera vez que se usan (cache first) y precarga una página "Sin conexión". Las navegaciones van a la red y, si falla, muestran esa página.
+- **API:** el service worker no intercepta `/api`: todo va siempre por red, sin nada del dominio offline (RNF-10).
 - **Nunca cachear** el token QR (RN-03: un solo uso, 60 s) ni las respuestas de auth.
 - **Actualización:** al haber una versión nueva, avisar "Hay una versión nueva" con un botón para recargar. No recargar solo en medio de un canje.
 - **Manifest:** íconos de 192 y 512 px más la versión *maskable*, que son pendientes de docs/design.md.
