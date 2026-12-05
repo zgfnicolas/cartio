@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   confirmPhotoRequestSchema,
+  deactivateAccountRequestSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   healthResponseSchema,
@@ -18,6 +19,7 @@ import {
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
+import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -296,6 +298,27 @@ registry.registerPath({
   responses: {
     204: { description: 'Foto quitada' },
     401: profileUnauthorized,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${deactivateAccountPath}`,
+  description: 'Da de baja la cuenta del cliente con sesión. La operación es irreversible (RN-23).',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: deactivateAccountRequestSchema } },
+    },
+  },
+  responses: {
+    204: { description: 'Cuenta dada de baja y sesiones revocadas' },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'La contraseña es incorrecta o el rol no permite la baja' },
+    409: { description: 'Primero tienen que transferir tu comercio' },
+    503: sessionsUnavailable,
   },
 });
 

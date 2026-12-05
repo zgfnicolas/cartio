@@ -17,6 +17,7 @@ export {
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
   confirmPhotoRequestSchema,
+  deactivateAccountRequestSchema,
   imageContentTypeSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
@@ -24,6 +25,7 @@ export {
   updateProfileRequestSchema,
   userNameSchema,
   type ConfirmPhotoRequest,
+  type DeactivateAccountRequest,
   type ImageContentType,
   type PhotoUploadRequest,
   type PhotoUploadResponse,

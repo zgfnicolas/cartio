@@ -110,6 +110,14 @@ La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-k
 
 **Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` en los logs) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
 
+### Limpieza de fotos por baja de cuenta
+
+Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá el pendiente a partir del evento `account.deactivation_photo_cleanup_failed` en los logs de Render. El evento identifica la carpeta (`folder`), su UUID (`ownerId`) y, cuando la referencia tiene un formato válido, la ruta del objeto (`path`).
+
+1. Identificá el entorno y el bucket que usa su API. Si es un avatar, confirmá que el usuario de `avatars/<id>` está dado de baja. Si es una foto de reseña, confirmá que la reseña de `reviews/<id>` tiene `deleted_at`. Conservá los objetos de reseñas vigentes aunque el autor se haya dado de baja.
+2. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto confirmado. Si el evento carece de ruta, revisá el prefijo de la carpeta y el UUID del evento. Verificá que el objeto ya no figure en el bucket y que su enlace público no lo sirva.
+3. Si la API se interrumpió después del commit y antes de registrar el fallo, buscá objetos en los prefijos de avatares de cuentas dadas de baja y de reseñas con `deleted_at`. Contrastá su estado con PostgreSQL antes de borrar. El borrado manual mantiene la baja y la revocación de sesiones ya confirmadas.
+
 ### Checklist de cada migración
 
 1. La migración es compatible con el código que está corriendo (expand/contract). Una columna nueva obligatoria se agrega primero como nullable o con default.

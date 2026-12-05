@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Baja de cuenta (#41): confirmación con contraseña, anonimización y revocación de sesiones en una transacción, con opción de conservar las reseñas o borrarlas junto con sus fotos (RN-23).
 - Perfil con foto (#40):
   - `GET` y `PATCH /api/v1/me` para ver y editar el nombre, sin cambiar el email;
   - subida firmada a Storage en tres pasos (firmar, subir y confirmar) que reutilizan #44 y #62;
