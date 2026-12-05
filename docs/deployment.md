@@ -17,7 +17,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
 - **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
-- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. *Excepción de la Fase 6a (#31):* hasta la primera release, tanto Render como Vercel despliegan desde `develop`.
+- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. *Excepción de la Fase 6a (#31):* Render sigue desplegando desde `develop` hasta la primera release.
 
 ## Variables por entorno
 
@@ -65,12 +65,13 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 
 ## Vercel (web)
 
-- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a): `vercel.json` ya no tiene `framework`, `installCommand`, `buildCommand` ni `outputDirectory`, conserva solo el bloque `routes`, y `skeleton/` se borró (ADR 0013). Cambiar el preset en el panel y probar el proxy en una vista previa queda en #146.
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a), cambiado en el panel el 2026-12-05. `vercel.json` ya no tiene `framework`, `buildCommand` ni `outputDirectory`, y `skeleton/` se borró (ADR 0013). Probar el proxy en una vista previa queda en #146.
+- **Instalación:** `npm ci --include=dev --ignore-scripts`, fijado en `vercel.json` (#146). Con la carpeta raíz en `apps/web`, Vercel instala solo los paquetes de la web (183 según el log del build del 2026-12-05, contra 712 de un `npm ci` del monorepo entero), así que falta `husky` y el `prepare` de la raíz falla con `husky: command not found` (código 127). La web no necesita scripts de instalación: Next y Tailwind traen sus binarios como paquetes opcionales.
 - **Build:** se compila `packages/shared` (`tsc -b`) antes de `next build`, porque la web consume su `dist` (ADR 0013).
 - **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
 - **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. La web no tiene una URL de API configurable (`/api/v1` es una constante) ni CORS.
 - **Variables del servidor de Next:** `API_ORIGIN` y `PROXY_SECRET`, las mismas que usa `vercel.json`, también las lee `generateMetadata` de la ficha para pedir el comercio a Render (ADR 0013). Nunca con el prefijo `NEXT_PUBLIC_`. Como `PROXY_SECRET` queda también en el servidor de Next, si se sospecha que se filtró se rota: se cambia el valor a la vez en Render y en Vercel (Production y Preview) y se vuelven a desplegar los dos. Las públicas (`NEXT_PUBLIC_MAP_TILES_URL`, `NEXT_PUBLIC_MAP_CENTER`) se hornean en el build: cambiarlas exige volver a desplegar.
-- **Proxy con el preset de Next:** el rewrite y el SSE se probaron con el preset `Other`. En #69 se repite en una vista previa (header, `/api/health/ready` y SSE); si falla, `proxy.ts` con un ADR.
+- **Proxy con el preset de Next:** el rewrite y el SSE se probaron con el preset `Other`. En #146 se repite en una vista previa (header, `/api/health/ready` y SSE); si falla, `proxy.ts` con un ADR.
 - **Timeout y SSE:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. **SSE probado el 2026-12-04:** los eventos llegan en vivo de a 1 por segundo sin buffering (`X-Vercel-Cache: MISS`, `Cache-Control: no-store`).
 - **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
 
