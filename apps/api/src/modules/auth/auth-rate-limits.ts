@@ -81,6 +81,13 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
     consumePhotoUpload(userId: string) {
       consume([{ key: `photo:user:${userId}`, limit: 20, windowMs: PHOTO_WINDOW_MS }]);
     },
+
+    consumePasswordRecovery(ip: string, email: string) {
+      consume([
+        { key: `recovery:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
+        { key: `recovery:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
+      ]);
+    },
   };
 }
 

@@ -16,6 +16,7 @@ const claimsSchema = z.object({
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   jti: z.uuid(),
+  sid: z.uuid().optional(),
 });
 
 export type AccessTokenPrincipal = {
@@ -24,7 +25,7 @@ export type AccessTokenPrincipal = {
   emailVerified: boolean;
 };
 
-export type AccessTokenClaims = AccessTokenPrincipal;
+export type AccessTokenClaims = AccessTokenPrincipal & { issuedAt: number; familyId?: string };
 
 export class InvalidAccessTokenError extends Error {
   constructor() {
@@ -40,9 +41,13 @@ export function createAccessTokenService(config: { secret: string; now?: () => D
   const now = config.now ?? (() => new Date());
 
   return {
-    async sign(principal: AccessTokenPrincipal): Promise<string> {
+    async sign(principal: AccessTokenPrincipal & { familyId?: string }): Promise<string> {
       const issuedAt = Math.floor(now().getTime() / 1000);
-      return new SignJWT({ role: principal.role, ev: principal.emailVerified })
+      return new SignJWT({
+        role: principal.role,
+        ev: principal.emailVerified,
+        sid: principal.familyId,
+      })
         .setProtectedHeader({ alg: 'HS256', typ: 'at+jwt' })
         .setSubject(principal.userId)
         .setIssuer(ACCESS_TOKEN_ISSUER)
@@ -67,6 +72,8 @@ export function createAccessTokenService(config: { secret: string; now?: () => D
           userId: claims.sub,
           role: claims.role,
           emailVerified: claims.ev,
+          issuedAt: claims.iat,
+          ...(claims.sid && { familyId: claims.sid }),
         };
       } catch {
         throw new InvalidAccessTokenError();

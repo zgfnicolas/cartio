@@ -5,7 +5,10 @@ import type { AuthenticatedUser, GlobalRole } from './auth.types.ts';
 
 type AuthenticationDeps = {
   verifyAccessToken: (token: string) => Promise<AccessTokenClaims>;
-  findActivePrincipal: (userId: string) => Promise<AuthenticatedUser | null>;
+  findActivePrincipal: (
+    userId: string,
+    claims: AccessTokenClaims,
+  ) => Promise<AuthenticatedUser | null>;
 };
 
 const unauthenticated = () => new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
@@ -25,7 +28,7 @@ export function requireAuth(deps: AuthenticationDeps): RequestHandler {
 
     let principal: AuthenticatedUser | null;
     try {
-      principal = await deps.findActivePrincipal(claims.userId);
+      principal = await deps.findActivePrincipal(claims.userId, claims);
     } catch {
       return next(new ApiError(503, 'service_unavailable', 'El servicio no está disponible'));
     }

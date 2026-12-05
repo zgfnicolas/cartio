@@ -1,6 +1,8 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   confirmPhotoRequestSchema,
+  forgotPasswordRequestSchema,
+  forgotPasswordResponseSchema,
   healthResponseSchema,
   loginRequestSchema,
   photoUploadRequestSchema,
@@ -9,6 +11,7 @@ import {
   registerRequestSchema,
   registerResponseSchema,
   resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
   sessionResponseSchema,
   updateProfileRequestSchema,
   verifyEmailRequestSchema,
@@ -116,6 +119,42 @@ registry.registerPath({
     403: { description: 'El rol no permite el reenvío' },
     429: rateLimitResponse,
     503: { description: 'El servicio de sesión no está disponible' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.forgotPassword}`,
+  security: [],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: forgotPasswordRequestSchema } },
+    },
+  },
+  responses: {
+    202: {
+      description: 'Solicitud recibida',
+      content: { 'application/json': { schema: forgotPasswordResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.resetPassword}`,
+  security: [],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: resetPasswordRequestSchema } },
+    },
+  },
+  responses: {
+    204: { description: 'Contraseña actualizada y sesiones anteriores revocadas' },
+    400: { description: 'Revisá los datos enviados o el enlace de recuperación' },
   },
 });
 

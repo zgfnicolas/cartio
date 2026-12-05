@@ -11,6 +11,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - cupo de 20 fotos por día (RNF-08).
 
   Para todos los roles, también sin el email verificado (RN-17, RN-22). En producción la API exige `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`.
+- Recuperación de contraseña y bienvenida del dueño (#38): solicitud neutra con límites por email e IP, enlaces de un solo uso y revocación de sesiones al cambiar la contraseña (RN-20, RN-22, RNF-08).
 - Límites y anti-enumeración de la cuenta (#37): cupo de registro por IP y cupos de login y reenvío por IP y email, respuesta `429` con `Retry-After` y reenvío autenticado del enlace de verificación (RNF-08, RN-22).
 - Esqueleto desplegado en producción y riesgos de planes gratuitos medidos (#31, Fase 6a):
   - Render (`cartio-api`, Virginia US East, Free) confirmado con Node `26.14.0`, build `npm ci --include=dev && npm run build -w apps/api` y `TRUST_PROXY_HOPS=4`;

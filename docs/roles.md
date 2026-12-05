@@ -22,9 +22,11 @@
 | Acción | Visitante | Cliente | Empleado | Dueño | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|
 | Ver comercios activos, menús, reseñas publicadas y el mapa | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Registrarse, iniciar sesión, recuperar la contraseña y definirla con un enlace de bienvenida | ✓ | | | | |
+| Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
 | Verificar el email con el enlace de registro y elegir su contraseña (RN-22) | ✓ | ✓ | ✓ | ✓ | |
+| Pedir el enlace de recuperación y elegir una contraseña con el enlace propio (RN-22) | ✓ | | | | |
+| Definir la contraseña y verificar el email con el enlace de bienvenida del dueño (RN-20) | ✓ | | | | |
 | Pedir el reenvío del enlace de verificación (RN-22) | | ✓ | ✓ | ✓ | |
 | Ver y editar su perfil (salvo el email) | | ✓ | ✓ | ✓ | ✓ |
 | Darse de baja (RN-23; el dueño, solo después de que transfieran su comercio) | | ✓ | ✓ | ✓* | |

@@ -1,25 +1,27 @@
-import type { RegisterRequest, VerifyEmailRequest } from '@cartio/shared';
+import type { RegisterRequest, ResetPasswordRequest, VerifyEmailRequest } from '@cartio/shared';
 import type { MailTemplateInput } from '../../lib/mail/templates.ts';
 import { hashPassword as defaultHashPassword } from '../../lib/password-hasher.ts';
 import type { AuthRepository } from './auth.repository.ts';
 import { createOpaqueAuthToken, hashOpaqueAuthToken } from './auth-token.ts';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const PASSWORD_RECOVERY_TTL_MS = 60 * 60 * 1000;
 
-function createEmailVerification(createdAt: Date) {
+function createEmailVerification(createdAt: Date, ttlMs = EMAIL_VERIFICATION_TTL_MS) {
   const token = createOpaqueAuthToken();
   return {
     token,
     record: {
       tokenHash: hashOpaqueAuthToken(token),
       createdAt,
-      expiresAt: new Date(createdAt.getTime() + EMAIL_VERIFICATION_TTL_MS),
+      expiresAt: new Date(createdAt.getTime() + ttlMs),
     },
   };
 }
 
 export class InvalidEmailVerificationError extends Error {}
 export class InvalidVerificationRequesterError extends Error {}
+export class InvalidPasswordRecoveryError extends Error {}
 
 type AuthServiceDeps = {
   repository: AuthRepository;
@@ -70,6 +72,51 @@ export function createAuthService({
       });
     },
 
+    async requestPasswordRecovery(email: string): Promise<MailTemplateInput | null> {
+      const { token, record } = createEmailVerification(now(), PASSWORD_RECOVERY_TTL_MS);
+      const account = await repository.transaction((tx) =>
+        tx.insertPasswordRecovery({ email, ...record }),
+      );
+      return account ? { kind: 'password_reset', to: email, name: account.name, token } : null;
+    },
+
+    async resetPassword({ token, newPassword }: ResetPasswordRequest): Promise<void> {
+      const tokenHash = hashOpaqueAuthToken(token);
+      const userId = await repository.findPasswordRecoveryUser(tokenHash, now());
+      if (!userId) throw new InvalidPasswordRecoveryError();
+      const passwordHash = await hashPassword(newPassword);
+
+      await repository.transaction(async (tx) => {
+        if (!(await tx.lockActiveCustomer(userId))) throw new InvalidPasswordRecoveryError();
+        const changedAt = now();
+        if (!(await tx.consumePasswordRecovery(userId, tokenHash, changedAt))) {
+          throw new InvalidPasswordRecoveryError();
+        }
+        await tx.changePassword(userId, passwordHash, changedAt);
+        await tx.invalidatePasswordRecoveries(userId, changedAt);
+        await tx.revokeSessions(userId, changedAt);
+      });
+    },
+
+    async prepareOwnerWelcome(
+      userId: string,
+      merchantName: string,
+    ): Promise<MailTemplateInput | null> {
+      return repository.transaction(async (tx) => {
+        const account = await tx.lockCustomerForResend(userId);
+        if (!account) return null;
+        const { token, record } = createEmailVerification(now());
+        if (!(await tx.insertEmailVerification({ userId, ...record }))) return null;
+        return {
+          kind: 'owner_welcome',
+          to: account.email,
+          name: account.name,
+          merchantName,
+          token,
+        };
+      });
+    },
+
     async verifyEmail({ token, newPassword }: VerifyEmailRequest): Promise<void> {
       const tokenHash = hashOpaqueAuthToken(token);
       const userId = await repository.findEmailVerificationUser(tokenHash, now());
@@ -84,6 +131,7 @@ export function createAuthService({
           throw new InvalidEmailVerificationError();
         }
         await tx.verifyCustomer({ userId, passwordHash, verifiedAt });
+        await tx.invalidatePasswordRecoveries(userId, verifiedAt);
         await tx.revokeSessions(userId, verifiedAt);
       });
     },

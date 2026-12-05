@@ -15,6 +15,7 @@ describe('access token service', () => {
       userId: USER_ID,
       role: 'customer',
       emailVerified: true,
+      issuedAt: initialTime.getTime() / 1000,
     });
   });
 
@@ -25,6 +26,18 @@ describe('access token service', () => {
     currentTime = new Date(initialTime.getTime() + 15 * 60_000 + 1);
 
     await expect(service.verify(token)).rejects.toBeInstanceOf(InvalidAccessTokenError);
+  });
+
+  it('conserva la familia cuando el access token está asociado a una sesión', async () => {
+    const service = createAccessTokenService({ secret: SECRET, now: () => initialTime });
+    const familyId = '1ebc6069-0a57-4a4e-81e1-94c58728c9b3';
+    const accessToken = await service.sign({
+      userId: USER_ID,
+      role: 'customer',
+      emailVerified: true,
+      familyId,
+    });
+    await expect(service.verify(accessToken)).resolves.toMatchObject({ familyId });
   });
 
   it('rejects a token signed with another key', async () => {

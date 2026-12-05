@@ -28,6 +28,14 @@ export const verifyEmailRequestSchema = z.strictObject({
   newPassword: passwordSchema,
 });
 
+export const forgotPasswordRequestSchema = z.strictObject({ email: emailSchema });
+export const resetPasswordRequestSchema = verifyEmailRequestSchema;
+export const forgotPasswordResponseSchema = z.strictObject({
+  message: z.literal('Si el email corresponde a una cuenta, te vamos a enviar un enlace'),
+});
+
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
 export const loginRequestSchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(1),
