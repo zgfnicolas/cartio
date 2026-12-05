@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { userNameSchema } from './profile.ts';
 
 const passwordSchema = z
   .string()
@@ -10,12 +11,7 @@ const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).meta({ forma
 export const opaqueAuthTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export const registerRequestSchema = z.strictObject({
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .refine((name) => !name.includes('\0') && [...name].length <= 80, 'Revisá el nombre')
-    .meta({ maxLength: 80 }),
+  name: userNameSchema,
   email: emailSchema,
   password: passwordSchema,
   termsAccepted: z.literal(true),

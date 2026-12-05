@@ -8,7 +8,12 @@ import { createAccessTokenService } from './lib/access-token.ts';
 import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
 import { createMailer } from './lib/mail/mailer.ts';
 import { createMailTransport } from './lib/mail/transports.ts';
+import { createImageStorage } from './lib/storage/storage.ts';
+import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
+import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
+import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
+import { createProfileService } from './modules/auth/auth-profile.service.ts';
 import { createAccountRateLimits } from './modules/auth/auth-rate-limits.ts';
 import { createAuthRepository } from './modules/auth/auth.repository.ts';
 import { createAuthSessionsRepository } from './modules/auth/auth-sessions.repository.ts';
@@ -18,9 +23,11 @@ import { createAuthService } from './modules/auth/auth.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
+let storageConfig: StorageConfig | null;
 try {
   env = loadEnv(process.env);
   mailConfig = loadMailConfig(process.env);
+  storageConfig = loadStorageConfig(process.env);
 } catch (error) {
   logger.fatal(
     { errorName: error instanceof Error ? error.name : 'UnknownError' },
@@ -36,17 +43,18 @@ const accessTokens = env.JWT_SECRET
 const mailer = createMailer({ transport: createMailTransport(mailConfig), logger });
 const authRepository = createAuthRepository(db);
 const rateLimits = createAccountRateLimits();
+const authenticate =
+  accessTokens &&
+  requireAuth({
+    verifyAccessToken: (token) => accessTokens.verify(token),
+    findActivePrincipal: (userId) => authRepository.findActivePrincipal(userId),
+  });
 const auth = createAuthRouter({
   service: createAuthService({ repository: authRepository }),
   mailer,
   webOrigin: mailConfig.webOrigin,
   rateLimits,
-  ...(accessTokens && {
-    authenticate: requireAuth({
-      verifyAccessToken: (token) => accessTokens.verify(token),
-      findActivePrincipal: (userId) => authRepository.findActivePrincipal(userId),
-    }),
-  }),
+  ...(authenticate && { authenticate }),
 });
 auth.use(
   createAuthSessionsRouter({
@@ -60,10 +68,20 @@ auth.use(
     rateLimits,
   }),
 );
+const profile = createProfileRouter({
+  service: createProfileService({
+    repository: createProfileRepository(db),
+    storage: createImageStorage(storageConfig),
+    consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+    logger,
+  }),
+  ...(authenticate && { authenticate }),
+});
 const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),
   auth,
+  profile,
 });
 
 const server = createServer(app);

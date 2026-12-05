@@ -39,6 +39,10 @@ _Evitar_: admin, propietario, manager
 Un **Miembro del comercio** que opera el **Modo caja**: registra **Visitas** y entrega **Canjes**.
 _Evitar_: employee, cajero, encargado
 
+**Perfil** (`Profile`):
+El nombre y la foto de un **Usuario**, en `/api/v1/me`. El email forma parte de la cuenta y no se edita.
+_Evitar_: account, configuración
+
 **Modo caja** (`CashierMode`):
 La pantalla con la que un **Miembro del comercio**, con su propia sesión, registra **Visitas** y entrega **Canjes** en el mostrador.
 _Evitar_: punto de venta, POS, terminal

@@ -49,6 +49,11 @@ describe('app', () => {
     for (const path of ['/api/v1/auth/refresh', '/api/v1/auth/logout']) {
       assert.match(document.paths[path]?.post?.description ?? '', /Sec-Fetch-Site.*Origin/);
     }
+    const profile = document.paths as Record<string, Record<string, unknown>>;
+    assert.deepEqual(Object.keys(profile['/api/v1/me'] ?? {}).sort(), ['get', 'patch']);
+    assert.ok(profile['/api/v1/me/photo/upload-url']?.post);
+    assert.deepEqual(Object.keys(profile['/api/v1/me/photo'] ?? {}).sort(), ['delete', 'put']);
+    assert.ok(document.paths['/api/v1/me/photo/upload-url']?.post?.responses?.['429']);
     assert.equal(res.headers['cache-control'], 'no-store');
   });
 
