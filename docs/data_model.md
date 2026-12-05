@@ -56,7 +56,7 @@ erDiagram
 |---|---|---|
 | `users` | Usuario | Cuentas: email, hash de contraseña, nombre, rol global (`customer` o `admin`), email verificado, términos aceptados y baja |
 | `sessions` | Sesión | Una fila por refresh hasheado. Las rotaciones de un login comparten familia y vencimiento absoluto. El cierre de sesión y la reutilización revocan esa familia. |
-| `verification_tokens` | — | Tokens de un solo uso, hasheados: verificación de email (24 h) y recuperación de contraseña (1 h), que también usa el dueño nuevo para definir su contraseña (RN-20) |
+| `verification_tokens` | — | Tokens hasheados de un solo uso. El tipo `email_verification` se usa para verificar el email en el registro y en la bienvenida del dueño (24 h). El tipo `password_reset` se usa para recuperar la contraseña (1 h). |
 | `merchant_types` | Tipo de comercio | Lista cerrada: restaurante, cafetería, heladería, comida rápida, panadería |
 | `merchants` | Comercio | Perfil, ubicación (`geometry(Point, 4326)`), contacto, servicios, medios de pago, rango de precio, puntuación cacheada y estado activo |
 | `opening_hours` | Horario | Franjas de apertura por día de la semana (RN-41) |

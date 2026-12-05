@@ -62,6 +62,7 @@ describe('servicio de sesiones', () => {
       userId: user.id,
       role: 'customer',
       emailVerified: false,
+      familyId: tx.insertSession.mock.calls[0]?.[0].familyId,
     });
     expect(result.expiresAt).toEqual(new Date('2026-12-11T14:00:00.000Z'));
     expect(tx.insertSession).toHaveBeenCalledExactlyOnceWith(

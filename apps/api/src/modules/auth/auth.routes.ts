@@ -1,7 +1,9 @@
 import {
+  forgotPasswordRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
   resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
 import { Router, type Request, type RequestHandler } from 'express';
@@ -20,6 +22,8 @@ export const authPaths = {
   register: '/register',
   verifyEmail: '/verify-email',
   resendVerification: '/resend-verification',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   login: '/login',
   refresh: '/refresh',
   logout: '/logout',
@@ -49,6 +53,15 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   // RN-22: el token de email autoriza la operación sin una sesión de inicio de sesión.
   router.post(authPaths.verifyEmail, async (req, res) => {
     await controller.verifyEmail(verifyEmailRequestSchema.parse(req.body), res);
+  });
+
+  router.post(authPaths.forgotPassword, async (req, res) => {
+    const { email } = forgotPasswordRequestSchema.parse(req.body);
+    rateLimits.consumePasswordRecovery(clientIp(req), email);
+    await controller.forgotPassword(email, res);
+  });
+  router.post(authPaths.resetPassword, async (req, res) => {
+    await controller.resetPassword(resetPasswordRequestSchema.parse(req.body), res);
   });
 
   router.post(

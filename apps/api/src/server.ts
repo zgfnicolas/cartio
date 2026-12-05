@@ -44,7 +44,7 @@ const auth = createAuthRouter({
   ...(accessTokens && {
     authenticate: requireAuth({
       verifyAccessToken: (token) => accessTokens.verify(token),
-      findActivePrincipal: (userId) => authRepository.findActivePrincipal(userId),
+      findActivePrincipal: (userId, claims) => authRepository.findActivePrincipal(userId, claims),
     }),
   }),
 });
