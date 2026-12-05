@@ -18,7 +18,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | `strict-allow-scripts=true` | Un install script que no está en `allowScripts` hace fallar la instalación |
 | `min-release-age=3` | No resuelve versiones publicadas hace menos de 3 días |
 
-- **`allowScripts`** (en el `package.json` de la raíz) aprueba cada paquete con install scripts **por versión**. Hoy: `argon2` (binario nativo del hash) y tres versiones de `esbuild` (vienen de drizzle-kit y tsx).
+- **`allowScripts`** (en el `package.json` de la raíz) aprueba cada paquete con install scripts **por versión** (ver `package.json`: hoy incluye `argon2`, `esbuild`, `onnxruntime-node`, `protobufjs`, `ssh2` y `cpu-features`).
 - **Un paquete nuevo con install scripts**, o una versión nueva de uno aprobado, se aprueba en el mismo PR: `npm install-scripts approve <paquete>`, después de leer qué ejecuta. Lo mismo vale para los PRs de Dependabot que suban `argon2` o `drizzle-kit`: la instalación falla hasta aprobar la versión nueva.
 - **`npm install-scripts approve --dry-run` escribe `package.json` igual** en npm 11.20: revisá con `git diff`.
 - **Cooldown:** npm espera 3 días; Dependabot, 30 para npm (90 para una mayor) y 7 para las GitHub Actions. Las actualizaciones de seguridad de Dependabot no esperan, **siempre que estén activas** *Dependabot alerts* y *Dependabot security updates* (ver el riesgo 7). Excepción: las mayores de `typescript` se ignoran (ver su fila). Para un parche de seguridad urgente: `npm install <paquete>@<versión> -w <workspace> --min-release-age=0`, anotado en el PR.
@@ -27,11 +27,11 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 
 | Componente | Versión | Nota |
 |---|---|---|
-| Node.js | 26.x LTS | `.nvmrc` y `engine-strict`. Vercel lo ofrece (y es su versión por defecto); en Render está **sin confirmar**: se prueba en el primer deploy y, si falla, todo el proyecto baja a 24 LTS con un ADR |
+| Node.js | 26.x LTS | `.nvmrc` y `engine-strict`. Confirmado en Vercel y en Render (`26.14.0` vía `NODE_VERSION=26`, #31) |
 | PostgreSQL | 17 | La versión mayor de Supabase (ADR 0002) |
 | Imagen local | `postgis/postgis:17-3.7` | Los tags `17-3.5` y `17-3.6` quedaron congelados. Trae Debian trixie; ya no incluye `postgis_tiger_geocoder` ni `address_standardizer`, que no usamos |
-| PostGIS | 3.7 local · 3.3.7 en Supabase | Supabase publica 3.3.7 para Postgres 17 (repo `supabase/postgres`, 2026-11-30). **Regla:** solo se usan funciones que existen en la 3.3 (`ST_DWithin`, KNN `<->`, `&&`, cast a `geography`). Confirmar en el proyecto real con `SELECT extversion FROM pg_extension WHERE extname = 'postgis'` en la Fase 6 |
-| pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | Supabase ofrece 0.8.2 para Postgres 17 |
+| PostGIS | 3.7 local · 3.3.7 en Supabase | Confirmado **3.3.7** en el proyecto de producción de Supabase (#31). **Regla:** solo se usan funciones que existen en la 3.3 (`ST_DWithin`, KNN `<->`, `&&`, cast a `geography`) |
+| pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | Confirmado **0.8.2** en el proyecto de producción de Supabase (#31) |
 
 ## API (`apps/api`)
 
@@ -105,7 +105,6 @@ Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: [
 | msw | 3.0.4 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
 | @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | — |
-| @vercel/config | a fijar en la Fase 6 | — | `vercel.ts`: el rewrite de `/api/*` apunta a la API de prueba en las vistas previas y a la de producción en producción | **Pendiente de permiso** (dependencia nueva). Sin ella, `vercel.json` no puede elegir el destino según el entorno |
 
 ## Herramientas (raíz)
 
@@ -147,13 +146,14 @@ Compila a `dist/` con `tsc -b tsconfig.build.json` (`composite: true`, `types: [
 | cookie-parser | Sin releases desde 2024 (1.4.7) y trae `cookie` 0.7 y la firma de cookies, que no usamos. La cookie del refresh se lee con una función propia (#113) |
 | swagger-ui-express | Sin releases desde 2024 (5.0.1). `swagger-ui-dist` trae `@scarf/scarf`, cuyo `postinstall` manda telemetría. Además sirve scripts de terceros en el origen de la API (#113) |
 | @scalar/express-api-reference | Versión 0.x que publica todos los días: nunca cumple el mes de la política (#113) |
+| @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |
 
 ## Riesgos abiertos
 
-1. **PostGIS en Supabase:** 3.3.7; confirmar en el proyecto real (ver arriba).
+1. ~~**PostGIS en Supabase:**~~ **Cerrado (#31):** confirmados PostGIS `3.3.7` y pgvector `0.8.2` en `cartio-prod`.
 2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
 3. **`barcode-detector`:** de dónde se sirve el `.wasm`.
-4. **`@huggingface/transformers`:** binarios nativos en `npm ci` y memoria en el plan gratuito de Render; medir el RSS en el primer deploy.
+4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo bajo demanda en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `vite`, `react-router`; Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
-6. **Node 26 en Render:** sin confirmar; se prueba en el primer deploy.
+6. ~~**Node 26 en Render:**~~ **Cerrado (#31):** confirmado Node `26.14.0` vía `NODE_VERSION=26`.
 7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).

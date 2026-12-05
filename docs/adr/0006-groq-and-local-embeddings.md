@@ -37,3 +37,6 @@ Ajustes por los límites de los planes gratuitos:
 
   En la demo se usa de a una persona.
 - **Proveedor alternativo:** `openai/gpt-oss-20b` (mismos límites) queda configurado por variable de entorno.
+
+## Nota (2026-12-04, #31)
+Medido en Render Free (512 MB) con `@huggingface/transformers` 4.3.2 (`ONNXRUNTIME_NODE_INSTALL=skip` en build) y `Xenova/multilingual-e5-small` (`q8`): descarga + carga + primer embedding en 37,9 s (RSS 89,6 → 436,2 MB, heap 21,3 → 175,9 MB); segunda corrida en caché en 596 ms (RSS estable 422,6 MB). Entra en 512 MB con ~75–90 MB de margen cargándolo bajo demanda en una sola instancia.

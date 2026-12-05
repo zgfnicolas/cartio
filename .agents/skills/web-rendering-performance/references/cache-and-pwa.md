@@ -48,7 +48,7 @@ export const queryClient = new QueryClient({
 - Vite genera los assets con hash en `/assets/`: caché inmutable de un año.
 - `index.html` con `no-cache` (revalida): un deploy nuevo llega en la próxima carga.
 - Los headers de seguridad (CSP derivada de los terceros que se usan, `X-Content-Type-Options`, `Referrer-Policy`) van en el mismo archivo (ver `web-compliance-readiness`).
-- Hoy no hay `vercel.json` en el repo (el rewrite está en el plan base, fase de Vercel). Si ya existe cuando trabajes, leelo antes de proponer cambios; si no, este es el punto de partida.
+- `apps/web/vercel.json` ya existe desde #31 con el rewrite `/api/*` (`routes` con `transforms` y `$API_ORIGIN` / `$PROXY_SECRET`). Leelo antes de proponer cambios y sumá ahí los headers y el `outputDirectory: "dist"` cuando llegue Vite (#69).
 
 ## PWA y service worker
 Hoy no hay una decisión tomada sobre el service worker. Si se agrega (`vite-plugin-pwa` es una dependencia nueva):
