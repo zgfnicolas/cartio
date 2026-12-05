@@ -184,6 +184,11 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Permisos:** las usan todos los roles con sesión, también sin el email verificado (RN-22, [roles.md](roles.md)). El email no se edita: un campo de más responde `400 validation_failed`.
 - **Código:** dentro del módulo `auth`, en `auth-profile.{routes,controller,service,repository}.ts`.
 
+### Baja de cuenta (#41)
+
+- `POST /api/v1/me/deactivate` confirma la contraseña y la decisión sobre las reseñas. PostgreSQL aplica la baja en una transacción y deja sin efecto los JWT y refresh anteriores. La API recopila las referencias de las fotos antes de cambiar los datos y solo llama a `storage.remove` después del commit.
+- Si Storage falla, la API registra `account.deactivation_photo_cleanup_failed` y continúa con las demás fotos. La cuenta permanece dada de baja. La limpieza de esos objetos se completa con el [procedimiento de recuperación](deployment.md#limpieza-de-fotos-por-baja-de-cuenta).
+
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
 - **Local:** SMTP a Mailpit.

@@ -11,6 +11,9 @@ import { createMailTransport } from './lib/mail/transports.ts';
 import { createImageStorage } from './lib/storage/storage.ts';
 import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
+import { createDeactivationRepository } from './modules/auth/auth-deactivation.repository.ts';
+import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
+import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
 import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
 import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
 import { createProfileService } from './modules/auth/auth-profile.service.ts';
@@ -68,15 +71,23 @@ auth.use(
     rateLimits,
   }),
 );
+const storage = createImageStorage(storageConfig);
+const deactivationRepository = createDeactivationRepository(db);
 const profile = createProfileRouter({
   service: createProfileService({
     repository: createProfileRepository(db),
-    storage: createImageStorage(storageConfig),
+    storage,
     consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
     logger,
   }),
   ...(authenticate && { authenticate }),
 });
+profile.use(
+  createDeactivationRouter(
+    createDeactivationService({ repository: deactivationRepository, storage, logger }),
+    authenticate,
+  ),
+);
 const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),

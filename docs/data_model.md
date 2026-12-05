@@ -347,8 +347,10 @@ En una sola transacción:
 - **`redemptions`:** las pendientes pasan a `cancelled`.
 - **`favorites`, `assistant_queries`, `idempotency_keys`:** se borran.
 - **`merchant_members`:** se borran sus membresías de empleado. Si es dueño, la baja se rechaza.
-- **`reviews`:** según lo que eligió el usuario, se conservan o se marcan con `deleted_at`. Las fotos de las borradas se eliminan del bucket.
+- **`reviews`:** según lo que eligió el usuario, se conservan o se marcan con `deleted_at`. Las fotos de las borradas se eliminan del bucket. Al mostrar una reseña conservada de una cuenta dada de baja, se usa el nombre completo «Usuario dado de baja» en lugar de extraer el nombre de pila.
 - **Lo que se conserva:** las visitas y los canjes, y las reseñas que el usuario eligió conservar, con el usuario anonimizado. Es una seudonimización: el texto de una reseña conservada puede tener datos personales.
+
+La transacción captura primero las referencias de las fotos involucradas. Una vez confirmado el commit, la API elimina del bucket el avatar y las fotos de las reseñas que el usuario eligió borrar. Si falla Storage, la baja sigue confirmada y se sigue el [procedimiento de recuperación](deployment.md#limpieza-de-fotos-por-baja-de-cuenta).
 
 ## Datos sensibles
 
