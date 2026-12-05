@@ -1,4 +1,10 @@
 export {
+  createMerchantRequestSchema,
+  createMerchantResponseSchema,
+  type CreateMerchantRequest,
+  type CreateMerchantResponse,
+} from './admin-merchants.ts';
+export {
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   loginRequestSchema,
@@ -17,6 +23,7 @@ export {
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
   confirmPhotoRequestSchema,
+  deactivateAccountRequestSchema,
   imageContentTypeSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
@@ -24,6 +31,7 @@ export {
   updateProfileRequestSchema,
   userNameSchema,
   type ConfirmPhotoRequest,
+  type DeactivateAccountRequest,
   type ImageContentType,
   type PhotoUploadRequest,
   type PhotoUploadResponse,

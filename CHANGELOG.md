@@ -8,8 +8,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - Tailwind CSS 4 con los tokens de `docs/design.md`, fuentes con `next/font/google`, TanStack Query y `components.json` de shadcn/ui;
   - `npm run dev` levanta `shared` (recompila al cambiar), la API y la web en `:5173`, con rewrite de `/api` solo en desarrollo; `npm run dev:https` para el celular;
   - PWA instalable con `app/manifest.ts`, íconos provisorios y un service worker propio que solo guarda `/_next/static/*` y la página "Sin conexión", y nunca intercepta `/api`;
-  - CSP con nonce por pedido en `proxy.ts` y `nosniff`, `Referrer-Policy` y `Permissions-Policy` en todo menos `/api`;
+  - CSP con nonce por pedido en `proxy.ts` y `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS y COOP en todo menos `/api`;
   - tests con Vitest, Testing Library, MSW y jsdom, y reglas de Next.js y de hooks de React en ESLint.
+- Alta de comercio por el administrador (#42). Publica el comercio con sus horarios, un programa de sellos de 180 días y un dueño. Si la cuenta del dueño es nueva o todavía no está verificada, recibe un enlace de bienvenida (RN-20, RN-27, RN-41).
+- Baja de cuenta (#41): confirmación con contraseña, anonimización y revocación de sesiones en una transacción, con opción de conservar las reseñas o borrarlas junto con sus fotos (RN-23).
 - Perfil con foto (#40):
   - `GET` y `PATCH /api/v1/me` para ver y editar el nombre, sin cambiar el email;
   - subida firmada a Storage en tres pasos (firmar, subir y confirmar) que reutilizan #44 y #62;

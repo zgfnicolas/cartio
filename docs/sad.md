@@ -123,6 +123,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Registro y verificación (HU-01, RN-22):** `POST /api/v1/auth/register` devuelve el mismo `202` para un email nuevo o registrado. `POST /api/v1/auth/verify-email` recibe `token` y `newPassword`, autoriza con el enlace y devuelve `204`. En la transacción se consume el token, se cambia el hash de la contraseña, se marca el email como verificado y se revocan las sesiones previas.
 - **Reenvío de verificación (RN-22):** `POST /api/v1/auth/resend-verification` exige un access JWT de cliente y usa el email de esa cuenta. Devuelve el mismo `202` si ya verificó su email. Para una cuenta sin verificar, crea un enlace de 24 h y encola el mail después de responder.
 - **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
+- **Alta administrativa de comercio (#42):** `POST /api/v1/admin/merchants` exige el rol `admin`. En una transacción se publica el comercio, se guardan sus horarios, se crea el programa de sellos de 180 días y se asigna la membresía de dueño. Si el email requiere bienvenida, la misma transacción guarda el enlace de 24 horas. El adaptador encola el correo después del commit.
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
   - Vercel reenvía `/api/*` a la API del entorno mediante `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
@@ -183,6 +184,11 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Rutas:** `GET /api/v1/me` y `PATCH /api/v1/me` (solo el nombre). `POST /api/v1/me/photo/upload-url` responde `201` con `{ path, uploadUrl, token }`. `PUT /api/v1/me/photo` confirma la ruta subida. `DELETE /api/v1/me/photo` quita la foto y responde `204`.
 - **Permisos:** las usan todos los roles con sesión, también sin el email verificado (RN-22, [roles.md](roles.md)). El email no se edita: un campo de más responde `400 validation_failed`.
 - **Código:** dentro del módulo `auth`, en `auth-profile.{routes,controller,service,repository}.ts`.
+
+### Baja de cuenta (#41)
+
+- `POST /api/v1/me/deactivate` confirma la contraseña y la decisión sobre las reseñas. PostgreSQL aplica la baja en una transacción y deja sin efecto los JWT y refresh anteriores. La API recopila las referencias de las fotos antes de cambiar los datos y solo llama a `storage.remove` después del commit.
+- Si Storage falla, la API registra `account.deactivation_photo_cleanup_failed` y continúa con las demás fotos. La cuenta permanece dada de baja. La limpieza de esos objetos se completa con el [procedimiento de recuperación](deployment.md#limpieza-de-fotos-por-baja-de-cuenta).
 
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).

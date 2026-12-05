@@ -14,6 +14,11 @@ export const imageContentTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/
 // RN-22: el email no se edita, así que un campo de más se rechaza.
 export const updateProfileRequestSchema = z.strictObject({ name: userNameSchema });
 
+export const deactivateAccountRequestSchema = z.strictObject({
+  currentPassword: z.string().min(1),
+  reviews: z.enum(['keep', 'delete']),
+});
+
 export const photoUploadRequestSchema = z.strictObject({ contentType: imageContentTypeSchema });
 
 export const photoUploadResponseSchema = z.strictObject({
@@ -35,6 +40,7 @@ export const profileResponseSchema = z.strictObject({
 
 export type ImageContentType = z.infer<typeof imageContentTypeSchema>;
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
+export type DeactivateAccountRequest = z.infer<typeof deactivateAccountRequestSchema>;
 export type PhotoUploadRequest = z.infer<typeof photoUploadRequestSchema>;
 export type PhotoUploadResponse = z.infer<typeof photoUploadResponseSchema>;
 export type ConfirmPhotoRequest = z.infer<typeof confirmPhotoRequestSchema>;

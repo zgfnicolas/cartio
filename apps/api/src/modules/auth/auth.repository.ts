@@ -3,7 +3,13 @@ import type { Db } from '../../db/client.ts';
 import { sessions, users, verificationTokens } from '../../db/schema/index.ts';
 import type { AccessTokenClaims } from '../../lib/access-token.ts';
 
-type NewCustomer = { name: string; email: string; passwordHash: string; registeredAt: Date };
+type NewCustomer = {
+  name: string;
+  email: string;
+  passwordHash: string;
+  registeredAt: Date;
+  termsAcceptedAt?: Date | null;
+};
 type EmailVerification = { userId: string; tokenHash: string; createdAt: Date; expiresAt: Date };
 type VerifiedCustomer = { userId: string; passwordHash: string; verifiedAt: Date };
 
@@ -25,7 +31,10 @@ function availableToken(
 
 function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'execute'>) {
   return {
-    async insertCustomer({ name, email, passwordHash, registeredAt }: NewCustomer) {
+    async insertCustomer(
+      this: void,
+      { name, email, passwordHash, registeredAt, termsAcceptedAt = registeredAt }: NewCustomer,
+    ) {
       const [customer] = await db
         .insert(users)
         .values({
@@ -33,7 +42,7 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
           email,
           passwordHash,
           role: 'customer',
-          termsAcceptedAt: registeredAt,
+          termsAcceptedAt,
           createdAt: registeredAt,
           updatedAt: registeredAt,
         })
@@ -50,7 +59,10 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
       return user?.name;
     },
 
-    async insertEmailVerification({ userId, tokenHash, createdAt, expiresAt }: EmailVerification) {
+    async insertEmailVerification(
+      this: void,
+      { userId, tokenHash, createdAt, expiresAt }: EmailVerification,
+    ) {
       // Mismo recorrido a PostgreSQL para el reenvío de clientes verificados y sin verificar.
       const result = await db.execute(sql`
         INSERT INTO ${verificationTokens} (user_id, type, token_hash, created_at, expires_at)
@@ -167,6 +179,32 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
         .update(sessions)
         .set({ revokedAt })
         .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    },
+  };
+}
+
+export function createOwnerAccountTransaction(
+  db: Pick<Db, 'insert' | 'select' | 'update' | 'execute'>,
+) {
+  const { insertCustomer, insertEmailVerification } = createAuthTransaction(db);
+  return {
+    insertCustomer,
+    insertEmailVerification,
+    async lockAccount(email: string) {
+      // La baja del #41 usa el mismo bloqueo antes de verificar la propiedad.
+      const [account] = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          role: users.role,
+          emailVerifiedAt: users.emailVerifiedAt,
+          deactivatedAt: users.deactivatedAt,
+        })
+        .from(users)
+        .where(eq(users.email, email))
+        .for('update');
+      return account;
     },
   };
 }
