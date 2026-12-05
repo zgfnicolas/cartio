@@ -1,0 +1,8 @@
+# Plan del #42 · Alta de comercio por el administrador
+
+Rama `feat/42-alta-de-comercio-por-el-administrador` desde `develop`. Ticket #42 del spec #16.
+
+1. Definir los contratos Zod y OpenAPI de `POST /api/v1/admin/merchants`, con sesión de administrador. Validar nombre, tipo, dirección, ubicación, rango de precio, horarios y email del dueño. Aceptar las franjas nocturnas y de 24 horas. Rechazar los solapamientos de la semana, incluso el cruce de sábado a domingo (RN-41).
+2. Resolver la cuenta del dueño por su email normalizado bajo el mismo bloqueo de usuario que usa la baja (#41). Rechazar el rol `admin` (RN-27). Si la cuenta falta, crear un cliente con una contraseña aleatoria hasheada y el nombre provisorio «Responsable del comercio». La cuenta puede cambiar su nombre desde el perfil. El alta administrativa no registra aceptación de términos en su nombre. Crear el comercio activo, los horarios, el programa inicial de 180 días y la membresía `owner` en una transacción. El slug se deriva del nombre y agrega un sufijo único si ya está ocupado.
+3. Usar el flujo de bienvenida del #38 para cuentas nuevas o sin verificar. Guardar el hash del enlace de 24 horas dentro de la misma transacción y encolar el correo después de confirmarla. El dueño con email verificado conserva la contraseña y recibe la membresía. Si falla el transporte, el adaptador de correo registra el fallo y el alta confirmada se conserva.
+4. Probar permisos, validación, ambos estados de verificación, creación de cuenta, concurrencia, rollback, correo y consumo único del enlace, con PostgreSQL efímero y transporte de prueba. Actualizar OpenAPI y el changelog. El alta usa el catálogo `merchant_types` del entorno y el esquema existente.

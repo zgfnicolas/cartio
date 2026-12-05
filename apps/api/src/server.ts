@@ -11,6 +11,9 @@ import { createMailTransport } from './lib/mail/transports.ts';
 import { createImageStorage } from './lib/storage/storage.ts';
 import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
+import { createAdminMerchantTransaction } from './modules/admin/admin-merchants.repository.ts';
+import { createAdminMerchantRouter } from './modules/admin/admin-merchants.routes.ts';
+import { createAdminMerchantService } from './modules/admin/admin-merchants.service.ts';
 import { createDeactivationRepository } from './modules/auth/auth-deactivation.repository.ts';
 import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
 import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
@@ -18,11 +21,18 @@ import { createProfileRepository } from './modules/auth/auth-profile.repository.
 import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
 import { createProfileService } from './modules/auth/auth-profile.service.ts';
 import { createAccountRateLimits } from './modules/auth/auth-rate-limits.ts';
-import { createAuthRepository } from './modules/auth/auth.repository.ts';
+import {
+  createAuthRepository,
+  createOwnerAccountTransaction,
+} from './modules/auth/auth.repository.ts';
 import { createAuthSessionsRepository } from './modules/auth/auth-sessions.repository.ts';
 import { createAuthSessionsService } from './modules/auth/auth-sessions.service.ts';
-import { createAuthRouter, createAuthSessionsRouter } from './modules/auth/auth.routes.ts';
-import { createAuthService } from './modules/auth/auth.service.ts';
+import {
+  authUnavailable,
+  createAuthRouter,
+  createAuthSessionsRouter,
+} from './modules/auth/auth.routes.ts';
+import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -88,11 +98,25 @@ profile.use(
     authenticate,
   ),
 );
+const admin = createAdminMerchantRouter({
+  service: createAdminMerchantService((operation) =>
+    db.transaction((transaction) =>
+      operation({
+        merchants: createAdminMerchantTransaction(transaction),
+        owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
+      }),
+    ),
+  ),
+  mailer,
+  webOrigin: mailConfig.webOrigin,
+  authenticate: authenticate ?? authUnavailable,
+});
 const app = createApp({
   env,
   checkDatabase: () => pingDatabase(db),
   auth,
   profile,
+  admin,
 });
 
 const server = createServer(app);

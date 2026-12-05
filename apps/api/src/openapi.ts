@@ -1,5 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
+  createMerchantRequestSchema,
+  createMerchantResponseSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   forgotPasswordRequestSchema,
@@ -21,6 +23,7 @@ import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
+import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 
 const registry = new OpenAPIRegistry();
 
@@ -318,6 +321,31 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'La contraseña es incorrecta o el rol no permite la baja' },
     409: { description: 'Primero tienen que transferir tu comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
+  description:
+    'Publica un comercio, asigna su dueño y crea su programa inicial de sellos (RN-20). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createMerchantRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Comercio publicado',
+      content: { 'application/json': { schema: createMerchantResponseSchema } },
+    },
+    400: { description: 'Revisá los datos, el tipo de comercio y los horarios' },
+    401: { description: 'Iniciá sesión para continuar' },
+    403: { description: 'La cuenta no tiene permisos de administrador' },
+    409: { description: 'La cuenta del dueño o el identificador del comercio no está disponible' },
     503: sessionsUnavailable,
   },
 });

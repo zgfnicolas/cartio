@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Alta de comercio por el administrador (#42). Publica el comercio con sus horarios, un programa de sellos de 180 días y un dueño. Si la cuenta del dueño es nueva o todavía no está verificada, recibe un enlace de bienvenida (RN-20, RN-27, RN-41).
 - Baja de cuenta (#41): confirmación con contraseña, anonimización y revocación de sesiones en una transacción, con opción de conservar las reseñas o borrarlas junto con sus fotos (RN-23).
 - Perfil con foto (#40):
   - `GET` y `PATCH /api/v1/me` para ver y editar el nombre, sin cambiar el email;
