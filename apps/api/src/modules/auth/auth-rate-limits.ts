@@ -75,6 +75,13 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
         { key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
       ]);
     },
+
+    consumePasswordRecovery(ip: string, email: string) {
+      consume([
+        { key: `recovery:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
+        { key: `recovery:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
+      ]);
+    },
   };
 }
 

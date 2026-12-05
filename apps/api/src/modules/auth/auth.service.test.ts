@@ -4,6 +4,7 @@ import type { AuthRepository } from './auth.repository.ts';
 import {
   createAuthService,
   InvalidEmailVerificationError,
+  InvalidPasswordRecoveryError,
   InvalidVerificationRequesterError,
 } from './auth.service.ts';
 
@@ -36,10 +37,24 @@ function setup() {
       .mockResolvedValue(true),
     verifyCustomer: vi.fn<Transaction['verifyCustomer']>().mockResolvedValue(),
     revokeSessions: vi.fn<Transaction['revokeSessions']>().mockResolvedValue(),
+    insertPasswordRecovery: vi
+      .fn<Transaction['insertPasswordRecovery']>()
+      .mockResolvedValue({ name: registration.name }),
+    lockActiveCustomer: vi.fn<Transaction['lockActiveCustomer']>().mockResolvedValue(true),
+    consumePasswordRecovery: vi
+      .fn<Transaction['consumePasswordRecovery']>()
+      .mockResolvedValue(true),
+    changePassword: vi.fn<Transaction['changePassword']>().mockResolvedValue(),
+    invalidatePasswordRecoveries: vi
+      .fn<Transaction['invalidatePasswordRecoveries']>()
+      .mockResolvedValue(),
   };
   const repository: AuthRepository = {
     transaction: (run) => run(transaction),
     findActivePrincipal: vi.fn<AuthRepository['findActivePrincipal']>(),
+    findPasswordRecoveryUser: vi
+      .fn<AuthRepository['findPasswordRecoveryUser']>()
+      .mockResolvedValue(userId),
     findEmailVerificationUser: vi
       .fn<AuthRepository['findEmailVerificationUser']>()
       .mockResolvedValue(userId),
@@ -141,5 +156,55 @@ describe('servicio de registro y verificación', () => {
     ).rejects.toBeInstanceOf(InvalidEmailVerificationError);
     expect(transaction.verifyCustomer).not.toHaveBeenCalled();
     expect(transaction.revokeSessions).not.toHaveBeenCalled();
+  });
+});
+
+describe('recuperación de contraseña y bienvenida', () => {
+  it('rn22 guarda solo el hash del enlace de recuperación y lo hace vencer en una hora', async () => {
+    const { service, transaction } = setup();
+    const mail = await service.requestPasswordRecovery(registration.email);
+    if (mail?.kind !== 'password_reset') throw new Error('Falta el correo de recuperación');
+    expect(transaction.insertPasswordRecovery).toHaveBeenCalledExactlyOnceWith({
+      email: registration.email,
+      tokenHash: createHash('sha256').update(mail.token).digest('hex'),
+      createdAt: now,
+      expiresAt: new Date('2026-12-04T15:00:00.000Z'),
+    });
+    transaction.insertPasswordRecovery.mockResolvedValueOnce(undefined);
+    await expect(service.requestPasswordRecovery('ausente@example.test')).resolves.toBeNull();
+  });
+
+  it('rn22 cambia la contraseña, invalida los demás enlaces y revoca las sesiones al consumir el token', async () => {
+    const { service, transaction } = setup();
+    const input = { token: 'a'.repeat(43), newPassword: 'frase recuperada de prueba' };
+    await service.resetPassword(input);
+    expect(transaction.changePassword).toHaveBeenCalledExactlyOnceWith(
+      userId,
+      `hash:${input.newPassword}`,
+      now,
+    );
+    expect(transaction.invalidatePasswordRecoveries).toHaveBeenCalledExactlyOnceWith(userId, now);
+    expect(transaction.revokeSessions).toHaveBeenCalledExactlyOnceWith(userId, now);
+    expect(transaction.verifyCustomer).not.toHaveBeenCalled();
+    transaction.consumePasswordRecovery.mockResolvedValueOnce(false);
+    await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
+    expect(transaction.changePassword).toHaveBeenCalledOnce();
+  });
+
+  it('rn20 entrega un enlace de verificación de 24 horas solo al dueño sin verificar', async () => {
+    const { service, transaction } = setup();
+    await expect(service.prepareOwnerWelcome(userId, 'Café Cartio')).resolves.toMatchObject({
+      kind: 'owner_welcome',
+      to: registration.email,
+      merchantName: 'Café Cartio',
+    });
+    expect(transaction.insertEmailVerification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        userId,
+        expiresAt: new Date('2026-12-05T14:00:00.000Z'),
+      }),
+    );
+    transaction.insertEmailVerification.mockResolvedValueOnce(false);
+    await expect(service.prepareOwnerWelcome(userId, 'Café Cartio')).resolves.toBeNull();
   });
 });

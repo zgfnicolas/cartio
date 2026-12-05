@@ -1,4 +1,8 @@
-import { registerResponseSchema } from '@cartio/shared';
+import {
+  forgotPasswordResponseSchema,
+  registerResponseSchema,
+  sessionResponseSchema,
+} from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
 import request, { type Response } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
@@ -48,7 +52,8 @@ function setup(comparePassword?: typeof verifyPassword) {
   const clock = new TestClock();
   const now = () => clock.now();
   const tokens = createAccessTokenService({ secret: TEST_JWT_SECRET, now });
-  const repository = createAuthRepository(db);
+  const repository = createAuthRepository(db, now);
+  const authService = createAuthService({ repository, now });
   const rateLimits = createAccountRateLimits({ now: () => now().getTime() });
   const deliveries: MailMessage[] = [];
   const logger = { info: vi.fn(), warn: vi.fn() };
@@ -64,13 +69,13 @@ function setup(comparePassword?: typeof verifyPassword) {
     },
   });
   const auth = createAuthRouter({
-    service: createAuthService({ repository, now }),
+    service: authService,
     mailer,
     webOrigin,
     rateLimits,
     authenticate: requireAuth({
       verifyAccessToken: (token) => tokens.verify(token),
-      findActivePrincipal: (userId) => repository.findActivePrincipal(userId),
+      findActivePrincipal: (userId, claims) => repository.findActivePrincipal(userId, claims),
     }),
   });
   auth.use(
@@ -100,6 +105,7 @@ function setup(comparePassword?: typeof verifyPassword) {
     http.post(`/api/v1/auth/${action}`).set('X-Forwarded-For', address);
 
   return {
+    authService,
     clock,
     deliveries,
     mailer,
@@ -118,8 +124,109 @@ function setup(comparePassword?: typeof verifyPassword) {
     },
     verify: (token: string) =>
       post('verify-email').send({ token, newPassword: 'nueva frase elegida' }),
+    forgot: (addressedEmail: string, address = ip) =>
+      post('forgot-password', address).send({ email: addressedEmail }),
+    reset: (token: string, newPassword: string) =>
+      post('reset-password').send({ token, newPassword }),
+    refresh: (cookie: string) => post('refresh').set('Origin', webOrigin).set('Cookie', cookie),
   };
 }
+
+function tokenFromMail(mail: MailMessage | undefined): string {
+  const token = mail?.text.match(/#token=([A-Za-z0-9_-]{43})/)?.[1];
+  if (!token) throw new Error('Falta el token en el correo de prueba');
+  return token;
+}
+
+describe('recuperación y bienvenida del dueño', () => {
+  it('rnf08 no distingue cuentas y aplica los límites propios por email e IP', async () => {
+    const context = setup();
+    await createUser(db, { email, passwordHash });
+    const known = await context.forgot(email).expect(202);
+    const unknown = await context.forgot(unknownEmail).expect(202);
+    expect(forgotPasswordResponseSchema.parse(known.body)).toEqual(
+      forgotPasswordResponseSchema.parse(unknown.body),
+    );
+    await context.mailer.drain();
+    expect(context.deliveries).toHaveLength(1);
+    await context.forgot(unknownEmail).expect(202);
+    await context.forgot(unknownEmail).expect(202);
+    expectRateProblem(
+      await context.forgot(' DESCONOCIDO@EXAMPLE.TEST ', otherIp).expect(429),
+      3600,
+    );
+    for (let index = 0; index < 6; index += 1)
+      await context.forgot(`ausente${index}@example.test`).expect(202);
+    expectRateProblem(await context.forgot('otro@example.test').expect(429), 3600);
+  });
+
+  it('rn22 consume un solo enlace vigente y corta refresh y JWT anteriores', async () => {
+    const context = setup();
+    const user = await createUser(db, { email, passwordHash });
+    const legacyToken = await context.tokenFor(user);
+    const login = await context.login({ email, password }).expect(200);
+    const cookieHeader: unknown = login.headers['set-cookie'];
+    if (!Array.isArray(cookieHeader) || typeof cookieHeader[0] !== 'string') {
+      throw new Error('Falta la cookie de sesión');
+    }
+    const [cookie] = cookieHeader[0].split(';');
+    if (!cookie) throw new Error('La cookie de sesión está vacía');
+    const { accessToken } = sessionResponseSchema.parse(login.body);
+    await context.resend(accessToken).expect(202);
+    await context.forgot(email).expect(202);
+    await context.forgot(email).expect(202);
+    await context.mailer.drain();
+    const recoveries = context.deliveries.slice(-2).map(tokenFromMail);
+    const newPassword = 'contraseña recuperada de prueba';
+    const results = await Promise.all(recoveries.map((token) => context.reset(token, newPassword)));
+    expect(results.map((result) => result.status).sort()).toEqual([204, 400]);
+    await context.refresh(cookie).expect(401);
+    await context.resend(accessToken).expect(401);
+    await context.resend(legacyToken).expect(401);
+    await context.login({ email, password }).expect(401);
+    const renewed = await context.login({ email, password: newPassword }).expect(200);
+    await context.resend(sessionResponseSchema.parse(renewed.body).accessToken).expect(202);
+  });
+
+  it('rn20 y rn22 distinguen bienvenida de recuperación y respetan ambos vencimientos', async () => {
+    const context = setup();
+    const user = await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    const welcome = await context.authService.prepareOwnerWelcome(user.id, 'Café Cartio');
+    if (welcome?.kind !== 'owner_welcome') throw new Error('Falta el enlace de bienvenida');
+    await context.forgot(email).expect(202);
+    await context.mailer.drain();
+    const recovery = tokenFromMail(context.deliveries[0]);
+    await context.verify(recovery).expect(400);
+    await context.reset(welcome.token, 'nueva contraseña de prueba').expect(400);
+    context.clock.advance(hourMs);
+    await context.reset(recovery, 'nueva contraseña de prueba').expect(400);
+    const olderWelcome = await context.authService.prepareOwnerWelcome(user.id, 'Café Cartio');
+    if (olderWelcome?.kind !== 'owner_welcome') throw new Error('Falta el segundo enlace');
+    context.clock.advance(23 * hourMs);
+    await context.verify(welcome.token).expect(400);
+    await context.verify(olderWelcome.token).expect(204);
+    await context.verify(olderWelcome.token).expect(400);
+    await expect(
+      context.authService.prepareOwnerWelcome(user.id, 'Café Cartio'),
+    ).resolves.toBeNull();
+    const [verified] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(verified?.emailVerifiedAt).toEqual(context.clock.now());
+  });
+
+  it('rn23 no permite recuperar una cuenta dada de baja aunque tuviera un enlace vigente', async () => {
+    const context = setup();
+    const user = await createUser(db, { email, passwordHash });
+    const active = await context.forgot(email).expect(202);
+    await context.mailer.drain();
+    const token = tokenFromMail(context.deliveries[0]);
+    await db.update(users).set({ deactivatedAt: context.clock.now() }).where(eq(users.id, user.id));
+    const inactive = await context.forgot(email).expect(202);
+    expect(inactive.body).toEqual(active.body);
+    await context.mailer.drain();
+    expect(context.deliveries).toHaveLength(1);
+    await context.reset(token, 'nueva contraseña de prueba').expect(400);
+  });
+});
 
 function expectRateProblem(response: Response, seconds: number): void {
   expect(response.headers['content-type']).toMatch(/problem\+json/);

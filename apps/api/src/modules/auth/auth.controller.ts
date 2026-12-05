@@ -1,6 +1,8 @@
 import {
+  forgotPasswordResponseSchema,
   registerResponseSchema,
   type RegisterRequest,
+  type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from '@cartio/shared';
 import type { Response } from 'express';
@@ -9,6 +11,7 @@ import { renderMail } from '../../lib/mail/templates.ts';
 import { ApiError } from '../../middlewares/problem.ts';
 import {
   InvalidEmailVerificationError,
+  InvalidPasswordRecoveryError,
   InvalidVerificationRequesterError,
   type AuthService,
 } from './auth.service.ts';
@@ -22,10 +25,30 @@ export type AuthControllerDeps = {
 const registrationAccepted = registerResponseSchema.parse({
   message: 'Revisá tu email para continuar',
 });
+const recoveryAccepted = forgotPasswordResponseSchema.parse({
+  message: 'Si el email corresponde a una cuenta, te vamos a enviar un enlace',
+});
 const unauthenticated = () => new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
 
 export function createAuthController({ service, mailer, webOrigin }: AuthControllerDeps) {
   return {
+    async forgotPassword(email: string, res: Response) {
+      const mail = await service.requestPasswordRecovery(email);
+      res.status(202).json(recoveryAccepted);
+      if (mail) mailer.sendInBackground(renderMail(mail, webOrigin));
+    },
+
+    async resetPassword(input: ResetPasswordRequest, res: Response) {
+      try {
+        await service.resetPassword(input);
+      } catch (error) {
+        if (error instanceof InvalidPasswordRecoveryError) {
+          throw new ApiError(400, 'invalid_password_recovery', 'El enlace no es válido o venció');
+        }
+        throw error;
+      }
+      res.status(204).end();
+    },
     async register(input: RegisterRequest, res: Response) {
       const mail = await service.register(input);
       res.status(202).json(registrationAccepted);
