@@ -73,15 +73,6 @@ function createMerchantImageTransaction(db: Pick<Db, 'select' | 'update'>) {
     lockOwnedMerchant: (userId: string, merchantId: string) =>
       lockOwnedMerchant(db, userId, merchantId),
 
-    async lockMerchantImages(merchantId: string) {
-      const [merchant] = await db
-        .select(imageColumns)
-        .from(merchants)
-        .where(eq(merchants.id, merchantId))
-        .for('update');
-      return merchant;
-    },
-
     async setImagePath(merchantId: string, kind: MerchantImageKind, path: string, now: Date) {
       const [merchant] = await db
         .update(merchants)

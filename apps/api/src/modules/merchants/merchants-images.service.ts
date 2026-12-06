@@ -7,14 +7,8 @@ export class InvalidMerchantImagePathError extends Error {}
 
 type Dependencies = {
   repository: Pick<MerchantRepository, 'imageTransaction'>;
-  storage: ImageStorage;
+  storage: Pick<ImageStorage, 'createSignedUpload' | 'verifyUploadedImage' | 'publicUrl'>;
   consumePhotoQuota: (userId: string) => void;
-  logger: {
-    warn: (
-      fields: { event: string; merchantId: string; path: string; errorName: string },
-      message: string,
-    ) => void;
-  };
   now?: () => Date;
 };
 
@@ -22,30 +16,8 @@ export function createMerchantImagesService({
   repository,
   storage,
   consumePhotoQuota,
-  logger,
   now = () => new Date(),
 }: Dependencies) {
-  async function removeIfUnreferenced(merchantId: string, path: string | null) {
-    if (!path || !isImagePath(path) || !path.startsWith(`merchants/${merchantId}/`)) return;
-    try {
-      await repository.imageTransaction(async (transaction) => {
-        // El mismo bloqueo que usa la confirmación evita borrar una ruta que vuelva a quedar vigente.
-        const images = await transaction.lockMerchantImages(merchantId);
-        if (images?.logoPath !== path && images?.coverPath !== path) await storage.remove([path]);
-      });
-    } catch (error) {
-      logger.warn(
-        {
-          event: 'merchant.image_cleanup_failed',
-          merchantId,
-          path,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-        },
-        'No se pudo limpiar una imagen del comercio',
-      );
-    }
-  }
-
   return {
     createUpload(
       userId: string,
@@ -67,27 +39,18 @@ export function createMerchantImagesService({
         throw new InvalidMerchantImagePathError();
       }
 
-      let verifiedUpload = false;
-      const { images, previous } = await repository
-        .imageTransaction(async (transaction) => {
-          const current = await transaction.lockOwnedMerchant(userId, merchantId);
-          if (!current) throw new MerchantProfileNotFoundError();
+      await storage.verifyUploadedImage(path);
+      const images = await repository.imageTransaction(async (transaction) => {
+        const current = await transaction.lockOwnedMerchant(userId, merchantId);
+        if (!current) throw new MerchantProfileNotFoundError();
 
-          const previous = kind === 'logo' ? current.logoPath : current.coverPath;
-          if (previous === path) return { images: current, previous: null };
+        const previous = kind === 'logo' ? current.logoPath : current.coverPath;
+        if (previous === path) return current;
 
-          await storage.verifyUploadedImage(path);
-          verifiedUpload = true;
-          const images = await transaction.setImagePath(merchantId, kind, path, now());
-          if (!images) throw new MerchantProfileNotFoundError();
-          return { images, previous };
-        })
-        .catch(async (error: unknown) => {
-          if (verifiedUpload) await removeIfUnreferenced(merchantId, path);
-          throw error;
-        });
-
-      await removeIfUnreferenced(merchantId, previous);
+        const updated = await transaction.setImagePath(merchantId, kind, path, now());
+        if (!updated) throw new MerchantProfileNotFoundError();
+        return updated;
+      });
       return toMerchantImages(images, storage);
     },
   };

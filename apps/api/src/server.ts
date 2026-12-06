@@ -129,7 +129,6 @@ const app = createApp({
       repository: merchantRepository,
       storage,
       consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
-      logger,
     }),
   ),
 });

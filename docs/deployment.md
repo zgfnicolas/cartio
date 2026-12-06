@@ -113,11 +113,11 @@ La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-k
 
 ### Limpieza de imágenes del comercio
 
-El evento `merchant.image_cleanup_failed` identifica el comercio y la ruta del objeto. También puede haber objetos sin confirmar si el cliente abandona la subida o la API se interrumpe antes de terminar la limpieza.
+Los objetos reemplazados y las subidas sin confirmar pueden quedar en el bucket. Identificá los candidatos en el prefijo `merchants/<id>/` del comercio.
 
 1. Identificá el entorno y el bucket de esa API. Para una ruta candidata, consultá `merchants.logo_url` y `merchants.cover_url` del comercio indicado. Conservá cualquier objeto que siga referenciado.
-2. Coordiná la limpieza con el dueño para evitar confirmaciones de imágenes durante el borrado. Si el objeto quedó sin confirmar, esperá a que venza la autorización de subida y volvé a comprobar las referencias.
-3. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto que verificaste. Si la API se interrumpió antes de registrar el fallo, cotejá los objetos de `merchants/<id>/` con ambos campos antes de borrar.
+2. Coordiná una pausa de subidas y confirmaciones de imágenes con el dueño. Para una subida sin confirmar, esperá a que venza la autorización de subida. Volvé a comprobar ambos campos inmediatamente antes de borrar.
+3. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto que verificaste.
 
 ### Limpieza de fotos por baja de cuenta
 

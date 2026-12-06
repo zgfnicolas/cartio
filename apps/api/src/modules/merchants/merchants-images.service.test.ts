@@ -16,9 +16,6 @@ function setup() {
     lockOwnedMerchant: vi
       .fn<MerchantImageTransaction['lockOwnedMerchant']>()
       .mockResolvedValue(storedImages),
-    lockMerchantImages: vi
-      .fn<MerchantImageTransaction['lockMerchantImages']>()
-      .mockResolvedValue(storedImages),
     setImagePath: vi
       .fn<MerchantImageTransaction['setImagePath']>()
       .mockResolvedValue({ ...storedImages, logoPath: path }),
@@ -40,7 +37,6 @@ function setup() {
     repository,
     storage,
     consumePhotoQuota,
-    logger: { warn: vi.fn() },
   });
   return { service, storage, transaction, consumePhotoQuota };
 }
@@ -56,29 +52,38 @@ describe('imágenes del comercio', () => {
     expect(storage.createSignedUpload).not.toHaveBeenCalled();
   });
 
-  it('rn22 vuelve a comprobar el permiso antes de validar el archivo', async () => {
+  it('rn22 vuelve a comprobar el permiso después de validar el archivo', async () => {
     const { service, storage, transaction } = setup();
     transaction.lockOwnedMerchant.mockResolvedValueOnce(undefined);
     await expect(service.confirmImage(userId, merchantId, 'logo', path)).rejects.toBeInstanceOf(
       MerchantProfileNotFoundError,
     );
-    expect(storage.verifyUploadedImage).not.toHaveBeenCalled();
+    expect(storage.verifyUploadedImage).toHaveBeenCalledExactlyOnceWith(path);
     expect(transaction.setImagePath).not.toHaveBeenCalled();
   });
 
-  it('limpia la nueva subida si falla la escritura y conserva la anterior', async () => {
+  it('si falla Storage, no empieza la confirmación en PostgreSQL', async () => {
+    const { service, storage, transaction } = setup();
+    const error = new Error('Storage no disponible');
+    storage.verifyUploadedImage.mockRejectedValueOnce(error);
+    await expect(service.confirmImage(userId, merchantId, 'logo', path)).rejects.toBe(error);
+    expect(transaction.lockOwnedMerchant).not.toHaveBeenCalled();
+    expect(transaction.setImagePath).not.toHaveBeenCalled();
+  });
+
+  it('si falla la escritura, conserva los objetos para el procedimiento de limpieza', async () => {
     const { service, storage, transaction } = setup();
     const error = new Error('Escritura fallida');
     transaction.setImagePath.mockRejectedValueOnce(error);
     await expect(service.confirmImage(userId, merchantId, 'logo', path)).rejects.toBe(error);
-    expect(storage.remove).toHaveBeenCalledExactlyOnceWith([path]);
+    expect(storage.remove).not.toHaveBeenCalled();
   });
 
-  it('conserva un objeto si la otra imagen todavía lo referencia', async () => {
-    const { service, storage, transaction } = setup();
-    transaction.lockMerchantImages.mockResolvedValueOnce({ logoPath: path, coverPath: previous });
+  it('reintentar una confirmación vigente no vuelve a escribir el comercio', async () => {
+    const { service, transaction } = setup();
+    transaction.lockOwnedMerchant.mockResolvedValueOnce({ logoPath: path, coverPath: null });
     await service.confirmImage(userId, merchantId, 'logo', path);
-    expect(storage.remove).not.toHaveBeenCalled();
+    expect(transaction.setImagePath).not.toHaveBeenCalled();
   });
 
   it('devuelve URLs nulas si Storage falta y el comercio conserva las rutas', () => {

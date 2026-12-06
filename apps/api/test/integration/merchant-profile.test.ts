@@ -59,7 +59,6 @@ function setup(beforeWrite?: () => Promise<void>) {
     publicUrl: vi.fn((path: string) => `https://storage.example.test/${path}`),
     remove: vi.fn<ImageStorage['remove']>().mockResolvedValue(undefined),
   };
-  const logger = { warn: vi.fn() };
   const consumePhotoQuota = vi.fn<(userId: string) => void>();
   const service = createMerchantService(
     {
@@ -78,7 +77,7 @@ function setup(beforeWrite?: () => Promise<void>) {
       verifyAccessToken: (token) => tokens.verify(token),
       findActivePrincipal: (userId, claims) => authRepository.findActivePrincipal(userId, claims),
     }),
-    createMerchantImagesService({ repository, storage, consumePhotoQuota, logger, now }),
+    createMerchantImagesService({ repository, storage, consumePhotoQuota, now }),
   );
   const http = request(
     createApp({
@@ -91,7 +90,6 @@ function setup(beforeWrite?: () => Promise<void>) {
     clock,
     http,
     storage,
-    logger,
     consumePhotoQuota,
     tokenFor: (user: typeof users.$inferSelect) =>
       tokens.sign({
@@ -429,41 +427,33 @@ describe('imágenes del comercio', () => {
     expect(storage.remove).not.toHaveBeenCalled();
   });
 
-  it('rn17 borra la imagen anterior tras confirmar el cambio y permite reintentar la confirmación', async () => {
-    const { merchant, confirm, storage, logger } = await setupImages();
+  it('rn17 reemplaza solo la imagen elegida y deja los objetos anteriores para la limpieza manual', async () => {
+    const { merchant, confirm, storage } = await setupImages();
     const previous = imagePath(merchant.id, 'logo');
     const current = imagePath(merchant.id, 'logo');
     const cover = imagePath(merchant.id, 'cover');
     await confirm('logo', previous).expect(200);
     await confirm('cover', cover).expect(200);
-    storage.remove.mockImplementationOnce(async () => {
-      const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
-      expect(saved).toMatchObject({ logoUrl: current, coverUrl: cover });
-    });
     await confirm('logo', current).expect(200);
     await confirm('logo', current).expect(200);
-    expect(storage.verifyUploadedImage).toHaveBeenCalledTimes(3);
-    expect(storage.remove).toHaveBeenCalledExactlyOnceWith([previous]);
-    expect(logger.warn).not.toHaveBeenCalled();
+    const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
+    expect(saved).toMatchObject({ logoUrl: current, coverUrl: cover });
+    expect(storage.remove).not.toHaveBeenCalled();
   });
 
-  it('mantiene el reemplazo y registra la ruta si falla la limpieza en Storage', async () => {
-    const { merchant, confirm, getProfile, storage, logger } = await setupImages();
+  it('rn24 permite desactivar el comercio durante la validación en Storage y rechaza el cambio', async () => {
+    const { merchant, confirm, getProfile, storage } = await setupImages();
     const previous = imagePath(merchant.id, 'cover');
     const current = imagePath(merchant.id, 'cover');
     await confirm('cover', previous).expect(200);
-    storage.remove.mockRejectedValueOnce(new Error('Storage no disponible'));
-    await confirm('cover', current).expect(200);
-    const profile = await getProfile().expect(200);
-    expect(profile.body).toMatchObject({ logoUrl: null, coverUrl: storage.publicUrl(current) });
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: 'merchant.image_cleanup_failed',
-        merchantId: merchant.id,
-        path: previous,
-      }),
-      expect.any(String),
-    );
+    storage.verifyUploadedImage.mockImplementationOnce(async () => {
+      await db.update(merchants).set({ active: false }).where(eq(merchants.id, merchant.id));
+      return { size: 1024, contentType: 'image/png' };
+    });
+    await confirm('cover', current).expect(404).expect('Content-Type', problem);
+    const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
+    expect(saved).toMatchObject({ active: false, coverUrl: previous });
+    await getProfile().expect(404).expect('Content-Type', problem);
   });
 
   it('serializa reemplazos concurrentes y conserva el objeto que queda vigente', async () => {
@@ -473,9 +463,7 @@ describe('imágenes del comercio', () => {
     await Promise.all([confirm('logo', first).expect(200), confirm('logo', second).expect(200)]);
     const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
     expect([first, second]).toContain(saved?.logoUrl);
-    expect(storage.remove).toHaveBeenCalledExactlyOnceWith([
-      saved?.logoUrl === first ? second : first,
-    ]);
+    expect(storage.remove).not.toHaveBeenCalled();
     const profile = await getProfile().expect(200);
     expect(merchantProfileResponseSchema.parse(profile.body).logoUrl).toBe(
       storage.publicUrl(saved?.logoUrl ?? ''),

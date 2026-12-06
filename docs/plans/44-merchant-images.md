@@ -10,9 +10,9 @@ El dueño verificado de un comercio activo puede subir y reemplazar el logo y la
 
 ## Fase 2 · Confirmación y reemplazo
 
-- Comprobar que la ruta pertenezca al comercio y a la imagen solicitada. Validar la existencia, el tipo y el tamaño de hasta 2 MB según RN-17.
+- Comprobar que la ruta pertenezca al comercio y a la imagen solicitada. Validar en Storage la existencia, el tipo y el tamaño de hasta 2 MB según RN-17 antes de abrir la transacción.
 - Volver a comprobar los permisos dentro de la transacción y guardar la ruta en el campo respectivo.
-- Después del commit, borrar el objeto anterior si ningún campo lo referencia. Registrar los fallos de limpieza para su recuperación.
+- Limpiar de forma manual los objetos reemplazados y las subidas sin confirmar con el procedimiento de despliegue.
 
 ## Fase 3 · Ficha pública
 
