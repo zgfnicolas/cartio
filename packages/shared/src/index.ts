@@ -22,6 +22,15 @@ export {
 } from './auth.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
+  merchantPaymentMethodSchema,
+  merchantProfileResponseSchema,
+  merchantServiceSchema,
+  merchantSlugSchema,
+  updateMerchantProfileRequestSchema,
+  type MerchantProfileResponse,
+  type UpdateMerchantProfileRequest,
+} from './merchants.ts';
+export {
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   imageContentTypeSchema,

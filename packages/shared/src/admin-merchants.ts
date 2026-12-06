@@ -1,18 +1,12 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.ts';
-
-const merchantTypeSchema = z.enum(['restaurant', 'cafe', 'ice_cream_shop', 'fast_food', 'bakery']);
-const clockTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'Usá el formato HH:mm');
-const openingHoursSchema = z
-  .strictObject({
-    dayOfWeek: z.int().min(0).max(6),
-    opensAt: clockTimeSchema,
-    closesAt: clockTimeSchema,
-  })
-  .refine(({ opensAt, closesAt }) => opensAt !== closesAt || opensAt === '00:00', {
-    path: ['closesAt'],
-    message: 'La apertura y el cierre tienen que ser distintos, salvo para abrir las 24 h',
-  });
+import {
+  merchantAddressSchema,
+  merchantLocationSchema,
+  merchantPriceRangeSchema,
+  merchantTypeSchema,
+  openingHoursSchema,
+} from './merchants.ts';
 
 const MINUTES_PER_DAY = 24 * 60;
 const MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY;
@@ -52,16 +46,9 @@ export const createMerchantRequestSchema = z.strictObject({
     }, 'Usá un nombre de 2 a 80 caracteres')
     .meta({ minLength: 2, maxLength: 80 }),
   typeSlug: merchantTypeSchema,
-  address: z
-    .string()
-    .trim()
-    .min(1)
-    .refine((value) => !value.includes('\0')),
-  location: z.strictObject({
-    longitude: z.number().min(-180).max(180),
-    latitude: z.number().min(-90).max(90),
-  }),
-  priceRange: z.int().min(1).max(4),
+  address: merchantAddressSchema,
+  location: merchantLocationSchema,
+  priceRange: merchantPriceRangeSchema,
   openingHours: z
     .array(openingHoursSchema)
     .min(1)

@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Ficha pública y edición del perfil del comercio (#43). La ficha muestra los datos públicos y horarios de comercios activos. El dueño verificado puede editar los datos de su propio comercio (HU-04, HU-27, RN-22 y RN-24).
 - Alta de comercio por el administrador (#42). Publica el comercio con sus horarios, un programa de sellos de 180 días y un dueño. Si la cuenta del dueño es nueva o todavía no está verificada, recibe un enlace de bienvenida (RN-20, RN-27, RN-41).
 - Baja de cuenta (#41): confirmación con contraseña, anonimización y revocación de sesiones en una transacción, con opción de conservar las reseñas o borrarlas junto con sus fotos (RN-23).
 - Perfil con foto (#40):

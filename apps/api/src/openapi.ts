@@ -1,4 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import { z } from 'zod';
 import {
   createMerchantRequestSchema,
   createMerchantResponseSchema,
@@ -8,6 +9,8 @@ import {
   forgotPasswordResponseSchema,
   healthResponseSchema,
   loginRequestSchema,
+  merchantProfileResponseSchema,
+  merchantSlugSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
   profileResponseSchema,
@@ -17,6 +20,7 @@ import {
   resetPasswordRequestSchema,
   sessionResponseSchema,
   updateProfileRequestSchema,
+  updateMerchantProfileRequestSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
@@ -24,6 +28,7 @@ import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
+import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 
 const registry = new OpenAPIRegistry();
 
@@ -346,6 +351,45 @@ registry.registerPath({
     401: { description: 'Iniciá sesión para continuar' },
     403: { description: 'La cuenta no tiene permisos de administrador' },
     409: { description: 'La cuenta del dueño o el identificador del comercio no está disponible' },
+    503: sessionsUnavailable,
+  },
+});
+
+// OpenAPI comparte la plantilla del recurso. Cada método documenta su propio identificador.
+const merchantProfilePath = `${merchantPaths.base}/{merchant}`;
+const merchantProfileContent = { 'application/json': { schema: merchantProfileResponseSchema } };
+const merchantNotFoundResponse = { description: 'No encontramos este comercio' };
+
+registry.registerPath({
+  method: 'get',
+  path: merchantProfilePath,
+  security: [],
+  request: {
+    params: z.object({ merchant: merchantSlugSchema.describe('Slug público del comercio') }),
+  },
+  responses: {
+    200: { description: 'Ficha pública del comercio activo', content: merchantProfileContent },
+    404: merchantNotFoundResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: merchantProfilePath,
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchant: z.uuid().describe('UUID del comercio del dueño') }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMerchantProfileRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Perfil del comercio actualizado', content: merchantProfileContent },
+    400: { description: 'Revisá los datos enviados' },
+    401: { description: 'Iniciá sesión para continuar' },
+    403: { description: 'La membresía o el estado de verificación no permite editar' },
+    404: merchantNotFoundResponse,
     503: sessionsUnavailable,
   },
 });
