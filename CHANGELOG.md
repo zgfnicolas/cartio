@@ -4,6 +4,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Componentes base del sistema de diseño (#70), en `apps/web/src/components/ui/`: botón (con `loading` y `asChild`), badge, tarjeta (con `interactive`), esqueleto, etiqueta, input, campo con ayuda y error conectados por `aria-*`, y diálogo sobre Radix.
+  - Tamaños táctiles de 44 px (48 px en la caja del comercio), foco visible y sin movimiento con "reducir movimiento"; verificado en Chromium.
+  - `StyleNonce` pasa el nonce de la CSP a las librerías que insertan `<style>`, así que no hace falta `unsafe-inline`.
+  - Cada componente se prueba con axe-core (`apps/web/test/axe.ts`) (RNF-05).
+  - Dependencias nuevas de la web: `radix-ui`, `lucide-react`, `get-nonce` y `axe-core` (desarrollo).
 - Menú del comercio (#46): lectura pública y gestión de categorías y productos por su dueño verificado, disponibilidad, archivo con baja de recompensas (RN-26) y fotos con subida firmada (RN-17).
 - Logo y portada del comercio (#44). El dueño verificado puede subir y reemplazar ambas imágenes mediante subidas firmadas. La ficha pública devuelve sus URLs (RN-17, RN-22 y RN-24).
 - Ficha pública y edición del perfil del comercio (#43). La ficha muestra los datos públicos y horarios de comercios activos. El dueño verificado puede editar los datos de su propio comercio (HU-04, HU-27, RN-22 y RN-24).

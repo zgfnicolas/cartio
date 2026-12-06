@@ -1,6 +1,6 @@
 # Plan: componentes del sistema de diseño
 
-Fecha: 2026-12-05 · Issue: #70 (spec #21, ticket 8.2) · Rama: `feat/70-componentes-sistema-diseno` · Estado: En curso, fases 1 a 3 hechas
+Fecha: 2026-12-05 · Issue: #70 (spec #21, ticket 8.2) · Rama: `feat/70-componentes-sistema-diseno` · Estado: Fases 1 a 4 hechas; falta `/evaluate` y el PR
 
 ## Contexto
 #69 dejó la base de `apps/web`: Next.js, Tailwind 4 con los tokens de `docs/design.md` en `src/styles/globals.css`, `components.json` de shadcn (estilo `new-york`, alias `@/components/ui`, `iconLibrary: lucide`), `cn` en `src/lib/utils.ts`, Vitest con jsdom, Testing Library y MSW, y una CSP con nonce en `proxy.ts` (`style-src 'self' 'nonce-…'`, sin `'unsafe-inline'`). `radix-ui` y `lucide-react` quedaron para este ticket.

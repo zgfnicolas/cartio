@@ -13,11 +13,11 @@ proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni p
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
 ├── features/        # explore, merchant, stamps, reviews, assistant, dashboard, auth
-├── components/ui/   # componentes de shadcn/ui
+├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo); ver abajo
 ├── lib/             # cn, headers de seguridad; después, cliente HTTP tipado, sesión en memoria y lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
-test/                # setup de Vitest y el servidor de MSW
+test/                # setup de Vitest, el servidor de MSW y el helper de axe (axe.ts)
 ```
 
 - **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
@@ -36,6 +36,30 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 | `npm run build -w apps/web` | Compila `packages/shared` y después `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
 | `npm test -w apps/web` | Vitest con jsdom; MSW hace fallar cualquier pedido sin handler |
+
+## Componentes base
+
+En `src/components/ui/`, escritos a mano sobre los componentes `new-york` de shadcn/ui y adaptados a docs/design.md (borde de 2 px, sombra dura, hover que sube, active que baja). Cada uno vive al lado de su `*.test.tsx`.
+
+- `Button` (variantes `default`, `secondary`, `blue`, `destructive`; tamaños `default` y `cashier`; `asChild`; `loading` solo desde Client Components), `Badge`, `Card`, `Skeleton`.
+- `Field` + `FieldLabel` + `Input` + `FieldDescription` + `FieldError`: el campo conecta `id`, `aria-describedby` y `aria-invalid` solo. `<Field error={errors.email?.message}>` sirve con React Hook Form.
+- `Dialog` sobre Radix. Necesita `StyleNonce` (ya montado en `app/layout.tsx`) para que la CSP deje pasar el `<style>` que inserta al trabar el scroll.
+- El foco lo dibuja la regla global `:focus-visible` de `globals.css`: un componente nuevo no lleva su propio `outline-none` (`focus-ring.test.ts` lo verifica).
+- Textos de más de un tamaño propio (`text-display`, `text-h1`) se combinan con `cn()`, que ya los conoce.
+
+**Accesibilidad en un test.** `expectNoAxeViolations` corre axe-core sobre un elemento y lanza un error con las reglas que falla:
+
+```tsx
+import { render } from '@testing-library/react';
+import { expectNoAxeViolations } from '../../../test/axe';
+
+it('no tiene violaciones de accesibilidad', async () => {
+  const { container } = render(<Button>Guardar</Button>);
+  await expectNoAxeViolations(container);
+});
+```
+
+jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chromium (E2E con `@axe-core/playwright`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
 
 ## Service worker y headers
 
