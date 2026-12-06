@@ -6,6 +6,7 @@ import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
 import { createSession } from './session';
 import { createTransport } from './transport';
+import { createWakeNotice } from './wake-notice';
 
 const url = new URL('/api/v1/prueba', location.origin).href;
 const refreshUrl = new URL('/api/v1/auth/refresh', location.origin).href;
@@ -98,20 +99,67 @@ describe('transporte', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('avisa el comienzo del pedido y su fin, también si falla', async () => {
+  it('avisa el comienzo del pedido y su fin', async () => {
     const finish = vi.fn();
     const wakeNotice = { start: vi.fn(() => finish) };
     respondWith([() => problem(404, 'not_found')]);
     const { transport } = setup({ wakeNotice });
 
     await transport(url);
+
     expect(wakeNotice.start).toHaveBeenCalledTimes(1);
     expect(finish).toHaveBeenCalledTimes(1);
+  });
 
-    server.use(http.get(url, () => HttpResponse.error()));
-    await expect(transport(url, { signal: AbortSignal.abort() })).rejects.toBeDefined();
-    expect(wakeNotice.start).toHaveBeenCalledTimes(2);
-    expect(finish).toHaveBeenCalledTimes(2);
+  it('avisa el fin del pedido también si se cancela', async () => {
+    const finish = vi.fn();
+    const wakeNotice = { start: vi.fn(() => finish) };
+    const { transport } = setup({ wakeNotice });
+
+    await expect(transport(url, { signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    expect(wakeNotice.start).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa el fin del pedido también si la red no se recupera', async () => {
+    const finish = vi.fn();
+    const wakeNotice = { start: vi.fn(() => finish) };
+    respondWith([() => HttpResponse.error()]);
+    const { transport } = setup({ wakeNotice });
+
+    await expect(transport(url)).rejects.toMatchObject({ code: 'network_error' });
+
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('rnf10 el aviso sigue visible mientras se espera entre reintentos', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const wakeNotice = createWakeNotice();
+      respondWith([unavailable(), () => HttpResponse.json({})]);
+      const backoff = Promise.withResolvers<void>();
+      const waiting = Promise.withResolvers<void>();
+      const sleep = vi.fn(() => {
+        waiting.resolve();
+        return backoff.promise;
+      });
+      const { transport } = setup({ wakeNotice, sleep });
+
+      const pending = transport(url);
+      await waiting.promise;
+      expect(wakeNotice.isVisible()).toBe(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wakeNotice.isVisible()).toBe(true);
+
+      backoff.resolve();
+      await pending;
+      expect(wakeNotice.isVisible()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('un solo aviso cubre todos los reintentos del mismo pedido', async () => {

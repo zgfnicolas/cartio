@@ -10,8 +10,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('aviso de servidor lento', () => {
-  it('aparece a los 3 s y no antes', () => {
+describe('aviso de servidor lento (RNF-10)', () => {
+  it('rnf10 aparece a los 3 s y no antes', () => {
     const notice = createWakeNotice();
     notice.start();
 

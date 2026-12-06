@@ -1,6 +1,6 @@
 # Plan: cliente HTTP de la web
 
-Fecha: 2026-12-05 · Issue: #71 (spec #21, ticket 8.3) · Rama: `feat/71-cliente-http-web` · Estado: Propuesto
+Fecha: 2026-12-05 · Issue: #71 (spec #21, ticket 8.3) · Rama: `feat/71-cliente-http-web` · Estado: Implementado, en revisión
 
 ## Contexto
 #69 dejó la base de `apps/web` (Next.js App Router, TanStack Query, Vitest con jsdom y un servidor de MSW sin handlers que hace fallar cualquier pedido no previsto). Todavía no hay ningún `fetch` a la API. Este ticket arma el único cliente que van a usar las pantallas de #72–#75 y los specs siguientes.
@@ -39,8 +39,9 @@ apps/web/src/lib/api/
 ├── error-messages.ts    # code → mensaje en voseo; fallback por status; network_error, invalid_response
 ├── retry.ts             # política: ¿se reintenta?, cuánto esperar (backoff, jitter, Retry-After)
 ├── session.ts           # access token en memoria, subscribe, refresh single-flight + Web Locks
+├── transport.ts         # fetch con reintentos y aviso; lo usan el cliente y el refresh (ver Fase 3)
 ├── wake-notice.ts       # store de pedidos lentos (> 3 s) para useSyncExternalStore
-└── client.ts            # createApiClient y apiClient: get/post/patch/delete tipados
+└── client.ts            # createApiClient y apiClient: get/post/put/patch/delete tipados
 apps/web/src/components/server-wake-notice.tsx
 ```
 Forma de uso que van a tener las pantallas:
@@ -121,7 +122,7 @@ Cada pedido:
 Si #70 mergea antes, se actualiza la rama y se evalúa usar su componente de aviso o badge en `ServerWakeNotice`, sin cambiar el comportamiento.
 
 ## Archivos
-- **Nuevos:** `packages/shared/src/problem.ts`, `packages/shared/src/problem.test.ts`, `apps/web/src/lib/api/{api-error,error-messages,retry,session,wake-notice,client}.ts` con sus `*.test.ts`, `apps/web/src/components/server-wake-notice.tsx` y su test, `apps/web/test/api-responses.ts`, este plan.
+- **Nuevos:** `packages/shared/src/problem.ts`, `packages/shared/src/problem.test.ts`, `apps/web/src/lib/api/{api-error,error-messages,retry,session,transport,wake-notice,client}.ts` con sus `*.test.ts`, `apps/web/src/components/server-wake-notice.tsx` y su test, `apps/web/test/api-responses.ts`, este plan.
 - **Compartidos que se modifican** (otros tickets también pueden tocarlos; conflicto de merge, no bloqueo):
   - `packages/shared/src/index.ts` — export del esquema nuevo;
   - `apps/web/app/providers.tsx` — `<ServerWakeNotice />` y `retry` del `QueryClient`;

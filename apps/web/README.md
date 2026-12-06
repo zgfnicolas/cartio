@@ -45,8 +45,13 @@ Todo pedido a la API sale por `apiClient` (`src/lib/api/`), nunca con `fetch` su
 import { apiClient } from '@/lib/api/client';
 
 // Los esquemas salen de `@cartio/shared`: `request` para el cuerpo, `response` para la respuesta.
-const profile = await apiClient.get('/me', { auth: true, response: profileSchema });
-await apiClient.patch('/me', { auth: true, request: updateProfileSchema, body, response: profileSchema });
+const profile = await apiClient.get('/me', { auth: true, response: profileResponseSchema });
+await apiClient.patch('/me', {
+  auth: true,
+  request: updateProfileRequestSchema,
+  body,
+  response: profileResponseSchema,
+});
 ```
 
 - **Métodos:** `get`, `post`, `put`, `patch` y `delete`. Con `request` y `body`, el cuerpo se valida antes de salir (si no cumple, falla con `validation_failed` sin tocar la red). Con `response`, la respuesta se valida y se tipa; si no cumple, falla con `invalid_response`. Los esquemas son los de `packages/shared`.

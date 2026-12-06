@@ -22,8 +22,6 @@ function heldRefresh(respond: () => Response) {
   return { handler, release: () => gate.resolve() };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -113,8 +111,9 @@ describe('refreshSession', () => {
     const secondTab = createSession();
 
     const both = Promise.all([firstTab.refreshSession(), secondTab.refreshSession()]);
+    // Las dos pestañas ya pidieron el candado, y la segunda no puede empezar hasta que la primera suelte.
+    await vi.waitFor(() => expect(names).toHaveLength(2));
     await vi.waitFor(() => expect(events).toContain('empieza 1'));
-    await settle();
     expect(events).toEqual(['empieza 1']);
     gate.resolve();
     await both;

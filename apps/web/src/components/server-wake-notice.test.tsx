@@ -32,7 +32,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ServerWakeNotice', () => {
+describe('ServerWakeNotice (RNF-10)', () => {
   it('sin pedidos lentos, la región de estado está vacía', () => {
     render(<ServerWakeNotice />);
 
@@ -41,7 +41,7 @@ describe('ServerWakeNotice', () => {
     expect(status.textContent).toBe('');
   });
 
-  it('aparece a los 3 s del pedido y no antes, y se va cuando termina', async () => {
+  it('rnf10 aparece a los 3 s del pedido y no antes, y se va cuando termina', async () => {
     const gate = heldRequest('/lento');
     render(<ServerWakeNotice />);
     const status = screen.getByRole('status');
@@ -59,7 +59,7 @@ describe('ServerWakeNotice', () => {
     expect(status.textContent).toBe('');
   });
 
-  it('con dos pedidos lentos se va recién cuando terminan los dos', async () => {
+  it('rnf10 con dos pedidos lentos se va recién cuando terminan los dos', async () => {
     const first = heldRequest('/uno');
     const second = heldRequest('/dos');
     render(<ServerWakeNotice />);

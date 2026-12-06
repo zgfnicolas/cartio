@@ -1,4 +1,9 @@
-import { loginRequestSchema, profileResponseSchema, sessionResponseSchema } from '@cartio/shared';
+import {
+  loginRequestSchema,
+  profileResponseSchema,
+  sessionResponseSchema,
+  updateProfileRequestSchema,
+} from '@cartio/shared';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
@@ -22,8 +27,6 @@ const sessionResponse = (accessToken: string) =>
   HttpResponse.json(sessionResponseSchema.parse({ accessToken }));
 
 const credentials = { email: 'ana@example.com', password: 'clave-de-prueba' };
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** Espera instantánea: los tests no esperan segundos de verdad. */
 const instantSleep = () => Promise.resolve();
@@ -208,6 +211,53 @@ describe('pedidos', () => {
     });
   });
 
+  it('un cuerpo que se corta a mitad de la lectura da network_error', async () => {
+    server.use(
+      http.get(
+        url('/me'),
+        () =>
+          new HttpResponse(
+            new ReadableStream({ start: (controller) => controller.error(new Error('corte')) }),
+            { headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+
+    await expect(
+      setup().client.get('/me', { response: profileResponseSchema }),
+    ).rejects.toMatchObject({ status: 0, code: 'network_error' });
+  });
+
+  it('cancelar mientras se lee el cuerpo no se convierte en un ApiError', async () => {
+    let cutBody: (() => void) | undefined;
+    const arrived = vi.fn();
+    server.use(
+      http.get(url('/me'), () => {
+        arrived();
+        return new HttpResponse(
+          new ReadableStream({
+            start: (controller) => {
+              cutBody = () => controller.error(new Error('corte'));
+            },
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+    const controller = new AbortController();
+
+    const pending = setup().client.get('/me', {
+      response: profileResponseSchema,
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(cutBody).toBeDefined());
+    controller.abort();
+    cutBody?.();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(arrived).toHaveBeenCalledTimes(1);
+  });
+
   it('cancelar el pedido no se convierte en un ApiError', async () => {
     const arrived = vi.fn();
     server.use(
@@ -236,12 +286,14 @@ describe('401 y refresh', () => {
       return sessionResponse('nuevo');
     });
     server.use(http.post(url('/auth/refresh'), refresh));
-    const { client } = setup('viejo');
+    const { client, session } = setup('viejo');
+    const renew = vi.spyOn(session, 'refreshSession');
     const get = () => client.get('/me', { response: profileResponseSchema, auth: true });
 
     const both = Promise.all([get(), get()]);
-    await vi.waitFor(() => expect(seen.rejected).toBe(2));
-    await settle();
+    // Los dos pedidos ya pidieron la renovación; recién ahí se libera el refresh.
+    await vi.waitFor(() => expect(renew).toHaveBeenCalledTimes(2));
+    expect(seen.rejected).toBe(2);
     gate.resolve();
 
     await expect(both).resolves.toEqual([profile, profile]);
@@ -258,13 +310,14 @@ describe('401 y refresh', () => {
     });
     server.use(http.post(url('/auth/refresh'), refresh));
     const { client, session, expired } = setup('viejo');
+    const renew = vi.spyOn(session, 'refreshSession');
 
     const both = Promise.allSettled([
       client.get('/me', { auth: true }),
       client.get('/me', { auth: true }),
     ]);
-    await vi.waitFor(() => expect(seen.rejected).toBe(2));
-    await settle();
+    await vi.waitFor(() => expect(renew).toHaveBeenCalledTimes(2));
+    expect(seen.rejected).toBe(2);
     gate.resolve();
 
     for (const result of await both) {
@@ -296,6 +349,32 @@ describe('401 y refresh', () => {
     });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(seen.rejected).toBe(2);
+  });
+
+  it('el reintento tras el refresh reenvía el mismo body', async () => {
+    const received: { authorization: string | null; body: unknown }[] = [];
+    server.use(
+      http.patch(url('/me'), async ({ request }) => {
+        const authorization = request.headers.get('Authorization');
+        received.push({ authorization, body: await request.json() });
+        return authorization === 'Bearer nuevo'
+          ? HttpResponse.json(profile)
+          : problem(401, 'unauthenticated');
+      }),
+      http.post(url('/auth/refresh'), () => sessionResponse('nuevo')),
+    );
+
+    await setup('viejo').client.patch('/me', {
+      auth: true,
+      request: updateProfileRequestSchema,
+      body: { name: 'Ana María' },
+      response: profileResponseSchema,
+    });
+
+    expect(received).toEqual([
+      { authorization: 'Bearer viejo', body: { name: 'Ana María' } },
+      { authorization: 'Bearer nuevo', body: { name: 'Ana María' } },
+    ]);
   });
 
   it('un 401 que llega después de que otro renovó reintenta sin refrescar', async () => {
