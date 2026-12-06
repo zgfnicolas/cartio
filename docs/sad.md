@@ -212,6 +212,13 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
 - **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
 
+### Reseñas (#60)
+
+- **Ruta:** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.
+- **Permisos:** solo clientes verificados (`requireAuth`, `requireRole('customer')`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-27). Un miembro del comercio (dueño o empleado) no puede reseñar su propio comercio y recibe `403` (RN-08).
+- **Reglas y concurrencia:** dentro de una transacción se bloquean en orden `users` (`FOR SHARE`), `visits` (`FOR UPDATE`), `merchants` (`FOR UPDATE`) y los `menu_items` del catálogo ordenados por `id ASC` (`FOR UPDATE`). Se valida visita propia (`404` si falta o es ajena), comercio activo (`409 merchant_inactive`, RN-24), visita no anulada (`409 visit_voided`, RN-10, RN-25), plazo de `7 × 24 h` (`409 review_window_expired`, RN-12), ausencia de reseña previa sobre esa visita, incluso si fue borrada (`409 review_already_exists` respaldado por `uq_reviews_visit`, RN-11) y validez de los productos del catálogo (`400 invalid_menu_item` si alguno no existe, es de otro comercio o está archivado; los productos agotados se permiten y también los ítems con `customName`, RN-10). En el mismo commit se insertan `reviews` y `review_menu_items` y se actualizan `score_sum` y `review_count` del comercio y, en un único `UPDATE` en lote, de los productos del catálogo (los ítems con `customName` no tocan `menu_items`, RN-14).
+- **Código:** módulo `apps/api/src/modules/reviews/` (`reviews.{rules,repository,service,controller,routes}.ts`). Como excepción acotada al límite entre módulos (al igual que la baja de cuenta en #41 y las operaciones de #48), el repositorio transaccional de `reviews` mantiene los bloqueos ordenados y actualiza `score_sum`/`review_count` en `merchants` y `menu_items` dentro de la misma transacción; si #63/#65 repiten esa actualización se extraerá a métodos transaccionales de `merchants` y `menu`. El servicio expone el hook opcional post-commit `onReviewPublished` para conectar embeddings en #99 sin afectar la respuesta; ante un fallo registra el evento `review.post_publish_hook_failed`.
+
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
 - **Local:** SMTP a Mailpit.

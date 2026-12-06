@@ -109,4 +109,26 @@ export {
   type ProfileResponse,
   type UpdateProfileRequest,
 } from './profile.ts';
+export {
+  createReviewMenuItemSchema,
+  createReviewRequestSchema,
+  mealTimeSchema,
+  occasionSchema,
+  reviewMenuItemResponseSchema,
+  reviewResponseSchema,
+  reviewStatusSchema,
+  reviewTagSchema,
+  serviceModeSchema,
+  waitTimeSchema,
+  type CreateReviewMenuItem,
+  type CreateReviewRequest,
+  type MealTime,
+  type Occasion,
+  type ReviewMenuItemResponse,
+  type ReviewResponse,
+  type ReviewStatus,
+  type ReviewTag,
+  type ServiceMode,
+  type WaitTime,
+} from './reviews.ts';
 export { webPaths, type WebPath } from './web-paths.ts';

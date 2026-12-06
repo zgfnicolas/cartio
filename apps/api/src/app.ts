@@ -17,6 +17,7 @@ import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
+import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
@@ -29,6 +30,7 @@ export type AppDeps = {
   merchantMetrics?: Router;
   merchants?: Router;
   menu?: Router;
+  reviews?: Router;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -124,6 +126,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.merchantMetrics) app.use(merchantMetricsPaths.base, deps.merchantMetrics);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
   if (deps.menu) app.use(menuPaths.base, deps.menu);
+  if (deps.reviews) app.use(reviewPaths.base, deps.reviews);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 
