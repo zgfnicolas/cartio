@@ -9,6 +9,7 @@ export type Env = {
   REFRESH_TOKEN_TTL_DAYS: number;
   PROXY_SECRET: string | undefined;
   TRUST_PROXY_HOPS: number;
+  BUSINESS_TZ: string;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
@@ -64,6 +65,14 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
 
   const hops = checkTrustProxyHops(source.TRUST_PROXY_HOPS);
   if (hops.problem) problems.push(`- TRUST_PROXY_HOPS: ${hops.problem}`);
+
+  // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
+  const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: businessTz });
+  } catch {
+    problems.push('- BUSINESS_TZ: tiene que ser una zona horaria IANA válida');
+  }
 
   const refreshTtlRaw = source.REFRESH_TOKEN_TTL_DAYS || '7';
   const refreshTtlDays = Number(refreshTtlRaw);
@@ -123,5 +132,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     REFRESH_TOKEN_TTL_DAYS: refreshTtlDays,
     PROXY_SECRET: proxySecret,
     TRUST_PROXY_HOPS: hops.value,
+    BUSINESS_TZ: businessTz,
   };
 }

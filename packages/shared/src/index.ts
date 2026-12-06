@@ -1,8 +1,22 @@
 export {
+  adminMerchantDetailSchema,
+  adminMerchantListQuerySchema,
+  adminMerchantListResponseSchema,
+  adminMerchantOwnerSchema,
+  adminMerchantSummarySchema,
   createMerchantRequestSchema,
   createMerchantResponseSchema,
+  transferMerchantRequestSchema,
+  updateAdminMerchantRequestSchema,
+  type AdminMerchantDetail,
+  type AdminMerchantListQuery,
+  type AdminMerchantListResponse,
+  type AdminMerchantOwner,
+  type AdminMerchantSummary,
   type CreateMerchantRequest,
   type CreateMerchantResponse,
+  type TransferMerchantRequest,
+  type UpdateAdminMerchantRequest,
 } from './admin-merchants.ts';
 export {
   forgotPasswordRequestSchema,
@@ -20,8 +34,65 @@ export {
   type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from './auth.ts';
+export {
+  favoriteListResponseSchema,
+  favoriteMerchantParamsSchema,
+  favoriteMerchantSchema,
+  type FavoriteListResponse,
+  type FavoriteMerchant,
+  type FavoriteMerchantParams,
+} from './favorites.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
+export {
+  createMenuCategoryRequestSchema,
+  createMenuItemRequestSchema,
+  managedMenuResponseSchema,
+  menuCategorySummaryResponseSchema,
+  menuItemResponseSchema,
+  menuItemPhotoResponseSchema,
+  menuItemTagSchema,
+  menuResponseSchema,
+  reorderMenuCategoriesRequestSchema,
+  reorderMenuItemsRequestSchema,
+  setMenuItemAvailabilityRequestSchema,
+  updateMenuCategoryRequestSchema,
+  updateMenuItemRequestSchema,
+  type CreateMenuCategoryRequest,
+  type CreateMenuItemRequest,
+  type ManagedMenuResponse,
+  type MenuResponse,
+  type ReorderMenuCategoriesRequest,
+  type ReorderMenuItemsRequest,
+  type UpdateMenuCategoryRequest,
+  type UpdateMenuItemRequest,
+} from './menu.ts';
+export {
+  businessDateSchema,
+  merchantMetricsDaySchema,
+  merchantMetricsParamsSchema,
+  merchantMetricsResponseSchema,
+  type MerchantMetricsDay,
+  type MerchantMetricsParams,
+  type MerchantMetricsResponse,
+} from './merchant-metrics.ts';
+export {
+  merchantPaymentMethodSchema,
+  merchantImageKindSchema,
+  merchantImagesResponseSchema,
+  merchantProfileResponseSchema,
+  merchantServiceSchema,
+  merchantSlugSchema,
+  openingHoursListSchema,
+  openingHoursSchema,
+  replaceOpeningHoursRequestSchema,
+  updateMerchantProfileRequestSchema,
+  type MerchantProfileResponse,
+  type MerchantImageKind,
+  type OpeningHours,
+  type ReplaceOpeningHoursRequest,
+  type UpdateMerchantProfileRequest,
+} from './merchants.ts';
 export {
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
@@ -39,4 +110,42 @@ export {
   type ProfileResponse,
   type UpdateProfileRequest,
 } from './profile.ts';
+export {
+  createReviewMenuItemSchema,
+  createReviewRequestSchema,
+  mealTimeSchema,
+  occasionSchema,
+  reviewMenuItemResponseSchema,
+  reviewResponseSchema,
+  reviewStatusSchema,
+  reviewTagSchema,
+  serviceModeSchema,
+  waitTimeSchema,
+  type CreateReviewMenuItem,
+  type CreateReviewRequest,
+  type MealTime,
+  type Occasion,
+  type ReviewMenuItemResponse,
+  type ReviewResponse,
+  type ReviewStatus,
+  type ReviewTag,
+  type ServiceMode,
+  type WaitTime,
+} from './reviews.ts';
 export { webPaths, type WebPath } from './web-paths.ts';
+export {
+  stampExpirationDaysSchema,
+  stampProgramParamsSchema,
+  stampProgramResponseSchema,
+  updateStampProgramRequestSchema,
+  type StampProgramResponse,
+  type UpdateStampProgramRequest,
+} from './stamps.ts';
+export {
+  merchantCardSchema,
+  merchantListQuerySchema,
+  merchantListResponseSchema,
+  type MerchantCard,
+  type MerchantListQuery,
+  type MerchantListResponse,
+} from './merchants-listing.ts';

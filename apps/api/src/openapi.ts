@@ -1,22 +1,57 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import { z } from 'zod';
 import {
+  adminMerchantDetailSchema,
+  adminMerchantListQuerySchema,
+  adminMerchantListResponseSchema,
   createMerchantRequestSchema,
   createMerchantResponseSchema,
+  createMenuCategoryRequestSchema,
+  createMenuItemRequestSchema,
+  createReviewRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
+  favoriteListResponseSchema,
+  favoriteMerchantParamsSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   healthResponseSchema,
   loginRequestSchema,
+  managedMenuResponseSchema,
+  menuCategorySummaryResponseSchema,
+  merchantImageKindSchema,
+  merchantImagesResponseSchema,
+  merchantListQuerySchema,
+  merchantListResponseSchema,
+  merchantMetricsParamsSchema,
+  merchantMetricsResponseSchema,
+  stampProgramParamsSchema,
+  stampProgramResponseSchema,
+  updateStampProgramRequestSchema,
+  merchantProfileResponseSchema,
+  merchantSlugSchema,
+  menuItemPhotoResponseSchema,
+  menuItemResponseSchema,
+  menuResponseSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
   profileResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
+  reorderMenuCategoriesRequestSchema,
+  reorderMenuItemsRequestSchema,
+  replaceOpeningHoursRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
+  reviewResponseSchema,
   sessionResponseSchema,
+  setMenuItemAvailabilityRequestSchema,
+  transferMerchantRequestSchema,
+  updateAdminMerchantRequestSchema,
   updateProfileRequestSchema,
+  updateMerchantProfileRequestSchema,
+  updateMenuCategoryRequestSchema,
+  updateMenuItemRequestSchema,
   verifyEmailRequestSchema,
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
@@ -24,6 +59,12 @@ import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
+import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
+import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
+import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
+import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
+import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
 
@@ -325,6 +366,58 @@ registry.registerPath({
   },
 });
 
+// Favoritos (#67): solo clientes, también sin verificar el email (RN-22), siempre con no-store.
+const favoriteItemPath = `${favoritePaths.base}/{merchantId}`;
+const customerForbidden = { description: 'Solo los clientes pueden operar favoritos' };
+
+registry.registerPath({
+  method: 'get',
+  path: favoritePaths.base,
+  description:
+    'Lista los comercios favoritos activos del cliente con sesión (HU-22, RN-22, RN-24). Nunca se cachea.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    200: {
+      description: 'Listado de comercios favoritos activos',
+      content: { 'application/json': { schema: favoriteListResponseSchema } },
+    },
+    401: profileUnauthorized,
+    403: customerForbidden,
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: favoriteItemPath,
+  description:
+    'Marca un comercio activo como favorito (HU-22, RN-22, RN-24). Idempotente: marcar dos veces no falla.',
+  security: [{ bearerToken: [] }],
+  request: { params: favoriteMerchantParamsSchema },
+  responses: {
+    204: { description: 'Comercio marcado como favorito' },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: customerForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'delete',
+  path: favoriteItemPath,
+  description:
+    'Desmarca un comercio de los favoritos del cliente (HU-22, RN-22). Idempotente: si no estaba marcado igual responde 204.',
+  security: [{ bearerToken: [] }],
+  request: { params: favoriteMerchantParamsSchema },
+  responses: {
+    204: { description: 'Comercio quitado de favoritos' },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: customerForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
 registry.registerPath({
   method: 'post',
   path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
@@ -346,6 +439,586 @@ registry.registerPath({
     401: { description: 'Iniciá sesión para continuar' },
     403: { description: 'La cuenta no tiene permisos de administrador' },
     409: { description: 'La cuenta del dueño o el identificador del comercio no está disponible' },
+    503: sessionsUnavailable,
+  },
+});
+
+const adminMerchantIdParams = z.object({
+  merchantId: z.uuid().describe('UUID del comercio a administrar'),
+});
+const adminForbidden = { description: 'La cuenta no tiene permisos de administrador' };
+const adminMerchantDetailContent = {
+  'application/json': { schema: adminMerchantDetailSchema },
+};
+
+registry.registerPath({
+  method: 'get',
+  path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
+  description: 'Lista comercios para administración, incluidos los desactivados (HU-26).',
+  security: [{ bearerToken: [] }],
+  request: { query: adminMerchantListQuerySchema },
+  responses: {
+    200: {
+      description: 'Listado paginado de comercios',
+      content: { 'application/json': { schema: adminMerchantListResponseSchema } },
+    },
+    400: { description: 'Revisá los filtros o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}`,
+  description: 'Obtiene el detalle administrativo de cualquier comercio, activo o desactivado.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: {
+      description: 'Detalle administrativo del comercio',
+      content: adminMerchantDetailContent,
+    },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}`,
+  description: 'Edita los datos o los horarios de cualquier comercio. Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: adminMerchantIdParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateAdminMerchantRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Comercio actualizado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá los datos, el tipo de comercio o los horarios' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/transfer`,
+  description:
+    'Transfiere la propiedad del comercio a otro usuario verificado que no sea administrador (HU-26, RN-20, RN-27).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: adminMerchantIdParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: transferMerchantRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Propiedad transferida', content: adminMerchantDetailContent },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: {
+      description:
+        'La cuenta destino no está disponible, es administradora o ya es dueña del comercio',
+    },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/deactivate`,
+  description:
+    'Desactiva el comercio y cancela sus canjes pendientes (HU-26, RN-24). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: { description: 'Comercio desactivado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: { description: 'El comercio ya está desactivado' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/reactivate`,
+  description: 'Reactiva un comercio desactivado (HU-26, RN-24). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: { description: 'Comercio reactivado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: { description: 'El comercio ya está activo' },
+    503: sessionsUnavailable,
+  },
+});
+
+// OpenAPI comparte la plantilla del recurso. Cada método documenta su propio identificador.
+const merchantProfilePath = `${merchantPaths.base}/{merchant}`;
+registry.registerPath({
+  method: 'get',
+  path: merchantListingPaths.base,
+  description:
+    'Lista los comercios activos ordenados por Puntaje ajustado (RN-15), con desempate por id. Filtros combinables: tipo, abierto ahora en hora de Argentina (RN-40, RN-41), Puntuación mínima que deja afuera a los "Nuevo" (RN-14), rango de precio y etiquetas de producto (un mismo producto con todas). Las listas van separadas por coma. Paginación por cursor. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+  request: { query: merchantListQuerySchema },
+  responses: {
+    200: {
+      description: 'Página de comercios activos',
+      content: { 'application/json': { schema: merchantListResponseSchema } },
+    },
+    400: { description: 'Revisá los filtros o el cursor de paginación' },
+  },
+});
+
+const merchantProfileContent = { 'application/json': { schema: merchantProfileResponseSchema } };
+const merchantNotFoundResponse = { description: 'No encontramos este comercio' };
+
+registry.registerPath({
+  method: 'get',
+  path: merchantProfilePath,
+  security: [],
+  request: {
+    params: z.object({ merchant: merchantSlugSchema.describe('Slug público del comercio') }),
+  },
+  responses: {
+    200: {
+      description: 'Ficha pública del comercio activo con logo y portada',
+      content: merchantProfileContent,
+    },
+    404: merchantNotFoundResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: merchantProfilePath,
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchant: z.uuid().describe('UUID del comercio del dueño') }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMerchantProfileRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Perfil del comercio actualizado', content: merchantProfileContent },
+    400: { description: 'Revisá los datos enviados' },
+    401: { description: 'Iniciá sesión para continuar' },
+    403: { description: 'La membresía o el estado de verificación no permite editar' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: `${merchantPaths.base}/{merchantId}/hours`,
+  description:
+    'Reemplaza la semana completa de horarios del comercio (RN-41). Franjas nocturnas y de 24 h; se rechazan las superpuestas, también con la nocturna del día anterior. Una lista vacía deja al comercio siempre cerrado.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: replaceOpeningHoursRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Perfil del comercio con los horarios actualizados',
+      content: merchantProfileContent,
+    },
+    400: { description: 'Revisá los datos enviados: hay franjas inválidas o superpuestas' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantMetricsPaths.base}/{merchantId}/metrics`,
+  description:
+    'Devuelve las métricas de los últimos 30 días en hora de Argentina (HU-19, RN-14, RN-40): visitas por día sin anuladas, canjes entregados y promedio de reseñas del período junto a la Puntuación acumulada. Solo el dueño verificado.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantMetricsParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'Métricas de los últimos 30 días del comercio',
+      content: { 'application/json': { schema: merchantMetricsResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+const stampProgramPath = `${stampProgramPaths.base}/{merchantId}/stamp-program`;
+const stampProgramContent = { 'application/json': { schema: stampProgramResponseSchema } };
+const stampProgramErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: stampProgramPath,
+  description:
+    'Devuelve el vencimiento de los sellos del comercio (RN-06). Si nunca se cambió, son 180 días y updatedAt es null. Solo el dueño verificado.',
+  security: [{ bearerToken: [] }],
+  request: { params: stampProgramParamsSchema },
+  responses: {
+    200: { description: 'Vencimiento vigente de los sellos', content: stampProgramContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    ...stampProgramErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: stampProgramPath,
+  description:
+    'Cambia el vencimiento de los sellos del comercio, entre 30 y 365 días (RN-06). Vale solo para los sellos nuevos: los existentes conservan su vencimiento. Solo el dueño verificado de un comercio activo.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: stampProgramParamsSchema,
+    body: { content: { 'application/json': { schema: updateStampProgramRequestSchema } } },
+  },
+  responses: {
+    200: { description: 'Vencimiento actualizado', content: stampProgramContent },
+    400: { description: 'Revisá los datos enviados: el plazo va de 30 a 365 días' },
+    ...stampProgramErrors,
+  },
+});
+
+const merchantImagePath = `${merchantPaths.base}/{merchantId}/images/{kind}`;
+const merchantImageParams = z.object({ merchantId: z.uuid(), kind: merchantImageKindSchema });
+const merchantImageErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+  503: storageUnavailable,
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantImagePath}/upload-url`,
+  description: 'El dueño solicita una subida firmada para el logo o la portada (RN-17).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantImageParams,
+    body: { required: true, content: { 'application/json': { schema: photoUploadRequestSchema } } },
+  },
+  responses: {
+    ...merchantImageErrors,
+    201: {
+      description: 'Subida firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados y el formato de la imagen' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: merchantImagePath,
+  description:
+    'Confirma la ruta firmada del logo o la portada. La API acepta JPG, PNG y WebP de hasta 2 MB (RN-17).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantImageParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    ...merchantImageErrors,
+    200: {
+      description: 'Imágenes públicas del comercio actualizadas',
+      content: { 'application/json': { schema: merchantImagesResponseSchema } },
+    },
+    400: { description: 'La ruta no corresponde a la imagen o el archivo incumple RN-17' },
+  },
+});
+
+const menuApiPath = (path: string) => `/api/v1/merchants${path.replace(/:([A-Za-z]+)/g, '{$1}')}`;
+const menuAuthErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+};
+const menuResponses = {
+  400: { description: 'Revisá los datos enviados' },
+  409: { description: 'Ya existe una categoría con ese nombre' },
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: menuApiPath('/:slug/menu'),
+  security: [],
+  request: { params: z.object({ slug: merchantSlugSchema }) },
+  responses: {
+    200: {
+      description: 'Menú público del comercio activo',
+      content: { 'application/json': { schema: menuResponseSchema } },
+    },
+    404: merchantNotFoundResponse,
+  },
+});
+registry.registerPath({
+  method: 'get',
+  path: menuApiPath('/:merchantId/menu/management'),
+  security: [{ bearerToken: [] }],
+  request: { params: z.object({ merchantId: z.uuid() }) },
+  responses: {
+    ...menuAuthErrors,
+    200: {
+      description: 'Menú de gestión, incluidos los productos archivados',
+      content: { 'application/json': { schema: managedMenuResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: menuApiPath('/:merchantId/menu/categories'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createMenuCategoryRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    201: {
+      description: 'Categoría creada',
+      content: { 'application/json': { schema: menuCategorySummaryResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'patch',
+  path: menuApiPath('/:merchantId/menu/categories/:categoryId'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), categoryId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMenuCategoryRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    200: {
+      description: 'Categoría actualizada',
+      content: { 'application/json': { schema: menuCategorySummaryResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: menuApiPath('/:merchantId/menu/categories/order'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: reorderMenuCategoriesRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    204: { description: 'Categorías reordenadas' },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: menuApiPath('/:merchantId/menu/items'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createMenuItemRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    201: {
+      description: 'Producto creado',
+      content: { 'application/json': { schema: menuItemResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'patch',
+  path: menuApiPath('/:merchantId/menu/items/:itemId'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), itemId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMenuItemRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    200: {
+      description: 'Producto actualizado',
+      content: { 'application/json': { schema: menuItemResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: menuApiPath('/:merchantId/menu/categories/:categoryId/items/order'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), categoryId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: reorderMenuItemsRequestSchema } },
+    },
+  },
+  responses: { ...menuAuthErrors, ...menuResponses, 204: { description: 'Productos reordenados' } },
+});
+registry.registerPath({
+  method: 'patch',
+  path: menuApiPath('/:merchantId/menu/items/:itemId/availability'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), itemId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: setMenuItemAvailabilityRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    200: {
+      description: 'Disponibilidad actualizada',
+      content: { 'application/json': { schema: menuItemResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: menuApiPath('/:merchantId/menu/items/:itemId/archive'),
+  security: [{ bearerToken: [] }],
+  request: { params: z.object({ merchantId: z.uuid(), itemId: z.uuid() }) },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    204: { description: 'Producto archivado; sus recompensas quedan inactivas (RN-26)' },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: menuApiPath('/:merchantId/menu/items/:itemId/photo/upload-url'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), itemId: z.uuid() }),
+    body: { required: true, content: { 'application/json': { schema: photoUploadRequestSchema } } },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    201: {
+      description: 'Subida de la foto firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: menuApiPath('/:merchantId/menu/items/:itemId/photo'),
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), itemId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    ...menuAuthErrors,
+    ...menuResponses,
+    200: {
+      description: 'Foto del producto confirmada',
+      content: { 'application/json': { schema: menuItemPhotoResponseSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: reviewPaths.base,
+  description:
+    'Publica una reseña sobre una visita verificada, no anulada, de menos de 7 días y sin reseña previa (HU-10, RN-08, RN-10 a RN-12, RN-14). Actualiza la Puntuación del comercio y de cada producto del menú reseñado en la misma transacción.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createReviewRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Reseña publicada',
+      headers: {
+        Location: {
+          description: 'Ruta de la reseña creada',
+          schema: { type: 'string' },
+        },
+      },
+      content: { 'application/json': { schema: reviewResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados o los productos reseñados' },
+    401: profileUnauthorized,
+    403: {
+      description: 'Se requiere un cliente verificado y no ser miembro del comercio reseñado',
+    },
+    404: { description: 'No encontramos esta visita' },
+    409: {
+      description:
+        'El comercio está desactivado, la visita fue anulada, venció el plazo de 7 días o ya tiene reseña',
+    },
     503: sessionsUnavailable,
   },
 });

@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createReviewRequestSchema, reviewResponseSchema } from './reviews.ts';
+
+const visitId = '018e4f2a-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
+const menuItemId = '11111111-1111-4111-8111-111111111111';
+const validBody = 'a'.repeat(80);
+
+test('rn10 acepta una reseña con los campos obligatorios mínimos y normaliza defaults', () => {
+  const result = createReviewRequestSchema.safeParse({
+    visitId,
+    overall: 5,
+    body: `  ${validBody}  `,
+    items: [{ menuItemId, score: 4, recommends: true }],
+  });
+  assert.ok(result.success);
+  assert.equal(result.data.body, validBody);
+  assert.deepEqual(result.data.tags, []);
+  assert.deepEqual(result.data.items[0]?.tags, []);
+});
+
+test('hu10 acepta todos los campos opcionales y un ítem con customName', () => {
+  const result = createReviewRequestSchema.safeParse({
+    visitId,
+    overall: 4,
+    body: 'b'.repeat(2000),
+    items: [
+      {
+        menuItemId,
+        score: 5,
+        recommends: true,
+        comment: 'Muy rico y abundante',
+        tags: ['jugoso', 'en su punto'],
+      },
+      {
+        customName: 'Flan casero',
+        score: 4,
+        recommends: false,
+      },
+    ],
+    food: 5,
+    service: 4,
+    ambience: 4,
+    cleanliness: 5,
+    valueForMoney: 4,
+    mealTime: 'dinner',
+    serviceMode: 'dine_in',
+    occasion: 'friends',
+    spendPerPersonCents: 1850000,
+    waitTime: 'from_10_to_20',
+    tags: ['friendly_staff', 'generous_portions'],
+    title: 'Gran cena',
+    wouldReturn: true,
+  });
+  assert.ok(result.success);
+});
+
+test('rn10 rechaza texto fuera de 80..2000, caracteres NUL, conteo por code points Unicode, límites de ítems/etiquetas y campos extra', () => {
+  const base = {
+    visitId,
+    overall: 4,
+    body: validBody,
+    items: [{ menuItemId, score: 4, recommends: true }],
+  };
+
+  // 80 emojis miden 160 en UTF-16 pero exactamente 80 code points Unicode (char_length en PostgreSQL).
+  assert.ok(createReviewRequestSchema.safeParse({ ...base, body: '😀'.repeat(80) }).success);
+
+  for (const invalid of [
+    { ...base, body: 'a'.repeat(79) },
+    { ...base, body: 'a'.repeat(2001) },
+    // 40 emojis son 80 unidades UTF-16 pero solo 40 code points Unicode.
+    { ...base, body: '😀'.repeat(40) },
+    { ...base, body: ' '.repeat(100) },
+    { ...base, body: `${'a'.repeat(40)}\0${'a'.repeat(40)}` },
+    { ...base, overall: 0 },
+    { ...base, overall: 6 },
+    { ...base, overall: 4.5 },
+    { ...base, items: [] },
+    {
+      ...base,
+      items: Array.from({ length: 21 }, (_, index) => ({
+        customName: `Plato ${index + 1}`,
+        score: 4,
+        recommends: true,
+      })),
+    },
+    // Ni menuItemId ni customName, o ambos a la vez.
+    { ...base, items: [{ score: 4, recommends: true }] },
+    { ...base, items: [{ menuItemId, customName: 'Otro', score: 4, recommends: true }] },
+    // Límites de customName, comment, title y score de ítem.
+    { ...base, items: [{ customName: 'A', score: 4, recommends: true }] },
+    { ...base, items: [{ customName: '   ', score: 4, recommends: true }] },
+    { ...base, items: [{ customName: 'a'.repeat(81), score: 4, recommends: true }] },
+    { ...base, items: [{ customName: 'Flan\0casero', score: 4, recommends: true }] },
+    { ...base, items: [{ menuItemId, score: 4.5, recommends: true }] },
+    { ...base, items: [{ menuItemId, score: 4, recommends: true, comment: '   ' }] },
+    { ...base, items: [{ menuItemId, score: 4, recommends: true, comment: 'c'.repeat(281) }] },
+    {
+      ...base,
+      items: [{ menuItemId, score: 4, recommends: true, tags: ['rico', ' rico '] }],
+    },
+    {
+      ...base,
+      items: [
+        {
+          menuItemId,
+          score: 4,
+          recommends: true,
+          tags: Array.from({ length: 11 }, (_, index) => `tag${index}`),
+        },
+      ],
+    },
+    { ...base, items: [{ menuItemId, score: 4, recommends: true, tags: ['t'.repeat(31)] }] },
+    { ...base, title: '   ' },
+    { ...base, title: 't'.repeat(81) },
+    { ...base, title: 'Gran\0cena' },
+    { ...base, spendPerPersonCents: -1 },
+    { ...base, spendPerPersonCents: 120.5 },
+    // Mismo menuItemId repetido (incluso con distinta capitalización).
+    {
+      ...base,
+      items: [
+        { menuItemId: menuItemId.toLowerCase(), score: 4, recommends: true },
+        { menuItemId: menuItemId.toUpperCase(), score: 5, recommends: true },
+      ],
+    },
+    // Etiqueta fuera de lista cerrada o repetida.
+    { ...base, tags: ['etiqueta_ajena'] },
+    { ...base, tags: ['fast', 'fast'] },
+    // Campo extra (como merchantId enviado por el cliente).
+    { ...base, merchantId: '22222222-2222-4222-8222-222222222222' },
+  ]) {
+    assert.equal(createReviewRequestSchema.safeParse(invalid).success, false);
+  }
+});
+
+test('reviewResponseSchema valida la respuesta publicada y rechaza ítems incoherentes', () => {
+  const response = {
+    id: '33333333-3333-4333-8333-333333333333',
+    visitId,
+    merchantId: '22222222-2222-4222-8222-222222222222',
+    overall: 5,
+    food: null,
+    service: null,
+    ambience: null,
+    cleanliness: null,
+    valueForMoney: null,
+    mealTime: null,
+    serviceMode: null,
+    occasion: null,
+    spendPerPersonCents: null,
+    waitTime: null,
+    tags: [],
+    title: null,
+    body: validBody,
+    wouldReturn: null,
+    status: 'published',
+    items: [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        menuItemId,
+        customName: null,
+        score: 5,
+        tags: [],
+        comment: null,
+        recommends: true,
+      },
+    ],
+    createdAt: '2026-12-06T15:00:00.000Z',
+    editedAt: null,
+  };
+  assert.ok(reviewResponseSchema.safeParse(response).success);
+  assert.equal(
+    reviewResponseSchema.safeParse({
+      ...response,
+      items: [{ ...response.items[0], customName: 'Otro' }],
+    }).success,
+    false,
+  );
+});

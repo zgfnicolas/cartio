@@ -135,8 +135,10 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 
 - Una fila por franja: `day_of_week` (0 = domingo), `opens_at` y `closes_at` en hora de Argentina.
 - **Franja nocturna:** si `closes_at < opens_at`, la franja pasa la medianoche y sigue abierta el día siguiente hasta `closes_at`. "Abierto ahora" mira la franja de hoy y la nocturna de ayer.
-- **24 horas:** `00:00–00:00` es abierto todo el día.
-- **Superposición:** que no haya franjas superpuestas en el mismo día lo valida el servicio.
+- **Bordes:** la apertura es inclusiva y el cierre exclusivo: a la hora exacta de `closes_at` el comercio ya está cerrado.
+- **24 horas:** `00:00–00:00` es abierto todo el día, solo ese día.
+- **Superposición:** que no haya franjas superpuestas lo valida el servicio en minutos de la semana, así la cola nocturna también choca con las franjas del día siguiente, incluso de sábado a domingo.
+- **Edición:** el dueño reemplaza la semana completa en una transacción; la lista vacía borra todas las franjas.
 - **Sin horarios:** un comercio sin franjas nunca está abierto.
 
 ## Enums
@@ -183,7 +185,8 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 |---|---|---|---|
 | id, name, slug | UUID, TEXT, TEXT (único) | No | El `slug` va en la URL de la ficha |
 | type_slug | TEXT (FK merchant_types) | No | Tipo de comercio |
-| description, logo_url, cover_url | TEXT | Sí | Perfil e imágenes (Supabase Storage) |
+| description | TEXT | Sí | Descripción pública |
+| logo_url, cover_url | TEXT | Sí | Rutas firmadas por la API en Supabase Storage (`merchants/<id>/logo/<uuid>.<ext>` y `merchants/<id>/cover/<uuid>.<ext>`). La API arma las URLs públicas al responder (RN-17, #44) |
 | address, location | TEXT, geometry(Point, 4326) | No | Obligatorios (RN-20, RN-04) |
 | phone, whatsapp, social_links | TEXT, TEXT, JSONB | Sí / Sí / No | Contacto |
 | payment_methods, services | TEXT[] | No | Listas cerradas |
