@@ -3,7 +3,7 @@
 // El foco lo da la regla `:focus-visible` de globals.css.
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -39,11 +39,20 @@ export const buttonVariants = cva(
   },
 );
 
+// Sin `loading` ni `onClick` el botón no lleva ningún manejador: así también sirve en un Server
+// Component, donde React no deja pasar funciones a un elemento.
+function blockClick(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+}
+
 export type ButtonProps = ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     /** Usa el hijo como elemento (un enlace con aspecto de botón): un enlace que navega nunca es un `<button>`. */
     asChild?: boolean;
-    /** Pedido en curso: queda `aria-busy` y `aria-disabled` sin perder el foco y sin repetir el envío. */
+    /**
+     * Pedido en curso: queda `aria-busy` y `aria-disabled` sin perder el foco y sin repetir el envío.
+     * Traba el clic con una función, así que solo se usa en un Client Component (donde hay un pedido).
+     */
     loading?: boolean;
   };
 
@@ -67,13 +76,7 @@ export function Button({
       {...props}
       aria-busy={loading || undefined}
       aria-disabled={loading || props['aria-disabled']}
-      onClick={(event) => {
-        if (loading) {
-          event.preventDefault();
-          return;
-        }
-        onClick?.(event);
-      }}
+      onClick={loading ? blockClick : onClick}
     />
   );
 }

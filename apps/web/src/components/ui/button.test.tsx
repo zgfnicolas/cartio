@@ -86,6 +86,13 @@ describe('Button', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('sin onClick ni loading no pone ningún manejador, para poder usarse en un Server Component', () => {
+    const element = Button({ children: 'Guardar' });
+    expect(Object.values(element.props as Record<string, unknown>)).not.toContainEqual(
+      expect.any(Function),
+    );
+  });
+
   it('un botón deshabilitado no dispara onClick', async () => {
     const onClick = vi.fn();
     render(
