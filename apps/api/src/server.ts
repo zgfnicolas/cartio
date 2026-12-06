@@ -49,6 +49,9 @@ import { createMerchantService } from './modules/merchants/merchants.service.ts'
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
+import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
+import { createReviewsService } from './modules/reviews/reviews.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -121,6 +124,10 @@ const menuService = createMenuService({
   storage,
   consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
 });
+const reviewsService = createReviewsService({
+  repository: createReviewsRepository(db),
+  logger,
+});
 const deactivationRepository = createDeactivationRepository(db);
 const profile = createProfileRouter({
   service: createProfileService({
@@ -180,6 +187,7 @@ const app = createApp({
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),
   ),
+  reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
 });
 
 const server = createServer(app);

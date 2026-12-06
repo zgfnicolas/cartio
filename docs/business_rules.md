@@ -105,7 +105,7 @@ Usuario:  activo → dado de baja                    (RN-23, irreversible)
 Toda reseña se crea sobre una visita registrada, no anulada, del mismo cliente en el mismo comercio. Sin visita, la API rechaza la reseña.
 - **Contenido obligatorio:**
   - la puntuación general (1 a 5);
-  - **al menos un producto** del menú con su puntaje (1 a 5);
+  - **al menos un producto** con su puntaje (1 a 5): del menú del comercio (incluidos los agotados y excluidos los archivados) o con nombre personalizado si no figura en el menú;
   - un texto de **80 a 2000 caracteres**.
 - **Visita anulada después:** si la visita se anula después de reseñarla, la reseña sigue existiendo y pasa por moderación (RN-25).
 

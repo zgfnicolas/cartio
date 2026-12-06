@@ -8,6 +8,7 @@ import {
   createMerchantResponseSchema,
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
+  createReviewRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   favoriteListResponseSchema,
@@ -37,6 +38,7 @@ import {
   replaceOpeningHoursRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
+  reviewResponseSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
   transferMerchantRequestSchema,
@@ -55,6 +57,7 @@ import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
 
@@ -918,6 +921,43 @@ registry.registerPath({
       description: 'Foto del producto confirmada',
       content: { 'application/json': { schema: menuItemPhotoResponseSchema } },
     },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: reviewPaths.base,
+  description:
+    'Publica una reseña sobre una visita verificada, no anulada, de menos de 7 días y sin reseña previa (HU-10, RN-08, RN-10 a RN-12, RN-14). Actualiza la Puntuación del comercio y de cada producto del menú reseñado en la misma transacción.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createReviewRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Reseña publicada',
+      headers: {
+        Location: {
+          description: 'Ruta de la reseña creada',
+          schema: { type: 'string' },
+        },
+      },
+      content: { 'application/json': { schema: reviewResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados o los productos reseñados' },
+    401: profileUnauthorized,
+    403: {
+      description: 'Se requiere un cliente verificado y no ser miembro del comercio reseñado',
+    },
+    404: { description: 'No encontramos esta visita' },
+    409: {
+      description:
+        'El comercio está desactivado, la visita fue anulada, venció el plazo de 7 días o ya tiene reseña',
+    },
+    503: sessionsUnavailable,
   },
 });
 
