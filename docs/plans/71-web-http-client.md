@@ -93,6 +93,12 @@ Cada pedido:
   - cliente: un `GET` con 503, 503 y 200 devuelve los datos tras dos reintentos; un `POST` con 504 no se reintenta; un `POST` con 502 sin problem+json sí; abortar el `signal` durante la espera corta sin otro pedido;
   - aviso (con `vi.useFakeTimers` y un handler de MSW que no responde hasta que el test lo libera): no aparece a los 2,9 s, aparece a los 3 s con el texto exacto y `role="status"`, y desaparece cuando el pedido termina; con dos pedidos lentos desaparece recién cuando terminan los dos;
   - axe sobre `ServerWakeNotice` visible, **solo si #70 ya mergeó su configuración de axe**; si no, la cubre el ticket que la mergee después (ver Coordinación con #70).
+- **Hecho así:**
+  - El bucle de reintentos y el aviso viven en `transport.ts` (un `fetch` con reintentos), no en `client.ts`. Lo usan el cliente y el refresh de `session.ts`: tras recargar con Render dormido, lo primero que sale es el refresh y sin reintentos la sesión fallaría en el arranque en frío.
+  - `retry.ts` queda como política pura (qué se reintenta y cuánto se espera); el jitter es de ±25 %, para que cada espera sea mayor que la anterior.
+  - Si se agotan los reintentos con un 502/503/504 sin problem+json, el error es `server_waking`; con problem+json conserva el `code` de la API, y un corte de red es `network_error`.
+  - `createApiClient` suma `now` a las dependencias inyectables, para probar el tope de 45 s.
+  - Axe: el repo todavía no tiene su configuración (#70), así que no hay test de axe.
 
 ### Fase 4 — Documentación y cierre
 - `apps/web/README.md`: sección "Cliente HTTP" (cómo se llama, `auth: true`, qué se reintenta, cómo sumar un `code` nuevo) y la línea de `src/lib/` del árbol.

@@ -25,15 +25,34 @@ const credentials = { email: 'ana@example.com', password: 'clave-de-prueba' };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-function setup(token?: string) {
+/** Espera instantánea: los tests no esperan segundos de verdad. */
+const instantSleep = () => Promise.resolve();
+
+function setup(
+  token?: string,
+  sleep: (ms: number, signal?: AbortSignal | null) => Promise<void> = instantSleep,
+) {
   const session = createSession();
   if (token) session.setAccessToken(token);
   const expired = vi.fn();
   session.onSessionExpired(expired);
   const fetchSpy = vi.fn<typeof fetch>((input, init) => globalThis.fetch(input, init));
-  const client = createApiClient({ session, fetch: fetchSpy });
-  return { client, session, expired, fetchSpy };
+  const sleepSpy = vi.fn(sleep);
+  // random en 0,5 deja el jitter en 1: las esperas son 1 s, 2 s, 4 s y 8 s exactas.
+  const client = createApiClient({ session, fetch: fetchSpy, sleep: sleepSpy, random: () => 0.5 });
+  return { client, session, expired, fetchSpy, sleepSpy };
 }
+
+/** Un handler que contesta con cada respuesta de la lista y repite la última. */
+function sequence(path: string, method: 'get' | 'post', responses: (() => Response)[]) {
+  const handler = vi.fn(() =>
+    responses[Math.min(handler.mock.calls.length - 1, responses.length - 1)]!(),
+  );
+  server.use(http[method](url(path), handler));
+  return handler;
+}
+
+const badGateway = () => HttpResponse.html('<h1>Bad Gateway</h1>', { status: 502 });
 
 /** `/me` que solo acepta el token indicado; cuenta los pedidos que rechazó. */
 function protectedProfile(validToken: string) {
@@ -365,5 +384,142 @@ describe('401 y refresh', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     expect(session.getAccessToken()).toBe('nuevo');
     expect(seen.authorizations).toHaveLength(1);
+  });
+});
+
+describe('reintentos', () => {
+  it('un GET con 503, 503 y 200 devuelve los datos tras dos reintentos', async () => {
+    const handler = sequence('/me', 'get', [
+      () => HttpResponse.html('', { status: 503 }),
+      () => problem(503, 'service_unavailable'),
+      () => HttpResponse.json(profile),
+    ]);
+    const { client, sleepSpy } = setup();
+
+    await expect(client.get('/me', { response: profileResponseSchema })).resolves.toEqual(profile);
+
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(sleepSpy.mock.calls.map(([ms]) => ms)).toEqual([1000, 2000]);
+  });
+
+  it('un GET que no se recupera termina en server_waking después de 5 intentos', async () => {
+    const handler = sequence('/me', 'get', [badGateway]);
+    const { client, sleepSpy } = setup();
+
+    await expect(client.get('/me')).rejects.toMatchObject({
+      status: 502,
+      code: 'server_waking',
+      message: 'El servidor todavía se está despertando. Probá de nuevo en un momento',
+    });
+    expect(handler).toHaveBeenCalledTimes(5);
+    expect(sleepSpy.mock.calls.map(([ms]) => ms)).toEqual([1000, 2000, 4000, 8000]);
+  });
+
+  it('un 503 de la propia API que no se recupera conserva su code', async () => {
+    sequence('/me', 'get', [() => problem(503, 'storage_unavailable')]);
+
+    await expect(setup().client.get('/me')).rejects.toMatchObject({
+      status: 503,
+      code: 'storage_unavailable',
+    });
+  });
+
+  it('un GET repite un corte de red', async () => {
+    const handler = sequence('/me', 'get', [
+      () => HttpResponse.error(),
+      () => HttpResponse.json(profile),
+    ]);
+
+    await expect(setup().client.get('/me', { response: profileResponseSchema })).resolves.toEqual(
+      profile,
+    );
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('un POST con 504 no se reintenta: el pedido pudo haberse aplicado', async () => {
+    const handler = sequence('/auth/logout', 'post', [
+      () => HttpResponse.html('', { status: 504 }),
+    ]);
+
+    await expect(setup().client.post('/auth/logout')).rejects.toMatchObject({
+      status: 504,
+      code: 'http_error',
+      message: 'Algo salió mal de nuestro lado. Probá de nuevo en un momento',
+    });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('un POST con 503 de la propia API no se reintenta', async () => {
+    const handler = sequence('/auth/logout', 'post', [() => problem(503, 'service_unavailable')]);
+
+    await expect(setup().client.post('/auth/logout')).rejects.toMatchObject({
+      code: 'service_unavailable',
+    });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('un POST con 502 sin problem+json sí se reintenta: no llegó a la API', async () => {
+    const handler = sequence('/auth/logout', 'post', [
+      badGateway,
+      () => new HttpResponse(null, { status: 204 }),
+    ]);
+
+    await expect(setup().client.post('/auth/logout')).resolves.toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('un POST no repite un corte de red', async () => {
+    const handler = sequence('/auth/logout', 'post', [() => HttpResponse.error()]);
+
+    await expect(setup().client.post('/auth/logout')).rejects.toMatchObject({
+      status: 0,
+      code: 'network_error',
+    });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('abortar durante la espera corta el reintento sin otro pedido', async () => {
+    const handler = sequence('/me', 'get', [badGateway]);
+    const waiting = vi.fn();
+    // Espera hasta que se cancela, como la de verdad, y entonces rechaza con el motivo.
+    const { client } = setup(undefined, async (_ms, signal) => {
+      waiting();
+      await new Promise<void>((resolve) => {
+        signal?.addEventListener('abort', () => resolve(), { once: true });
+      });
+      signal?.throwIfAborted();
+    });
+    const controller = new AbortController();
+
+    const pending = client.get('/me', { signal: controller.signal });
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled());
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('el reintento después del refresh también espera si el servidor tarda', async () => {
+    const attempts = vi.fn<(authorization: string | null) => void>();
+    server.use(
+      http.get(url('/me'), ({ request }) => {
+        attempts(request.headers.get('Authorization'));
+        if (request.headers.get('Authorization') !== 'Bearer nuevo') {
+          return problem(401, 'unauthenticated');
+        }
+        return attempts.mock.calls.length < 4 ? badGateway() : HttpResponse.json(profile);
+      }),
+      http.post(url('/auth/refresh'), () => sessionResponse('nuevo')),
+    );
+
+    await expect(
+      setup('viejo').client.get('/me', { response: profileResponseSchema, auth: true }),
+    ).resolves.toEqual(profile);
+    expect(attempts.mock.calls.map(([header]) => header)).toEqual([
+      'Bearer viejo',
+      'Bearer nuevo',
+      'Bearer nuevo',
+      'Bearer nuevo',
+    ]);
   });
 });

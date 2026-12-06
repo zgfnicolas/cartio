@@ -5,6 +5,7 @@
 
 import { ApiError, apiErrorFromResponse } from './api-error';
 import { apiBasePath, session as defaultSession, type Session } from './session';
+import { createTransport, type TransportDeps } from './transport';
 
 /** Lo mínimo que el cliente necesita de un esquema; lo cumplen los de `packages/shared`. */
 export type Schema<Output> = {
@@ -33,15 +34,17 @@ const sessionPaths = new Set(['/auth/login', '/auth/refresh', '/auth/logout']);
 
 const withoutQuery = (path: string): string => path.split('?', 1)[0] ?? path;
 
-export type ApiClientDeps = {
-  fetch?: typeof globalThis.fetch;
+/** Todo se puede reemplazar en los tests: el `fetch`, la espera, el azar y el reloj. */
+export type ApiClientDeps = TransportDeps & {
   session?: Pick<Session, 'getAccessToken' | 'refreshSession'>;
 };
 
 export function createApiClient({
-  fetch = (input, init) => globalThis.fetch(input, init),
   session = defaultSession,
+  ...transportDeps
 }: ApiClientDeps = {}) {
+  const fetch = createTransport(transportDeps);
+
   async function send(
     method: Method,
     path: string,
@@ -54,19 +57,15 @@ export function createApiClient({
     };
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     if (token !== null) headers.Authorization = `Bearer ${token}`;
-    try {
-      return await fetch(`${apiBasePath}${path}`, {
-        method,
-        headers,
-        body: payload ?? null,
-        signal: signal ?? null,
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-    } catch {
-      signal?.throwIfAborted();
-      throw new ApiError(0, 'network_error');
-    }
+    // Reintenta lo transitorio; rechaza con `ApiError` (o con la cancelación de `signal`).
+    return fetch(`${apiBasePath}${path}`, {
+      method,
+      headers,
+      body: payload ?? null,
+      signal: signal ?? null,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
   }
 
   async function errorFrom(response: Response, signal: AbortSignal | undefined) {

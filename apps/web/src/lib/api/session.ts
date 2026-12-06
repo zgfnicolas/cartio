@@ -7,6 +7,7 @@
 import { sessionResponseSchema } from '@cartio/shared';
 
 import { ApiError, apiErrorFromResponse } from './api-error';
+import { transport } from './transport';
 
 export const apiBasePath = '/api/v1';
 
@@ -25,9 +26,8 @@ function notify(listeners: Set<Listener>): void {
   for (const listener of listeners) listener();
 }
 
-export function createSession({
-  fetch = (input, init) => globalThis.fetch(input, init),
-}: { fetch?: typeof globalThis.fetch } = {}) {
+/** `fetch` ya con reintentos: tras recargar con el servidor dormido, el refresh sale primero. */
+export function createSession({ fetch = transport }: { fetch?: typeof globalThis.fetch } = {}) {
   let accessToken: string | null = null;
   // Cambia con cada login o cierre de sesión: un refresh anterior no pisa lo que vino después.
   let revision = 0;
@@ -63,8 +63,8 @@ export function createSession({
         credentials: 'same-origin',
         cache: 'no-store',
       });
-    } catch {
-      throw new ApiError(0, 'network_error');
+    } catch (failure) {
+      throw failure instanceof ApiError ? failure : new ApiError(0, 'network_error');
     }
     const error = response.ok ? null : await apiErrorFromResponse(response);
     const body: unknown = response.ok ? await response.json().catch(() => undefined) : undefined;
