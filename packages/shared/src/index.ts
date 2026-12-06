@@ -21,6 +21,7 @@ export {
   type VerifyEmailRequest,
 } from './auth.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
+export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
 export {
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,

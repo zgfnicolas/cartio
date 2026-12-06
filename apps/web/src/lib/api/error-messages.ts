@@ -1,0 +1,94 @@
+'use client';
+
+/** Códigos que emite la API en el problem+json. */
+type ServerErrorCode =
+  | 'validation_failed'
+  | 'payload_too_large'
+  | 'internal_error'
+  | 'not_found'
+  | 'rate_limited'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'forbidden_origin'
+  | 'proxy_required'
+  | 'service_unavailable'
+  | 'sessions_not_configured'
+  | 'invalid_credentials'
+  | 'invalid_email_verification'
+  | 'invalid_password_recovery'
+  | 'incorrect_password'
+  | 'merchant_owner'
+  | 'invalid_image'
+  | 'unsupported_image_type'
+  | 'invalid_photo_path'
+  | 'storage_unavailable'
+  | 'storage_not_configured'
+  | 'merchant_type_unavailable'
+  | 'merchant_slug_conflict'
+  | 'owner_unavailable'
+  | 'admin_cannot_own_merchant';
+
+/** Códigos que arma la web cuando la API no llegó a contestar algo que se entienda. */
+type ClientErrorCode = 'network_error' | 'invalid_response' | 'server_waking';
+
+const forbidden = 'No tenés permiso para hacer esto';
+const notFound = 'No encontramos lo que buscás';
+const rateLimited = 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo';
+const unauthenticated = 'Iniciá sesión para continuar';
+const serverFailed = 'Algo salió mal de nuestro lado. Probá de nuevo en un momento';
+const untrustedOrigin =
+  'No pudimos validar tu pedido. Abrí Cartio desde su dirección oficial y probá de nuevo';
+
+const messagesByCode = {
+  validation_failed: 'Revisá los datos y probá de nuevo',
+  payload_too_large: 'Lo que querés enviar es demasiado grande',
+  internal_error: serverFailed,
+  not_found: notFound,
+  rate_limited: rateLimited,
+  unauthenticated,
+  forbidden,
+  forbidden_origin: untrustedOrigin,
+  proxy_required: untrustedOrigin,
+  service_unavailable: 'El servicio no está disponible. Probá de nuevo en un momento',
+  sessions_not_configured: 'No se puede iniciar sesión en este momento. Probá más tarde',
+  invalid_credentials: 'El email o la contraseña no son correctos',
+  invalid_email_verification: 'El enlace de verificación no es válido o venció',
+  invalid_password_recovery: 'El enlace para definir la contraseña no es válido o venció',
+  incorrect_password: 'La contraseña no es correcta',
+  merchant_owner: 'No podés darte de baja mientras tu comercio no se transfiera a otra persona',
+  invalid_image: 'La imagen tiene que ser JPG, PNG o WebP de 2 MB como máximo',
+  unsupported_image_type: 'La imagen tiene que ser JPG, PNG o WebP',
+  invalid_photo_path: 'No pudimos usar esa foto. Subila de nuevo',
+  storage_unavailable: 'El servicio de imágenes no responde. Probá de nuevo en un momento',
+  storage_not_configured: 'La carga de imágenes no está disponible',
+  merchant_type_unavailable: 'Ese tipo de comercio no está disponible. Elegí otro',
+  merchant_slug_conflict: 'No pudimos asignarle una dirección única al comercio. Probá de nuevo',
+  owner_unavailable: 'La cuenta del dueño no está disponible. Usá otro email',
+  admin_cannot_own_merchant: 'Una cuenta administradora no puede ser dueña de un comercio',
+  network_error: 'Sin conexión. Revisá tu conexión y probá de nuevo',
+  invalid_response: 'Recibimos una respuesta que no pudimos entender. Probá de nuevo',
+  server_waking: 'El servidor todavía se está despertando. Probá de nuevo en un momento',
+} satisfies Record<ServerErrorCode | ClientErrorCode, string>;
+
+const messagesByStatus: Partial<Record<number, string>> = {
+  400: 'No pudimos procesar el pedido. Revisá los datos',
+  401: unauthenticated,
+  403: forbidden,
+  404: notFound,
+  409: 'No se pudo completar porque algo cambió. Actualizá y probá de nuevo',
+  429: rateLimited,
+};
+
+// `hasOwn`: un `code` como "toString" no tiene que encontrar nada en el prototipo.
+const isKnownCode = (code: string): code is keyof typeof messagesByCode =>
+  Object.hasOwn(messagesByCode, code);
+
+/**
+ * Mensaje en español para mostrar a la persona. Un `code` desconocido cae en el genérico de su
+ * status; nunca se usa el `title` de la API.
+ */
+export function errorMessage(code: string, status: number): string {
+  if (isKnownCode(code)) return messagesByCode[code];
+  if (status >= 500) return serverFailed;
+  return messagesByStatus[status] ?? 'Algo salió mal. Probá de nuevo';
+}
