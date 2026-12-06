@@ -1,6 +1,6 @@
 # Plan: frontend con Next.js en vez de Vite
 
-Fecha: 2026-12-05 · Issue: #141 · Rama: `docs/141-migrar-web-a-nextjs` · Estado: En curso
+Fecha: 2026-12-05 · Issue: #141 · Rama: `docs/141-migrar-web-a-nextjs` · Estado: Cerrado (lo cierra #69, que armó la web con Next.js)
 
 ## Contexto
 La web estaba planificada con React + Vite + React Router y todavía no tiene código: `apps/web` solo tiene el esqueleto de #31 (`skeleton/index.html` y `vercel.json`). El equipo decidió pasarla a Next.js (App Router) como **frontend puro**. Express sigue siendo el único backend; Next no accede a la base, no tiene reglas de negocio y no importa nada de `apps/api`. Lo único compartido es `packages/shared`.

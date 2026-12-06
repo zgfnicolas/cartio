@@ -1,0 +1,94 @@
+// @vitest-environment node
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import nextConfig from './next.config';
+import { config, proxy } from './proxy';
+
+function cspOf(response: Response): string {
+  const csp = response.headers.get('Content-Security-Policy');
+  if (!csp) throw new Error('La respuesta no trae CSP');
+  return csp;
+}
+
+function nonceOf(csp: string): string {
+  const match = /'nonce-([^']+)'/.exec(csp);
+  if (!match?.[1]) throw new Error('La CSP no trae nonce');
+  return match[1];
+}
+
+describe('proxy: CSP con nonce (ADR 0013)', () => {
+  it('pone una CSP con nonce en scripts y estilos y prohíbe que la web se muestre en un iframe', () => {
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    const nonce = nonceOf(csp);
+
+    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+    expect(csp).toContain(`style-src 'self' 'nonce-${nonce}'`);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).not.toContain('unsafe-inline');
+  });
+
+  it('el nonce tiene 128 bits aleatorios en base64', () => {
+    const nonce = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
+    expect(atob(nonce)).toHaveLength(16);
+  });
+
+  it('genera un nonce distinto en cada pedido', () => {
+    const first = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
+    const second = nonceOf(cspOf(proxy(new NextRequest('https://cartio.test/'))));
+    expect(first).not.toBe(second);
+  });
+
+  it('le pasa a Next el mismo nonce y la misma CSP en el pedido, para que los ponga en sus scripts', () => {
+    const response = proxy(new NextRequest('https://cartio.test/'));
+    const csp = cspOf(response);
+    expect(response.headers.get('x-middleware-request-x-nonce')).toBe(nonceOf(csp));
+    expect(response.headers.get('x-middleware-request-content-security-policy')).toBe(csp);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fuera de desarrollo no permite eval y fuerza HTTPS', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).toContain('upgrade-insecure-requests');
+  });
+
+  it('en desarrollo permite eval (React lo usa para depurar) y no fuerza HTTPS', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(csp).toContain("'unsafe-eval'");
+    expect(csp).not.toContain('upgrade-insecure-requests');
+  });
+});
+
+describe('proxy: a qué pedidos se aplica', () => {
+  const matches = (url: string, headers?: Record<string, string>) =>
+    unstable_doesMiddlewareMatch({ config, nextConfig, url, ...(headers ? { headers } : {}) });
+
+  it.each(['/', '/verificar-email', '/comercios/la-esquina'])('corre en la página %s', (url) => {
+    expect(matches(url)).toBe(true);
+  });
+
+  it.each([
+    '/api/health/ready',
+    '/api/v1/auth/refresh',
+    '/_next/static/chunks/main.js',
+    '/sw.js',
+    '/offline.html',
+    '/manifest.webmanifest',
+    '/icons/icon-192.png',
+  ])('no corre en %s', (url) => {
+    expect(matches(url)).toBe(false);
+  });
+
+  it('no corre en los prefetch de next/link', () => {
+    expect(matches('/', { 'next-router-prefetch': '1' })).toBe(false);
+  });
+});

@@ -5,6 +5,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 ### Agregado
 - Ficha pública y edición del perfil del comercio (#43). La ficha muestra los datos públicos y horarios de comercios activos. El dueño verificado puede editar los datos de su propio comercio (HU-04, HU-27, RN-22 y RN-24).
+- Web base y PWA (#69), con Next.js 16.4.6 (App Router) como frontend puro (ADR 0013):
+  - Tailwind CSS 4 con los tokens de `docs/design.md`, fuentes con `next/font/google`, TanStack Query y `components.json` de shadcn/ui;
+  - `npm run dev` levanta `shared` (recompila al cambiar), la API y la web en `:5173`, con rewrite de `/api` solo en desarrollo; `npm run dev:https` para el celular;
+  - PWA instalable con `app/manifest.ts`, íconos provisorios y un service worker propio que solo guarda `/_next/static/*` y la página "Sin conexión", y nunca intercepta `/api`;
+  - CSP con nonce por pedido en `proxy.ts` y `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS y COOP en todo menos `/api`;
+  - tests con Vitest, Testing Library, MSW y jsdom, y reglas de Next.js y de hooks de React en ESLint.
 - Alta de comercio por el administrador (#42). Publica el comercio con sus horarios, un programa de sellos de 180 días y un dueño. Si la cuenta del dueño es nueva o todavía no está verificada, recibe un enlace de bienvenida (RN-20, RN-27, RN-41).
 - Baja de cuenta (#41): confirmación con contraseña, anonimización y revocación de sesiones en una transacción, con opción de conservar las reseñas o borrarlas junto con sus fotos (RN-23).
 - Perfil con foto (#40):
@@ -35,6 +41,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado
+- La instalación de la web en Vercel queda fijada en `apps/web/vercel.json` con `npm ci --include=dev --ignore-scripts` (#146): con la carpeta raíz en `apps/web`, el `prepare` de la raíz fallaba porque `husky` no se instala.
 - Frontend planificado con Next.js (App Router) en vez de Vite + React Router (#141, ADR 0013), solo en documentación: la web es un frontend puro, la sesión sigue en el cliente, el proxy sigue en `apps/web/vercel.json`, la web consume el `dist` de `packages/shared` y solo los metadatos de la ficha se arman en el servidor. `docs/stack.md` con la lista de la web relevada el 2026-12-04 (`next` 16.4.6 por la excepción de seguridad), notas en los ADR 0010 y 0012, y reglas y skills de `.agents/` actualizadas. La API no cambia.
 - Tickets del MVP desacoplados (spec #119): un ticket queda bloqueado solo si usa código de otro. El camino crítico baja de 18 a 9 tickets y, después de la base, cuatro carriles avanzan en paralelo.
   - #33 suma los fixtures de prueba, #34 el adaptador de Storage y #39 (núcleo de auth) pasa a la base.

@@ -4,10 +4,14 @@ dist/
 build/
 coverage/
 .vite/
+.next/
+next-env.d.ts
 *.tsbuildinfo
 
 # Tests
 playwright-report/
+# Capturas y logs del MCP de Playwright que usan los agentes
+.playwright-mcp/
 test-results/
 
 # Variables de entorno y secretos
@@ -15,6 +19,8 @@ test-results/
 .env.*
 !.env.example
 secrets/
+# Certificados de mkcert de `npm run dev:https` (ADR 0013)
+apps/web/certificates/
 
 # Claude Code: archivos personales y temporales
 CLAUDE.local.md

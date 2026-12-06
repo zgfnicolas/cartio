@@ -1,12 +1,25 @@
 {
-  // Extiende las reglas comunes del monorepo. El DOM, `moduleResolution: bundler` y lo propio de
-  // Next.js se suman al armar la web (#69). Ahí se saca `customConditions`: la web usa el `dist`
-  // de `packages/shared` (ADR 0013).
+  // Extiende las reglas comunes del monorepo y suma lo de Next.js (ADR 0013): DOM, bundler y JSX.
+  // Sin `customConditions`: la web usa el `dist` de `packages/shared`, que Turbopack sí resuelve.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "customConditions": ["@cartio/source"],
-    "allowImportingTsExtensions": true,
-    "noEmit": true
+    "lib": ["dom", "dom.iterable", "es2024"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowJs": false,
+    "resolveJsonModule": true,
+    "incremental": true,
+    "noEmit": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".next"]
 }

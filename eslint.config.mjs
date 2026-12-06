@@ -2,8 +2,11 @@
 // por eso eslint-config-prettier va al final y apaga las reglas de estilo.
 // - TypeScript: reglas con tipos (projectService toma el tsconfig más cercano de cada archivo).
 // - Scripts .mjs de la raíz: reglas de JavaScript, sin tipos.
+// - apps/web: reglas de Next.js y de hooks de React (ADR 0013), sin eslint-config-next.
 import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -32,6 +35,8 @@ export default defineConfig([
     '**/dist/',
     '**/build/',
     '**/coverage/',
+    '**/.next/',
+    '**/next-env.d.ts',
   ]),
 
   js.configs.recommended,
@@ -61,8 +66,30 @@ export default defineConfig([
   },
 
   {
+    files: ['apps/web/**/*.{ts,tsx,mjs,js}'],
+    extends: [nextPlugin.configs['core-web-vitals'], reactHooks.configs.flat.recommended],
+    settings: { next: { rootDir: 'apps/web' } },
+  },
+
+  {
     files: ['**/*.mjs', '**/*.js'],
     languageOptions: { sourceType: 'module', globals: nodeGlobals },
+  },
+
+  // Service worker de la PWA (ADR 0013): script clásico con los globales del worker.
+  {
+    files: ['apps/web/public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        self: 'readonly',
+        caches: 'readonly',
+        fetch: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+        URL: 'readonly',
+      },
+    },
   },
 
   prettier,

@@ -168,5 +168,5 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
 6. ~~**Node 26 en Render:**~~ **Cerrado (#31):** confirmado Node `26.14.0` vía `NODE_VERSION=26`.
 7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).
-8. **Proxy con el preset de Next.js:** `apps/web/vercel.json` (`routes` + `transforms`) y el SSE se probaron en #31 con el preset `Other`. Falta confirmarlos con el preset de Next en #69; si falla, `proxy.ts` con un ADR (ADR 0013).
+8. **Proxy con el preset de Next.js:** `apps/web/vercel.json` (`routes` + `transforms`) y el SSE se probaron en #31 con el preset `Other`. Falta confirmarlos con el preset de Next en #146; si falla, `proxy.ts` con un ADR (ADR 0013).
 9. **HTTPS en desarrollo:** `next dev --experimental-https` es experimental. Alternativa: probar en una vista previa.
