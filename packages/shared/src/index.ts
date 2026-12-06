@@ -34,6 +34,14 @@ export {
   type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from './auth.ts';
+export {
+  favoriteListResponseSchema,
+  favoriteMerchantParamsSchema,
+  favoriteMerchantSchema,
+  type FavoriteListResponse,
+  type FavoriteMerchant,
+  type FavoriteMerchantParams,
+} from './favorites.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
   createMenuCategoryRequestSchema,

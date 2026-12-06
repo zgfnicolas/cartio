@@ -54,6 +54,11 @@ describe('app', () => {
     assert.ok(profile['/api/v1/me/photo/upload-url']?.post);
     assert.deepEqual(Object.keys(profile['/api/v1/me/photo'] ?? {}).sort(), ['delete', 'put']);
     assert.ok(document.paths['/api/v1/me/photo/upload-url']?.post?.responses?.['429']);
+    assert.deepEqual(Object.keys(profile['/api/v1/me/favorites'] ?? {}).sort(), ['get']);
+    assert.deepEqual(Object.keys(profile['/api/v1/me/favorites/{merchantId}'] ?? {}).sort(), [
+      'delete',
+      'put',
+    ]);
     assert.ok(profile['/api/v1/merchants/{merchantId}/hours']?.put);
     assert.equal(res.headers['cache-control'], 'no-store');
   });

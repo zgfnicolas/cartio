@@ -206,7 +206,7 @@ El usuario puede darse de baja desde su perfil, confirmando con su contraseña. 
 
 ### RN-24 — Comercio desactivado
 Solo el admin desactiva o reactiva un comercio. Mientras está desactivado:
-- no aparece en el listado, el mapa, la ficha ni el asistente;
+- no aparece en el listado, el mapa, la ficha, el asistente ni en los favoritos (la relación se conserva y vuelve a aparecer al reactivarlo);
 - sus clientes siguen viendo su cartón, pero no pueden sumar sellos ni canjear;
 - sus canjes pendientes se cancelan;
 - sus miembros no entran a su panel ni a su **Modo caja**.
