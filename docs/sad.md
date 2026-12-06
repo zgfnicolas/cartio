@@ -124,9 +124,11 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Reenvío de verificación (RN-22):** `POST /api/v1/auth/resend-verification` exige un access JWT de cliente y usa el email de esa cuenta. Devuelve el mismo `202` si ya verificó su email. Para una cuenta sin verificar, crea un enlace de 24 h y encola el mail después de responder.
 - **Autorización:** middlewares declarativos por ruta (`requireAuth`, `requireVerified`, `requireRole`, `requireMembership`), con denegación por defecto. Matriz en [roles.md](roles.md). `requireAuth` rechaza los access tokens de cuentas dadas de baja y los emitidos antes de la verificación del email.
 - **Alta administrativa de comercio (#42):** `POST /api/v1/admin/merchants` exige el rol `admin`. En una transacción se publica el comercio, se guardan sus horarios, se crea el programa de sellos de 180 días y se asigna la membresía de dueño. Si el email requiere bienvenida, la misma transacción guarda el enlace de 24 horas. El adaptador encola el correo después del commit.
+- **Administración de comercios (#48):** todas las rutas de `/api/v1/admin/merchants` exigen el rol `admin`. `GET` lista todos los comercios, incluidos los desactivados, con filtro `active`, búsqueda por nombre o slug y paginación por cursor (`createdAt`, `id`). `GET /:merchantId` y `PATCH /:merchantId` ven y editan cualquier comercio; el slug no cambia. `POST /:merchantId/transfer` bloquea primero al usuario destino y después el comercio y su membresía (mismo orden que la baja de cuenta, #41). Exige un cliente activo y verificado (RN-27) y, en la misma transacción, quita al dueño anterior y asigna o promueve al nuevo. `POST /:merchantId/deactivate` marca el comercio inactivo y cancela sus canjes pendientes en una transacción (RN-24): la ficha pública y el panel de sus miembros pasan a responder `404`. `POST /:merchantId/reactivate` lo vuelve a publicar sin restituir los canjes cancelados. Cada operación registra un evento `admin.merchant_*` solo con IDs.
 - **Ficha y perfil del comercio (#43):** `GET /api/v1/merchants/:slug` presenta el perfil público y sus horarios sin sesión. Un comercio desactivado o inexistente responde `404`. `PATCH /api/v1/merchants/:merchantId` exige sesión, email verificado y membresía `owner`. La escritura controla que el comercio siga activo y que la membresía siga vigente dentro de la transacción. Los datos omitidos se conservan. Para limpiar un texto opcional se envía `null`, para redes `{}` y para servicios o medios de pago `[]`.
 - **Imágenes del comercio (#44):** el dueño verificado de un comercio activo pide una subida firmada con `POST /api/v1/merchants/:merchantId/images/:kind/upload-url`, donde `kind` es `logo` o `cover`. La cuenta comparte la cuota de subidas con el avatar. Después de subir el archivo, el cliente confirma con `PUT /api/v1/merchants/:merchantId/images/:kind`. La API comprueba que la ruta corresponda al comercio y a la imagen y valida el archivo en Storage según RN-17 antes de abrir la transacción. En PostgreSQL vuelve a verificar los permisos y guarda la ruta. La ficha devuelve `logoUrl` y `coverUrl`, con valor `null` si la imagen falta o no se puede construir su URL pública.
 - El reemplazo actualiza la referencia de la imagen elegida. Los objetos reemplazados y las subidas sin confirmar se eliminan con el [procedimiento manual de limpieza](deployment.md#limpieza-de-imágenes-del-comercio).
+- **Horarios y "abierto ahora" (#45):** `PUT /api/v1/merchants/:merchantId/hours` exige la misma cadena de permisos que la edición del perfil. En una transacción bloquea el comercio (`FOR UPDATE`), revalida usuario, membresía y comercio activo, borra todas las franjas e inserta las nuevas: la edición es el reemplazo de la semana completa y la lista vacía deja al comercio sin horarios. La validación de superposición se hace en minutos de la semana, así una nocturna también choca con las franjas del día siguiente, incluso de sábado a domingo. La ficha devuelve `openNow`, calculado por el servidor en la hora de reloj de `BUSINESS_TZ` con `Intl`: franjas del día actual más la cola nocturna de ayer, apertura inclusiva y cierre exclusivo, `00:00–00:00` abierto las 24 h de ese día y sin franjas nunca abierto (RN-40, RN-41).
 - **Contraseñas:** 10 caracteres como mínimo y sin reglas de composición.
 - **Mismo sitio:**
   - Vercel reenvía `/api/*` a la API del entorno mediante `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
@@ -192,6 +194,51 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 - `POST /api/v1/me/deactivate` confirma la contraseña y la decisión sobre las reseñas. PostgreSQL aplica la baja en una transacción y deja sin efecto los JWT y refresh anteriores. La API recopila las referencias de las fotos antes de cambiar los datos y solo llama a `storage.remove` después del commit.
 - Si Storage falla, la API registra `account.deactivation_photo_cleanup_failed` y continúa con las demás fotos. La cuenta permanece dada de baja. La limpieza de esos objetos se completa con el [procedimiento de recuperación](deployment.md#limpieza-de-fotos-por-baja-de-cuenta).
+
+### Favoritos (#67)
+
+- **Rutas:** `GET /api/v1/me/favorites`, `PUT /api/v1/me/favorites/:merchantId` (`204`) y `DELETE /api/v1/me/favorites/:merchantId` (`204`), siempre con `Cache-Control: no-store` e idempotentes.
+- **Permisos:** solo clientes (`requireAuth` + `requireRole('customer')`), también sin el email verificado (RN-22, [roles.md](roles.md)). Un administrador recibe `403` (RN-27). Dueños y empleados pueden marcar favoritos incluso en su propio comercio: RN-08 restringe sellos, canjes y reseñas.
+- **Comercios desactivados (RN-24):** el listado filtra `merchants.active = true` sin borrar las filas; marcar un comercio desactivado o inexistente responde `404` y desmarcarlo responde `204`.
+- **Código:** dentro del módulo `merchants`, en `merchants-favorites.{routes,controller,service,repository}.ts`. Carga los horarios en lote para calcular `openNow` en hora de Argentina (RN-40, RN-41) y expone la puntuación según RN-14.
+
+### Métricas del dueño (#68)
+
+- **Ruta:** `GET /api/v1/merchants/:merchantId/metrics`, siempre con `Cache-Control: no-store`.
+- **Permisos:** solo el dueño verificado del comercio activo (`requireAuth`, `requireMembership(['owner'])`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`.
+- **Cálculo al consultar:** últimos 30 días calendario inclusive en `BUSINESS_TZ` (RN-40), sin tablas nuevas:
+  - visitas por día (`visits.business_date`) excluyendo las anuladas (`voided = false`, RN-25), rellenando con `0` los días sin visitas;
+  - canjes entregados (`status = 'delivered'`) y reseñas publicadas y no borradas (`status = 'published' AND deleted_at IS NULL`) filtrados por límites `AT TIME ZONE` en `BUSINESS_TZ`;
+  - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
+- **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
+
+### Listado público de comercios (#47)
+
+- **Ruta:** `GET /api/v1/merchants`, pública. Filtros opcionales y combinables: `type`, `openNow=true`, `minScore` (de 1 a 5 en pasos de 0,5), `priceRange` y `tags` (listas separadas por coma), más `cursor` y `limit` (de 1 a 50, 20 por defecto). Un parámetro desconocido o inválido responde `400 validation_failed`; un cursor manipulado, `400 invalid_cursor`.
+- **Orden (RN-15):** Puntaje ajustado `(score_sum + m·C) / (review_count + m)` con m = 5, calculado en la consulta en `float8`, con desempate por `id`. C sale solo de `merchants` (Σ `score_sum` / Σ `review_count`, 0 si no hay reseñas): el C de productos es aparte y lo usa el asistente con `adjustedScore` de `merchants-score.rules.ts`. Los "Nuevo" entran en el orden. El puntaje no se expone: la tarjeta muestra la Puntuación (RN-14).
+- **Filtros:**
+  - "abierto ahora" se resuelve en SQL, para que las páginas no salgan cortas, con el minuto de la semana en `BUSINESS_TZ` y la misma regla que `isOpenNow`. Un test de integración verifica la paridad en toda la semana;
+  - la Puntuación mínima compara en enteros contra la Puntuación redondeada a un decimal que se muestra y deja afuera a los "Nuevo";
+  - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
+- **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
+- **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts` y `merchants-score.rules.ts`, que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+
+### Vencimiento de los sellos (#49)
+
+- **Rutas:** `GET` y `PUT /api/v1/merchants/:merchantId/stamp-program`, con `{ expirationDays, updatedAt }` y siempre `Cache-Control: no-store`.
+- **Permisos:** solo el dueño verificado del comercio activo, con la misma cadena que las métricas ([roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`.
+- **Validación:** `expirationDays` entero entre 30 y 365 (RN-06) con Zod; el `CHECK` de `stamp_programs` es la segunda barrera.
+- **Escritura:** un solo `INSERT … SELECT … ON CONFLICT DO UPDATE` que escribe solo si, en ese momento, el usuario es dueño vigente y verificado de un comercio activo; si no, `404`. Sin fila de programa (comercios creados fuera del alta), el `GET` devuelve 180 días con `updatedAt: null`.
+- **Sin efecto retroactivo:** cada sello guarda su `expires_at` al crearse y el cambio no toca `stamps`. `stampExpiresAt` en `stamps.rules.ts` es el cálculo que usa la creación de sellos (spec 4).
+- **Código:** módulo `stamps`, en `stamps-program.{repository,service,controller,routes}.ts` y `stamps.rules.ts`.
+
+### Reseñas (#60)
+
+- **Ruta:** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.
+- **Permisos:** solo clientes verificados (`requireAuth`, `requireRole('customer')`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-27). Un miembro del comercio (dueño o empleado) no puede reseñar su propio comercio y recibe `403` (RN-08).
+- **Reglas y concurrencia:** dentro de una transacción se bloquean en orden `users` (`FOR SHARE`), `visits` (`FOR UPDATE`), `merchants` (`FOR UPDATE`) y los `menu_items` del catálogo ordenados por `id ASC` (`FOR UPDATE`). Se valida visita propia (`404` si falta o es ajena), comercio activo (`409 merchant_inactive`, RN-24), visita no anulada (`409 visit_voided`, RN-10, RN-25), plazo de `7 × 24 h` (`409 review_window_expired`, RN-12), ausencia de reseña previa sobre esa visita, incluso si fue borrada (`409 review_already_exists` respaldado por `uq_reviews_visit`, RN-11) y validez de los productos del catálogo (`400 invalid_menu_item` si alguno no existe, es de otro comercio o está archivado; los productos agotados se permiten y también los ítems con `customName`, RN-10). En el mismo commit se insertan `reviews` y `review_menu_items` y se actualizan `score_sum` y `review_count` del comercio y, en un único `UPDATE` en lote, de los productos del catálogo (los ítems con `customName` no tocan `menu_items`, RN-14).
+- **Código:** módulo `apps/api/src/modules/reviews/` (`reviews.{rules,repository,service,controller,routes}.ts`). Como excepción acotada al límite entre módulos (al igual que la baja de cuenta en #41 y las operaciones de #48), el repositorio transaccional de `reviews` mantiene los bloqueos ordenados y actualiza `score_sum`/`review_count` en `merchants` y `menu_items` dentro de la misma transacción; si #63/#65 repiten esa actualización se extraerá a métodos transaccionales de `merchants` y `menu`. El servicio expone el hook opcional post-commit `onReviewPublished` para conectar embeddings en #99 sin afectar la respuesta; ante un fallo registra el evento `review.post_publish_hook_failed`.
 
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).

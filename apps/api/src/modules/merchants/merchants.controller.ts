@@ -4,6 +4,7 @@ import {
   photoUploadResponseSchema,
   type ImageContentType,
   type MerchantImageKind,
+  type OpeningHours,
   type UpdateMerchantProfileRequest,
 } from '@cartio/shared';
 import type { Response } from 'express';
@@ -51,6 +52,19 @@ export function createMerchantController(service: MerchantService, images: Merch
       const owner = ownerContext(userId, merchantId);
       const profile = await service
         .updateProfile(owner.userId, owner.merchantId, patch)
+        .catch(toApiError);
+      res.status(200).json(merchantProfileResponseSchema.parse(profile));
+    },
+
+    async replaceHours(
+      userId: string | undefined,
+      merchantId: string | undefined,
+      hours: readonly OpeningHours[],
+      res: Response,
+    ) {
+      const owner = ownerContext(userId, merchantId);
+      const profile = await service
+        .replaceHours(owner.userId, owner.merchantId, hours)
         .catch(toApiError);
       res.status(200).json(merchantProfileResponseSchema.parse(profile));
     },

@@ -11,7 +11,10 @@ import { createMailTransport } from './lib/mail/transports.ts';
 import { createImageStorage } from './lib/storage/storage.ts';
 import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
-import { createAdminMerchantTransaction } from './modules/admin/admin-merchants.repository.ts';
+import {
+  createAdminMerchantRepository,
+  createAdminMerchantTransaction,
+} from './modules/admin/admin-merchants.repository.ts';
 import { createAdminMerchantRouter } from './modules/admin/admin-merchants.routes.ts';
 import { createAdminMerchantService } from './modules/admin/admin-merchants.service.ts';
 import { createDeactivationRepository } from './modules/auth/auth-deactivation.repository.ts';
@@ -33,13 +36,28 @@ import {
   createAuthSessionsRouter,
 } from './modules/auth/auth.routes.ts';
 import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantFavoritesRepository } from './modules/merchants/merchants-favorites.repository.ts';
+import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
+import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
 import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
+import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
+import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
+import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
+import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
+import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
+import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
+import { createStampProgramRouter } from './modules/stamps/stamps-program.routes.ts';
+import { createStampProgramService } from './modules/stamps/stamps-program.service.ts';
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
+import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
+import { createReviewsService } from './modules/reviews/reviews.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -90,13 +108,31 @@ auth.use(
 );
 const storage = createImageStorage(storageConfig);
 const merchantRepository = createMerchantRepository(db);
-const merchantService = createMerchantService(merchantRepository, storage);
+const merchantService = createMerchantService(
+  merchantRepository,
+  storage,
+  undefined,
+  env.BUSINESS_TZ,
+);
+const merchantMetricsService = createMerchantMetricsService({
+  repository: createMerchantMetricsRepository(db),
+  timeZone: env.BUSINESS_TZ,
+});
+const favoritesService = createMerchantFavoritesService({
+  repository: createMerchantFavoritesRepository(db),
+  storage,
+  timeZone: env.BUSINESS_TZ,
+});
 const menuRepository = createMenuRepository(db);
 const menuService = createMenuService({
   repository: menuRepository,
   withTransaction: (operation) => db.transaction((tx) => operation(createMenuRepository(tx))),
   storage,
   consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+});
+const reviewsService = createReviewsService({
+  repository: createReviewsRepository(db),
+  logger,
 });
 const deactivationRepository = createDeactivationRepository(db);
 const profile = createProfileRouter({
@@ -115,13 +151,19 @@ profile.use(
   ),
 );
 const admin = createAdminMerchantRouter({
-  service: createAdminMerchantService((operation) =>
-    db.transaction((transaction) =>
-      operation({
-        merchants: createAdminMerchantTransaction(transaction),
-        owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
-      }),
-    ),
+  service: createAdminMerchantService(
+    (operation) =>
+      db.transaction((transaction) =>
+        operation({
+          merchants: createAdminMerchantTransaction(transaction),
+          owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
+        }),
+      ),
+    {
+      repository: createAdminMerchantRepository(db),
+      storage,
+      logger,
+    },
   ),
   mailer,
   webOrigin: mailConfig.webOrigin,
@@ -132,7 +174,25 @@ const app = createApp({
   checkDatabase: () => pingDatabase(db),
   auth,
   profile,
+  favorites: createMerchantFavoritesRouter(favoritesService, authenticate ?? authUnavailable),
   admin,
+  merchantListing: createMerchantListingRouter(
+    createMerchantListingService({
+      repository: createMerchantListingRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantMetrics: createMerchantMetricsRouter(
+    merchantMetricsService,
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
+  stampProgram: createStampProgramRouter(
+    createStampProgramService({ repository: createStampProgramRepository(db) }),
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
   merchants: createMerchantRouter(
     merchantService,
     authenticate ?? authUnavailable,
@@ -145,6 +205,7 @@ const app = createApp({
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),
   ),
+  reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
 });
 
 const server = createServer(app);

@@ -41,13 +41,52 @@ export const openingHoursSchema = z
     message: 'La apertura y el cierre tienen que ser distintos, salvo para abrir las 24 h',
   });
 
-const optionalProfileTextSchema = z
+const MINUTES_PER_DAY = 24 * 60;
+const MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY;
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+export type OpeningHours = z.infer<typeof openingHoursSchema>;
+
+export function hasNoOverlaps(hours: readonly OpeningHours[]): boolean {
+  // RN-41: una franja nocturna ocupa también parte del día siguiente, incluso de sábado a domingo.
+  const ranges = hours.flatMap(({ dayOfWeek, opensAt, closesAt }) => {
+    const day = dayOfWeek * MINUTES_PER_DAY;
+    const start = day + toMinutes(opensAt);
+    let end = day + toMinutes(closesAt);
+    if (end <= start) end += MINUTES_PER_DAY;
+    return end <= MINUTES_PER_WEEK
+      ? [{ start, end }]
+      : [
+          { start, end: MINUTES_PER_WEEK },
+          { start: 0, end: end - MINUTES_PER_WEEK },
+        ];
+  });
+  ranges.sort((first, second) => first.start - second.start);
+  let previousEnd = 0;
+  for (const { start, end } of ranges) {
+    if (start < previousEnd) return false;
+    previousEnd = end;
+  }
+  return true;
+}
+
+// La semana completa sin superposiciones (RN-41). Puede ser vacía: sin horarios nunca está abierto.
+export const openingHoursListSchema = z
+  .array(openingHoursSchema)
+  .refine(hasNoOverlaps, 'Los horarios no pueden superponerse');
+
+export const replaceOpeningHoursRequestSchema = z.strictObject({
+  openingHours: openingHoursListSchema,
+});
+
+export const optionalProfileTextSchema = z
   .string()
   .trim()
   .min(1)
   .refine((value) => !value.includes('\0'))
   .nullable();
-const socialLinksSchema = z.record(z.string().min(1), z.url({ protocol: /^https?$/ }));
+export const socialLinksSchema = z.record(z.string().min(1), z.url({ protocol: /^https?$/ }));
 const profileFields = {
   description: optionalProfileTextSchema,
   address: merchantAddressSchema,
@@ -82,8 +121,10 @@ export const merchantProfileResponseSchema = z.strictObject({
   ...profileFields,
   ...merchantImagesResponseSchema.shape,
   openingHours: z.array(openingHoursSchema),
+  openNow: z.boolean(),
 });
 
+export type ReplaceOpeningHoursRequest = z.infer<typeof replaceOpeningHoursRequestSchema>;
 export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileRequestSchema>;
 export type MerchantProfileResponse = z.infer<typeof merchantProfileResponseSchema>;
 export type MerchantImageKind = z.infer<typeof merchantImageKindSchema>;

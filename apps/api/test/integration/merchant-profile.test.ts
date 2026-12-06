@@ -135,6 +135,8 @@ describe('ficha pública y perfil del comercio', () => {
         { dayOfWeek: 1, opensAt: '00:00', closesAt: '00:00' },
         { dayOfWeek: 6, opensAt: '20:00', closesAt: '02:00' },
       ],
+      // El reloj del test queda en un jueves a las 09:00 de Argentina: ninguna franja lo cubre.
+      openNow: false,
     });
   });
 

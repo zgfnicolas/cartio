@@ -3,6 +3,7 @@ import {
   merchantImageKindSchema,
   merchantSlugSchema,
   photoUploadRequestSchema,
+  replaceOpeningHoursRequestSchema,
   updateMerchantProfileRequestSchema,
 } from '@cartio/shared';
 import { Router, type RequestHandler } from 'express';
@@ -15,6 +16,7 @@ export const merchantPaths = {
   base: '/api/v1/merchants',
   publicProfile: '/:slug',
   ownedProfile: '/:merchantId',
+  hours: '/:merchantId/hours',
   image: '/:merchantId/images/:kind',
   imageUploadUrl: '/:merchantId/images/:kind/upload-url',
 } as const;
@@ -39,6 +41,11 @@ export function createMerchantRouter(
   router.patch(merchantPaths.ownedProfile, ...ownerOnly, async (req, res) => {
     const patch = updateMerchantProfileRequestSchema.parse(req.body);
     await controller.updateProfile(req.user?.id, req.membership?.merchantId, patch, res);
+  });
+
+  router.put(merchantPaths.hours, ...ownerOnly, async (req, res) => {
+    const { openingHours } = replaceOpeningHoursRequestSchema.parse(req.body);
+    await controller.replaceHours(req.user?.id, req.membership?.merchantId, openingHours, res);
   });
 
   router.post(merchantPaths.imageUploadUrl, ...ownerOnly, async (req, res) => {
