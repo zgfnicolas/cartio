@@ -111,6 +111,14 @@ La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-k
 
 **Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` en los logs) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
 
+### Limpieza de imágenes del comercio
+
+Los objetos reemplazados y las subidas sin confirmar pueden quedar en el bucket. Identificá los candidatos en el prefijo `merchants/<id>/` del comercio.
+
+1. Identificá el entorno y el bucket de esa API. Para una ruta candidata, consultá `merchants.logo_url` y `merchants.cover_url` del comercio indicado. Conservá cualquier objeto que siga referenciado.
+2. Coordiná una pausa de subidas y confirmaciones de imágenes con el dueño. Para una subida sin confirmar, esperá a que venza la autorización de subida. Volvé a comprobar ambos campos inmediatamente antes de borrar.
+3. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto que verificaste.
+
 ### Limpieza de fotos por baja de cuenta
 
 Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá el pendiente a partir del evento `account.deactivation_photo_cleanup_failed` en los logs de Render. El evento identifica la carpeta (`folder`), su UUID (`ownerId`) y, cuando la referencia tiene un formato válido, la ruta del objeto (`path`).

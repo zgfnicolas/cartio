@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { MerchantImageKind } from '@cartio/shared';
 import { StorageApiError, StorageClient } from '@supabase/storage-js';
 import { ApiError } from '../../middlewares/problem.ts';
 import type { StorageConfig } from './storage-config.ts';
@@ -20,9 +21,9 @@ export const isImageContentType = (value: string): value is ImageContentType =>
 
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const UUID = new RegExp(`^${UUID_PATTERN}$`, 'i');
-// La única forma de ruta que genera el servidor: <carpeta>/<id>/<uuid>.<ext>.
+// Logo y portada agregan un segmento al formato de ruta original (RN-17, #44).
 const IMAGE_PATH = new RegExp(
-  `^(${IMAGE_FOLDERS.join('|')})/${UUID_PATTERN}/${UUID_PATTERN}\\.(jpg|png|webp)$`,
+  `^(?:(?:${IMAGE_FOLDERS.join('|')})/${UUID_PATTERN}|merchants/${UUID_PATTERN}/(?:logo|cover))/${UUID_PATTERN}\\.(jpg|png|webp)$`,
   'i',
 );
 
@@ -31,14 +32,17 @@ export const isImagePath = (path: string): boolean => IMAGE_PATH.test(path);
 
 export type SignedUpload = { path: string; uploadUrl: string; token: string };
 export type UploadedObject = { size: number | null; contentType: string | null };
+type SignedUploadTarget = {
+  ownerId: string;
+  contentType: string;
+} & (
+  | { folder: 'merchants'; imageKind?: MerchantImageKind }
+  | { folder: Exclude<ImageFolder, 'merchants'>; imageKind?: never }
+);
 
 export type ImageStorage = {
   /** URL firmada de subida a una ruta que elige el servidor, nunca el cliente (RN-17). */
-  createSignedUpload(input: {
-    folder: ImageFolder;
-    ownerId: string;
-    contentType: string;
-  }): Promise<SignedUpload>;
+  createSignedUpload(input: SignedUploadTarget): Promise<SignedUpload>;
   /** Lo que quedó subido; `null` si no existe. */
   getUploadedObject(path: string): Promise<UploadedObject | null>;
   /**
@@ -90,7 +94,7 @@ export function createImageStorage(
   const bucket = client.from(config.bucket);
 
   const storage: ImageStorage = {
-    async createSignedUpload({ folder, ownerId, contentType }) {
+    async createSignedUpload({ folder, ownerId, contentType, imageKind }) {
       if (!isImageContentType(contentType)) {
         throw new ApiError(
           400,
@@ -99,7 +103,9 @@ export function createImageStorage(
         );
       }
       if (!UUID.test(ownerId)) throw new Error('ownerId tiene que ser un UUID');
-      const path = `${folder}/${ownerId}/${randomUUID()}.${EXTENSION_BY_CONTENT_TYPE[contentType]}`;
+      const directory = imageKind ? `${folder}/${ownerId}/${imageKind}` : `${folder}/${ownerId}`;
+      const path = `${directory}/${randomUUID()}.${EXTENSION_BY_CONTENT_TYPE[contentType]}`;
+      assertImagePath(path);
       const { data, error } = await bucket.createSignedUploadUrl(path);
       if (error) throw unavailable();
       return { path: data.path, uploadUrl: data.signedUrl, token: data.token };

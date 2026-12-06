@@ -78,6 +78,28 @@ describe('createImageStorage', () => {
     assert.equal(calls.length, 0);
   });
 
+  it('rn17 firma rutas distintas de logo y portada y conserva el formato anterior', async () => {
+    const { fetchImpl } = fakeFetch((call) =>
+      Response.json({
+        url: `/object/upload/sign/images/${call.url.split('/images/')[1]}?token=tok`,
+      }),
+    );
+    const storage = createImageStorage(config, { fetchImpl });
+    for (const imageKind of ['logo', 'cover'] as const) {
+      const { path } = await storage.createSignedUpload({
+        folder: 'merchants',
+        ownerId: OWNER,
+        imageKind,
+        contentType: 'image/png',
+      });
+      assert.ok(isImagePath(path));
+      assert.ok(path.startsWith(`merchants/${OWNER}/${imageKind}/`));
+      assert.ok(storage.publicUrl(path).endsWith(path));
+    }
+    assert.ok(isImagePath(PHOTO.replace('reviews/', 'merchants/')));
+    assert.equal(isImagePath(`avatars/${OWNER}/logo/${PHOTO.split('/').at(-1)}`), false);
+  });
+
   it('no arma rutas con un ownerId que no sea un UUID ni llama a Supabase', async () => {
     const { fetchImpl, calls } = fakeFetch(() => Response.json({}));
     await assert.rejects(
