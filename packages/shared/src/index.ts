@@ -140,3 +140,11 @@ export {
   type StampProgramResponse,
   type UpdateStampProgramRequest,
 } from './stamps.ts';
+export {
+  merchantCardSchema,
+  merchantListQuerySchema,
+  merchantListResponseSchema,
+  type MerchantCard,
+  type MerchantListQuery,
+  type MerchantListResponse,
+} from './merchants-listing.ts';

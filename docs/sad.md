@@ -212,6 +212,18 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
 - **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
 
+### Listado público de comercios (#47)
+
+- **Ruta:** `GET /api/v1/merchants`, pública. Filtros opcionales y combinables: `type`, `openNow=true`, `minScore` (de 1 a 5 en pasos de 0,5), `priceRange` y `tags` (listas separadas por coma), más `cursor` y `limit` (de 1 a 50, 20 por defecto). Un parámetro desconocido o inválido responde `400 validation_failed`; un cursor manipulado, `400 invalid_cursor`.
+- **Orden (RN-15):** Puntaje ajustado `(score_sum + m·C) / (review_count + m)` con m = 5, calculado en la consulta en `float8`, con desempate por `id`. C sale solo de `merchants` (Σ `score_sum` / Σ `review_count`, 0 si no hay reseñas): el C de productos es aparte y lo usa el asistente con `adjustedScore` de `merchants-score.rules.ts`. Los "Nuevo" entran en el orden. El puntaje no se expone: la tarjeta muestra la Puntuación (RN-14).
+- **Filtros:**
+  - "abierto ahora" se resuelve en SQL, para que las páginas no salgan cortas, con el minuto de la semana en `BUSINESS_TZ` y la misma regla que `isOpenNow`. Un test de integración verifica la paridad en toda la semana;
+  - la Puntuación mínima compara en enteros contra la Puntuación redondeada a un decimal que se muestra y deja afuera a los "Nuevo";
+  - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
+- **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
+- **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts` y `merchants-score.rules.ts`, que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+
 ### Vencimiento de los sellos (#49)
 
 - **Rutas:** `GET` y `PUT /api/v1/merchants/:merchantId/stamp-program`, con `{ expirationDays, updatedAt }` y siempre `Cache-Control: no-store`.
