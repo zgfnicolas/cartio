@@ -1,6 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  adminMerchantDetailSchema,
+  adminMerchantListQuerySchema,
+  adminMerchantListResponseSchema,
   createMerchantRequestSchema,
   createMerchantResponseSchema,
   createMenuCategoryRequestSchema,
@@ -32,6 +35,8 @@ import {
   resetPasswordRequestSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
+  transferMerchantRequestSchema,
+  updateAdminMerchantRequestSchema,
   updateProfileRequestSchema,
   updateMerchantProfileRequestSchema,
   updateMenuCategoryRequestSchema,
@@ -366,6 +371,135 @@ registry.registerPath({
     401: { description: 'Iniciá sesión para continuar' },
     403: { description: 'La cuenta no tiene permisos de administrador' },
     409: { description: 'La cuenta del dueño o el identificador del comercio no está disponible' },
+    503: sessionsUnavailable,
+  },
+});
+
+const adminMerchantIdParams = z.object({
+  merchantId: z.uuid().describe('UUID del comercio a administrar'),
+});
+const adminForbidden = { description: 'La cuenta no tiene permisos de administrador' };
+const adminMerchantDetailContent = {
+  'application/json': { schema: adminMerchantDetailSchema },
+};
+
+registry.registerPath({
+  method: 'get',
+  path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
+  description: 'Lista comercios para administración, incluidos los desactivados (HU-26).',
+  security: [{ bearerToken: [] }],
+  request: { query: adminMerchantListQuerySchema },
+  responses: {
+    200: {
+      description: 'Listado paginado de comercios',
+      content: { 'application/json': { schema: adminMerchantListResponseSchema } },
+    },
+    400: { description: 'Revisá los filtros o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}`,
+  description: 'Obtiene el detalle administrativo de cualquier comercio, activo o desactivado.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: {
+      description: 'Detalle administrativo del comercio',
+      content: adminMerchantDetailContent,
+    },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}`,
+  description: 'Edita los datos o los horarios de cualquier comercio. Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: adminMerchantIdParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateAdminMerchantRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Comercio actualizado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá los datos, el tipo de comercio o los horarios' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/transfer`,
+  description:
+    'Transfiere la propiedad del comercio a otro usuario verificado que no sea administrador (HU-26, RN-20, RN-27).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: adminMerchantIdParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: transferMerchantRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Propiedad transferida', content: adminMerchantDetailContent },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: {
+      description:
+        'La cuenta destino no está disponible, es administradora o ya es dueña del comercio',
+    },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/deactivate`,
+  description:
+    'Desactiva el comercio y cancela sus canjes pendientes (HU-26, RN-24). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: { description: 'Comercio desactivado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: { description: 'El comercio ya está desactivado' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${adminMerchantPaths.base}/merchants/{merchantId}/reactivate`,
+  description: 'Reactiva un comercio desactivado (HU-26, RN-24). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: { params: adminMerchantIdParams },
+  responses: {
+    200: { description: 'Comercio reactivado', content: adminMerchantDetailContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos este comercio' },
+    409: { description: 'El comercio ya está activo' },
     503: sessionsUnavailable,
   },
 });

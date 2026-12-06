@@ -80,13 +80,13 @@ export const replaceOpeningHoursRequestSchema = z.strictObject({
   openingHours: openingHoursListSchema,
 });
 
-const optionalProfileTextSchema = z
+export const optionalProfileTextSchema = z
   .string()
   .trim()
   .min(1)
   .refine((value) => !value.includes('\0'))
   .nullable();
-const socialLinksSchema = z.record(z.string().min(1), z.url({ protocol: /^https?$/ }));
+export const socialLinksSchema = z.record(z.string().min(1), z.url({ protocol: /^https?$/ }));
 const profileFields = {
   description: optionalProfileTextSchema,
   address: merchantAddressSchema,
