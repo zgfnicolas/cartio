@@ -6,7 +6,7 @@ import { errorMessage } from './error-messages';
 
 /** Error de un pedido a la API. `message` ya está en español y se puede mostrar tal cual. */
 export class ApiError extends Error {
-  /** Status HTTP; 0 si no hubo respuesta. */
+  /** Status HTTP; 0 si no hubo respuesta. La validación local usa 400, como la API. */
   readonly status: number;
   readonly code: string;
   readonly requestId: string | undefined;

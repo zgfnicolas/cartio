@@ -78,6 +78,11 @@ Cada pedido:
   - un 401 de `/auth/login` (`invalid_credentials`) no dispara refresh;
   - entre pestañas: con un `navigator.locks` falso, dos instancias que refrescan a la vez se serializan (la segunda empieza cuando la primera terminó);
   - el reintento tras el refresh no vuelve a refrescar si recibe otro 401 (sin bucles).
+- **Hecho así:**
+  - `session.ts` exporta `createSession` y la instancia `session`; las operaciones son sus métodos (`session.refreshSession()`), para que los tests armen varias pestañas.
+  - El cliente suma `put` (`PUT /me/photo`). `createApiClient` recibe `fetch` y `session`; `sleep`, `random` y `wakeNotice` llegan con la fase 3.
+  - Un 401 que llega cuando el token ya cambió reintenta sin otro refresh; si la sesión se cerró mientras tanto, falla sin refrescar. Un login o logout durante un refresh gana sobre su resultado.
+  - El refresh no recibe `signal`: cortarlo después de que la API rotó la cookie dejaría en uso la vieja.
 
 ### Fase 3 — Reintento ante 502/503/504 y aviso de RNF-10
 - `src/lib/api/retry.ts` (decisión 5) y su uso en `client.ts`.
