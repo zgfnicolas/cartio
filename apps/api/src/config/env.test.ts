@@ -155,4 +155,15 @@ describe('loadEnv', () => {
     });
     assert.equal(env.JWT_SECRET, LONG_SECRET);
   });
+
+  it('rn40 sin BUSINESS_TZ usa la hora de Argentina', () => {
+    assert.equal(loadEnv({}).BUSINESS_TZ, 'America/Argentina/Buenos_Aires');
+    assert.equal(loadEnv({ BUSINESS_TZ: '' }).BUSINESS_TZ, 'America/Argentina/Buenos_Aires');
+  });
+
+  it('rn40 acepta otra zona IANA y rechaza una que no existe', () => {
+    assert.equal(loadEnv({ BUSINESS_TZ: 'America/Montevideo' }).BUSINESS_TZ, 'America/Montevideo');
+    assert.throws(() => loadEnv({ BUSINESS_TZ: 'Argentina' }), /- BUSINESS_TZ: /);
+    assert.throws(() => loadEnv({ BUSINESS_TZ: 'UTC-3' }), /- BUSINESS_TZ: /);
+  });
 });

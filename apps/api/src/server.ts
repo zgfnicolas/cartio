@@ -123,7 +123,7 @@ const app = createApp({
   profile,
   admin,
   merchants: createMerchantRouter(
-    createMerchantService(merchantRepository, storage),
+    createMerchantService(merchantRepository, storage, undefined, env.BUSINESS_TZ),
     authenticate ?? authUnavailable,
     createMerchantImagesService({
       repository: merchantRepository,

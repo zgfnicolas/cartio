@@ -18,6 +18,7 @@ import {
   profileResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
+  replaceOpeningHoursRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
   sessionResponseSchema,
@@ -394,6 +395,32 @@ registry.registerPath({
     400: { description: 'Revisá los datos enviados' },
     401: { description: 'Iniciá sesión para continuar' },
     403: { description: 'La membresía o el estado de verificación no permite editar' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: `${merchantPaths.base}/{merchantId}/hours`,
+  description:
+    'Reemplaza la semana completa de horarios del comercio (RN-41). Franjas nocturnas y de 24 h; se rechazan las superpuestas, también con la nocturna del día anterior. Una lista vacía deja al comercio siempre cerrado.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: replaceOpeningHoursRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Perfil del comercio con los horarios actualizados',
+      content: merchantProfileContent,
+    },
+    400: { description: 'Revisá los datos enviados: hay franjas inválidas o superpuestas' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
     404: merchantNotFoundResponse,
     503: sessionsUnavailable,
   },
