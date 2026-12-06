@@ -30,6 +30,9 @@ function setup() {
     updateOwnedProfile: vi
       .fn<MerchantRepository['updateOwnedProfile']>()
       .mockResolvedValue(merchant),
+    replaceOpeningHours: vi
+      .fn<MerchantRepository['replaceOpeningHours']>()
+      .mockResolvedValue(merchant),
   };
   return {
     service: createMerchantService(repository, { publicUrl: vi.fn() }, () => now),
@@ -56,6 +59,20 @@ describe('ficha y perfil del comercio', () => {
     await expect(
       service.updateProfile(userId, merchant.id, { description: null }),
     ).rejects.toBeInstanceOf(MerchantProfileNotFoundError);
+  });
+
+  it('rn41 abierto ahora se calcula con el reloj inyectado en hora de Argentina', async () => {
+    const { service, repository } = setup();
+    // Sábado 09:00 en Argentina: la nocturna 20:00–02:00 todavía no empezó.
+    await expect(service.getPublicProfile(merchant.slug)).resolves.toMatchObject({
+      openNow: false,
+    });
+    // Domingo 01:30 en Argentina (04:30 UTC): abierto por la cola de la nocturna del sábado.
+    const dawn = new Date('2026-12-06T04:30:00Z');
+    const atDawn = createMerchantService(repository, { publicUrl: vi.fn() }, () => dawn);
+    await expect(atDawn.getPublicProfile(merchant.slug)).resolves.toMatchObject({
+      openNow: true,
+    });
   });
 
   it('hu27 pasa solo el parche solicitado y actualiza con el reloj inyectado', async () => {

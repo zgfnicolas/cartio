@@ -1,4 +1,4 @@
-import type { MerchantImageKind, UpdateMerchantProfileRequest } from '@cartio/shared';
+import type { MerchantImageKind, OpeningHours, UpdateMerchantProfileRequest } from '@cartio/shared';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { merchantMembers, merchants, openingHours, users } from '../../db/schema/index.ts';
@@ -121,6 +121,36 @@ export function createMerchantRepository(db: Db) {
             ...(location && { location: { x: location.longitude, y: location.latitude } }),
             updatedAt: now,
           })
+          .where(eq(merchants.id, merchantId))
+          .returning(publicColumns);
+        return updated && { ...updated, openingHours: await findOpeningHours(tx, updated.id) };
+      });
+    },
+
+    async replaceOpeningHours(
+      userId: string,
+      merchantId: string,
+      hours: readonly OpeningHours[],
+      now: Date,
+    ) {
+      return db.transaction(async (tx) => {
+        if (!(await lockOwnedMerchant(tx, userId, merchantId))) return undefined;
+
+        // La semana se reemplaza entera dentro de la misma transacción: nadie la ve a medias.
+        await tx.delete(openingHours).where(eq(openingHours.merchantId, merchantId));
+        if (hours.length > 0) {
+          await tx.insert(openingHours).values(
+            hours.map(({ dayOfWeek, opensAt, closesAt }) => ({
+              merchantId,
+              dayOfWeek,
+              opensAt,
+              closesAt,
+            })),
+          );
+        }
+        const [updated] = await tx
+          .update(merchants)
+          .set({ updatedAt: now })
           .where(eq(merchants.id, merchantId))
           .returning(publicColumns);
         return updated && { ...updated, openingHours: await findOpeningHours(tx, updated.id) };

@@ -51,9 +51,14 @@ export {
   merchantProfileResponseSchema,
   merchantServiceSchema,
   merchantSlugSchema,
+  openingHoursListSchema,
+  openingHoursSchema,
+  replaceOpeningHoursRequestSchema,
   updateMerchantProfileRequestSchema,
   type MerchantProfileResponse,
   type MerchantImageKind,
+  type OpeningHours,
+  type ReplaceOpeningHoursRequest,
   type UpdateMerchantProfileRequest,
 } from './merchants.ts';
 export {

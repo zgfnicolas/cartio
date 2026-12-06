@@ -90,7 +90,12 @@ auth.use(
 );
 const storage = createImageStorage(storageConfig);
 const merchantRepository = createMerchantRepository(db);
-const merchantService = createMerchantService(merchantRepository, storage);
+const merchantService = createMerchantService(
+  merchantRepository,
+  storage,
+  undefined,
+  env.BUSINESS_TZ,
+);
 const menuRepository = createMenuRepository(db);
 const menuService = createMenuService({
   repository: menuRepository,
