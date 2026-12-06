@@ -36,6 +36,9 @@ import {
   createAuthSessionsRouter,
 } from './modules/auth/auth.routes.ts';
 import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantFavoritesRepository } from './modules/merchants/merchants-favorites.repository.ts';
+import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
+import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
 import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
@@ -99,6 +102,11 @@ const merchantService = createMerchantService(
   undefined,
   env.BUSINESS_TZ,
 );
+const favoritesService = createMerchantFavoritesService({
+  repository: createMerchantFavoritesRepository(db),
+  storage,
+  timeZone: env.BUSINESS_TZ,
+});
 const menuRepository = createMenuRepository(db);
 const menuService = createMenuService({
   repository: menuRepository,
@@ -146,6 +154,7 @@ const app = createApp({
   checkDatabase: () => pingDatabase(db),
   auth,
   profile,
+  favorites: createMerchantFavoritesRouter(favoritesService, authenticate ?? authUnavailable),
   admin,
   merchants: createMerchantRouter(
     merchantService,

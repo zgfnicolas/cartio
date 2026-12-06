@@ -30,7 +30,7 @@
 | Pedir el reenvío del enlace de verificación (RN-22) | | ✓ | ✓ | ✓ | |
 | Ver y editar su perfil (salvo el email) | | ✓ | ✓ | ✓ | ✓ |
 | Darse de baja (RN-23; el dueño, solo después de que transfieran su comercio) | | ✓ | ✓ | ✓* | |
-| Marcar y quitar favoritos | | ✓ | | | |
+| Ver, marcar y quitar favoritos | | ✓ | | | |
 | Mostrar su QR para sumar un sello (verificado) | | ✓ | | | |
 | Escanear el QR del comercio (verificado, RN-04) | | ✓ | | | |
 | Ver sus cartones, su historial de visitas y sus canjes | | ✓ | | | |
@@ -57,7 +57,7 @@
 | Ver las denuncias, resolverlas y ocultar o restaurar reseñas (RN-16) | | | | | ✓ |
 
 **Notas:**
-- **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos en el comercio donde son miembros** (RN-08).
+- **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos sumar sellos, pedir canjes o reseñar en el comercio donde son miembros** (RN-08); los favoritos sí se permiten.
 - *** Baja del dueño:** mientras sea dueño de un comercio, la baja se rechaza; primero el admin lo transfiere (RN-23).
 - **Administrador:** no denuncia, no opera como cliente y no puede ser dueño ni empleado (RN-27).
 - **Métricas del comercio:** visitas por día, canjes entregados y Puntuación de los últimos 30 días.

@@ -195,6 +195,13 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - `POST /api/v1/me/deactivate` confirma la contraseña y la decisión sobre las reseñas. PostgreSQL aplica la baja en una transacción y deja sin efecto los JWT y refresh anteriores. La API recopila las referencias de las fotos antes de cambiar los datos y solo llama a `storage.remove` después del commit.
 - Si Storage falla, la API registra `account.deactivation_photo_cleanup_failed` y continúa con las demás fotos. La cuenta permanece dada de baja. La limpieza de esos objetos se completa con el [procedimiento de recuperación](deployment.md#limpieza-de-fotos-por-baja-de-cuenta).
 
+### Favoritos (#67)
+
+- **Rutas:** `GET /api/v1/me/favorites`, `PUT /api/v1/me/favorites/:merchantId` (`204`) y `DELETE /api/v1/me/favorites/:merchantId` (`204`), siempre con `Cache-Control: no-store` e idempotentes.
+- **Permisos:** solo clientes (`requireAuth` + `requireRole('customer')`), también sin el email verificado (RN-22, [roles.md](roles.md)). Un administrador recibe `403` (RN-27). Dueños y empleados pueden marcar favoritos incluso en su propio comercio: RN-08 restringe sellos, canjes y reseñas.
+- **Comercios desactivados (RN-24):** el listado filtra `merchants.active = true` sin borrar las filas; marcar un comercio desactivado o inexistente responde `404` y desmarcarlo responde `204`.
+- **Código:** dentro del módulo `merchants`, en `merchants-favorites.{routes,controller,service,repository}.ts`. Carga los horarios en lote para calcular `openNow` en hora de Argentina (RN-40, RN-41) y expone la puntuación según RN-14.
+
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
 - **Local:** SMTP a Mailpit.

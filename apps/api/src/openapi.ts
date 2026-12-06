@@ -10,6 +10,8 @@ import {
   createMenuItemRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
+  favoriteListResponseSchema,
+  favoriteMerchantParamsSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   healthResponseSchema,
@@ -48,6 +50,7 @@ import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
+import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -346,6 +349,58 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'La contraseña es incorrecta o el rol no permite la baja' },
     409: { description: 'Primero tienen que transferir tu comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+// Favoritos (#67): solo clientes, también sin verificar el email (RN-22), siempre con no-store.
+const favoriteItemPath = `${favoritePaths.base}/{merchantId}`;
+const customerForbidden = { description: 'Solo los clientes pueden operar favoritos' };
+
+registry.registerPath({
+  method: 'get',
+  path: favoritePaths.base,
+  description:
+    'Lista los comercios favoritos activos del cliente con sesión (HU-22, RN-22, RN-24). Nunca se cachea.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    200: {
+      description: 'Listado de comercios favoritos activos',
+      content: { 'application/json': { schema: favoriteListResponseSchema } },
+    },
+    401: profileUnauthorized,
+    403: customerForbidden,
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'put',
+  path: favoriteItemPath,
+  description:
+    'Marca un comercio activo como favorito (HU-22, RN-22, RN-24). Idempotente: marcar dos veces no falla.',
+  security: [{ bearerToken: [] }],
+  request: { params: favoriteMerchantParamsSchema },
+  responses: {
+    204: { description: 'Comercio marcado como favorito' },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: customerForbidden,
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'delete',
+  path: favoriteItemPath,
+  description:
+    'Desmarca un comercio de los favoritos del cliente (HU-22, RN-22). Idempotente: si no estaba marcado igual responde 204.',
+  security: [{ bearerToken: [] }],
+  request: { params: favoriteMerchantParamsSchema },
+  responses: {
+    204: { description: 'Comercio quitado de favoritos' },
+    400: { description: 'Revisá el identificador del comercio' },
+    401: profileUnauthorized,
+    403: customerForbidden,
     503: sessionsUnavailable,
   },
 });

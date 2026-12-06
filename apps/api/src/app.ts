@@ -13,6 +13,7 @@ import { logger } from './logger.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
+import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
 
@@ -22,6 +23,7 @@ export type AppDeps = {
   readyTimeoutMs?: number;
   auth?: Router;
   profile?: Router;
+  favorites?: Router;
   admin?: Router;
   merchants?: Router;
   menu?: Router;
@@ -114,6 +116,7 @@ export function createApp(deps: AppDeps): Express {
   );
 
   if (deps.auth) app.use(authPaths.base, deps.auth);
+  if (deps.favorites) app.use(favoritePaths.base, deps.favorites);
   if (deps.profile) app.use(profilePaths.base, deps.profile);
   if (deps.admin) app.use(adminMerchantPaths.base, deps.admin);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
