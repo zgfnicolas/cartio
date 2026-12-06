@@ -371,20 +371,29 @@ describe('imágenes del comercio', () => {
       [outsider, 404],
     ] as const) {
       const bearer = await tokenFor(user);
-      for (const call of requests()) await call.auth(bearer, { type: 'bearer' }).expect(status);
+      for (const call of requests()) {
+        await call.auth(bearer, { type: 'bearer' }).expect(status).expect('Content-Type', problem);
+      }
     }
     await db
       .update(merchantMembers)
       .set({ userId: unverified.id })
       .where(eq(merchantMembers.userId, owner.id));
     const unverifiedToken = await tokenFor(unverified);
-    for (const call of requests()) await call.auth(unverifiedToken, { type: 'bearer' }).expect(403);
+    for (const call of requests()) {
+      await call
+        .auth(unverifiedToken, { type: 'bearer' })
+        .expect(403)
+        .expect('Content-Type', problem);
+    }
     await db
       .update(merchantMembers)
       .set({ userId: owner.id })
       .where(eq(merchantMembers.userId, unverified.id));
     await db.update(merchants).set({ active: false }).where(eq(merchants.id, merchant.id));
-    for (const call of requests()) await call.auth(token, { type: 'bearer' }).expect(404);
+    for (const call of requests()) {
+      await call.auth(token, { type: 'bearer' }).expect(404).expect('Content-Type', problem);
+    }
     expect(storage.createSignedUpload).not.toHaveBeenCalled();
     expect(storage.verifyUploadedImage).not.toHaveBeenCalled();
     expect(consumePhotoQuota).not.toHaveBeenCalled();
@@ -396,10 +405,17 @@ describe('imágenes del comercio', () => {
       .post(`${image('logo')}/upload-url`)
       .auth(token, { type: 'bearer' })
       .send({ contentType: 'image/gif' })
-      .expect(400);
-    await confirm('banner', imagePath(merchant.id, 'logo')).expect(400);
-    await confirm('logo', imagePath(randomUUID(), 'logo')).expect(400);
-    await confirm('logo', imagePath(merchant.id, 'cover')).expect(400);
+      .expect(400)
+      .expect('Content-Type', problem);
+    await confirm('banner', imagePath(merchant.id, 'logo'))
+      .expect(400)
+      .expect('Content-Type', problem);
+    await confirm('logo', imagePath(randomUUID(), 'logo'))
+      .expect(400)
+      .expect('Content-Type', problem);
+    await confirm('logo', imagePath(merchant.id, 'cover'))
+      .expect(400)
+      .expect('Content-Type', problem);
     expect(storage.verifyUploadedImage).not.toHaveBeenCalled();
 
     storage.verifyUploadedImage.mockRejectedValueOnce(
