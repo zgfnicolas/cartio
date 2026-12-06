@@ -20,6 +20,8 @@ import {
   menuCategorySummaryResponseSchema,
   merchantImageKindSchema,
   merchantImagesResponseSchema,
+  merchantMetricsParamsSchema,
+  merchantMetricsResponseSchema,
   merchantProfileResponseSchema,
   merchantSlugSchema,
   menuItemPhotoResponseSchema,
@@ -51,6 +53,7 @@ import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.t
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
+import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -620,6 +623,28 @@ registry.registerPath({
       content: merchantProfileContent,
     },
     400: { description: 'Revisá los datos enviados: hay franjas inválidas o superpuestas' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantMetricsPaths.base}/{merchantId}/metrics`,
+  description:
+    'Devuelve las métricas de los últimos 30 días en hora de Argentina (HU-19, RN-14, RN-40): visitas por día sin anuladas, canjes entregados y promedio de reseñas del período junto a la Puntuación acumulada. Solo el dueño verificado.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantMetricsParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'Métricas de los últimos 30 días del comercio',
+      content: { 'application/json': { schema: merchantMetricsResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador del comercio' },
     401: profileUnauthorized,
     403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
     404: merchantNotFoundResponse,

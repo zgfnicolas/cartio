@@ -202,6 +202,16 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Comercios desactivados (RN-24):** el listado filtra `merchants.active = true` sin borrar las filas; marcar un comercio desactivado o inexistente responde `404` y desmarcarlo responde `204`.
 - **Código:** dentro del módulo `merchants`, en `merchants-favorites.{routes,controller,service,repository}.ts`. Carga los horarios en lote para calcular `openNow` en hora de Argentina (RN-40, RN-41) y expone la puntuación según RN-14.
 
+### Métricas del dueño (#68)
+
+- **Ruta:** `GET /api/v1/merchants/:merchantId/metrics`, siempre con `Cache-Control: no-store`.
+- **Permisos:** solo el dueño verificado del comercio activo (`requireAuth`, `requireMembership(['owner'])`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`.
+- **Cálculo al consultar:** últimos 30 días calendario inclusive en `BUSINESS_TZ` (RN-40), sin tablas nuevas:
+  - visitas por día (`visits.business_date`) excluyendo las anuladas (`voided = false`, RN-25), rellenando con `0` los días sin visitas;
+  - canjes entregados (`status = 'delivered'`) y reseñas publicadas y no borradas (`status = 'published' AND deleted_at IS NULL`) filtrados por límites `AT TIME ZONE` en `BUSINESS_TZ`;
+  - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
+- **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
+
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
 - **Local:** SMTP a Mailpit.
