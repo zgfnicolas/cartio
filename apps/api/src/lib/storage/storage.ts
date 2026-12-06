@@ -4,7 +4,7 @@ import { StorageApiError, StorageClient } from '@supabase/storage-js';
 import { ApiError } from '../../middlewares/problem.ts';
 import type { StorageConfig } from './storage-config.ts';
 
-export const IMAGE_FOLDERS = ['avatars', 'merchants', 'reviews'] as const;
+export const IMAGE_FOLDERS = ['avatars', 'merchants', 'menu-items', 'reviews'] as const;
 export type ImageFolder = (typeof IMAGE_FOLDERS)[number];
 
 // RN-17: JPG, PNG o WebP, de 2 MB como máximo. El bucket también lo limita (docs/deployment.md).

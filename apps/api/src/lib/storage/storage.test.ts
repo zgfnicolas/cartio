@@ -65,6 +65,21 @@ describe('createImageStorage', () => {
     assert.ok(calls[0]?.url.endsWith(`/storage/v1/object/upload/sign/images/${upload.path}`));
   });
 
+  it('rn17 firma fotos de productos bajo el id de producto elegido por la ruta', async () => {
+    const { fetchImpl } = fakeFetch((call) =>
+      Response.json({
+        url: `/object/upload/sign/images/${call.url.split('/images/')[1]}?token=tok`,
+      }),
+    );
+    const upload = await createImageStorage(config, { fetchImpl }).createSignedUpload({
+      folder: 'menu-items',
+      ownerId: OWNER,
+      contentType: 'image/png',
+    });
+    assert.ok(upload.path.startsWith(`menu-items/${OWNER}/`));
+    assert.ok(isImagePath(upload.path));
+  });
+
   it('rn17 rechaza un tipo que no sea JPG, PNG o WebP sin llamar a Supabase', async () => {
     const { fetchImpl, calls } = fakeFetch(() => Response.json({}));
     await assert.rejects(
