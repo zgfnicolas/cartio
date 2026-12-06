@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Vencimiento de los sellos configurable (#49): `GET` y `PUT /api/v1/merchants/:merchantId/stamp-program` con `Cache-Control: no-store`, solo para el dueño verificado de un comercio activo. El plazo va de 30 a 365 días, con 180 por defecto, y vale solo para los sellos nuevos (HU-16, RN-06).
 - Creación de reseñas verificadas (#60): `POST /api/v1/reviews` con `Cache-Control: no-store` y `Location` para clientes verificados (RN-22, RN-27). Valida visita propia, comercio activo (RN-24), visita no anulada (RN-10, RN-25), plazo de 7 días (RN-12), ausencia de reseña previa (RN-11) y membresía en el propio comercio (RN-08); actualiza `score_sum` y `review_count` del comercio y de cada producto del menú en la misma transacción (HU-10, RN-14).
 - Métricas del dueño (#68): `GET /api/v1/merchants/:merchantId/metrics` con `Cache-Control: no-store`, exclusivo para el dueño verificado (`403` para empleados). Calcula al consultar los últimos 30 días en hora de Argentina (RN-40): visitas por día sin anuladas (RN-25), canjes entregados (RN-07) y promedio de reseñas publicadas del período junto a la Puntuación acumulada (HU-19, RN-14).
 - Favoritos del cliente (#67): `GET`, `PUT` y `DELETE` sobre `/api/v1/me/favorites` con `Cache-Control: no-store`, idempotentes, permitidos sin verificar el email (RN-22), exclusivos para clientes (RN-27) y con filtrado de comercios desactivados (RN-24), puntuación (RN-14) y "abierto ahora" en hora de Argentina (RN-40, RN-41).
