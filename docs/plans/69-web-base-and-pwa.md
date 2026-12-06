@@ -105,7 +105,7 @@ Decisiones propias del plan (se pueden objetar al revisar):
 - `/evaluate` antes del PR; commit, push y PR con permiso, `Closes #69`.
 
 **Hecho en la Fase 4 (2026-12-05):**
-- `vercel.json` sin `framework`, `installCommand`, `buildCommand` ni `outputDirectory` (solo `routes`), y `skeleton/` borrado.
+- `vercel.json` sin `framework`, `installCommand`, `buildCommand` ni `outputDirectory` (solo `routes`), y `skeleton/` borrado. *Después, en #146:* vuelve `installCommand` (`npm ci --include=dev --ignore-scripts`), porque en Vercel el `prepare` de la raíz fallaba sin `husky`.
 - Aclaración de `proxy.ts` en el ADR 0013, plan de #141 en "Cerrado", README de la web, CHANGELOG, `docs/deployment.md`, ítems de la Fase 5 del plan base y nota del color en `docs/design.md`.
 - *Dependabot alerts* y *security updates*: activadas por el usuario.
 - `.playwright-mcp/` al `.gitignore`; el guardia bloqueó su borrado recursivo.

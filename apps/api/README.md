@@ -57,6 +57,13 @@ Nunca se usa así en un pgAdmin expuesto en un servidor.
 
 ## Tests
 
+### Menú del comercio
+
+- `GET /api/v1/merchants/:slug/menu` devuelve el menú ordenado de un comercio activo; los productos agotados siguen visibles y los archivados se excluyen.
+- El dueño verificado administra categorías y productos bajo `/api/v1/merchants/:merchantId/menu`, incluyendo orden, disponibilidad y archivo.
+- Las fotos se cargan con una URL firmada y se confirman por producto; la API valida el objeto antes de guardar su ruta.
+- Archivar un producto desactiva sus recompensas activas dentro de la misma transacción y conserva los canjes pendientes (RN-26).
+
 Los tests unitarios corren con Vitest y Supertest sin abrir puertos. La suite de integración usa Testcontainers y construye una imagen efímera desde `docker/db/Dockerfile`; necesitás Docker Desktop (o un daemon Docker compatible) iniciado.
 
 ```bash

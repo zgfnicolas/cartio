@@ -33,6 +33,13 @@ import {
   createAuthSessionsRouter,
 } from './modules/auth/auth.routes.ts';
 import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
+import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
+import { createMerchantService } from './modules/merchants/merchants.service.ts';
+import { createMenuRepository } from './modules/menu/menu.repository.ts';
+import { createMenuRouter } from './modules/menu/menu.routes.ts';
+import { createMenuService } from './modules/menu/menu.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -82,6 +89,15 @@ auth.use(
   }),
 );
 const storage = createImageStorage(storageConfig);
+const merchantRepository = createMerchantRepository(db);
+const merchantService = createMerchantService(merchantRepository, storage);
+const menuRepository = createMenuRepository(db);
+const menuService = createMenuService({
+  repository: menuRepository,
+  withTransaction: (operation) => db.transaction((tx) => operation(createMenuRepository(tx))),
+  storage,
+  consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+});
 const deactivationRepository = createDeactivationRepository(db);
 const profile = createProfileRouter({
   service: createProfileService({
@@ -117,6 +133,18 @@ const app = createApp({
   auth,
   profile,
   admin,
+  merchants: createMerchantRouter(
+    merchantService,
+    authenticate ?? authUnavailable,
+    createMerchantImagesService({
+      repository: merchantRepository,
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+    }),
+  ),
+  menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
+    merchantService.findMembership(userId, merchantId),
+  ),
 });
 
 const server = createServer(app);

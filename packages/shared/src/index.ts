@@ -22,6 +22,41 @@ export {
 } from './auth.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
+  createMenuCategoryRequestSchema,
+  createMenuItemRequestSchema,
+  managedMenuResponseSchema,
+  menuCategorySummaryResponseSchema,
+  menuItemResponseSchema,
+  menuItemPhotoResponseSchema,
+  menuItemTagSchema,
+  menuResponseSchema,
+  reorderMenuCategoriesRequestSchema,
+  reorderMenuItemsRequestSchema,
+  setMenuItemAvailabilityRequestSchema,
+  updateMenuCategoryRequestSchema,
+  updateMenuItemRequestSchema,
+  type CreateMenuCategoryRequest,
+  type CreateMenuItemRequest,
+  type ManagedMenuResponse,
+  type MenuResponse,
+  type ReorderMenuCategoriesRequest,
+  type ReorderMenuItemsRequest,
+  type UpdateMenuCategoryRequest,
+  type UpdateMenuItemRequest,
+} from './menu.ts';
+export {
+  merchantPaymentMethodSchema,
+  merchantImageKindSchema,
+  merchantImagesResponseSchema,
+  merchantProfileResponseSchema,
+  merchantServiceSchema,
+  merchantSlugSchema,
+  updateMerchantProfileRequestSchema,
+  type MerchantProfileResponse,
+  type MerchantImageKind,
+  type UpdateMerchantProfileRequest,
+} from './merchants.ts';
+export {
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   imageContentTypeSchema,
