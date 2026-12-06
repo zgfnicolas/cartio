@@ -132,3 +132,11 @@ export {
   type WaitTime,
 } from './reviews.ts';
 export { webPaths, type WebPath } from './web-paths.ts';
+export {
+  stampExpirationDaysSchema,
+  stampProgramParamsSchema,
+  stampProgramResponseSchema,
+  updateStampProgramRequestSchema,
+  type StampProgramResponse,
+  type UpdateStampProgramRequest,
+} from './stamps.ts';

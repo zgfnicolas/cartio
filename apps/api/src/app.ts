@@ -18,6 +18,7 @@ import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.rout
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
+import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 
 export type AppDeps = {
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
@@ -28,6 +29,7 @@ export type AppDeps = {
   favorites?: Router;
   admin?: Router;
   merchantMetrics?: Router;
+  stampProgram?: Router;
   merchants?: Router;
   menu?: Router;
   reviews?: Router;
@@ -124,6 +126,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.profile) app.use(profilePaths.base, deps.profile);
   if (deps.admin) app.use(adminMerchantPaths.base, deps.admin);
   if (deps.merchantMetrics) app.use(merchantMetricsPaths.base, deps.merchantMetrics);
+  if (deps.stampProgram) app.use(stampProgramPaths.base, deps.stampProgram);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
   if (deps.menu) app.use(menuPaths.base, deps.menu);
   if (deps.reviews) app.use(reviewPaths.base, deps.reviews);

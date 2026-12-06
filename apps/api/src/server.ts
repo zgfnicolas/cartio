@@ -46,6 +46,9 @@ import { createMerchantMetricsService } from './modules/merchants/merchants-metr
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
+import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
+import { createStampProgramRouter } from './modules/stamps/stamps-program.routes.ts';
+import { createStampProgramService } from './modules/stamps/stamps-program.service.ts';
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
@@ -172,6 +175,11 @@ const app = createApp({
   admin,
   merchantMetrics: createMerchantMetricsRouter(
     merchantMetricsService,
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
+  stampProgram: createStampProgramRouter(
+    createStampProgramService({ repository: createStampProgramRepository(db) }),
     authenticate ?? authUnavailable,
     (userId, merchantId) => merchantService.findMembership(userId, merchantId),
   ),

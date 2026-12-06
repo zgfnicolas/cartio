@@ -212,6 +212,15 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
 - **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
 
+### Vencimiento de los sellos (#49)
+
+- **Rutas:** `GET` y `PUT /api/v1/merchants/:merchantId/stamp-program`, con `{ expirationDays, updatedAt }` y siempre `Cache-Control: no-store`.
+- **Permisos:** solo el dueño verificado del comercio activo, con la misma cadena que las métricas ([roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`.
+- **Validación:** `expirationDays` entero entre 30 y 365 (RN-06) con Zod; el `CHECK` de `stamp_programs` es la segunda barrera.
+- **Escritura:** un solo `INSERT … SELECT … ON CONFLICT DO UPDATE` que escribe solo si, en ese momento, el usuario es dueño vigente y verificado de un comercio activo; si no, `404`. Sin fila de programa (comercios creados fuera del alta), el `GET` devuelve 180 días con `updatedAt: null`.
+- **Sin efecto retroactivo:** cada sello guarda su `expires_at` al crearse y el cambio no toca `stamps`. `stampExpiresAt` en `stamps.rules.ts` es el cálculo que usa la creación de sellos (spec 4).
+- **Código:** módulo `stamps`, en `stamps-program.{repository,service,controller,routes}.ts` y `stamps.rules.ts`.
+
 ### Reseñas (#60)
 
 - **Ruta:** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.

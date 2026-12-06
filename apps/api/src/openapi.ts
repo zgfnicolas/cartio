@@ -23,6 +23,9 @@ import {
   merchantImagesResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
+  stampProgramParamsSchema,
+  stampProgramResponseSchema,
+  updateStampProgramRequestSchema,
   merchantProfileResponseSchema,
   merchantSlugSchema,
   menuItemPhotoResponseSchema,
@@ -56,6 +59,7 @@ import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
+import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
@@ -652,6 +656,46 @@ registry.registerPath({
     403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
     404: merchantNotFoundResponse,
     503: sessionsUnavailable,
+  },
+});
+
+const stampProgramPath = `${stampProgramPaths.base}/{merchantId}/stamp-program`;
+const stampProgramContent = { 'application/json': { schema: stampProgramResponseSchema } };
+const stampProgramErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: stampProgramPath,
+  description:
+    'Devuelve el vencimiento de los sellos del comercio (RN-06). Si nunca se cambió, son 180 días y updatedAt es null. Solo el dueño verificado.',
+  security: [{ bearerToken: [] }],
+  request: { params: stampProgramParamsSchema },
+  responses: {
+    200: { description: 'Vencimiento vigente de los sellos', content: stampProgramContent },
+    400: { description: 'Revisá el identificador del comercio' },
+    ...stampProgramErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: stampProgramPath,
+  description:
+    'Cambia el vencimiento de los sellos del comercio, entre 30 y 365 días (RN-06). Vale solo para los sellos nuevos: los existentes conservan su vencimiento. Solo el dueño verificado de un comercio activo.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: stampProgramParamsSchema,
+    body: { content: { 'application/json': { schema: updateStampProgramRequestSchema } } },
+  },
+  responses: {
+    200: { description: 'Vencimiento actualizado', content: stampProgramContent },
+    400: { description: 'Revisá los datos enviados: el plazo va de 30 a 365 días' },
+    ...stampProgramErrors,
   },
 });
 
