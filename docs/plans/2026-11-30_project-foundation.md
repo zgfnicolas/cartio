@@ -142,7 +142,7 @@ Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las se
 - [x] Fuentes con `next/font/google` (Bricolage Grotesque, Inter, Space Mono); rutas por carpetas de `app/`; TanStack Query
 - [x] `packages/shared` consumido desde su `dist`: `tsc -b --watch` al lado de `next dev` en `npm run dev`, y build de `shared` antes de `next build`
 - [x] Rewrite de `/api` a `localhost:3000` en `next.config.ts`, solo en desarrollo, sin CORS; `npm run dev:https` (`next dev --experimental-https`) para probar en el celular
-- [ ] Cliente HTTP propio sobre `fetch`, solo de cliente, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
+- [x] Cliente HTTP propio sobre `fetch`, solo de cliente, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
 - [x] PWA instalable: `app/manifest.ts` y un service worker propio; la interfaz en caché y la API siempre por red; "Sin conexión" sin red
 - [ ] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto (hecho en #69); en una vista previa, `/api/health/ready` y el SSE pasan por el rewrite (ADR 0013): queda en #146
 - [ ] Pantallas de registro, verificación, login y recuperación de contraseña, y página de términos y privacidad

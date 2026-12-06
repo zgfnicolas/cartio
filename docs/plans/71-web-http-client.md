@@ -106,6 +106,7 @@ Cada pedido:
 - `CHANGELOG.md` › `[Sin publicar]`: el cliente y el aviso de RNF-10.
 - Sin cambios en ADR: el diseño cumple ADR 0004, 0011 y 0013. Si al revisar se pide adoptar `problemDetailsSchema` en la API, va a un ticket aparte.
 - `/evaluate` antes del PR; commit, push y PR con permiso, `Closes #71` y `Refs: RNF-10`.
+- **Hecho así:** el README documenta también el refresh único y `session.refreshSession()`, porque #73 lo necesita. Los nombres de esquema del ejemplo son ilustrativos. La rama se renombra a `feat/71-cliente-http-web` antes del push.
 
 ## Verificación
 - `npm test`, `npm run lint` y `npm run typecheck` en verde desde la raíz; `npm run build -w apps/web` compila.

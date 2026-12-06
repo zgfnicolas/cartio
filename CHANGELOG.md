@@ -4,6 +4,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Cliente HTTP de la web (#71), solo de cliente y tipado con los esquemas de `packages/shared` (ADR 0011):
+  - `apiClient` con `get`, `post`, `put`, `patch` y `delete`; valida el cuerpo antes de enviarlo y la respuesta al recibirla;
+  - errores RFC 9457 como `ApiError` y mensajes en español por `code`, sin mostrar nunca el `title` de la API; `problemDetailsSchema` en `packages/shared`;
+  - access token solo en memoria y refresh único ante un 401, dentro de la pestaña y entre pestañas (Web Locks), para no reusar una rotación (ADR 0004);
+  - reintento con espera exponencial ante `502`, `503`, `504` o un corte de red, y el aviso "Estamos despertando el servidor…" a los 3 s (RNF-10).
 - Web base y PWA (#69), con Next.js 16.4.6 (App Router) como frontend puro (ADR 0013):
   - Tailwind CSS 4 con los tokens de `docs/design.md`, fuentes con `next/font/google`, TanStack Query y `components.json` de shadcn/ui;
   - `npm run dev` levanta `shared` (recompila al cambiar), la API y la web en `:5173`, con rewrite de `/api` solo en desarrollo; `npm run dev:https` para el celular;
