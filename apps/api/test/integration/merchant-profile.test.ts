@@ -1,7 +1,8 @@
-import { merchantProfileResponseSchema } from '@cartio/shared';
+import { randomUUID } from 'node:crypto';
+import { merchantProfileResponseSchema, photoUploadResponseSchema } from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDb } from '../../src/db/client.ts';
 import {
@@ -12,8 +13,11 @@ import {
   type users,
 } from '../../src/db/schema/index.ts';
 import { createAccessTokenService } from '../../src/lib/access-token.ts';
+import { createImageStorage, type ImageStorage } from '../../src/lib/storage/storage.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
+import { ApiError } from '../../src/middlewares/problem.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
+import { createMerchantImagesService } from '../../src/modules/merchants/merchants-images.service.ts';
 import { createMerchantRepository } from '../../src/modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from '../../src/modules/merchants/merchants.routes.ts';
 import { createMerchantService } from '../../src/modules/merchants/merchants.service.ts';
@@ -40,6 +44,23 @@ function setup(beforeWrite?: () => Promise<void>) {
   const tokens = createAccessTokenService({ secret: TEST_JWT_SECRET, now });
   const authRepository = createAuthRepository(db, now);
   const repository = createMerchantRepository(db);
+  const storage = {
+    ...createImageStorage(null),
+    createSignedUpload: vi.fn<ImageStorage['createSignedUpload']>(({ ownerId, imageKind }) =>
+      Promise.resolve({
+        path: imagePath(ownerId, imageKind ?? 'logo'),
+        uploadUrl: 'https://storage.example.test/signed-upload',
+        token: 'signed-token',
+      }),
+    ),
+    verifyUploadedImage: vi
+      .fn<ImageStorage['verifyUploadedImage']>()
+      .mockResolvedValue({ size: 1024, contentType: 'image/png' }),
+    publicUrl: vi.fn((path: string) => `https://storage.example.test/${path}`),
+    remove: vi.fn<ImageStorage['remove']>().mockResolvedValue(undefined),
+  };
+  const logger = { warn: vi.fn() };
+  const consumePhotoQuota = vi.fn<(userId: string) => void>();
   const service = createMerchantService(
     {
       ...repository,
@@ -48,6 +69,7 @@ function setup(beforeWrite?: () => Promise<void>) {
         return repository.updateOwnedProfile(...args);
       },
     },
+    storage,
     now,
   );
   const router = createMerchantRouter(
@@ -56,6 +78,7 @@ function setup(beforeWrite?: () => Promise<void>) {
       verifyAccessToken: (token) => tokens.verify(token),
       findActivePrincipal: (userId, claims) => authRepository.findActivePrincipal(userId, claims),
     }),
+    createMerchantImagesService({ repository, storage, consumePhotoQuota, logger, now }),
   );
   const http = request(
     createApp({
@@ -67,6 +90,9 @@ function setup(beforeWrite?: () => Promise<void>) {
   return {
     clock,
     http,
+    storage,
+    logger,
+    consumePhotoQuota,
     tokenFor: (user: typeof users.$inferSelect) =>
       tokens.sign({
         userId: user.id,
@@ -105,6 +131,8 @@ describe('ficha pública y perfil del comercio', () => {
       socialLinks: {},
       services: ['wifi'],
       paymentMethods: ['cash'],
+      logoUrl: null,
+      coverUrl: null,
       openingHours: [
         { dayOfWeek: 1, opensAt: '00:00', closesAt: '00:00' },
         { dayOfWeek: 6, opensAt: '20:00', closesAt: '02:00' },
@@ -266,5 +294,175 @@ describe('ficha pública y perfil del comercio', () => {
       const [stored] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
       expect(stored?.description).toBeNull();
     }
+  });
+});
+
+const imagePath = (merchantId: string, kind: string) =>
+  `merchants/${merchantId}/${kind}/${randomUUID()}.png`;
+
+async function setupImages() {
+  const app = setup();
+  const merchant = await createTestMerchant();
+  const owner = await createUser(db, { emailVerifiedAt: app.clock.now() });
+  await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
+  const token = await app.tokenFor(owner);
+  const image = (kind: string) => `${root}/${merchant.id}/images/${kind}`;
+  return {
+    ...app,
+    merchant,
+    owner,
+    token,
+    image,
+    sign: (kind: string, merchantId = merchant.id) =>
+      app.http
+        .post(`${root}/${merchantId}/images/${kind}/upload-url`)
+        .auth(token, { type: 'bearer' })
+        .send({ contentType: 'image/png' }),
+    confirm: (kind: string, path: string) =>
+      app.http.put(image(kind)).auth(token, { type: 'bearer' }).send({ path }),
+    getProfile: () => app.http.get(`${root}/${merchant.slug}`),
+  };
+}
+
+describe('imágenes del comercio', () => {
+  it('rn17 firma logo y portada, guarda sus rutas y las publica como URLs', async () => {
+    const { merchant, owner, sign, confirm, getProfile, storage, consumePhotoQuota } =
+      await setupImages();
+    const logo = photoUploadResponseSchema.parse(
+      (await sign('logo', merchant.id.toUpperCase()).expect(201)).body,
+    ).path;
+    const cover = photoUploadResponseSchema.parse((await sign('cover').expect(201)).body).path;
+    expect(storage.createSignedUpload).toHaveBeenCalledWith({
+      folder: 'merchants',
+      ownerId: merchant.id,
+      imageKind: 'logo',
+      contentType: 'image/png',
+    });
+    expect(consumePhotoQuota.mock.calls).toEqual([[owner.id], [owner.id]]);
+
+    await confirm('logo', logo).expect(200, { logoUrl: storage.publicUrl(logo), coverUrl: null });
+    await confirm('cover', cover).expect(200, {
+      logoUrl: storage.publicUrl(logo),
+      coverUrl: storage.publicUrl(cover),
+    });
+    const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
+    expect(saved).toMatchObject({ logoUrl: logo, coverUrl: cover });
+    const profile = await getProfile().expect(200);
+    expect(merchantProfileResponseSchema.parse(profile.body)).toMatchObject({
+      logoUrl: storage.publicUrl(logo),
+      coverUrl: storage.publicUrl(cover),
+    });
+  });
+
+  it('rn22 y rn24 limitan los dos pasos al dueño verificado de un comercio activo', async () => {
+    const { merchant, owner, http, image, token, tokenFor, storage, consumePhotoQuota } =
+      await setupImages();
+    const staff = await createUser(db, { emailVerifiedAt: new Date() });
+    const outsider = await createUser(db, { emailVerifiedAt: new Date() });
+    const unverified = await createUser(db);
+    await createMerchantMember(db, merchant.id, { userId: staff.id, role: 'staff' });
+    const requests = () => [
+      http.post(`${image('logo')}/upload-url`).send({ contentType: 'image/png' }),
+      http.put(image('logo')).send({ path: imagePath(merchant.id, 'logo') }),
+    ];
+    for (const call of requests()) await call.expect(401).expect('Content-Type', problem);
+    for (const [user, status] of [
+      [staff, 403],
+      [outsider, 404],
+    ] as const) {
+      const bearer = await tokenFor(user);
+      for (const call of requests()) await call.auth(bearer, { type: 'bearer' }).expect(status);
+    }
+    await db
+      .update(merchantMembers)
+      .set({ userId: unverified.id })
+      .where(eq(merchantMembers.userId, owner.id));
+    const unverifiedToken = await tokenFor(unverified);
+    for (const call of requests()) await call.auth(unverifiedToken, { type: 'bearer' }).expect(403);
+    await db
+      .update(merchantMembers)
+      .set({ userId: owner.id })
+      .where(eq(merchantMembers.userId, unverified.id));
+    await db.update(merchants).set({ active: false }).where(eq(merchants.id, merchant.id));
+    for (const call of requests()) await call.auth(token, { type: 'bearer' }).expect(404);
+    expect(storage.createSignedUpload).not.toHaveBeenCalled();
+    expect(storage.verifyUploadedImage).not.toHaveBeenCalled();
+    expect(consumePhotoQuota).not.toHaveBeenCalled();
+  });
+
+  it('rn17 rechaza rutas ajenas, tipos inválidos y subidas inválidas sin cambiar la ficha', async () => {
+    const { merchant, http, image, token, confirm, getProfile, storage } = await setupImages();
+    await http
+      .post(`${image('logo')}/upload-url`)
+      .auth(token, { type: 'bearer' })
+      .send({ contentType: 'image/gif' })
+      .expect(400);
+    await confirm('banner', imagePath(merchant.id, 'logo')).expect(400);
+    await confirm('logo', imagePath(randomUUID(), 'logo')).expect(400);
+    await confirm('logo', imagePath(merchant.id, 'cover')).expect(400);
+    expect(storage.verifyUploadedImage).not.toHaveBeenCalled();
+
+    storage.verifyUploadedImage.mockRejectedValueOnce(
+      new ApiError(400, 'invalid_image', 'Imagen inválida'),
+    );
+    await confirm('logo', imagePath(merchant.id, 'logo'))
+      .expect(400)
+      .expect('Content-Type', problem);
+    const profile = await getProfile().expect(200);
+    expect(profile.body).toMatchObject({ logoUrl: null, coverUrl: null });
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('rn17 borra la imagen anterior tras confirmar el cambio y permite reintentar la confirmación', async () => {
+    const { merchant, confirm, storage, logger } = await setupImages();
+    const previous = imagePath(merchant.id, 'logo');
+    const current = imagePath(merchant.id, 'logo');
+    const cover = imagePath(merchant.id, 'cover');
+    await confirm('logo', previous).expect(200);
+    await confirm('cover', cover).expect(200);
+    storage.remove.mockImplementationOnce(async () => {
+      const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
+      expect(saved).toMatchObject({ logoUrl: current, coverUrl: cover });
+    });
+    await confirm('logo', current).expect(200);
+    await confirm('logo', current).expect(200);
+    expect(storage.verifyUploadedImage).toHaveBeenCalledTimes(3);
+    expect(storage.remove).toHaveBeenCalledExactlyOnceWith([previous]);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('mantiene el reemplazo y registra la ruta si falla la limpieza en Storage', async () => {
+    const { merchant, confirm, getProfile, storage, logger } = await setupImages();
+    const previous = imagePath(merchant.id, 'cover');
+    const current = imagePath(merchant.id, 'cover');
+    await confirm('cover', previous).expect(200);
+    storage.remove.mockRejectedValueOnce(new Error('Storage no disponible'));
+    await confirm('cover', current).expect(200);
+    const profile = await getProfile().expect(200);
+    expect(profile.body).toMatchObject({ logoUrl: null, coverUrl: storage.publicUrl(current) });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'merchant.image_cleanup_failed',
+        merchantId: merchant.id,
+        path: previous,
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('serializa reemplazos concurrentes y conserva el objeto que queda vigente', async () => {
+    const { merchant, confirm, getProfile, storage } = await setupImages();
+    const first = imagePath(merchant.id, 'logo');
+    const second = imagePath(merchant.id, 'logo');
+    await Promise.all([confirm('logo', first).expect(200), confirm('logo', second).expect(200)]);
+    const [saved] = await db.select().from(merchants).where(eq(merchants.id, merchant.id));
+    expect([first, second]).toContain(saved?.logoUrl);
+    expect(storage.remove).toHaveBeenCalledExactlyOnceWith([
+      saved?.logoUrl === first ? second : first,
+    ]);
+    const profile = await getProfile().expect(200);
+    expect(merchantProfileResponseSchema.parse(profile.body).logoUrl).toBe(
+      storage.publicUrl(saved?.logoUrl ?? ''),
+    );
   });
 });

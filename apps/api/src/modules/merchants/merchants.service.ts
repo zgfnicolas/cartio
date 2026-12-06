@@ -1,15 +1,32 @@
 import type { UpdateMerchantProfileRequest } from '@cartio/shared';
+import type { ImageStorage } from '../../lib/storage/storage.ts';
 import type { MerchantRepository } from './merchants.repository.ts';
 
 export class MerchantProfileNotFoundError extends Error {}
 
 type MerchantRow = Awaited<ReturnType<MerchantRepository['findPublicBySlug']>>;
 
-function toProfile(merchant: MerchantRow) {
+export function toMerchantImages(
+  { logoPath, coverPath }: { logoPath: string | null; coverPath: string | null },
+  storage: Pick<ImageStorage, 'publicUrl'>,
+) {
+  function publicUrl(path: string | null) {
+    if (!path) return null;
+    try {
+      return storage.publicUrl(path);
+    } catch {
+      return null;
+    }
+  }
+  return { logoUrl: publicUrl(logoPath), coverUrl: publicUrl(coverPath) };
+}
+
+function toProfile(merchant: MerchantRow, storage: Pick<ImageStorage, 'publicUrl'>) {
   if (!merchant) throw new MerchantProfileNotFoundError();
-  const { location, openingHours, ...profile } = merchant;
+  const { location, openingHours, logoPath, coverPath, ...profile } = merchant;
   return {
     ...profile,
+    ...toMerchantImages({ logoPath, coverPath }, storage),
     location: { longitude: location.x, latitude: location.y },
     openingHours: openingHours.map(({ dayOfWeek, opensAt, closesAt }) => ({
       dayOfWeek,
@@ -20,7 +37,11 @@ function toProfile(merchant: MerchantRow) {
 }
 
 export function createMerchantService(
-  repository: MerchantRepository,
+  repository: Pick<
+    MerchantRepository,
+    'findMembership' | 'findPublicBySlug' | 'updateOwnedProfile'
+  >,
+  storage: Pick<ImageStorage, 'publicUrl'>,
   now: () => Date = () => new Date(),
 ) {
   return {
@@ -29,11 +50,14 @@ export function createMerchantService(
     },
 
     async getPublicProfile(slug: string) {
-      return toProfile(await repository.findPublicBySlug(slug));
+      return toProfile(await repository.findPublicBySlug(slug), storage);
     },
 
     async updateProfile(userId: string, merchantId: string, patch: UpdateMerchantProfileRequest) {
-      return toProfile(await repository.updateOwnedProfile(userId, merchantId, patch, now()));
+      return toProfile(
+        await repository.updateOwnedProfile(userId, merchantId, patch, now()),
+        storage,
+      );
     },
   };
 }

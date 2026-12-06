@@ -33,6 +33,7 @@ import {
   createAuthSessionsRouter,
 } from './modules/auth/auth.routes.ts';
 import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
@@ -85,6 +86,7 @@ auth.use(
   }),
 );
 const storage = createImageStorage(storageConfig);
+const merchantRepository = createMerchantRepository(db);
 const deactivationRepository = createDeactivationRepository(db);
 const profile = createProfileRouter({
   service: createProfileService({
@@ -121,8 +123,14 @@ const app = createApp({
   profile,
   admin,
   merchants: createMerchantRouter(
-    createMerchantService(createMerchantRepository(db)),
+    createMerchantService(merchantRepository, storage),
     authenticate ?? authUnavailable,
+    createMerchantImagesService({
+      repository: merchantRepository,
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+      logger,
+    }),
   ),
 });
 

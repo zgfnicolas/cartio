@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Logo y portada del comercio (#44). El dueño verificado puede subir y reemplazar ambas imágenes mediante subidas firmadas. La ficha pública devuelve sus URLs (RN-17, RN-22 y RN-24).
 - Ficha pública y edición del perfil del comercio (#43). La ficha muestra los datos públicos y horarios de comercios activos. El dueño verificado puede editar los datos de su propio comercio (HU-04, HU-27, RN-22 y RN-24).
 - Web base y PWA (#69), con Next.js 16.4.6 (App Router) como frontend puro (ADR 0013):
   - Tailwind CSS 4 con los tokens de `docs/design.md`, fuentes con `next/font/google`, TanStack Query y `components.json` de shadcn/ui;

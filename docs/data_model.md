@@ -183,7 +183,8 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 |---|---|---|---|
 | id, name, slug | UUID, TEXT, TEXT (único) | No | El `slug` va en la URL de la ficha |
 | type_slug | TEXT (FK merchant_types) | No | Tipo de comercio |
-| description, logo_url, cover_url | TEXT | Sí | Perfil e imágenes (Supabase Storage) |
+| description | TEXT | Sí | Descripción pública |
+| logo_url, cover_url | TEXT | Sí | Rutas firmadas por la API en Supabase Storage (`merchants/<id>/logo/<uuid>.<ext>` y `merchants/<id>/cover/<uuid>.<ext>`). La API arma las URLs públicas al responder (RN-17, #44) |
 | address, location | TEXT, geometry(Point, 4326) | No | Obligatorios (RN-20, RN-04) |
 | phone, whatsapp, social_links | TEXT, TEXT, JSONB | Sí / Sí / No | Contacto |
 | payment_methods, services | TEXT[] | No | Listas cerradas |

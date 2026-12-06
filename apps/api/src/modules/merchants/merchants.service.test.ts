@@ -14,6 +14,8 @@ const merchant = {
   phone: null,
   whatsapp: null,
   socialLinks: {},
+  logoPath: null,
+  coverPath: null,
   priceRange: 2,
   services: [],
   paymentMethods: [],
@@ -29,7 +31,10 @@ function setup() {
       .fn<MerchantRepository['updateOwnedProfile']>()
       .mockResolvedValue(merchant),
   };
-  return { service: createMerchantService(repository, () => now), repository };
+  return {
+    service: createMerchantService(repository, { publicUrl: vi.fn() }, () => now),
+    repository,
+  };
 }
 
 describe('ficha y perfil del comercio', () => {

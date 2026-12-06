@@ -68,14 +68,22 @@ export const updateMerchantProfileRequestSchema = z
     'Indicá al menos un dato del perfil para cambiar',
   );
 
+export const merchantImageKindSchema = z.enum(['logo', 'cover']);
+export const merchantImagesResponseSchema = z.strictObject({
+  logoUrl: z.url().nullable(),
+  coverUrl: z.url().nullable(),
+});
+
 export const merchantProfileResponseSchema = z.strictObject({
   id: z.uuid(),
   slug: merchantSlugSchema,
   name: z.string(),
   typeSlug: merchantTypeSchema,
   ...profileFields,
+  ...merchantImagesResponseSchema.shape,
   openingHours: z.array(openingHoursSchema),
 });
 
 export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileRequestSchema>;
 export type MerchantProfileResponse = z.infer<typeof merchantProfileResponseSchema>;
+export type MerchantImageKind = z.infer<typeof merchantImageKindSchema>;

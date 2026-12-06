@@ -9,6 +9,8 @@ import {
   forgotPasswordResponseSchema,
   healthResponseSchema,
   loginRequestSchema,
+  merchantImageKindSchema,
+  merchantImagesResponseSchema,
   merchantProfileResponseSchema,
   merchantSlugSchema,
   photoUploadRequestSchema,
@@ -368,7 +370,10 @@ registry.registerPath({
     params: z.object({ merchant: merchantSlugSchema.describe('Slug público del comercio') }),
   },
   responses: {
-    200: { description: 'Ficha pública del comercio activo', content: merchantProfileContent },
+    200: {
+      description: 'Ficha pública del comercio activo con logo y portada',
+      content: merchantProfileContent,
+    },
     404: merchantNotFoundResponse,
   },
 });
@@ -391,6 +396,58 @@ registry.registerPath({
     403: { description: 'La membresía o el estado de verificación no permite editar' },
     404: merchantNotFoundResponse,
     503: sessionsUnavailable,
+  },
+});
+
+const merchantImagePath = `${merchantPaths.base}/{merchantId}/images/{kind}`;
+const merchantImageParams = z.object({ merchantId: z.uuid(), kind: merchantImageKindSchema });
+const merchantImageErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+  503: storageUnavailable,
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantImagePath}/upload-url`,
+  description: 'El dueño solicita una subida firmada para el logo o la portada (RN-17).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantImageParams,
+    body: { required: true, content: { 'application/json': { schema: photoUploadRequestSchema } } },
+  },
+  responses: {
+    ...merchantImageErrors,
+    201: {
+      description: 'Subida firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados y el formato de la imagen' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: merchantImagePath,
+  description:
+    'Confirma la ruta firmada del logo o la portada. La API acepta JPG, PNG y WebP de hasta 2 MB (RN-17).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantImageParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    ...merchantImageErrors,
+    200: {
+      description: 'Imágenes públicas del comercio actualizadas',
+      content: { 'application/json': { schema: merchantImagesResponseSchema } },
+    },
+    400: { description: 'La ruta no corresponde a la imagen o el archivo incumple RN-17' },
   },
 });
 

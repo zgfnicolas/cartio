@@ -23,11 +23,14 @@ export {
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export {
   merchantPaymentMethodSchema,
+  merchantImageKindSchema,
+  merchantImagesResponseSchema,
   merchantProfileResponseSchema,
   merchantServiceSchema,
   merchantSlugSchema,
   updateMerchantProfileRequestSchema,
   type MerchantProfileResponse,
+  type MerchantImageKind,
   type UpdateMerchantProfileRequest,
 } from './merchants.ts';
 export {

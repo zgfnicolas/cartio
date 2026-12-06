@@ -1,7 +1,9 @@
-import type { UpdateMerchantProfileRequest } from '@cartio/shared';
+import type { MerchantImageKind, UpdateMerchantProfileRequest } from '@cartio/shared';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { merchantMembers, merchants, openingHours, users } from '../../db/schema/index.ts';
+
+const imageColumns = { logoPath: merchants.logoUrl, coverPath: merchants.coverUrl };
 
 const publicColumns = {
   id: merchants.id,
@@ -17,6 +19,7 @@ const publicColumns = {
   priceRange: merchants.priceRange,
   services: merchants.services,
   paymentMethods: merchants.paymentMethods,
+  ...imageColumns,
 };
 
 const forMember = (userId: string, merchantId: string) =>
@@ -33,6 +36,64 @@ function findOpeningHours(db: Pick<Db, 'select'>, merchantId: string) {
     .where(eq(openingHours.merchantId, merchantId))
     .orderBy(openingHours.dayOfWeek, openingHours.opensAt, openingHours.closesAt);
 }
+
+async function lockOwnedMerchant(db: Pick<Db, 'select'>, userId: string, merchantId: string) {
+  // Primero se bloquea el usuario, después el comercio y su membresía, como en el #43.
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, userId),
+        eq(users.role, 'customer'),
+        isNull(users.deactivatedAt),
+        isNotNull(users.emailVerifiedAt),
+      ),
+    )
+    .for('update');
+  if (!user) return undefined;
+
+  const [merchant] = await db
+    .select(imageColumns)
+    .from(merchants)
+    .where(and(eq(merchants.id, merchantId), eq(merchants.active, true)))
+    .for('update');
+  if (!merchant) return undefined;
+
+  const [owner] = await db
+    .select({ userId: merchantMembers.userId })
+    .from(merchantMembers)
+    .where(and(forMember(userId, merchantId), eq(merchantMembers.role, 'owner')))
+    .for('update');
+  return owner && merchant;
+}
+
+function createMerchantImageTransaction(db: Pick<Db, 'select' | 'update'>) {
+  return {
+    lockOwnedMerchant: (userId: string, merchantId: string) =>
+      lockOwnedMerchant(db, userId, merchantId),
+
+    async lockMerchantImages(merchantId: string) {
+      const [merchant] = await db
+        .select(imageColumns)
+        .from(merchants)
+        .where(eq(merchants.id, merchantId))
+        .for('update');
+      return merchant;
+    },
+
+    async setImagePath(merchantId: string, kind: MerchantImageKind, path: string, now: Date) {
+      const [merchant] = await db
+        .update(merchants)
+        .set({ ...(kind === 'logo' ? { logoUrl: path } : { coverUrl: path }), updatedAt: now })
+        .where(eq(merchants.id, merchantId))
+        .returning(imageColumns);
+      return merchant;
+    },
+  };
+}
+
+export type MerchantImageTransaction = ReturnType<typeof createMerchantImageTransaction>;
 
 export function createMerchantRepository(db: Db) {
   return {
@@ -60,34 +121,7 @@ export function createMerchantRepository(db: Db) {
       now: Date,
     ) {
       return db.transaction(async (tx) => {
-        // Orden compartido con la baja y el alta: primero el usuario, después el comercio y su membresía.
-        const [user] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(
-            and(
-              eq(users.id, userId),
-              eq(users.role, 'customer'),
-              isNull(users.deactivatedAt),
-              isNotNull(users.emailVerifiedAt),
-            ),
-          )
-          .for('update');
-        if (!user) return undefined;
-
-        const [merchant] = await tx
-          .select({ id: merchants.id })
-          .from(merchants)
-          .where(and(eq(merchants.id, merchantId), eq(merchants.active, true)))
-          .for('update');
-        if (!merchant) return undefined;
-
-        const [owner] = await tx
-          .select({ userId: merchantMembers.userId })
-          .from(merchantMembers)
-          .where(and(forMember(userId, merchantId), eq(merchantMembers.role, 'owner')))
-          .for('update');
-        if (!owner) return undefined;
+        if (!(await lockOwnedMerchant(tx, userId, merchantId))) return undefined;
 
         const [updated] = await tx
           .update(merchants)
@@ -100,6 +134,10 @@ export function createMerchantRepository(db: Db) {
           .returning(publicColumns);
         return updated && { ...updated, openingHours: await findOpeningHours(tx, updated.id) };
       });
+    },
+
+    imageTransaction<T>(operation: (transaction: MerchantImageTransaction) => Promise<T>) {
+      return db.transaction((tx) => operation(createMerchantImageTransaction(tx)));
     },
   };
 }
