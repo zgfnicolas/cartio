@@ -33,6 +33,9 @@ import {
   createAuthSessionsRouter,
 } from './modules/auth/auth.routes.ts';
 import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
+import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
+import { createMerchantService } from './modules/merchants/merchants.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -117,6 +120,10 @@ const app = createApp({
   auth,
   profile,
   admin,
+  merchants: createMerchantRouter(
+    createMerchantService(createMerchantRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
 });
 
 const server = createServer(app);
