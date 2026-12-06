@@ -1,15 +1,83 @@
-import { eq } from 'drizzle-orm';
-import type { CreateMerchantRequest } from '@cartio/shared';
+import type { CreateMerchantRequest, UpdateAdminMerchantRequest } from '@cartio/shared';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   merchantMembers,
   merchants,
   merchantTypes,
   openingHours,
+  redemptions,
   stampPrograms,
+  users,
 } from '../../db/schema/index.ts';
 
-export function createAdminMerchantTransaction(db: Pick<Db, 'select' | 'insert'>) {
+type SelectDb = Pick<Db, 'select'>;
+type TransactionDb = Pick<Db, 'select' | 'insert' | 'update' | 'delete'>;
+
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+function findOpeningHours(db: SelectDb, merchantId: string) {
+  return db
+    .select({
+      dayOfWeek: openingHours.dayOfWeek,
+      opensAt: openingHours.opensAt,
+      closesAt: openingHours.closesAt,
+    })
+    .from(openingHours)
+    .where(eq(openingHours.merchantId, merchantId))
+    .orderBy(openingHours.dayOfWeek, openingHours.opensAt, openingHours.closesAt);
+}
+
+async function findDetailById(db: SelectDb, merchantId: string) {
+  const [row] = await db
+    .select({
+      id: merchants.id,
+      slug: merchants.slug,
+      name: merchants.name,
+      typeSlug: merchants.typeSlug,
+      description: merchants.description,
+      address: merchants.address,
+      location: merchants.location,
+      phone: merchants.phone,
+      whatsapp: merchants.whatsapp,
+      socialLinks: merchants.socialLinks,
+      priceRange: merchants.priceRange,
+      services: merchants.services,
+      paymentMethods: merchants.paymentMethods,
+      logoPath: merchants.logoUrl,
+      coverPath: merchants.coverUrl,
+      active: merchants.active,
+      createdAt: merchants.createdAt,
+      updatedAt: merchants.updatedAt,
+      stampExpirationDays: stampPrograms.expirationDays,
+      ownerId: users.id,
+      ownerName: users.name,
+      ownerEmail: users.email,
+    })
+    .from(merchants)
+    .leftJoin(stampPrograms, eq(stampPrograms.merchantId, merchants.id))
+    .leftJoin(
+      merchantMembers,
+      and(eq(merchantMembers.merchantId, merchants.id), eq(merchantMembers.role, 'owner')),
+    )
+    .leftJoin(users, eq(users.id, merchantMembers.userId))
+    .where(eq(merchants.id, merchantId));
+
+  if (!row) return undefined;
+  const hours = await findOpeningHours(db, row.id);
+  const { ownerId, ownerName, ownerEmail, stampExpirationDays, ...merchant } = row;
+  return {
+    ...merchant,
+    stampExpirationDays: stampExpirationDays ?? 180,
+    owner:
+      ownerId && ownerName && ownerEmail
+        ? { id: ownerId, name: ownerName, email: ownerEmail }
+        : null,
+    openingHours: hours,
+  };
+}
+
+export function createAdminMerchantTransaction(db: TransactionDb) {
   return {
     async hasMerchantType(slug: CreateMerchantRequest['typeSlug']) {
       const [type] = await db
@@ -50,7 +118,160 @@ export function createAdminMerchantTransaction(db: Pick<Db, 'select' | 'insert'>
     async assignOwner(merchantId: string, userId: string) {
       await db.insert(merchantMembers).values({ merchantId, userId, role: 'owner' });
     },
+
+    async lockMerchant(merchantId: string) {
+      const [merchant] = await db
+        .select({ id: merchants.id, active: merchants.active })
+        .from(merchants)
+        .where(eq(merchants.id, merchantId))
+        .for('update');
+      return merchant;
+    },
+
+    async updateMerchant(
+      merchantId: string,
+      { location, openingHours: hours, ...patch }: UpdateAdminMerchantRequest,
+      now: Date,
+    ) {
+      await db
+        .update(merchants)
+        .set({
+          ...patch,
+          ...(location && { location: { x: location.longitude, y: location.latitude } }),
+          updatedAt: now,
+        })
+        .where(eq(merchants.id, merchantId));
+      if (hours) {
+        await db.delete(openingHours).where(eq(openingHours.merchantId, merchantId));
+        await db.insert(openingHours).values(hours.map((hour) => ({ merchantId, ...hour })));
+      }
+    },
+
+    async lockTargetOwnerByEmail(email: string) {
+      // Mismo orden de bloqueo que la baja (#41): primero la fila de users antes de merchant_members.
+      const [user] = await db
+        .select({
+          id: users.id,
+          role: users.role,
+          emailVerifiedAt: users.emailVerifiedAt,
+          deactivatedAt: users.deactivatedAt,
+        })
+        .from(users)
+        .where(eq(users.email, email))
+        .for('update');
+      return user;
+    },
+
+    async lockOwnerMembership(merchantId: string) {
+      const [owner] = await db
+        .select({ userId: merchantMembers.userId })
+        .from(merchantMembers)
+        .where(and(eq(merchantMembers.merchantId, merchantId), eq(merchantMembers.role, 'owner')))
+        .for('update');
+      return owner;
+    },
+
+    async removeOwnerMembership(merchantId: string, userId: string) {
+      await db
+        .delete(merchantMembers)
+        .where(
+          and(
+            eq(merchantMembers.merchantId, merchantId),
+            eq(merchantMembers.userId, userId),
+            eq(merchantMembers.role, 'owner'),
+          ),
+        );
+    },
+
+    async promoteOrAssignOwner(merchantId: string, userId: string) {
+      // Si el nuevo dueño ya era empleado en este comercio, se promueve su membresía a owner.
+      await db
+        .insert(merchantMembers)
+        .values({ merchantId, userId, role: 'owner' })
+        .onConflictDoUpdate({
+          target: [merchantMembers.userId, merchantMembers.merchantId],
+          set: { role: 'owner' },
+        });
+    },
+
+    async setMerchantActive(merchantId: string, active: boolean, now: Date) {
+      await db
+        .update(merchants)
+        .set({ active, updatedAt: now })
+        .where(eq(merchants.id, merchantId));
+    },
+
+    async cancelPendingRedemptions(merchantId: string, now: Date) {
+      // RN-24: al desactivar el comercio se cancelan sus canjes pendientes.
+      const cancelled = await db
+        .update(redemptions)
+        .set({ status: 'cancelled', cancelledAt: now })
+        .where(and(eq(redemptions.merchantId, merchantId), eq(redemptions.status, 'pending')))
+        .returning({ id: redemptions.id });
+      return cancelled.length;
+    },
+
+    findDetailById: (merchantId: string) => findDetailById(db, merchantId),
   };
 }
 
 export type AdminMerchantTransaction = ReturnType<typeof createAdminMerchantTransaction>;
+
+export function createAdminMerchantRepository(db: Db) {
+  return {
+    async list(filters: {
+      active?: boolean | undefined;
+      search?: string | undefined;
+      cursor?: { createdAt: string; id: string } | undefined;
+      limit: number;
+    }) {
+      const pattern = filters.search ? `%${escapeLike(filters.search)}%` : undefined;
+      const rows = await db
+        .select({
+          id: merchants.id,
+          slug: merchants.slug,
+          name: merchants.name,
+          typeSlug: merchants.typeSlug,
+          address: merchants.address,
+          priceRange: merchants.priceRange,
+          active: merchants.active,
+          createdAt: merchants.createdAt,
+          updatedAt: merchants.updatedAt,
+          ownerId: users.id,
+          ownerName: users.name,
+          ownerEmail: users.email,
+        })
+        .from(merchants)
+        .leftJoin(
+          merchantMembers,
+          and(eq(merchantMembers.merchantId, merchants.id), eq(merchantMembers.role, 'owner')),
+        )
+        .leftJoin(users, eq(users.id, merchantMembers.userId))
+        .where(
+          and(
+            filters.active === undefined ? undefined : eq(merchants.active, filters.active),
+            pattern
+              ? or(ilike(merchants.name, pattern), ilike(merchants.slug, pattern))
+              : undefined,
+            filters.cursor
+              ? sql`(${merchants.createdAt}, ${merchants.id}) < (${filters.cursor.createdAt}::timestamptz, ${filters.cursor.id}::uuid)`
+              : undefined,
+          ),
+        )
+        .orderBy(desc(merchants.createdAt), desc(merchants.id))
+        .limit(filters.limit + 1);
+
+      return rows.map(({ ownerId, ownerName, ownerEmail, ...row }) => ({
+        ...row,
+        owner:
+          ownerId && ownerName && ownerEmail
+            ? { id: ownerId, name: ownerName, email: ownerEmail }
+            : null,
+      }));
+    },
+
+    findById: (merchantId: string) => findDetailById(db, merchantId),
+  };
+}
+
+export type AdminMerchantReadRepository = ReturnType<typeof createAdminMerchantRepository>;

@@ -4,6 +4,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Administración de comercios (#48). Listado admin con desactivados y paginación por cursor, detalle, edición, transferencia de dueño (RN-20, RN-27), desactivación y reactivación con cancelación de canjes pendientes (RN-24) y logs de auditoría sin datos personales.
 - Edición de horarios y "abierto ahora" (#45). El dueño verificado reemplaza la semana completa con `PUT /api/v1/merchants/:merchantId/hours`; se rechazan las franjas superpuestas, incluida la cola nocturna del día anterior. La ficha devuelve `openNow`, calculado por el servidor en la hora de Argentina: nocturnas, 24 h (`00:00–00:00`) y sin horarios nunca abierto (RN-40, RN-41).
 - Menú del comercio (#46): lectura pública y gestión de categorías y productos por su dueño verificado, disponibilidad, archivo con baja de recompensas (RN-26) y fotos con subida firmada (RN-17).
 - Logo y portada del comercio (#44). El dueño verificado puede subir y reemplazar ambas imágenes mediante subidas firmadas. La ficha pública devuelve sus URLs (RN-17, RN-22 y RN-24).

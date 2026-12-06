@@ -1,8 +1,22 @@
 export {
+  adminMerchantDetailSchema,
+  adminMerchantListQuerySchema,
+  adminMerchantListResponseSchema,
+  adminMerchantOwnerSchema,
+  adminMerchantSummarySchema,
   createMerchantRequestSchema,
   createMerchantResponseSchema,
+  transferMerchantRequestSchema,
+  updateAdminMerchantRequestSchema,
+  type AdminMerchantDetail,
+  type AdminMerchantListQuery,
+  type AdminMerchantListResponse,
+  type AdminMerchantOwner,
+  type AdminMerchantSummary,
   type CreateMerchantRequest,
   type CreateMerchantResponse,
+  type TransferMerchantRequest,
+  type UpdateAdminMerchantRequest,
 } from './admin-merchants.ts';
 export {
   forgotPasswordRequestSchema,

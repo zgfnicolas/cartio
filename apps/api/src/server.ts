@@ -11,7 +11,10 @@ import { createMailTransport } from './lib/mail/transports.ts';
 import { createImageStorage } from './lib/storage/storage.ts';
 import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
-import { createAdminMerchantTransaction } from './modules/admin/admin-merchants.repository.ts';
+import {
+  createAdminMerchantRepository,
+  createAdminMerchantTransaction,
+} from './modules/admin/admin-merchants.repository.ts';
 import { createAdminMerchantRouter } from './modules/admin/admin-merchants.routes.ts';
 import { createAdminMerchantService } from './modules/admin/admin-merchants.service.ts';
 import { createDeactivationRepository } from './modules/auth/auth-deactivation.repository.ts';
@@ -120,13 +123,19 @@ profile.use(
   ),
 );
 const admin = createAdminMerchantRouter({
-  service: createAdminMerchantService((operation) =>
-    db.transaction((transaction) =>
-      operation({
-        merchants: createAdminMerchantTransaction(transaction),
-        owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
-      }),
-    ),
+  service: createAdminMerchantService(
+    (operation) =>
+      db.transaction((transaction) =>
+        operation({
+          merchants: createAdminMerchantTransaction(transaction),
+          owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
+        }),
+      ),
+    {
+      repository: createAdminMerchantRepository(db),
+      storage,
+      logger,
+    },
   ),
   mailer,
   webOrigin: mailConfig.webOrigin,
