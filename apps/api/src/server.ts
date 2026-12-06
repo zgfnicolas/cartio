@@ -40,6 +40,9 @@ import { createMerchantFavoritesRepository } from './modules/merchants/merchants
 import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
 import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
 import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
+import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
+import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
 import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
 import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
 import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
@@ -173,6 +176,13 @@ const app = createApp({
   profile,
   favorites: createMerchantFavoritesRouter(favoritesService, authenticate ?? authUnavailable),
   admin,
+  merchantListing: createMerchantListingRouter(
+    createMerchantListingService({
+      repository: createMerchantListingRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
   merchantMetrics: createMerchantMetricsRouter(
     merchantMetricsService,
     authenticate ?? authUnavailable,

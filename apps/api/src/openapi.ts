@@ -21,6 +21,8 @@ import {
   menuCategorySummaryResponseSchema,
   merchantImageKindSchema,
   merchantImagesResponseSchema,
+  merchantListQuerySchema,
+  merchantListResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
   stampProgramParamsSchema,
@@ -58,6 +60,7 @@ import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.t
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
+import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
@@ -571,6 +574,21 @@ registry.registerPath({
 
 // OpenAPI comparte la plantilla del recurso. Cada método documenta su propio identificador.
 const merchantProfilePath = `${merchantPaths.base}/{merchant}`;
+registry.registerPath({
+  method: 'get',
+  path: merchantListingPaths.base,
+  description:
+    'Lista los comercios activos ordenados por Puntaje ajustado (RN-15), con desempate por id. Filtros combinables: tipo, abierto ahora en hora de Argentina (RN-40, RN-41), Puntuación mínima que deja afuera a los "Nuevo" (RN-14), rango de precio y etiquetas de producto (un mismo producto con todas). Las listas van separadas por coma. Paginación por cursor. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+  request: { query: merchantListQuerySchema },
+  responses: {
+    200: {
+      description: 'Página de comercios activos',
+      content: { 'application/json': { schema: merchantListResponseSchema } },
+    },
+    400: { description: 'Revisá los filtros o el cursor de paginación' },
+  },
+});
+
 const merchantProfileContent = { 'application/json': { schema: merchantProfileResponseSchema } };
 const merchantNotFoundResponse = { description: 'No encontramos este comercio' };
 
