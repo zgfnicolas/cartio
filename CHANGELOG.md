@@ -4,6 +4,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Cliente HTTP de la web (#71), solo de cliente y tipado con los esquemas de `packages/shared` (ADR 0011):
+  - `apiClient` con `get`, `post`, `put`, `patch` y `delete`; valida el cuerpo antes de enviarlo y la respuesta al recibirla;
+  - errores RFC 9457 como `ApiError` y mensajes en español por `code`, sin mostrar nunca el `title` de la API; `problemDetailsSchema` en `packages/shared`;
+  - access token solo en memoria y refresh único ante un 401, dentro de la pestaña y entre pestañas (Web Locks), para no reusar una rotación (ADR 0004);
+  - reintento con espera exponencial ante `502`, `503`, `504` o un corte de red, y el aviso "Estamos despertando el servidor…" a los 3 s (RNF-10).
 - Listado público de comercios con filtros (#47): `GET /api/v1/merchants` ordena los comercios activos por Puntaje ajustado (RN-15) y filtra por tipo, abierto ahora en hora de Argentina (RN-40, RN-41), Puntuación mínima sin los "Nuevo" (RN-14), rango de precio y etiquetas de producto. Paginación por cursor y `Cache-Control: public, max-age=60` solo sin sesión. La Puntuación se redondea a un decimal con la mitad hacia arriba, también en favoritos.
 - Vencimiento de los sellos configurable (#49): `GET` y `PUT /api/v1/merchants/:merchantId/stamp-program` con `Cache-Control: no-store`, solo para el dueño verificado de un comercio activo. El plazo va de 30 a 365 días, con 180 por defecto, y vale solo para los sellos nuevos (HU-16, RN-06).
 - Creación de reseñas verificadas (#60): `POST /api/v1/reviews` con `Cache-Control: no-store` y `Location` para clientes verificados (RN-22, RN-27). Valida visita propia, comercio activo (RN-24), visita no anulada (RN-10, RN-25), plazo de 7 días (RN-12), ausencia de reseña previa (RN-11) y membresía en el propio comercio (RN-08); actualiza `score_sum` y `review_count` del comercio y de cada producto del menú en la misma transacción (HU-10, RN-14).

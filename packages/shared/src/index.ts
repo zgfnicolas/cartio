@@ -43,6 +43,7 @@ export {
   type FavoriteMerchantParams,
 } from './favorites.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
+export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
 export {
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
