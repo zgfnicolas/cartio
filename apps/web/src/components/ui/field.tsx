@@ -13,6 +13,11 @@
 //
 // El anuncio del error al lector de pantalla sale de `aria-describedby` cuando el foco vuelve al
 // campo; llevar el foco al primer campo con error lo hace el formulario.
+//
+// Limitación: la ayuda y el error se registran al montarse en el navegador, así que el HTML que
+// arma el servidor sale sin esa parte de `aria-describedby` hasta que hidrata. Sirve para los
+// formularios de Client Components, donde los errores aparecen después de interactuar; si algún
+// formulario se renderiza con error desde el servidor, hay que resolverlo antes.
 import {
   createContext,
   useCallback,
@@ -33,6 +38,8 @@ type FieldContextValue = {
   error: string | undefined;
   hasDescription: boolean;
   setHasDescription: (value: boolean) => void;
+  hasErrorNode: boolean;
+  setHasErrorNode: (value: boolean) => void;
 };
 
 const FieldContext = createContext<FieldContextValue | null>(null);
@@ -51,7 +58,8 @@ export function useFieldControl(own: ControlAria): ControlAria & { id?: string }
   const describedBy = [
     own['aria-describedby'],
     field.hasDescription ? field.descriptionId : undefined,
-    field.error ? field.errorId : undefined,
+    // Solo si `FieldError` está montado: sin él, el id no existiría en la página.
+    field.error && field.hasErrorNode ? field.errorId : undefined,
   ]
     .filter(Boolean)
     .join(' ');
@@ -71,6 +79,7 @@ export type FieldProps = ComponentProps<'div'> & {
 export function Field({ className, error, ...props }: FieldProps) {
   const id = useId();
   const [hasDescription, setHasDescription] = useState(false);
+  const [hasErrorNode, setHasErrorNode] = useState(false);
 
   return (
     <FieldContext.Provider
@@ -81,6 +90,8 @@ export function Field({ className, error, ...props }: FieldProps) {
         error: error || undefined,
         hasDescription,
         setHasDescription,
+        hasErrorNode,
+        setHasErrorNode,
       }}
     >
       <div data-slot="field" className={cn('flex flex-col gap-1', className)} {...props} />
@@ -88,7 +99,7 @@ export function Field({ className, error, ...props }: FieldProps) {
   );
 }
 
-export function FieldLabel({ ...props }: ComponentProps<typeof Label>) {
+export function FieldLabel(props: ComponentProps<typeof Label>) {
   const field = useContext(FieldContext);
   return <Label htmlFor={field?.inputId} {...props} />;
 }
@@ -122,6 +133,18 @@ export function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
 /** Muestra el `error` del `Field`; sin mensaje no renderiza nada. */
 export function FieldError({ className, ...props }: Omit<ComponentProps<'p'>, 'children'>) {
   const field = useContext(FieldContext);
+  const setHasErrorNode = field?.setHasErrorNode;
+
+  // Igual que la ayuda: el input solo apunta al error si el párrafo existe.
+  const register = useCallback(
+    (node: HTMLParagraphElement | null) => {
+      if (!node || !setHasErrorNode) return;
+      setHasErrorNode(true);
+      return () => setHasErrorNode(false);
+    },
+    [setHasErrorNode],
+  );
+
   if (!field?.error) return null;
 
   return (
@@ -130,6 +153,7 @@ export function FieldError({ className, ...props }: Omit<ComponentProps<'p'>, 'c
       className={cn('font-sans text-sm text-error', className)}
       {...props}
       id={field.errorId}
+      ref={register}
     >
       {field.error}
     </p>

@@ -112,8 +112,18 @@ Todos en `apps/web/src/components/ui/`, en kebab-case, con `cn` para que un `cla
 - **Conflictos con #71:** los archivos compartidos son pocos y de bloques separados; el segundo PR en mergearse actualiza su rama (CONTRIBUTING.md › Specs, tickets y planes).
 
 ## Archivos que toca este ticket
-- **Nuevos:** `apps/web/src/components/ui/{button,badge,card,skeleton,label,input,field,dialog}.tsx` con sus `*.test.tsx`, `apps/web/test/axe.ts` y, con la opción a de la decisión 2, `apps/web/src/components/style-nonce.tsx` con su test.
-- **Modificados:** `apps/web/src/lib/utils.ts`, `apps/web/src/lib/utils.test.ts`, `docs/design.md`, `docs/plans/2026-11-30_project-foundation.md` y este plan.
+- **Nuevos:** `apps/web/src/components/ui/{button,badge,card,skeleton,label,input,field,dialog}.tsx` con sus `*.test.tsx` (`input` y `label` se prueban dentro de `field.test.tsx`), `focus-ring.test.ts`, `apps/web/test/axe.ts` con su test y, con la opción a de la decisión 2, `apps/web/src/components/style-nonce.tsx` con su test.
+- **Modificados:** `apps/web/src/lib/utils.ts`, `apps/web/src/lib/utils.test.ts`, `apps/web/app/layout.tsx`, `apps/web/package.json`, `package-lock.json`, `docs/stack.md`, `docs/design.md`, `apps/web/README.md`, `CHANGELOG.md` y este plan.
+- `docs/plans/2026-11-30_project-foundation.md` no cambió: su Fase 5 no lista los componentes base.
+
+## Resultado de la verificación en Chromium (Fase 4)
+Con el build de producción (`next start`) y una página local sin commitear, a 375 px:
+
+- **Tamaños:** botones de 47 px de alto (48 px los `cashier` y `destructive`), inputs de 51 px y cierre del diálogo de 44×44 px.
+- **Foco:** anillo visible con Tab en cada control, también con `forced-colors: active`.
+- **Estados:** hover sube 2 px con `shadow-lg`, active baja 2 px con `shadow-sm`, deshabilitado en `sunken` sin sombra; con `prefers-reduced-motion` no hay desplazamiento y el esqueleto no pulsa.
+- **Diálogo:** abre sin violaciones de CSP en la consola, el `<style>` de Radix lleva el nonce y el scroll de fondo queda trabado.
+- **CSP:** la única violación que apareció era un `style=""` de la página de prueba, no de un componente; no hizo falta `style-src-attr`.
 
 ## Archivos compartidos con #71
 Archivos que este plan modifica y que #71 probablemente también toque. Los cambios de cada lado van en bloques distintos, así que el conflicto, si aparece, se resuelve al actualizar la rama:

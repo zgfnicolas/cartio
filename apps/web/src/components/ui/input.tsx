@@ -3,7 +3,8 @@
 // Basado en el Input `new-york` de shadcn/ui, adaptado a docs/design.md › Campo de formulario.
 // Texto a 16 px (`text-base`): con menos, iOS hace zoom al tocarlo. Dentro de un `Field` toma el
 // id, `aria-describedby` y `aria-invalid` del contexto. `ref` es una prop más (React 19), así que
-// sirve con `register` de React Hook Form.
+// sirve con `register` de React Hook Form. Dentro de un `Field` el `id` del contexto manda sobre
+// uno que se pase al `Input`: la etiqueta apunta a ese id, y con otro no enfocaría el campo.
 import type { ComponentProps } from 'react';
 
 import { cn } from '@/lib/utils';

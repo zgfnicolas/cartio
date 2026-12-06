@@ -11,12 +11,31 @@ const sources = readdirSync(dir).filter(
   (name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'),
 );
 
+const removesOutline = /\boutline-(none|hidden|0|transparent)\b|\[outline:\s*none\]/;
+
 describe('componentes de ui', () => {
   it('hay componentes que revisar', () => {
     expect(sources.length).toBeGreaterThan(0);
   });
 
-  it.each(sources)('%s no quita el outline del foco', (name) => {
-    expect(readFileSync(`${dir}${name}`, 'utf8')).not.toMatch(/outline-none/);
+  it.each([
+    'outline-none',
+    'focus:outline-none',
+    'outline-hidden',
+    'outline-0',
+    'outline-transparent',
+  ])('rnf05 la regla detecta %s', (utility) => {
+    expect(removesOutline.test(`rounded-md ${utility} p-2`)).toBe(true);
+  });
+
+  it.each(['outline-offset-2', 'outline-2', 'focus-visible:shadow-sm', 'min-h-11 border-2'])(
+    'rnf05 la regla deja pasar %s',
+    (utility) => {
+      expect(removesOutline.test(`rounded-md ${utility} p-2`)).toBe(false);
+    },
+  );
+
+  it.each(sources)('rnf05 %s no quita el outline del foco', (name) => {
+    expect(readFileSync(`${dir}${name}`, 'utf8')).not.toMatch(removesOutline);
   });
 });

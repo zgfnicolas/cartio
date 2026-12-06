@@ -31,6 +31,12 @@ describe('StyleNonce', () => {
     expect(getNonce()).toBe('anterior');
   });
 
+  it('no pisa el nonce del documento si el layout se renderiza de nuevo con otro', () => {
+    const { rerender } = render(<StyleNonce nonce="abc123" />);
+    rerender(<StyleNonce nonce="de-otro-pedido" />);
+    expect(getNonce()).toBe('abc123');
+  });
+
   it('no renderiza nada', () => {
     const { container } = render(<StyleNonce nonce="abc123" />);
     expect(container.firstChild).toBeNull();

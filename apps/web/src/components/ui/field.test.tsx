@@ -73,6 +73,18 @@ describe('Field', () => {
     expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toBe(error.id);
   });
 
+  it('con error pero sin FieldError, aria-describedby no apunta a un id que no existe', () => {
+    render(
+      <Field error="Ese email no es válido">
+        <FieldLabel>Email</FieldLabel>
+        <Input type="email" />
+      </Field>,
+    );
+    const input = screen.getByLabelText('Email');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('la ayuda se saca de aria-describedby cuando desaparece', () => {
     const { rerender } = render(<EmailField />);
     rerender(<EmailField withHelp={false} />);
@@ -85,6 +97,19 @@ describe('Field', () => {
 
     rerender(<EmailField error="Ese email no es válido" />);
     expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('al corregir el error desaparecen aria-invalid y el mensaje de aria-describedby', () => {
+    const { rerender } = render(<EmailField error="Ese email no es válido" />);
+    const error = screen.getByText('Ese email no es válido');
+    expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toContain(error.id);
+
+    rerender(<EmailField />);
+    const input = screen.getByLabelText('Email');
+    const help = screen.getByText('Te mandamos un mail para confirmarlo.');
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(input.getAttribute('aria-describedby')).toBe(help.id);
+    expect(document.getElementById(error.id)).toBeNull();
   });
 
   it('sin mensaje no hay nodo de error', () => {
@@ -158,6 +183,19 @@ describe('Input', () => {
     expect(input.id).toBe('mio');
     expect(input.getAttribute('aria-describedby')).toBe('ayuda');
     expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('dentro de un Field el id del contexto manda sobre el que se le pasa, para que la etiqueta lo enfoque', async () => {
+    render(
+      <Field>
+        <FieldLabel>Nombre</FieldLabel>
+        <Input id="otro" />
+      </Field>,
+    );
+    const input = screen.getByLabelText('Nombre');
+    expect(input.id).not.toBe('otro');
+    await userEvent.click(screen.getByText('Nombre'));
+    expect(document.activeElement).toBe(input);
   });
 
   it('dentro de un Field suma su aria-describedby propio al de la ayuda', () => {

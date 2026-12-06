@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +58,7 @@ describe('Dialog', () => {
 
   it('abre desde el disparador', async () => {
     const { dialog } = await openDialog();
-    expect(dialog).toBeDefined();
+    expect(dialog.isConnected).toBe(true);
   });
 
   it('es un diálogo modal con el título y la descripción conectados', async () => {
@@ -124,11 +124,7 @@ describe('Dialog', () => {
     render(<Example onConfirm={onConfirm} />);
     await user.click(screen.getAllByRole('button', { name: 'Cancelar canje' })[0]!);
     const dialog = await screen.findByRole('dialog');
-    await user.click(
-      Array.from(dialog.querySelectorAll('button')).find(
-        (button) => button.textContent === 'Cancelar canje',
-      )!,
-    );
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar canje' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 

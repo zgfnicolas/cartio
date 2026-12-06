@@ -92,7 +92,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | class-variance-authority | 0.7.1 | — | Variantes de componentes | Sin releases desde 2024, pero shadcn lo sigue usando |
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
-| lucide-react | 1.70.0 | — | Íconos | Instalada el 2026-12-05 (#70), con 29 días: uno menos de lo que pide la política |
+| lucide-react | 1.70.0 | — | Íconos | Instalada el 2026-12-05 (#70) con 29 días; cumple el mes desde el 2026-12-06 |
 | leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Solo en el navegador: `next/dynamic` con `ssr: false` |
 | react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141) |
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license") |

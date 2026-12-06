@@ -4,7 +4,7 @@ Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y col
 
 ## Principios
 
-1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias.
+1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias, salvo el fondo del diálogo (`bg-ink/50`).
 2. **Un color fuerte por pantalla.** El 60 % de la pantalla es `cream` y `paper`, el 30 % `ink`, y el 10 % un solo color de acción. Si hay dos botones naranja a la vista, uno sobra.
 3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es recompensa, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
 4. **Aire antes que adornos.** Márgenes de `space-4` como mínimo, separación de `space-6` entre tarjetas, y texto que nunca baja de 12px.
@@ -182,6 +182,12 @@ Cada lista y pantalla tiene estado de carga. El esqueleto reserva el lugar del c
 - Pulsa suavemente; con "reducir movimiento" queda quieto.
 - Es decorativo (`aria-hidden`): el contenedor que carga anuncia el estado con `aria-busy` o un texto "Cargando…" para lectores de pantalla.
 
+### Tarjeta
+
+`Card` es la superficie base de toda tarjeta (la de comercio, la de la ficha, las del panel): cartón `paper` con borde `stroke`, radio `radius-md`, `shadow-md` y padding `space-4`.
+
+- En código (`src/components/ui/card.tsx`): `Card` es la superficie y `CardHeader`, `CardTitle`, `CardDescription`, `CardContent` y `CardFooter` ordenan el contenido. Con `interactive` hace lo mismo que el botón (sube al pasar el mouse, se hunde al tocarlo); con `asChild` toda la tarjeta es el enlace: `<Card asChild interactive><Link href="…">…</Link></Card>`. Sin `interactive` es una tarjeta quieta, sin hover.
+
 ### Tarjeta de comercio
 
 La tarjeta del listado muestra lo que el cliente necesita para decidir: quién es, qué tan lejos está, si está abierto, qué tan bien lo puntúan y cuántos sellos lleva ahí.
@@ -192,7 +198,6 @@ La tarjeta del listado muestra lo que el cliente necesita para decidir: quién e
 - Abajo, separado por una línea `line-muted`: estrella `mustard` con el puntaje y la cantidad de reseñas, y el contador de sellos en `mono-sm`. Cuando el cliente puede canjear, el contador pasa a `lime` con "Recompensa lista".
 - Sin reseñas suficientes (menos de 3), en lugar del puntaje dice "Nuevo".
 - El consumidor provee: logo o iniciales, nombre, tipo, distancia ya formateada, horario, puntaje, cantidad de reseñas y sellos del cliente.
-- En código (`src/components/ui/card.tsx`): `Card` es la superficie y `CardHeader`, `CardTitle`, `CardDescription`, `CardContent` y `CardFooter` ordenan el contenido. Con `interactive` hace lo mismo que el botón (sube al pasar el mouse, se hunde al tocarlo); con `asChild` toda la tarjeta es el enlace: `<Card asChild interactive><Link href="…">…</Link></Card>`. Sin `interactive` es una tarjeta quieta, sin hover.
 
 ### Cartón de sellos
 
@@ -285,7 +290,7 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 }
 ```
 
-Al agregar cada componente con la CLI de shadcn, se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
+Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
 
 ## Pendiente
 
