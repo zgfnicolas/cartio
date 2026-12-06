@@ -50,7 +50,7 @@
 | Gestionar recompensas y el vencimiento de los sellos | | | | ✓ | |
 | Agregar y quitar empleados (RN-21) | | | | ✓ | |
 | Responder reseñas y editar o borrar sus respuestas (RN-18) | | | | ✓ | |
-| Ver métricas del comercio | | | | ✓ | |
+| Ver métricas del comercio (verificado) | | | | ✓ | |
 | Dar de alta comercios y dueños (RN-20) | | | | | ✓ |
 | Editar cualquier comercio y transferir el dueño | | | | | ✓ |
 | Ver todos los comercios, incluidos los desactivados, y desactivarlos o reactivarlos (RN-24) | | | | | ✓ |
@@ -60,7 +60,7 @@
 - **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos sumar sellos, pedir canjes o reseñar en el comercio donde son miembros** (RN-08); los favoritos sí se permiten.
 - *** Baja del dueño:** mientras sea dueño de un comercio, la baja se rechaza; primero el admin lo transfiere (RN-23).
 - **Administrador:** no denuncia, no opera como cliente y no puede ser dueño ni empleado (RN-27).
-- **Métricas del comercio:** visitas por día, canjes entregados y Puntuación de los últimos 30 días.
+- **Métricas del comercio:** visitas por día sin anuladas, canjes entregados y promedio de reseñas de los últimos 30 días junto a la Puntuación acumulada del comercio (RN-14).
 
 ## Reglas especiales
 

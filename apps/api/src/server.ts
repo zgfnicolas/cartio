@@ -40,6 +40,9 @@ import { createMerchantFavoritesRepository } from './modules/merchants/merchants
 import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
 import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
 import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
+import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
+import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
@@ -102,6 +105,10 @@ const merchantService = createMerchantService(
   undefined,
   env.BUSINESS_TZ,
 );
+const merchantMetricsService = createMerchantMetricsService({
+  repository: createMerchantMetricsRepository(db),
+  timeZone: env.BUSINESS_TZ,
+});
 const favoritesService = createMerchantFavoritesService({
   repository: createMerchantFavoritesRepository(db),
   storage,
@@ -156,6 +163,11 @@ const app = createApp({
   profile,
   favorites: createMerchantFavoritesRouter(favoritesService, authenticate ?? authUnavailable),
   admin,
+  merchantMetrics: createMerchantMetricsRouter(
+    merchantMetricsService,
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
   merchants: createMerchantRouter(
     merchantService,
     authenticate ?? authUnavailable,

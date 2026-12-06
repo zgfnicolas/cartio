@@ -67,6 +67,15 @@ export {
   type UpdateMenuItemRequest,
 } from './menu.ts';
 export {
+  businessDateSchema,
+  merchantMetricsDaySchema,
+  merchantMetricsParamsSchema,
+  merchantMetricsResponseSchema,
+  type MerchantMetricsDay,
+  type MerchantMetricsParams,
+  type MerchantMetricsResponse,
+} from './merchant-metrics.ts';
+export {
   merchantPaymentMethodSchema,
   merchantImageKindSchema,
   merchantImagesResponseSchema,

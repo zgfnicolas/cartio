@@ -60,6 +60,7 @@ describe('app', () => {
       'put',
     ]);
     assert.ok(profile['/api/v1/merchants/{merchantId}/hours']?.put);
+    assert.deepEqual(Object.keys(profile['/api/v1/merchants/{merchantId}/metrics'] ?? {}), ['get']);
     assert.equal(res.headers['cache-control'], 'no-store');
   });
 

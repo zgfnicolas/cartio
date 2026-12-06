@@ -44,7 +44,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - **Recompensas y canjes:** la recompensa es un producto del menú regalado; el canje lleva un código y se puede cancelar.
 - **Reseñas verificadas:** formulario detallado, hasta 3 fotos, edición por 48 h, borrado, respuestas del dueño y denuncias.
 - **Asistente de IA** sobre menús y reseñas.
-- **Panel del comercio:** perfil, imágenes, horarios, menú, recompensas, programa de sellos, empleados, **Modo caja** y métricas (visitas por día, canjes entregados y Puntuación de los últimos 30 días).
+- **Panel del comercio:** perfil, imágenes, horarios, menú, recompensas, programa de sellos, empleados, **Modo caja** y métricas (visitas por día, canjes entregados, promedio de reseñas de los últimos 30 días y Puntuación acumulada).
 - **Administración:**
   - alta de comercios y dueños;
   - transferencia de dueño;
