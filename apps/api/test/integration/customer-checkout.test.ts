@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { checkoutVisitResponseSchema, customerQrResponseSchema } from '@cartio/shared';
+import {
+  checkoutVisitResponseSchema,
+  customerQrResponseSchema,
+  merchantQrResponseSchema,
+} from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
+import pino from 'pino';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { createApp } from '../../src/app.ts';
@@ -17,6 +22,7 @@ import {
 } from '../../src/db/schema/index.ts';
 import { createAccessTokenService } from '../../src/lib/access-token.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
+import { createAccountRateLimits } from '../../src/modules/auth/auth-rate-limits.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createMerchantRepository } from '../../src/modules/merchants/merchants.repository.ts';
 import { createCheckoutRepository } from '../../src/modules/stamps/stamps-checkout.repository.ts';
@@ -25,7 +31,7 @@ import {
   createCustomerQrRouter,
 } from '../../src/modules/stamps/stamps-checkout.routes.ts';
 import { createCheckoutService } from '../../src/modules/stamps/stamps-checkout.service.ts';
-import { createCustomerQrTokens } from '../../src/modules/stamps/stamps-qr-token.ts';
+import { createCheckoutQrTokens } from '../../src/modules/stamps/stamps-qr-token.ts';
 import { createMerchant, createMerchantMember, createUser } from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
@@ -35,6 +41,19 @@ const qrSecret = randomBytes(32).toString('hex');
 const meQr = '/api/v1/me/qr';
 const problem = /application\/problem\+json/;
 const route = (merchantId: string) => `/api/v1/merchants/${merchantId}/visits`;
+const merchantQrRoute = (merchantId: string) => `/api/v1/merchants/${merchantId}/qr`;
+
+async function pointAt(merchant: { location: { x: number; y: number } }, meters: number) {
+  const { x, y } = merchant.location;
+  const { rows } = await db.execute<{ lat: number; lng: number }>(sql`
+    SELECT ST_Y(projected) AS lat, ST_X(projected) AS lng
+    FROM (SELECT ST_Project(ST_SetSRID(ST_MakePoint(${x}, ${y}),4326)::geography,
+               ${meters}::float8, 0::float8)::geometry AS projected) AS point
+  `);
+  const [row] = rows;
+  if (!row) throw new Error('No se generó el punto de prueba');
+  return { ...row, accuracy: 100 };
+}
 
 beforeEach(async () => {
   await db.execute(sql`TRUNCATE TABLE users, merchant_types RESTART IDENTITY CASCADE`);
@@ -66,19 +85,29 @@ async function setup(options: { failStamp?: () => boolean; qrConfigured?: boolea
           }),
         ),
     },
-    tokens: options.qrConfigured === false ? undefined : createCustomerQrTokens(qrSecret),
+    tokens: options.qrConfigured === false ? undefined : createCheckoutQrTokens(qrSecret),
     timeZone: 'America/Argentina/Buenos_Aires',
     logger,
     now,
   });
   const memberships = createMerchantRepository(db);
+  const limits = createAccountRateLimits({ now: () => now().getTime() });
+  const requestLogs: string[] = [];
+  const requestLogger = pino(
+    { level: 'info' },
+    { write: (line: string) => requestLogs.push(line) },
+  );
   const http = request(
     createApp({
       env: { TRUST_PROXY_HOPS: 0, PROXY_SECRET: undefined },
       checkDatabase: () => Promise.resolve(),
+      requestLogger,
       profile: createCustomerQrRouter(service, authenticate),
-      merchants: createCheckoutRouter(service, authenticate, (userId, merchantId) =>
-        memberships.findMembership(userId, merchantId),
+      merchants: createCheckoutRouter(
+        service,
+        authenticate,
+        (userId, merchantId) => memberships.findMembership(userId, merchantId),
+        (customerId) => limits.consumeMerchantQrScan(customerId),
       ),
     }),
   );
@@ -98,6 +127,7 @@ async function setup(options: { failStamp?: () => boolean; qrConfigured?: boolea
   return {
     clock,
     logger,
+    requestLogs,
     http,
     merchant,
     customer,
@@ -108,6 +138,29 @@ async function setup(options: { failStamp?: () => boolean; qrConfigured?: boolea
     async issue(this: void, access = customerToken) {
       const result = await http.post(meQr).auth(access, { type: 'bearer' }).expect(201);
       return customerQrResponseSchema.parse(result.body);
+    },
+    async issueMerchant(this: void, access = staffToken, merchantId = merchant.id) {
+      const result = await http
+        .post(merchantQrRoute(merchantId))
+        .auth(access, { type: 'bearer' })
+        .expect(201);
+      return merchantQrResponseSchema.parse(result.body);
+    },
+    status: (jti: string, access = staffToken, merchantId = merchant.id) =>
+      http.get(`${merchantQrRoute(merchantId)}/${jti}`).auth(access, { type: 'bearer' }),
+    scan(
+      this: void,
+      token: string,
+      location: { lng: number; lat: number; accuracy: number },
+      key?: string,
+      access = customerToken,
+      merchantId = merchant.id,
+    ) {
+      const call = http
+        .post(`${route(merchantId)}/scan`)
+        .auth(access, { type: 'bearer' })
+        .send({ token, location });
+      return key ? call.set('Idempotency-Key', key) : call;
     },
     preview: (token: string, access = staffToken, merchantId = merchant.id) =>
       http
@@ -126,6 +179,221 @@ async function setup(options: { failStamp?: () => boolean; qrConfigured?: boolea
     },
   };
 }
+
+describe('QR del comercio y geocerca', () => {
+  it('rn03 permite renovar después de 30 s, consulta estado y purga solo QR vencidos sin uso', async () => {
+    const { issueMerchant, clock, scan, status, merchant, customer, staff } = await setup();
+    const first = await issueMerchant();
+    expect(Date.parse(first.expiresAt) - clock.now().getTime()).toBe(60_000);
+    await status(first.jti).expect(200, { status: 'pending' }).expect('Cache-Control', 'no-store');
+    clock.advance(30_000);
+    const second = await issueMerchant();
+    expect(second.jti).not.toBe(first.jti);
+    await status(first.jti).expect(200, { status: 'pending' });
+    await scan(second.token, await pointAt(merchant, 149)).expect(201);
+    await status(second.jti).expect(200, { status: 'used', firstName: 'Ana' });
+    clock.advance(60_000);
+    await status(first.jti).expect(200, { status: 'expired' });
+    await scan(first.token, await pointAt(merchant, 149))
+      .expect(400)
+      .expect('Content-Type', problem);
+    await issueMerchant();
+    await status(first.jti).expect(404).expect('Content-Type', problem);
+    await status(second.jti).expect(200, { status: 'used', firstName: 'Ana' });
+    const [token] = await db.select().from(qrTokens).where(eq(qrTokens.jti, second.jti));
+    expect(token).toMatchObject({ type: 'merchant', issuedBy: staff.id, usedBy: customer.id });
+  });
+
+  it('rn04 cubre los 149, 150 y 151 m y el límite de 100 m de precisión', async () => {
+    const { issueMerchant, scan, status, merchant, staff, customer, requestLogs } = await setup();
+    const qr = await issueMerchant();
+    const inside = await pointAt(merchant, 149);
+    const outside = await pointAt(merchant, 151);
+    const tooFar = await scan(qr.token, outside).expect(403).expect('Content-Type', problem);
+    expect(tooFar.body).toMatchObject({ code: 'outside_geofence' });
+    const imprecise = await scan(qr.token, { ...inside, accuracy: 100.1 })
+      .expect(400)
+      .expect('Content-Type', problem);
+    expect(imprecise.body).toMatchObject({
+      code: 'inaccurate_location',
+      title: 'Activá la ubicación precisa',
+    });
+    await scan(qr.token, { ...inside, lat: 91 })
+      .expect(400)
+      .expect('Content-Type', problem);
+    await status(qr.jti).expect(200, { status: 'pending' });
+    const response = checkoutVisitResponseSchema.parse(
+      (await scan(qr.token, inside, 'geocerca-correcta').expect(201)).body,
+    );
+    expect(await db.select().from(visits)).toEqual([
+      expect.objectContaining({
+        id: response.visitId,
+        customerId: customer.id,
+        merchantId: merchant.id,
+        staffId: staff.id,
+        method: 'customer_scans',
+      }),
+    ]);
+    expect(await db.select().from(stamps)).toEqual([
+      expect.objectContaining({ id: response.stampId, visitId: response.visitId }),
+    ]);
+    const [saved] = await db.select().from(idempotencyKeys);
+    expect(saved?.requestHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(saved?.response).toEqual(response);
+    const logs = requestLogs.join('\n');
+    expect(logs).toContain('/visits/scan');
+    for (const value of [inside.lat, inside.lng, outside.lat, outside.lng])
+      expect(logs).not.toContain(String(value));
+    expect(logs).not.toMatch(/"(lat|lng|location|accuracy)"\s*:/);
+    expect(logs).not.toContain(qr.token);
+    const edgeMerchant = await createMerchant(db, { location: { x: 0, y: 0 } });
+    await createMerchantMember(db, edgeMerchant.id, { userId: staff.id, role: 'staff' });
+    const boundaryQr = await issueMerchant(undefined, edgeMerchant.id);
+    await scan(
+      boundaryQr.token,
+      await pointAt(edgeMerchant, 150),
+      undefined,
+      undefined,
+      edgeMerchant.id,
+    ).expect(201);
+  });
+
+  it('rnf08 cuenta rechazos, limita la solicitud 11 por cliente y restablece el cupo', async () => {
+    const { issueMerchant, scan, clock, merchant, tokenFor } = await setup();
+    const qr = await issueMerchant();
+    const location = await pointAt(merchant, 151);
+    for (let i = 0; i < 10; i += 1) {
+      await scan(qr.token, location).expect(403).expect('Content-Type', problem);
+    }
+    await scan(qr.token, location)
+      .expect(429)
+      .expect('Retry-After', '60')
+      .expect('Content-Type', problem);
+    const other = await createUser(db, { emailVerifiedAt: clock.now() });
+    await scan(qr.token, location, undefined, await tokenFor(other)).expect(403);
+    clock.advance(60_000);
+    const next = await issueMerchant();
+    await scan(next.token, location).expect(403).expect('Content-Type', problem);
+  });
+
+  it('rn01 y rn03 registran un único sello en reintentos simultáneos y rechazan cambios de ubicación', async () => {
+    const { issueMerchant, scan, clock, merchant, logger } = await setup();
+    const qr = await issueMerchant();
+    const location = await pointAt(merchant, 149);
+    const key = 'escaneo-repetido';
+    const [first, second] = await Promise.all([
+      scan(qr.token, location, key).expect(201),
+      scan(qr.token, location, key).expect(201),
+    ]);
+    expect(second.body).toEqual(first.body);
+    await scan(qr.token, location).expect(409).expect('Content-Type', problem);
+    clock.advance(61_000);
+    expect((await scan(qr.token, location, key).expect(201)).body).toEqual(first.body);
+    await scan(qr.token, { ...location, accuracy: 99 }, key)
+      .expect(422)
+      .expect('Content-Type', problem);
+    expect(await db.select().from(stamps)).toHaveLength(1);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('rn02 impide que el mismo cliente sume dos veces alternando el QR de caja y el QR del cliente', async () => {
+    const { issueMerchant, issue, scan, confirm, merchant } = await setup();
+    const merchantQr = await issueMerchant();
+    const customerQr = await issue();
+    const location = await pointAt(merchant, 149);
+    await scan(merchantQr.token, location).expect(201);
+    const cashier = await confirm(customerQr.token).expect(409).expect('Content-Type', problem);
+    expect(cashier.body).toMatchObject({
+      code: 'already_visited_today',
+      title: 'Este cliente ya sumó el sello de hoy',
+    });
+    const nextQr = await issueMerchant();
+    const client = await scan(nextQr.token, location).expect(409).expect('Content-Type', problem);
+    expect(client.body).toMatchObject({
+      code: 'already_visited_today',
+      title: 'Ya sumaste el sello de hoy',
+    });
+    expect(await db.select().from(visits)).toHaveLength(1);
+    expect(await db.select().from(stamps)).toHaveLength(1);
+  });
+
+  it('rn03 admite un solo escaneo simultáneo del QR del comercio entre dos clientes', async () => {
+    const { issueMerchant, scan, clock, merchant, tokenFor } = await setup();
+    const qr = await issueMerchant();
+    const location = await pointAt(merchant, 149);
+    const second = await createUser(db, { emailVerifiedAt: clock.now() });
+    const secondToken = await tokenFor(second);
+    const responses = await Promise.all([
+      scan(qr.token, location),
+      scan(qr.token, location, undefined, secondToken),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(responses.find(({ status }) => status === 409)?.body).toMatchObject({ code: 'qr_used' });
+    expect(await db.select().from(visits)).toHaveLength(1);
+    expect(await db.select().from(stamps)).toHaveLength(1);
+  });
+
+  it('rn08, rn21 y rn24 aíslan el QR por comercio y caja y comprueban los permisos vigentes', async () => {
+    const {
+      issueMerchant,
+      status,
+      scan,
+      http,
+      merchant,
+      clock,
+      tokenFor,
+      staff,
+      staffToken,
+      customerToken,
+    } = await setup();
+    const qr = await issueMerchant();
+    const location = await pointAt(merchant, 149);
+    await http.post(merchantQrRoute(merchant.id)).expect(401).expect('Content-Type', problem);
+    await http
+      .post(merchantQrRoute(merchant.id))
+      .auth(customerToken, { type: 'bearer' })
+      .expect(404)
+      .expect('Content-Type', problem);
+    await http
+      .get(`${merchantQrRoute(merchant.id)}/${qr.jti}`)
+      .expect(401)
+      .expect('Content-Type', problem);
+    await http
+      .post(`${route(merchant.id)}/scan`)
+      .send({ token: qr.token, location })
+      .expect(401)
+      .expect('Content-Type', problem);
+    await http
+      .post(merchantQrRoute('uuid-invalido'))
+      .auth(staffToken, { type: 'bearer' })
+      .expect(400)
+      .expect('Content-Type', problem);
+    await status('uuid-invalido').expect(400).expect('Content-Type', problem);
+    const anotherMerchant = await createMerchant(db);
+    await createMerchantMember(db, anotherMerchant.id, { userId: staff.id, role: 'staff' });
+    await status(qr.jti, staffToken, anotherMerchant.id)
+      .expect(404)
+      .expect('Content-Type', problem);
+    await scan(qr.token, location, undefined, customerToken, anotherMerchant.id)
+      .expect(400)
+      .expect('Content-Type', problem);
+    const otherStaff = await createUser(db, { emailVerifiedAt: clock.now() });
+    await createMerchantMember(db, merchant.id, { userId: otherStaff.id, role: 'owner' });
+    const otherStaffToken = await tokenFor(otherStaff);
+    await status(qr.jti, otherStaffToken).expect(404).expect('Content-Type', problem);
+    await scan(qr.token, location, undefined, otherStaffToken)
+      .expect(403)
+      .expect('Content-Type', problem);
+    await db.update(merchants).set({ active: false }).where(eq(merchants.id, merchant.id));
+    await status(qr.jti).expect(404).expect('Content-Type', problem);
+    await scan(qr.token, location).expect(404).expect('Content-Type', problem);
+    await db.update(merchants).set({ active: true }).where(eq(merchants.id, merchant.id));
+    await db.delete(merchantMembers).where(eq(merchantMembers.userId, staff.id));
+    await status(qr.jti).expect(404).expect('Content-Type', problem);
+    await scan(qr.token, location).expect(400).expect('Content-Type', problem);
+    expect(await db.select().from(stamps)).toEqual([]);
+  });
+});
 
 describe('QR del cliente y confirmación en caja', () => {
   it('rn01, rn03 y rn06 muestran solo el nombre de pila y guardan una visita con el plazo vigente', async () => {

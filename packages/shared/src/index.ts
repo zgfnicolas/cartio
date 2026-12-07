@@ -183,6 +183,11 @@ export {
   checkoutQrRequestSchema,
   checkoutVisitResponseSchema,
   customerQrResponseSchema,
+  merchantQrResponseSchema,
+  merchantQrScanRequestSchema,
+  merchantQrStatusSchema,
   visitIdempotencyKeySchema,
   type CheckoutVisitResponse,
+  type MerchantQrScanRequest,
+  type MerchantQrStatus,
 } from './checkout.ts';

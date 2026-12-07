@@ -70,7 +70,7 @@ import {
   createCustomerQrRouter,
 } from './modules/stamps/stamps-checkout.routes.ts';
 import { createCheckoutService } from './modules/stamps/stamps-checkout.service.ts';
-import { createCustomerQrTokens } from './modules/stamps/stamps-qr-token.ts';
+import { createCheckoutQrTokens } from './modules/stamps/stamps-qr-token.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -150,7 +150,7 @@ const reviewsService = createReviewsService({
 const deactivationRepository = createDeactivationRepository(db);
 const checkoutService = createCheckoutService({
   repository: createCheckoutRepository(db),
-  tokens: env.QR_TOKEN_SECRET ? createCustomerQrTokens(env.QR_TOKEN_SECRET) : undefined,
+  tokens: env.QR_TOKEN_SECRET ? createCheckoutQrTokens(env.QR_TOKEN_SECRET) : undefined,
   timeZone: env.BUSINESS_TZ,
   logger,
 });
@@ -231,8 +231,11 @@ const app = createApp({
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
     ),
-    createCheckoutRouter(checkoutService, authenticate ?? authUnavailable, (userId, merchantId) =>
-      merchantService.findMembership(userId, merchantId),
+    createCheckoutRouter(
+      checkoutService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+      (customerId) => rateLimits.consumeMerchantQrScan(customerId),
     ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>

@@ -1,5 +1,5 @@
-import type { CheckoutVisitResponse } from '@cartio/shared';
-import { and, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import type { CheckoutVisitResponse, MerchantQrScanRequest } from '@cartio/shared';
+import { and, eq, gt, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   idempotencyKeys,
@@ -13,12 +13,27 @@ import {
 } from '../../db/schema/index.ts';
 
 type CheckoutDb = Pick<Db, 'select' | 'insert' | 'update' | 'delete'>;
-type QrIdentity = { jti: string; customerId: string };
+type CustomerQrIdentity = { jti: string; customerId: string };
+type MerchantQrIdentity = { jti: string; merchantId: string; issuedBy: string };
+type QrIdentity = CustomerQrIdentity | MerchantQrIdentity;
 type VisitIdentity = { customerId: string; merchantId: string; businessDate: string };
 type ReplayKey = { userId: string; route: string; key: string };
 
-const customerQr = ({ jti, customerId }: QrIdentity) =>
-  and(eq(qrTokens.jti, jti), eq(qrTokens.customerId, customerId), eq(qrTokens.type, 'customer'));
+const merchantQr = ({ jti, merchantId, issuedBy }: MerchantQrIdentity) =>
+  and(
+    eq(qrTokens.jti, jti),
+    eq(qrTokens.merchantId, merchantId),
+    eq(qrTokens.issuedBy, issuedBy),
+    eq(qrTokens.type, 'merchant'),
+  );
+const forQr = (identity: QrIdentity) =>
+  'customerId' in identity
+    ? and(
+        eq(qrTokens.jti, identity.jti),
+        eq(qrTokens.customerId, identity.customerId),
+        eq(qrTokens.type, 'customer'),
+      )
+    : merchantQr(identity);
 const forVisit = ({ customerId, merchantId, businessDate }: VisitIdentity) =>
   and(
     eq(visits.customerId, customerId),
@@ -50,7 +65,7 @@ function createCheckoutTransaction(db: CheckoutDb) {
         .for('share');
     },
 
-    async saveQr(qr: QrIdentity & { issuedAt: Date; expiresAt: Date }) {
+    async saveQr(qr: CustomerQrIdentity & { issuedAt: Date; expiresAt: Date }) {
       await db
         .delete(qrTokens)
         .where(
@@ -62,6 +77,50 @@ function createCheckoutTransaction(db: CheckoutDb) {
           ),
         );
       await db.insert(qrTokens).values({ ...qr, type: 'customer' });
+    },
+
+    async saveMerchantQr(qr: MerchantQrIdentity & { issuedAt: Date; expiresAt: Date }) {
+      await db
+        .delete(qrTokens)
+        .where(
+          and(
+            eq(qrTokens.merchantId, qr.merchantId),
+            eq(qrTokens.type, 'merchant'),
+            isNull(qrTokens.usedAt),
+            lte(qrTokens.expiresAt, qr.issuedAt),
+          ),
+        );
+      await db.insert(qrTokens).values({ ...qr, type: 'merchant' });
+    },
+
+    async findMerchantQrStatus(identity: MerchantQrIdentity) {
+      const [record] = await db
+        .select({
+          expiresAt: qrTokens.expiresAt,
+          usedAt: qrTokens.usedAt,
+          customerName: users.name,
+        })
+        .from(qrTokens)
+        .leftJoin(users, eq(users.id, qrTokens.usedBy))
+        .where(merchantQr(identity));
+      return record;
+    },
+
+    async withinMerchantGeofence(
+      merchantId: string,
+      { lat, lng }: MerchantQrScanRequest['location'],
+    ) {
+      const [match] = await db
+        .select({ id: merchants.id })
+        .from(merchants)
+        .where(
+          and(
+            eq(merchants.id, merchantId),
+            sql`ST_DWithin(${merchants.location}::geography, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, 150)`,
+          ),
+        )
+        .limit(1);
+      return match !== undefined;
     },
 
     async lockActiveMerchant(merchantId: string) {
@@ -86,16 +145,16 @@ function createCheckoutTransaction(db: CheckoutDb) {
       const query = db
         .select({ usedAt: qrTokens.usedAt, expiresAt: qrTokens.expiresAt })
         .from(qrTokens)
-        .where(customerQr(qr));
+        .where(forQr(qr));
       const [stored] = await (lock ? query.for('update') : query);
       return stored;
     },
 
-    async consumeQr(qr: QrIdentity, staffId: string, now: Date) {
+    async consumeQr(qr: QrIdentity, usedBy: string, now: Date) {
       const [used] = await db
         .update(qrTokens)
-        .set({ usedAt: now, usedBy: staffId })
-        .where(and(customerQr(qr), isNull(qrTokens.usedAt), gt(qrTokens.expiresAt, now)))
+        .set({ usedAt: now, usedBy })
+        .where(and(forQr(qr), isNull(qrTokens.usedAt), gt(qrTokens.expiresAt, now)))
         .returning({ jti: qrTokens.jti });
       return used;
     },
@@ -105,10 +164,16 @@ function createCheckoutTransaction(db: CheckoutDb) {
       return visit;
     },
 
-    async addVisit(identity: VisitIdentity, staffId: string, tokenJti: string, createdAt: Date) {
+    async addVisit(
+      identity: VisitIdentity,
+      staffId: string,
+      tokenJti: string,
+      createdAt: Date,
+      method: typeof visits.$inferInsert.method,
+    ) {
       const [visit] = await db
         .insert(visits)
-        .values({ ...identity, staffId, tokenJti, method: 'customer_shows', createdAt })
+        .values({ ...identity, staffId, tokenJti, method, createdAt })
         .onConflictDoNothing({
           target: [visits.customerId, visits.merchantId, visits.businessDate],
         })

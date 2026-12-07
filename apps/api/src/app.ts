@@ -23,6 +23,7 @@ import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 
 export type AppDeps = {
+  requestLogger?: typeof logger;
   env: Pick<Env, 'TRUST_PROXY_HOPS' | 'PROXY_SECRET'>;
   checkDatabase: () => Promise<void>;
   readyTimeoutMs?: number;
@@ -48,7 +49,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(
     pinoHttp({
-      logger,
+      logger: deps.requestLogger ?? logger,
       genReqId: (req, res) => {
         const incomingId = req.headers['x-request-id'];
         const requestId =
@@ -73,6 +74,9 @@ export function createApp(deps: AppDeps): Express {
           'req.body.location',
           'req.body.latitude',
           'req.body.longitude',
+          'req.body.lat',
+          'req.body.lng',
+          'req.body.accuracy',
         ],
         censor: '[REDACTED]',
       },
