@@ -150,7 +150,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - denuncias: 10 por día;
   - fotos: 20 por día;
   - recuperación de contraseña y reenvío de la verificación: 3 por hora por email y 10 por hora por IP;
-  - búsqueda de empleados: 20 por hora por dueño;
+  - búsqueda de empleados (#50): 20 por hora por dueño, compartidas entre sus comercios. El alta consume el cupo antes de buscar el email, incluso si la cuenta no es elegible;
   - asistente: 3 por minuto y una consulta por vez por cliente, además de las 20 por día (RN-31);
   - mails: 150 por día en total, de los 200 del plan gratuito; al llegar al tope solo salen las verificaciones;
   - cuerpo JSON: 100 kB como máximo (413);
@@ -270,6 +270,12 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - el orden final usa el puntaje ajustado (RN-15).
 - **Chat en la web:** lee el SSE con `fetch` (`POST` con `Authorization`) y un parser propio sobre `ReadableStream`; los eventos se validan con los esquemas de `packages/shared` (ADR 0011). Sin Vercel AI SDK (ADR 0013).
 - **Memoria:** medida en Render (512 MB, #31): RSS pico **436,2 MB** y estable **422,6 MB** (~75–90 MB de margen, con `ONNXRUNTIME_NODE_INSTALL=skip`). Cargar bajo demanda en una sola instancia; plan B si luego no alcanzara: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
+
+### Empleados del comercio (#50)
+
+- El dueño verificado de un comercio activo agrega y lista empleados en `/api/v1/merchants/:merchantId/staff` y quita una membresía en `/api/v1/merchants/:merchantId/staff/:userId` (RN-21, RN-22, RN-24).
+- La API usa la misma respuesta para una cuenta inexistente, dada de baja, sin verificar o administradora (RN-27). El alta bloquea los usuarios elegibles antes del comercio. La baja borra únicamente la membresía `staff` del comercio solicitado. Los permisos de cada nuevo pedido se consultan en la base.
+- El listado es privado y devuelve identificador, nombre y email. Los eventos `staff.added` y `staff.removed` se registran después de confirmar la transacción y solo incluyen identificadores.
 
 ### Modo caja
 - **QR del comercio:** la pantalla consulta cada 2 s si el QR ya se usó (polling). Por eso "Sello sumado" aparece en 2 s o menos (HU-07, HU-13). No hace falta tiempo real ni SSE.

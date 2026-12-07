@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  addMerchantStaffRequestSchema,
   adminMerchantDetailSchema,
   adminMerchantListQuerySchema,
   adminMerchantListResponseSchema,
@@ -30,6 +31,8 @@ import {
   updateStampProgramRequestSchema,
   merchantProfileResponseSchema,
   merchantSlugSchema,
+  merchantStaffListResponseSchema,
+  merchantStaffMemberSchema,
   menuItemPhotoResponseSchema,
   menuItemResponseSchema,
   menuResponseSchema,
@@ -714,6 +717,72 @@ registry.registerPath({
     200: { description: 'Vencimiento actualizado', content: stampProgramContent },
     400: { description: 'Revisá los datos enviados: el plazo va de 30 a 365 días' },
     ...stampProgramErrors,
+  },
+});
+
+const merchantStaffPath = `${merchantPaths.base}/{merchantId}/staff`;
+const merchantStaffParams = z.object({ merchantId: z.uuid() });
+const merchantStaffErrors = {
+  400: { description: 'Revisá los datos enviados' },
+  401: profileUnauthorized,
+  403: { description: 'Solo el dueño con email verificado puede gestionar empleados' },
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: merchantStaffPath,
+  description: 'Lista el equipo del comercio del dueño (RN-21).',
+  security: [{ bearerToken: [] }],
+  request: { params: merchantStaffParams },
+  responses: {
+    ...merchantStaffErrors,
+    200: {
+      description: 'Empleados del comercio',
+      content: { 'application/json': { schema: merchantStaffListResponseSchema } },
+    },
+    404: merchantNotFoundResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: merchantStaffPath,
+  description:
+    'Agrega como empleado a un cliente activo con email verificado (RN-21). El dueño dispone de 20 búsquedas por hora (RNF-08).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantStaffParams,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: addMerchantStaffRequestSchema } },
+    },
+  },
+  responses: {
+    ...merchantStaffErrors,
+    201: {
+      description: 'Empleado agregado',
+      content: { 'application/json': { schema: merchantStaffMemberSchema } },
+    },
+    404: {
+      description: 'No encontramos este comercio o no hay una cuenta verificada con ese email',
+    },
+    409: { description: 'La cuenta ya es miembro del comercio' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${merchantStaffPath}/{userId}`,
+  description:
+    'Quita la membresía de empleado de este comercio. La revocación rige desde el siguiente pedido (RN-21).',
+  security: [{ bearerToken: [] }],
+  request: { params: merchantStaffParams.extend({ userId: z.uuid() }) },
+  responses: {
+    ...merchantStaffErrors,
+    204: { description: 'Empleado quitado' },
+    404: { description: 'No encontramos este comercio o este empleado' },
   },
 });
 
