@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Dependencias de formularios de la web (#163): `react-hook-form` 7.91.0 y `@hookform/resolvers` 5.9.2, en versión exacta, para los formularios de registro, ingreso y perfil (#72, #73, #74).
 - Gestión de empleados del comercio por el dueño verificado (#50). Permite agregar por email, listar y quitar empleados. La baja de la membresía revoca el acceso en el siguiente pedido (RN-21, RNF-08).
 - Componentes base del sistema de diseño (#70), en `apps/web/src/components/ui/`: botón (con `loading` y `asChild`), badge, tarjeta (con `interactive`), esqueleto, etiqueta, input, campo con ayuda y error conectados por `aria-*`, y diálogo sobre Radix.
   - Tamaños táctiles de 44 px (48 px en la caja del comercio), foco visible y sin movimiento con "reducir movimiento"; verificado en Chromium.
