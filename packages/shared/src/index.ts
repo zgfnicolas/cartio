@@ -192,3 +192,9 @@ export {
   type MerchantQrStatus,
 } from './checkout.ts';
 export { voidVisitRequestSchema, voidVisitResponseSchema } from './visit-void.ts';
+export {
+  customerVisitHistoryResponseSchema,
+  merchantVisitHistoryResponseSchema,
+  visitHistoryQuerySchema,
+  type VisitHistoryQuery,
+} from './visit-history.ts';

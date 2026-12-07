@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Historial de visitas (#54). El cliente consulta sus propias visitas y el dueño las de su comercio activo. Ambas listas incluyen las anuladas y se paginan por cursor de la más reciente a la más antigua (RN-25).
 - Anulación de visitas por el dueño (#53). La API anula la visita y su sello en las primeras 24 h si el sello sigue sin consumir. Si ya existe una reseña, la deriva a moderación (RN-25).
 - QR del comercio y geocerca (#52). La caja emite y consulta su QR. El cliente suma un sello al escanear dentro del radio de 150 m con una precisión de 100 m o mejor (RN-03, RN-04, RNF-08).
 - QR del cliente y confirmación en caja (#51). Emite un QR de un solo uso, muestra el nombre de pila y confirma la visita y el sello en una transacción (RN-01, RN-02, RN-03, RN-08).

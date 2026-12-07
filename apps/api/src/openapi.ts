@@ -5,9 +5,12 @@ import {
   checkoutQrRequestSchema,
   checkoutVisitResponseSchema,
   customerQrResponseSchema,
+  customerVisitHistoryResponseSchema,
   merchantQrResponseSchema,
   merchantQrScanRequestSchema,
   merchantQrStatusSchema,
+  merchantVisitHistoryResponseSchema,
+  visitHistoryQuerySchema,
   visitIdempotencyKeySchema,
   voidVisitRequestSchema,
   voidVisitResponseSchema,
@@ -79,6 +82,7 @@ import { merchantListingPaths } from './modules/merchants/merchants-listing.rout
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
+import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
 import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
@@ -890,6 +894,46 @@ registry.registerPath({
     403: { description: 'Solo el dueño verificado puede anular visitas' },
     404: { description: 'No encontramos el comercio o la visita' },
     409: { description: 'La visita está anulada, fuera de plazo o su sello no está disponible' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${visitHistoryPaths.customer}`,
+  description: 'Lista las visitas propias del cliente, incluidas las anuladas (RN-25).',
+  security: [{ bearerToken: [] }],
+  request: { query: visitHistoryQuerySchema },
+  responses: {
+    200: {
+      description: 'Historial del cliente ordenado de la visita más reciente a la más antigua',
+      content: { 'application/json': { schema: customerVisitHistoryResponseSchema } },
+    },
+    400: { description: 'Revisá el límite o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar su historial' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantPaths.base}${visitHistoryPaths.merchant.replace(':merchantId', '{merchantId}')}`,
+  description: 'Lista las visitas del comercio activo, incluidas las anuladas, para su dueño.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    query: visitHistoryQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Historial del comercio ordenado de la visita más reciente a la más antigua',
+      content: { 'application/json': { schema: merchantVisitHistoryResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador, el límite o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño puede consultar el historial del comercio' },
+    404: { description: 'No encontramos este comercio' },
     503: sessionsUnavailable,
   },
 });

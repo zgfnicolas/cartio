@@ -76,6 +76,12 @@ import { createVisitReviewFlagService } from './modules/reviews/reviews-visit-fl
 import { createVisitVoidTransaction } from './modules/stamps/stamps-void.repository.ts';
 import { createVisitVoidRouter } from './modules/stamps/stamps-void.routes.ts';
 import { createVisitVoidService } from './modules/stamps/stamps-void.service.ts';
+import { createVisitHistoryRepository } from './modules/stamps/stamps-history.repository.ts';
+import {
+  createCustomerVisitHistoryRouter,
+  createMerchantVisitHistoryRouter,
+} from './modules/stamps/stamps-history.routes.ts';
+import { createVisitHistoryService } from './modules/stamps/stamps-history.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -169,6 +175,7 @@ const visitVoidService = createVisitVoidService({
     ),
   logger,
 });
+const visitHistoryService = createVisitHistoryService(createVisitHistoryRepository(db));
 const profile = createProfileRouter({
   service: createProfileService({
     repository: createProfileRepository(db),
@@ -185,6 +192,7 @@ profile.use(
   ),
 );
 profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
+profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?? authUnavailable));
 const admin = createAdminMerchantRouter({
   service: createAdminMerchantService(
     (operation) =>
@@ -254,6 +262,11 @@ const app = createApp({
     ),
     createVisitVoidRouter(visitVoidService, authenticate ?? authUnavailable, (userId, merchantId) =>
       merchantService.findMembership(userId, merchantId),
+    ),
+    createMerchantVisitHistoryRouter(
+      visitHistoryService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
     ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
