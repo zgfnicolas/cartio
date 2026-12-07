@@ -1,0 +1,20 @@
+import { z } from 'zod';
+
+const customerQrTokenSchema = z.string().min(1).max(1024);
+
+export const customerQrResponseSchema = z.strictObject({
+  token: customerQrTokenSchema,
+  expiresAt: z.iso.datetime(),
+});
+
+export const checkoutQrRequestSchema = z.strictObject({ token: customerQrTokenSchema });
+export const checkoutPreviewResponseSchema = z.strictObject({ firstName: z.string().min(1) });
+export const checkoutVisitResponseSchema = z.strictObject({
+  visitId: z.uuid(),
+  stampId: z.uuid(),
+  businessDate: z.iso.date(),
+  stampExpiresAt: z.iso.datetime(),
+});
+
+export const visitIdempotencyKeySchema = z.string().min(8).max(100);
+export type CheckoutVisitResponse = z.infer<typeof checkoutVisitResponseSchema>;

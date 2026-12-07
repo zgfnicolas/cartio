@@ -40,7 +40,7 @@
 | Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
 | Consultar al asistente de IA (verificado) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
-| Confirmar una visita escaneando el QR del cliente | | | ✓ | ✓ | |
+| Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
 | Mostrar el QR del comercio | | | ✓ | ✓ | |
 | Ver los canjes pendientes y entregarlos con el código | | | ✓ | ✓ | |
 | Anular una visita (24 h, RN-25) | | | | ✓ | |

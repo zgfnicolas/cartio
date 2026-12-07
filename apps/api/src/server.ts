@@ -64,6 +64,13 @@ import { createPublicReviewsService } from './modules/reviews/reviews-public.ser
 import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
 import { createReviewsService } from './modules/reviews/reviews.service.ts';
+import { createCheckoutRepository } from './modules/stamps/stamps-checkout.repository.ts';
+import {
+  createCheckoutRouter,
+  createCustomerQrRouter,
+} from './modules/stamps/stamps-checkout.routes.ts';
+import { createCheckoutService } from './modules/stamps/stamps-checkout.service.ts';
+import { createCustomerQrTokens } from './modules/stamps/stamps-qr-token.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -141,6 +148,12 @@ const reviewsService = createReviewsService({
   logger,
 });
 const deactivationRepository = createDeactivationRepository(db);
+const checkoutService = createCheckoutService({
+  repository: createCheckoutRepository(db),
+  tokens: env.QR_TOKEN_SECRET ? createCustomerQrTokens(env.QR_TOKEN_SECRET) : undefined,
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
 const profile = createProfileRouter({
   service: createProfileService({
     repository: createProfileRepository(db),
@@ -156,6 +169,7 @@ profile.use(
     authenticate,
   ),
 );
+profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
 const admin = createAdminMerchantRouter({
   service: createAdminMerchantService(
     (operation) =>
@@ -216,6 +230,9 @@ const app = createApp({
       }),
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createCheckoutRouter(checkoutService, authenticate ?? authUnavailable, (userId, merchantId) =>
+      merchantService.findMembership(userId, merchantId),
     ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>

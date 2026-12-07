@@ -1,6 +1,11 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  checkoutPreviewResponseSchema,
+  checkoutQrRequestSchema,
+  checkoutVisitResponseSchema,
+  customerQrResponseSchema,
+  visitIdempotencyKeySchema,
   addMerchantStaffRequestSchema,
   adminMerchantDetailSchema,
   adminMerchantListQuerySchema,
@@ -68,6 +73,7 @@ import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
+import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
@@ -720,6 +726,74 @@ registry.registerPath({
     200: { description: 'Vencimiento actualizado', content: stampProgramContent },
     400: { description: 'Revisá los datos enviados: el plazo va de 30 a 365 días' },
     ...stampProgramErrors,
+  },
+});
+
+const checkoutVisitPath = `${merchantPaths.base}${checkoutPaths.confirm.replace(':merchantId', '{merchantId}')}`;
+const checkoutParams = z.object({ merchantId: z.uuid() });
+const checkoutBody = {
+  required: true,
+  content: { 'application/json': { schema: checkoutQrRequestSchema } },
+};
+const checkoutErrors = {
+  400: { description: 'Revisá los datos. El QR puede ser inválido o estar vencido' },
+  401: profileUnauthorized,
+  403: { description: 'La cuenta no tiene permiso para esta acción' },
+  404: merchantNotFoundResponse,
+  409: { description: 'El QR ya se usó o el cliente ya sumó un sello en el día de negocio' },
+  503: { description: 'El servicio de QR no está disponible' },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${checkoutPaths.customerQr}`,
+  description:
+    'Emite el QR de un cliente verificado. Vence a los 60 s y se puede renovar cada 30 s (RN-03).',
+  security: [{ bearerToken: [] }],
+  responses: {
+    201: {
+      description: 'QR firmado',
+      content: { 'application/json': { schema: customerQrResponseSchema } },
+    },
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.preview.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Valida el QR para la caja y muestra solo el nombre de pila. El token queda disponible para confirmar.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams, body: checkoutBody },
+  responses: {
+    ...checkoutErrors,
+    200: {
+      description: 'Vista previa de la visita',
+      content: { 'application/json': { schema: checkoutPreviewResponseSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: checkoutVisitPath,
+  description: 'Confirma la visita y suma un sello en una transacción (RN-01, RN-02, RN-03).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: checkoutParams,
+    headers: z.object({ 'Idempotency-Key': visitIdempotencyKeySchema.optional() }),
+    body: checkoutBody,
+  },
+  responses: {
+    ...checkoutErrors,
+    201: {
+      description: 'Visita registrada con un sello o respuesta del primer pedido',
+      content: { 'application/json': { schema: checkoutVisitResponseSchema } },
+    },
+    422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
   },
 });
 

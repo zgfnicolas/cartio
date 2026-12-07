@@ -279,6 +279,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - El listado es privado y devuelve identificador, nombre y email. Los eventos `staff.added` y `staff.removed` se registran después de confirmar la transacción y solo incluyen identificadores.
 
 ### Modo caja
+
+- **QR del cliente (#51):** `POST /api/v1/me/qr` emite un token para un cliente verificado, con `QR_TOKEN_SECRET` y un vencimiento de 60 s. La pantalla puede pedir otro cada 30 s. Si falta la clave, las rutas de QR responden `503`.
+- **Vista previa y confirmación:** `POST /api/v1/merchants/:merchantId/visits/preview` muestra solo el nombre de pila y deja disponible el token. `POST /api/v1/merchants/:merchantId/visits` comprueba la membresía del operador y que el cliente pueda sumar en ese comercio. Consume el token y registra la visita y el sello en una transacción. La fecha se calcula con `BUSINESS_TZ` y el vencimiento del sello toma el plazo vigente del programa.
+- Para una confirmación con `Idempotency-Key`, el actor autorizado recupera durante 24 h la respuesta original con la misma clave, comercio y cuerpo. Si cambia el cuerpo, recibe `422`. El registro `visit.registered` se escribe después del commit y contiene solo identificadores.
 - **QR del comercio:** la pantalla consulta cada 2 s si el QR ya se usó (polling). Por eso "Sello sumado" aparece en 2 s o menos (HU-07, HU-13). No hace falta tiempo real ni SSE.
 - **Renovación:** los dos QR se renuevan cada 30 s (RN-03, ADR 0007).
 

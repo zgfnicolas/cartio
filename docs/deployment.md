@@ -34,6 +34,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `NODE_ENV` | `development` | `production` | `production` |
 | `WEB_ORIGIN` | `http://localhost:5173` | URL estable de la rama `develop` en Vercel | URL de producción de Vercel |
 | `JWT_SECRET` | necesario para login y refresh | secreto propio de al menos 32 bytes | secreto propio de al menos 32 bytes |
+| `QR_TOKEN_SECRET` | opcional para arrancar. Las rutas de QR responden 503 si falta | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` |
 | `REFRESH_TOKEN_TTL_DAYS` | 7 por defecto | 7 por defecto | 7 por defecto |
 | `DATABASE_URL` | opcional: sin definir, Docker en `localhost:DB_PORT` | pooler de Supabase de prueba, en **modo transacción** (puerto 6543) | pooler de Supabase de producción, en modo transacción |
 | `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
