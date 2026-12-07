@@ -178,3 +178,11 @@ export {
   merchantStaffMemberSchema,
   type MerchantStaffMember,
 } from './merchant-staff.ts';
+export {
+  checkoutPreviewResponseSchema,
+  checkoutQrRequestSchema,
+  checkoutVisitResponseSchema,
+  customerQrResponseSchema,
+  visitIdempotencyKeySchema,
+  type CheckoutVisitResponse,
+} from './checkout.ts';

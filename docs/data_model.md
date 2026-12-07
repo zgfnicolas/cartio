@@ -324,7 +324,7 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 
 - **Clave primaria:** `(user_id, route, key)`, para que la misma clave no choque entre rutas.
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
-- **Purga:** las filas se purgan a las 24 h.
+- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja, una confirmación exitosa con clave purga las filas vencidas del mismo usuario y ruta.
 
 ## Políticas referenciales
 
