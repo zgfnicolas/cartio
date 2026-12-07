@@ -84,8 +84,8 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | next | 16.4.6 | 16.4.5 | Framework: rutas por carpetas de `app/`, build con Turbopack, servidor en Vercel | **Excepción por seguridad:** toda versión sin avisos tiene menos de un mes (16.4.5 es del 2026-11-03). Avisos casi todos los meses desde diciembre de 2025, incluidas ejecuciones remotas de código en RSC, en el optimizador de imágenes y en `next/og`: sin Server Actions, `images.unoptimized: true` y sin `next/og` (ADR 0013) |
 | react, react-dom | 19.3.1 | 19.3.1 | UI | Con App Router sí se usan React Server Components: la 19.3.1 corrige la ejecución remota de código de octubre de 2026 |
 | @tanstack/react-query | 5.107.1 | — | Datos del servidor, pedidos desde el navegador | — |
-| react-hook-form | 7.91.0 | — | Formularios | La 8 está en beta |
-| @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod |
+| react-hook-form | 7.91.0 | — | Formularios | La 8 está en beta. Instalada el 2026-12-07 (#163): publicada el 2026-10-23, sin avisos y con peer de React 19 |
+| @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod. Instalada el 2026-12-07 (#163): publicada el 2026-10-17, sin avisos y con peer de Zod `^3.25.0 \|\| ^4.0.0` |
 | tailwindcss, @tailwindcss/postcss | 4.3.5 | — | Estilos; Next procesa el CSS con PostCSS | Los dos en la misma versión. `@tailwindcss/postcss` trae `postcss`; se agrega aparte solo si #69 muestra que hace falta |
 | radix-ui | 1.8.1 | — | Primitivas de shadcn/ui | El paquete unificado, el que usa shadcn hoy |
 | get-nonce | 1.0.1 | — | Pasa el nonce de la CSP al `<style>` que inserta el diálogo de Radix al trabar el scroll (#70) | Es el paquete que lee `react-style-singleton`, dependencia de Radix: la misma versión, una sola copia. Librería terminada: sin dependencias, sin avisos y sin releases desde 2020. Descartado: `style-src 'unsafe-inline'` |
