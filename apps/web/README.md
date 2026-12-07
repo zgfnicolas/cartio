@@ -14,7 +14,7 @@ next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api 
 src/
 ├── features/        # explore, merchant, stamps, reviews, assistant, dashboard, auth
 ├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo); ver abajo
-├── lib/             # cn, headers de seguridad; después, cliente HTTP tipado, sesión en memoria y lector del SSE
+├── lib/             # cn, headers de seguridad y api/ (cliente HTTP tipado, sesión en memoria, reintentos y errores); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
 test/                # setup de Vitest, el servidor de MSW y el helper de axe (axe.ts)
@@ -60,6 +60,31 @@ it('no tiene violaciones de accesibilidad', async () => {
 ```
 
 jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chromium (E2E con `@axe-core/playwright`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
+
+## Cliente HTTP
+
+Todo pedido a la API sale por `apiClient` (`src/lib/api/`), nunca con `fetch` suelto (plan: docs/plans/71-web-http-client.md). Las rutas van sin el prefijo `/api/v1`.
+
+```ts
+import { apiClient } from '@/lib/api/client';
+
+// Los esquemas salen de `@cartio/shared`: `request` para el cuerpo, `response` para la respuesta.
+const profile = await apiClient.get('/me', { auth: true, response: profileResponseSchema });
+await apiClient.patch('/me', {
+  auth: true,
+  request: updateProfileRequestSchema,
+  body,
+  response: profileResponseSchema,
+});
+```
+
+- **Métodos:** `get`, `post`, `put`, `patch` y `delete`. Con `request` y `body`, el cuerpo se valida antes de salir (si no cumple, falla con `validation_failed` sin tocar la red). Con `response`, la respuesta se valida y se tipa; si no cumple, falla con `invalid_response`. Los esquemas son los de `packages/shared`.
+- **`auth: true`:** manda el access token (vive solo en memoria, `session.ts`). Si la API contesta `401 unauthenticated`, renueva la sesión una sola vez y repite el pedido; si el refresh también falla, borra el token y avisa por `session.onSessionExpired`. Un 401 de `/auth/login`, `/auth/refresh` o `/auth/logout` nunca dispara un refresh.
+- **Refresh único:** una rotación usada dos veces cierra todas las sesiones, así que hay un solo refresh en curso por pestaña y, entre pestañas, un candado de Web Locks. Para recuperar la sesión al cargar, llamá `session.refreshSession()`; nunca pegues a `/auth/refresh` a mano.
+- **Errores:** todo falla con `ApiError` (`status`, `code`, `requestId`; `status` 0 si no hubo respuesta). Mostrá `errorMessage(error.code, error.status)`, nunca el `title` de la API. TanStack Query no reintenta un `ApiError`: ya reintentó el cliente.
+- **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 5 intentos o 45 s, con espera exponencial con jitter, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
+- **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor…" en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
+- **Un `code` nuevo de la API:** sumalo a `ServerErrorCode` y a `messagesByCode` en `src/lib/api/error-messages.ts` (el compilador lo exige); sin eso se muestra el mensaje genérico de su status.
 
 ## Service worker y headers
 

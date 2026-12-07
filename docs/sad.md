@@ -278,7 +278,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### PWA y conexión
 - **Instalable:** `app/manifest.ts` y un service worker propio (`public/sw.js`, sin librerías). Guarda `/_next/static/*` al usarlos y una página "Sin conexión" precargada; no intercepta `/api`: los datos de la API van siempre por red, sin nada del dominio offline (ADR 0013).
 - **Sin conexión:** se muestra "Sin conexión".
-- **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente ante 502, 503 o 504 (RNF-10).
+- **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente ante 502, 503 o 504 (RNF-10). Los `GET` se reintentan siempre; los demás métodos, solo ante un 502 o 503 sin `problem+json` (el pedido no llegó a la API), porque un 504 o un corte de red pudieron haberse aplicado.
 
 ### Cierre
 - **Cierre ordenado:** al recibir `SIGTERM` se terminan los pedidos en curso y se cierra el pool de la base.
