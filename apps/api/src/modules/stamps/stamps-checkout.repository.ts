@@ -47,23 +47,25 @@ const forReplay = ({ userId, route, key }: ReplayKey) =>
     eq(idempotencyKeys.key, key),
   );
 
+export function lockVerifiedCustomers(db: Pick<Db, 'select'>, ids: string[]) {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(
+      and(
+        inArray(users.id, ids),
+        eq(users.role, 'customer'),
+        isNull(users.deactivatedAt),
+        isNotNull(users.emailVerifiedAt),
+      ),
+    )
+    .orderBy(users.id)
+    .for('share');
+}
+
 function createCheckoutTransaction(db: CheckoutDb) {
   return {
-    async lockVerifiedCustomers(ids: string[]) {
-      return db
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .where(
-          and(
-            inArray(users.id, ids),
-            eq(users.role, 'customer'),
-            isNull(users.deactivatedAt),
-            isNotNull(users.emailVerifiedAt),
-          ),
-        )
-        .orderBy(users.id)
-        .for('share');
-    },
+    lockVerifiedCustomers: (ids: string[]) => lockVerifiedCustomers(db, ids),
 
     async saveQr(qr: CustomerQrIdentity & { issuedAt: Date; expiresAt: Date }) {
       await db

@@ -9,6 +9,8 @@ import {
   merchantQrScanRequestSchema,
   merchantQrStatusSchema,
   visitIdempotencyKeySchema,
+  voidVisitRequestSchema,
+  voidVisitResponseSchema,
   addMerchantStaffRequestSchema,
   adminMerchantDetailSchema,
   adminMerchantListQuerySchema,
@@ -77,6 +79,7 @@ import { merchantListingPaths } from './modules/merchants/merchants-listing.rout
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
+import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
@@ -864,6 +867,30 @@ registry.registerPath({
     403: { description: 'La cuenta no tiene permiso o está fuera de la geocerca' },
     422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
     429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${visitVoidPath.replace(/:([A-Za-z]+)/g, '{$1}')}`,
+  description:
+    'El dueño verificado anula una visita de las últimas 24 h con un motivo (RN-25). La visita sigue ocupando su día (RN-02).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), visitId: z.uuid() }),
+    body: { required: true, content: { 'application/json': { schema: voidVisitRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: 'Visita y sello anulados',
+      content: { 'application/json': { schema: voidVisitResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador o el motivo' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño verificado puede anular visitas' },
+    404: { description: 'No encontramos el comercio o la visita' },
+    409: { description: 'La visita está anulada, fuera de plazo o su sello no está disponible' },
+    503: sessionsUnavailable,
   },
 });
 
