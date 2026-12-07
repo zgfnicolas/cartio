@@ -41,7 +41,7 @@
 | Consultar al asistente de IA (verificado) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
 | Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
-| Mostrar el QR del comercio | | | ✓ | ✓ | |
+| Emitir y consultar el estado del propio QR del comercio (verificado) | | | ✓ | ✓ | |
 | Ver los canjes pendientes y entregarlos con el código | | | ✓ | ✓ | |
 | Anular una visita (24 h, RN-25) | | | | ✓ | |
 | Ver el historial de visitas y canjes del comercio | | | | ✓ | |

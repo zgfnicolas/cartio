@@ -5,6 +5,9 @@ import {
   checkoutQrRequestSchema,
   checkoutVisitResponseSchema,
   customerQrResponseSchema,
+  merchantQrResponseSchema,
+  merchantQrScanRequestSchema,
+  merchantQrStatusSchema,
   visitIdempotencyKeySchema,
   addMerchantStaffRequestSchema,
   adminMerchantDetailSchema,
@@ -794,6 +797,73 @@ registry.registerPath({
       content: { 'application/json': { schema: checkoutVisitResponseSchema } },
     },
     422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.merchantQr.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Emite un QR del comercio para su caja. Vence a los 60 s y admite renovación cada 30 s.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams },
+  responses: {
+    201: {
+      description: 'QR del comercio e identificador para consultar el estado',
+      content: { 'application/json': { schema: merchantQrResponseSchema } },
+    },
+    400: checkoutErrors[400],
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    404: checkoutErrors[404],
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantPaths.base}/{merchantId}/qr/{jti}`,
+  description:
+    'La caja que emitió el QR puede consultar su estado cada 2 s y ver el nombre de pila cuando se usa.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams.extend({ jti: z.uuid() }) },
+  responses: {
+    200: {
+      description: 'Estado del QR de la caja',
+      content: { 'application/json': { schema: merchantQrStatusSchema } },
+    },
+    400: checkoutErrors[400],
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    404: { description: 'No encontramos este comercio o este QR' },
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.scanMerchantQr.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Registra la visita si el cliente tiene una precisión de 100 m o mejor y está a 150 m o menos (RN-04). La ubicación solo se usa para la geocerca.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: checkoutParams,
+    headers: z.object({ 'Idempotency-Key': visitIdempotencyKeySchema.optional() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: merchantQrScanRequestSchema } },
+    },
+  },
+  responses: {
+    ...checkoutErrors,
+    201: {
+      description: 'Visita registrada con un sello o respuesta original',
+      content: { 'application/json': { schema: checkoutVisitResponseSchema } },
+    },
+    400: { description: 'Revisá el QR, las coordenadas o la precisión de ubicación' },
+    403: { description: 'La cuenta no tiene permiso o está fuera de la geocerca' },
+    422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
+    429: rateLimitResponse,
   },
 });
 
