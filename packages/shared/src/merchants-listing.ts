@@ -6,6 +6,7 @@ import {
   merchantSlugSchema,
   merchantTypeSchema,
 } from './merchants.ts';
+import { scoreMatchesReviewCount, scoreMismatchMessage, scoreSummaryFields } from './score.ts';
 
 // Tarjeta de un comercio en los listados; Puntuación visible desde 3 reseñas (RN-14).
 export const merchantCardFields = {
@@ -16,28 +17,11 @@ export const merchantCardFields = {
   address: z.string(),
   priceRange: merchantPriceRangeSchema,
   ...merchantImagesResponseSchema.shape,
-  averageScore: z.number().min(1).max(5).nullable(),
-  reviewCount: z.int().nonnegative(),
-  isNew: z.boolean(),
+  ...scoreSummaryFields,
   openNow: z.boolean(),
 };
 
-export function scoreMatchesReviewCount({
-  isNew,
-  reviewCount,
-  averageScore,
-}: {
-  isNew: boolean;
-  reviewCount: number;
-  averageScore: number | null;
-}): boolean {
-  return isNew
-    ? reviewCount < 3 && averageScore === null
-    : reviewCount >= 3 && averageScore !== null;
-}
-
-export const scoreMismatchMessage =
-  'La puntuación y la marca Nuevo tienen que coincidir con la cantidad de reseñas';
+export { scoreMatchesReviewCount, scoreMismatchMessage };
 
 export const merchantCardSchema = z
   .strictObject(merchantCardFields)

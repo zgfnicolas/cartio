@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { emailSchema } from './auth.ts';
 import {
   merchantAddressSchema,
+  merchantBaseProfileFields,
   merchantLocationSchema,
   merchantPaymentMethodSchema,
   merchantPriceRangeSchema,
-  merchantProfileResponseSchema,
   merchantServiceSchema,
   merchantSlugSchema,
   merchantTypeSchema,
@@ -77,7 +77,7 @@ export const adminMerchantListResponseSchema = z.strictObject({
 });
 
 export const adminMerchantDetailSchema = z.strictObject({
-  ...merchantProfileResponseSchema.omit({ openNow: true }).shape,
+  ...merchantBaseProfileFields,
   active: z.boolean(),
   stampExpirationDays: z.int().min(30).max(365),
   owner: adminMerchantOwnerSchema.nullable(),

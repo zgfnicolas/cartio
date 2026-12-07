@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createReviewRequestSchema, reviewResponseSchema } from './reviews.ts';
+import {
+  createReviewRequestSchema,
+  publicReviewListQuerySchema,
+  publicReviewListResponseSchema,
+  reviewResponseSchema,
+} from './reviews.ts';
 
 const visitId = '018e4f2a-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
 const menuItemId = '11111111-1111-4111-8111-111111111111';
@@ -175,6 +180,87 @@ test('reviewResponseSchema valida la respuesta publicada y rechaza ítems incohe
     reviewResponseSchema.safeParse({
       ...response,
       items: [{ ...response.items[0], customName: 'Otro' }],
+    }).success,
+    false,
+  );
+});
+
+test('publicReviewListQuerySchema aplica default de 20 y rechaza límites o parámetros inválidos', () => {
+  assert.deepEqual(publicReviewListQuerySchema.parse({}), { limit: 20 });
+  assert.deepEqual(publicReviewListQuerySchema.parse({ limit: '10', cursor: 'abc_123' }), {
+    limit: 10,
+    cursor: 'abc_123',
+  });
+  for (const invalid of [
+    { limit: '0' },
+    { limit: '51' },
+    { limit: '2.5' },
+    { cursor: '' },
+    { cursor: 'a'.repeat(513) },
+    { sort: 'asc' },
+  ]) {
+    assert.equal(publicReviewListQuerySchema.safeParse(invalid).success, false);
+  }
+});
+
+test('publicReviewListResponseSchema valida reseñas públicas con fotos y respuesta y rechaza campos privados', () => {
+  const item = {
+    id: '33333333-3333-4333-8333-333333333333',
+    merchantId: '22222222-2222-4222-8222-222222222222',
+    authorName: 'Facundo',
+    overall: 5,
+    food: 5,
+    service: null,
+    ambience: null,
+    cleanliness: null,
+    valueForMoney: null,
+    mealTime: 'dinner',
+    serviceMode: 'dine_in',
+    occasion: null,
+    spendPerPersonCents: null,
+    waitTime: null,
+    tags: ['fast'],
+    title: 'Muy bueno',
+    body: validBody,
+    wouldReturn: true,
+    items: [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        menuItemId,
+        name: 'Café con leche',
+        score: 5,
+        tags: ['cremoso'],
+        comment: null,
+        recommends: true,
+      },
+    ],
+    photos: [
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        url: 'https://storage.example.test/reviews/33333333/photo.jpg',
+        sortOrder: 0,
+      },
+    ],
+    reply: {
+      body: 'Gracias por tu visita',
+      createdAt: '2026-12-06T16:00:00.000Z',
+      editedAt: null,
+    },
+    createdAt: '2026-12-06T15:00:00.000Z',
+    editedAt: null,
+  };
+  assert.ok(publicReviewListResponseSchema.safeParse({ items: [item], nextCursor: null }).success);
+  assert.equal(
+    publicReviewListResponseSchema.safeParse({
+      items: [{ ...item, customerId: '66666666-6666-4666-8666-666666666666' }],
+      nextCursor: null,
+    }).success,
+    false,
+  );
+  assert.equal(
+    publicReviewListResponseSchema.safeParse({
+      items: [{ ...item, visitId }],
+      nextCursor: null,
     }).success,
     false,
   );

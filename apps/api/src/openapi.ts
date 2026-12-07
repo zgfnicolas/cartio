@@ -39,6 +39,8 @@ import {
   photoUploadRequestSchema,
   photoUploadResponseSchema,
   profileResponseSchema,
+  publicReviewListQuerySchema,
+  publicReviewListResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
   reorderMenuCategoriesRequestSchema,
@@ -67,6 +69,7 @@ import { merchantListingPaths } from './modules/merchants/merchants-listing.rout
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -604,7 +607,7 @@ registry.registerPath({
   },
   responses: {
     200: {
-      description: 'Ficha pública del comercio activo con logo y portada',
+      description: 'Ficha pública del comercio activo con logo, portada y Puntuación',
       content: merchantProfileContent,
     },
     404: merchantNotFoundResponse,
@@ -1052,6 +1055,26 @@ registry.registerPath({
       description: 'Foto del producto confirmada',
       content: { 'application/json': { schema: menuItemPhotoResponseSchema } },
     },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${publicReviewPaths.base}/{slug}/reviews`,
+  description:
+    'Lista las reseñas publicadas y no borradas de un comercio activo, de la más nueva a la más vieja, con el nombre de pila del autor (o "Usuario dado de baja", RN-23), sus productos, fotos y respuesta del dueño. Paginación por cursor. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+  security: [],
+  request: {
+    params: z.object({ slug: merchantSlugSchema.describe('Slug público del comercio') }),
+    query: publicReviewListQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Página de reseñas publicadas del comercio',
+      content: { 'application/json': { schema: publicReviewListResponseSchema } },
+    },
+    400: { description: 'Revisá los parámetros de consulta o el cursor de paginación' },
+    404: merchantNotFoundResponse,
   },
 });
 

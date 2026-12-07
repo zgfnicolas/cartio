@@ -34,4 +34,12 @@ describe('Puntuación y Puntaje ajustado', () => {
   it('rn15 m = 5 por defecto', () => {
     expect(adjustedScore(5, 1, 3)).toBe((5 + 5 * 3) / 6);
   });
+
+  it('rn15 los dos C (comercios y productos) se calculan por separado sin mezclarse', () => {
+    const merchantC = globalAverage(45, 10);
+    const menuItemC = globalAverage(25, 10);
+    expect(merchantC).toBe(4.5);
+    expect(menuItemC).toBe(2.5);
+    expect(adjustedScore(10, 2, merchantC)).toBeGreaterThan(adjustedScore(10, 2, menuItemC));
+  });
 });

@@ -73,15 +73,37 @@ const profile = {
   paymentMethods: [],
   logoUrl: null,
   coverUrl: null,
+  averageScore: null,
+  reviewCount: 0,
+  isNew: true,
   openingHours: [],
 };
 
-test('la ficha exige openNow y lo valida como booleano', () => {
+test('rn14 la ficha exige openNow y coherencia entre Puntuación y Nuevo', () => {
   assert.ok(merchantProfileResponseSchema.safeParse({ ...profile, openNow: false }).success);
   assert.ok(merchantProfileResponseSchema.safeParse({ ...profile, openNow: true }).success);
+  assert.ok(
+    merchantProfileResponseSchema.safeParse({
+      ...profile,
+      openNow: true,
+      averageScore: 4.5,
+      reviewCount: 3,
+      isNew: false,
+    }).success,
+  );
   assert.equal(merchantProfileResponseSchema.safeParse(profile).success, false);
   assert.equal(
     merchantProfileResponseSchema.safeParse({ ...profile, openNow: 'true' }).success,
+    false,
+  );
+  assert.equal(
+    merchantProfileResponseSchema.safeParse({
+      ...profile,
+      openNow: true,
+      averageScore: 4.5,
+      reviewCount: 2,
+      isNew: true,
+    }).success,
     false,
   );
 });

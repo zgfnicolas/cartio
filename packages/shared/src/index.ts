@@ -115,6 +115,12 @@ export {
   createReviewRequestSchema,
   mealTimeSchema,
   occasionSchema,
+  publicReviewListQuerySchema,
+  publicReviewListResponseSchema,
+  publicReviewMenuItemSchema,
+  publicReviewPhotoSchema,
+  publicReviewReplySchema,
+  publicReviewSchema,
   reviewMenuItemResponseSchema,
   reviewResponseSchema,
   reviewStatusSchema,
@@ -125,6 +131,12 @@ export {
   type CreateReviewRequest,
   type MealTime,
   type Occasion,
+  type PublicReview,
+  type PublicReviewListQuery,
+  type PublicReviewListResponse,
+  type PublicReviewMenuItem,
+  type PublicReviewPhoto,
+  type PublicReviewReply,
   type ReviewMenuItemResponse,
   type ReviewResponse,
   type ReviewStatus,
@@ -132,6 +144,17 @@ export {
   type ServiceMode,
   type WaitTime,
 } from './reviews.ts';
+export {
+  ADJUSTED_SCORE_PRIOR_WEIGHT,
+  MIN_REVIEWS_FOR_SCORE,
+  adjustedScore,
+  globalAverage,
+  scoreMatchesReviewCount,
+  scoreMismatchMessage,
+  scoreSummaryFields,
+  toScoreSummary,
+  type ScoreSummary,
+} from './score.ts';
 export { webPaths, type WebPath } from './web-paths.ts';
 export {
   stampExpirationDaysSchema,

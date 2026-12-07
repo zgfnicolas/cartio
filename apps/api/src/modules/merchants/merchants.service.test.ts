@@ -19,6 +19,8 @@ const merchant = {
   priceRange: 2,
   services: [],
   paymentMethods: [],
+  scoreSum: 0,
+  reviewCount: 0,
   openingHours: [{ dayOfWeek: 6, opensAt: '20:00:00', closesAt: '02:00:00' }],
 };
 const userId = '8b8a59a9-3bee-4aed-9dab-de409c83d2ab';
@@ -85,5 +87,30 @@ describe('ficha y perfil del comercio', () => {
       patch,
       now,
     );
+  });
+
+  it('rn14 expone "Nuevo" con menos de 3 reseñas y Puntuación desde 3 en la ficha', async () => {
+    const { service, repository } = setup();
+    repository.findPublicBySlug.mockResolvedValueOnce({
+      ...merchant,
+      scoreSum: 10,
+      reviewCount: 2,
+    });
+    await expect(service.getPublicProfile(merchant.slug)).resolves.toMatchObject({
+      averageScore: null,
+      reviewCount: 2,
+      isNew: true,
+    });
+
+    repository.findPublicBySlug.mockResolvedValueOnce({
+      ...merchant,
+      scoreSum: 14,
+      reviewCount: 3,
+    });
+    await expect(service.getPublicProfile(merchant.slug)).resolves.toMatchObject({
+      averageScore: 4.7,
+      reviewCount: 3,
+      isNew: false,
+    });
   });
 });

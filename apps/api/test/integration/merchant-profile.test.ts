@@ -131,6 +131,9 @@ describe('ficha pública y perfil del comercio', () => {
       paymentMethods: ['cash'],
       logoUrl: null,
       coverUrl: null,
+      averageScore: null,
+      reviewCount: 0,
+      isNew: true,
       openingHours: [
         { dayOfWeek: 1, opensAt: '00:00', closesAt: '00:00' },
         { dayOfWeek: 6, opensAt: '20:00', closesAt: '02:00' },

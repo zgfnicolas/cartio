@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scoreMatchesReviewCount, scoreMismatchMessage, scoreSummaryFields } from './score.ts';
 
 export const menuItemTagSchema = z.enum([
   'gluten_free',
@@ -74,7 +75,7 @@ export const updateMenuItemRequestSchema = z
 export const reorderMenuItemsRequestSchema = z.strictObject({ itemIds: uniqueIdsSchema });
 export const setMenuItemAvailabilityRequestSchema = z.strictObject({ available: z.boolean() });
 
-export const menuItemResponseSchema = z.strictObject({
+const menuItemResponseFields = {
   id: z.uuid(),
   categoryId: z.uuid(),
   name: z.string(),
@@ -84,7 +85,12 @@ export const menuItemResponseSchema = z.strictObject({
   tags: z.array(menuItemTagSchema),
   available: z.boolean(),
   sortOrder: sortOrderSchema,
-});
+  ...scoreSummaryFields,
+};
+
+export const menuItemResponseSchema = z
+  .strictObject(menuItemResponseFields)
+  .refine(scoreMatchesReviewCount, scoreMismatchMessage);
 
 export const menuCategorySummaryResponseSchema = z.strictObject({
   id: z.uuid(),
@@ -92,9 +98,12 @@ export const menuCategorySummaryResponseSchema = z.strictObject({
   sortOrder: sortOrderSchema,
 });
 
-export const managedMenuItemResponseSchema = menuItemResponseSchema.extend({
-  archivedAt: z.iso.datetime({ offset: true }).nullable(),
-});
+export const managedMenuItemResponseSchema = z
+  .strictObject({
+    ...menuItemResponseFields,
+    archivedAt: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .refine(scoreMatchesReviewCount, scoreMismatchMessage);
 
 export const menuCategoryResponseSchema = z.strictObject({
   id: z.uuid(),
