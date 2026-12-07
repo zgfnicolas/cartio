@@ -71,6 +71,11 @@ import {
 } from './modules/stamps/stamps-checkout.routes.ts';
 import { createCheckoutService } from './modules/stamps/stamps-checkout.service.ts';
 import { createCheckoutQrTokens } from './modules/stamps/stamps-qr-token.ts';
+import { createVisitReviewFlagRepository } from './modules/reviews/reviews-visit-flag.repository.ts';
+import { createVisitReviewFlagService } from './modules/reviews/reviews-visit-flag.service.ts';
+import { createVisitVoidTransaction } from './modules/stamps/stamps-void.repository.ts';
+import { createVisitVoidRouter } from './modules/stamps/stamps-void.routes.ts';
+import { createVisitVoidService } from './modules/stamps/stamps-void.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -152,6 +157,16 @@ const checkoutService = createCheckoutService({
   repository: createCheckoutRepository(db),
   tokens: env.QR_TOKEN_SECRET ? createCheckoutQrTokens(env.QR_TOKEN_SECRET) : undefined,
   timeZone: env.BUSINESS_TZ,
+  logger,
+});
+const visitVoidService = createVisitVoidService({
+  transaction: (run) =>
+    db.transaction((tx) =>
+      run({
+        visits: createVisitVoidTransaction(tx),
+        reviews: createVisitReviewFlagService(createVisitReviewFlagRepository(tx)),
+      }),
+    ),
   logger,
 });
 const profile = createProfileRouter({
@@ -236,6 +251,9 @@ const app = createApp({
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
       (customerId) => rateLimits.consumeMerchantQrScan(customerId),
+    ),
+    createVisitVoidRouter(visitVoidService, authenticate ?? authUnavailable, (userId, merchantId) =>
+      merchantService.findMembership(userId, merchantId),
     ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>

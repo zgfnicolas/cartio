@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Anulación de visitas por el dueño (#53). La API anula la visita y su sello en las primeras 24 h si el sello sigue sin consumir. Si ya existe una reseña, la deriva a moderación (RN-25).
 - QR del comercio y geocerca (#52). La caja emite y consulta su QR. El cliente suma un sello al escanear dentro del radio de 150 m con una precisión de 100 m o mejor (RN-03, RN-04, RNF-08).
 - QR del cliente y confirmación en caja (#51). Emite un QR de un solo uso, muestra el nombre de pila y confirma la visita y el sello en una transacción (RN-01, RN-02, RN-03, RN-08).
 - Reseñas públicas y Puntuación (#61): `GET /api/v1/merchants/:slug/reviews` lista las reseñas publicadas y no borradas de comercios activos, de la más nueva a la más vieja, con paginación por cursor, nombre de pila del autor (o "Usuario dado de baja", RN-23), productos (incluidos los archivados), fotos y respuesta del dueño, y `Cache-Control: public, max-age=60` solo sin sesión (HU-04, RN-13, RN-16, RN-24). La ficha del comercio y los productos del menú pasan a exponer `averageScore`, `reviewCount` e `isNew` desde 3 reseñas (RN-14), con las reglas puras de RN-14 y RN-15 (dos `C` separados) centralizadas en `@cartio/shared`.
