@@ -3,7 +3,9 @@
 Todos los cambios importantes del proyecto se registran acá. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado es [semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
+
 ### Agregado
+- Gestión de empleados del comercio por el dueño verificado (#50). Permite agregar por email, listar y quitar empleados. La baja de la membresía revoca el acceso en el siguiente pedido (RN-21, RNF-08).
 - Componentes base del sistema de diseño (#70), en `apps/web/src/components/ui/`: botón (con `loading` y `asChild`), badge, tarjeta (con `interactive`), esqueleto, etiqueta, input, campo con ayuda y error conectados por `aria-*`, y diálogo sobre Radix.
   - Tamaños táctiles de 44 px (48 px en la caja del comercio), foco visible y sin movimiento con "reducir movimiento"; verificado en Chromium.
   - `StyleNonce` pasa el nonce de la CSP a las librerías que insertan `<style>`, así que no hace falta `unsafe-inline`.

@@ -149,3 +149,9 @@ export {
   type MerchantListQuery,
   type MerchantListResponse,
 } from './merchants-listing.ts';
+export {
+  addMerchantStaffRequestSchema,
+  merchantStaffListResponseSchema,
+  merchantStaffMemberSchema,
+  type MerchantStaffMember,
+} from './merchant-staff.ts';

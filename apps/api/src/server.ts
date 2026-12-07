@@ -46,6 +46,9 @@ import { createMerchantListingService } from './modules/merchants/merchants-list
 import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
 import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
 import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
+import { createMerchantStaffRepository } from './modules/merchants/merchants-staff.repository.ts';
+import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
+import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
 import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
@@ -201,6 +204,16 @@ const app = createApp({
       storage,
       consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
     }),
+  ).use(
+    createMerchantStaffRouter(
+      createMerchantStaffService({
+        repository: createMerchantStaffRepository(db),
+        consumeLookupQuota: (ownerId) => rateLimits.consumeStaffLookup(ownerId),
+        logger,
+      }),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),

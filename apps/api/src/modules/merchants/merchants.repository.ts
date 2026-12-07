@@ -37,7 +37,11 @@ function findOpeningHours(db: Pick<Db, 'select'>, merchantId: string) {
     .orderBy(openingHours.dayOfWeek, openingHours.opensAt, openingHours.closesAt);
 }
 
-async function lockOwnedMerchant(db: Pick<Db, 'select'>, userId: string, merchantId: string) {
+export async function lockOwnedMerchant(
+  db: Pick<Db, 'select'>,
+  userId: string,
+  merchantId: string,
+) {
   // Primero se bloquea el usuario, después el comercio y su membresía, como en el #43.
   const [user] = await db
     .select({ id: users.id })
@@ -53,6 +57,15 @@ async function lockOwnedMerchant(db: Pick<Db, 'select'>, userId: string, merchan
     .for('update');
   if (!user) return undefined;
 
+  return lockActiveOwnedMerchant(db, userId, merchantId);
+}
+
+// Quien llama ya bloqueó al usuario y comprobó que es un cliente activo y verificado.
+export async function lockActiveOwnedMerchant(
+  db: Pick<Db, 'select'>,
+  userId: string,
+  merchantId: string,
+) {
   const [merchant] = await db
     .select(imageColumns)
     .from(merchants)
