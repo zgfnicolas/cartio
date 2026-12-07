@@ -4,7 +4,7 @@ Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y col
 
 ## Principios
 
-1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias.
+1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias, salvo el fondo del diálogo (`bg-ink/50`).
 2. **Un color fuerte por pantalla.** El 60 % de la pantalla es `cream` y `paper`, el 30 % `ink`, y el 10 % un solo color de acción. Si hay dos botones naranja a la vista, uno sobra.
 3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es recompensa, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
 4. **Aire antes que adornos.** Márgenes de `space-4` como mínimo, separación de `space-6` entre tarjetas, y texto que nunca baja de 12px.
@@ -160,6 +160,33 @@ Un campo de formulario es etiqueta, input y texto de ayuda, apilados con `space-
 - Foco: anillo `focus` + `shadow-sm`.
 - Error: borde y texto de ayuda en `error`, con el mensaje que dice cómo arreglarlo ("Tiene que tener al menos 10 caracteres"), y `aria-invalid` en el input.
 - Los mismos esquemas Zod del back validan el formulario (React Hook Form + `@hookform/resolvers`).
+- En código (`src/components/ui/field.tsx`): `Field` conecta sus partes solo. `<Field error={errors.email?.message}><FieldLabel>…</FieldLabel><Input /><FieldDescription>…</FieldDescription><FieldError /></Field>` genera el `id` del input, apunta `aria-describedby` a la ayuda y, si hay error, también al mensaje, y pone `aria-invalid`. Sin `error` no hay nodo de error. Un `Input` fuera de un `Field` funciona igual, con sus propios `aria-*`.
+
+### Diálogo
+
+Un diálogo interrumpe para pedir una decisión puntual (confirmar un borrado, avisar un cambio). Es la misma pieza de cartón, flotando sobre un fondo de tinta.
+
+- Fondo de tinta a 50 % (`bg-ink/50`), que deja ver la pantalla sin distraer. Superficie `paper`, borde `stroke`, radio `radius-lg`, `shadow-lg`, padding `space-4`, ancho máximo 480px y 16px de margen a cada lado en el celular.
+- Siempre con título (un `h2`, con el estilo de `h3`) y descripción; el título y la descripción quedan conectados con el diálogo (`aria-labelledby` y `aria-describedby`) y el diálogo lleva `aria-modal`.
+- Botón "Cerrar" arriba a la derecha, de 44px, con `aria-label`. También cierra con Escape; el foco vuelve al botón que lo abrió.
+- Mientras está abierto, el foco no sale del diálogo (Tab da la vuelta) y la página de fondo no se desplaza.
+- Los botones de acción van en el pie. En pantallas anchas, en fila a la derecha, con "Cancelar" (secundario) antes del primario o destructivo. En el celular se apilan y la acción principal queda arriba (`DialogFooter` invierte la columna).
+- Abre con un fundido de 150 ms, solo si el usuario no pidió reducir el movimiento; al cerrar desaparece sin animación.
+- En código (`src/components/ui/dialog.tsx`): Radix Dialog con `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` y `DialogClose`. Al trabar el scroll, Radix inserta un `<style>`; el nonce de la CSP le llega por `StyleNonce` (`src/components/style-nonce.tsx`, montado en `app/layout.tsx`), así que no hace falta `'unsafe-inline'`.
+
+### Esqueleto de carga
+
+Cada lista y pantalla tiene estado de carga. El esqueleto reserva el lugar del contenido para que no salte al llegar.
+
+- Bloque `sunken` con radio `radius-md`, sin borde ni sombra, del tamaño del contenido que va a reemplazar.
+- Pulsa suavemente; con "reducir movimiento" queda quieto.
+- Es decorativo (`aria-hidden`): el contenedor que carga anuncia el estado con `aria-busy` o un texto "Cargando…" para lectores de pantalla.
+
+### Tarjeta
+
+`Card` es la superficie base de toda tarjeta (la de comercio, la de la ficha, las del panel): cartón `paper` con borde `stroke`, radio `radius-md`, `shadow-md` y padding `space-4`.
+
+- En código (`src/components/ui/card.tsx`): `Card` es la superficie y `CardHeader`, `CardTitle`, `CardDescription`, `CardContent` y `CardFooter` ordenan el contenido. Con `interactive` hace lo mismo que el botón (sube al pasar el mouse, se hunde al tocarlo); con `asChild` toda la tarjeta es el enlace: `<Card asChild interactive><Link href="…">…</Link></Card>`. Sin `interactive` es una tarjeta quieta, sin hover.
 
 ### Tarjeta de comercio
 
@@ -263,11 +290,12 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 }
 ```
 
-Al agregar cada componente con la CLI de shadcn, se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
+Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
 
 ## Pendiente
 
 - Tema oscuro: no está definido; la app arranca solo en claro.
 - **Color `cream` en revisión (#69):** `#fff6e9` se parecía demasiado a la página del bootcamp. Mientras el equipo elige el definitivo, `apps/web/src/styles/globals.css` usa `#e3dad8`, igual que el manifest, el `themeColor` del layout y `apps/web/public/offline.html`. Al decidir, se cambia en esos cuatro lugares, en la tabla de Color y en el bloque de Implementación de este documento, y se revisan los contrastes. Con `#e3dad8`: `ink` 13,75:1, `ink-muted` 5,27:1 y `error` 4,79:1 pasan AA, pero **`success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a 4,5:1**: ese color no sirve como definitivo sin oscurecer esos dos. La C de los íconos provisorios sigue en `#fff6e9`.
 - Ajustar el ícono con el equipo. Mientras tanto, la PWA usa la propuesta simplificada como ícono provisorio (#69): `apps/web/public/icons/` tiene los SVG fuente (`icon.svg` y `icon-maskable.svg`) y los PNG de 192 px, 512 px, *maskable* de 512 px y `apple-touch-icon` de 180 px; `apps/web/app/icon.svg` es el favicon. Al cambiar el ícono se reemplazan esos archivos.
-- Componentes que faltan: hoja inferior, diálogo, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos.
+- Componentes que faltan: hoja inferior, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos. Ya están en `apps/web/src/components/ui/` (#70): botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo. Faltan el chip de filtro, el cartón de sellos y el marcador del mapa.
+- **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.

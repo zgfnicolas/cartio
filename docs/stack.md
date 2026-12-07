@@ -88,10 +88,11 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod |
 | tailwindcss, @tailwindcss/postcss | 4.3.5 | — | Estilos; Next procesa el CSS con PostCSS | Los dos en la misma versión. `@tailwindcss/postcss` trae `postcss`; se agrega aparte solo si #69 muestra que hace falta |
 | radix-ui | 1.8.1 | — | Primitivas de shadcn/ui | El paquete unificado, el que usa shadcn hoy |
+| get-nonce | 1.0.1 | — | Pasa el nonce de la CSP al `<style>` que inserta el diálogo de Radix al trabar el scroll (#70) | Es el paquete que lee `react-style-singleton`, dependencia de Radix: la misma versión, una sola copia. Librería terminada: sin dependencias, sin avisos y sin releases desde 2020. Descartado: `style-src 'unsafe-inline'` |
 | class-variance-authority | 0.7.1 | — | Variantes de componentes | Sin releases desde 2024, pero shadcn lo sigue usando |
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
-| lucide-react | 1.70.0 | — | Íconos | — |
+| lucide-react | 1.70.0 | — | Íconos | Instalada el 2026-12-05 (#70) con 29 días; cumple el mes desde el 2026-12-06 |
 | leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Solo en el navegador: `next/dynamic` con `ssr: false` |
 | react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141) |
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license") |
@@ -99,6 +100,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Descartado: `qrcode`, con repo inactivo |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.8 | — | Interacciones en tests | — |
+| axe-core | 4.14.0 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | La misma versión que trae `@axe-core/playwright` 4.14.0 (`~4.14.0`): una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
 | msw | 3.0.4 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
 | vitest | 5.1.0 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |

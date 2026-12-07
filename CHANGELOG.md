@@ -4,6 +4,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 ### Agregado
+- Componentes base del sistema de diseño (#70), en `apps/web/src/components/ui/`: botón (con `loading` y `asChild`), badge, tarjeta (con `interactive`), esqueleto, etiqueta, input, campo con ayuda y error conectados por `aria-*`, y diálogo sobre Radix.
+  - Tamaños táctiles de 44 px (48 px en la caja del comercio), foco visible y sin movimiento con "reducir movimiento"; verificado en Chromium.
+  - `StyleNonce` pasa el nonce de la CSP a las librerías que insertan `<style>`, así que no hace falta `unsafe-inline`.
+  - Cada componente se prueba con axe-core (`apps/web/test/axe.ts`) (RNF-05).
+  - Dependencias nuevas de la web: `radix-ui`, `lucide-react`, `get-nonce` y `axe-core` (desarrollo).
 - Cliente HTTP de la web (#71), solo de cliente y tipado con los esquemas de `packages/shared` (ADR 0011):
   - `apiClient` con `get`, `post`, `put`, `patch` y `delete`; valida el cuerpo antes de enviarlo y la respuesta al recibirla;
   - errores RFC 9457 como `ApiError` y mensajes en español por `code`, sin mostrar nunca el `title` de la API; `problemDetailsSchema` en `packages/shared`;
