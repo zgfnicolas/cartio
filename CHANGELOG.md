@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Reseñas públicas y Puntuación (#61): `GET /api/v1/merchants/:slug/reviews` lista las reseñas publicadas y no borradas de comercios activos, de la más nueva a la más vieja, con paginación por cursor, nombre de pila del autor (o "Usuario dado de baja", RN-23), productos (incluidos los archivados), fotos y respuesta del dueño, y `Cache-Control: public, max-age=60` solo sin sesión (HU-04, RN-13, RN-16, RN-24). La ficha del comercio y los productos del menú pasan a exponer `averageScore`, `reviewCount` e `isNew` desde 3 reseñas (RN-14), con las reglas puras de RN-14 y RN-15 (dos `C` separados) centralizadas en `@cartio/shared`.
 - Dependencias de formularios de la web (#163): `react-hook-form` 7.91.0 y `@hookform/resolvers` 5.9.2, en versión exacta, para los formularios de registro, ingreso y perfil (#72, #73, #74).
 - Gestión de empleados del comercio por el dueño verificado (#50). Permite agregar por email, listar y quitar empleados. La baja de la membresía revoca el acceso en el siguiente pedido (RN-21, RNF-08).
 - Componentes base del sistema de diseño (#70), en `apps/web/src/components/ui/`: botón (con `loading` y `asChild`), badge, tarjeta (con `interactive`), esqueleto, etiqueta, input, campo con ayuda y error conectados por `aria-*`, y diálogo sobre Radix.

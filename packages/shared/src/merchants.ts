@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scoreMatchesReviewCount, scoreMismatchMessage, scoreSummaryFields } from './score.ts';
 
 export const merchantSlugSchema = z.string().regex(/^[a-z0-9-]+$/);
 export const merchantTypeSchema = z.enum([
@@ -113,7 +114,7 @@ export const merchantImagesResponseSchema = z.strictObject({
   coverUrl: z.url().nullable(),
 });
 
-export const merchantProfileResponseSchema = z.strictObject({
+export const merchantBaseProfileFields = {
   id: z.uuid(),
   slug: merchantSlugSchema,
   name: z.string(),
@@ -121,8 +122,15 @@ export const merchantProfileResponseSchema = z.strictObject({
   ...profileFields,
   ...merchantImagesResponseSchema.shape,
   openingHours: z.array(openingHoursSchema),
-  openNow: z.boolean(),
-});
+};
+
+export const merchantProfileResponseSchema = z
+  .strictObject({
+    ...merchantBaseProfileFields,
+    ...scoreSummaryFields,
+    openNow: z.boolean(),
+  })
+  .refine(scoreMatchesReviewCount, scoreMismatchMessage);
 
 export type ReplaceOpeningHoursRequest = z.infer<typeof replaceOpeningHoursRequestSchema>;
 export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileRequestSchema>;

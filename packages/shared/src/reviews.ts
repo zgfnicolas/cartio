@@ -155,6 +155,65 @@ export const reviewResponseSchema = z.strictObject({
   editedAt: z.iso.datetime().nullable(),
 });
 
+export const publicReviewPhotoSchema = z.strictObject({
+  id: z.uuid(),
+  url: z.url(),
+  sortOrder: z.int().min(0).max(2),
+});
+
+export const publicReviewReplySchema = z.strictObject({
+  body: z.string().min(1),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+});
+
+export const publicReviewMenuItemSchema = z.strictObject({
+  id: z.uuid(),
+  menuItemId: z.uuid().nullable(),
+  name: z.string().min(1),
+  score: scoreSchema,
+  tags: z.array(z.string()),
+  comment: z.string().nullable(),
+  recommends: z.boolean(),
+});
+
+// Reseña publicada visible para cualquier visitante (HU-04, RN-10, RN-23). Sin datos privados del autor.
+export const publicReviewSchema = z.strictObject({
+  id: z.uuid(),
+  merchantId: z.uuid(),
+  authorName: z.string().min(1),
+  overall: scoreSchema,
+  food: scoreSchema.nullable(),
+  service: scoreSchema.nullable(),
+  ambience: scoreSchema.nullable(),
+  cleanliness: scoreSchema.nullable(),
+  valueForMoney: scoreSchema.nullable(),
+  mealTime: mealTimeSchema.nullable(),
+  serviceMode: serviceModeSchema.nullable(),
+  occasion: occasionSchema.nullable(),
+  spendPerPersonCents: z.int().nonnegative().nullable(),
+  waitTime: waitTimeSchema.nullable(),
+  tags: z.array(reviewTagSchema),
+  title: z.string().nullable(),
+  body: z.string(),
+  wouldReturn: z.boolean().nullable(),
+  items: z.array(publicReviewMenuItemSchema).min(1),
+  photos: z.array(publicReviewPhotoSchema).max(3),
+  reply: publicReviewReplySchema.nullable(),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+});
+
+export const publicReviewListQuerySchema = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const publicReviewListResponseSchema = z.strictObject({
+  items: z.array(publicReviewSchema),
+  nextCursor: z.string().nullable(),
+});
+
 export type ReviewStatus = z.infer<typeof reviewStatusSchema>;
 export type MealTime = z.infer<typeof mealTimeSchema>;
 export type ServiceMode = z.infer<typeof serviceModeSchema>;
@@ -165,3 +224,9 @@ export type CreateReviewMenuItem = z.infer<typeof createReviewMenuItemSchema>;
 export type CreateReviewRequest = z.infer<typeof createReviewRequestSchema>;
 export type ReviewMenuItemResponse = z.infer<typeof reviewMenuItemResponseSchema>;
 export type ReviewResponse = z.infer<typeof reviewResponseSchema>;
+export type PublicReviewPhoto = z.infer<typeof publicReviewPhotoSchema>;
+export type PublicReviewReply = z.infer<typeof publicReviewReplySchema>;
+export type PublicReviewMenuItem = z.infer<typeof publicReviewMenuItemSchema>;
+export type PublicReview = z.infer<typeof publicReviewSchema>;
+export type PublicReviewListQuery = z.infer<typeof publicReviewListQuerySchema>;
+export type PublicReviewListResponse = z.infer<typeof publicReviewListResponseSchema>;

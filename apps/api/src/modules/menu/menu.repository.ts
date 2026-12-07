@@ -20,6 +20,8 @@ type ItemRow = {
   tags: string[];
   available: boolean;
   sortOrder: number;
+  scoreSum: number;
+  reviewCount: number;
   archivedAt: Date | null;
 };
 
@@ -33,6 +35,8 @@ const itemColumns = {
   tags: menuItems.tags,
   available: menuItems.available,
   sortOrder: menuItems.sortOrder,
+  scoreSum: menuItems.scoreSum,
+  reviewCount: menuItems.reviewCount,
   archivedAt: menuItems.archivedAt,
 };
 

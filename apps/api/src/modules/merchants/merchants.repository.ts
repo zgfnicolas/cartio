@@ -19,6 +19,8 @@ const publicColumns = {
   priceRange: merchants.priceRange,
   services: merchants.services,
   paymentMethods: merchants.paymentMethods,
+  scoreSum: merchants.scoreSum,
+  reviewCount: merchants.reviewCount,
   ...imageColumns,
 };
 

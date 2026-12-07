@@ -66,6 +66,7 @@ describe('app', () => {
       Object.keys(profile['/api/v1/merchants/{merchantId}/stamp-program'] ?? {}).sort(),
       ['get', 'put'],
     );
+    assert.deepEqual(Object.keys(profile['/api/v1/merchants/{slug}/reviews'] ?? {}), ['get']);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews'] ?? {}), ['post']);
     assert.equal(res.headers['cache-control'], 'no-store');
   });

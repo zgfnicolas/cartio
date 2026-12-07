@@ -18,6 +18,7 @@ import { merchantListingPaths } from './modules/merchants/merchants-listing.rout
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
+import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 
@@ -34,6 +35,7 @@ export type AppDeps = {
   stampProgram?: Router;
   merchants?: Router;
   menu?: Router;
+  publicReviews?: Router;
   reviews?: Router;
 };
 
@@ -132,6 +134,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.stampProgram) app.use(stampProgramPaths.base, deps.stampProgram);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
   if (deps.menu) app.use(menuPaths.base, deps.menu);
+  if (deps.publicReviews) app.use(publicReviewPaths.base, deps.publicReviews);
   if (deps.reviews) app.use(reviewPaths.base, deps.reviews);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);

@@ -1,4 +1,8 @@
-import type { OpeningHours, UpdateMerchantProfileRequest } from '@cartio/shared';
+import {
+  toScoreSummary,
+  type OpeningHours,
+  type UpdateMerchantProfileRequest,
+} from '@cartio/shared';
 import type { ImageStorage } from '../../lib/storage/storage.ts';
 import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
 import type { MerchantRepository } from './merchants.repository.ts';
@@ -28,10 +32,13 @@ function toProfile(
   openNow: boolean,
 ) {
   if (!merchant) throw new MerchantProfileNotFoundError();
-  const { location, openingHours, logoPath, coverPath, ...profile } = merchant;
+  const { location, openingHours, logoPath, coverPath, scoreSum, reviewCount, ...profile } =
+    merchant;
   return {
     ...profile,
     ...toMerchantImages({ logoPath, coverPath }, storage),
+    // RN-14: la Puntuación se muestra desde 3 reseñas; antes figura como "Nuevo".
+    ...toScoreSummary(scoreSum, reviewCount),
     location: { longitude: location.x, latitude: location.y },
     openingHours: openingHours.map(({ dayOfWeek, opensAt, closesAt }) => ({
       dayOfWeek,

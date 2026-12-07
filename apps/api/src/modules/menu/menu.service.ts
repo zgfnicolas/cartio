@@ -1,9 +1,10 @@
-import type {
-  CreateMenuCategoryRequest,
-  CreateMenuItemRequest,
-  ImageContentType,
-  UpdateMenuCategoryRequest,
-  UpdateMenuItemRequest,
+import {
+  toScoreSummary,
+  type CreateMenuCategoryRequest,
+  type CreateMenuItemRequest,
+  type ImageContentType,
+  type UpdateMenuCategoryRequest,
+  type UpdateMenuItemRequest,
 } from '@cartio/shared';
 import { isImagePath, type ImageStorage } from '../../lib/storage/storage.ts';
 import type { MenuRepository, MenuTransactionRepository } from './menu.repository.ts';
@@ -50,6 +51,8 @@ type MenuSource = {
       tags: string[];
       available: boolean;
       sortOrder: number;
+      scoreSum: number;
+      reviewCount: number;
       archivedAt: Date | null;
     }>;
   }>;
@@ -61,9 +64,11 @@ function toMenu(menu: MenuSource, storage: ImageStorage, includeArchived = false
     ...('slug' in menu && { slug: menu.slug }),
     categories: menu.categories.map((category) => ({
       ...category,
-      items: category.items.map(({ photoPath, archivedAt, ...item }) => ({
+      items: category.items.map(({ photoPath, archivedAt, scoreSum, reviewCount, ...item }) => ({
         ...item,
         photoUrl: toImageUrl(photoPath, storage),
+        // RN-14: la Puntuación del producto se muestra desde 3 reseñas; antes figura como "Nuevo".
+        ...toScoreSummary(scoreSum, reviewCount),
         ...(includeArchived && { archivedAt }),
       })),
     })),
@@ -81,13 +86,19 @@ function toMenuItem(
     tags: string[];
     available: boolean;
     sortOrder: number;
+    scoreSum: number;
+    reviewCount: number;
     archivedAt?: Date | null;
   },
   storage: ImageStorage,
 ) {
-  const { photoPath, archivedAt, ...fields } = item;
+  const { photoPath, archivedAt, scoreSum, reviewCount, ...fields } = item;
   void archivedAt;
-  return { ...fields, photoUrl: toImageUrl(photoPath, storage) };
+  return {
+    ...fields,
+    photoUrl: toImageUrl(photoPath, storage),
+    ...toScoreSummary(scoreSum, reviewCount),
+  };
 }
 
 export function createMenuService({

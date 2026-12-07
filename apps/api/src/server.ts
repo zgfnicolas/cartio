@@ -58,6 +58,9 @@ import { createStampProgramService } from './modules/stamps/stamps-program.servi
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
+import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
+import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
 import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
 import { createReviewsService } from './modules/reviews/reviews.service.ts';
@@ -217,6 +220,12 @@ const app = createApp({
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),
+  ),
+  publicReviews: createPublicReviewsRouter(
+    createPublicReviewsService({
+      repository: createPublicReviewsRepository(db),
+      storage,
+    }),
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
 });
