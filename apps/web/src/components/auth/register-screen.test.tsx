@@ -161,7 +161,8 @@ describe('/registrarse', screenTimeout, () => {
   });
 
   it('con otro error lo muestra arriba y conserva lo escrito para reintentar', async () => {
-    serveRegister(() => problem(503, 'service_unavailable'));
+    // Con problem+json el cliente no repite un POST: sale un solo pedido.
+    const bodies = serveRegister(() => problem(503, 'service_unavailable'));
     renderWithSession(<RegisterPage />);
 
     await fillAndSubmit(valid);
@@ -170,7 +171,10 @@ describe('/registrarse', screenTimeout, () => {
       'El servicio no está disponible. Probá de nuevo en un momento',
     );
     screen.getByRole('heading', { name: 'Registrate' });
+    expect(bodies).toHaveLength(1);
     expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ana Pérez');
+    // `type="email"` saca los espacios de los bordes del valor; lo demás queda como se escribió.
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('Ana@Example.COM');
     expect(screen.getByLabelText<HTMLInputElement>('Contraseña').value).toBe('secreta-123');
     expect((terms() as HTMLInputElement).checked).toBe(true);
     screen.getByRole('button', { name: 'Registrarme' });

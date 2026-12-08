@@ -108,7 +108,8 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rn22 a los 60 s del reenvío destraba el botón y deja pedir otro enlace', async () => {
+  // Los 60 s son de la interfaz (plan #72, decisión 8); el cupo de RN-22 lo pone la API.
+  it('a los 60 s del reenvío destraba el botón y deja pedir otro enlace', async () => {
     serveProfile(buildProfile({ emailVerified: false }));
     const authorizations = serveResend(accepted);
     const user = userEvent.setup({ delay: null });
@@ -134,6 +135,8 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
 
       await user.click(button);
       await waitFor(() => expect(authorizations).toHaveLength(2));
+      // El segundo 202 vuelve a trabar el botón (y termina de procesarse dentro del test).
+      await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
     } finally {
       setTimeoutSpy.mockRestore();
     }

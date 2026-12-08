@@ -49,9 +49,9 @@ export function EmailVerificationNotice() {
           Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente.
         </p>
         {/*
-        Región viva montada desde el principio, así el lector anuncia la confirmación. Vacía queda
-        `sr-only` y no `hidden`: sin `display: none` sigue en el árbol de accesibilidad.
-      */}
+          Región viva montada desde el principio, así el lector anuncia la confirmación. Vacía queda
+          `sr-only` y no `hidden`: sin `display: none` sigue en el árbol de accesibilidad.
+        */}
         <p role="status" className="text-sm text-ink-muted empty:sr-only">
           {mutation.isSuccess
             ? `Te mandamos un enlace nuevo a ${profile.email}. Revisá también el spam.`
@@ -59,8 +59,8 @@ export function EmailVerificationNotice() {
         </p>
         <FormAlert error={mutation.error} />
         {/*
-        `aria-disabled` y no `disabled`: el botón no pierde el foco al trabarse después del envío.
-      */}
+          `aria-disabled` y no `disabled`: el botón no pierde el foco al trabarse después del envío.
+        */}
         <Button
           variant="secondary"
           className="self-start"

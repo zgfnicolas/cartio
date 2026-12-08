@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { Card } from '@/components/ui/card';
 import { privacyContactEmail } from '@/lib/contact';
 import { routes } from '@/lib/routes';
 
@@ -65,18 +66,20 @@ export default function TermsPage() {
         </p>
       </header>
 
-      <nav aria-label="Contenido" className="rounded-md border-2 border-ink bg-paper p-4 shadow-md">
-        <h2 className="font-display text-lg font-bold">Contenido</h2>
-        <ol className="mt-2 flex list-decimal flex-col gap-1 pl-6">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <a href={`#${section.id}`} className={linkClass}>
-                {section.title}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <Card asChild className="gap-2">
+        <nav aria-label="Contenido">
+          <h2 className="font-display text-lg font-bold">Contenido</h2>
+          <ol className="flex list-decimal flex-col gap-1 pl-6">
+            {sections.map((section) => (
+              <li key={section.id}>
+                <a href={`#${section.id}`} className={linkClass}>
+                  {section.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </Card>
 
       <Section id="responsable">
         <p>
@@ -113,7 +116,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Dirección IP</strong>, para limitar los intentos repetidos y proteger el
-            servicio. También queda en los registros técnicos del servidor por un tiempo limitado.
+            servicio. Queda en los registros técnicos del servidor por un tiempo limitado, junto con
+            datos de tu navegador (como su versión).
           </li>
         </ul>
         <p>
@@ -203,7 +207,10 @@ export default function TermsPage() {
           <strong>irreversible</strong>:
         </p>
         <ul className={listClass}>
-          <li>se cierran tus sesiones y se reemplazan tu nombre y tu email por datos anónimos;</li>
+          <li>
+            se cierran tus sesiones, se reemplazan tu nombre y tu email por datos anónimos, tu
+            contraseña deja de servir y se borra tu foto de perfil;
+          </li>
           <li>
             perdés tus Sellos, se borran tus Favoritos y tus consultas al asistente, y se cancelan
             tus Canjes pendientes;
