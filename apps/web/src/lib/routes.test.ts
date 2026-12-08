@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+
+import { loginPath, routes, safeNextPath } from './routes';
+
+const origin = 'https://cartio.example';
+
+describe('routes', () => {
+  it('suma las rutas de los mails a las propias de la web', () => {
+    expect(routes).toMatchObject({
+      home: '/',
+      login: '/ingresar',
+      resetPassword: '/recuperar-contrasena',
+      setPassword: '/definir-contrasena',
+      verifyEmail: '/verificar-email',
+    });
+  });
+
+  it('loginPath codifica la ruta de vuelta en next', () => {
+    expect(loginPath('/perfil')).toBe('/ingresar?next=%2Fperfil');
+    expect(loginPath('/perfil?x=1&y=2')).toBe('/ingresar?next=%2Fperfil%3Fx%3D1%26y%3D2');
+  });
+});
+
+describe('safeNextPath', () => {
+  it.each([
+    ['/perfil', '/perfil'],
+    ['/perfil?x=1#y', '/perfil?x=1#y'],
+    ['/comercios/la-esquina', '/comercios/la-esquina'],
+  ])('acepta la ruta del mismo sitio %s', (next, expected) => {
+    expect(safeNextPath(next, origin)).toBe(expected);
+  });
+
+  it.each([
+    ['//evil.com'],
+    ['/\\evil.com'],
+    ['/\t/evil.com'],
+    // Segmentos de punto que `URL` resuelve a `//evil.com`.
+    ['/.//evil.com'],
+    ['/..//evil.com'],
+    ['/a/..//evil.com'],
+    ['/a/../\\/evil.com'],
+    ['/./\\/evil.com'],
+    ['/%2e//evil.com'],
+    ['https://evil.com'],
+    ['javascript:alert(1)'],
+    ['perfil'],
+    [''],
+    [null],
+    [undefined],
+  ])('con %j vuelve al inicio', (next) => {
+    expect(safeNextPath(next, origin)).toBe('/');
+  });
+
+  it('por defecto compara con el origen de la página', () => {
+    expect(safeNextPath('/perfil')).toBe('/perfil');
+    expect(safeNextPath('//evil.com')).toBe('/');
+  });
+});

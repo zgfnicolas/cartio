@@ -5,6 +5,13 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Login, logout, recuperación de contraseña y bienvenida del dueño en la web (#73):
+  - `/ingresar` con un solo mensaje para credenciales inválidas, el de demasiados intentos (RNF-08) y vuelta a `next` solo dentro del sitio;
+  - `/recuperar-contrasena` pide el enlace (con la misma respuesta exista o no el usuario) y, con el enlace del mail, define la contraseña nueva; un enlace vencido ofrece pedir otro (RN-22);
+  - `/definir-contrasena` para el dueño de un comercio recién dado de alta, contra `POST /auth/verify-email`, que además verifica el email (RN-20);
+  - el token del enlace se lee del fragmento y se borra de la URL; esas páginas no se indexan;
+  - `SessionProvider`, `useSession`, `useCurrentUser` y `RequireSession`: la sesión se recupera al recargar solo si en ese navegador hubo un login, el logout no borra nada si la API no lo confirmó y las otras pestañas se enteran con `BroadcastChannel`, y la caché nunca mezcla datos de dos usuarios;
+  - acceso provisorio del usuario en el inicio, `UserNav` ("Ingresar" o el nombre y "Cerrar sesión").
 - Reseñas públicas y Puntuación (#61): `GET /api/v1/merchants/:slug/reviews` lista las reseñas publicadas y no borradas de comercios activos, de la más nueva a la más vieja, con paginación por cursor, nombre de pila del autor (o "Usuario dado de baja", RN-23), productos (incluidos los archivados), fotos y respuesta del dueño, y `Cache-Control: public, max-age=60` solo sin sesión (HU-04, RN-13, RN-16, RN-24). La ficha del comercio y los productos del menú pasan a exponer `averageScore`, `reviewCount` e `isNew` desde 3 reseñas (RN-14), con las reglas puras de RN-14 y RN-15 (dos `C` separados) centralizadas en `@cartio/shared`.
 - Dependencias de formularios de la web (#163): `react-hook-form` 7.91.0 y `@hookform/resolvers` 5.9.2, en versión exacta, para los formularios de registro, ingreso y perfil (#72, #73, #74).
 - Gestión de empleados del comercio por el dueño verificado (#50). Permite agregar por email, listar y quitar empleados. La baja de la membresía revoca el acceso en el siguiente pedido (RN-21, RNF-08).

@@ -1,0 +1,38 @@
+import { webPaths } from '@cartio/shared';
+
+// Rutas propias de la web, para no escribir strings sueltos. `webPaths` son las de los enlaces de
+// los mails (las arma la API); acá se reexportan junto con las demás.
+export const routes = {
+  home: '/',
+  login: '/ingresar',
+  ...webPaths,
+} as const;
+
+/** Login que, al terminar, vuelve a `next`: `/ingresar?next=%2Fperfil`. */
+export function loginPath(next: string): string {
+  return `${routes.login}?${new URLSearchParams({ next }).toString()}`;
+}
+
+/**
+ * Adónde volver después del login sin abrir una redirección a otro sitio: solo una ruta relativa
+ * del mismo origen (empieza con `/`, no con `//` ni `/\`). Cualquier otra cosa vuelve al inicio.
+ */
+export function safeNextPath(
+  next: string | null | undefined,
+  origin: string = window.location.origin,
+): string {
+  if (!next?.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return routes.home;
+  let url: URL;
+  try {
+    url = new URL(next, origin);
+  } catch {
+    return routes.home;
+  }
+  // `URL` quita tabs y saltos de línea: `/\t/evil.com` termina siendo `//evil.com`.
+  if (url.origin !== origin) return routes.home;
+  // Se revisa también el resultado: `URL` resuelve los segmentos de punto y `/.//evil.com` queda
+  // como `//evil.com`, que `router.replace` toma como una URL de otro sitio.
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  if (!path.startsWith('/') || path.startsWith('//')) return routes.home;
+  return path;
+}

@@ -9,15 +9,22 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 ```
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
+├── ingresar/            # login (#73)
+├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
+└── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
-├── features/        # explore, merchant, stamps, reviews, assistant, dashboard, auth
+├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
 ├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo); ver abajo
-├── lib/             # cn, headers de seguridad y api/ (cliente HTTP tipado, sesión en memoria, reintentos y errores); después, el lector del SSE
+├── components/auth/ # pantallas y formularios de sesión (login, recuperación, bienvenida), UserNav y
+│                    # RequireSession; su estado y sus hooks, en lib/auth/. Ver "Sesión"
+├── lib/             # cn, headers de seguridad, routes.ts (rutas propias y safeNextPath), api/ (cliente HTTP tipado,
+│                    # sesión en memoria, reintentos y errores) y auth/ (SessionProvider, useSession, useCurrentUser,
+│                    # useFragmentToken); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
-test/                # setup de Vitest, el servidor de MSW y el helper de axe (axe.ts)
+test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts)
 ```
 
 - **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
@@ -80,11 +87,35 @@ await apiClient.patch('/me', {
 
 - **Métodos:** `get`, `post`, `put`, `patch` y `delete`. Con `request` y `body`, el cuerpo se valida antes de salir (si no cumple, falla con `validation_failed` sin tocar la red). Con `response`, la respuesta se valida y se tipa; si no cumple, falla con `invalid_response`. Los esquemas son los de `packages/shared`.
 - **`auth: true`:** manda el access token (vive solo en memoria, `session.ts`). Si la API contesta `401 unauthenticated`, renueva la sesión una sola vez y repite el pedido; si el refresh también falla, borra el token y avisa por `session.onSessionExpired`. Un 401 de `/auth/login`, `/auth/refresh` o `/auth/logout` nunca dispara un refresh.
-- **Refresh único:** una rotación usada dos veces cierra todas las sesiones, así que hay un solo refresh en curso por pestaña y, entre pestañas, un candado de Web Locks. Para recuperar la sesión al cargar, llamá `session.refreshSession()`; nunca pegues a `/auth/refresh` a mano.
+- **Refresh único:** una rotación usada dos veces cierra todas las sesiones, así que hay un solo refresh en curso por pestaña y, entre pestañas, un candado de Web Locks. La sesión al cargar la recupera `SessionProvider`, solo si hubo un login (ver Sesión): una pantalla no llama a `session.refreshSession()` ni pega a `/auth/refresh`.
 - **Errores:** todo falla con `ApiError` (`status`, `code`, `requestId`; `status` 0 si no hubo respuesta). Mostrá `errorMessage(error.code, error.status)`, nunca el `title` de la API. TanStack Query no reintenta un `ApiError`: ya reintentó el cliente.
 - **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 5 intentos o 45 s, con espera exponencial con jitter, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
 - **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor…" en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
 - **Un `code` nuevo de la API:** sumalo a `ServerErrorCode` y a `messagesByCode` en `src/lib/api/error-messages.ts` (el compilador lo exige); sin eso se muestra el mensaje genérico de su status.
+
+## Sesión
+
+La sesión vive solo en el navegador (ADR 0004): el access token en memoria (`src/lib/api/session.ts`) y el refresh en una cookie HttpOnly que la web no puede leer. El servidor de Next no la ve y no protege rutas (plan: docs/plans/73-login-logout-and-recovery.md).
+
+```tsx
+import { useSession } from '@/lib/auth/session-provider';
+import { useCurrentUser } from '@/lib/auth/use-current-user';
+
+const { status, login, logout } = useSession(); // 'checking' | 'authenticated' | 'visitor'
+const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
+```
+
+- **`SessionProvider`** está montado en `app/providers.tsx`, dentro del `QueryClientProvider`. Arranca siempre en `checking`, también en el navegador, para que el HTML del servidor y la hidratación coincidan.
+- **Recuperar la sesión al cargar:** el login guarda en `localStorage` una marca sin secretos (`cartio:session-hint`). Al cargar, solo si está, se pide un refresh; así un visitante no hace un `POST /auth/refresh` ni ve el aviso de servidor dormido. La marca la borran el logout, un refresh con 401 y `onSessionExpired`. Sin `localStorage` (modo privado de algunos navegadores) la sesión no se recupera al recargar.
+- **`logout()`** borra el token, la marca y la caché de TanStack Query solo si la API respondió `204` (o `401`: la sesión ya no existía). Ante un error de red o un 5xx no borra nada y rechaza con el `ApiError`: la cookie seguiría viva y al recargar la sesión volvería.
+- **`clearLocalSession()`** hace lo mismo sin llamar a la API. Es para después de definir o recuperar la contraseña, cuando la API ya cerró todas las sesiones.
+- **Entre pestañas:** un `BroadcastChannel('cartio-session')` avisa `login` y `logout`. Al recibir `logout`, la pestaña borra su token y su caché; al recibir `login`, pide un refresh (Web Locks ya los turna). No es una barrera de seguridad: evita mostrar datos de una sesión cerrada.
+- **La caché nunca mezcla Usuarios:** se descarta al ingresar, cuando la sesión vence y cuando el token pasa a ser de otro Usuario (se compara el `sub` del JWT, sin verificarlo: solo decide qué datos mostrar). Un refresh del mismo Usuario la conserva. El login va con el mismo candado de Web Locks que el refresh (`refreshLockName`), así no se cruza con la rotación de otra pestaña.
+- **`RequireSession`** (`src/components/auth/require-session.tsx`) envuelve las pantallas que exigen sesión: un esqueleto con `aria-busy` mientras dura `checking` y, sin sesión, `router.replace` a `/ingresar?next=<ruta actual>`.
+- **Volver después del login:** `safeNextPath(next)` (`src/lib/routes.ts`) solo acepta una ruta relativa del mismo sitio (empieza con `/`, no con `//` ni `/\`); cualquier otra cosa vuelve a `/`. El formulario usa `useSearchParams`, así que va dentro de `<Suspense>`.
+- **Enlaces de los mails:** el token viaja en el fragmento (`#token=…`). `useFragmentToken()` lo lee una vez en el navegador, lo valida con `opaqueAuthTokenSchema` y lo borra de la URL con `history.replaceState`, conservando el estado de Next. Devuelve `reading`, `absent`, `invalid` o `valid`. Un token con buena forma pero usado o vencido recién se detecta al enviar el formulario: la API no tiene cómo consultarlo sin consumirlo. Las páginas con token llevan `robots: { index: false }`.
+- **Rutas:** las propias de la web van en `routes` (`src/lib/routes.ts`), junto con las de los mails (`webPaths` de `packages/shared`); no se escriben strings sueltos.
+- **Probar en local:** la API necesita `JWT_SECRET` (ver el README de `apps/api`); sin él, login y refresh responden `503 sessions_not_configured`. Los cupos del rate limit viven en memoria de la API y se reinician al reiniciarla. En local todos los pedidos llegan a la API con la IP del proxy de Next, así que el cupo por IP es uno solo para todos los usuarios.
 
 ## Service worker y headers
 
