@@ -1,6 +1,6 @@
 # Plan: registro, verificación y términos
 
-Fecha: 2026-12-08 · Issue: #72 (spec #21, ticket 8.4) · Rama: `feat/72-registro-verificacion-y-terminos` · Estado: Propuesto
+Fecha: 2026-12-08 · Issue: #72 (spec #21, ticket 8.4) · Rama: `feat/72-registro-verificacion-y-terminos` · Estado: Implementado y evaluado; falta la verificación manual con Mailpit y el PR, que espera el email de contacto
 
 ## Contexto
 Los bloqueos están resueltos: #70 dejó los componentes del sistema de diseño (`Button`, `Field`, `Input`, `Card`, `Badge`, `Dialog`, `Skeleton`) y la configuración de axe; #71, el cliente HTTP (`apiClient`, `session`, `ApiError`, `errorMessage`). Además ya mergeó #73, que dejó todo lo que este ticket reutiliza:
@@ -30,10 +30,10 @@ Queda **fuera:** perfil y baja (#74); el inicio real y la navegación (#75 y sig
    - `reading` → esqueleto con `aria-busy`;
    - `valid` → formulario; `204` → "Listo, tu email está verificado" y botón "Ingresar" (la API cerró todas las sesiones y `SetPasswordForm` ya limpia la local, decisión 5 de #73);
    - `absent`, `invalid` o `400 invalid_email_verification` → "El enlace de verificación no es válido o venció", con la explicación (un solo uso, 24 h) y el camino: ingresar y pedir otro desde el aviso. Botón "Ingresar".
-8. **Aviso de "verificá tu email" (`EmailVerificationNotice`):** un componente que se muestra cuando hay sesión y `useCurrentUser().data.emailVerified === false`. Va en `UserNav` (el único lugar con sesión hasta #75), con `role="status"`, el texto "Verificá tu email para sumar sellos, canjear y dejar reseñas" y el botón "Reenviar el enlace" → `POST /auth/resend-verification` con `auth: true`. Con `202`, confirma "Te mandamos un enlace nuevo a {email}. Revisá también el spam." y deshabilita el botón por 60 s (el cupo real es de la API: 3 por hora). `429` usa su mensaje con `FormAlert`. El componente queda exportado para que la navegación de specs siguientes lo mueva.
-9. **Con sesión, `/registrarse` redirige al inicio** con `router.replace` (como `/ingresar`), para no crear una segunda cuenta desde una sesión abierta.
-10. **"Crear cuenta" en el login.** #73 lo dejó pendiente: se agrega en `LoginForm` el enlace "¿No tenés usuario? Registrate" a `/registrarse`. Y en `/registrarse`, "¿Ya te registraste? Ingresá".
-11. **La página de términos es un Server Component estático**, sin datos de la API, indexable, con `metadata` propia, encabezados por sección (`h2`) y un índice con anclas. Contenido según RNF-09, escrito en español rioplatense (ver Fase 3). Tiene fecha de "Última actualización" visible. Se enlaza desde el registro y desde el pie del inicio provisorio.
+8. **Aviso de "verificá tu email" (`EmailVerificationNotice`):** un componente que se muestra cuando hay sesión, `useCurrentUser().data.emailVerified === false` y el rol global es `customer`, el único al que la API le reenvía (docs/roles.md; dueños y empleados también lo tienen). Va debajo de `UserNav` (el único lugar con sesión hasta #75), en una `Card` con una región `role="status"` para la confirmación, el texto "Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente" y el botón "Reenviar el enlace" → `POST /auth/resend-verification` con `auth: true`. Con `202`, confirma "Te mandamos un enlace nuevo a {email}. Revisá también el spam." y deshabilita el botón por 60 s (el cupo real es de la API: 3 por hora). `429` usa su mensaje con `FormAlert`. El componente queda exportado para que la navegación de specs siguientes lo mueva.
+9. **Con sesión, `/registrarse` redirige al inicio** con `router.replace` (como `/ingresar`), para no crear un segundo Usuario desde una sesión abierta.
+10. **Enlace al registro en el login.** #73 lo dejó pendiente: se agrega en `LoginForm` el enlace "¿No tenés usuario? Registrate" a `/registrarse`. Y en `/registrarse`, "¿Ya te registraste? Ingresá".
+11. **La página de términos es un Server Component estático**, sin datos de la API, indexable, con `metadata` propia, encabezados por sección (`h2`) y un índice con anclas. Contenido según RNF-09, escrito en español rioplatense (ver Fase 3). Tiene fecha de "Última actualización" visible. Es la única pantalla que pasa el ancho de 480 px (docs/design.md): usa `max-w-180` (720 px), un largo de línea cómodo para leer un texto largo, y en el celular ocupa el ancho como las demás. Se enlaza desde el registro y desde el pie del inicio provisorio.
 12. **Sin dependencias nuevas ni cambios en la API ni en `packages/shared`.** Los mensajes de los errores siguen saliendo del `code` (`errorMessage`); no hay códigos nuevos.
 
 ## Diseño
@@ -89,10 +89,10 @@ Cada componente nuevo con su `*.test.tsx` al lado.
   1. **Quién es responsable** de los datos y cómo contactarlo (ver Preguntas abiertas).
   2. **Qué datos tratamos y para qué:** nombre, email y contraseña (guardada como hash) para el Usuario y la sesión; foto de perfil opcional; visitas y Sellos para el programa de fidelidad; Canjes; Reseñas y sus fotos, publicadas con el nombre; Favoritos; consultas al asistente, que **se borran a los 30 días**. La ubicación se usa solo para ordenar por cercanía y para validar la visita al escanear el QR del Comercio: **no se guarda ni viaja en las URL**.
   3. **Cookies y almacenamiento:** la cookie de sesión `HttpOnly` y la marca de sesión de `localStorage` (sin secretos, plan #73); sin cookies de publicidad ni de seguimiento.
-  4. **Con quién los compartimos y dónde se guardan:** Supabase (base y fotos), Render (API), Vercel (web), Groq (consultas al asistente) y Mailjet (mails de la cuenta), con la aclaración de que hay **transferencia internacional** fuera de Argentina.
+  4. **Con quién los compartimos y dónde se guardan:** Supabase (base y fotos), Render (API), Vercel (web), Groq (consultas al asistente) y Mailjet (mails del Usuario), con la aclaración de que hay **transferencia internacional** fuera de Argentina.
   5. **Tus derechos:** acceso, rectificación y supresión (Ley 25.326, arts. 14 a 16), cómo pedirlos y en qué plazo; la AAIP como autoridad de control, con su sitio.
-  6. **Baja:** desde el perfil, con la contraseña; es irreversible, anonimiza nombre y email, borra Sellos, Favoritos y consultas, y deja elegir si las Reseñas se conservan como "Usuario dado de baja" o se borran (RN-23).
-  7. **Términos de uso:** reseñas solo de visitas verificadas (RN-10), contenido que se puede ocultar por denuncias, y que Cartio es un proyecto de curso sin garantía de servicio.
+  6. **Baja:** desde el perfil, con la contraseña; es irreversible, anonimiza nombre y email, se pierden los Sellos, se borran Favoritos y consultas, se cancelan los Canjes pendientes y el empleado pierde sus membresías; se conservan las visitas y los Canjes, anonimizados; deja elegir si las Reseñas se conservan como "Usuario dado de baja" o se borran, y un dueño no puede darse de baja hasta que transfieran su Comercio (RN-23).
+  7. **Términos de uso:** reseñas solo de visitas registradas y no anuladas, por cualquiera de los dos caminos de RN-01 (RN-10), denuncias de clientes, empleados y dueños verificados (RN-16), contenido que se puede ocultar por denuncias, y que Cartio es un proyecto de curso sin garantía de servicio.
 - Enlace a la página desde el pie del inicio provisorio.
 - **Tests:** renderiza los encabezados de las siete secciones y nombra a los cinco proveedores y a la AAIP (el test protege que no se pierda lo que exige RNF-09); axe sin violaciones.
 
@@ -112,9 +112,10 @@ Cada componente nuevo con su `*.test.tsx` al lado.
   - abrir un enlace ya usado y ver el aviso de enlace vencido;
   - recorrer `/registrarse` y `/verificar-email` con el teclado y a 320 px de ancho.
 
-## Preguntas abiertas (para resolver al revisar el plan)
-- **Responsable y contacto para los derechos (sección 1 y 5 de términos).** No hay en `docs/` un nombre de responsable ni un email de contacto. Propuesta: "Equipo Cartio" (como en docs/prd.md) y un email del equipo que me indiquen; si no hay uno, un placeholder marcado con `TODO` que bloquea el PR. Nunca un email personal sin que lo pidan.
-- **Rama:** la rama actual se llama `MatiasSolisSchneeberger/8.4-registro-verificacion-y-terminos` y no sigue `<tipo>/<n°>-<descripción>` (ADR 0010). Propuesta: crear `feat/72-registro-verificacion-y-terminos` antes de implementar.
+## Preguntas resueltas
+- **Responsable y contacto para los derechos (secciones 1 y 5 de términos).** Responsable: "Equipo Cartio" (como en docs/prd.md). El email del equipo todavía no está: `privacyContactEmail` en `src/lib/contact.ts` vale `[mail cartio (TODO)]` y **bloquea el PR** hasta tener el real.
+- **Rama:** se renombró a `feat/72-registro-verificacion-y-terminos` antes de implementar (ADR 0010).
+- **Página 404 (fuera del ticket, pedida durante la implementación):** la de Next estaba en inglés y la CSP bloqueaba sus estilos en línea. Va en `app/not-found.tsx`, en un commit `fix(web)` aparte.
 
 ## Riesgos
 - **Elegir la contraseña dos veces** (al registrarse y al verificar) puede confundir. Es el contrato de RN-22 y HU-01; el texto de `/verificar-email` aclara que puede ser la misma. Cambiarlo es una decisión de producto fuera de este ticket.
@@ -123,5 +124,5 @@ Cada componente nuevo con su `*.test.tsx` al lado.
 - **El texto legal** lo escribe el equipo para un proyecto de curso; no es asesoramiento legal. La página lo dice en la sección 7.
 
 ## Archivos
-- **Nuevos:** `app/registrarse/page.tsx`, `app/verificar-email/page.tsx`, `app/terminos-y-privacidad/page.tsx` (con su test), `src/components/auth/register-form.tsx`, `register-screen.tsx`, `email-verification.tsx`, `email-verification-notice.tsx`, con sus tests; este plan.
-- **Se modifican:** `src/lib/routes.ts` (y su test), `src/components/auth/set-password-form.tsx`, `login-form.tsx` (y su test), `user-nav.tsx` (y su test), `app/page.tsx` (y su test), `apps/web/README.md`, `CHANGELOG.md`, `docs/plans/2026-11-30_project-foundation.md`.
+- **Nuevos:** `app/registrarse/page.tsx`, `app/verificar-email/page.tsx`, `app/terminos-y-privacidad/page.tsx` (con su test), `app/not-found.tsx` (con su test), `src/lib/contact.ts`, `src/components/auth/register-form.tsx`, `register-screen.tsx`, `email-verification.tsx` y `email-verification-notice.tsx`, con sus tests (los del registro y la verificación prueban también las páginas; el del aviso lo prueba en el inicio); este plan.
+- **Se modifican:** `src/lib/routes.ts` (y su test), `src/components/auth/set-password-form.tsx`, `login-form.tsx` (y su test), `user-nav.tsx`, `owner-welcome.tsx` (un comentario), `app/page.tsx` (y su test), `apps/web/README.md`, `CHANGELOG.md`, `docs/plans/2026-11-30_project-foundation.md`.

@@ -6,7 +6,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Registro, verificación del email y términos en la web (#72):
-  - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no la cuenta (HU-01);
+  - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no el Usuario (HU-01);
   - `/verificar-email` lee el token del fragmento, pide la contraseña y verifica el email; un enlace usado o vencido avisa cómo pedir otro (RN-22);
   - aviso en el inicio para el cliente sin verificar, con "Reenviar el enlace" y 60 s de espera entre pedidos;
   - `/terminos-y-privacidad`, estática, con los datos que se tratan, los proveedores, los derechos de la Ley 25.326 y cómo darse de baja (RNF-09); enlazada desde el registro y el pie del inicio;
