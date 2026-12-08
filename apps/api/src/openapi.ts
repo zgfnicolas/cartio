@@ -51,6 +51,9 @@ import {
   menuResponseSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
+  reviewPhotoItemParamsSchema,
+  reviewPhotoParamsSchema,
+  reviewPhotoResponseSchema,
   profileResponseSchema,
   publicReviewListQuerySchema,
   publicReviewListResponseSchema,
@@ -86,6 +89,7 @@ import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
 import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
+import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -1327,6 +1331,80 @@ registry.registerPath({
         'El comercio está desactivado, la visita fue anulada, venció el plazo de 7 días o ya tiene reseña',
     },
     503: sessionsUnavailable,
+  },
+});
+
+const reviewPhotosPath = `${reviewPhotoPaths.base}/{reviewId}/photos`;
+const reviewPhotoErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Solo clientes con el email verificado' },
+  404: { description: 'No encontramos esta reseña entre las tuyas' },
+  409: {
+    description:
+      'La reseña ya tiene 3 fotos o no se puede editar: pasaron 48 h, está oculta o fue borrada',
+  },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewPhotosPath}/upload-url`,
+  description:
+    'Firma la subida de una foto de la reseña propia a una ruta que elige la API (RN-17). Solo dentro de las 48 h de edición (RN-13) y con menos de 3 fotos. Gasta una de las 20 subidas diarias (RNF-08).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewPhotoParamsSchema,
+    body: { required: true, content: { 'application/json': { schema: photoUploadRequestSchema } } },
+  },
+  responses: {
+    201: {
+      description: 'Subida firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+    400: { description: 'La imagen tiene que ser JPG, PNG o WebP' },
+    ...reviewPhotoErrors,
+    429: rateLimitResponse,
+    503: storageUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: reviewPhotosPath,
+  description:
+    'Confirma la foto subida: la ruta tiene que ser de esta reseña y el archivo JPG, PNG o WebP de 2 MB como máximo (RN-17). Ocupa el primer lugar libre de los tres. Confirmar dos veces la misma ruta devuelve la foto ya guardada.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewPhotoParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Foto agregada',
+      content: { 'application/json': { schema: reviewPhotoResponseSchema } },
+    },
+    200: {
+      description: 'La foto ya estaba agregada',
+      content: { 'application/json': { schema: reviewPhotoResponseSchema } },
+    },
+    400: { description: 'La ruta no es de esta reseña o la imagen no es válida' },
+    ...reviewPhotoErrors,
+    503: storageUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${reviewPhotosPath}/{photoId}`,
+  description:
+    'Quita una foto de la reseña propia dentro de las 48 h de edición y borra el archivo del bucket (RN-13, RN-17).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewPhotoItemParamsSchema },
+  responses: {
+    204: { description: 'Foto quitada' },
+    ...reviewPhotoErrors,
   },
 });
 

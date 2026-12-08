@@ -61,6 +61,9 @@ import { createMenuService } from './modules/menu/menu.service.ts';
 import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
 import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
+import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
+import { createReviewPhotosRouter } from './modules/reviews/reviews-photos.routes.ts';
+import { createReviewPhotosService } from './modules/reviews/reviews-photos.service.ts';
 import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
 import { createReviewsService } from './modules/reviews/reviews.service.ts';
@@ -279,6 +282,15 @@ const app = createApp({
     }),
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
+  reviewPhotos: createReviewPhotosRouter(
+    createReviewPhotosService({
+      repository: createReviewPhotosRepository(db),
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+      logger,
+    }),
+    authenticate ?? authUnavailable,
+  ),
 });
 
 const server = createServer(app);

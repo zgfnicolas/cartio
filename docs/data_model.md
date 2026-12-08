@@ -312,7 +312,7 @@ El servicio garantiza, porque la base no puede, que haya al menos un producto re
 
 ### `review_photos`, `review_replies` y `review_flags`
 
-- **`review_photos`:** hasta 3 por reseña (`sort_order` de 0 a 2). La `url` apunta al bucket público de Supabase Storage (RN-17).
+- **`review_photos`:** hasta 3 por reseña (`sort_order` de 0 a 2). La columna `url` guarda la **ruta** del objeto que firmó la API (`reviews/<review_id>/<uuid>.<ext>`), no una URL: la URL pública del bucket la arma la API al responder, igual que con `users.photo_url` (RN-17, #62).
 - **`review_replies`:** una por reseña, del dueño (RN-18). El servicio valida que `user_id` sea el dueño del comercio.
 - **`review_flags`:**
   - una denuncia por usuario y reseña (RN-16);
