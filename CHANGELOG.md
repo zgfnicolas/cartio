@@ -5,6 +5,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Registro, verificación del email y términos en la web (#72):
+  - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no la cuenta (HU-01);
+  - `/verificar-email` lee el token del fragmento, pide la contraseña y verifica el email; un enlace usado o vencido avisa cómo pedir otro (RN-22);
+  - aviso en el inicio para el cliente sin verificar, con "Reenviar el enlace" y 60 s de espera entre pedidos;
+  - `/terminos-y-privacidad`, estática, con los datos que se tratan, los proveedores, los derechos de la Ley 25.326 y cómo darse de baja (RNF-09); enlazada desde el registro y el pie del inicio;
+  - página 404 con el estilo de Cartio: la de Next estaba en inglés y la CSP bloqueaba sus estilos.
 - Login, logout, recuperación de contraseña y bienvenida del dueño en la web (#73):
   - `/ingresar` con un solo mensaje para credenciales inválidas, el de demasiados intentos (RNF-08) y vuelta a `next` solo dentro del sitio;
   - `/recuperar-contrasena` pide el enlace (con la misma respuesta exista o no el usuario) y, con el enlace del mail, define la contraseña nueva; un enlace vencido ofrece pedir otro (RN-22);
