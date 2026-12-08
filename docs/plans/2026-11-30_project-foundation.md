@@ -145,7 +145,8 @@ Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las se
 - [x] Cliente HTTP propio sobre `fetch`, solo de cliente, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
 - [x] PWA instalable: `app/manifest.ts` y un service worker propio; la interfaz en caché y la API siempre por red; "Sin conexión" sin red
 - [ ] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto (hecho en #69); en una vista previa, `/api/health/ready` y el SSE pasan por el rewrite (ADR 0013): queda en #146
-- [ ] Pantallas de registro, verificación, login y recuperación de contraseña, y página de términos y privacidad
+- [x] Pantallas de login, logout, recuperación de contraseña y bienvenida del dueño, con la sesión recuperada al recargar (#73; detalle en docs/plans/73-login-logout-and-recovery.md)
+- [ ] Pantallas de registro y verificación, y página de términos y privacidad (#72)
 
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.
 

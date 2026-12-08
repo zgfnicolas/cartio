@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import { ServerWakeNotice } from '@/components/server-wake-notice';
 import { ApiError } from '@/lib/api/api-error';
+import { SessionProvider } from '@/lib/auth/session-provider';
 
 /**
  * Los pedidos a la API ya los reintenta el cliente (src/lib/api/transport.ts): si TanStack Query
@@ -19,12 +20,15 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-/** Proveedores del navegador. El QueryClient se crea una vez por pestaña, nunca en el módulo. */
+/**
+ * Proveedores del navegador. El QueryClient se crea una vez por pestaña, nunca en el módulo. La
+ * sesión va adentro: al cerrarla limpia la caché.
+ */
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <SessionProvider>{children}</SessionProvider>
       <ServerWakeNotice />
     </QueryClientProvider>
   );

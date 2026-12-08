@@ -1,8 +1,11 @@
+import { UserNav } from '@/components/auth/user-nav';
+
 // Inicio provisorio para ver los tokens del sistema de diseño: lo reemplaza el listado de
-// comercios (#75).
+// comercios (#75). `UserNav` es el acceso del Usuario hasta que haya navegación (#73).
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-6 px-4 py-12">
+      <UserNav />
       <h1 className="font-display text-display font-extrabold tracking-tight">cartio</h1>
       <p className="text-lg text-ink-muted">
         Menús, sellos y reseñas de los comercios de tu barrio.

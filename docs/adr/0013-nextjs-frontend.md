@@ -29,6 +29,7 @@ Opción 2: Next.js App Router con servidor en Vercel, usado solo como frontend. 
 - **Servidor de Next:** el HTML de cada pantalla sin datos, y `generateMetadata` de la ficha (`/comercios/[slug]`). Pide el comercio al `GET` público de la API, directo a Render con `API_ORIGIN` y el header `X-Proxy-Secret`, con 2 s de tope y caché de 1 h. Si la API no responde a tiempo, usa un título y una descripción genéricos. La imagen es la portada del bucket público, sin `next/og`.
 - **Navegador:** todos los datos con TanStack Query y el cliente tipado de `packages/shared` (ADR 0011). Así RNF-10 sigue funcionando y la API ve la IP del usuario, no la de Vercel.
 - **Pantallas con sesión** (cliente, comercio, admin): Client Components. El layout que exige sesión intenta el refresh al montar y, si no hay sesión, redirige al login. No se protege ninguna ruta en el servidor: la seguridad real está en la API.
+- **Aclaración (#73):** el refresh al cargar no lo pide cada layout, sino `SessionProvider` (montado en `app/providers.tsx`), una vez por pestaña y solo si en ese navegador hubo un login (una marca sin secretos en `localStorage`), para no hacer un refresh por cada visitante. `RequireSession` espera ese resultado y, sin sesión, redirige al login. Detalle en `docs/sad.md` › Sesión en la web.
 - **Librerías del navegador** (Leaflet, el lector de QR, `qrcode.react`, cámara, GPS): Client Components; el mapa y el lector con `next/dynamic` y `ssr: false`.
 
 ### Mitigaciones de seguridad

@@ -5,6 +5,13 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Login, logout, recuperación de contraseña y bienvenida del dueño en la web (#73):
+  - `/ingresar` con un solo mensaje para credenciales inválidas, el de demasiados intentos (RNF-08) y vuelta a `next` solo dentro del sitio;
+  - `/recuperar-contrasena` pide el enlace (con la misma respuesta exista o no el usuario) y, con el enlace del mail, define la contraseña nueva; un enlace vencido ofrece pedir otro (RN-22);
+  - `/definir-contrasena` para el dueño de un comercio recién dado de alta, contra `POST /auth/verify-email`, que además verifica el email (RN-20);
+  - el token del enlace se lee del fragmento y se borra de la URL; esas páginas no se indexan;
+  - `SessionProvider`, `useSession`, `useCurrentUser` y `RequireSession`: la sesión se recupera al recargar solo si en ese navegador hubo un login, el logout no borra nada si la API no lo confirmó y las otras pestañas se enteran con `BroadcastChannel`, y la caché nunca mezcla datos de dos usuarios;
+  - acceso provisorio del usuario en el inicio, `UserNav` ("Ingresar" o el nombre y "Cerrar sesión").
 - Edición y borrado de reseñas (#63): `PATCH` y `DELETE /api/v1/reviews/:reviewId` con `Cache-Control: no-store`, solo para el autor. La edición es parcial, no permite cambiar la visita y vale durante las 48 h con la reseña publicada; recalcula la Puntuación del comercio y de los productos solo por las diferencias (RN-13, RN-14). El borrado es lógico y en cualquier momento: la reseña deja de verse y de contar, sus fotos se borran del bucket después del commit y la visita sigue ocupada (RN-11, RN-17).
 - Cartones del cliente (#56). La API muestra el saldo vigente, el próximo vencimiento y cuánto falta para cada recompensa, incluso en comercios desactivados (HU-08, RN-06, RN-24, RN-25).
 - Fotos de reseñas (#62): el autor agrega hasta 3 fotos JPG, PNG o WebP de 2 MB a su reseña con subida firmada, y puede quitarlas, durante las 48 h de edición. La API elige la ruta, valida el archivo en Storage, ocupa el primer lugar libre con la reseña bloqueada y borra lo subido si el confirm falla. Las subidas comparten el cupo de 20 por día (RN-13, RN-17, RNF-08).

@@ -11,7 +11,8 @@ import { transport } from './transport';
 
 export const apiBasePath = '/api/v1';
 
-const refreshLockName = 'cartio-refresh';
+/** Candado entre pestañas para todo lo que cambia la cookie de refresh: el refresh y el login. */
+export const refreshLockName = 'cartio-refresh';
 
 type Listener = () => void;
 
