@@ -12,7 +12,7 @@ import { routes } from '@/lib/routes';
 import { RegisterForm } from './register-form';
 import { ScreenHeading } from './screen-heading';
 
-/** Lo que pasó en esta pantalla; `null` es la primera vista del formulario. */
+/** Lo que pasó en esta pantalla después de la primera vista del formulario. */
 type Outcome = { kind: 'editing' } | { kind: 'sent'; email: string };
 
 const linkClass = 'font-sans text-sm font-semibold text-blue underline underline-offset-4';
@@ -24,6 +24,7 @@ const linkClass = 'font-sans text-sm font-semibold text-blue underline underline
 export function RegisterScreen() {
   const { status } = useSession();
   const router = useRouter();
+  // `null`: la primera vista del formulario, la única en la que el título no toma el foco.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   useEffect(() => {

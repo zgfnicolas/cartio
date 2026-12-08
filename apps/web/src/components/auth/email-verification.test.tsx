@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import EmailVerificationPage from '../../../app/verificar-email/page';
+import EmailVerificationPage, { metadata } from '../../../app/verificar-email/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -45,6 +45,10 @@ const errorOf = (field: HTMLElement) =>
 const screenTimeout = { timeout: 15_000 };
 
 describe('/verificar-email', screenTimeout, () => {
+  it('no se indexa: el enlace del mail lleva el token', () => {
+    expect(metadata.robots).toEqual({ index: false });
+  });
+
   it('valida sin ir a la red: largo mínimo y confirmación distinta', async () => {
     // Sin handler de verify-email: si saliera el pedido, el test falla.
     openLink();

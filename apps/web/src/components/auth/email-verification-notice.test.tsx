@@ -1,8 +1,8 @@
 import { registerResponseSchema } from '@cartio/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import HomePage from '../../../app/page';
 import { problem } from '../../../test/api-responses';
@@ -10,8 +10,10 @@ import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
+import { resendCooldownMs } from './email-verification-notice';
 
-const noticeText = 'Verificá tu email para sumar sellos, canjear y dejar reseñas.';
+const noticeText =
+  'Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente.';
 
 afterEach(() => {
   localStorage.clear();
@@ -70,7 +72,7 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     await flushSession();
   });
 
-  it('no aparece para un admin, al que la API no le reenvía', async () => {
+  it('no aparece para un Administrador, al que la API no le reenvía', async () => {
     serveProfile(buildProfile({ emailVerified: false, role: 'admin' }));
     renderWithSession(<HomePage />, signedInTab());
 
@@ -78,7 +80,7 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 
-  it('con 202 confirma el envío y traba el botón; el pedido lleva el access token', async () => {
+  it('rn22 con 202 confirma el envío y traba el botón; el pedido lleva el access token', async () => {
     serveProfile(buildProfile({ emailVerified: false }));
     const authorizations = serveResend(accepted);
     const user = userEvent.setup({ delay: null });
@@ -96,10 +98,45 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
 
-    // Trabado, un segundo clic no vuelve a pedir.
+    // Trabado, un segundo clic no vuelve a pedir. Se deja correr la red antes de contar: si el
+    // botón pidiera, el pedido llegaría a MSW en esos ciclos.
     await user.click(button);
+    await flushSession();
+    await flushSession();
     expect(authorizations).toHaveLength(1);
+    expect(button.getAttribute('aria-busy')).toBeNull();
     await expectNoAxeViolations(container);
+  });
+
+  it('rn22 a los 60 s del reenvío destraba el botón y deja pedir otro enlace', async () => {
+    serveProfile(buildProfile({ emailVerified: false }));
+    const authorizations = serveResend(accepted);
+    const user = userEvent.setup({ delay: null });
+    renderWithSession(<HomePage />, signedInTab());
+    const button = await screen.findByRole('button', { name: 'Reenviar el enlace' });
+
+    // Se espía `setTimeout` (sin reemplazarlo) para encontrar la espera del botón y correrla a
+    // mano: así el test no depende del reloj ni espera 60 s de verdad.
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      await user.click(button);
+      await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+
+      const cooldowns = setTimeoutSpy.mock.calls.filter(([, ms]) => ms === resendCooldownMs);
+      expect(resendCooldownMs).toBe(60_000);
+      expect(cooldowns).toHaveLength(1);
+      const [unlock] = cooldowns[0] ?? [];
+      if (typeof unlock !== 'function') throw new Error('La espera no tiene función');
+      act(() => {
+        unlock();
+      });
+      expect(button.getAttribute('aria-disabled')).toBeNull();
+
+      await user.click(button);
+      await waitFor(() => expect(authorizations).toHaveLength(2));
+    } finally {
+      setTimeoutSpy.mockRestore();
+    }
   });
 
   it('rnf08 con 429 muestra su mensaje y deja reintentar', async () => {

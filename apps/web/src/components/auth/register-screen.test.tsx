@@ -113,7 +113,7 @@ describe('/registrarse', screenTimeout, () => {
     expect((terms() as HTMLInputElement).checked).toBe(false);
   });
 
-  it('sin aceptar los términos anuncia el error en la casilla y no va a la red', async () => {
+  it('rnf09 sin aceptar los términos anuncia el error en la casilla y no va a la red', async () => {
     // Sin handler de registro: si saliera el pedido, el test falla.
     const { container } = renderWithSession(<RegisterPage />);
 
@@ -158,6 +158,22 @@ describe('/registrarse', screenTimeout, () => {
     );
     expect(document.activeElement).toBe(alert);
     screen.getByRole('heading', { name: 'Registrate' });
+  });
+
+  it('con otro error lo muestra arriba y conserva lo escrito para reintentar', async () => {
+    serveRegister(() => problem(503, 'service_unavailable'));
+    renderWithSession(<RegisterPage />);
+
+    await fillAndSubmit(valid);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'El servicio no está disponible. Probá de nuevo en un momento',
+    );
+    screen.getByRole('heading', { name: 'Registrate' });
+    expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ana Pérez');
+    expect(screen.getByLabelText<HTMLInputElement>('Contraseña').value).toBe('secreta-123');
+    expect((terms() as HTMLInputElement).checked).toBe(true);
+    screen.getByRole('button', { name: 'Registrarme' });
   });
 
   it('con una sesión abierta vuelve al inicio', async () => {

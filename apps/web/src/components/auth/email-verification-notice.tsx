@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 
@@ -41,37 +42,37 @@ export function EmailVerificationNotice() {
   if (profile.role !== 'customer') return null;
 
   return (
-    <section
-      aria-label="Verificación del email"
-      className="flex flex-col gap-3 rounded-md border-2 border-ink bg-paper p-4 shadow-md"
-    >
-      <p className="font-sans font-semibold">
-        Verificá tu email para sumar sellos, canjear y dejar reseñas.
-      </p>
-      {/*
+    <Card asChild className="gap-3">
+      <section aria-label="Verificación del email">
+        {/* Lo que RN-22 pide verificar; denunciar también, pero no hace falta nombrarlo acá. */}
+        <p className="font-sans font-semibold">
+          Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente.
+        </p>
+        {/*
         Región viva montada desde el principio, así el lector anuncia la confirmación. Vacía queda
         `sr-only` y no `hidden`: sin `display: none` sigue en el árbol de accesibilidad.
       */}
-      <p role="status" className="text-sm text-ink-muted empty:sr-only">
-        {mutation.isSuccess
-          ? `Te mandamos un enlace nuevo a ${profile.email}. Revisá también el spam.`
-          : ''}
-      </p>
-      <FormAlert error={mutation.error} />
-      {/*
+        <p role="status" className="text-sm text-ink-muted empty:sr-only">
+          {mutation.isSuccess
+            ? `Te mandamos un enlace nuevo a ${profile.email}. Revisá también el spam.`
+            : ''}
+        </p>
+        <FormAlert error={mutation.error} />
+        {/*
         `aria-disabled` y no `disabled`: el botón no pierde el foco al trabarse después del envío.
       */}
-      <Button
-        variant="secondary"
-        className="self-start"
-        loading={mutation.isPending}
-        aria-disabled={coolingDown || undefined}
-        onClick={() => {
-          if (!coolingDown) mutation.mutate();
-        }}
-      >
-        Reenviar el enlace
-      </Button>
-    </section>
+        <Button
+          variant="secondary"
+          className="self-start"
+          loading={mutation.isPending}
+          aria-disabled={coolingDown || undefined}
+          onClick={() => {
+            if (!coolingDown) mutation.mutate();
+          }}
+        >
+          Reenviar el enlace
+        </Button>
+      </section>
+    </Card>
   );
 }
