@@ -233,6 +233,12 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Sin efecto retroactivo:** cada sello guarda su `expires_at` al crearse y el cambio no toca `stamps`. `stampExpiresAt` en `stamps.rules.ts` es el cálculo que usa la creación de sellos (spec 4).
 - **Código:** módulo `stamps`, en `stamps-program.{repository,service,controller,routes}.ts` y `stamps.rules.ts`.
 
+### Recompensas del comercio (#55)
+
+- El dueño verificado de un comercio activo crea una recompensa con `POST /api/v1/merchants/:merchantId/rewards`. `PATCH` y `DELETE` sobre `/api/v1/merchants/:merchantId/rewards/:rewardId` editan y desactivan una recompensa. La API revalida el permiso en la misma transacción que escribe (RN-22, RN-24).
+- Una recompensa corresponde a un producto no archivado del mismo comercio y cuesta de 1 a 50 sellos. Si se omite el nombre, usa el del producto siempre que tenga al menos dos caracteres. La edición conserva el producto. La creación y el archivado se coordinan mediante bloqueos. El archivado desactiva las recompensas asociadas (RN-26).
+- Cambiar el costo o desactivar la recompensa conserva el costo y el estado de los canjes pendientes (RN-07, RN-26).
+
 ### Reseñas (#60, #61, #62)
 
 - **Alta (#60):** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.

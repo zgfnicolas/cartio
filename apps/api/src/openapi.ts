@@ -23,6 +23,7 @@ import {
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
   createReviewRequestSchema,
+  createRewardRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   favoriteListResponseSchema,
@@ -66,12 +67,14 @@ import {
   resetPasswordRequestSchema,
   reviewParamsSchema,
   reviewResponseSchema,
+  rewardResponseSchema,
   updateReviewRequestSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
   transferMerchantRequestSchema,
   updateAdminMerchantRequestSchema,
   updateProfileRequestSchema,
+  updateRewardRequestSchema,
   updateMerchantProfileRequestSchema,
   updateMenuCategoryRequestSchema,
   updateMenuItemRequestSchema,
@@ -90,6 +93,11 @@ import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
 import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import {
+  rewardItemParamsSchema,
+  rewardPaths,
+  rewardQuerySchema,
+} from './modules/redemptions/redemptions-rewards.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
@@ -706,6 +714,69 @@ registry.registerPath({
 });
 
 const stampProgramPath = `${stampProgramPaths.base}/{merchantId}/stamp-program`;
+const rewardCollectionPath = `${merchantPaths.base}${rewardPaths.collection.replace(':merchantId', '{merchantId}')}`;
+const rewardItemPath = `${merchantPaths.base}${rewardPaths.item.replace(':merchantId', '{merchantId}').replace(':rewardId', '{rewardId}')}`;
+const rewardContent = { 'application/json': { schema: rewardResponseSchema } };
+const rewardOwnerErrors = {
+  400: { description: 'Revisá los datos de la recompensa' },
+  401: profileUnauthorized,
+  403: { description: 'Solo el dueño con email verificado puede gestionar recompensas' },
+  404: { description: 'No encontramos el comercio, el producto del menú o la recompensa' },
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'post',
+  path: rewardCollectionPath,
+  description:
+    'Crea una recompensa del comercio activo. Usa el nombre del producto si cumple el mínimo de 2 caracteres.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: rewardItemParamsSchema.pick({ merchantId: true }),
+    query: rewardQuerySchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createRewardRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Recompensa creada',
+      content: rewardContent,
+      headers: { Location: { description: 'Ruta de la recompensa', schema: { type: 'string' } } },
+    },
+    ...rewardOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: rewardItemPath,
+  description: 'Edita el nombre, la descripción o el costo de una recompensa.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: rewardItemParamsSchema,
+    query: rewardQuerySchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateRewardRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Recompensa actualizada', content: rewardContent },
+    ...rewardOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: rewardItemPath,
+  description: 'Desactiva una recompensa y conserva sus canjes pendientes.',
+  security: [{ bearerToken: [] }],
+  request: { params: rewardItemParamsSchema, query: rewardQuerySchema },
+  responses: { 204: { description: 'Recompensa desactivada' }, ...rewardOwnerErrors },
+});
+
 const stampProgramContent = { 'application/json': { schema: stampProgramResponseSchema } };
 const stampProgramErrors = {
   401: profileUnauthorized,

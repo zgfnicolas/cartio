@@ -49,7 +49,13 @@ import { createMerchantMetricsService } from './modules/merchants/merchants-metr
 import { createMerchantStaffRepository } from './modules/merchants/merchants-staff.repository.ts';
 import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
 import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
-import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
+import {
+  createMerchantRepository,
+  lockOwnedMerchant,
+} from './modules/merchants/merchants.repository.ts';
+import { createRewardRepository } from './modules/redemptions/redemptions-rewards.repository.ts';
+import { createRewardRouter } from './modules/redemptions/redemptions-rewards.routes.ts';
+import { createRewardService } from './modules/redemptions/redemptions-rewards.service.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
 import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
@@ -266,6 +272,19 @@ const app = createApp({
     ),
     createVisitVoidRouter(visitVoidService, authenticate ?? authUnavailable, (userId, merchantId) =>
       merchantService.findMembership(userId, merchantId),
+    ),
+    createRewardRouter(
+      createRewardService((run) =>
+        db.transaction((tx) =>
+          run({
+            rewards: createRewardRepository(tx),
+            lockVerifiedOwner: async ({ userId, merchantId }) =>
+              Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
+          }),
+        ),
+      ),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
     ),
     createMerchantVisitHistoryRouter(
       visitHistoryService,

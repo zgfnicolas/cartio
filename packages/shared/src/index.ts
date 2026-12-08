@@ -200,6 +200,14 @@ export {
 } from './checkout.ts';
 export { voidVisitRequestSchema, voidVisitResponseSchema } from './visit-void.ts';
 export {
+  createRewardRequestSchema,
+  rewardNameSchema,
+  rewardResponseSchema,
+  updateRewardRequestSchema,
+  type CreateRewardRequest,
+  type UpdateRewardRequest,
+} from './rewards.ts';
+export {
   customerVisitHistoryResponseSchema,
   merchantVisitHistoryResponseSchema,
   visitHistoryQuerySchema,
