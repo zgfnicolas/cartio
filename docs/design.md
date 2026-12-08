@@ -160,6 +160,7 @@ Un campo de formulario es etiqueta, input y texto de ayuda, apilados con `space-
 - Foco: anillo `focus` + `shadow-sm`.
 - Error: borde y texto de ayuda en `error`, con el mensaje que dice cómo arreglarlo ("Tiene que tener al menos 10 caracteres"), y `aria-invalid` en el input.
 - Los mismos esquemas Zod del back validan el formulario (React Hook Form + `@hookform/resolvers`).
+- Casilla de verificación: `<input type="checkbox">` nativo de 20px (`size-5`) con `accent-orange`, dentro de una etiqueta clickeable de al menos 44px de alto (`min-h-11`); el error se anuncia con `Field`, como en un input. Hoy la usa solo la aceptación de términos del registro (`register-form.tsx`). Si hacen falta varias, se arma un `Checkbox` reutilizable.
 - En código (`src/components/ui/field.tsx`): `Field` conecta sus partes solo. `<Field error={errors.email?.message}><FieldLabel>…</FieldLabel><Input /><FieldDescription>…</FieldDescription><FieldError /></Field>` genera el `id` del input, apunta `aria-describedby` a la ayuda y, si hay error, también al mensaje, y pone `aria-invalid`. Sin `error` no hay nodo de error. Un `Input` fuera de un `Field` funciona igual, con sus propios `aria-*`.
 
 ### Diálogo

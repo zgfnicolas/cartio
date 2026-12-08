@@ -100,6 +100,7 @@ Cada componente nuevo con su `*.test.tsx` al lado.
 - `apps/web/README.md`: las rutas nuevas en el árbol y el aviso de verificación.
 - `docs/plans/2026-11-30_project-foundation.md` › Fase 5: tildar registro, verificación y términos.
 - `CHANGELOG.md` › `[Sin publicar]`: las pantallas nuevas.
+- `docs/design.md`: la excepción de 720 px para los textos largos (decisión 11) y la casilla nativa en "Campo de formulario" (decisión 3).
 - Sin ADR nuevo.
 - `/evaluate` antes del PR; commit, push y PR con permiso, `Closes #72` y `Refs: HU-01, RN-22, RNF-09`.
 
@@ -127,4 +128,4 @@ Cada componente nuevo con su `*.test.tsx` al lado.
 
 ## Archivos
 - **Nuevos:** `app/registrarse/page.tsx`, `app/verificar-email/page.tsx`, `app/terminos-y-privacidad/page.tsx` (con su test), `app/not-found.tsx` (con su test), `src/lib/contact.ts`, `src/components/auth/register-form.tsx`, `register-screen.tsx`, `email-verification.tsx` y `email-verification-notice.tsx`, con sus tests (los del registro y la verificación prueban también las páginas; el del aviso lo prueba en el inicio); este plan.
-- **Se modifican:** `src/lib/routes.ts` (y su test), `src/components/auth/set-password-form.tsx`, `login-form.tsx` (y su test), `user-nav.tsx`, `owner-welcome.tsx` (un comentario), `app/page.tsx` (y su test), `apps/web/README.md`, `CHANGELOG.md`, `docs/plans/2026-11-30_project-foundation.md`.
+- **Se modifican:** `src/lib/routes.ts` (y su test), `src/components/auth/set-password-form.tsx`, `login-form.tsx` (y su test), `user-nav.tsx`, `owner-welcome.tsx` (un comentario), `app/page.tsx` (y su test), `apps/web/README.md`, `CHANGELOG.md`, `docs/design.md`, `docs/plans/2026-11-30_project-foundation.md`.
