@@ -1,6 +1,6 @@
 # Plan: registro, verificación y términos
 
-Fecha: 2026-12-08 · Issue: #72 (spec #21, ticket 8.4) · Rama: `feat/72-registro-verificacion-y-terminos` · Estado: Implementado y evaluado; falta la verificación manual con Mailpit y el PR, que espera el email de contacto
+Fecha: 2026-12-08 · Issue: #72 (spec #21, ticket 8.4) · Rama: `feat/72-registro-verificacion-y-terminos` · Estado: Implementado y evaluado; PR abierto como borrador, falta la verificación manual con Mailpit
 
 ## Contexto
 Los bloqueos están resueltos: #70 dejó los componentes del sistema de diseño (`Button`, `Field`, `Input`, `Card`, `Badge`, `Dialog`, `Skeleton`) y la configuración de axe; #71, el cliente HTTP (`apiClient`, `session`, `ApiError`, `errorMessage`). Además ya mergeó #73, que dejó todo lo que este ticket reutiliza:
@@ -114,7 +114,7 @@ Cada componente nuevo con su `*.test.tsx` al lado.
   - recorrer `/registrarse` y `/verificar-email` con el teclado y a 320 px de ancho.
 
 ## Preguntas abiertas
-- **Email de contacto para los derechos (secciones 1 y 5 de términos).** El responsable es "Equipo Cartio" (como en docs/prd.md), pero el email del equipo todavía no está: `privacyContactEmail` en `src/lib/contact.ts` vale `[mail cartio (TODO)]` y **bloquea el PR** hasta tener el real.
+- **Email de contacto para los derechos (secciones 1 y 5 de términos).** El responsable es "Equipo Cartio" (como en docs/prd.md), pero el email del equipo todavía no está. Para no frenar el ticket, `privacyContactEmail` en `src/lib/contact.ts` vale `correo-temporal@example.com`: `example.com` está reservado y no entrega mails, así que ningún pedido de datos llega a un tercero (por eso no se usa un dominio que no es del proyecto, como `cartio.com`). **Hay que reemplazarlo por el email real del equipo antes de publicar**; es una línea, y el test de términos usa la constante.
 
 ## Preguntas resueltas
 - **Rama:** se renombró a `feat/72-registro-verificacion-y-terminos` antes de implementar (ADR 0010).
