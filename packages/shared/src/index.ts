@@ -113,6 +113,8 @@ export {
 export {
   createReviewMenuItemSchema,
   createReviewRequestSchema,
+  reviewParamsSchema,
+  updateReviewRequestSchema,
   mealTimeSchema,
   occasionSchema,
   publicReviewListQuerySchema,
@@ -132,6 +134,7 @@ export {
   waitTimeSchema,
   type CreateReviewMenuItem,
   type CreateReviewRequest,
+  type UpdateReviewRequest,
   type MealTime,
   type Occasion,
   type PublicReview,

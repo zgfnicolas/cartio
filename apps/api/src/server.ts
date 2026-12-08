@@ -159,6 +159,7 @@ const menuService = createMenuService({
 });
 const reviewsService = createReviewsService({
   repository: createReviewsRepository(db),
+  storage,
   logger,
 });
 const deactivationRepository = createDeactivationRepository(db);

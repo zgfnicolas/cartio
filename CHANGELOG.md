@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Edición y borrado de reseñas (#63): `PATCH` y `DELETE /api/v1/reviews/:reviewId` con `Cache-Control: no-store`, solo para el autor. La edición es parcial, no permite cambiar la visita y vale durante las 48 h con la reseña publicada; recalcula la Puntuación del comercio y de los productos solo por las diferencias (RN-13, RN-14). El borrado es lógico y en cualquier momento: la reseña deja de verse y de contar, sus fotos se borran del bucket después del commit y la visita sigue ocupada (RN-11, RN-17).
 - Fotos de reseñas (#62): el autor agrega hasta 3 fotos JPG, PNG o WebP de 2 MB a su reseña con subida firmada, y puede quitarlas, durante las 48 h de edición. La API elige la ruta, valida el archivo en Storage, ocupa el primer lugar libre con la reseña bloqueada y borra lo subido si el confirm falla. Las subidas comparten el cupo de 20 por día (RN-13, RN-17, RNF-08).
 - Historial de visitas (#54). El cliente consulta sus propias visitas y el dueño las de su comercio activo. Ambas listas incluyen las anuladas y se paginan por cursor de la más reciente a la más antigua (RN-25).
 - Anulación de visitas por el dueño (#53). La API anula la visita y su sello en las primeras 24 h si el sello sigue sin consumir. Si ya existe una reseña, la deriva a moderación (RN-25).

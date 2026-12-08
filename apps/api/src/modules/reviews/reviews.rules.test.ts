@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isReviewEditable,
   isWithinReviewWindow,
+  menuItemScoreDeltas,
   REVIEW_EDIT_WINDOW_MS,
   REVIEW_WINDOW_MS,
 } from './reviews.rules.ts';
@@ -30,5 +31,42 @@ describe('reglas puras de reseñas', () => {
     expect(isReviewEditable(review, new Date(createdAt.getTime() - 1))).toBe(false);
     expect(isReviewEditable({ ...review, status: 'hidden' }, createdAt)).toBe(false);
     expect(isReviewEditable({ ...review, deletedAt: createdAt }, createdAt)).toBe(false);
+  });
+
+  it('rn14 al reemplazar productos calcula cuánto entra, sale y cambia en cada uno', () => {
+    const a = '11111111-1111-4111-8111-111111111111';
+    const b = '22222222-2222-4222-8222-222222222222';
+    const c = '33333333-3333-4333-8333-333333333333';
+    const d = '44444444-4444-4444-8444-444444444444';
+    expect(
+      menuItemScoreDeltas(
+        [
+          { menuItemId: b, score: 4 },
+          { menuItemId: a, score: 5 },
+          { menuItemId: d, score: 3 },
+          { menuItemId: null, score: 2 },
+        ],
+        [
+          { menuItemId: a, score: 2 },
+          { menuItemId: c, score: 5 },
+          { menuItemId: d, score: 3 },
+          { menuItemId: null, score: 5 },
+        ],
+      ),
+    ).toEqual([
+      { menuItemId: a, scoreDelta: -3, countDelta: 0 },
+      { menuItemId: b, scoreDelta: -4, countDelta: -1 },
+      { menuItemId: c, scoreDelta: 5, countDelta: 1 },
+    ]);
+  });
+
+  it('rn14 borrar es pasar a ninguna lista y publicar es partir de ninguna', () => {
+    const a = '11111111-1111-4111-8111-111111111111';
+    expect(menuItemScoreDeltas([{ menuItemId: a, score: 4 }], [])).toEqual([
+      { menuItemId: a, scoreDelta: -4, countDelta: -1 },
+    ]);
+    expect(menuItemScoreDeltas([], [{ menuItemId: a, score: 4 }])).toEqual([
+      { menuItemId: a, scoreDelta: 4, countDelta: 1 },
+    ]);
   });
 });

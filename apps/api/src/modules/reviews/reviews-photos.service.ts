@@ -2,6 +2,7 @@ import type { ImageContentType, ReviewPhotoResponse } from '@cartio/shared';
 import type { ImageStorage, SignedUpload } from '../../lib/storage/storage.ts';
 import type { ReviewPhotoRecord, ReviewPhotosRepository } from './reviews-photos.repository.ts';
 import { MAX_REVIEW_PHOTOS, isOwnReviewPhotoPath, nextPhotoSlot } from './reviews-photos.rules.ts';
+import { removeReviewPhotoFiles, type ReviewPhotoCleanupLogger } from './reviews-photos.cleanup.ts';
 import { isReviewEditable } from './reviews.rules.ts';
 
 export type ReviewPhotoErrorCode =
@@ -27,12 +28,7 @@ export type ReviewPhotosServiceDeps = {
     'createSignedUpload' | 'verifyUploadedImage' | 'remove' | 'publicUrl'
   >;
   consumePhotoQuota: (userId: string) => void;
-  logger: {
-    warn(
-      fields: { event: 'review.photo_cleanup_failed'; reviewId: string; errorName: string },
-      message: string,
-    ): void;
-  };
+  logger: ReviewPhotoCleanupLogger;
   now?: () => Date;
 };
 
@@ -43,21 +39,8 @@ export function createReviewPhotosService({
   logger,
   now = () => new Date(),
 }: ReviewPhotosServiceDeps) {
-  // Un archivo que no se pudo borrar queda huérfano, pero la operación del usuario ya se guardó.
-  async function removeQuietly(reviewId: string, path: string) {
-    try {
-      await storage.remove([path]);
-    } catch (error) {
-      logger.warn(
-        {
-          event: 'review.photo_cleanup_failed',
-          reviewId,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-        },
-        'No se pudo borrar una foto de reseña',
-      );
-    }
-  }
+  const removeQuietly = (reviewId: string, path: string) =>
+    removeReviewPhotoFiles(storage, logger, reviewId, [path]);
 
   function present({ id, path, sortOrder }: ReviewPhotoRecord): ReviewPhotoResponse {
     return { id, url: storage.publicUrl(path), sortOrder };
