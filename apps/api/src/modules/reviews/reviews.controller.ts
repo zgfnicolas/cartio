@@ -1,4 +1,8 @@
-import { reviewResponseSchema, type CreateReviewRequest } from '@cartio/shared';
+import {
+  reviewResponseSchema,
+  type CreateReviewRequest,
+  type UpdateReviewRequest,
+} from '@cartio/shared';
 import type { Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
 import { ReviewError, type ReviewErrorCode, type ReviewsService } from './reviews.service.ts';
@@ -31,6 +35,14 @@ function mapReviewError(code: ReviewErrorCode): ApiError {
         'invalid_menu_item',
         'Alguno de los productos elegidos no corresponde a este comercio',
       );
+    case 'review_not_found':
+      return new ApiError(404, 'not_found', 'No encontramos esta reseña');
+    case 'review_not_editable':
+      return new ApiError(
+        409,
+        'review_not_editable',
+        'Solo podés editar tu reseña durante las 48 h siguientes a publicarla, si no está oculta',
+      );
     default: {
       const exhaustive: never = code;
       throw new Error(`Código de error de reseña inesperado: ${String(exhaustive)}`);
@@ -50,6 +62,23 @@ export function createReviewsController(service: ReviewsService, basePath: strin
       const created = await service.createReview(userId, input).catch(toApiError);
       const parsed = reviewResponseSchema.parse(created);
       res.status(201).location(`${basePath}/${parsed.id}`).json(parsed);
+    },
+
+    async update(
+      userId: string | undefined,
+      reviewId: string,
+      input: UpdateReviewRequest,
+      res: Response,
+    ) {
+      if (!userId) throw unauthenticated();
+      const updated = await service.updateReview(userId, reviewId, input).catch(toApiError);
+      res.status(200).json(reviewResponseSchema.parse(updated));
+    },
+
+    async remove(userId: string | undefined, reviewId: string, res: Response) {
+      if (!userId) throw unauthenticated();
+      await service.deleteReview(userId, reviewId).catch(toApiError);
+      res.status(204).end();
     },
   };
 }

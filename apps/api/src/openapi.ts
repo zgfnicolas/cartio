@@ -65,8 +65,10 @@ import {
   replaceOpeningHoursRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
+  reviewParamsSchema,
   reviewResponseSchema,
   rewardResponseSchema,
+  updateReviewRequestSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
   transferMerchantRequestSchema,
@@ -1476,6 +1478,54 @@ registry.registerPath({
   responses: {
     204: { description: 'Foto quitada' },
     ...reviewPhotoErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: `${reviewPaths.base}/{reviewId}`,
+  description:
+    'Edita la reseña propia durante las 48 h siguientes a publicarla, si no está oculta ni borrada (RN-13). Cambia todo menos la visita: los campos opcionales con null se borran y items reemplaza la lista completa. Recalcula la Puntuación del comercio y de los productos (RN-14).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateReviewRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Reseña editada',
+      content: { 'application/json': { schema: reviewResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados o los productos reseñados' },
+    401: profileUnauthorized,
+    403: {
+      description: 'Se requiere un cliente verificado y no ser miembro del comercio reseñado',
+    },
+    404: { description: 'No encontramos esta reseña entre las tuyas' },
+    409: {
+      description:
+        'Pasaron las 48 h de edición, la reseña está oculta o borrada, o el comercio está desactivado',
+    },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${reviewPaths.base}/{reviewId}`,
+  description:
+    'Borra la reseña propia en cualquier momento (RN-13). Es un borrado lógico: deja de verse y de contar en la Puntuación (RN-14), sus fotos se borran del bucket (RN-17) y la visita sigue ocupada (RN-11).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewParamsSchema },
+  responses: {
+    204: { description: 'Reseña borrada' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere un cliente verificado' },
+    404: { description: 'No encontramos esta reseña entre las tuyas, o ya estaba borrada' },
+    503: sessionsUnavailable,
   },
 });
 
