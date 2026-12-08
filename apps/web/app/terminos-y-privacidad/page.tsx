@@ -28,10 +28,15 @@ const sections = [
 
 type SectionId = (typeof sections)[number]['id'];
 
+const titles = Object.fromEntries(sections.map(({ id, title }) => [id, title])) as Record<
+  SectionId,
+  string
+>;
+
 const linkClass = 'font-semibold text-blue underline underline-offset-4';
 
 function Section({ id, children }: { id: SectionId; children: ReactNode }) {
-  const { title } = sections.find((section) => section.id === id) ?? sections[0];
+  const title = titles[id];
   return (
     <section aria-labelledby={`${id}-titulo`} className="flex scroll-mt-6 flex-col gap-3" id={id}>
       <h2 id={`${id}-titulo`} className="font-display text-xl font-bold">
@@ -108,7 +113,7 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Dirección IP</strong>, para limitar los intentos repetidos y proteger el
-            servicio.
+            servicio. También queda en los registros técnicos del servidor por un tiempo limitado.
           </li>
         </ul>
         <p>
@@ -200,29 +205,36 @@ export default function TermsPage() {
         <ul className={listClass}>
           <li>se cierran tus sesiones y se reemplazan tu nombre y tu email por datos anónimos;</li>
           <li>
-            se borran tus Sellos, tus Favoritos y tus consultas al asistente, y se cancelan tus
-            Canjes pendientes;
+            perdés tus Sellos, se borran tus Favoritos y tus consultas al asistente, y se cancelan
+            tus Canjes pendientes;
           </li>
+          <li>si trabajás en un Comercio, dejás de ser parte de su equipo;</li>
           <li>
             elegís qué pasa con tus Reseñas: se conservan firmadas como «Usuario dado de baja» o se
             borran junto con sus fotos.
           </li>
         </ul>
         <p>
-          Si conservás las Reseñas, revisá que el texto no tenga datos personales: siguen
-          publicadas.
+          Se conservan tus visitas y el historial de tus Canjes, sin tu nombre ni tu email, porque
+          son parte del historial de cada Comercio. Si conservás las Reseñas, revisá que el texto no
+          tenga datos personales: siguen publicadas.
+        </p>
+        <p>
+          Si sos dueño de un Comercio, antes de darte de baja el equipo de Cartio tiene que
+          transferirlo a otra persona.
         </p>
       </Section>
 
       <Section id="uso">
         <ul className={listClass}>
           <li>
-            Solo podés reseñar un Comercio si tu visita quedó registrada al escanear su QR. Las
-            Reseñas tienen que ser sobre tu experiencia.
+            Solo podés reseñar un Comercio si tenés una visita registrada en él (escaneando su QR o
+            mostrando el tuyo en la caja) que no fue anulada. Las Reseñas tienen que ser sobre tu
+            experiencia.
           </li>
           <li>
-            Cualquier persona con el email verificado puede denunciar una Reseña. El equipo la
-            revisa y puede ocultarla.
+            Cualquier cliente, empleado o dueño con el email verificado puede denunciar una Reseña.
+            El equipo de Cartio la revisa y puede ocultarla.
           </li>
           <li>
             Cartio es un proyecto de curso: el servicio se ofrece como está, sin garantía de que

@@ -63,12 +63,26 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(data).getByText(/Se borran a los 30 días/);
   });
 
-  it('rn23 explica la baja y la elección sobre las reseñas', () => {
+  it('rn23 explica la baja, la elección sobre las reseñas, lo que se conserva y el caso del dueño', () => {
     render(<TermsPage />);
 
     const deletion = screen.getByRole('region', { name: 'Darte de baja' });
     within(deletion).getByText('irreversible');
+    within(deletion).getByText(/perdés tus Sellos/);
+    within(deletion).getByText(/dejás de ser parte de su equipo/);
     within(deletion).getByText(/«Usuario dado de baja» o se borran/);
+    within(deletion).getByText(/Se conservan tus visitas y el historial de tus Canjes/);
+    within(deletion).getByText(/Si sos dueño de un Comercio/);
+  });
+
+  it('rn01 rn10 rn16 dice cómo se habilita una reseña y quién puede denunciarla', () => {
+    render(<TermsPage />);
+
+    const terms = screen.getByRole('region', { name: 'Términos de uso' });
+    within(terms).getByText(
+      /escaneando su QR o\s+mostrando el tuyo en la caja\) que no fue anulada/,
+    );
+    within(terms).getByText(/Cualquier cliente, empleado o dueño con el email verificado/);
   });
 
   it('muestra la fecha de actualización y tiene su metadata', () => {
