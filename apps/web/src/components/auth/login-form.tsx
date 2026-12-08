@@ -84,6 +84,17 @@ export function LoginForm() {
       >
         ¿Olvidaste tu contraseña?
       </Link>
+
+      {/* Plan #72, decisión 10. */}
+      <p className="font-sans text-sm">
+        ¿No tenés usuario?{' '}
+        <Link
+          href={routes.register}
+          className="font-semibold text-blue underline underline-offset-4"
+        >
+          Registrate
+        </Link>
+      </p>
     </form>
   );
 }
