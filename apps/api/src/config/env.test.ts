@@ -31,6 +31,20 @@ describe('loadEnv', () => {
     }
   });
 
+  it('valida una clave QR separada sin exponer su valor', () => {
+    const qrSecret = 'clave-ficticia-del-qr-exclusiva-de-pruebas';
+    assert.equal(loadEnv({ QR_TOKEN_SECRET: qrSecret }).QR_TOKEN_SECRET, qrSecret);
+    assert.equal(loadEnv({}).QR_TOKEN_SECRET, undefined);
+    assert.throws(
+      () => loadEnv({ QR_TOKEN_SECRET: 'valor-corto' }),
+      /- QR_TOKEN_SECRET: tiene que tener al menos 32 bytes/,
+    );
+    assert.throws(
+      () => loadEnv({ QR_TOKEN_SECRET: qrSecret, JWT_SECRET: qrSecret }),
+      /- QR_TOKEN_SECRET: tiene que ser distinta/,
+    );
+  });
+
   it('en producción exige JWT_SECRET', () => {
     assert.throws(
       () => loadEnv({ ...PRODUCTION_BASE, PROXY_SECRET: LONG_SECRET }),

@@ -6,6 +6,7 @@ export type Env = {
   PORT: number;
   DATABASE_URL: string;
   JWT_SECRET: string | undefined;
+  QR_TOKEN_SECRET: string | undefined;
   REFRESH_TOKEN_TTL_DAYS: number;
   PROXY_SECRET: string | undefined;
   TRUST_PROXY_HOPS: number;
@@ -120,6 +121,14 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     problems.push('- JWT_SECRET: falta; en producción es obligatoria');
   }
 
+  const qrTokenSecret = source.QR_TOKEN_SECRET?.trim() || undefined;
+  if (qrTokenSecret && new TextEncoder().encode(qrTokenSecret).byteLength < JWT_SECRET_MIN_BYTES) {
+    problems.push('- QR_TOKEN_SECRET: tiene que tener al menos 32 bytes');
+  }
+  if (qrTokenSecret && qrTokenSecret === jwtSecret) {
+    problems.push('- QR_TOKEN_SECRET: tiene que ser distinta de JWT_SECRET');
+  }
+
   if (problems.length > 0) {
     throw new Error(`Configuración inválida de la API:\n${problems.join('\n')}`);
   }
@@ -129,6 +138,7 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     PORT: port.value,
     DATABASE_URL: databaseUrl,
     JWT_SECRET: jwtSecret,
+    QR_TOKEN_SECRET: qrTokenSecret,
     REFRESH_TOKEN_TTL_DAYS: refreshTtlDays,
     PROXY_SECRET: proxySecret,
     TRUST_PROXY_HOPS: hops.value,

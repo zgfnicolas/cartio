@@ -1,4 +1,11 @@
-import type { MealTime, Occasion, ReviewTag, ServiceMode, WaitTime } from '@cartio/shared';
+import type {
+  MealTime,
+  Occasion,
+  ReviewTag,
+  ServiceMode,
+  UpdateReviewRequest,
+  WaitTime,
+} from '@cartio/shared';
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
@@ -6,10 +13,12 @@ import {
   merchantMembers,
   merchants,
   reviewMenuItems,
+  reviewPhotos,
   reviews,
   users,
   visits,
 } from '../../db/schema/index.ts';
+import type { MenuItemScoreDelta } from './reviews.rules.ts';
 
 export class DuplicateVisitReviewError extends Error {}
 
@@ -46,6 +55,43 @@ export type InsertReviewMenuItemInput = {
   recommends: boolean;
 };
 
+const reviewColumns = {
+  id: reviews.id,
+  visitId: reviews.visitId,
+  merchantId: reviews.merchantId,
+  overall: reviews.overall,
+  food: reviews.food,
+  service: reviews.service,
+  ambience: reviews.ambience,
+  cleanliness: reviews.cleanliness,
+  valueForMoney: reviews.valueForMoney,
+  mealTime: reviews.mealTime,
+  serviceMode: reviews.serviceMode,
+  occasion: reviews.occasion,
+  spendPerPersonCents: reviews.spendPerPersonCents,
+  waitTime: reviews.waitTime,
+  tags: reviews.tags,
+  title: reviews.title,
+  body: reviews.body,
+  wouldReturn: reviews.wouldReturn,
+  status: reviews.status,
+  createdAt: reviews.createdAt,
+  editedAt: reviews.editedAt,
+};
+
+const reviewMenuItemColumns = {
+  id: reviewMenuItems.id,
+  menuItemId: reviewMenuItems.menuItemId,
+  customName: reviewMenuItems.customName,
+  score: reviewMenuItems.score,
+  tags: reviewMenuItems.tags,
+  comment: reviewMenuItems.comment,
+  recommends: reviewMenuItems.recommends,
+};
+
+// Lo editable de una reseña (RN-13): todo menos la visita; los productos van aparte.
+export type ReviewContentUpdate = Omit<UpdateReviewRequest, 'items'>;
+
 function pgError(error: unknown): { code?: string; constraint?: string } | undefined {
   if (!error || typeof error !== 'object') return undefined;
   const candidate =
@@ -58,7 +104,7 @@ function pgError(error: unknown): { code?: string; constraint?: string } | undef
 }
 
 function createReviewsTransaction(tx: TransactionDb) {
-  return {
+  const transaction = {
     async hasActiveVerifiedCustomer(customerId: string): Promise<boolean> {
       // RN-22, RN-23, RN-27: cliente activo y con email verificado; se bloquea primero el usuario.
       const [customer] = await tx
@@ -162,29 +208,7 @@ function createReviewsTransaction(tx: TransactionDb) {
             wouldReturn: input.wouldReturn,
             createdAt: input.createdAt,
           })
-          .returning({
-            id: reviews.id,
-            visitId: reviews.visitId,
-            merchantId: reviews.merchantId,
-            overall: reviews.overall,
-            food: reviews.food,
-            service: reviews.service,
-            ambience: reviews.ambience,
-            cleanliness: reviews.cleanliness,
-            valueForMoney: reviews.valueForMoney,
-            mealTime: reviews.mealTime,
-            serviceMode: reviews.serviceMode,
-            occasion: reviews.occasion,
-            spendPerPersonCents: reviews.spendPerPersonCents,
-            waitTime: reviews.waitTime,
-            tags: reviews.tags,
-            title: reviews.title,
-            body: reviews.body,
-            wouldReturn: reviews.wouldReturn,
-            status: reviews.status,
-            createdAt: reviews.createdAt,
-            editedAt: reviews.editedAt,
-          });
+          .returning(reviewColumns);
         if (!created) throw new Error('No se pudo insertar la reseña');
         return created;
       } catch (error) {
@@ -215,27 +239,11 @@ function createReviewsTransaction(tx: TransactionDb) {
             recommends: item.recommends,
           })),
         )
-        .returning({
-          id: reviewMenuItems.id,
-          menuItemId: reviewMenuItems.menuItemId,
-          customName: reviewMenuItems.customName,
-          score: reviewMenuItems.score,
-          tags: reviewMenuItems.tags,
-          comment: reviewMenuItems.comment,
-          recommends: reviewMenuItems.recommends,
-        });
+        .returning(reviewMenuItemColumns);
     },
 
     async incrementMerchantScore(merchantId: string, scoreDelta: number, updatedAt: Date) {
-      // RN-14: score_sum y review_count se actualizan juntos en el mismo UPDATE (ck_merchants_score_sum).
-      await tx
-        .update(merchants)
-        .set({
-          scoreSum: sql`${merchants.scoreSum} + ${scoreDelta}`,
-          reviewCount: sql`${merchants.reviewCount} + 1`,
-          updatedAt,
-        })
-        .where(eq(merchants.id, merchantId));
+      await transaction.applyMerchantScoreDelta(merchantId, scoreDelta, 1, updatedAt);
     },
 
     async incrementMenuItemScores(
@@ -243,17 +251,51 @@ function createReviewsTransaction(tx: TransactionDb) {
       items: readonly { menuItemId: string; score: number }[],
       updatedAt: Date,
     ) {
-      if (items.length === 0) return;
+      await transaction.applyMenuItemScoreDeltas(
+        merchantId,
+        items.map(({ menuItemId, score }) => ({ menuItemId, scoreDelta: score, countDelta: 1 })),
+        updatedAt,
+      );
+    },
+
+    async applyMerchantScoreDelta(
+      merchantId: string,
+      scoreDelta: number,
+      countDelta: number,
+      updatedAt: Date,
+    ) {
+      if (scoreDelta === 0 && countDelta === 0) return;
+      // RN-14: score_sum y review_count se actualizan juntos en el mismo UPDATE (ck_merchants_score_sum).
+      await tx
+        .update(merchants)
+        .set({
+          scoreSum: sql`${merchants.scoreSum} + ${scoreDelta}::int`,
+          reviewCount: sql`${merchants.reviewCount} + ${countDelta}::int`,
+          updatedAt,
+        })
+        .where(eq(merchants.id, merchantId));
+    },
+
+    async applyMenuItemScoreDeltas(
+      merchantId: string,
+      deltas: readonly MenuItemScoreDelta[],
+      updatedAt: Date,
+    ) {
+      if (deltas.length === 0) return;
       // RN-14: score_sum y review_count de los productos del catálogo en un solo UPDATE (ck_menu_items_score_sum).
       const scoreCases = sql.join(
-        items.map((item) => sql`WHEN ${eq(menuItems.id, item.menuItemId)} THEN ${item.score}::int`),
+        deltas.map((d) => sql`WHEN ${eq(menuItems.id, d.menuItemId)} THEN ${d.scoreDelta}::int`),
+        sql` `,
+      );
+      const countCases = sql.join(
+        deltas.map((d) => sql`WHEN ${eq(menuItems.id, d.menuItemId)} THEN ${d.countDelta}::int`),
         sql` `,
       );
       await tx
         .update(menuItems)
         .set({
           scoreSum: sql`${menuItems.scoreSum} + CASE ${scoreCases} ELSE 0 END`,
-          reviewCount: sql`${menuItems.reviewCount} + 1`,
+          reviewCount: sql`${menuItems.reviewCount} + CASE ${countCases} ELSE 0 END`,
           updatedAt,
         })
         .where(
@@ -261,12 +303,75 @@ function createReviewsTransaction(tx: TransactionDb) {
             eq(menuItems.merchantId, merchantId),
             inArray(
               menuItems.id,
-              items.map((item) => item.menuItemId),
+              deltas.map((d) => d.menuItemId),
             ),
           ),
         );
     },
+
+    async lockAuthorReview(reviewId: string, customerId: string) {
+      // RN-13: solo la reseña del autor; se bloquea para editar o borrar sin carreras.
+      const [review] = await tx
+        .select({ ...reviewColumns, deletedAt: reviews.deletedAt })
+        .from(reviews)
+        .where(and(eq(reviews.id, reviewId), eq(reviews.customerId, customerId)))
+        .for('update');
+      return review;
+    },
+
+    listReviewMenuItems(reviewId: string) {
+      return tx
+        .select(reviewMenuItemColumns)
+        .from(reviewMenuItems)
+        .where(eq(reviewMenuItems.reviewId, reviewId))
+        .orderBy(asc(reviewMenuItems.id));
+    },
+
+    async lockMenuItems(merchantId: string, itemIds: readonly string[]) {
+      if (itemIds.length === 0) return [];
+      // Incluye los archivados: al editar se puede conservar un producto que se archivó después.
+      const rows = await tx
+        .select({ id: menuItems.id, archivedAt: menuItems.archivedAt })
+        .from(menuItems)
+        .where(and(eq(menuItems.merchantId, merchantId), inArray(menuItems.id, [...itemIds])))
+        .orderBy(asc(menuItems.id))
+        .for('update');
+      return rows.map(({ id, archivedAt }) => ({ id, archived: archivedAt !== null }));
+    },
+
+    async updateReviewContent(reviewId: string, content: ReviewContentUpdate, editedAt: Date) {
+      const { tags, ...fields } = content;
+      const [updated] = await tx
+        .update(reviews)
+        .set({ ...fields, ...(tags !== undefined && { tags: [...tags] }), editedAt })
+        .where(eq(reviews.id, reviewId))
+        .returning(reviewColumns);
+      if (!updated) throw new Error('No se pudo actualizar la reseña');
+      return updated;
+    },
+
+    async replaceReviewMenuItems(
+      reviewId: string,
+      merchantId: string,
+      items: readonly InsertReviewMenuItemInput[],
+    ) {
+      await tx.delete(reviewMenuItems).where(eq(reviewMenuItems.reviewId, reviewId));
+      return transaction.insertReviewMenuItems(reviewId, merchantId, items);
+    },
+
+    async markReviewDeleted(reviewId: string, deletedAt: Date) {
+      await tx.update(reviews).set({ deletedAt }).where(eq(reviews.id, reviewId));
+    },
+
+    async deleteReviewPhotos(reviewId: string): Promise<string[]> {
+      const rows = await tx
+        .delete(reviewPhotos)
+        .where(eq(reviewPhotos.reviewId, reviewId))
+        .returning({ path: reviewPhotos.url });
+      return rows.map((row) => row.path);
+    },
   };
+  return transaction;
 }
 
 export type ReviewsTransaction = ReturnType<typeof createReviewsTransaction>;

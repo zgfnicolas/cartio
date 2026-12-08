@@ -113,12 +113,17 @@ export {
 export {
   createReviewMenuItemSchema,
   createReviewRequestSchema,
+  reviewParamsSchema,
+  updateReviewRequestSchema,
   mealTimeSchema,
   occasionSchema,
   publicReviewListQuerySchema,
   publicReviewListResponseSchema,
   publicReviewMenuItemSchema,
   publicReviewPhotoSchema,
+  reviewPhotoItemParamsSchema,
+  reviewPhotoParamsSchema,
+  reviewPhotoResponseSchema,
   publicReviewReplySchema,
   publicReviewSchema,
   reviewMenuItemResponseSchema,
@@ -129,6 +134,7 @@ export {
   waitTimeSchema,
   type CreateReviewMenuItem,
   type CreateReviewRequest,
+  type UpdateReviewRequest,
   type MealTime,
   type Occasion,
   type PublicReview,
@@ -136,6 +142,7 @@ export {
   type PublicReviewListResponse,
   type PublicReviewMenuItem,
   type PublicReviewPhoto,
+  type ReviewPhotoResponse,
   type PublicReviewReply,
   type ReviewMenuItemResponse,
   type ReviewResponse,
@@ -178,3 +185,36 @@ export {
   merchantStaffMemberSchema,
   type MerchantStaffMember,
 } from './merchant-staff.ts';
+export {
+  checkoutPreviewResponseSchema,
+  checkoutQrRequestSchema,
+  checkoutVisitResponseSchema,
+  customerQrResponseSchema,
+  merchantQrResponseSchema,
+  merchantQrScanRequestSchema,
+  merchantQrStatusSchema,
+  visitIdempotencyKeySchema,
+  type CheckoutVisitResponse,
+  type MerchantQrScanRequest,
+  type MerchantQrStatus,
+} from './checkout.ts';
+export { voidVisitRequestSchema, voidVisitResponseSchema } from './visit-void.ts';
+export {
+  stampCardsQuerySchema,
+  stampCardsResponseSchema,
+  type StampCardsResponse,
+} from './stamp-cards.ts';
+export {
+  createRewardRequestSchema,
+  rewardNameSchema,
+  rewardResponseSchema,
+  updateRewardRequestSchema,
+  type CreateRewardRequest,
+  type UpdateRewardRequest,
+} from './rewards.ts';
+export {
+  customerVisitHistoryResponseSchema,
+  merchantVisitHistoryResponseSchema,
+  visitHistoryQuerySchema,
+  type VisitHistoryQuery,
+} from './visit-history.ts';

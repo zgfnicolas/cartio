@@ -40,14 +40,14 @@
 | Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
 | Consultar al asistente de IA (verificado) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
-| Confirmar una visita escaneando el QR del cliente | | | ✓ | ✓ | |
-| Mostrar el QR del comercio | | | ✓ | ✓ | |
+| Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
+| Emitir y consultar el estado del propio QR del comercio (verificado) | | | ✓ | ✓ | |
 | Ver los canjes pendientes y entregarlos con el código | | | ✓ | ✓ | |
-| Anular una visita (24 h, RN-25) | | | | ✓ | |
+| Anular una visita (verificado, 24 h, RN-25) | | | | ✓ | |
 | Ver el historial de visitas y canjes del comercio | | | | ✓ | |
 | Editar perfil, horarios, ubicación y rango de precio del comercio, y pedir URLs firmadas para sus imágenes | | | | ✓ | |
 | Gestionar menú: productos, categorías, agotado y archivado | | | | ✓ | |
-| Gestionar recompensas y el vencimiento de los sellos | | | | ✓ | |
+| Gestionar recompensas y el vencimiento de los sellos (verificado, RN-06, RN-22, RN-26) | | | | ✓ | |
 | Agregar, listar y quitar empleados (verificado, RN-21) | | | | ✓ | |
 | Responder reseñas y editar o borrar sus respuestas (RN-18) | | | | ✓ | |
 | Ver métricas del comercio (verificado) | | | | ✓ | |

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   createReviewRequestSchema,
+  updateReviewRequestSchema,
   publicReviewListQuerySchema,
   publicReviewListResponseSchema,
   reviewResponseSchema,
@@ -264,4 +265,29 @@ test('publicReviewListResponseSchema valida reseñas públicas con fotos y respu
     }).success,
     false,
   );
+});
+
+test('rn13 la edición es parcial, exige un dato y no permite cambiar la visita', () => {
+  assert.deepEqual(updateReviewRequestSchema.parse({ overall: 4 }), { overall: 4 });
+  assert.deepEqual(updateReviewRequestSchema.parse({ food: null, title: null }), {
+    food: null,
+    title: null,
+  });
+  // Sin tags no se agregan por defecto: si no se mandan, no se tocan.
+  assert.equal('tags' in updateReviewRequestSchema.parse({ overall: 3 }), false);
+  for (const body of [
+    {},
+    { visitId: '6f1d9c8e-1b2a-4c3d-9e8f-0a1b2c3d4e5f' },
+    { overall: 6 },
+    { body: 'corto' },
+    { items: [] },
+    {
+      items: [
+        { menuItemId: '6f1d9c8e-1b2a-4c3d-9e8f-0a1b2c3d4e5f', score: 4, recommends: true },
+        { menuItemId: '6F1D9C8E-1B2A-4C3D-9E8F-0A1B2C3D4E5F', score: 5, recommends: true },
+      ],
+    },
+    { status: 'hidden' },
+  ])
+    assert.equal(updateReviewRequestSchema.safeParse(body).success, false, JSON.stringify(body));
 });

@@ -86,6 +86,11 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
       consume([{ key: `staff-lookup:owner:${ownerId}`, limit: 20, windowMs: MAIL_WINDOW_MS }]);
     },
 
+    // RNF-08: cuenta el escaneo aunque la ubicación o el token no sean válidos.
+    consumeMerchantQrScan(customerId: string) {
+      consume([{ key: `merchant-qr-scan:user:${customerId}`, limit: 10, windowMs: 60_000 }]);
+    },
+
     consumePasswordRecovery(ip: string, email: string) {
       consume([
         { key: `recovery:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },

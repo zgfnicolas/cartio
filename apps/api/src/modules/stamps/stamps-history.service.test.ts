@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { VisitHistoryRepository } from './stamps-history.repository.ts';
+import {
+  createVisitHistoryService,
+  InvalidVisitHistoryCursorError,
+} from './stamps-history.service.ts';
+
+const id = '10000000-0000-4000-8000-000000000001';
+const merchantId = '10000000-0000-4000-8000-000000000002';
+const customerId = '10000000-0000-4000-8000-000000000003';
+const row = {
+  id,
+  merchantId,
+  merchantName: 'Café del barrio',
+  createdAt: new Date('2026-01-04T01:00:00.123Z'),
+  cursorCreatedAt: '2026-01-04T01:00:00.123456Z',
+  businessDate: '2026-01-03',
+  voided: true,
+};
+
+describe('historial de visitas', () => {
+  it('rn25 devuelve la visita anulada y conserva la precisión del cursor', async () => {
+    const list = vi.fn<VisitHistoryRepository['list']>().mockResolvedValue([row, row]);
+    const service = createVisitHistoryService({ list });
+    const page = await service.listCustomer(customerId, { limit: 1 });
+    expect(list).toHaveBeenCalledWith({ customerId }, undefined, 2);
+    expect(page.items).toEqual([
+      {
+        visitId: id,
+        merchant: { id: merchantId, name: row.merchantName },
+        createdAt: row.createdAt.toISOString(),
+        businessDate: row.businessDate,
+        voided: true,
+      },
+    ]);
+    const cursor = page.nextCursor!;
+    list.mockResolvedValue([]);
+    await expect(service.listCustomer(customerId, { limit: 1, cursor })).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(list).toHaveBeenLastCalledWith(
+      { customerId },
+      { id, createdAt: row.cursorCreatedAt },
+      2,
+    );
+  });
+
+  it('devuelve la última página del comercio sin cursor', async () => {
+    const list = vi.fn<VisitHistoryRepository['list']>().mockResolvedValue([row]);
+    const service = createVisitHistoryService({ list });
+    await expect(service.listMerchant(merchantId, { limit: 1 })).resolves.toEqual({
+      items: [
+        {
+          visitId: id,
+          createdAt: row.createdAt.toISOString(),
+          businessDate: row.businessDate,
+          voided: true,
+        },
+      ],
+      nextCursor: null,
+    });
+    expect(list).toHaveBeenCalledWith({ merchantId }, undefined, 2);
+  });
+
+  it('rechaza un cursor inválido antes de consultar las visitas', async () => {
+    const list = vi.fn<VisitHistoryRepository['list']>();
+    const service = createVisitHistoryService({ list });
+    await expect(
+      service.listMerchant(merchantId, { limit: 1, cursor: 'inválido' }),
+    ).rejects.toThrow(InvalidVisitHistoryCursorError);
+    expect(list).not.toHaveBeenCalled();
+  });
+});

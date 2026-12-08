@@ -111,7 +111,8 @@ function setup(
   const service = createReviewsService({
     repository: {
       transaction: async <T>(operation: (transaction: ReviewsTransaction) => Promise<T>) => {
-        const result = await operation(tx);
+        // El alta solo usa una parte de la transacción; el resto no se ejercita acá.
+        const result = await operation(tx as unknown as ReviewsTransaction);
         committed = true;
         return result;
       },

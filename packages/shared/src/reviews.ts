@@ -85,16 +85,21 @@ function hasUniqueMenuItemIds(
   return true;
 }
 
-// Alta de reseña verificada sobre una visita (HU-10, RN-10).
-export const createReviewRequestSchema = z.strictObject({
-  visitId: z.uuid(),
+const reviewItemsSchema = z
+  .array(createReviewMenuItemSchema)
+  .min(1, 'Agregá al menos un producto reseñado')
+  .max(20)
+  .refine(hasUniqueMenuItemIds, 'No podés reseñar el mismo producto dos veces');
+const reviewTagsSchema = z
+  .array(reviewTagSchema)
+  .max(7)
+  .refine((tags) => new Set(tags).size === tags.length, 'No repitas etiquetas');
+
+// Todo lo que se puede reseñar de una visita; el alta y la edición comparten las validaciones.
+const reviewContentFields = {
   overall: scoreSchema,
   body: reviewBodySchema,
-  items: z
-    .array(createReviewMenuItemSchema)
-    .min(1, 'Agregá al menos un producto reseñado')
-    .max(20)
-    .refine(hasUniqueMenuItemIds, 'No podés reseñar el mismo producto dos veces'),
+  items: reviewItemsSchema,
   food: scoreSchema.nullable().optional(),
   service: scoreSchema.nullable().optional(),
   ambience: scoreSchema.nullable().optional(),
@@ -105,15 +110,25 @@ export const createReviewRequestSchema = z.strictObject({
   occasion: occasionSchema.nullable().optional(),
   spendPerPersonCents: z.int().min(0).max(2_147_483_647).nullable().optional(),
   waitTime: waitTimeSchema.nullable().optional(),
-  tags: z
-    .array(reviewTagSchema)
-    .max(7)
-    .refine((tags) => new Set(tags).size === tags.length, 'No repitas etiquetas')
-    .optional()
-    .default([]),
   title: reviewTitleSchema.nullable().optional(),
   wouldReturn: z.boolean().nullable().optional(),
+};
+
+// Alta de reseña verificada sobre una visita (HU-10, RN-10).
+export const createReviewRequestSchema = z.strictObject({
+  visitId: z.uuid(),
+  ...reviewContentFields,
+  tags: reviewTagsSchema.optional().default([]),
 });
+
+export const reviewParamsSchema = z.strictObject({ reviewId: z.uuid() });
+
+// RN-13: el autor cambia todo menos la visita. Edición parcial: null borra un campo opcional y
+// items, si viene, reemplaza la lista completa de productos reseñados.
+export const updateReviewRequestSchema = z
+  .strictObject({ ...reviewContentFields, tags: reviewTagsSchema })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'Indicá al menos un dato para cambiar');
 
 export const reviewMenuItemResponseSchema = z
   .strictObject({
@@ -160,6 +175,14 @@ export const publicReviewPhotoSchema = z.strictObject({
   url: z.url(),
   sortOrder: z.int().min(0).max(2),
 });
+
+// RN-17: fotos de la reseña propia. La subida y el confirm reutilizan los esquemas del avatar.
+export const reviewPhotoParamsSchema = z.strictObject({ reviewId: z.uuid() });
+export const reviewPhotoItemParamsSchema = z.strictObject({
+  reviewId: z.uuid(),
+  photoId: z.uuid(),
+});
+export const reviewPhotoResponseSchema = publicReviewPhotoSchema;
 
 export const publicReviewReplySchema = z.strictObject({
   body: z.string().min(1),
@@ -222,9 +245,11 @@ export type WaitTime = z.infer<typeof waitTimeSchema>;
 export type ReviewTag = z.infer<typeof reviewTagSchema>;
 export type CreateReviewMenuItem = z.infer<typeof createReviewMenuItemSchema>;
 export type CreateReviewRequest = z.infer<typeof createReviewRequestSchema>;
+export type UpdateReviewRequest = z.infer<typeof updateReviewRequestSchema>;
 export type ReviewMenuItemResponse = z.infer<typeof reviewMenuItemResponseSchema>;
 export type ReviewResponse = z.infer<typeof reviewResponseSchema>;
 export type PublicReviewPhoto = z.infer<typeof publicReviewPhotoSchema>;
+export type ReviewPhotoResponse = z.infer<typeof reviewPhotoResponseSchema>;
 export type PublicReviewReply = z.infer<typeof publicReviewReplySchema>;
 export type PublicReviewMenuItem = z.infer<typeof publicReviewMenuItemSchema>;
 export type PublicReview = z.infer<typeof publicReviewSchema>;

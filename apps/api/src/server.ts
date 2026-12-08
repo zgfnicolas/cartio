@@ -49,7 +49,16 @@ import { createMerchantMetricsService } from './modules/merchants/merchants-metr
 import { createMerchantStaffRepository } from './modules/merchants/merchants-staff.repository.ts';
 import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
 import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
-import { createMerchantRepository } from './modules/merchants/merchants.repository.ts';
+import {
+  createMerchantRepository,
+  lockOwnedMerchant,
+} from './modules/merchants/merchants.repository.ts';
+import { createRewardRepository } from './modules/redemptions/redemptions-rewards.repository.ts';
+import { createRewardRouter } from './modules/redemptions/redemptions-rewards.routes.ts';
+import { createRewardService } from './modules/redemptions/redemptions-rewards.service.ts';
+import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
+import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
+import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
 import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
@@ -61,9 +70,30 @@ import { createMenuService } from './modules/menu/menu.service.ts';
 import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
 import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
+import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
+import { createReviewPhotosRouter } from './modules/reviews/reviews-photos.routes.ts';
+import { createReviewPhotosService } from './modules/reviews/reviews-photos.service.ts';
 import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
 import { createReviewsService } from './modules/reviews/reviews.service.ts';
+import { createCheckoutRepository } from './modules/stamps/stamps-checkout.repository.ts';
+import {
+  createCheckoutRouter,
+  createCustomerQrRouter,
+} from './modules/stamps/stamps-checkout.routes.ts';
+import { createCheckoutService } from './modules/stamps/stamps-checkout.service.ts';
+import { createCheckoutQrTokens } from './modules/stamps/stamps-qr-token.ts';
+import { createVisitReviewFlagRepository } from './modules/reviews/reviews-visit-flag.repository.ts';
+import { createVisitReviewFlagService } from './modules/reviews/reviews-visit-flag.service.ts';
+import { createVisitVoidTransaction } from './modules/stamps/stamps-void.repository.ts';
+import { createVisitVoidRouter } from './modules/stamps/stamps-void.routes.ts';
+import { createVisitVoidService } from './modules/stamps/stamps-void.service.ts';
+import { createVisitHistoryRepository } from './modules/stamps/stamps-history.repository.ts';
+import {
+  createCustomerVisitHistoryRouter,
+  createMerchantVisitHistoryRouter,
+} from './modules/stamps/stamps-history.routes.ts';
+import { createVisitHistoryService } from './modules/stamps/stamps-history.service.ts';
 
 let env: Env;
 let mailConfig: MailConfig;
@@ -138,9 +168,27 @@ const menuService = createMenuService({
 });
 const reviewsService = createReviewsService({
   repository: createReviewsRepository(db),
+  storage,
   logger,
 });
 const deactivationRepository = createDeactivationRepository(db);
+const checkoutService = createCheckoutService({
+  repository: createCheckoutRepository(db),
+  tokens: env.QR_TOKEN_SECRET ? createCheckoutQrTokens(env.QR_TOKEN_SECRET) : undefined,
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
+const visitVoidService = createVisitVoidService({
+  transaction: (run) =>
+    db.transaction((tx) =>
+      run({
+        visits: createVisitVoidTransaction(tx),
+        reviews: createVisitReviewFlagService(createVisitReviewFlagRepository(tx)),
+      }),
+    ),
+  logger,
+});
+const visitHistoryService = createVisitHistoryService(createVisitHistoryRepository(db));
 const profile = createProfileRouter({
   service: createProfileService({
     repository: createProfileRepository(db),
@@ -154,6 +202,14 @@ profile.use(
   createDeactivationRouter(
     createDeactivationService({ repository: deactivationRepository, storage, logger }),
     authenticate,
+  ),
+);
+profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
+profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?? authUnavailable));
+profile.use(
+  createStampCardsRouter(
+    createStampCardsService(createStampCardsRepository(db)),
+    authenticate ?? authUnavailable,
   ),
 );
 const admin = createAdminMerchantRouter({
@@ -217,6 +273,33 @@ const app = createApp({
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
     ),
+    createCheckoutRouter(
+      checkoutService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+      (customerId) => rateLimits.consumeMerchantQrScan(customerId),
+    ),
+    createVisitVoidRouter(visitVoidService, authenticate ?? authUnavailable, (userId, merchantId) =>
+      merchantService.findMembership(userId, merchantId),
+    ),
+    createRewardRouter(
+      createRewardService((run) =>
+        db.transaction((tx) =>
+          run({
+            rewards: createRewardRepository(tx),
+            lockVerifiedOwner: async ({ userId, merchantId }) =>
+              Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
+          }),
+        ),
+      ),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createMerchantVisitHistoryRouter(
+      visitHistoryService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),
@@ -228,6 +311,15 @@ const app = createApp({
     }),
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
+  reviewPhotos: createReviewPhotosRouter(
+    createReviewPhotosService({
+      repository: createReviewPhotosRepository(db),
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+      logger,
+    }),
+    authenticate ?? authUnavailable,
+  ),
 });
 
 const server = createServer(app);

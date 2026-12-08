@@ -1,6 +1,19 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  checkoutPreviewResponseSchema,
+  checkoutQrRequestSchema,
+  checkoutVisitResponseSchema,
+  customerQrResponseSchema,
+  customerVisitHistoryResponseSchema,
+  merchantQrResponseSchema,
+  merchantQrScanRequestSchema,
+  merchantQrStatusSchema,
+  merchantVisitHistoryResponseSchema,
+  visitHistoryQuerySchema,
+  visitIdempotencyKeySchema,
+  voidVisitRequestSchema,
+  voidVisitResponseSchema,
   addMerchantStaffRequestSchema,
   adminMerchantDetailSchema,
   adminMerchantListQuerySchema,
@@ -10,6 +23,7 @@ import {
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
   createReviewRequestSchema,
+  createRewardRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   favoriteListResponseSchema,
@@ -27,6 +41,8 @@ import {
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
   stampProgramParamsSchema,
+  stampCardsQuerySchema,
+  stampCardsResponseSchema,
   stampProgramResponseSchema,
   updateStampProgramRequestSchema,
   merchantProfileResponseSchema,
@@ -38,6 +54,9 @@ import {
   menuResponseSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
+  reviewPhotoItemParamsSchema,
+  reviewPhotoParamsSchema,
+  reviewPhotoResponseSchema,
   profileResponseSchema,
   publicReviewListQuerySchema,
   publicReviewListResponseSchema,
@@ -48,12 +67,16 @@ import {
   replaceOpeningHoursRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
+  reviewParamsSchema,
   reviewResponseSchema,
+  rewardResponseSchema,
+  updateReviewRequestSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
   transferMerchantRequestSchema,
   updateAdminMerchantRequestSchema,
   updateProfileRequestSchema,
+  updateRewardRequestSchema,
   updateMerchantProfileRequestSchema,
   updateMenuCategoryRequestSchema,
   updateMenuItemRequestSchema,
@@ -61,6 +84,7 @@ import {
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
+import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
@@ -68,8 +92,17 @@ import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
+import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
+import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
+import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import {
+  rewardItemParamsSchema,
+  rewardPaths,
+  rewardQuerySchema,
+} from './modules/redemptions/redemptions-rewards.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
+import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -270,6 +303,25 @@ const profileSuccess = {
 };
 const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
 const sessionsUnavailable = { description: 'El servicio de sesión no está disponible' };
+
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${stampCardsPath}`,
+  description:
+    'Devuelve los cartones propios, el saldo vigente y el faltante por recompensa. La ruta no admite parámetros de consulta.',
+  security: [{ bearerToken: [] }],
+  request: { query: stampCardsQuerySchema },
+  responses: {
+    200: {
+      description: 'Cartones del cliente, incluidos los de comercios desactivados',
+      content: { 'application/json': { schema: stampCardsResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar sus cartones' },
+    503: sessionsUnavailable,
+  },
+});
 const storageUnavailable = {
   description: 'El almacenamiento de imágenes no está configurado o no responde',
 };
@@ -684,6 +736,69 @@ registry.registerPath({
 });
 
 const stampProgramPath = `${stampProgramPaths.base}/{merchantId}/stamp-program`;
+const rewardCollectionPath = `${merchantPaths.base}${rewardPaths.collection.replace(':merchantId', '{merchantId}')}`;
+const rewardItemPath = `${merchantPaths.base}${rewardPaths.item.replace(':merchantId', '{merchantId}').replace(':rewardId', '{rewardId}')}`;
+const rewardContent = { 'application/json': { schema: rewardResponseSchema } };
+const rewardOwnerErrors = {
+  400: { description: 'Revisá los datos de la recompensa' },
+  401: profileUnauthorized,
+  403: { description: 'Solo el dueño con email verificado puede gestionar recompensas' },
+  404: { description: 'No encontramos el comercio, el producto del menú o la recompensa' },
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'post',
+  path: rewardCollectionPath,
+  description:
+    'Crea una recompensa del comercio activo. Usa el nombre del producto si cumple el mínimo de 2 caracteres.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: rewardItemParamsSchema.pick({ merchantId: true }),
+    query: rewardQuerySchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createRewardRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Recompensa creada',
+      content: rewardContent,
+      headers: { Location: { description: 'Ruta de la recompensa', schema: { type: 'string' } } },
+    },
+    ...rewardOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: rewardItemPath,
+  description: 'Edita el nombre, la descripción o el costo de una recompensa.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: rewardItemParamsSchema,
+    query: rewardQuerySchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateRewardRequestSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Recompensa actualizada', content: rewardContent },
+    ...rewardOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: rewardItemPath,
+  description: 'Desactiva una recompensa y conserva sus canjes pendientes.',
+  security: [{ bearerToken: [] }],
+  request: { params: rewardItemParamsSchema, query: rewardQuerySchema },
+  responses: { 204: { description: 'Recompensa desactivada' }, ...rewardOwnerErrors },
+});
+
 const stampProgramContent = { 'application/json': { schema: stampProgramResponseSchema } };
 const stampProgramErrors = {
   401: profileUnauthorized,
@@ -720,6 +835,205 @@ registry.registerPath({
     200: { description: 'Vencimiento actualizado', content: stampProgramContent },
     400: { description: 'Revisá los datos enviados: el plazo va de 30 a 365 días' },
     ...stampProgramErrors,
+  },
+});
+
+const checkoutVisitPath = `${merchantPaths.base}${checkoutPaths.confirm.replace(':merchantId', '{merchantId}')}`;
+const checkoutParams = z.object({ merchantId: z.uuid() });
+const checkoutBody = {
+  required: true,
+  content: { 'application/json': { schema: checkoutQrRequestSchema } },
+};
+const checkoutErrors = {
+  400: { description: 'Revisá los datos. El QR puede ser inválido o estar vencido' },
+  401: profileUnauthorized,
+  403: { description: 'La cuenta no tiene permiso para esta acción' },
+  404: merchantNotFoundResponse,
+  409: { description: 'El QR ya se usó o el cliente ya sumó un sello en el día de negocio' },
+  503: { description: 'El servicio de QR no está disponible' },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${checkoutPaths.customerQr}`,
+  description:
+    'Emite el QR de un cliente verificado. Vence a los 60 s y se puede renovar cada 30 s (RN-03).',
+  security: [{ bearerToken: [] }],
+  responses: {
+    201: {
+      description: 'QR firmado',
+      content: { 'application/json': { schema: customerQrResponseSchema } },
+    },
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.preview.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Valida el QR para la caja y muestra solo el nombre de pila. El token queda disponible para confirmar.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams, body: checkoutBody },
+  responses: {
+    ...checkoutErrors,
+    200: {
+      description: 'Vista previa de la visita',
+      content: { 'application/json': { schema: checkoutPreviewResponseSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: checkoutVisitPath,
+  description: 'Confirma la visita y suma un sello en una transacción (RN-01, RN-02, RN-03).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: checkoutParams,
+    headers: z.object({ 'Idempotency-Key': visitIdempotencyKeySchema.optional() }),
+    body: checkoutBody,
+  },
+  responses: {
+    ...checkoutErrors,
+    201: {
+      description: 'Visita registrada con un sello o respuesta del primer pedido',
+      content: { 'application/json': { schema: checkoutVisitResponseSchema } },
+    },
+    422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.merchantQr.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Emite un QR del comercio para su caja. Vence a los 60 s y admite renovación cada 30 s.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams },
+  responses: {
+    201: {
+      description: 'QR del comercio e identificador para consultar el estado',
+      content: { 'application/json': { schema: merchantQrResponseSchema } },
+    },
+    400: checkoutErrors[400],
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    404: checkoutErrors[404],
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantPaths.base}/{merchantId}/qr/{jti}`,
+  description:
+    'La caja que emitió el QR puede consultar su estado cada 2 s y ver el nombre de pila cuando se usa.',
+  security: [{ bearerToken: [] }],
+  request: { params: checkoutParams.extend({ jti: z.uuid() }) },
+  responses: {
+    200: {
+      description: 'Estado del QR de la caja',
+      content: { 'application/json': { schema: merchantQrStatusSchema } },
+    },
+    400: checkoutErrors[400],
+    401: checkoutErrors[401],
+    403: checkoutErrors[403],
+    404: { description: 'No encontramos este comercio o este QR' },
+    503: checkoutErrors[503],
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${checkoutPaths.scanMerchantQr.replace(':merchantId', '{merchantId}')}`,
+  description:
+    'Registra la visita si el cliente tiene una precisión de 100 m o mejor y está a 150 m o menos (RN-04). La ubicación solo se usa para la geocerca.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: checkoutParams,
+    headers: z.object({ 'Idempotency-Key': visitIdempotencyKeySchema.optional() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: merchantQrScanRequestSchema } },
+    },
+  },
+  responses: {
+    ...checkoutErrors,
+    201: {
+      description: 'Visita registrada con un sello o respuesta original',
+      content: { 'application/json': { schema: checkoutVisitResponseSchema } },
+    },
+    400: { description: 'Revisá el QR, las coordenadas o la precisión de ubicación' },
+    403: { description: 'La cuenta no tiene permiso o está fuera de la geocerca' },
+    422: { description: 'La misma clave de idempotencia se usó con otro cuerpo' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantPaths.base}${visitVoidPath.replace(/:([A-Za-z]+)/g, '{$1}')}`,
+  description:
+    'El dueño verificado anula una visita de las últimas 24 h con un motivo (RN-25). La visita sigue ocupando su día (RN-02).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid(), visitId: z.uuid() }),
+    body: { required: true, content: { 'application/json': { schema: voidVisitRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: 'Visita y sello anulados',
+      content: { 'application/json': { schema: voidVisitResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador o el motivo' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño verificado puede anular visitas' },
+    404: { description: 'No encontramos el comercio o la visita' },
+    409: { description: 'La visita está anulada, fuera de plazo o su sello no está disponible' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${visitHistoryPaths.customer}`,
+  description: 'Lista las visitas propias del cliente, incluidas las anuladas (RN-25).',
+  security: [{ bearerToken: [] }],
+  request: { query: visitHistoryQuerySchema },
+  responses: {
+    200: {
+      description: 'Historial del cliente ordenado de la visita más reciente a la más antigua',
+      content: { 'application/json': { schema: customerVisitHistoryResponseSchema } },
+    },
+    400: { description: 'Revisá el límite o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar su historial' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantPaths.base}${visitHistoryPaths.merchant.replace(':merchantId', '{merchantId}')}`,
+  description: 'Lista las visitas del comercio activo, incluidas las anuladas, para su dueño.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    query: visitHistoryQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Historial del comercio ordenado de la visita más reciente a la más antigua',
+      content: { 'application/json': { schema: merchantVisitHistoryResponseSchema } },
+    },
+    400: { description: 'Revisá el identificador, el límite o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño puede consultar el historial del comercio' },
+    404: { description: 'No encontramos este comercio' },
+    503: sessionsUnavailable,
   },
 });
 
@@ -1111,6 +1425,128 @@ registry.registerPath({
       description:
         'El comercio está desactivado, la visita fue anulada, venció el plazo de 7 días o ya tiene reseña',
     },
+    503: sessionsUnavailable,
+  },
+});
+
+const reviewPhotosPath = `${reviewPhotoPaths.base}/{reviewId}/photos`;
+const reviewPhotoErrors = {
+  401: profileUnauthorized,
+  403: { description: 'Solo clientes con el email verificado' },
+  404: { description: 'No encontramos esta reseña entre las tuyas' },
+  409: {
+    description:
+      'La reseña ya tiene 3 fotos o no se puede editar: pasaron 48 h, está oculta o fue borrada',
+  },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewPhotosPath}/upload-url`,
+  description:
+    'Firma la subida de una foto de la reseña propia a una ruta que elige la API (RN-17). Solo dentro de las 48 h de edición (RN-13) y con menos de 3 fotos. Gasta una de las 20 subidas diarias (RNF-08).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewPhotoParamsSchema,
+    body: { required: true, content: { 'application/json': { schema: photoUploadRequestSchema } } },
+  },
+  responses: {
+    201: {
+      description: 'Subida firmada',
+      content: { 'application/json': { schema: photoUploadResponseSchema } },
+    },
+    400: { description: 'La imagen tiene que ser JPG, PNG o WebP' },
+    ...reviewPhotoErrors,
+    429: rateLimitResponse,
+    503: storageUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: reviewPhotosPath,
+  description:
+    'Confirma la foto subida: la ruta tiene que ser de esta reseña y el archivo JPG, PNG o WebP de 2 MB como máximo (RN-17). Ocupa el primer lugar libre de los tres. Confirmar dos veces la misma ruta devuelve la foto ya guardada.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewPhotoParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: confirmPhotoRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Foto agregada',
+      content: { 'application/json': { schema: reviewPhotoResponseSchema } },
+    },
+    200: {
+      description: 'La foto ya estaba agregada',
+      content: { 'application/json': { schema: reviewPhotoResponseSchema } },
+    },
+    400: { description: 'La ruta no es de esta reseña o la imagen no es válida' },
+    ...reviewPhotoErrors,
+    503: storageUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${reviewPhotosPath}/{photoId}`,
+  description:
+    'Quita una foto de la reseña propia dentro de las 48 h de edición y borra el archivo del bucket (RN-13, RN-17).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewPhotoItemParamsSchema },
+  responses: {
+    204: { description: 'Foto quitada' },
+    ...reviewPhotoErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: `${reviewPaths.base}/{reviewId}`,
+  description:
+    'Edita la reseña propia durante las 48 h siguientes a publicarla, si no está oculta ni borrada (RN-13). Cambia todo menos la visita: los campos opcionales con null se borran y items reemplaza la lista completa. Recalcula la Puntuación del comercio y de los productos (RN-14).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateReviewRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Reseña editada',
+      content: { 'application/json': { schema: reviewResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados o los productos reseñados' },
+    401: profileUnauthorized,
+    403: {
+      description: 'Se requiere un cliente verificado y no ser miembro del comercio reseñado',
+    },
+    404: { description: 'No encontramos esta reseña entre las tuyas' },
+    409: {
+      description:
+        'Pasaron las 48 h de edición, la reseña está oculta o borrada, o el comercio está desactivado',
+    },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${reviewPaths.base}/{reviewId}`,
+  description:
+    'Borra la reseña propia en cualquier momento (RN-13). Es un borrado lógico: deja de verse y de contar en la Puntuación (RN-14), sus fotos se borran del bucket (RN-17) y la visita sigue ocupada (RN-11).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewParamsSchema },
+  responses: {
+    204: { description: 'Reseña borrada' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere un cliente verificado' },
+    404: { description: 'No encontramos esta reseña entre las tuyas, o ya estaba borrada' },
     503: sessionsUnavailable,
   },
 });

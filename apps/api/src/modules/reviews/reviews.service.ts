@@ -1,6 +1,8 @@
-import type { CreateReviewRequest } from '@cartio/shared';
+import type { CreateReviewRequest, UpdateReviewRequest } from '@cartio/shared';
+import type { ImageStorage } from '../../lib/storage/storage.ts';
+import { removeReviewPhotoFiles } from './reviews-photos.cleanup.ts';
 import { DuplicateVisitReviewError, type ReviewsRepository } from './reviews.repository.ts';
-import { isWithinReviewWindow } from './reviews.rules.ts';
+import { isReviewEditable, isWithinReviewWindow, menuItemScoreDeltas } from './reviews.rules.ts';
 
 export type ReviewErrorCode =
   | 'unauthenticated'
@@ -10,7 +12,9 @@ export type ReviewErrorCode =
   | 'visit_voided'
   | 'review_window_expired'
   | 'review_already_exists'
-  | 'invalid_menu_item';
+  | 'invalid_menu_item'
+  | 'review_not_found'
+  | 'review_not_editable';
 
 export class ReviewError extends Error {
   readonly code: ReviewErrorCode;
@@ -21,37 +25,80 @@ export class ReviewError extends Error {
   }
 }
 
+type ReviewWarnEvent =
+  | 'review.post_publish_hook_failed'
+  | 'review.post_edit_hook_failed'
+  | 'review.photo_cleanup_failed';
+
 export type ReviewsServiceDeps = {
   repository: Pick<ReviewsRepository, 'transaction'>;
   now?: () => Date;
   // Punto de extensión para el spec del asistente (#99): corre después del commit.
   onReviewPublished?: (reviewId: string) => void | Promise<void>;
+  // Lo mismo después de una edición confirmada, para recalcular los embeddings (#99).
+  onReviewEdited?: (reviewId: string) => void | Promise<void>;
+  // RN-17: borra del bucket las fotos de una reseña borrada, después del commit.
+  storage?: Pick<ImageStorage, 'remove'>;
   logger?: {
     warn(
-      fields: { event: 'review.post_publish_hook_failed'; reviewId: string; errorName: string },
+      fields: { event: ReviewWarnEvent; reviewId: string; errorName: string },
+      message: string,
+    ): void;
+    info?(
+      fields: { event: 'review.deleted'; reviewId: string; merchantId: string; photoCount: number },
       message: string,
     ): void;
   };
 };
 
+type ReviewItemInput = CreateReviewRequest['items'][number];
+
+function normalizeItems(items: readonly ReviewItemInput[]) {
+  return items.map((item) => ({
+    menuItemId: item.menuItemId ? item.menuItemId.toLowerCase() : null,
+    customName: item.customName ?? null,
+    score: item.score,
+    tags: item.tags,
+    comment: item.comment ?? null,
+    recommends: item.recommends,
+  }));
+}
+
+const noStorage: Pick<ImageStorage, 'remove'> = {
+  remove: () => Promise.reject(new Error('Storage no configurado')),
+};
+const noLogger = { warn: () => {} };
+
 export function createReviewsService({
   repository,
   now = () => new Date(),
   onReviewPublished,
+  onReviewEdited,
+  storage = noStorage,
   logger,
 }: ReviewsServiceDeps) {
+  // Efecto secundario fuera de la transacción: un fallo del hook no revierte la edición.
+  async function runEditedHook(reviewId: string) {
+    if (!onReviewEdited) return;
+    try {
+      await onReviewEdited(reviewId);
+    } catch (error) {
+      logger?.warn(
+        {
+          event: 'review.post_edit_hook_failed',
+          reviewId,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Falló el hook posterior a editar la reseña',
+      );
+    }
+  }
+
   return {
     async createReview(customerId: string, input: CreateReviewRequest) {
       const createdAt = now();
       const visitId = input.visitId.toLowerCase();
-      const normalizedItems = input.items.map((item) => ({
-        menuItemId: item.menuItemId ? item.menuItemId.toLowerCase() : null,
-        customName: item.customName ?? null,
-        score: item.score,
-        tags: item.tags,
-        comment: item.comment ?? null,
-        recommends: item.recommends,
-      }));
+      const normalizedItems = normalizeItems(input.items);
 
       // Productos del catálogo ordenados ascendentemente por id para evitar deadlocks en FOR UPDATE.
       const catalogItems = normalizedItems
@@ -172,6 +219,102 @@ export function createReviewsService({
       }
 
       return created;
+    },
+
+    // RN-13: el autor edita todo menos la visita durante las 48 h, salvo si está oculta.
+    async updateReview(customerId: string, reviewId: string, input: UpdateReviewRequest) {
+      const editedAt = now();
+      const { items, ...content } = input;
+
+      const updated = await repository.transaction(async (tx) => {
+        if (!(await tx.hasActiveVerifiedCustomer(customerId))) {
+          throw new ReviewError('unauthenticated');
+        }
+        const review = await tx.lockAuthorReview(reviewId, customerId);
+        if (!review) throw new ReviewError('review_not_found');
+        if (!isReviewEditable(review, editedAt)) throw new ReviewError('review_not_editable');
+        // RN-08: si pasó a ser miembro del comercio, ya no puede reseñarlo.
+        if (await tx.isMerchantMember(customerId, review.merchantId)) {
+          throw new ReviewError('forbidden_own_merchant');
+        }
+        // RN-24: un comercio desactivado no recibe reseñas, tampoco ediciones.
+        const merchant = await tx.lockMerchant(review.merchantId);
+        if (!merchant || !merchant.active) throw new ReviewError('merchant_inactive');
+
+        let reviewItems = await tx.listReviewMenuItems(review.id);
+        let itemDeltas: ReturnType<typeof menuItemScoreDeltas> = [];
+        if (items) {
+          const nextItems = normalizeItems(items);
+          itemDeltas = menuItemScoreDeltas(reviewItems, nextItems);
+          const previousIds = new Set(reviewItems.flatMap((item) => item.menuItemId ?? []));
+          const nextIds = nextItems.flatMap((item) => item.menuItemId ?? []);
+          // Se bloquean todos los productos involucrados, ordenados por id, después del comercio.
+          const lockIds = [...new Set([...previousIds, ...nextIds])].sort();
+          const locked = new Map(
+            (await tx.lockMenuItems(review.merchantId, lockIds)).map((row) => [row.id, row]),
+          );
+          // RN-10: un producto nuevo tiene que ser del comercio y no estar archivado; uno que ya
+          // estaba en la reseña se puede conservar aunque se haya archivado después.
+          for (const id of nextIds) {
+            const row = locked.get(id);
+            if (!row || (row.archived && !previousIds.has(id))) {
+              throw new ReviewError('invalid_menu_item');
+            }
+          }
+          reviewItems = await tx.replaceReviewMenuItems(review.id, review.merchantId, nextItems);
+        }
+
+        const saved = await tx.updateReviewContent(review.id, content, editedAt);
+        // RN-14: solo cambia la diferencia; la cantidad de reseñas del comercio sigue igual.
+        const overallDelta = input.overall === undefined ? 0 : input.overall - review.overall;
+        await tx.applyMerchantScoreDelta(review.merchantId, overallDelta, 0, editedAt);
+        await tx.applyMenuItemScoreDeltas(review.merchantId, itemDeltas, editedAt);
+
+        return {
+          ...saved,
+          items: reviewItems,
+          createdAt: saved.createdAt.toISOString(),
+          editedAt: saved.editedAt ? saved.editedAt.toISOString() : null,
+        };
+      });
+
+      await runEditedHook(updated.id);
+      return updated;
+    },
+
+    // RN-13: el autor borra su reseña cuando quiere. Borrado lógico: deja de verse y de contar, y
+    // la visita sigue ocupada (RN-11). RN-17: sus fotos se borran del bucket.
+    async deleteReview(customerId: string, reviewId: string): Promise<void> {
+      const deletedAt = now();
+      const { merchantId, photoPaths } = await repository.transaction(async (tx) => {
+        if (!(await tx.hasActiveVerifiedCustomer(customerId))) {
+          throw new ReviewError('unauthenticated');
+        }
+        const review = await tx.lockAuthorReview(reviewId, customerId);
+        if (!review || review.deletedAt !== null) throw new ReviewError('review_not_found');
+        await tx.lockMerchant(review.merchantId);
+
+        // RN-14: una reseña oculta ya no cuenta; solo se resta si estaba publicada.
+        if (review.status === 'published') {
+          const itemDeltas = menuItemScoreDeltas(await tx.listReviewMenuItems(review.id), []);
+          await tx.lockMenuItems(
+            review.merchantId,
+            itemDeltas.map((delta) => delta.menuItemId),
+          );
+          await tx.applyMerchantScoreDelta(review.merchantId, -review.overall, -1, deletedAt);
+          await tx.applyMenuItemScoreDeltas(review.merchantId, itemDeltas, deletedAt);
+        }
+
+        await tx.markReviewDeleted(review.id, deletedAt);
+        const photoPaths = await tx.deleteReviewPhotos(review.id);
+        return { merchantId: review.merchantId, photoPaths };
+      });
+
+      logger?.info?.(
+        { event: 'review.deleted', reviewId, merchantId, photoCount: photoPaths.length },
+        'Reseña borrada por su autor',
+      );
+      await removeReviewPhotoFiles(storage, logger ?? noLogger, reviewId, photoPaths);
     },
   };
 }
