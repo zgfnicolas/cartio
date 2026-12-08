@@ -11,8 +11,8 @@ Los bloqueos están resueltos: #70 dejó los componentes del sistema de diseño 
 
 Lo que ya existe en la API (#35, #37) y este ticket consume:
 - **Registro:** `POST /auth/register` con `registerRequestSchema` (`name`, `email`, `password` de 10 o más, `termsAccepted: true`) → `202` con `registerResponseSchema` ("Revisá tu email para continuar"), **exista o no el email** (HU-01: la dueña del email recibe un aviso). La API guarda `terms_accepted_at`. Cupo: 5 por hora por IP → `429 rate_limited`. No inicia sesión.
-- **Verificación:** `POST /auth/verify-email` (`token`, `newPassword`) → `204` o `400 invalid_email_verification`. Por RN-22 y HU-01, **al verificar la persona elige su contraseña**: se consume el enlace, se verifica la cuenta, se guarda el hash nuevo y se cierran todas las sesiones. Es el mismo endpoint y cuerpo que la bienvenida del dueño. El enlace vence a las 24 h.
-- **Reenvío:** `POST /auth/resend-verification` con sesión (`requireRole('customer')`), cuerpo vacío → `202` con el mismo mensaje del registro. Cupos: 3 por hora por email y 10 por IP (RN-22) → `429`.
+- **Verificación:** `POST /auth/verify-email` (`token`, `newPassword`) → `204` o `400 invalid_email_verification`. Por RN-22 y HU-01, **al verificar la persona elige su contraseña**: se consume el enlace, se verifica el email del Usuario, se guarda el hash nuevo y se cierran todas las sesiones. Es el mismo endpoint y cuerpo que la bienvenida del dueño. El enlace vence a las 24 h.
+- **Reenvío:** `POST /auth/resend-verification` con sesión (`requireRole('customer')`), cuerpo vacío → `202` con el mismo mensaje del registro. Cupos: 3 por hora por email (RN-22) y 10 por IP (docs/sad.md) → `429`.
 - **Enlace del mail:** `webPaths.verifyEmail` (`/verificar-email#token=…`).
 - **RN-22:** sin verificar, el Usuario puede navegar, editar su perfil, marcar Favoritos y darse de baja, pero no sumar sellos, canjear, reseñar, denunciar ni usar el asistente. Puede ingresar.
 - **RNF-09** (docs/prd.md): la política informa, según la Ley 25.326, qué datos se tratan y para qué; destinatarios y transferencia internacional (Supabase, Render, Vercel, Groq, Mailjet); cómo pedir acceso, rectificación y supresión; que la AAIP es la autoridad de control; que la ubicación no se guarda ni viaja en las URL; que las consultas al asistente se borran a los 30 días; y que la baja anonimiza y deja elegir qué pasa con las reseñas (RN-23).
@@ -33,7 +33,7 @@ Queda **fuera:** perfil y baja (#74); el inicio real y la navegación (#75 y sig
 8. **Aviso de "verificá tu email" (`EmailVerificationNotice`):** un componente que se muestra cuando hay sesión, `useCurrentUser().data.emailVerified === false` y el rol global es `customer`, el único al que la API le reenvía (docs/roles.md; dueños y empleados también lo tienen). Va debajo de `UserNav` (el único lugar con sesión hasta #75), en una `Card` con una región `role="status"` para la confirmación, el texto "Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente" y el botón "Reenviar el enlace" → `POST /auth/resend-verification` con `auth: true`. Con `202`, confirma "Te mandamos un enlace nuevo a {email}. Revisá también el spam." y deshabilita el botón por 60 s (el cupo real es de la API: 3 por hora). `429` usa su mensaje con `FormAlert`. El componente queda exportado para que la navegación de specs siguientes lo mueva.
 9. **Con sesión, `/registrarse` redirige al inicio** con `router.replace` (como `/ingresar`), para no crear un segundo Usuario desde una sesión abierta.
 10. **Enlace al registro en el login.** #73 lo dejó pendiente: se agrega en `LoginForm` el enlace "¿No tenés usuario? Registrate" a `/registrarse`. Y en `/registrarse`, "¿Ya te registraste? Ingresá".
-11. **La página de términos es un Server Component estático**, sin datos de la API, indexable, con `metadata` propia, encabezados por sección (`h2`) y un índice con anclas. Contenido según RNF-09, escrito en español rioplatense (ver Fase 3). Tiene fecha de "Última actualización" visible. Es la única pantalla que pasa el ancho de 480 px (docs/design.md): usa `max-w-180` (720 px), un largo de línea cómodo para leer un texto largo, y en el celular ocupa el ancho como las demás. Se enlaza desde el registro y desde el pie del inicio provisorio.
+11. **La página de términos es un Server Component estático**, sin datos de la API, indexable, con `metadata` propia, encabezados por sección (`h2`) y un índice con anclas. Contenido según RNF-09, escrito en español rioplatense (ver Fase 3). Tiene fecha de "Última actualización" visible. Es la única pantalla que pasa el ancho de 480 px: usa `max-w-180` (720 px), un largo de línea cómodo para leer un texto largo, y en el celular ocupa el ancho como las demás. La excepción quedó escrita en docs/design.md › Espaciado y layout. Se enlaza desde el registro y desde el pie del inicio provisorio.
 12. **Sin dependencias nuevas ni cambios en la API ni en `packages/shared`.** Los mensajes de los errores siguen saliendo del `code` (`errorMessage`); no hay códigos nuevos.
 
 ## Diseño
@@ -86,7 +86,7 @@ Cada componente nuevo con su `*.test.tsx` al lado.
 
 ### Fase 3 — Términos y privacidad
 - La página `/terminos-y-privacidad` (decisión 11) con estas secciones:
-  1. **Quién es responsable** de los datos y cómo contactarlo (ver Preguntas abiertas).
+  1. **Quién es responsable** de los datos y cómo contactarlo (el email sigue en Preguntas abiertas).
   2. **Qué datos tratamos y para qué:** nombre, email y contraseña (guardada como hash) para el Usuario y la sesión; foto de perfil opcional; visitas y Sellos para el programa de fidelidad; Canjes; Reseñas y sus fotos, publicadas con el nombre; Favoritos; consultas al asistente, que **se borran a los 30 días**. La ubicación se usa solo para ordenar por cercanía y para validar la visita al escanear el QR del Comercio: **no se guarda ni viaja en las URL**.
   3. **Cookies y almacenamiento:** la cookie de sesión `HttpOnly` y la marca de sesión de `localStorage` (sin secretos, plan #73); sin cookies de publicidad ni de seguimiento.
   4. **Con quién los compartimos y dónde se guardan:** Supabase (base y fotos), Render (API), Vercel (web), Groq (consultas al asistente) y Mailjet (mails del Usuario), con la aclaración de que hay **transferencia internacional** fuera de Argentina.
@@ -112,8 +112,10 @@ Cada componente nuevo con su `*.test.tsx` al lado.
   - abrir un enlace ya usado y ver el aviso de enlace vencido;
   - recorrer `/registrarse` y `/verificar-email` con el teclado y a 320 px de ancho.
 
+## Preguntas abiertas
+- **Email de contacto para los derechos (secciones 1 y 5 de términos).** El responsable es "Equipo Cartio" (como en docs/prd.md), pero el email del equipo todavía no está: `privacyContactEmail` en `src/lib/contact.ts` vale `[mail cartio (TODO)]` y **bloquea el PR** hasta tener el real.
+
 ## Preguntas resueltas
-- **Responsable y contacto para los derechos (secciones 1 y 5 de términos).** Responsable: "Equipo Cartio" (como en docs/prd.md). El email del equipo todavía no está: `privacyContactEmail` en `src/lib/contact.ts` vale `[mail cartio (TODO)]` y **bloquea el PR** hasta tener el real.
 - **Rama:** se renombró a `feat/72-registro-verificacion-y-terminos` antes de implementar (ADR 0010).
 - **Página 404 (fuera del ticket, pedida durante la implementación):** la de Next estaba en inglés y la CSP bloqueaba sus estilos en línea. Va en `app/not-found.tsx`, en un commit `fix(web)` aparte.
 
