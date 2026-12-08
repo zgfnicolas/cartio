@@ -56,6 +56,9 @@ import {
 import { createRewardRepository } from './modules/redemptions/redemptions-rewards.repository.ts';
 import { createRewardRouter } from './modules/redemptions/redemptions-rewards.routes.ts';
 import { createRewardService } from './modules/redemptions/redemptions-rewards.service.ts';
+import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
+import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
+import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
 import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
@@ -203,6 +206,12 @@ profile.use(
 );
 profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
 profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?? authUnavailable));
+profile.use(
+  createStampCardsRouter(
+    createStampCardsService(createStampCardsRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
+);
 const admin = createAdminMerchantRouter({
   service: createAdminMerchantService(
     (operation) =>

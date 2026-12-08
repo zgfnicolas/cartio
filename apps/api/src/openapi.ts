@@ -41,6 +41,8 @@ import {
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
   stampProgramParamsSchema,
+  stampCardsQuerySchema,
+  stampCardsResponseSchema,
   stampProgramResponseSchema,
   updateStampProgramRequestSchema,
   merchantProfileResponseSchema,
@@ -82,6 +84,7 @@ import {
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
+import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
@@ -300,6 +303,25 @@ const profileSuccess = {
 };
 const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
 const sessionsUnavailable = { description: 'El servicio de sesión no está disponible' };
+
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${stampCardsPath}`,
+  description:
+    'Devuelve los cartones propios, el saldo vigente y el faltante por recompensa. La ruta no admite parámetros de consulta.',
+  security: [{ bearerToken: [] }],
+  request: { query: stampCardsQuerySchema },
+  responses: {
+    200: {
+      description: 'Cartones del cliente, incluidos los de comercios desactivados',
+      content: { 'application/json': { schema: stampCardsResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar sus cartones' },
+    503: sessionsUnavailable,
+  },
+});
 const storageUnavailable = {
   description: 'El almacenamiento de imágenes no está configurado o no responde',
 };
