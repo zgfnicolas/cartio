@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react';
-import { afterEach, describe, it } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { flushSession, renderWithSession } from '../test/session';
 import HomePage from './page';
@@ -20,5 +20,15 @@ describe('inicio', () => {
     renderWithSession(<HomePage />);
 
     await screen.findByRole('link', { name: 'Ingresar' });
+  });
+
+  it('el pie enlaza a los términos y la privacidad', async () => {
+    renderWithSession(<HomePage />);
+
+    const footer = screen.getByRole('contentinfo');
+    expect(
+      within(footer).getByRole('link', { name: 'Términos y privacidad' }).getAttribute('href'),
+    ).toBe('/terminos-y-privacidad');
+    await flushSession();
   });
 });

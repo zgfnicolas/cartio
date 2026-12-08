@@ -9,11 +9,13 @@ import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { routes } from '@/lib/routes';
 
+import { EmailVerificationNotice } from './email-verification-notice';
 import { FormAlert } from './form-alert';
 
 /**
  * Acceso del Usuario en el inicio provisorio: "Ingresar" sin sesión; con sesión, el nombre y "Cerrar
- * sesión". Si el logout falla, la sesión sigue abierta y se muestra el error (plan #73, decisión 10).
+ * sesión", más el aviso de verificación del email si falta (plan #72). Si el logout falla, la
+ * sesión sigue abierta y se muestra el error (plan #73, decisión 10).
  */
 export function UserNav() {
   const { status, logout } = useSession();
@@ -40,27 +42,31 @@ export function UserNav() {
   }
 
   return (
-    <nav aria-label="Sesión" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {user.isPending ? (
-          <span aria-busy="true">
-            <span className="sr-only">Cargando tu nombre…</span>
-            <Skeleton className="h-5 w-24" />
-          </span>
-        ) : (
-          <p className="font-sans text-sm font-semibold">
-            {user.data ? `Hola, ${user.data.name}` : 'Sesión iniciada'}
-          </p>
-        )}
-        <Button
-          variant="secondary"
-          loading={logoutMutation.isPending}
-          onClick={() => logoutMutation.mutate()}
-        >
-          Cerrar sesión
-        </Button>
-      </div>
-      <FormAlert error={logoutMutation.error} />
-    </nav>
+    <>
+      <nav aria-label="Sesión" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {user.isPending ? (
+            <span aria-busy="true">
+              <span className="sr-only">Cargando tu nombre…</span>
+              <Skeleton className="h-5 w-24" />
+            </span>
+          ) : (
+            <p className="font-sans text-sm font-semibold">
+              {user.data ? `Hola, ${user.data.name}` : 'Sesión iniciada'}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            loading={logoutMutation.isPending}
+            onClick={() => logoutMutation.mutate()}
+          >
+            Cerrar sesión
+          </Button>
+        </div>
+        <FormAlert error={logoutMutation.error} />
+      </nav>
+      {/* Plan #72, decisión 8: el único lugar con sesión hasta que haya navegación (#75). */}
+      <EmailVerificationNotice />
+    </>
   );
 }

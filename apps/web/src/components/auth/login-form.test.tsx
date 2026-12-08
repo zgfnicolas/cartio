@@ -191,6 +191,15 @@ describe('/ingresar', screenTimeout, () => {
     await flushSession();
   });
 
+  it('enlaza al registro', async () => {
+    renderWithSession(<LoginPage />);
+
+    expect(screen.getByRole('link', { name: 'Registrate' }).getAttribute('href')).toBe(
+      '/registrarse',
+    );
+    await flushSession();
+  });
+
   it('sin errores no tiene violaciones de accesibilidad', async () => {
     const { container } = renderWithSession(<LoginPage />);
 

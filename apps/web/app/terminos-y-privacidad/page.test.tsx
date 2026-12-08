@@ -1,0 +1,103 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { privacyContactEmail } from '@/lib/contact';
+
+import { expectNoAxeViolations } from '../../test/axe';
+import TermsPage, { metadata } from './page';
+
+const sectionTitles = [
+  'Quién es responsable de tus datos',
+  'Qué datos tratamos y para qué',
+  'Cookies y almacenamiento en tu navegador',
+  'Con quién los compartimos y dónde se guardan',
+  'Tus derechos',
+  'Darte de baja',
+  'Términos de uso',
+];
+
+// Protege lo que exige RNF-09 (Ley 25.326): si alguien recorta la página, falla.
+describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
+  it('rnf09 tiene las siete secciones, con un índice que lleva a cada una', () => {
+    render(<TermsPage />);
+
+    screen.getByRole('heading', { level: 1, name: 'Términos y privacidad' });
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual(['Contenido', ...sectionTitles]);
+
+    const index = screen.getByRole('navigation', { name: 'Contenido' });
+    for (const title of sectionTitles) {
+      const target = within(index).getByRole('link', { name: title }).getAttribute('href') ?? '';
+      expect(screen.getByRole('region', { name: title }).id).toBe(target.slice(1));
+    }
+  });
+
+  it('rnf09 nombra a los cinco proveedores, la transferencia internacional y la AAIP', () => {
+    render(<TermsPage />);
+
+    const providers = screen.getByRole('region', {
+      name: 'Con quién los compartimos y dónde se guardan',
+    });
+    for (const provider of ['Supabase', 'Render', 'Vercel', 'Groq', 'Mailjet']) {
+      within(providers).getByText(provider);
+    }
+    within(providers).getByText('transferencia internacional');
+
+    const rights = screen.getByRole('region', { name: 'Tus derechos' });
+    expect(
+      within(rights)
+        .getByRole('link', { name: /Agencia de Acceso a la Información Pública/ })
+        .getAttribute('href'),
+    ).toBe('https://www.argentina.gob.ar/aaip');
+    for (const right of ['Acceso', 'Rectificación', 'Supresión']) within(rights).getByText(right);
+    within(rights).getByText(privacyContactEmail);
+  });
+
+  it('rnf09 dice que la ubicación no se guarda y que las consultas al asistente se borran a los 30 días', () => {
+    render(<TermsPage />);
+
+    const data = screen.getByRole('region', { name: 'Qué datos tratamos y para qué' });
+    within(data).getByText(/No la guardamos y nunca viaja en las direcciones \(URL\)/);
+    within(data).getByText(/Se borran a los 30 días/);
+  });
+
+  it('rn23 explica la baja, la elección sobre las reseñas, lo que se conserva y el caso del dueño', () => {
+    render(<TermsPage />);
+
+    const deletion = screen.getByRole('region', { name: 'Darte de baja' });
+    within(deletion).getByText('irreversible');
+    within(deletion).getByText(/se borra tu foto de perfil/);
+    within(deletion).getByText(/perdés tus Sellos/);
+    within(deletion).getByText(/dejás de ser parte de su equipo/);
+    within(deletion).getByText(/«Usuario dado de baja» o se borran/);
+    within(deletion).getByText(/Se conservan tus visitas y el historial de tus Canjes/);
+    within(deletion).getByText(/Si sos dueño de un Comercio/);
+  });
+
+  it('rn01 rn10 rn16 dice cómo se habilita una reseña y quién puede denunciarla', () => {
+    render(<TermsPage />);
+
+    const terms = screen.getByRole('region', { name: 'Términos de uso' });
+    within(terms).getByText(
+      /escaneando su QR o\s+mostrando el tuyo en la caja\) que no fue anulada/,
+    );
+    within(terms).getByText(/Cualquier cliente, empleado o dueño con el email verificado/);
+  });
+
+  it('muestra la fecha de actualización y tiene su metadata, indexable', () => {
+    render(<TermsPage />);
+
+    expect(screen.getByText('8 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-08');
+    expect(metadata.title).toBe('Términos y privacidad · Cartio');
+    // Decisión 11 del plan: a diferencia de /verificar-email, esta página se indexa.
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it('no tiene violaciones de accesibilidad', async () => {
+    const { container } = render(<TermsPage />);
+
+    await expectNoAxeViolations(container);
+  });
+});

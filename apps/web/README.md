@@ -10,16 +10,22 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
 ├── ingresar/            # login (#73)
+├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72)
+├── verificar-email/     # verificación del email: con #token=, la contraseña (#72)
+├── terminos-y-privacidad/ # términos de uso y política de privacidad, estática (#72)
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
-└── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
+├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
+└── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
 ├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo); ver abajo
-├── components/auth/ # pantallas y formularios de sesión (login, recuperación, bienvenida), UserNav y
-│                    # RequireSession; su estado y sus hooks, en lib/auth/. Ver "Sesión"
-├── lib/             # cn, headers de seguridad, routes.ts (rutas propias y safeNextPath), api/ (cliente HTTP tipado,
+├── components/auth/ # pantallas y formularios de sesión (registro, verificación, login, recuperación, bienvenida),
+│                    # UserNav, el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
+│                    # Ver "Sesión"
+├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias y
+│                    # safeNextPath), api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores) y auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
@@ -111,6 +117,7 @@ const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
 - **`clearLocalSession()`** hace lo mismo sin llamar a la API. Es para después de definir o recuperar la contraseña, cuando la API ya cerró todas las sesiones.
 - **Entre pestañas:** un `BroadcastChannel('cartio-session')` avisa `login` y `logout`. Al recibir `logout`, la pestaña borra su token y su caché; al recibir `login`, pide un refresh (Web Locks ya los turna). No es una barrera de seguridad: evita mostrar datos de una sesión cerrada.
 - **La caché nunca mezcla Usuarios:** se descarta al ingresar, cuando la sesión vence y cuando el token pasa a ser de otro Usuario (se compara el `sub` del JWT, sin verificarlo: solo decide qué datos mostrar). Un refresh del mismo Usuario la conserva. El login va con el mismo candado de Web Locks que el refresh (`refreshLockName`), así no se cruza con la rotación de otra pestaña.
+- **Registro y verificación (#72):** `/registrarse` muestra siempre "Revisá tu email", exista o no el Usuario (la API no lo revela). El enlace del mail abre `/verificar-email`, que pide la contraseña y verifica el email en un paso (RN-22). Mientras el email no esté verificado, `EmailVerificationNotice` (debajo de `UserNav`, solo para clientes) lo avisa y permite reenviar el enlace, con 60 s de espera entre pedidos.
 - **`RequireSession`** (`src/components/auth/require-session.tsx`) envuelve las pantallas que exigen sesión: un esqueleto con `aria-busy` mientras dura `checking` y, sin sesión, `router.replace` a `/ingresar?next=<ruta actual>`.
 - **Volver después del login:** `safeNextPath(next)` (`src/lib/routes.ts`) solo acepta una ruta relativa del mismo sitio (empieza con `/`, no con `//` ni `/\`); cualquier otra cosa vuelve a `/`. El formulario usa `useSearchParams`, así que va dentro de `<Suspense>`.
 - **Enlaces de los mails:** el token viaja en el fragmento (`#token=…`). `useFragmentToken()` lo lee una vez en el navegador, lo valida con `opaqueAuthTokenSchema` y lo borra de la URL con `history.replaceState`, conservando el estado de Next. Devuelve `reading`, `absent`, `invalid` o `valid`. Un token con buena forma pero usado o vencido recién se detecta al enviar el formulario: la API no tiene cómo consultarlo sin consumirlo. Las páginas con token llevan `robots: { index: false }`.

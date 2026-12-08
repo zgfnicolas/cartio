@@ -9,6 +9,8 @@ describe('routes', () => {
     expect(routes).toMatchObject({
       home: '/',
       login: '/ingresar',
+      register: '/registrarse',
+      terms: '/terminos-y-privacidad',
       resetPassword: '/recuperar-contrasena',
       setPassword: '/definir-contrasena',
       verifyEmail: '/verificar-email',

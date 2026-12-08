@@ -94,7 +94,7 @@ Radios: `radius-sm` (6px) en chips e inputs, `radius-md` (12px) en botones y tar
 
 Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48. Coinciden con la escala de Tailwind: `space-4` es `p-4`, `gap-4`, `m-4` (16px).
 
-- Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio.
+- Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio. Los textos largos de lectura (términos y privacidad) llegan a 720px (`max-w-180`), para un largo de línea cómodo; en el celular ocupan el ancho como las demás.
 - Panel del comercio: grilla de 12 columnas desde 1024px; en la caja (tablet), botones de al menos `space-12` (48px) de alto.
 - Tarjetas: padding `space-4`, separación `space-6`.
 
@@ -160,6 +160,7 @@ Un campo de formulario es etiqueta, input y texto de ayuda, apilados con `space-
 - Foco: anillo `focus` + `shadow-sm`.
 - Error: borde y texto de ayuda en `error`, con el mensaje que dice cómo arreglarlo ("Tiene que tener al menos 10 caracteres"), y `aria-invalid` en el input.
 - Los mismos esquemas Zod del back validan el formulario (React Hook Form + `@hookform/resolvers`).
+- Casilla de verificación: `<input type="checkbox">` nativo de 20px (`size-5`) con `accent-orange`, dentro de una etiqueta clickeable de al menos 44px de alto (`min-h-11`); el error se anuncia con `Field`, como en un input. Hoy la usa solo la aceptación de términos del registro (`register-form.tsx`). Si hacen falta varias, se arma un `Checkbox` reutilizable.
 - En código (`src/components/ui/field.tsx`): `Field` conecta sus partes solo. `<Field error={errors.email?.message}><FieldLabel>…</FieldLabel><Input /><FieldDescription>…</FieldDescription><FieldError /></Field>` genera el `id` del input, apunta `aria-describedby` a la ayuda y, si hay error, también al mensaje, y pone `aria-invalid`. Sin `error` no hay nodo de error. Un `Input` fuera de un `Field` funciona igual, con sus propios `aria-*`.
 
 ### Diálogo
