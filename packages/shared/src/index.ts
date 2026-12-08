@@ -200,6 +200,11 @@ export {
 } from './checkout.ts';
 export { voidVisitRequestSchema, voidVisitResponseSchema } from './visit-void.ts';
 export {
+  stampCardsQuerySchema,
+  stampCardsResponseSchema,
+  type StampCardsResponse,
+} from './stamp-cards.ts';
+export {
   createRewardRequestSchema,
   rewardNameSchema,
   rewardResponseSchema,

@@ -239,6 +239,12 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - Una recompensa corresponde a un producto no archivado del mismo comercio y cuesta de 1 a 50 sellos. Si se omite el nombre, usa el del producto siempre que tenga al menos dos caracteres. La edición conserva el producto. La creación y el archivado se coordinan mediante bloqueos. El archivado desactiva las recompensas asociadas (RN-26).
 - Cambiar el costo o desactivar la recompensa conserva el costo y el estado de los canjes pendientes (RN-07, RN-26).
 
+### Cartones del cliente (#56)
+
+- `GET /api/v1/me/stamp-cards` usa el cliente de la sesión, rechaza parámetros de consulta y responde con `Cache-Control: no-store` (RN-27).
+- Devuelve un cartón por comercio con sellos registrados, incluso con saldo cero o comercio desactivado. El saldo y el vencimiento más próximo se calculan en la misma consulta sobre sellos sin canjear, sin anular y que vencen después del instante de consulta (HU-08, RN-06, RN-24, RN-25).
+- Cada recompensa activa muestra su costo y el faltante de sellos, con un mínimo de cero.
+
 ### Reseñas (#60, #61, #62)
 
 - **Alta (#60):** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.
