@@ -47,7 +47,7 @@
 | Ver el historial de visitas y canjes del comercio | | | | ✓ | |
 | Editar perfil, horarios, ubicación y rango de precio del comercio, y pedir URLs firmadas para sus imágenes | | | | ✓ | |
 | Gestionar menú: productos, categorías, agotado y archivado | | | | ✓ | |
-| Gestionar recompensas y el vencimiento de los sellos | | | | ✓ | |
+| Gestionar recompensas y el vencimiento de los sellos (verificado, RN-06, RN-22, RN-26) | | | | ✓ | |
 | Agregar, listar y quitar empleados (verificado, RN-21) | | | | ✓ | |
 | Responder reseñas y editar o borrar sus respuestas (RN-18) | | | | ✓ | |
 | Ver métricas del comercio (verificado) | | | | ✓ | |
