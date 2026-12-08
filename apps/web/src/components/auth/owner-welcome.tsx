@@ -20,8 +20,8 @@ type Outcome = 'done' | 'expired';
  *
  * La API no reenvía la bienvenida. Con un enlace vencido, el camino es el de cualquier Usuario
  * (docs/roles.md): recuperar la contraseña, ingresar y pedir el reenvío de la verificación del
- * email (RN-22), que es lo que le falta para operar su Comercio. La pantalla para pedir ese
- * reenvío y `/verificar-email` llegan con #72.
+ * email (RN-22), que es lo que le falta para operar su Comercio. Ese reenvío se pide desde
+ * `EmailVerificationNotice` y el enlace nuevo abre `/verificar-email` (#72).
  */
 export function OwnerWelcome() {
   const fragment = useFragmentToken();

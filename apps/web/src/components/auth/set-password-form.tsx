@@ -55,6 +55,17 @@ export const ownerWelcomeEndpoint: SetPasswordEndpoint = {
   invalidLinkCode: 'invalid_email_verification',
 };
 
+/**
+ * Verificación del email del Usuario (RN-22, HU-01): elige la contraseña y verifica en un paso;
+ * vence a las 24 h. Hoy es igual a la bienvenida, pero con nombre propio para que puedan divergir
+ * (plan #72, decisión 7).
+ */
+export const emailVerificationEndpoint: SetPasswordEndpoint = {
+  path: '/auth/verify-email',
+  request: verifyEmailRequestSchema,
+  invalidLinkCode: 'invalid_email_verification',
+};
+
 export type SetPasswordFormProps = {
   token: string;
   endpoint: SetPasswordEndpoint;
@@ -66,8 +77,8 @@ export type SetPasswordFormProps = {
 };
 
 /**
- * Contraseña nueva con su confirmación, para la recuperación y la bienvenida del dueño (y la
- * verificación de #72). Después de guardarla no hay sesión: no se ingresa solo (decisión 5).
+ * Contraseña nueva con su confirmación, para la recuperación, la bienvenida del dueño y la
+ * verificación del email. Después de guardarla no hay sesión: no se ingresa solo (decisión 5).
  */
 export function SetPasswordForm({
   token,
