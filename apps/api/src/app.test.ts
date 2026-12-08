@@ -68,6 +68,11 @@ describe('app', () => {
     );
     assert.deepEqual(Object.keys(profile['/api/v1/merchants/{slug}/reviews'] ?? {}), ['get']);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews'] ?? {}), ['post']);
+    assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}/photos'] ?? {}), ['post']);
+    assert.ok(profile['/api/v1/reviews/{reviewId}/photos/upload-url']?.post);
+    assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}/photos/{photoId}'] ?? {}), [
+      'delete',
+    ]);
     assert.equal(res.headers['cache-control'], 'no-store');
   });
 

@@ -161,6 +161,14 @@ export const publicReviewPhotoSchema = z.strictObject({
   sortOrder: z.int().min(0).max(2),
 });
 
+// RN-17: fotos de la reseña propia. La subida y el confirm reutilizan los esquemas del avatar.
+export const reviewPhotoParamsSchema = z.strictObject({ reviewId: z.uuid() });
+export const reviewPhotoItemParamsSchema = z.strictObject({
+  reviewId: z.uuid(),
+  photoId: z.uuid(),
+});
+export const reviewPhotoResponseSchema = publicReviewPhotoSchema;
+
 export const publicReviewReplySchema = z.strictObject({
   body: z.string().min(1),
   createdAt: z.iso.datetime(),
@@ -225,6 +233,7 @@ export type CreateReviewRequest = z.infer<typeof createReviewRequestSchema>;
 export type ReviewMenuItemResponse = z.infer<typeof reviewMenuItemResponseSchema>;
 export type ReviewResponse = z.infer<typeof reviewResponseSchema>;
 export type PublicReviewPhoto = z.infer<typeof publicReviewPhotoSchema>;
+export type ReviewPhotoResponse = z.infer<typeof reviewPhotoResponseSchema>;
 export type PublicReviewReply = z.infer<typeof publicReviewReplySchema>;
 export type PublicReviewMenuItem = z.infer<typeof publicReviewMenuItemSchema>;
 export type PublicReview = z.infer<typeof publicReviewSchema>;

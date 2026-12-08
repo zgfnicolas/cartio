@@ -110,7 +110,7 @@ La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-k
 
    Cargar en Render `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del proyecto (Settings → API).
 
-**Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` en los logs) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
+**Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` y `review.photo_cleanup_failed` en los logs; las fotos de reseñas quedan en `reviews/<id>/`) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
 
 ### Limpieza de imágenes del comercio
 
