@@ -5,6 +5,8 @@ import {
   updateReviewRequestSchema,
   publicReviewListQuerySchema,
   publicReviewListResponseSchema,
+  reviewReplyRequestSchema,
+  reviewReplyResponseSchema,
   reviewResponseSchema,
 } from './reviews.ts';
 
@@ -290,4 +292,35 @@ test('rn13 la edición es parcial, exige un dato y no permite cambiar la visita'
     { status: 'hidden' },
   ])
     assert.equal(updateReviewRequestSchema.safeParse(body).success, false, JSON.stringify(body));
+});
+
+test('rn18 la respuesta del dueño exige entre 1 y 1000 caracteres Unicode sin campos extra', () => {
+  assert.deepEqual(reviewReplyRequestSchema.parse({ body: '  Gracias por venir  ' }), {
+    body: 'Gracias por venir',
+  });
+  assert.equal(reviewReplyRequestSchema.safeParse({ body: 'a' }).success, true);
+  assert.equal(reviewReplyRequestSchema.safeParse({ body: 'a'.repeat(1000) }).success, true);
+  // 1000 emojis (pares subrogados): cuenta 1000 code points, no 2000 UTF-16 code units.
+  assert.equal(reviewReplyRequestSchema.safeParse({ body: '🍕'.repeat(1000) }).success, true);
+
+  for (const input of [
+    {},
+    { body: '' },
+    { body: '   ' },
+    { body: 'a'.repeat(1001) },
+    { body: '🍕'.repeat(1001) },
+    { body: 'hola\0mundo' },
+    { body: 'Gracias', extra: true },
+  ]) {
+    assert.equal(reviewReplyRequestSchema.safeParse(input).success, false, JSON.stringify(input));
+  }
+
+  assert.ok(
+    reviewReplyResponseSchema.safeParse({
+      reviewId: '33333333-3333-4333-8333-333333333333',
+      body: 'Gracias por tu visita',
+      createdAt: '2026-12-06T16:00:00.000Z',
+      editedAt: null,
+    }).success,
+  );
 });

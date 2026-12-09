@@ -253,7 +253,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - Devuelve un cartón por comercio con sellos registrados, incluso con saldo cero o comercio desactivado. El saldo y el vencimiento más próximo se calculan en la misma consulta sobre sellos sin canjear, sin anular y que vencen después del instante de consulta (HU-08, RN-06, RN-24, RN-25).
 - Cada recompensa activa muestra su costo y el faltante de sellos, con un mínimo de cero.
 
-### Reseñas (#60, #61, #62)
+### Reseñas (#60 a #64)
 
 - **Alta (#60):** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.
   - **Permisos:** solo clientes verificados (`requireAuth`, `requireRole('customer')`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-27). Un miembro del comercio (dueño o empleado) no puede reseñar su propio comercio y recibe `403` (RN-08).
@@ -273,6 +273,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - **Borrado (RN-13, RN-17):** en cualquier momento, también oculta, fuera de las 48 h, con el comercio desactivado o si el autor pasó a ser miembro. En una transacción se marca `deleted_at` y se borran las filas de `review_photos`; solo si estaba publicada se restan el comercio y sus productos (una oculta ya no cuenta). La visita sigue ocupada por `uq_reviews_visit` (RN-11). Responde `204`; una ya borrada, `404`. Después del commit se borran los archivos del bucket (un fallo de Storage solo se registra como `review.photo_cleanup_failed`) y se registra el evento `review.deleted` con `reviewId`, `merchantId` y `photoCount`, sin datos personales.
   - **Embeddings:** después de una edición confirmada se llama al hook opcional `onReviewEdited` (gemelo de `onReviewPublished`, se registra y no revierte); queda sin conectar hasta #99.
   - Código: `updateReview` y `deleteReview` en `reviews.service.ts` y las mismas rutas y contratos del alta.
+- **Respuestas del dueño (#64):** `POST`, `PATCH` y `DELETE /api/v1/reviews/:reviewId/reply`, con `Cache-Control: no-store` y la cadena de cliente verificado (`requireRole('customer')`, `requireVerified()`). El servicio valida en transacción (`users` `FOR SHARE`, `reviews` `FOR UPDATE`, `merchants` `FOR SHARE`) que el usuario sea el dueño vigente del comercio activo (RN-18, RN-20, RN-24): un empleado recibe `403`, y terceros, reseñas borradas o comercios desactivados reciben `404`.
+  - Una sola respuesta por reseña (`pk_review_replies` sobre `review_id`, `23505` → `409 review_reply_already_exists`), de 1 a 1000 caracteres Unicode (`unicodeTextSchema`). Se puede editar y borrar sin límite de tiempo, y tras borrarla físicamente se puede volver a responder.
+  - Crear o editar sobre una reseña oculta responde `409 review_not_published`; borrarla sí está permitido. Al editar se actualiza `edited_at` y `user_id` al dueño vigente. La lectura pública ya filtra reseñas ocultas y borradas, por lo que la respuesta deja de verse con la reseña.
+  - Código: `reviews-replies.{repository,service,controller,routes}.ts`.
 
 ### Mails
 - **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).

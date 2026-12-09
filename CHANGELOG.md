@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Respuestas del dueño a reseñas (#64): `POST`, `PATCH` y `DELETE /api/v1/reviews/:reviewId/reply` con `Cache-Control: no-store`. Permite al dueño verificado de un comercio activo publicar una respuesta por reseña publicada (hasta 1000 caracteres Unicode), editarla sin plazo y borrarla físicamente para poder volver a responder; los empleados reciben `403` y las reseñas ocultas rechazan crear o editar con `409` (RN-18, RN-20, RN-24).
 - Registro, verificación del email y términos en la web (#72):
   - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no el Usuario (HU-01);
   - `/verificar-email` lee el token del fragmento, pide la contraseña y verifica el email; un enlace usado o vencido avisa cómo pedir otro (RN-22);

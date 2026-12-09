@@ -68,6 +68,8 @@ import {
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
   reviewParamsSchema,
+  reviewReplyRequestSchema,
+  reviewReplyResponseSchema,
   reviewResponseSchema,
   rewardResponseSchema,
   updateReviewRequestSchema,
@@ -103,6 +105,7 @@ import {
 } from './modules/redemptions/redemptions-rewards.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
+import { reviewReplyPaths } from './modules/reviews/reviews-replies.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
@@ -1547,6 +1550,78 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'Se requiere un cliente verificado' },
     404: { description: 'No encontramos esta reseña entre las tuyas, o ya estaba borrada' },
+    503: sessionsUnavailable,
+  },
+});
+
+const reviewReplyPath = `${reviewReplyPaths.base}/{reviewId}/reply`;
+
+registry.registerPath({
+  method: 'post',
+  path: reviewReplyPath,
+  description:
+    'Crea la respuesta pública del dueño a una reseña publicada de su comercio, de hasta 1000 caracteres (RN-18). Solo una por reseña; los empleados no pueden responder.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: reviewReplyRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Respuesta creada',
+      content: { 'application/json': { schema: reviewReplyResponseSchema } },
+    },
+    400: { description: 'Revisá el texto de la respuesta' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño verificado del comercio puede responder reseñas' },
+    404: { description: 'No encontramos esta reseña o el comercio está desactivado' },
+    409: { description: 'La reseña ya tiene una respuesta o está oculta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: reviewReplyPath,
+  description:
+    'Edita la respuesta del dueño a una reseña publicada de su comercio, sin límite de tiempo (RN-18).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: reviewReplyRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Respuesta editada',
+      content: { 'application/json': { schema: reviewReplyResponseSchema } },
+    },
+    400: { description: 'Revisá el texto de la respuesta' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño verificado del comercio puede editar la respuesta' },
+    404: { description: 'No encontramos esta reseña o todavía no tiene una respuesta' },
+    409: { description: 'La reseña está oculta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: reviewReplyPath,
+  description:
+    'Borra la respuesta del dueño en cualquier momento; después puede volver a responder (RN-18).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewParamsSchema },
+  responses: {
+    204: { description: 'Respuesta borrada' },
+    401: profileUnauthorized,
+    403: { description: 'Solo el dueño verificado del comercio puede borrar la respuesta' },
+    404: { description: 'No encontramos esta reseña o todavía no tiene una respuesta' },
     503: sessionsUnavailable,
   },
 });

@@ -190,6 +190,20 @@ export const publicReviewReplySchema = z.strictObject({
   editedAt: z.iso.datetime().nullable(),
 });
 
+// RN-18: respuesta pública del dueño (hasta 1000 caracteres, editable y borrable sin plazo).
+const reviewReplyBodySchema = unicodeTextSchema(1, 1000, 'Escribí entre 1 y 1000 caracteres');
+
+export const reviewReplyRequestSchema = z.strictObject({
+  body: reviewReplyBodySchema,
+});
+
+export const reviewReplyResponseSchema = z.strictObject({
+  reviewId: z.uuid(),
+  body: z.string().min(1),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+});
+
 export const publicReviewMenuItemSchema = z.strictObject({
   id: z.uuid(),
   menuItemId: z.uuid().nullable(),
@@ -251,6 +265,8 @@ export type ReviewResponse = z.infer<typeof reviewResponseSchema>;
 export type PublicReviewPhoto = z.infer<typeof publicReviewPhotoSchema>;
 export type ReviewPhotoResponse = z.infer<typeof reviewPhotoResponseSchema>;
 export type PublicReviewReply = z.infer<typeof publicReviewReplySchema>;
+export type ReviewReplyRequest = z.infer<typeof reviewReplyRequestSchema>;
+export type ReviewReplyResponse = z.infer<typeof reviewReplyResponseSchema>;
 export type PublicReviewMenuItem = z.infer<typeof publicReviewMenuItemSchema>;
 export type PublicReview = z.infer<typeof publicReviewSchema>;
 export type PublicReviewListQuery = z.infer<typeof publicReviewListQuerySchema>;
