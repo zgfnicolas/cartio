@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Listado de comercios con filtros en la URL (#75):
+  - inicio `/` con tarjetas de comercios activos (`MerchantCard`), Puntuación o `"Nuevo"` (RN-14), rango de precio (`$` a `$$$$`), estado `"Abierto ahora"` / `"Cerrado"` y enlace a `/comercios/[slug]`;
+  - filtros en la URL validados con Zod (`type`, `openNow`, `minScore`, `priceRange`, `tags`) con `useSearchParams` dentro de `<Suspense>`, chips rápidos y diálogo de filtros avanzados;
+  - paginación por cursor con `useInfiniteQuery`, `keepPreviousData`, carga al llegar al final (`IntersectionObserver` + botón `"Cargar más"`), esqueletos, estado vacío con `"Limpiar filtros"` y estado de error con `"Reintentar"`.
 - Respuestas del dueño a reseñas (#64): `POST`, `PATCH` y `DELETE /api/v1/reviews/:reviewId/reply` con `Cache-Control: no-store`. Permite al dueño verificado de un comercio activo publicar una respuesta por reseña publicada (hasta 1000 caracteres Unicode), editarla sin plazo y borrarla físicamente para poder volver a responder; los empleados reciben `403` y las reseñas ocultas rechazan crear o editar con `409` (RN-18, RN-20, RN-24).
 - Registro, verificación del email y términos en la web (#72):
   - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no el Usuario (HU-01);

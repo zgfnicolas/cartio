@@ -15,6 +15,11 @@ export function loginPath(next: string): string {
   return `${routes.login}?${new URLSearchParams({ next }).toString()}`;
 }
 
+/** Ficha pública de un comercio: `/comercios/<slug>`. */
+export function merchantPath(slug: string): string {
+  return `/comercios/${encodeURIComponent(slug)}`;
+}
+
 /**
  * Adónde volver después del login sin abrir una redirección a otro sitio: solo una ruta relativa
  * del mismo origen (empieza con `/`, no con `//` ni `/\`). Cualquier otra cosa vuelve al inicio.
