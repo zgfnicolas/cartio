@@ -1,0 +1,85 @@
+import type { MerchantCard as MerchantCardData } from '@cartio/shared';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { expectNoAxeViolations } from '../../../test/axe';
+import { MerchantCard } from './merchant-card';
+
+const baseMerchant: MerchantCardData = {
+  id: '00000000-0000-4000-8000-000000000001',
+  slug: 'cafe-sur',
+  name: 'Café Sur',
+  typeSlug: 'cafe',
+  address: 'Av. Corrientes 1234',
+  priceRange: 2,
+  logoUrl: null,
+  coverUrl: 'https://example.com/cafe-sur.jpg',
+  averageScore: 4.5,
+  reviewCount: 12,
+  isNew: false,
+  openNow: true,
+};
+
+describe('MerchantCard', () => {
+  it('muestra puntuación, rango de precio, abierto ahora y enlace a la ficha', async () => {
+    const { container } = render(<MerchantCard merchant={baseMerchant} priority />);
+
+    const link = screen.getByRole('link', { name: /Café Sur/i });
+    expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://example.com/cafe-sur.jpg');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(img?.getAttribute('loading')).toBe('eager');
+    screen.getByText('Cafetería');
+    screen.getByText('4,5');
+    screen.getByText('(12)');
+    screen.getByText('Abierto ahora');
+    expect(screen.getByLabelText('Rango de precio: 2 de 4').textContent).toBe('$$');
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn14 muestra "Nuevo" cuando el comercio no tiene puntuación y "Cerrado" si está cerrado', async () => {
+    const { container } = render(
+      <MerchantCard
+        merchant={{
+          ...baseMerchant,
+          slug: 'panaderia-sol',
+          name: 'Panadería Sol',
+          typeSlug: 'bakery',
+          coverUrl: null,
+          averageScore: null,
+          reviewCount: 2,
+          isNew: true,
+          openNow: false,
+          priceRange: 1,
+        }}
+      />,
+    );
+
+    screen.getByText('Nuevo');
+    screen.getByText('Cerrado');
+    screen.getByText('Panadería');
+    screen.getByText('P');
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByLabelText('Rango de precio: 1 de 4').textContent).toBe('$');
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('usa logoUrl con carga diferida cuando falta coverUrl', () => {
+    const { container } = render(
+      <MerchantCard
+        merchant={{
+          ...baseMerchant,
+          coverUrl: null,
+          logoUrl: 'https://example.com/logo.png',
+        }}
+      />,
+    );
+
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://example.com/logo.png');
+    expect(img?.getAttribute('loading')).toBe('lazy');
+  });
+});
