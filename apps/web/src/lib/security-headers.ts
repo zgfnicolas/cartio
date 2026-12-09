@@ -28,15 +28,45 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-/** CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`. */
-export function buildContentSecurityPolicy(nonce: string, isDev: boolean): string {
+/**
+ * Origen de Supabase Storage para la CSP (plan #74, decisión 2), a partir de `STORAGE_ORIGIN`. Solo
+ * vale un origen pelado (`https://x.supabase.co`, sin ruta, query ni barra final) con `https:`; en
+ * desarrollo también `http:`, para un Storage local. Cualquier otra cosa devuelve `undefined` y la
+ * CSP queda sin Storage: la foto no se sube ni se ve, pero nada más se abre.
+ */
+export function parseStorageOrigin(value: string | undefined, isDev: boolean): string | undefined {
+  if (!value) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const allowedProtocol = url.protocol === 'https:' || (isDev && url.protocol === 'http:');
+  // `URL` acepta `*` en el host, y en la CSP sería un comodín: solo letras, dígitos, puntos y guiones.
+  const plainHost = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(url.hostname);
+  if (!allowedProtocol || !plainHost || url.origin !== value) return undefined;
+  return url.origin;
+}
+
+/**
+ * CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`. El
+ * origen de Storage, si lo hay, solo se suma a `img-src` (la foto pública) y a `connect-src` (la
+ * subida con la URL firmada).
+ */
+export function buildContentSecurityPolicy(
+  nonce: string,
+  isDev: boolean,
+  storageOrigin?: string,
+): string {
+  const storage = storageOrigin ? ` ${storageOrigin}` : '';
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${storage}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${storage}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

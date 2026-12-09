@@ -66,6 +66,27 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain('upgrade-insecure-requests');
   });
+
+  it('con STORAGE_ORIGIN permite la foto y la subida a Storage (plan #74)', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('STORAGE_ORIGIN', 'https://proyecto.supabase.co');
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
+    expect(csp).toContain("img-src 'self' data: blob: https://proyecto.supabase.co;");
+    expect(csp).toContain("connect-src 'self' https://proyecto.supabase.co;");
+  });
+
+  it.each([
+    ['sin STORAGE_ORIGIN', ''],
+    ['con un STORAGE_ORIGIN inválido', 'https://proyecto.supabase.co/storage'],
+    ['con un STORAGE_ORIGIN http fuera de desarrollo', 'http://proyecto.supabase.co'],
+  ])('%s la CSP no suma ningún origen', (_case, value) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('STORAGE_ORIGIN', value);
+    const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
+    expect(csp).toContain("img-src 'self' data: blob:;");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).not.toContain('supabase');
+  });
 });
 
 describe('proxy: a qué pedidos se aplica', () => {

@@ -3,11 +3,18 @@
 // solo en el navegador (ADR 0004).
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { buildContentSecurityPolicy, createNonce } from '@/lib/security-headers';
+import {
+  buildContentSecurityPolicy,
+  createNonce,
+  parseStorageOrigin,
+} from '@/lib/security-headers';
 
 export function proxy(request: NextRequest) {
   const nonce = createNonce();
-  const csp = buildContentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');
+  const isDev = process.env.NODE_ENV === 'development';
+  // Solo de servidor: el origen de Supabase Storage para la foto de perfil (plan #74).
+  const storageOrigin = parseStorageOrigin(process.env.STORAGE_ORIGIN, isDev);
+  const csp = buildContentSecurityPolicy(nonce, isDev, storageOrigin);
 
   // Next lee el nonce de la CSP del pedido y lo pone en sus scripts al renderizar.
   const requestHeaders = new Headers(request.headers);
