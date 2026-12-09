@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Denuncias y moderación de reseñas (#65): `POST /api/v1/reviews/:reviewId/flags` para usuarios verificados no administradores, con una denuncia por persona y reseña, motivo de 5 a 500 caracteres y un máximo de 10 por día. La cola del administrador (`GET /api/v1/admin/review-flags`) se resuelve con `accept`/`reject`, que cierran todas las denuncias abiertas de la reseña en una transacción: aceptar la oculta y descuenta la Puntuación; rechazar no la cambia. El administrador también puede ocultar y restaurar sin denuncia, restaurar devuelve la Puntuación y exige visita no anulada y reseña no borrada. El autor sigue viendo su reseña oculta con `GET /api/v1/reviews/:reviewId` (RN-16, RN-25).
 - Respuestas del dueño a reseñas (#64): `POST`, `PATCH` y `DELETE /api/v1/reviews/:reviewId/reply` con `Cache-Control: no-store`. Permite al dueño verificado de un comercio activo publicar una respuesta por reseña publicada (hasta 1000 caracteres Unicode), editarla sin plazo y borrarla físicamente para poder volver a responder; los empleados reciben `403` y las reseñas ocultas rechazan crear o editar con `409` (RN-18, RN-20, RN-24).
 - Registro, verificación del email y términos en la web (#72):
   - `/registrarse` con nombre, email, contraseña y la aceptación de los términos; responde siempre "Revisá tu email", exista o no el Usuario (HU-01);

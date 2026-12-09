@@ -71,6 +71,12 @@ import { createPublicReviewsRepository } from './modules/reviews/reviews-public.
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
 import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
 import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
+import { createReviewFlagsRouter } from './modules/reviews/reviews-flags.routes.ts';
+import { createReviewFlagsService } from './modules/reviews/reviews-flags.service.ts';
+import { createReviewFlagsRepository } from './modules/reviews/reviews-flags.repository.ts';
+import { createReviewModerationRouter } from './modules/reviews/reviews-moderation.routes.ts';
+import { createReviewModerationService } from './modules/reviews/reviews-moderation.service.ts';
+import { createReviewModerationRepository } from './modules/reviews/reviews-moderation.repository.ts';
 import { createReviewPhotosRouter } from './modules/reviews/reviews-photos.routes.ts';
 import { createReviewPhotosService } from './modules/reviews/reviews-photos.service.ts';
 import { createReviewRepliesRepository } from './modules/reviews/reviews-replies.repository.ts';
@@ -314,6 +320,14 @@ const app = createApp({
     }),
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
+  reviewFlags: createReviewFlagsRouter(
+    createReviewFlagsService({ repository: createReviewFlagsRepository(db) }),
+    authenticate ?? authUnavailable,
+  ),
+  reviewModeration: createReviewModerationRouter(
+    createReviewModerationService({ repository: createReviewModerationRepository(db), logger }),
+    authenticate ?? authUnavailable,
+  ),
   reviewPhotos: createReviewPhotosRouter(
     createReviewPhotosService({
       repository: createReviewPhotosRepository(db),

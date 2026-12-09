@@ -70,6 +70,14 @@ import {
   reviewParamsSchema,
   reviewReplyRequestSchema,
   reviewReplyResponseSchema,
+  acceptReviewFlagResponseSchema,
+  adminReviewFlagListQuerySchema,
+  adminReviewFlagListResponseSchema,
+  createReviewFlagRequestSchema,
+  hideReviewRequestSchema,
+  rejectReviewFlagResponseSchema,
+  reviewFlagItemParamsSchema,
+  reviewFlagResponseSchema,
   reviewResponseSchema,
   rewardResponseSchema,
   updateReviewRequestSchema,
@@ -90,6 +98,7 @@ import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.t
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
+import { reviewModerationPaths } from './modules/reviews/reviews-moderation.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
@@ -1622,6 +1631,149 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'Solo el dueño verificado del comercio puede borrar la respuesta' },
     404: { description: 'No encontramos esta reseña o todavía no tiene una respuesta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewPaths.base}/{reviewId}/flags`,
+  description:
+    'Denuncia una reseña publicada con un motivo (RN-16). Una denuncia por persona y reseña, hasta 10 por día. El administrador no denuncia (RN-27).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createReviewFlagRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Denuncia registrada',
+      content: { 'application/json': { schema: reviewFlagResponseSchema } },
+    },
+    400: { description: 'Revisá el motivo de la denuncia' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere un cliente verificado; el administrador no denuncia' },
+    404: { description: 'No encontramos esta reseña' },
+    409: { description: 'Ya denunciaste esta reseña' },
+    429: { description: 'Llegaste al límite de 10 denuncias por día' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewPaths.base}/{reviewId}`,
+  description:
+    'Devuelve la reseña propia, incluso si está oculta por moderación (RN-16). Para cualquier otro usuario responde 404.',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewParamsSchema },
+  responses: {
+    200: {
+      description: 'Reseña propia con su estado de moderación',
+      content: { 'application/json': { schema: reviewResponseSchema } },
+    },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere un cliente verificado' },
+    404: { description: 'No encontramos esta reseña entre las tuyas' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewModerationPaths.base}${reviewModerationPaths.flags}`,
+  description:
+    'Cola de moderación: denuncias abiertas de la más vieja a la más nueva, con la reseña embebida (RN-16). Solo administradores.',
+  security: [{ bearerToken: [] }],
+  request: { query: adminReviewFlagListQuerySchema },
+  responses: {
+    200: {
+      description: 'Denuncias abiertas',
+      content: { 'application/json': { schema: adminReviewFlagListResponseSchema } },
+    },
+    400: { description: 'El cursor no es válido' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewModerationPaths.base}/review-flags/{flagId}/accept`,
+  description:
+    'Acepta la denuncia: oculta la reseña si sigue publicada, la descuenta de la Puntuación (RN-14) y resuelve todas las denuncias abiertas de esa reseña (RN-16).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewFlagItemParamsSchema },
+  responses: {
+    200: {
+      description: 'Denuncias resueltas y si la reseña quedó oculta',
+      content: { 'application/json': { schema: acceptReviewFlagResponseSchema } },
+    },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos esta denuncia' },
+    409: { description: 'Esta denuncia ya fue resuelta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewModerationPaths.base}/review-flags/{flagId}/reject`,
+  description:
+    'Rechaza la denuncia sin cambiar la reseña y resuelve todas las denuncias abiertas de esa reseña (RN-16).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewFlagItemParamsSchema },
+  responses: {
+    200: {
+      description: 'Denuncias resueltas',
+      content: { 'application/json': { schema: rejectReviewFlagResponseSchema } },
+    },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos esta denuncia' },
+    409: { description: 'Esta denuncia ya fue resuelta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewModerationPaths.base}/reviews/{reviewId}/hide`,
+  description:
+    'Oculta una reseña publicada sin denuncia y la descuenta de la Puntuación (RN-14, RN-16). Registra review.hidden.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: reviewParamsSchema,
+    body: { content: { 'application/json': { schema: hideReviewRequestSchema } } },
+  },
+  responses: {
+    204: { description: 'Reseña ocultada' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos esta reseña, o ya estaba borrada' },
+    409: { description: 'La reseña ya está oculta' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${reviewModerationPaths.base}/reviews/{reviewId}/restore`,
+  description:
+    'Restaura una reseña oculta y la suma de vuelta a la Puntuación (RN-14, RN-16). No se puede restaurar una reseña de visita anulada ni una borrada. Registra review.restored.',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewParamsSchema },
+  responses: {
+    204: { description: 'Reseña restaurada' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    404: { description: 'No encontramos esta reseña, o ya estaba borrada' },
+    409: { description: 'La reseña no está oculta o su visita está anulada' },
     503: sessionsUnavailable,
   },
 });
