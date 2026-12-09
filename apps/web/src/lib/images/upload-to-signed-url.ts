@@ -3,8 +3,8 @@
 // Paso 2 de la subida de una foto (plan #74, decisión 5): el navegador sube el archivo directo a
 // Supabase Storage con la URL firmada que dio la API. Es otro origen, así que no pasa por
 // `apiClient`: sin `Authorization`, sin cookies y sin reintentos (el cupo ya se cobró en el paso 1).
-// El cuerpo va binario con su `Content-Type`, que Storage acepta igual que el `FormData` de
-// `uploadToSignedUrl` de storage-js.
+// El cuerpo va binario con su `Content-Type`; según el código de storage-js, Storage lo acepta igual
+// que el `FormData` de su `uploadToSignedUrl`. Todavía no se probó contra un Storage real.
 
 import type { ImageContentType } from '@cartio/shared';
 
@@ -23,6 +23,21 @@ export type UploadToSignedUrl = (
 ) => Promise<void>;
 
 /**
+ * Defensa en profundidad: la URL firmada viene de la API, pero solo se sube a `https:` (`http:` en
+ * desarrollo, para un Storage local). La CSP, además, solo deja salir hacia `STORAGE_ORIGIN`.
+ */
+function isUploadable(uploadUrl: string): boolean {
+  try {
+    const { protocol } = new URL(uploadUrl);
+    return (
+      protocol === 'https:' || (process.env.NODE_ENV === 'development' && protocol === 'http:')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Arma la subida con el `fetch` dado; los tests pasan uno que anota el pedido. Por defecto lee
  * `globalThis.fetch` en cada llamada, no al importar el módulo.
  */
@@ -30,6 +45,7 @@ export function createSignedUploader(
   fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
 ): UploadToSignedUrl {
   return async function uploadToSignedUrl({ uploadUrl, blob, contentType }, { signal } = {}) {
+    if (!isUploadable(uploadUrl)) throw new ApiError(0, 'storage_unavailable');
     let response: Response;
     try {
       response = await fetchImpl(uploadUrl, {

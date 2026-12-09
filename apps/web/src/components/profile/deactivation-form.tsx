@@ -64,7 +64,7 @@ export function DeactivationForm({ profile, onDeactivated }: DeactivationFormPro
             Darte de baja
           </h2>
           <p className="font-sans text-sm text-ink-muted">
-            La cuenta de administración no se da de baja desde la web.
+            Como administrador, no podés darte de baja desde la web.
           </p>
         </section>
       </Card>
@@ -80,6 +80,7 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
     handleSubmit,
     setError,
     setFocus,
+    resetField,
     formState: { errors },
   } = useForm({ resolver, defaultValues: { currentPassword: '' } });
   // Lo que se va a mandar: con valores, el diálogo de confirmación está abierto.
@@ -87,25 +88,30 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
   // Adónde va el foco al cerrarse el diálogo: al botón, al campo de la contraseña o al aviso.
   const closeFocus = useRef<'trigger' | 'password' | 'alert'>('trigger');
   const alertRegion = useRef<HTMLDivElement>(null);
+  // El error que va arriba del formulario. Se guarda acá y no en la mutación, que se reinicia al
+  // fallar para no retener la contraseña en `variables`.
+  const [failure, setFailure] = useState<Error | null>(null);
   const keepNoticeId = useId();
   const reviewsErrorId = useId();
 
-  const failure = mutation.error;
   const isMerchantOwner = failure instanceof ApiError && failure.code === 'merchant_owner';
-  // La contraseña incorrecta va en su campo; cualquier otro error, arriba del formulario.
-  const alertError =
-    failure instanceof ApiError && failure.code === 'incorrect_password' ? null : failure;
 
   function confirm() {
     if (!pending) return;
+    setFailure(null);
     mutation.mutate(pending, {
       onError: (error) => {
+        // Después de un error la contraseña no queda ni en el campo ni en el estado de la mutación.
+        resetField('currentPassword');
+        mutation.reset();
         if (error instanceof ApiError && error.code === 'incorrect_password') {
           // Acá no hay enumeración que evitar: la persona ya está identificada (decisión 9).
+          // La contraseña incorrecta va en su campo; cualquier otro error, arriba del formulario.
           closeFocus.current = 'password';
           setError('currentPassword', { message: error.message });
         } else {
           closeFocus.current = 'alert';
+          setFailure(error);
         }
         setPending(null);
       },
@@ -120,19 +126,21 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
         </h2>
         <p className="font-sans text-sm text-ink-muted">
           Es definitivo: no se puede deshacer. Perdés tus sellos, se cancelan tus canjes pendientes
-          y se borran tus favoritos y tus consultas al asistente. Si sos dueño de un comercio,
-          primero hay que transferirlo a otra persona.
+          y se borran tus favoritos y tus consultas al asistente. Si sos empleado de un comercio,
+          perdés el acceso a su panel. Si sos dueño de un comercio, primero hay que transferirlo a
+          otra persona.
         </p>
 
         <div ref={alertRegion}>
-          <FormAlert error={alertError}>
+          <FormAlert error={failure}>
             {isMerchantOwner ? (
               <p className="mt-2 font-normal">
-                Escribile al equipo de Cartio a{' '}
+                Pedile al administrador de Cartio que transfiera tu comercio a otra persona antes de
+                darte de baja. Podés escribirnos a{' '}
                 <a href={`mailto:${privacyContactEmail}`} className={linkClass}>
                   {privacyContactEmail}
-                </a>{' '}
-                para que transfiera tu comercio a otra persona. Después vas a poder darte de baja.
+                </a>
+                .
               </p>
             ) : null}
           </FormAlert>

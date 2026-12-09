@@ -1,30 +1,41 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/api-error';
 
 import {
-  avatarImageOptions,
   createImagePreparer,
-  imageLayout,
   maxImageBytes,
+  prepareImage,
   type ImageCanvas,
 } from './prepare-image';
 
 type FakeImage = { width: number; height: number; close: () => void };
 
-/**
- * Canvas de prueba: anota lo que se dibuja y codifica en el tipo pedido. Sin WebP, como Safari,
- * devuelve PNG cuando se le pide WebP.
- */
-function createFakeCanvas({ webp = true, bytes = 1000 } = {}) {
+type CanvasOptions = {
+  /** Sin WebP, como Safari: pedirlo devuelve PNG. */
+  webp?: boolean;
+  bytes?: number;
+  /** El navegador no pudo codificar ese formato: `toBlob` devuelve `null`. */
+  failTypes?: string[];
+  noContext?: boolean;
+};
+
+/** Canvas de prueba: anota lo que se dibuja y codifica en el tipo pedido. */
+function createFakeCanvas({
+  webp = true,
+  bytes = 1000,
+  failTypes = [],
+  noContext = false,
+}: CanvasOptions = {}) {
   const drawImage = vi.fn();
   const requestedTypes: (string | undefined)[] = [];
   const canvas: ImageCanvas<FakeImage> = {
     width: 300,
     height: 150,
-    getContext: () => ({ imageSmoothingQuality: 'low', drawImage }),
+    getContext: () => (noContext ? null : { imageSmoothingQuality: 'low', drawImage }),
     toBlob(callback, type) {
       requestedTypes.push(type);
+      if (type && failTypes.includes(type)) return callback(null);
       const encoded = type === 'image/webp' && !webp ? 'image/png' : type;
       callback(new Blob([new Uint8Array(bytes)], { type: encoded ?? 'image/png' }));
     },
@@ -32,7 +43,7 @@ function createFakeCanvas({ webp = true, bytes = 1000 } = {}) {
   return { canvas, drawImage, requestedTypes };
 }
 
-function setup(image: { width: number; height: number }, canvasOptions = {}) {
+function setup(image: { width: number; height: number }, canvasOptions: CanvasOptions = {}) {
   const fakeImage: FakeImage = { ...image, close: vi.fn() };
   const decode = vi.fn(() => Promise.resolve(fakeImage));
   const fake = createFakeCanvas(canvasOptions);
@@ -48,7 +59,13 @@ async function expectInvalidImage(promise: Promise<unknown>) {
   expect(error).toMatchObject({ status: 400, code: 'invalid_image' });
 }
 
-describe('prepareImage (RN-17)', () => {
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+// RN-17 cubre el tipo y el tamaño; el recorte y la escala salen del plan #74, decisión 4.
+describe('prepareImage', () => {
   it.each(['image/gif', 'image/heic', 'application/pdf', ''])(
     'rn17 rechaza %j sin decodificarla',
     async (type) => {
@@ -75,6 +92,22 @@ describe('prepareImage (RN-17)', () => {
       512,
     );
     expect(canvas).toMatchObject({ width: 512, height: 512 });
+  });
+
+  it('con una diferencia impar entre los lados, el recorte redondea hacia abajo', async () => {
+    const { prepare, drawImage, fakeImage } = setup({ width: 801, height: 600 });
+
+    await prepare(photo());
+
+    expect(drawImage).toHaveBeenCalledExactlyOnceWith(fakeImage, 100, 0, 600, 600, 0, 0, 512, 512);
+  });
+
+  it.each(['image/jpeg', 'image/png', 'image/webp'])('rn17 acepta %s', async (type) => {
+    const { prepare, decode } = setup({ width: 800, height: 600 });
+
+    await prepare(photo(type));
+
+    expect(decode).toHaveBeenCalledOnce();
   });
 
   it('recorta al cuadrado centrado una imagen vertical', async () => {
@@ -128,7 +161,7 @@ describe('prepareImage (RN-17)', () => {
     await expectInvalidImage(prepare(photo()));
   });
 
-  it('acepta un resultado de 2 MB justos', async () => {
+  it('rn17 acepta un resultado de 2 MB justos', async () => {
     const { prepare } = setup({ width: 800, height: 600 }, { bytes: maxImageBytes });
     await expect(prepare(photo())).resolves.toMatchObject({ contentType: 'image/webp' });
   });
@@ -141,30 +174,57 @@ describe('prepareImage (RN-17)', () => {
     await expectInvalidImage(prepare(photo()));
   });
 
+  it('una imagen de 0 px es invalid_image y se libera', async () => {
+    const { prepare, fakeImage } = setup({ width: 0, height: 600 });
+    await expectInvalidImage(prepare(photo()));
+    expect(fakeImage.close).toHaveBeenCalledOnce();
+  });
+
+  it('sin contexto 2D es invalid_image', async () => {
+    const { prepare } = setup({ width: 800, height: 600 }, { noContext: true });
+    await expectInvalidImage(prepare(photo()));
+  });
+
+  it('si el navegador no puede codificar ni WebP ni JPEG es invalid_image', async () => {
+    const { prepare, requestedTypes } = setup(
+      { width: 800, height: 600 },
+      { failTypes: ['image/webp', 'image/jpeg'] },
+    );
+    await expectInvalidImage(prepare(photo()));
+    expect(requestedTypes).toEqual(['image/webp', 'image/jpeg']);
+  });
+
+  it('si falla WebP pero JPEG sale, usa JPEG', async () => {
+    const { prepare } = setup({ width: 800, height: 600 }, { failTypes: ['image/webp'] });
+    await expect(prepare(photo())).resolves.toMatchObject({ contentType: 'image/jpeg' });
+  });
+
   it('libera la imagen decodificada, también cuando falla', async () => {
     const ok = setup({ width: 800, height: 600 });
     await ok.prepare(photo());
     expect(ok.fakeImage.close).toHaveBeenCalledOnce();
 
-    const tooBig = setup({ width: 800, height: 600 }, { bytes: maxImageBytes + 1 });
-    await tooBig.prepare(photo()).catch(() => undefined);
-    expect(tooBig.fakeImage.close).toHaveBeenCalledOnce();
+    // Una falla dentro del `try` (sin contexto 2D), para que importe el `finally`.
+    const failing = setup({ width: 800, height: 600 }, { noContext: true });
+    await expectInvalidImage(failing.prepare(photo()));
+    expect(failing.fakeImage.close).toHaveBeenCalledOnce();
   });
 });
 
-describe('imageLayout', () => {
-  it('sin recorte conserva la proporción y limita el lado más largo (fotos de reseñas, #62)', () => {
-    expect(imageLayout(4000, 3000, { maxDimension: 1280, square: false })).toEqual({
-      source: { x: 0, y: 0, width: 4000, height: 3000 },
-      output: { width: 1280, height: 960 },
-    });
-    expect(imageLayout(800, 600, { maxDimension: 1280, square: false }).output).toEqual({
-      width: 800,
-      height: 600,
-    });
-  });
+describe('prepareImage en el navegador', () => {
+  it('decodifica con la orientación de la cámara (from-image), para que la foto vertical no quede acostada', async () => {
+    const createImageBitmap = vi.fn(() =>
+      Promise.resolve({ width: 800, height: 600, close: vi.fn() }),
+    );
+    vi.stubGlobal('createImageBitmap', createImageBitmap);
+    // jsdom no dibuja: sin contexto 2D, el resultado es invalid_image. Acá solo importa la decodificación.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const file = photo();
 
-  it('el avatar es cuadrado de 512 px', () => {
-    expect(avatarImageOptions).toEqual({ maxDimension: 512, square: true });
+    await expectInvalidImage(prepareImage(file));
+
+    expect(createImageBitmap).toHaveBeenCalledExactlyOnceWith(file, {
+      imageOrientation: 'from-image',
+    });
   });
 });

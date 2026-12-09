@@ -1,8 +1,10 @@
 'use client';
 
-// El celular reduce la imagen antes de subirla (RN-17; plan #74, decisión 4): decodifica respetando
-// la orientación de la cámara, recorta o escala en un canvas y la vuelve a codificar en WebP, o en
-// JPEG si el navegador no codifica WebP (Safari). Así sube poco y nunca pasa los 2 MB.
+// El celular reduce la imagen antes de subirla (plan #74, decisión 4): decodifica respetando
+// la orientación de la cámara, recorta al cuadrado centrado en un canvas y la vuelve a codificar en
+// WebP, o en JPEG si el navegador no codifica WebP (Safari). Así sube poco y nunca pasa los 2 MB.
+// Es solo para la foto de perfil: las fotos de reseñas (#62) sumarán su propio ajuste, sin recorte.
+// De RN-17 toma solo lo que comparten las dos: JPG, PNG o WebP y 2 MB como máximo.
 
 import { imageContentTypeSchema, type ImageContentType } from '@cartio/shared';
 
@@ -13,15 +15,8 @@ export const maxImageBytes = 2 * 1024 * 1024;
 
 const encodeQuality = 0.85;
 
-export type PrepareImageOptions = {
-  /** Lado más largo del resultado, en px. Una imagen más chica no se agranda. */
-  maxDimension: number;
-  /** Recorta al cuadrado centrado (avatares) o conserva la proporción (fotos de reseñas, #62). */
-  square: boolean;
-};
-
-/** Foto de perfil: cuadrada de 512 px; un avatar no necesita más. */
-export const avatarImageOptions: PrepareImageOptions = { maxDimension: 512, square: true };
+/** Foto de perfil: cuadrada de 512 px como máximo; un avatar no necesita más. */
+const avatarSize = 512;
 
 export type PreparedImage = { blob: Blob; contentType: ImageContentType };
 
@@ -62,34 +57,15 @@ const browserDeps: PrepareImageDeps<ImageBitmap> = {
 /** El mismo error que da la API para una imagen que no sirve, sin ir a la red. */
 const invalidImage = (): ApiError => new ApiError(400, 'invalid_image');
 
-type Area = { x: number; y: number; width: number; height: number };
-
-/** Qué parte de la imagen se toma y de qué tamaño queda. */
-export function imageLayout(
-  width: number,
-  height: number,
-  { maxDimension, square }: PrepareImageOptions,
-): { source: Area; output: { width: number; height: number } } {
-  if (square) {
-    const side = Math.min(width, height);
-    const output = Math.min(side, maxDimension);
-    return {
-      source: {
-        x: Math.floor((width - side) / 2),
-        y: Math.floor((height - side) / 2),
-        width: side,
-        height: side,
-      },
-      output: { width: output, height: output },
-    };
-  }
-  const scale = Math.min(1, maxDimension / Math.max(width, height));
+/** Qué parte de la imagen se toma (el cuadrado centrado) y de qué lado queda. */
+function squareCrop(width: number, height: number) {
+  const side = Math.min(width, height);
   return {
-    source: { x: 0, y: 0, width, height },
-    output: {
-      width: Math.max(1, Math.round(width * scale)),
-      height: Math.max(1, Math.round(height * scale)),
-    },
+    x: Math.floor((width - side) / 2),
+    y: Math.floor((height - side) / 2),
+    side,
+    // Una imagen más chica que el máximo no se agranda.
+    output: Math.min(side, avatarSize),
   };
 }
 
@@ -99,7 +75,7 @@ function encode<Image>(canvas: ImageCanvas<Image>, type: ImageContentType): Prom
   });
 }
 
-export type PrepareImage = (file: Blob, options?: PrepareImageOptions) => Promise<PreparedImage>;
+export type PrepareImage = (file: Blob) => Promise<PreparedImage>;
 
 /**
  * Arma `prepareImage` con su decodificador y su canvas; los tests pasan dobles. La función rechaza
@@ -109,7 +85,7 @@ export type PrepareImage = (file: Blob, options?: PrepareImageOptions) => Promis
 export function createImagePreparer<Image extends DecodedImage>(
   deps: PrepareImageDeps<Image>,
 ): PrepareImage {
-  return async function prepare(file, options = avatarImageOptions) {
+  return async function prepare(file) {
     if (!imageContentTypeSchema.safeParse(file.type).success) throw invalidImage();
 
     let image: Image;
@@ -121,24 +97,24 @@ export function createImagePreparer<Image extends DecodedImage>(
 
     let blob: Blob | null;
     try {
-      const { source, output } = imageLayout(image.width, image.height, options);
-      if (source.width === 0 || source.height === 0) throw invalidImage();
+      const crop = squareCrop(image.width, image.height);
+      if (crop.side === 0) throw invalidImage();
       const canvas = deps.createCanvas();
-      canvas.width = output.width;
-      canvas.height = output.height;
+      canvas.width = crop.output;
+      canvas.height = crop.output;
       const context = canvas.getContext('2d');
       if (!context) throw invalidImage();
       context.imageSmoothingQuality = 'high';
       context.drawImage(
         image,
-        source.x,
-        source.y,
-        source.width,
-        source.height,
+        crop.x,
+        crop.y,
+        crop.side,
+        crop.side,
         0,
         0,
-        output.width,
-        output.height,
+        crop.output,
+        crop.output,
       );
       // Un navegador que no codifica WebP devuelve PNG (más pesado): se reintenta en JPEG.
       blob = await encode(canvas, 'image/webp');

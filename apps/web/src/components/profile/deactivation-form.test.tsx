@@ -46,6 +46,14 @@ function renderProfile(profile = buildProfile(), tab = signedInTab()) {
   return renderWithSession(<ProfileScreen prepareImage={fakePrepareImage} />, tab);
 }
 
+/** Si alguna mutación de la caché todavía guarda `password` en sus variables. */
+function mutationCacheHolds(tab: ReturnType<typeof createTab>, password: string): boolean {
+  return tab.queryClient
+    .getMutationCache()
+    .getAll()
+    .some((mutation) => JSON.stringify(mutation.state.variables ?? null).includes(password));
+}
+
 /** Cuerpo de cada `POST /me/deactivate`; responde con `respond`. */
 function serveDeactivation(
   respond: () => Response = () => new HttpResponse(null, { status: 204 }),
@@ -99,8 +107,19 @@ describe('/perfil: baja, formulario', screenTimeout, () => {
     expect(screen.getByRole('radio', { name: /Conservarlas/ })).toHaveProperty('checked', false);
     expect(deleteOption()).toHaveProperty('checked', false);
     screen.getByRole('group', { name: '¿Qué hacemos con tus reseñas?' });
-    screen.getByText(/Si sos dueño de un comercio, primero hay que transferirlo/);
     await expectNoAxeViolations(container);
+  });
+
+  it('rn23 antes de decidir avisa que es definitivo y todo lo que se pierde', async () => {
+    renderProfile();
+
+    await screen.findByLabelText('Tu contraseña');
+    screen.getByText(
+      'Es definitivo: no se puede deshacer. Perdés tus sellos, se cancelan tus canjes pendientes ' +
+        'y se borran tus favoritos y tus consultas al asistente. Si sos empleado de un comercio, ' +
+        'perdés el acceso a su panel. Si sos dueño de un comercio, primero hay que transferirlo a ' +
+        'otra persona.',
+    );
   });
 
   it('rn23 sin elegir qué hacer con las reseñas, el error se anuncia en el grupo y no sale nada', async () => {
@@ -115,7 +134,7 @@ describe('/perfil: baja, formulario', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('sin contraseña el error se anuncia en el campo y no sale nada', async () => {
+  it('rn23 sin contraseña el error se anuncia en el campo y no sale nada', async () => {
     renderProfile();
 
     await fillAndSubmit('keep', '');
@@ -132,7 +151,7 @@ describe('/perfil: baja, formulario', screenTimeout, () => {
     await screen.findByLabelText('Nombre');
     expect(screen.queryByLabelText('Tu contraseña')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Darme de baja' })).toBeNull();
-    screen.getByText('La cuenta de administración no se da de baja desde la web.');
+    screen.getByText('Como administrador, no podés darte de baja desde la web.');
   });
 });
 
@@ -141,7 +160,7 @@ describe('/perfil: baja, confirmación', screenTimeout, () => {
     ['keep', 'Tus reseñas quedan publicadas, firmadas como «Usuario dado de baja».'],
     ['delete', 'Tus reseñas se borran, con sus fotos.'],
   ] as const)(
-    'el diálogo resume la elección %s y "Cancelar" no llama a la API',
+    'rn23 el diálogo resume la elección %s y "Cancelar" no llama a la API',
     async (choice, summary) => {
       // Sin handler de POST /me/deactivate: si saliera el pedido, el test falla.
       const { container } = renderProfile();
@@ -198,12 +217,15 @@ describe('/perfil: baja, confirmación', screenTimeout, () => {
       '/me/deactivate',
       () => new HttpResponse(null, { status: 204 }),
     );
-    renderProfile();
+    const tab = signedInTab();
+    renderProfile(buildProfile(), tab);
 
     const user = await fillAndSubmit('delete');
     const dialog = await screen.findByRole('dialog');
     await user.click(confirmButton(dialog));
     await waitFor(() => expect(handler).toHaveBeenCalledOnce());
+    // Control de `mutationCacheHolds`: mientras el pedido sale, la contraseña sí está en la caché.
+    expect(mutationCacheHolds(tab, 'secreta-123')).toBe(true);
 
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveProperty(
       'disabled',
@@ -232,7 +254,7 @@ describe('/perfil: baja, confirmación', screenTimeout, () => {
 });
 
 describe('/perfil: baja, errores', screenTimeout, () => {
-  it('403 incorrect_password: el error queda en el campo con el foco ahí, el diálogo se cierra y la sesión sigue', async () => {
+  it('rn23 403 incorrect_password: el error queda en el campo con el foco ahí, el diálogo se cierra y la sesión sigue', async () => {
     serveDeactivation(() => problem(403, 'incorrect_password'));
     const tab = signedInTab();
     const { container } = renderProfile(buildProfile(), tab);
@@ -245,6 +267,9 @@ describe('/perfil: baja, errores', screenTimeout, () => {
     await waitFor(() => expect(document.activeElement).toBe(password));
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(describedBy(password)).toContain('La contraseña no es correcta');
+    // La contraseña no queda en el campo ni en la caché de mutaciones después de un error.
+    expect(password).toHaveProperty('value', '');
+    await waitFor(() => expect(mutationCacheHolds(tab, 'equivocada-1')).toBe(false));
     // El error del campo no se repite arriba como alerta.
     expect(screen.queryByRole('alert')).toBeNull();
     expect(tab.session.getAccessToken()).toBe('token-actual');
@@ -267,7 +292,9 @@ describe('/perfil: baja, errores', screenTimeout, () => {
     expect(alert.textContent).toContain(
       'No podés darte de baja mientras tu comercio no se transfiera a otra persona',
     );
-    expect(alert.textContent).toContain('Escribile al equipo de Cartio');
+    expect(alert.textContent).toContain(
+      'Pedile al administrador de Cartio que transfiera tu comercio a otra persona antes de darte de baja',
+    );
     const contact = within(alert).getByRole('link', { name: privacyContactEmail });
     expect(contact.getAttribute('href')).toBe(`mailto:${privacyContactEmail}`);
     expect(screen.queryByRole('heading', { name: 'Te diste de baja' })).toBeNull();
@@ -288,6 +315,8 @@ describe('/perfil: baja, errores', screenTimeout, () => {
     expect(alert.textContent).toBe('Algo salió mal de nuestro lado. Probá de nuevo en un momento');
     await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(within(alert).queryByRole('link')).toBeNull();
+    expect(screen.getByLabelText('Tu contraseña')).toHaveProperty('value', '');
+    await waitFor(() => expect(mutationCacheHolds(tab, 'secreta-123')).toBe(false));
     expect(tab.session.getAccessToken()).toBe('token-actual');
   });
 

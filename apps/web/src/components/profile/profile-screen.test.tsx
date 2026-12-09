@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserNav } from '@/components/auth/user-nav';
 
-import ProfilePage from '../../../app/perfil/page';
+import ProfilePage, { metadata } from '../../../app/perfil/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { fakePrepareImage, imageFile } from '../../../test/images';
 import { server } from '../../../test/msw-server';
 import { buildProfile } from '../../../test/profile';
-import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import { apiUrl, createTab, heldPost, renderWithSession } from '../../../test/session';
 import { ProfileScreen } from './profile-screen';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -67,6 +67,10 @@ const dataSection = () => screen.getByRole('region', { name: 'Tus datos' });
 const screenTimeout = { timeout: 15_000 };
 
 describe('/perfil: acceso y carga', screenTimeout, () => {
+  it('no se indexa: es una pantalla con sesión', () => {
+    expect(metadata.robots).toEqual({ index: false });
+  });
+
   it('sin sesión lleva al login y vuelve al perfil', async () => {
     renderWithSession(<ProfilePage />);
 
@@ -74,7 +78,7 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
     expect(screen.queryByRole('heading', { name: 'Tu perfil' })).toBeNull();
   });
 
-  it('muestra el nombre, el email como texto con su aclaración y la inicial sin foto', async () => {
+  it('rn22 muestra el nombre, el email como texto con su aclaración y la inicial sin foto', async () => {
     serveMe();
     const { container } = renderProfile();
 
@@ -102,6 +106,26 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
     expect(image.getAttribute('src')).toBe(photoUrl);
     screen.getByLabelText('Cambiar foto');
     screen.getByRole('button', { name: 'Quitar foto' });
+  });
+
+  it('mientras carga el perfil muestra el esqueleto, sin el formulario', async () => {
+    const gate = Promise.withResolvers<void>();
+    server.use(
+      http.get(apiUrl('/me'), async () => {
+        await gate.promise;
+        return HttpResponse.json(buildProfile());
+      }),
+    );
+    const { container } = renderProfile();
+
+    await screen.findByText('Cargando tu perfil…');
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByLabelText('Nombre')).toBeNull();
+
+    gate.resolve();
+
+    await screen.findByLabelText('Nombre');
+    expect(screen.queryByText('Cargando tu perfil…')).toBeNull();
   });
 
   it('si el perfil no carga, avisa y deja reintentar', async () => {
@@ -234,6 +258,7 @@ describe('/perfil: nombre', screenTimeout, () => {
 
 /** Los tres pasos de la subida; cada uno con la respuesta dada. */
 function serveUpload({
+  storage = () => HttpResponse.json({ Key: `imagenes/${objectPath}` }),
   uploadUrl = () =>
     HttpResponse.json(
       photoUploadResponseSchema.parse({
@@ -244,7 +269,7 @@ function serveUpload({
       { status: 201 },
     ),
   confirm = () => HttpResponse.json(buildProfile({ photoUrl })),
-}: { uploadUrl?: () => Response; confirm?: () => Response } = {}) {
+}: { uploadUrl?: () => Response; storage?: () => Response; confirm?: () => Response } = {}) {
   const steps: string[] = [];
   server.use(
     http.post(apiUrl('/me/photo/upload-url'), () => {
@@ -253,7 +278,7 @@ function serveUpload({
     }),
     http.put(`https://storage.test${storagePath}`, () => {
       steps.push('storage');
-      return HttpResponse.json({ Key: `imagenes/${objectPath}` });
+      return storage();
     }),
     http.put(apiUrl('/me/photo'), () => {
       steps.push('confirm');
@@ -292,6 +317,16 @@ describe('/perfil: foto', screenTimeout, () => {
       'La imagen tiene que ser JPG, PNG o WebP de 2 MB como máximo',
     ],
     [
+      'rn17 una ruta que la API no reconoce',
+      { confirm: () => problem(400, 'invalid_photo_path') },
+      'No pudimos usar esa foto. Subila de nuevo',
+    ],
+    [
+      'un fallo de Storage al subir el archivo',
+      { storage: () => HttpResponse.json({ error: 'x' }, { status: 500 }) },
+      'El servicio de imágenes no responde. Probá de nuevo en un momento',
+    ],
+    [
       'Storage sin configurar',
       { uploadUrl: () => problem(503, 'storage_not_configured') },
       'La carga de imágenes no está disponible',
@@ -311,6 +346,27 @@ describe('/perfil: foto', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
+  it('rnf08 mientras sube no deja elegir otra foto ni quitar la actual', async () => {
+    // El cupo se cobra en el primer paso: una segunda selección gastaría otro.
+    serveMe(buildProfile({ photoUrl }));
+    const { handler, release } = heldPost('/me/photo/upload-url', () =>
+      problem(429, 'rate_limited'),
+    );
+    const user = userEvent.setup({ delay: null });
+    renderProfile();
+
+    await user.upload(await screen.findByLabelText('Cambiar foto'), imageFile());
+    await waitFor(() => expect(handler).toHaveBeenCalledOnce());
+
+    expect(statusOf(photoSection()).textContent).toBe('Subiendo tu foto…');
+    expect(screen.getByLabelText('Cambiar foto')).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Quitar foto' })).toHaveProperty('disabled', true);
+
+    release();
+    await within(photoSection()).findByRole('alert');
+    expect(screen.getByLabelText('Cambiar foto')).toHaveProperty('disabled', false);
+  });
+
   it('rn17 un GIF se rechaza en el celular, sin ir a la red', async () => {
     // Sin handlers de la subida: si saliera un pedido, el test falla. `applyAccept: false` simula
     // elegir "Todos los archivos" en el selector.
@@ -327,7 +383,7 @@ describe('/perfil: foto', screenTimeout, () => {
     expect(alert.textContent).toBe('La imagen tiene que ser JPG, PNG o WebP de 2 MB como máximo');
   });
 
-  it('el selector solo ofrece JPG, PNG y WebP', async () => {
+  it('rn17 el selector solo ofrece JPG, PNG y WebP', async () => {
     serveMe();
     renderProfile();
 

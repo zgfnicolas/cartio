@@ -91,7 +91,7 @@ export function ProfilePhoto({ profile, prepareImage }: ProfilePhotoProps) {
                 className={cn(
                   buttonVariants({ variant: 'secondary' }),
                   'cursor-pointer',
-                  'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
+                  'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue',
                   'peer-disabled:pointer-events-none peer-disabled:bg-sunken peer-disabled:text-ink-muted peer-disabled:shadow-none',
                 )}
               >
@@ -129,7 +129,7 @@ export function ProfilePhoto({ profile, prepareImage }: ProfilePhotoProps) {
                 <DialogHeader>
                   <DialogTitle>¿Quitar tu foto?</DialogTitle>
                   <DialogDescription>
-                    En tu perfil y en tus reseñas va a aparecer la inicial de tu nombre.
+                    En tu perfil va a aparecer la inicial de tu nombre.
                   </DialogDescription>
                 </DialogHeader>
                 <FormAlert error={remove.error} />

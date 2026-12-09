@@ -22,6 +22,9 @@ export function useDeactivation({ onDeactivated }: DeactivationOptions = {}) {
   const client = useSessionApiClient();
   const { clearLocalSession } = useSession();
   return useMutation({
+    // La contraseña viaja en las variables de la mutación: sin `gcTime: 0`, la caché las guardaría
+    // unos 5 minutos después de que se desmonta el formulario.
+    gcTime: 0,
     mutationFn: (values: DeactivateAccountRequest) =>
       client.post('/me/deactivate', {
         auth: true,

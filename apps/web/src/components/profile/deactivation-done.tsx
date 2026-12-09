@@ -15,7 +15,7 @@ export function DeactivationDone() {
     <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col justify-center gap-6 px-4 py-12">
       <ScreenHeading focusOnMount>Te diste de baja</ScreenHeading>
       <p className="text-ink-muted">
-        Cerramos tu sesión y tu cuenta quedó dada de baja. Gracias por haber usado Cartio.
+        Cerramos tu sesión y tu baja quedó confirmada. Gracias por haber usado Cartio.
       </p>
       <Button asChild className="self-start">
         <Link href={routes.home}>Ir al inicio</Link>

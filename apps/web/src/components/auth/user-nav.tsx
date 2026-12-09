@@ -3,11 +3,11 @@
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 
+import { UserAvatar } from '@/components/profile/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { UserAvatar } from '@/components/profile/user-avatar';
 import { routes } from '@/lib/routes';
 
 import { EmailVerificationNotice } from './email-verification-notice';

@@ -48,6 +48,8 @@ export function UserAvatar({ name, photoUrl, alt, size = 'lg', className }: User
         width={sizePixels[size]}
         height={sizePixels[size]}
         decoding="async"
+        // La dirección de la página no le sirve a Storage.
+        referrerPolicy="no-referrer"
         onError={() => setFailedUrl(photoUrl)}
         className={cn(base, 'object-cover')}
       />

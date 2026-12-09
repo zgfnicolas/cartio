@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +102,26 @@ describe('useDeactivation (RN-23)', () => {
     expect(tab.hint.has()).toBe(true);
     expect(tab.queryClient.getQueryData(currentUserQueryKey)).toEqual(buildProfile());
     expect(tab.posted).toEqual([]);
+  });
+
+  it('al desmontarse no deja la contraseña en la caché de mutaciones (gcTime: 0)', async () => {
+    server.use(http.post(apiUrl('/me/deactivate'), () => problem(403, 'incorrect_password')));
+    const tab = createTab();
+    tab.session.setAccessToken('token-actual');
+    const { result, unmount } = renderHook(() => useDeactivation(), {
+      wrapper: sessionWrapper(tab),
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ currentPassword: 'secreta-123', reviews: 'keep' }),
+      ).rejects.toMatchObject({ code: 'incorrect_password' });
+    });
+    expect(tab.queryClient.getMutationCache().getAll()).toHaveLength(1);
+
+    unmount();
+
+    await waitFor(() => expect(tab.queryClient.getMutationCache().getAll()).toEqual([]));
   });
 
   it('rn23 sin elección sobre las reseñas no sale a la red', async () => {

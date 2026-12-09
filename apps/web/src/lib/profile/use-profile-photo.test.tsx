@@ -1,7 +1,7 @@
 import { photoUploadResponseSchema } from '@cartio/shared';
 import { act, renderHook } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/api-error';
 import { currentUserQueryKey } from '@/lib/auth/use-current-user';
@@ -31,6 +31,11 @@ const preparedBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' 
 const fakePrepareImage = vi.fn<PrepareImage>(() =>
   Promise.resolve({ blob: preparedBlob, contentType: 'image/webp' }),
 );
+
+// El doble es compartido por el archivo: se limpia para que ningún test vea las llamadas de otro.
+beforeEach(() => {
+  fakePrepareImage.mockClear();
+});
 
 const file = () => new File([new Uint8Array(10)], 'foto.jpg', { type: 'image/jpeg' });
 
@@ -109,7 +114,7 @@ describe('useProfilePhoto: subir', () => {
       storage: { contentType: 'image/webp', authorization: null, size: 3 },
       confirm: { path: objectPath },
     });
-    expect(fakePrepareImage).toHaveBeenCalledWith(expect.any(File));
+    expect(fakePrepareImage).toHaveBeenCalledExactlyOnceWith(expect.any(File));
     expect(tab.queryClient.getQueryData(currentUserQueryKey)).toEqual(withPhoto);
   });
 
@@ -125,7 +130,7 @@ describe('useProfilePhoto: subir', () => {
     expect(tab.queryClient.getQueryData(currentUserQueryKey)).toEqual(original);
   });
 
-  it('si falla la subida a Storage no confirma ni reintenta', async () => {
+  it('rnf08 si falla la subida a Storage no confirma ni reintenta, porque el cupo ya se cobró', async () => {
     const { handlers } = serveUpload({
       storage: () => HttpResponse.json({ error: 'x' }, { status: 500 }),
     });

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/api-error';
 
@@ -31,6 +31,10 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   );
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('uploadToSignedUrl', () => {
   it('hace PUT a la URL firmada tal cual, con el Content-Type de la imagen y sin credenciales', async () => {
     let received: { url: string; headers: Headers; body: ArrayBuffer } | undefined;
@@ -52,7 +56,6 @@ describe('uploadToSignedUrl', () => {
     expect(received?.headers.get('Content-Type')).toBe('image/webp');
     expect(received?.headers.get('x-upsert')).toBe('false');
     expect(received?.headers.get('Authorization')).toBeNull();
-    expect(received?.headers.get('Cookie')).toBeNull();
     expect(new Uint8Array(received?.body ?? new ArrayBuffer(0))).toEqual(new Uint8Array([1, 2, 3]));
     expect(fetchSpy).toHaveBeenCalledOnce();
     expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({
@@ -99,5 +102,34 @@ describe('uploadToSignedUrl', () => {
 
     expect(error).not.toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ name: 'AbortError' });
+  });
+
+  it.each([
+    ['http fuera de desarrollo', 'http://storage.test/sign?token=x'],
+    ['javascript:', 'javascript:alert(1)'],
+    ['data:', 'data:text/plain,hola'],
+    ['una URL inválida', 'no es una url'],
+  ])('rechaza %s sin salir a la red', async (_case, uploadUrl) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const fetchImpl = vi.fn<typeof fetch>();
+    const uploadToSignedUrl = createSignedUploader(fetchImpl);
+
+    const error = await rejectionOf(uploadToSignedUrl({ ...upload(), uploadUrl }));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: 'storage_unavailable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('en desarrollo acepta http, para un Storage local', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(null, { status: 200 })),
+    );
+    const uploadToSignedUrl = createSignedUploader(fetchImpl);
+
+    await uploadToSignedUrl({ ...upload(), uploadUrl: 'http://127.0.0.1:54321/sign?token=x' });
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 });

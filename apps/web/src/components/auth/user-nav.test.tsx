@@ -52,7 +52,7 @@ describe('UserNav', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('el saludo lleva al perfil, con la inicial o con la foto', async () => {
+  it('el saludo lleva al perfil, con la foto', async () => {
     serveProfile(buildProfile({ photoUrl: 'https://storage.test/avatars/ana.webp' }));
     const { container } = renderWithSession(<UserNav />, signedInTab());
 
@@ -60,6 +60,19 @@ describe('UserNav', screenTimeout, () => {
     expect(link.getAttribute('href')).toBe('/perfil');
     // La foto es decorativa: el nombre ya está en el enlace.
     expect(link.querySelector('img')?.getAttribute('alt')).toBe('');
+    await expectNoAxeViolations(container);
+  });
+
+  it('el saludo lleva al perfil, con la inicial cuando no hay foto', async () => {
+    serveProfile();
+    const { container } = renderWithSession(<UserNav />, signedInTab());
+
+    const link = await screen.findByRole('link', { name: 'Hola, Ana' });
+    expect(link.getAttribute('href')).toBe('/perfil');
+    expect(link.querySelector('img')).toBeNull();
+    const initial = link.querySelector('[data-slot="avatar-initial"]');
+    expect(initial?.textContent).toBe('A');
+    expect(initial?.getAttribute('aria-hidden')).toBe('true');
     await expectNoAxeViolations(container);
   });
 
