@@ -7,7 +7,7 @@ import LoginPage from '../../../app/ingresar/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
-import { serveProfile } from '../../../test/profile';
+import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession, sessionResponse } from '../../../test/session';
 import { UserNav } from './user-nav';
 
@@ -49,6 +49,17 @@ describe('UserNav', screenTimeout, () => {
 
     await screen.findByText('Hola, Ana');
     screen.getByRole('button', { name: 'Cerrar sesión' });
+    await expectNoAxeViolations(container);
+  });
+
+  it('el saludo lleva al perfil, con la inicial o con la foto', async () => {
+    serveProfile(buildProfile({ photoUrl: 'https://storage.test/avatars/ana.webp' }));
+    const { container } = renderWithSession(<UserNav />, signedInTab());
+
+    const link = await screen.findByRole('link', { name: 'Hola, Ana' });
+    expect(link.getAttribute('href')).toBe('/perfil');
+    // La foto es decorativa: el nombre ya está en el enlace.
+    expect(link.querySelector('img')?.getAttribute('alt')).toBe('');
     await expectNoAxeViolations(container);
   });
 

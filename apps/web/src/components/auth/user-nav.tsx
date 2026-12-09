@@ -7,15 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { UserAvatar } from '@/components/profile/user-avatar';
 import { routes } from '@/lib/routes';
 
 import { EmailVerificationNotice } from './email-verification-notice';
 import { FormAlert } from './form-alert';
 
 /**
- * Acceso del Usuario en el inicio provisorio: "Ingresar" sin sesión; con sesión, el nombre y "Cerrar
- * sesión", más el aviso de verificación del email si falta (plan #72). Si el logout falla, la
- * sesión sigue abierta y se muestra el error (plan #73, decisión 10).
+ * Acceso del Usuario en el inicio provisorio: "Ingresar" sin sesión; con sesión, el saludo (que lleva
+ * al perfil, plan #74) y "Cerrar sesión", más el aviso de verificación del email si falta (plan
+ * #72). Si el logout falla, la sesión sigue abierta y se muestra el error (plan #73, decisión 10).
  */
 export function UserNav() {
   const { status, logout } = useSession();
@@ -50,10 +51,17 @@ export function UserNav() {
               <span className="sr-only">Cargando tu nombre…</span>
               <Skeleton className="h-5 w-24" />
             </span>
+          ) : user.data ? (
+            // Plan #74, decisión 13: el saludo lleva al perfil hasta que haya navegación (#75).
+            <Link
+              href={routes.profile}
+              className="inline-flex min-h-11 items-center gap-2 font-sans text-sm font-semibold text-blue underline underline-offset-4"
+            >
+              <UserAvatar name={user.data.name} photoUrl={user.data.photoUrl} alt="" size="sm" />
+              <span>{`Hola, ${user.data.name}`}</span>
+            </Link>
           ) : (
-            <p className="font-sans text-sm font-semibold">
-              {user.data ? `Hola, ${user.data.name}` : 'Sesión iniciada'}
-            </p>
+            <p className="font-sans text-sm font-semibold">Sesión iniciada</p>
           )}
           <Button
             variant="secondary"
