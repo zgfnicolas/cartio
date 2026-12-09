@@ -29,6 +29,12 @@ export function createReviewsRouter(service: ReviewsService, authenticate: Reque
     await controller.create(req.user?.id, input, res);
   });
 
+  // RN-16: el autor ve su reseña aunque esté oculta; para cualquier otro es 404.
+  router.get(reviewPaths.review, noStore, ...verifiedCustomer, async (req, res) => {
+    const { reviewId } = reviewParamsSchema.parse(req.params);
+    await controller.get(req.user?.id, reviewId.toLowerCase(), res);
+  });
+
   // RN-13: solo el autor; la autoría, las 48 h y el estado los valida el servicio.
   router.patch(reviewPaths.review, noStore, ...verifiedCustomer, async (req, res) => {
     const { reviewId } = reviewParamsSchema.parse(req.params);

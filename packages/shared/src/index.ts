@@ -209,6 +209,21 @@ export {
   type StampCardsResponse,
 } from './stamp-cards.ts';
 export {
+  acceptReviewFlagResponseSchema,
+  adminReviewFlagListQuerySchema,
+  adminReviewFlagListResponseSchema,
+  adminReviewFlagSchema,
+  createReviewFlagRequestSchema,
+  hideReviewRequestSchema,
+  rejectReviewFlagResponseSchema,
+  reviewFlagItemParamsSchema,
+  reviewFlagResponseSchema,
+  type AdminReviewFlagListQuery,
+  type AdminReviewFlagListResponse,
+  type CreateReviewFlagRequest,
+  type HideReviewRequest,
+} from './review-flags.ts';
+export {
   createRewardRequestSchema,
   rewardNameSchema,
   rewardResponseSchema,

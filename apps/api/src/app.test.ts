@@ -70,8 +70,15 @@ describe('app', () => {
     assert.deepEqual(Object.keys(profile['/api/v1/reviews'] ?? {}), ['post']);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}'] ?? {}).sort(), [
       'delete',
+      'get',
       'patch',
     ]);
+    assert.ok(profile['/api/v1/reviews/{reviewId}/flags']?.post);
+    assert.ok(profile['/api/v1/admin/review-flags']?.get);
+    assert.ok(profile['/api/v1/admin/review-flags/{flagId}/accept']?.post);
+    assert.ok(profile['/api/v1/admin/review-flags/{flagId}/reject']?.post);
+    assert.ok(profile['/api/v1/admin/reviews/{reviewId}/hide']?.post);
+    assert.ok(profile['/api/v1/admin/reviews/{reviewId}/restore']?.post);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}/photos'] ?? {}), ['post']);
     assert.ok(profile['/api/v1/reviews/{reviewId}/photos/upload-url']?.post);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}/photos/{photoId}'] ?? {}), [
