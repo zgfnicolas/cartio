@@ -9,7 +9,7 @@ import {
 } from './filters';
 
 describe('filtros de comercios en la URL', () => {
-  it('parsea todos los filtros válidos', () => {
+  it('rn14 parsea todos los filtros válidos ordenando listas de forma canónica', () => {
     const params = new URLSearchParams(
       'type=cafe&openNow=true&minScore=4.5&priceRange=3,1&tags=vegan,gluten_free',
     );
@@ -19,11 +19,11 @@ describe('filtros de comercios en la URL', () => {
       openNow: true,
       minScore: 4.5,
       priceRange: [1, 3],
-      tags: ['vegan', 'gluten_free'],
+      tags: ['gluten_free', 'vegan'],
     });
   });
 
-  it('descarta solo los parámetros inválidos y conserva los válidos', () => {
+  it('rn14 descarta solo los parámetros inválidos y conserva los válidos', () => {
     const params = new URLSearchParams(
       'type=inventado&openNow=true&minScore=4.3&priceRange=2,99,2&tags=vegan,inventado,vegan',
     );

@@ -26,6 +26,10 @@ describe('MerchantCard', () => {
 
     const link = screen.getByRole('link', { name: /Café Sur/i });
     expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://example.com/cafe-sur.jpg');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(img?.getAttribute('loading')).toBe('eager');
     screen.getByText('Cafetería');
     screen.getByText('4,5');
     screen.getByText('(12)');
@@ -56,8 +60,26 @@ describe('MerchantCard', () => {
     screen.getByText('Nuevo');
     screen.getByText('Cerrado');
     screen.getByText('Panadería');
+    screen.getByText('P');
+    expect(container.querySelector('img')).toBeNull();
     expect(screen.getByLabelText('Rango de precio: 1 de 4').textContent).toBe('$');
 
     await expectNoAxeViolations(container);
+  });
+
+  it('usa logoUrl con carga diferida cuando falta coverUrl', () => {
+    const { container } = render(
+      <MerchantCard
+        merchant={{
+          ...baseMerchant,
+          coverUrl: null,
+          logoUrl: 'https://example.com/logo.png',
+        }}
+      />,
+    );
+
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://example.com/logo.png');
+    expect(img?.getAttribute('loading')).toBe('lazy');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loginPath, routes, safeNextPath } from './routes';
+import { loginPath, merchantPath, routes, safeNextPath } from './routes';
 
 const origin = 'https://cartio.example';
 
@@ -20,6 +20,11 @@ describe('routes', () => {
   it('loginPath codifica la ruta de vuelta en next', () => {
     expect(loginPath('/perfil')).toBe('/ingresar?next=%2Fperfil');
     expect(loginPath('/perfil?x=1&y=2')).toBe('/ingresar?next=%2Fperfil%3Fx%3D1%26y%3D2');
+  });
+
+  it('merchantPath arma la ruta pública codificando el slug', () => {
+    expect(merchantPath('cafe-sur')).toBe('/comercios/cafe-sur');
+    expect(merchantPath('cafe sur')).toBe('/comercios/cafe%20sur');
   });
 });
 

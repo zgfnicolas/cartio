@@ -1,10 +1,13 @@
+import { merchantListResponseSchema } from '@cartio/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
+import { ApiError } from '../api/api-error';
 import { useMerchantsList } from './use-merchants-list';
 
 const merchantA = {
@@ -75,5 +78,34 @@ describe('useMerchantsList', () => {
       '?type=cafe&openNow=true',
       '?type=cafe&openNow=true&cursor=page-2',
     ]);
+  });
+
+  it('propaga ApiError cuando la API responde con problem+json', async () => {
+    server.use(http.get('*/api/v1/merchants', () => problem(500, 'internal_error')));
+
+    const { result } = renderHook(() => useMerchantsList({}), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBeInstanceOf(ApiError);
+    expect((result.current.error as ApiError).code).toBe('internal_error');
+  });
+
+  it('valida la respuesta con merchantListResponseSchema', async () => {
+    server.use(
+      http.get('*/api/v1/merchants', () =>
+        HttpResponse.json(
+          merchantListResponseSchema.parse({ items: [merchantA], nextCursor: null }),
+        ),
+      ),
+    );
+
+    const { result } = renderHook(() => useMerchantsList({}), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.pages[0]?.items[0]?.slug).toBe('cafe-sur');
   });
 });

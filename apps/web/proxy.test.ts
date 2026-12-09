@@ -28,6 +28,7 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("img-src 'self' data: blob: https://*.supabase.co");
     expect(csp).not.toContain('unsafe-inline');
   });
 

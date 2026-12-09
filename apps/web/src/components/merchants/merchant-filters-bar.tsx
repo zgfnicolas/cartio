@@ -20,11 +20,10 @@ export type MerchantFiltersBarProps = {
 
 const quickChipClass = (active: boolean) =>
   cn(
-    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border-2 border-ink px-3 py-2 font-sans text-sm font-semibold whitespace-nowrap',
+    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-ink px-3 py-2 font-sans text-sm font-semibold whitespace-nowrap shadow-sm',
     'motion-safe:transition-[transform,box-shadow] motion-safe:duration-120',
-    active
-      ? 'bg-orange text-ink shadow-none'
-      : 'bg-paper text-ink shadow-sm hover:-translate-y-0.5',
+    'hover:-translate-y-0.5 motion-reduce:hover:translate-y-0',
+    active ? 'bg-blue-soft text-ink' : 'bg-paper text-ink',
   );
 
 export function MerchantFiltersBar({ filters, onChange }: MerchantFiltersBarProps) {
@@ -93,7 +92,7 @@ export function MerchantFiltersBar({ filters, onChange }: MerchantFiltersBarProp
           <button
             type="button"
             onClick={() => onChange({})}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm border-2 border-ink bg-sunken px-3 py-2 font-sans text-sm font-semibold whitespace-nowrap text-ink"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-sunken px-3 py-2 font-sans text-sm font-semibold whitespace-nowrap text-ink"
           >
             <X aria-hidden="true" className="size-4" />
             Limpiar filtros

@@ -19,6 +19,7 @@ export type MerchantCardProps = {
 
 export function MerchantCard({ merchant, priority = false }: MerchantCardProps) {
   const imageUrl = merchant.coverUrl ?? merchant.logoUrl;
+  // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
     !merchant.isNew && merchant.averageScore !== null
       ? merchant.averageScore.toFixed(1).replace('.', ',')
@@ -26,7 +27,7 @@ export function MerchantCard({ merchant, priority = false }: MerchantCardProps) 
 
   return (
     <Card asChild interactive className="overflow-hidden p-0">
-      <Link href={merchantPath(merchant.slug)} className="group block focus-visible:outline-none">
+      <Link href={merchantPath(merchant.slug)} className="group">
         <div className="relative aspect-16/9 w-full overflow-hidden border-b-2 border-ink bg-sunken">
           {imageUrl ? (
             <img
@@ -69,7 +70,7 @@ export function MerchantCard({ merchant, priority = false }: MerchantCardProps) 
               <Badge variant="default">{MERCHANT_TYPE_LABELS[merchant.typeSlug]}</Badge>
               {scoreFormatted !== null ? (
                 <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink">
-                  <Star aria-hidden="true" className="size-3.5 fill-orange text-ink" />
+                  <Star aria-hidden="true" className="size-3.5 fill-mustard text-ink" />
                   <span>{scoreFormatted}</span>
                   <span className="font-normal text-ink-muted">({merchant.reviewCount})</span>
                 </span>

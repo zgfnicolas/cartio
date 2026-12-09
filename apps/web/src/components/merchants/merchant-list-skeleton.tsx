@@ -10,9 +10,9 @@ export function MerchantListSkeleton({ count = 6 }: MerchantListSkeletonProps) {
     <div
       role="status"
       aria-busy="true"
-      aria-label="Cargando comercios"
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
+      <span className="sr-only">Cargando comercios…</span>
       {Array.from({ length: count }, (_, index) => (
         <Card key={index} className="overflow-hidden p-0">
           <Skeleton className="aspect-16/9 w-full rounded-none border-b-2 border-ink" />

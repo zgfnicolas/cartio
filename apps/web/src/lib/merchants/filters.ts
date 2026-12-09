@@ -19,6 +19,7 @@ export type MerchantFilters = {
 
 type SearchParamsLike = Pick<URLSearchParams, 'get'>;
 
+// RN-14: Puntuación mínima en pasos de media estrella; deja afuera a los "Nuevo".
 const minScoreParamSchema = merchantListQuerySchema.shape.minScore.unwrap();
 
 function parseCommaList<T>(
@@ -72,7 +73,7 @@ export function parseMerchantFilters(searchParams: SearchParamsLike): MerchantFi
     return parsed.success ? parsed.data : undefined;
   });
   if (tags) {
-    filters.tags = tags;
+    filters.tags = [...tags].sort();
   }
 
   return filters;
@@ -89,7 +90,7 @@ export function serializeMerchantFilters(filters: MerchantFilters): URLSearchPar
     params.set('priceRange', uniqueSorted.join(','));
   }
   if (filters.tags && filters.tags.length > 0) {
-    const uniqueTags = [...new Set(filters.tags)];
+    const uniqueTags = [...new Set(filters.tags)].sort();
     params.set('tags', uniqueTags.join(','));
   }
   return params;

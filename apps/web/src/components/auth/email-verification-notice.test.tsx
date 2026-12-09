@@ -2,7 +2,7 @@ import { registerResponseSchema } from '@cartio/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HomePage from '../../../app/page';
 import { problem } from '../../../test/api-responses';
@@ -11,6 +11,17 @@ import { server } from '../../../test/msw-server';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
 import { resendCooldownMs } from './email-verification-notice';
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl('/merchants'), () => HttpResponse.json({ items: [], nextCursor: null })),
+  );
+});
 
 const noticeText =
   'Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente.';

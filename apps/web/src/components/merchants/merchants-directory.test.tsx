@@ -1,9 +1,11 @@
+import { merchantListResponseSchema } from '@cartio/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { MerchantsDirectory } from './merchants-directory';
@@ -49,39 +51,101 @@ const merchantB = {
   openNow: false,
 };
 
+const listResponse = (items: (typeof merchantA | typeof merchantB)[], nextCursor: string | null) =>
+  HttpResponse.json(merchantListResponseSchema.parse({ items, nextCursor }));
+
 function renderDirectory() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const result = render(
     <QueryClientProvider client={client}>
       <MerchantsDirectory />
     </QueryClientProvider>,
   );
+  return {
+    ...result,
+    rerenderDirectory: () =>
+      result.rerender(
+        <QueryClientProvider client={client}>
+          <MerchantsDirectory />
+        </QueryClientProvider>,
+      ),
+  };
 }
+
+const originalObserver = globalThis.IntersectionObserver;
 
 beforeEach(() => {
   currentSearch = '';
   pushMock.mockClear();
 });
 
-describe('MerchantsDirectory', () => {
-  it('restaura los filtros desde la URL, pagina con "Cargar más" y pasa axe', async () => {
+afterEach(() => {
+  globalThis.IntersectionObserver = originalObserver;
+});
+
+const screenTimeout = { timeout: 15_000 };
+
+describe('MerchantsDirectory', screenTimeout, () => {
+  it('muestra esqueletos mientras carga y pasa axe', async () => {
+    let resolveFetch!: () => void;
+    server.use(
+      http.get('*/api/v1/merchants', async () => {
+        await new Promise<void>((resolve) => {
+          resolveFetch = resolve;
+        });
+        return listResponse([merchantA], null);
+      }),
+    );
+
+    const { container } = renderDirectory();
+
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('aria-busy')).toBe('true');
+    screen.getByText('Cargando comercios…');
+    await expectNoAxeViolations(container);
+
+    resolveFetch();
+    await screen.findByText('Café Sur');
+  });
+
+  it('restaura los filtros desde la URL, pagina al llegar al final y pasa axe', async () => {
     currentSearch = 'type=cafe&openNow=true';
     const seenQueries: string[] = [];
+    let triggerIntersect: (() => void) | undefined;
+
+    globalThis.IntersectionObserver = class {
+      private callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback;
+      }
+      observe() {
+        triggerIntersect = () =>
+          this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this);
+      }
+      disconnect() {}
+      unobserve() {}
+      takeRecords() {
+        return [];
+      }
+      root = null;
+      rootMargin = '';
+      scrollMargin = '';
+      thresholds = [];
+    };
 
     server.use(
       http.get('*/api/v1/merchants', ({ request }) => {
         const url = new URL(request.url);
         seenQueries.push(url.search);
         if (url.searchParams.get('cursor') === 'cursor-2') {
-          return HttpResponse.json({ items: [merchantB], nextCursor: null });
+          return listResponse([merchantB], null);
         }
-        return HttpResponse.json({ items: [merchantA], nextCursor: 'cursor-2' });
+        return listResponse([merchantA], 'cursor-2');
       }),
     );
 
-    const user = userEvent.setup();
     const { container } = renderDirectory();
 
     await screen.findByText('Café Sur');
@@ -90,7 +154,10 @@ describe('MerchantsDirectory', () => {
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Cargar más' }));
+    act(() => {
+      triggerIntersect?.();
+    });
+
     await screen.findByText('Panadería Sol');
     screen.getByText('Café Sur');
     expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
@@ -98,29 +165,37 @@ describe('MerchantsDirectory', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('actualiza la URL al tocar un filtro', async () => {
+  it('actualiza la URL al tocar un filtro y vuelve a consultar la API', async () => {
+    const seenQueries: string[] = [];
     server.use(
-      http.get('*/api/v1/merchants', () =>
-        HttpResponse.json({ items: [merchantA], nextCursor: null }),
-      ),
+      http.get('*/api/v1/merchants', ({ request }) => {
+        const url = new URL(request.url);
+        seenQueries.push(url.search);
+        return listResponse(
+          url.searchParams.get('openNow') === 'true' ? [merchantA] : [merchantA, merchantB],
+          null,
+        );
+      }),
     );
 
-    const user = userEvent.setup();
-    renderDirectory();
+    const user = userEvent.setup({ delay: null });
+    const { rerenderDirectory } = renderDirectory();
 
-    await screen.findByText('Café Sur');
+    await screen.findByText('Panadería Sol');
     await user.click(screen.getByRole('button', { name: 'Abierto ahora' }));
 
     expect(pushMock).toHaveBeenCalledWith('/?openNow=true', { scroll: false });
+    rerenderDirectory();
+
+    await waitFor(() => expect(seenQueries).toEqual(['', '?openNow=true']));
+    expect(screen.queryByText('Panadería Sol')).toBeNull();
   });
 
   it('muestra estado vacío con opción de limpiar filtros y pasa axe', async () => {
     currentSearch = 'type=ice_cream_shop';
-    server.use(
-      http.get('*/api/v1/merchants', () => HttpResponse.json({ items: [], nextCursor: null })),
-    );
+    server.use(http.get('*/api/v1/merchants', () => listResponse([], null)));
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { container } = renderDirectory();
 
     await screen.findByText('No encontramos comercios con esos filtros');
@@ -131,30 +206,23 @@ describe('MerchantsDirectory', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('muestra error y permite reintentar', async () => {
+  it('muestra error en role="alert" con mensaje traducido y permite reintentar', async () => {
     let attempts = 0;
     server.use(
       http.get('*/api/v1/merchants', () => {
         attempts += 1;
-        if (attempts === 1) {
-          return HttpResponse.json(
-            {
-              type: 'about:blank',
-              title: 'Error',
-              status: 500,
-              code: 'internal_error',
-            },
-            { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
-          );
-        }
-        return HttpResponse.json({ items: [merchantA], nextCursor: null });
+        if (attempts === 1) return problem(500, 'internal_error');
+        return listResponse([merchantA], null);
       }),
     );
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDirectory();
 
-    await screen.findByText('No pudimos cargar los comercios');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos cargar los comercios');
+    expect(alert.textContent).toContain('Algo salió mal de nuestro lado');
+
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(screen.getByText('Café Sur')).toBeTruthy());
   });

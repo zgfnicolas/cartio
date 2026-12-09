@@ -9,7 +9,7 @@ Lo que ya existe y este ticket usa:
 - **API de listado (`GET /api/v1/merchants`):** contrato en `packages/shared/src/merchants-listing.ts`:
   - Query (`merchantListQuerySchema`): `type` (`restaurant | cafe | ice_cream_shop | fast_food | bakery`), `openNow` (`true | false`), `minScore` (`1..5` en pasos de `0.5`, deja afuera a los `"Nuevo"` según RN-14), `priceRange` (lista separada por coma de `1..4` sin repetir), `tags` (lista separada por coma de `gluten_free | vegan | vegetarian | spicy | lactose_free` sin repetir), `cursor` y `limit` (1..50, default 20).
   - Respuesta (`merchantListResponseSchema`): `{ items: MerchantCard[], nextCursor: string | null }`.
-  - Cada `MerchantCard`: `id`, `slug`, `name`, `typeSlug`, `address`, `priceRange`, `logoUrl`, `coverUrl`, `score` (`number | null`), `reviewCount`, `openNow`.
+  - Cada `MerchantCard`: `id`, `slug`, `name`, `typeSlug`, `address`, `priceRange`, `logoUrl`, `coverUrl`, `averageScore` (`number | null`), `reviewCount`, `isNew` (`boolean`), `openNow`.
 - **Rutas:** `apps/web/src/lib/routes.ts` tiene `routes.home` (`/`), `routes.login`, `routes.register`, `routes.terms` y `webPaths`.
 
 Queda **fuera** de este ticket:
@@ -21,7 +21,7 @@ Queda **fuera** de este ticket:
 ## Decisiones (para objetar al revisar)
 1. **El listado vive en `/` (`app/page.tsx`).** Reemplaza el inicio provisorio "Muy pronto" conservando `UserNav` en el header y el enlace a `Términos y privacidad` en el footer.
 2. **Filtros en la URL validados con Zod, tolerantes a basura.** La URL es una entrada externa: un parser dedicado (`parseMerchantFilters(searchParams)`) valida cada parámetro por separado contra los esquemas de `@cartio/shared` (`merchantTypeSchema`, `merchantPriceRangeSchema`, `menuItemTagSchema`, `minScore` en pasos de `0.5` entre `1` y `5`, `openNow === 'true'`). Si un parámetro viene inválido (ej. `?type=inventado&openNow=true`), se descarta solo el inválido y se conservan los válidos, sin romper la pantalla ni mandar basura a la API.
-3. **Serialización canónica y navegación con `router.replace` / `router.push`.**
+3. **Serialización canónica y navegación con `router.push`.**
    - `serializeMerchantFilters(filters)` arma `URLSearchParams` en orden estable y omite valores vacíos (`openNow: false` no se escribe en la URL).
    - Al cambiar un filtro se actualiza la URL con `router.push(url, { scroll: false })` para que el botón Atrás deshaga el último filtro (US 4 del spec #22).
    - El `cursor` de paginación **no** va en la URL: lo maneja `useInfiniteQuery` en memoria; al cambiar cualquier filtro cambia la `queryKey` y la paginación vuelve a la primera página.
@@ -51,7 +51,7 @@ apps/web/
     │   ├── routes.ts                           # + merchantPath(slug) -> `/comercios/${slug}`
     │   ├── merchant-labels.ts                  # textos en español de tipos, etiquetas y rango de precio
     │   └── merchants/
-    │       ├── filters.ts                      # MerchantFilters, parseMerchantFilters(), serializeMerchantFilters(), toApiQueryString()
+    │       ├── filters.ts                      # MerchantFilters, parseMerchantFilters(), serializeMerchantFilters(), toMerchantListApiQuery()
     │       ├── filters.test.ts
     │       ├── use-merchants-list.ts           # merchantKeys + useInfiniteQuery contra GET /merchants
     │       └── use-merchants-list.test.tsx
@@ -78,7 +78,7 @@ apps/web/
   - `use-merchants-list.test.tsx`: carga inicial, envío de query params correctos a MSW, carga de página siguiente con `nextCursor`, manejo de `ApiError`.
 
 ### Fase 2 — Tarjeta de comercio y esqueletos
-- `merchant-card.tsx`: usa `Card` (`interactive`, `asChild` con `next/link` a `merchantPath(slug)`), imagen `aspect-16/9` con fallback, nombre (`CardTitle`), tipo (`Badge`), dirección, Puntuación (`4.5 (12)`) o `"Nuevo"` cuando `score === null` (RN-14), rango de precio (`$`–`$$$$` con `aria-label`) y `Badge` `"Abierto ahora"` (`variant="open"`) o `"Cerrado"` (`variant="closed"`).
+- `merchant-card.tsx`: usa `Card` (`interactive`, `asChild` con `next/link` a `merchantPath(slug)`), imagen `aspect-16/9` con fallback, nombre (`CardTitle`), tipo (`Badge`), dirección, Puntuación (`4,5 (12)`) o `"Nuevo"` cuando `isNew` es `true` (RN-14), rango de precio (`$`–`$$$$` con `aria-label`) y `Badge` `"Abierto ahora"` (`variant="open"`) o `"Cerrado"` (`variant="closed"`).
 - `merchant-list-skeleton.tsx`: grilla responsive (1 columna móvil, 2 en `sm`, 3 en `lg`) con esqueletos que replican las proporciones de la tarjeta.
 - **Tests:**
   - `merchant-card.test.tsx`: comercio con puntuación vs `"Nuevo"`, abierto vs cerrado, rango de precio, enlace a `/comercios/[slug]`, sin portada (fallback) y chequeo de axe.

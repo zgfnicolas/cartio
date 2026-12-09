@@ -35,6 +35,7 @@ describe('inicio', () => {
 
     await screen.findByRole('link', { name: 'Ingresar' });
     await screen.findByText('Todavía no hay comercios publicados');
+    await flushSession();
   });
 
   it('el pie enlaza a los términos y la privacidad', async () => {

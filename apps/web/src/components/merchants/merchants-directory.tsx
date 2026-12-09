@@ -66,7 +66,7 @@ export function MerchantsDirectory() {
 
       {query.isPending ? (
         <MerchantListSkeleton />
-      ) : query.isError ? (
+      ) : query.isError && items.length === 0 ? (
         <Card role="alert" className="items-start gap-3">
           <p className="font-display text-lg font-bold">No pudimos cargar los comercios</p>
           <p className="text-sm text-ink-muted">
@@ -102,11 +102,7 @@ export function MerchantsDirectory() {
           aria-busy={query.isFetching && !query.isFetchingNextPage ? true : undefined}
           className="flex flex-col gap-6"
         >
-          <ul
-            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${
-              query.isPlaceholderData ? 'opacity-70' : ''
-            }`}
-          >
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((merchant, index) => (
               <li key={merchant.id}>
                 <MerchantCard merchant={merchant} priority={index < 2} />
@@ -114,7 +110,20 @@ export function MerchantsDirectory() {
             ))}
           </ul>
 
-          {hasNextPage && (
+          {query.isFetchNextPageError && (
+            <Card role="alert" className="items-start gap-2">
+              <p className="text-sm text-ink-muted">
+                {query.error instanceof ApiError
+                  ? query.error.message
+                  : errorMessage('internal_error', 500)}
+              </p>
+              <Button variant="secondary" onClick={() => void fetchNextPage()}>
+                Reintentar
+              </Button>
+            </Card>
+          )}
+
+          {hasNextPage && !query.isFetchNextPageError && (
             <div ref={sentinelRef} className="flex justify-center pt-2">
               <Button
                 variant="secondary"
