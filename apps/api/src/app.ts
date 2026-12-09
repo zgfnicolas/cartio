@@ -20,6 +20,7 @@ import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
+import { reviewReplyPaths } from './modules/reviews/reviews-replies.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 
@@ -40,6 +41,7 @@ export type AppDeps = {
   publicReviews?: Router;
   reviews?: Router;
   reviewPhotos?: Router;
+  reviewReplies?: Router;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -143,6 +145,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.publicReviews) app.use(publicReviewPaths.base, deps.publicReviews);
   if (deps.reviews) app.use(reviewPaths.base, deps.reviews);
   if (deps.reviewPhotos) app.use(reviewPhotoPaths.base, deps.reviewPhotos);
+  if (deps.reviewReplies) app.use(reviewReplyPaths.base, deps.reviewReplies);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 
