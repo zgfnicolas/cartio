@@ -6,8 +6,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Perfil y baja en la web (#74):
-  - `/perfil`, solo con sesión: edita el nombre (el email se muestra y no se cambia, RN-22) y la foto, que el celular recorta al cuadrado de 512 px y reduce a WebP o JPEG antes de subirla directo a Supabase Storage con la URL firmada (RN-17, RNF-08); quitarla pide confirmación;
-  - baja de la cuenta con contraseña, elección obligatoria sobre las reseñas con el aviso de seudonimización y una confirmación final; la contraseña incorrecta se marca en su campo y el dueño de un comercio recibe cómo pedir la transferencia (RN-23). El administrador no ve la baja;
+  - `/perfil`, solo con sesión: edita el nombre (el email se muestra y no se cambia, RN-22) y la foto, que el celular recorta al cuadrado de 512 px como máximo y reduce a WebP o JPEG antes de subirla directo a Supabase Storage con la URL firmada (RN-17, RNF-08); quitarla pide confirmación;
+  - baja del Usuario con contraseña, elección obligatoria sobre las reseñas con el aviso de seudonimización y una confirmación final; la contraseña incorrecta se marca en su campo y el dueño de un comercio recibe cómo pedir la transferencia (RN-23). El administrador no ve la baja;
   - variable de servidor `STORAGE_ORIGIN`: suma el origen de Storage a `img-src` y `connect-src` de la CSP; sin ella la foto no se ve ni se sube (hay que cargarla en Vercel, en Preview y en Production);
   - el saludo de `UserNav` lleva al perfil.
 - Respuestas del dueño a reseñas (#64): `POST`, `PATCH` y `DELETE /api/v1/reviews/:reviewId/reply` con `Cache-Control: no-store`. Permite al dueño verificado de un comercio activo publicar una respuesta por reseña publicada (hasta 1000 caracteres Unicode), editarla sin plazo y borrarla físicamente para poder volver a responder; los empleados reciben `403` y las reseñas ocultas rechazan crear o editar con `409` (RN-18, RN-20, RN-24).

@@ -178,7 +178,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### Tiempo y archivos
 - **Zona horaria:** fechas en UTC; reglas de "día" con el día de negocio en `America/Argentina/Buenos_Aires` (variable `BUSINESS_TZ`, RN-40).
 - **Imágenes:**
-  - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP (el avatar, recortado al cuadrado de 512 px);
+  - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP (el avatar, recortado al cuadrado de 512 px como máximo);
   - la API valida el permiso (autor de la reseña, dueño del comercio o el propio usuario para su avatar) y entrega una URL firmada de subida a una ruta que elige ella;
   - el bucket limita el tipo y el tamaño, así que el servidor no confía en el recorte del celular;
   - la base guarda la ruta que la API firmó, nunca una URL enviada por el cliente;

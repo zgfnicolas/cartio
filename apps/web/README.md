@@ -15,7 +15,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── terminos-y-privacidad/ # términos de uso y política de privacidad, estática (#72)
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
-├── perfil/              # perfil del usuario: nombre, foto y baja de la cuenta (#74)
+├── perfil/              # perfil del usuario: nombre, foto y baja del Usuario (#74)
 └── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
@@ -78,7 +78,7 @@ jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` 
 
 ## Cliente HTTP
 
-Todo pedido a la API sale por `apiClient` (`src/lib/api/`), nunca con `fetch` suelto (plan: docs/plans/71-web-http-client.md). Las rutas van sin el prefijo `/api/v1`.
+Todo pedido a la API sale por `apiClient` (`src/lib/api/`), nunca con `fetch` suelto (plan: docs/plans/71-web-http-client.md). La única excepción es la subida de la foto a la URL firmada de Storage (`src/lib/images/upload-to-signed-url.ts`): es otro origen y va sin sesión. Las rutas van sin el prefijo `/api/v1`.
 
 ```ts
 import { apiClient } from '@/lib/api/client';
@@ -129,10 +129,10 @@ const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
 
 ## Imágenes
 
-La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la primera imagen que sube la web; las fotos de reseñas (#62) y las del comercio van a reutilizar lo mismo.
+La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la primera imagen que sube la web; las fotos de reseñas (#62) y las del comercio van a reutilizar la subida firmada y `STORAGE_ORIGIN`; el ajuste de la imagen es propio de cada caso.
 
-- **`prepareImage`** (`src/lib/images/prepare-image.ts`): el celular reduce la imagen antes de subirla (RN-17). Acepta JPG, PNG o WebP (otro tipo falla con `invalid_image` sin decodificarla), respeta la orientación de la cámara, recorta al cuadrado centrado y la deja de 512 px (una imagen más chica no se agranda), y la codifica en WebP o, si el navegador no puede (Safari), en JPEG. Si pasa los 2 MB, falla. El lado máximo y el recorte son parámetros (`PrepareImageOptions`) para las fotos sin recorte de las reseñas. En los tests se arma con `createImagePreparer` y un decodificador y un canvas falsos (jsdom no dibuja): `test/images.ts` trae uno listo.
-- **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
+- **`prepareImage`** (`src/lib/images/prepare-image.ts`): el celular reduce la imagen antes de subirla (RN-17). Acepta JPG, PNG o WebP (otro tipo falla con `invalid_image` sin decodificarla), respeta la orientación de la cámara, recorta al cuadrado centrado y la deja de 512 px (una imagen más chica no se agranda), y la codifica en WebP o, si el navegador no puede (Safari), en JPEG. Si pasa los 2 MB, falla. Es solo para el avatar: las fotos de reseñas (#62) sumarán su propio ajuste. En los tests se arma con `createImagePreparer` y un decodificador y un canvas falsos (jsdom no dibuja): `test/images.ts` trae uno listo.
+- **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, solo `https:` (`http:` en desarrollo), sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
 - **Mostrar la foto:** con `<img>` (`UserAvatar`), no con `next/image`: la imagen ya llega reducida y así no se usa la optimización de Vercel. Sin foto, o si la URL no carga, se ve la inicial del nombre.
 - **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se ve ni se sube, y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
 

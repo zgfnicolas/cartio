@@ -38,17 +38,17 @@ Queda **fuera:** cambiar el email (RN-22) o la contraseña desde el perfil (no h
 ## Decisiones (para objetar al revisar)
 1. **Una sola ruta, `/perfil`** (`routes.profile`), envuelta en `RequireSession`. Arriba el nombre y la foto; abajo, separada, la sección "Darte de baja". Alternativa descartada: `/perfil/baja` aparte; duplica la carga del perfil y la baja vive en el perfil según RN-23.
 2. **CSP: el origen de Storage entra en `img-src` y `connect-src`.** Hoy `connect-src 'self'` bloquea el `PUT` a la URL firmada y `img-src 'self' data: blob:` bloquea la foto pública. **Propuesta:** una variable **solo de servidor** `STORAGE_ORIGIN` (por ejemplo `https://<proyecto>.supabase.co`) que lee `proxy.ts` y pasa a `buildContentSecurityPolicy(nonce, isDev, storageOrigin)`. Se valida con `new URL(x).origin === x` y protocolo `https:` (o `http:` solo en desarrollo); si falta o no es válida, la CSP queda como hoy y la foto no se puede subir ni ver (en local la API ya responde `503 storage_not_configured` sin Storage). **Requiere permiso:** toca `apps/web/.env.example` y hay que cargar la variable en Vercel (Preview y Production); eso lo hace una persona. Alternativa descartada: `img-src https:` y `connect-src https:`, que abre la CSP a cualquier origen.
-3. **La foto se muestra con `<img>`, no con `next/image`.** `next/image` exigiría `remotePatterns` y gastaría la optimización de imágenes del plan gratuito de Vercel. La imagen ya llega reducida (decisión 4). `alt` = "Tu foto de perfil"; sin foto, un círculo con la inicial del nombre (`aria-hidden`, el nombre ya se lee al lado).
+3. **La foto se muestra con `<img>`, no con `next/image`.** `next/image` exigiría `remotePatterns` y gastaría la optimización de imágenes del plan gratuito de Vercel. La imagen ya llega reducida (decisión 4). `alt` = "Tu foto de perfil"; sin foto, un círculo con la inicial del nombre (`aria-hidden`, el nombre ya se lee al lado). Si la URL no carga, se vuelve a la inicial. El `<img>` lleva `referrerPolicy="no-referrer"`, para no mandarle a Storage la URL de la página.
 4. **El celular reduce y recorta la foto antes de subirla** (RN-17; el plan #40 dejó "el recorte en el celular" para #74). `src/lib/images/prepare-image.ts`:
    - acepta solo los tipos de `imageContentTypeSchema` (si no, error local con el mensaje de `invalid_image`, sin ir a la red);
-   - con `createImageBitmap(file, { imageOrientation: 'from-image' })` recorta al cuadrado centrado y lo escala a **512 × 512** (un avatar no necesita los 1280 px de las reseñas);
+   - con `createImageBitmap(file, { imageOrientation: 'from-image' })` recorta al cuadrado centrado y lo escala a **512 × 512** como máximo, sin agrandar una imagen más chica (un avatar no necesita los 1280 px de las reseñas);
    - lo codifica con `canvas.toBlob` en `image/webp` 0,85; si el navegador devuelve otro tipo (Safari no codifica WebP), reintenta en `image/jpeg` 0,85;
    - si el resultado supera 2 MB (no debería), error local.
 
-   El recorte es automático, sin editor: un editor de recorte sería una dependencia nueva. Se deja el tamaño como parámetro para que #62 (fotos de reseñas, 1280 px sin recorte) lo reutilice. En jsdom no hay canvas: los tests de pantalla inyectan un `prepareImage` falso por contexto o prop; la función se prueba con dobles de `createImageBitmap` y del canvas.
+   El recorte es automático, sin editor: un editor de recorte sería una dependencia nueva. Es solo para el avatar: las fotos de reseñas (#62, 1280 px sin recorte) sumarán su propio ajuste cuando existan, sin código especulativo ahora (revisión de #74). En jsdom no hay canvas: los tests de pantalla inyectan un `prepareImage` falso por contexto o prop; la función se prueba con dobles de `createImageBitmap` y del canvas.
 5. **Subida en tres pasos, en un hook** `useProfilePhoto()` (`src/lib/profile/use-profile-photo.ts`):
    1. `POST /me/photo/upload-url` con el `contentType` del blob ya preparado;
-   2. `PUT` del blob a `uploadUrl` con `fetch` directo (otro origen: no pasa por `apiClient`, sin `Authorization` ni cookies, `credentials: 'omit'`), `Content-Type` del blob y `x-upsert: false`. Un estado que no sea 2xx o un error de red se traduce a un `ApiError` local con `code: 'storage_unavailable'`, para reusar el mensaje. **Verificar al implementar** contra la documentación de Supabase Storage (`uploadToSignedUrl`) que el `PUT` con el cuerpo binario sea aceptado; si exige `FormData`, se adapta solo esta función;
+   2. `PUT` del blob a `uploadUrl` con `fetch` directo (otro origen: no pasa por `apiClient`, sin `Authorization` ni cookies, `credentials: 'omit'`), `Content-Type` del blob y `x-upsert: false`. Es la única excepción a la regla de la web «nada de `fetch` suelto», a propósito: otro origen y sin sesión. Solo sube a una URL `https:` (`http:` en desarrollo). Un estado que no sea 2xx o un error de red se traduce a un `ApiError` local con `code: 'storage_unavailable'`, para reusar el mensaje. **Verificar al implementar** contra la documentación de Supabase Storage (`uploadToSignedUrl`) que el `PUT` con el cuerpo binario sea aceptado; si exige `FormData`, se adapta solo esta función;
    3. `PUT /me/photo` con `{ path }`; la respuesta (`profileResponseSchema`) se escribe en la caché con `queryClient.setQueryData(currentUserQueryKey, …)`.
 
    El cupo (RNF-08) se cobra en el paso 1: un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo de más.
@@ -60,12 +60,13 @@ Queda **fuera:** cambiar el email (RN-22) o la contraseña desde el perfil (no h
    - Esquema del formulario: `deactivateAccountRequestSchema` directo (sin campos de la web).
    - "Darme de baja" (`destructive`) valida el formulario y abre un `Dialog` de confirmación: "Esta acción no se puede deshacer", resumen de la elección, "Cancelar" y "Sí, darme de baja". Recién ahí sale el `POST`.
 9. **Errores de la baja:**
+   - Después de cualquier error el campo de la contraseña se vacía y la mutación se reinicia, para no retener la contraseña.
    - `403 incorrect_password`: en el campo de contraseña (acá no hay enumeración que evitar: la persona ya está identificada), con foco en el campo; el diálogo se cierra.
-   - `409 merchant_owner` (**el mensaje para el dueño**): `FormAlert` con el mensaje del `code` más "Escribile al equipo de Cartio para que transfiera tu comercio a otra persona; después vas a poder darte de baja", con el email de contacto de `src/lib/contact.ts` como enlace `mailto:`.
+   - `409 merchant_owner` (**el mensaje para el dueño**): `FormAlert` con el mensaje del `code` más "Pedile al administrador de Cartio que transfiera tu comercio a otra persona antes de darte de baja" (la frase del PRD, HU-24), con el email de contacto de `src/lib/contact.ts` como enlace `mailto:`.
    - `403 forbidden` no debería pasar: la sección no se muestra si `role === 'admin'` (en su lugar, un texto que dice que el administrador no se da de baja desde la web).
    - Cualquier otro error: `FormAlert` con el mensaje del `code`.
 10. **El dueño se entera al intentar, no antes.** `profileResponseSchema` no dice si el Usuario es dueño y no hay un endpoint que lo diga sin pedir algo del panel. Saberlo antes exigiría cambiar la API (fuera de alcance). Por eso el texto de la sección dice de entrada "Si sos dueño de un comercio, primero hay que transferirlo", y el `409` da el detalle.
-11. **Después de la baja:** `204` → `clearLocalSession()` (borra token, marca y caché y avisa a las otras pestañas; la API ya borró la cookie) y la pantalla muestra un estado final "Te diste de baja" con un botón "Ir al inicio". Ese estado vive **por encima** de `RequireSession` (en `ProfileScreen`), para que al quedar sin sesión no salte la redirección al login.
+11. **Después de la baja:** `204` → `clearLocalSession()` (borra token, marca y caché y avisa a las otras pestañas; la API ya borró la cookie) y la pantalla muestra un estado final "Te diste de baja" con un enlace "Ir al inicio". Ese estado vive **por encima** de `RequireSession` (en `ProfileScreen`), para que al quedar sin sesión no salte la redirección al login.
 12. **Accesibilidad:** cada sección es un `<section>` con su `h2`; `ScreenHeading` para el `h1` y para el título del estado final (recibe el foco). El input de archivo es un `<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">` con un `<label>` que se ve como botón de 44 px ("Cambiar foto" / "Agregar foto"), y el progreso se anuncia en un `role="status"` ("Subiendo tu foto…", "Guardamos tu foto"). Errores con `Field`/`FormAlert`, como en #73. `metadata` de `/perfil` con `robots: { index: false }`.
 13. **Acceso desde el inicio provisorio:** en `UserNav`, el saludo "Hola, {nombre}" pasa a ser un enlace a `/perfil` (más la foto chica si hay). La navegación definitiva es de #75.
 14. **Sin dependencias nuevas, sin cambios en la API ni en `packages/shared`.** Si algo los necesita, se frena y se pregunta.
@@ -89,15 +90,19 @@ apps/web/
     │       ├── use-update-name.ts            # PATCH /me
     │       ├── use-profile-photo.ts          # subir y quitar (decisiones 5 y 6)
     │       └── use-deactivation.ts           # POST /me/deactivate + clearLocalSession
+    ├── components/auth/
+    │   └── form-alert.tsx                    # + children opcional, para el mensaje del dueño (decisión 9)
     └── components/profile/
         ├── profile-screen.tsx                # estado final por encima de RequireSession (decisión 11)
         ├── profile-name-form.tsx
         ├── profile-photo.tsx                 # avatar, input de archivo, quitar con Dialog
         ├── user-avatar.tsx                   # <img> o inicial (decisión 3); lo usa también UserNav
+        ├── user-avatar.test.tsx              # test propio, porque también lo usa UserNav
         ├── deactivation-form.tsx             # decisiones 8 a 10
         └── deactivation-done.tsx
+test/images.ts                                # fakePrepareImage e imageFile() para los tests
 ```
-Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los hooks reciben el cliente de `useSessionApiClient()`; `prepareImage` y el `fetch` de la subida se inyectan para poder probarlos sin canvas ni red real.
+Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los componentes de la pantalla (`profile-name-form`, `profile-photo`, `deactivation-done` y la propia `profile-screen`) se prueban a través de `profile-screen.test.tsx` y `deactivation-form.test.tsx`, que los recorren como los usa una persona. Los hooks reciben el cliente de `useSessionApiClient()`; `prepareImage` y el `fetch` de la subida se inyectan para poder probarlos sin canvas ni red real.
 
 ## Fases (cada una termina con `npm test`, `npm run lint` y `npm run typecheck` en verde, y se detiene para revisión)
 
@@ -145,7 +150,8 @@ Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los hooks r
 - `docs/deployment.md`: `STORAGE_ORIGIN` en las variables de Vercel (Preview y Production), con la nota de que sin ella la foto no se ve ni se sube.
 - `docs/plans/2026-11-30_project-foundation.md` › Fase 5: tildar perfil y baja.
 - `CHANGELOG.md` › `[Sin publicar]`: la pantalla de perfil y baja.
-- Sin ADR nuevo: la variable y la CSP aplican el ADR 0013. Si el revisor lo pide, una "Aclaración (#74)" en el 0013 sobre el origen de Storage en la CSP.
+- Sin ADR nuevo: la variable y la CSP aplican el ADR 0013; se sumó una "Aclaración (#74)" en el 0013 sobre el origen de Storage en la CSP.
+- `.agents/rules/web.md` y el skill `react-interface-engineering` (con permiso del usuario): la excepción del `fetch` a la URL firmada de Storage y `STORAGE_ORIGIN` como variable solo de servidor; `npm run agents:sync`.
 - `/evaluate` antes del PR; commit, push y PR con permiso, `Closes #74` y `Refs: HU-24, RN-17, RN-22, RN-23, RNF-08`.
 
 ## Verificación
@@ -159,8 +165,10 @@ Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los hooks r
   - con dos pestañas abiertas, darse de baja en una y ver que la otra queda sin sesión.
 
 ## Riesgos
-- **Formato del `PUT` a Supabase:** si la URL firmada no acepta el cuerpo binario, se usa `FormData` (como hace `uploadToSignedUrl` de `storage-js`) sin sumar la dependencia. Solo cambia `upload-to-signed-url.ts`.
+- **Formato del `PUT` a Supabase:** si la URL firmada no acepta el cuerpo binario, se usa `FormData` (como hace `uploadToSignedUrl` de `storage-js`) sin sumar la dependencia. Solo cambia `upload-to-signed-url.ts`. **Pendiente (2026-12-09):** todavía no hay acceso a un Storage real, así que solo se probó con MSW y contra el código de `storage-js`, que acepta el cuerpo binario con su `Content-Type`; la prueba a mano contra Storage queda para cuando haya acceso, antes de mergear.
+- **Email de contacto del dueño:** `src/lib/contact.ts` sigue siendo provisorio (`correo-temporal@example.com`, no entrega a nadie): el equipo todavía no decidió cuál es. Queda como pendiente de release; hasta entonces el dueño no tiene a dónde escribir.
 - **`STORAGE_ORIGIN` sin cargar en Vercel:** la foto no se ve ni se sube, pero el resto del perfil y la baja funcionan. Va en el checklist del PR para que una persona la cargue antes de mergear.
 - **`createImageBitmap` con `imageOrientation`** no existe en navegadores viejos: sin él la foto puede quedar rotada. Se acepta; el soporte está en Baseline.
 - **Fotos HEIC del iPhone:** el selector con `accept` hace que iOS las convierta a JPEG; si llega otro tipo, el error local lo explica.
+- **Deuda para #75:** `components/auth` (`UserNav`) importa `UserAvatar` de `components/profile`, y `components/profile` importa `FormAlert`, `ScreenHeading`, `PasswordInput` y `RequireSession` de `components/auth`. Con la navegación definitiva conviene mover lo compartido a una carpeta común.
 - **La baja no tiene cupo de intentos en la API** (no hay rate limit sobre `POST /me/deactivate`), así que un access token robado permitiría probar contraseñas. No se arregla en la web: anotarlo como hallazgo en el PR y proponer un ticket de API.
