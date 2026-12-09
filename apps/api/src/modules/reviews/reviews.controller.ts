@@ -64,6 +64,12 @@ export function createReviewsController(service: ReviewsService, basePath: strin
       res.status(201).location(`${basePath}/${parsed.id}`).json(parsed);
     },
 
+    async get(userId: string | undefined, reviewId: string, res: Response) {
+      if (!userId) throw unauthenticated();
+      const review = await service.getOwnReview(userId, reviewId).catch(toApiError);
+      res.status(200).json(reviewResponseSchema.parse(review));
+    },
+
     async update(
       userId: string | undefined,
       reviewId: string,

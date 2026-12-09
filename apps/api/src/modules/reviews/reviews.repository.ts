@@ -103,7 +103,7 @@ function pgError(error: unknown): { code?: string; constraint?: string } | undef
   };
 }
 
-function createReviewsTransaction(tx: TransactionDb) {
+export function createReviewsTransaction(tx: TransactionDb) {
   const transaction = {
     async hasActiveVerifiedCustomer(customerId: string): Promise<boolean> {
       // RN-22, RN-23, RN-27: cliente activo y con email verificado; se bloquea primero el usuario.
