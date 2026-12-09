@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { RequireSession } from '@/components/auth/require-session';
@@ -12,6 +14,8 @@ import { useCurrentUser } from '@/lib/auth/use-current-user';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
+import { DeactivationDone } from './deactivation-done';
+import { DeactivationForm } from './deactivation-form';
 import { ProfileNameForm } from './profile-name-form';
 import { ProfilePhoto } from './profile-photo';
 
@@ -20,11 +24,22 @@ export type ProfileScreenProps = {
   prepareImage?: PrepareImage | undefined;
 };
 
-/** `/perfil` (plan #74, decisión 1): solo con sesión. */
+/**
+ * `/perfil` (plan #74, decisión 1): solo con sesión. El estado final de la baja vive por encima de
+ * `RequireSession`: al darse de baja ya no hay sesión, y sin esto saltaría la redirección al login.
+ */
 export function ProfileScreen({ prepareImage }: ProfileScreenProps) {
+  const [deactivated, setDeactivated] = useState(false);
+
+  if (deactivated) return <DeactivationDone />;
+
   return (
     <RequireSession>
-      <ProfileContent prepareImage={prepareImage} />
+      <ProfileContent
+        prepareImage={prepareImage}
+        // Sincrónico: tiene que estar pintado antes de que `useDeactivation` cierre la sesión.
+        onDeactivated={() => flushSync(() => setDeactivated(true))}
+      />
     </RequireSession>
   );
 }
@@ -40,7 +55,10 @@ function ProfileSkeleton() {
   );
 }
 
-function ProfileContent({ prepareImage }: ProfileScreenProps) {
+function ProfileContent({
+  prepareImage,
+  onDeactivated,
+}: ProfileScreenProps & { onDeactivated: () => void }) {
   const user = useCurrentUser();
   const profile = user.data;
 
@@ -60,6 +78,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
         <>
           <ProfilePhoto profile={profile} prepareImage={prepareImage} />
           <ProfileNameForm profile={profile} />
+          <DeactivationForm profile={profile} onDeactivated={onDeactivated} />
         </>
       ) : user.isError ? (
         <div className="flex flex-col gap-3">

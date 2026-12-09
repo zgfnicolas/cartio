@@ -46,6 +46,45 @@ describe('useDeactivation (RN-23)', () => {
     },
   );
 
+  it('onDeactivated se llama con el 204 y antes de cerrar la sesión local', async () => {
+    server.use(http.post(apiUrl('/me/deactivate'), () => new HttpResponse(null, { status: 204 })));
+    const tab = createTab();
+    tab.session.setAccessToken('token-actual');
+    const tokenWhenCalled: (string | null)[] = [];
+    const { result } = renderHook(
+      () =>
+        useDeactivation({
+          onDeactivated: () => tokenWhenCalled.push(tab.session.getAccessToken()),
+        }),
+      { wrapper: sessionWrapper(tab) },
+    );
+
+    await act(() =>
+      result.current.mutateAsync({ currentPassword: 'secreta-123', reviews: 'keep' }),
+    );
+
+    expect(tokenWhenCalled).toEqual(['token-actual']);
+    expect(tab.session.getAccessToken()).toBeNull();
+  });
+
+  it('con un error no llama a onDeactivated', async () => {
+    server.use(http.post(apiUrl('/me/deactivate'), () => problem(409, 'merchant_owner')));
+    const tab = createTab();
+    tab.session.setAccessToken('token-actual');
+    const onDeactivated = vi.fn();
+    const { result } = renderHook(() => useDeactivation({ onDeactivated }), {
+      wrapper: sessionWrapper(tab),
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ currentPassword: 'secreta-123', reviews: 'keep' }),
+      ).rejects.toMatchObject({ code: 'merchant_owner' });
+    });
+
+    expect(onDeactivated).not.toHaveBeenCalled();
+  });
+
   it.each([
     [403, 'incorrect_password'],
     [409, 'merchant_owner'],
