@@ -15,6 +15,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── terminos-y-privacidad/ # términos de uso y política de privacidad, estática (#72)
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
+├── perfil/              # perfil del usuario: nombre, foto y baja de la cuenta (#74)
 └── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
@@ -24,18 +25,19 @@ src/
 ├── components/auth/ # pantallas y formularios de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # UserNav, el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
+├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias y
 │                    # safeNextPath), api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores) y auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken); después, el lector del SSE
+│                    # useFragmentToken), images/ (preparar la foto y subirla a Storage) y profile/ (nombre, foto y baja); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
-test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts)
+test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
 - **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
 - **Prohibido:** Server Actions, Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
-- **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN` y `PROXY_SECRET` son solo de servidor.
+- **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - **`packages/shared`:** la web usa su `dist`. `npm run dev` lo recompila con `tsc -b --watch` al lado de `next dev`.
 
 En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.config.ts` reenvía `/api` a `http://localhost:3000`, como hace Vercel en producción. Para probar la cámara y el GPS desde un celular: `npm run dev:https` (`next dev --experimental-https`, con un certificado de mkcert que hay que instalar en el celular). Los certificados quedan en `apps/web/certificates/` y no se suben al repositorio (`.gitignore`).
@@ -115,6 +117,7 @@ const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
 - **Recuperar la sesión al cargar:** el login guarda en `localStorage` una marca sin secretos (`cartio:session-hint`). Al cargar, solo si está, se pide un refresh; así un visitante no hace un `POST /auth/refresh` ni ve el aviso de servidor dormido. La marca la borran el logout, un refresh con 401 y `onSessionExpired`. Sin `localStorage` (modo privado de algunos navegadores) la sesión no se recupera al recargar.
 - **`logout()`** borra el token, la marca y la caché de TanStack Query solo si la API respondió `204` (o `401`: la sesión ya no existía). Ante un error de red o un 5xx no borra nada y rechaza con el `ApiError`: la cookie seguiría viva y al recargar la sesión volvería.
 - **`clearLocalSession()`** hace lo mismo sin llamar a la API. Es para después de definir o recuperar la contraseña, cuando la API ya cerró todas las sesiones.
+- **Baja (#74):** `useDeactivation` (`src/lib/profile/`) llama a `POST /me/deactivate`; con `204` avisa con `onDeactivated` y recién después llama a `clearLocalSession()`. `ProfileScreen` usa ese aviso para mostrar «Te diste de baja» por encima de `RequireSession` (con `flushSync`): sin eso, al quedar sin sesión saltaría la redirección al login.
 - **Entre pestañas:** un `BroadcastChannel('cartio-session')` avisa `login` y `logout`. Al recibir `logout`, la pestaña borra su token y su caché; al recibir `login`, pide un refresh (Web Locks ya los turna). No es una barrera de seguridad: evita mostrar datos de una sesión cerrada.
 - **La caché nunca mezcla Usuarios:** se descarta al ingresar, cuando la sesión vence y cuando el token pasa a ser de otro Usuario (se compara el `sub` del JWT, sin verificarlo: solo decide qué datos mostrar). Un refresh del mismo Usuario la conserva. El login va con el mismo candado de Web Locks que el refresh (`refreshLockName`), así no se cruza con la rotación de otra pestaña.
 - **Registro y verificación (#72):** `/registrarse` muestra siempre "Revisá tu email", exista o no el Usuario (la API no lo revela). El enlace del mail abre `/verificar-email`, que pide la contraseña y verifica el email en un paso (RN-22). Mientras el email no esté verificado, `EmailVerificationNotice` (debajo de `UserNav`, solo para clientes) lo avisa y permite reenviar el enlace, con 60 s de espera entre pedidos.
@@ -124,7 +127,16 @@ const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
 - **Rutas:** las propias de la web van en `routes` (`src/lib/routes.ts`), junto con las de los mails (`webPaths` de `packages/shared`); no se escriben strings sueltos.
 - **Probar en local:** la API necesita `JWT_SECRET` (ver el README de `apps/api`); sin él, login y refresh responden `503 sessions_not_configured`. Los cupos del rate limit viven en memoria de la API y se reinician al reiniciarla. En local todos los pedidos llegan a la API con la IP del proxy de Next, así que el cupo por IP es uno solo para todos los usuarios.
 
+## Imágenes
+
+La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la primera imagen que sube la web; las fotos de reseñas (#62) y las del comercio van a reutilizar lo mismo.
+
+- **`prepareImage`** (`src/lib/images/prepare-image.ts`): el celular reduce la imagen antes de subirla (RN-17). Acepta JPG, PNG o WebP (otro tipo falla con `invalid_image` sin decodificarla), respeta la orientación de la cámara, recorta al cuadrado centrado y la deja de 512 px (una imagen más chica no se agranda), y la codifica en WebP o, si el navegador no puede (Safari), en JPEG. Si pasa los 2 MB, falla. El lado máximo y el recorte son parámetros (`PrepareImageOptions`) para las fotos sin recorte de las reseñas. En los tests se arma con `createImagePreparer` y un decodificador y un canvas falsos (jsdom no dibuja): `test/images.ts` trae uno listo.
+- **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
+- **Mostrar la foto:** con `<img>` (`UserAvatar`), no con `next/image`: la imagen ya llega reducida y así no se usa la optimización de Vercel. Sin foto, o si la URL no carga, se ve la inicial del nombre.
+- **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se ve ni se sube, y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
+
 ## Service worker y headers
 
 - **Service worker** (`public/sw.js`): se registra solo en producción. Guarda `/_next/static/*` al usarlos y precarga `offline.html`; nunca guarda páginas ni intercepta `/api`. Para publicar un cambio de lógica del SW, subí `VERSION` en `sw.js`: la caché vieja se borra al activarse.
-- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). Un origen nuevo (tiles del mapa, bucket de Supabase) se suma en `src/lib/security-headers.ts`, con su test.
+- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).

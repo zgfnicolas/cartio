@@ -147,6 +147,7 @@ Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las se
 - [ ] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto (hecho en #69); en una vista previa, `/api/health/ready` y el SSE pasan por el rewrite (ADR 0013): queda en #146
 - [x] Pantallas de login, logout, recuperación de contraseña y bienvenida del dueño, con la sesión recuperada al recargar (#73; detalle en docs/plans/73-login-logout-and-recovery.md)
 - [x] Pantallas de registro y verificación, y página de términos y privacidad (#72; detalle en docs/plans/72-registration-verification-and-terms.md)
+- [x] Pantalla de perfil (nombre y foto) y baja de la cuenta, con el origen de Storage en la CSP (`STORAGE_ORIGIN`) (#74; detalle en docs/plans/74-profile-and-deactivation.md)
 
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.
 

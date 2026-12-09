@@ -1,6 +1,6 @@
 # Plan: perfil y baja
 
-Fecha: 2026-12-09 · Issue: #74 (spec #21, ticket 8.6) · Rama: `feat/74-perfil-y-baja` · Estado: Propuesto, pendiente de aprobación
+Fecha: 2026-12-09 · Issue: #74 (spec #21, ticket 8.6) · Rama: `feat/74-perfil-y-baja` · Estado: En curso (fases 1 a 4 hechas; faltan `/evaluate`, la prueba a mano y el PR)
 
 ## Contexto
 Los bloqueos están resueltos: #70 dejó los componentes (`Button` con variante `destructive`, `Field`, `Input`, `Card`, `Dialog`, `Skeleton`) y la configuración de axe; #71, el cliente HTTP (`apiClient`, `ApiError`, mensajes por `code`). Además #72 y #73 ya mergearon en `develop`, así que este ticket parte de la sesión de la web armada.
@@ -31,9 +31,9 @@ Lo que ya existe y este ticket usa:
 Queda **fuera:** cambiar el email (RN-22) o la contraseña desde el perfil (no hay endpoint); la navegación general y el inicio real (#75); el panel del dueño; que el admin se dé de baja (la API no lo permite); cualquier cambio en la API o en `packages/shared`.
 
 ## Criterios de aceptación (#74)
-- [ ] Editar nombre y foto
-- [ ] Baja con contraseña y elección sobre las reseñas; aviso de seudonimización
-- [ ] Mensaje para el dueño que no puede darse de baja; tests
+- [x] Editar nombre y foto
+- [x] Baja con contraseña y elección sobre las reseñas; aviso de seudonimización
+- [x] Mensaje para el dueño que no puede darse de baja; tests
 
 ## Decisiones (para objetar al revisar)
 1. **Una sola ruta, `/perfil`** (`routes.profile`), envuelta en `RequireSession`. Arriba el nombre y la foto; abajo, separada, la sección "Darte de baja". Alternativa descartada: `/perfil/baja` aparte; duplica la carga del perfil y la baja vive en el perfil según RN-23.

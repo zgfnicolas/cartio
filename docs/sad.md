@@ -178,7 +178,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### Tiempo y archivos
 - **Zona horaria:** fechas en UTC; reglas de "día" con el día de negocio en `America/Argentina/Buenos_Aires` (variable `BUSINESS_TZ`, RN-40).
 - **Imágenes:**
-  - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP;
+  - el celular las reduce a 1280 px y a 2 MB como máximo, en JPG, PNG o WebP (el avatar, recortado al cuadrado de 512 px);
   - la API valida el permiso (autor de la reseña, dueño del comercio o el propio usuario para su avatar) y entrega una URL firmada de subida a una ruta que elige ella;
   - el bucket limita el tipo y el tamaño, así que el servidor no confía en el recorte del celular;
   - la base guarda la ruta que la API firmó, nunca una URL enviada por el cliente;
@@ -190,6 +190,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
     3. Confirma la ruta.
 
     Al confirmar, la API exige una ruta de la carpeta y del dueño que corresponden. Después valida el archivo con `verifyUploadedImage` y guarda la ruta. Recién después del commit borra el archivo anterior: si falla, queda un huérfano y se loguea `profile.photo_cleanup_failed`, pero el pedido no falla. La respuesta devuelve la URL pública que arma la API, nunca la ruta.
+  - **Subida desde el navegador (#74):** la web sube el archivo directo a Supabase Storage con la URL firmada, a otro origen y sin credenciales. Por eso la CSP de la web suma el origen de Storage a `img-src` (la foto pública) y a `connect-src` (la subida), a través de la variable de servidor `STORAGE_ORIGIN` que lee `proxy.ts` (ver [deployment.md](deployment.md)). Sin ella la foto no se ve ni se sube.
   - **Cupo de fotos (RNF-08):** 20 por usuario cada 24 h, en memoria como los de la cuenta (#37). Se cobra al firmar la subida.
   - **Sin lectura de bytes:** `verifyUploadedImage` valida el tipo por la metadata del objeto y el tamaño. No descarga el archivo para revisar sus firmas binarias: el bucket ya restringe el MIME al subir y el costo de leer cada archivo no se justifica para avatares públicos de 2 MB (decisión de #40).
 
@@ -197,6 +198,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Rutas:** `GET /api/v1/me` y `PATCH /api/v1/me` (solo el nombre). `POST /api/v1/me/photo/upload-url` responde `201` con `{ path, uploadUrl, token }`. `PUT /api/v1/me/photo` confirma la ruta subida. `DELETE /api/v1/me/photo` quita la foto y responde `204`.
 - **Permisos:** las usan todos los roles con sesión, también sin el email verificado (RN-22, [roles.md](roles.md)). El email no se edita: un campo de más responde `400 validation_failed`.
 - **Código:** dentro del módulo `auth`, en `auth-profile.{routes,controller,service,repository}.ts`.
+- **Perfil y baja en la web (#74):** `/perfil`, solo con sesión, edita el nombre y la foto (RN-17, RN-22, RNF-08) y ofrece la baja (RN-23): contraseña, elección obligatoria sobre las reseñas con el aviso de seudonimización a la vista y una confirmación antes de enviar `POST /me/deactivate`. `403 incorrect_password` se marca en el campo de la contraseña; `409 merchant_owner` muestra cómo pedir la transferencia del comercio. La web no sabe si el Usuario es dueño hasta que lo intenta (`GET /me` no lo dice). El administrador no ve la baja: la API no se la permite. Con `204` la web borra la sesión local sin llamar a la API y muestra «Te diste de baja».
 
 ### Baja de cuenta (#41)
 
