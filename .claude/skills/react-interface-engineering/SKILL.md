@@ -13,7 +13,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/web.md`, `docs/
 | Tema | Cartio |
 |---|---|
 | Entorno | Next.js App Router en Vercel, solo frontend (ADR 0013): rutas por carpetas de `app/`; pantallas con sesión y lo que usa el navegador como Client Components; el servidor solo arma `generateMetadata` de la ficha. La API vive en `/api/v1` por rewrite |
-| Datos del servidor | TanStack Query + el cliente propio de `src/lib/`, tipado con los esquemas de `packages/shared` (ADR 0011); nada de `fetch` suelto |
+| Datos del servidor | TanStack Query + el cliente propio de `src/lib/`, tipado con los esquemas de `packages/shared` (ADR 0011); nada de `fetch` suelto, salvo la subida a la URL firmada de Storage (`.agents/rules/web.md`) |
 | Formularios | React Hook Form + `@hookform/resolvers` + esquemas Zod de `packages/shared` |
 | UI | shadcn/ui en `src/components/ui/` con el estilo de docs/design.md (skill `tailwind-shadcn-design-system`) |
 | Auth | Access token en memoria; ante un 401, un solo refresh compartido (ADR 0004; `identity-sessions-authorization`) |
