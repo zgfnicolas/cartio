@@ -1,6 +1,6 @@
 'use client';
 
-import { SlidersHorizontal, X } from 'lucide-react';
+import { LocateFixed, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { MERCHANT_TYPES, MERCHANT_TYPE_LABELS, type MerchantType } from '@/lib/merchant-labels';
@@ -13,9 +13,16 @@ import { cn } from '@/lib/utils';
 
 import { MerchantFiltersDialog } from './merchant-filters-dialog';
 
+export type NearbyControl =
+  | { status: 'hidden' }
+  | { status: 'idle'; onToggle: () => void }
+  | { status: 'locating'; onCancel: () => void }
+  | { status: 'active'; onToggle: () => void };
+
 export type MerchantFiltersBarProps = {
   filters: MerchantFilters;
   onChange: (next: MerchantFilters) => void;
+  nearby?: NearbyControl | undefined;
 };
 
 const quickChipClass = (active: boolean) =>
@@ -26,7 +33,7 @@ const quickChipClass = (active: boolean) =>
     active ? 'bg-blue-soft text-ink' : 'bg-paper text-ink',
   );
 
-export function MerchantFiltersBar({ filters, onChange }: MerchantFiltersBarProps) {
+export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFiltersBarProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const advancedCount = countAdvancedFilters(filters);
   const anyActive = hasActiveFilters(filters);
@@ -54,6 +61,19 @@ export function MerchantFiltersBar({ filters, onChange }: MerchantFiltersBarProp
   return (
     <section aria-label="Filtros de comercios" className="flex flex-col gap-3">
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {nearby && nearby.status !== 'hidden' && (
+          <button
+            type="button"
+            aria-pressed={nearby.status === 'active'}
+            aria-busy={nearby.status === 'locating' ? true : undefined}
+            onClick={nearby.status === 'locating' ? nearby.onCancel : nearby.onToggle}
+            className={quickChipClass(nearby.status === 'active')}
+          >
+            <LocateFixed aria-hidden="true" className="size-4 shrink-0" />
+            <span>{nearby.status === 'locating' ? 'Ubicando…' : 'Cerca tuyo'}</span>
+          </button>
+        )}
+
         <button
           type="button"
           aria-pressed={filters.openNow === true}

@@ -1,6 +1,10 @@
 'use client';
 
-import { merchantListResponseSchema, type MerchantListResponse } from '@cartio/shared';
+import {
+  merchantListResponseSchema,
+  type MerchantListResponse,
+  type MerchantLocation,
+} from '@cartio/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
 import { apiClient } from '../api/client';
@@ -10,12 +14,22 @@ export const merchantKeys = {
   all: ['merchants'] as const,
   lists: () => [...merchantKeys.all, 'list'] as const,
   list: (filters: MerchantFilters) => [...merchantKeys.lists(), filters] as const,
+  nearbyLists: () => [...merchantKeys.all, 'nearby'] as const,
+  nearby: (filters: MerchantFilters, location: MerchantLocation | null) =>
+    [...merchantKeys.nearbyLists(), filters, location] as const,
 };
 
-export function useMerchantsList(filters: MerchantFilters) {
+export type UseMerchantsListOptions = {
+  enabled?: boolean | undefined;
+};
+
+export function useMerchantsList(filters: MerchantFilters, options: UseMerchantsListOptions = {}) {
+  const { enabled = true } = options;
+
   return useInfiniteQuery<MerchantListResponse>({
     queryKey: merchantKeys.list(filters),
     initialPageParam: undefined as string | undefined,
+    enabled,
     queryFn: ({ pageParam, signal }) => {
       const cursor = typeof pageParam === 'string' ? pageParam : undefined;
       return apiClient.get(`/merchants${toMerchantListApiQuery(filters, cursor)}`, {

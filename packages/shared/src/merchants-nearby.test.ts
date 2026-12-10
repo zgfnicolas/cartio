@@ -4,12 +4,13 @@ import {
   NEARBY_DEFAULT_RADIUS_METERS,
   nearbyMerchantCardSchema,
   nearbyMerchantsRequestSchema,
+  nearbyMerchantsResponseSchema,
   roundLocationTo100m,
 } from './merchants-nearby.ts';
 
 const origin = { longitude: -58.834123, latitude: -27.469214 };
 
-test('la búsqueda por cercanía sin filtros usa el radio y el límite por defecto', () => {
+test('la búsqueda por cercanía aplica el radio y el límite por defecto', () => {
   assert.deepEqual(nearbyMerchantsRequestSchema.parse({ location: origin }), {
     location: origin,
     radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
@@ -17,7 +18,7 @@ test('la búsqueda por cercanía sin filtros usa el radio y el límite por defec
   });
 });
 
-test('acepta los mismos filtros que el listado público y los bordes de radio, límite y cursor', () => {
+test('acepta filtros del listado público y los bordes válidos de radio, límite y cursor', () => {
   assert.deepEqual(
     nearbyMerchantsRequestSchema.parse({
       location: origin,
@@ -27,6 +28,7 @@ test('acepta los mismos filtros que el listado público y los bordes de radio, l
       minScore: 4.5,
       priceRange: [1, 2],
       tags: ['vegan', 'gluten_free'],
+      cursor: 'cursor-1',
       limit: 10,
     }),
     {
@@ -37,22 +39,20 @@ test('acepta los mismos filtros que el listado público y los bordes de radio, l
       minScore: 4.5,
       priceRange: [1, 2],
       tags: ['vegan', 'gluten_free'],
+      cursor: 'cursor-1',
       limit: 10,
     },
   );
+
   for (const valid of [
     { location: origin, radiusMeters: 100, limit: 1, cursor: 'a' },
     { location: origin, radiusMeters: 20_000, limit: 50, cursor: 'a'.repeat(512) },
   ]) {
-    assert.equal(
-      nearbyMerchantsRequestSchema.safeParse(valid).success,
-      true,
-      JSON.stringify(valid),
-    );
+    assert.equal(nearbyMerchantsRequestSchema.safeParse(valid).success, true);
   }
 });
 
-test('roundLocationTo100m redondea a 3 decimales y evita -0', () => {
+test('rnf09 roundLocationTo100m redondea a tres decimales y normaliza -0', () => {
   assert.deepEqual(roundLocationTo100m({ longitude: -58.8344, latitude: -27.4696 }), {
     longitude: -58.834,
     latitude: -27.47,
@@ -78,7 +78,7 @@ test('rn14 la Puntuación mínima va de 1 a 5 en pasos de media estrella', () =>
   }
 });
 
-test('rechaza coordenadas inválidas, radios fuera de rango, repetidos y campos desconocidos', () => {
+test('rechaza coordenadas, filtros, radios, límites y claves inválidas', () => {
   for (const body of [
     {},
     { location: { longitude: -181, latitude: -27.47 } },
@@ -103,13 +103,14 @@ test('rechaza coordenadas inválidas, radios fuera de rango, repetidos y campos 
     { location: origin, cursor: 'a'.repeat(513) },
     { location: origin, limit: 0 },
     { location: origin, limit: 51 },
+    { location: origin, limit: 10.5 },
     { location: origin, extra: true },
   ]) {
     assert.equal(nearbyMerchantsRequestSchema.safeParse(body).success, false, JSON.stringify(body));
   }
 });
 
-const card = {
+const baseCard = {
   id: '6f1d9c8e-1b2a-4c3d-9e8f-0a1b2c3d4e5f',
   slug: 'cafe-central',
   name: 'Café Central',
@@ -119,33 +120,72 @@ const card = {
   logoUrl: null,
   coverUrl: null,
   openNow: true,
-  distanceMeters: 250,
 };
 
-test('rn14 la tarjeta de cercanía exige distancia no negativa y coherencia de Puntuación', () => {
+test('rn14 la tarjeta cercana exige distancia no negativa y Puntuación coherente', () => {
   assert.equal(
-    nearbyMerchantCardSchema.safeParse({ ...card, averageScore: null, reviewCount: 2, isNew: true })
-      .success,
-    true,
-  );
-  assert.equal(
-    nearbyMerchantCardSchema.safeParse({ ...card, averageScore: 4.5, reviewCount: 3, isNew: false })
-      .success,
+    nearbyMerchantCardSchema.safeParse({
+      ...baseCard,
+      averageScore: null,
+      reviewCount: 2,
+      isNew: true,
+      distanceMeters: 0,
+    }).success,
     true,
   );
   assert.equal(
     nearbyMerchantCardSchema.safeParse({
-      ...card,
-      distanceMeters: -1,
-      averageScore: null,
-      reviewCount: 0,
+      ...baseCard,
+      averageScore: 4.5,
+      reviewCount: 3,
+      isNew: false,
+      distanceMeters: 350,
+    }).success,
+    true,
+  );
+  for (const distanceMeters of [-1, 120.5]) {
+    assert.equal(
+      nearbyMerchantCardSchema.safeParse({
+        ...baseCard,
+        averageScore: 4.5,
+        reviewCount: 3,
+        isNew: false,
+        distanceMeters,
+      }).success,
+      false,
+    );
+  }
+  assert.equal(
+    nearbyMerchantCardSchema.safeParse({
+      ...baseCard,
+      averageScore: 4.5,
+      reviewCount: 2,
       isNew: true,
+      distanceMeters: 150,
     }).success,
     false,
   );
+});
+
+test('nearbyMerchantsResponseSchema valida items y nextCursor', () => {
+  const validItem = {
+    ...baseCard,
+    averageScore: 4.5,
+    reviewCount: 4,
+    isNew: false,
+    distanceMeters: 240,
+  };
+
   assert.equal(
-    nearbyMerchantCardSchema.safeParse({ ...card, averageScore: 4.5, reviewCount: 2, isNew: true })
-      .success,
+    nearbyMerchantsResponseSchema.safeParse({ items: [validItem], nextCursor: 'cursor-2' }).success,
+    true,
+  );
+  assert.equal(
+    nearbyMerchantsResponseSchema.safeParse({ items: [], nextCursor: null }).success,
+    true,
+  );
+  assert.equal(
+    nearbyMerchantsResponseSchema.safeParse({ items: [], nextCursor: 123 }).success,
     false,
   );
 });

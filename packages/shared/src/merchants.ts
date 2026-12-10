@@ -132,6 +132,7 @@ export const merchantProfileResponseSchema = z
   })
   .refine(scoreMatchesReviewCount, scoreMismatchMessage);
 
+export type MerchantLocation = z.infer<typeof merchantLocationSchema>;
 export type ReplaceOpeningHoursRequest = z.infer<typeof replaceOpeningHoursRequestSchema>;
 export type UpdateMerchantProfileRequest = z.infer<typeof updateMerchantProfileRequestSchema>;
 export type MerchantProfileResponse = z.infer<typeof merchantProfileResponseSchema>;

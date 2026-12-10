@@ -1,5 +1,5 @@
 import { favoriteListResponseSchema, registerResponseSchema } from '@cartio/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,8 +103,9 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
 
     await user.click(button);
 
+    const notice = screen.getByRole('region', { name: 'Verificación del email' });
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
+      expect(within(notice).getByRole('status').textContent).toBe(
         'Te mandamos un enlace nuevo a ana@example.com. Revisá también el spam.',
       ),
     );
@@ -168,7 +169,8 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     expect(alert.textContent).toBe(
       'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
     );
-    expect(screen.getByRole('status').textContent).toBe('');
+    const notice = screen.getByRole('region', { name: 'Verificación del email' });
+    expect(within(notice).getByRole('status').textContent).toBe('');
     expect(
       screen.getByRole('button', { name: 'Reenviar el enlace' }).getAttribute('aria-disabled'),
     ).toBeNull();

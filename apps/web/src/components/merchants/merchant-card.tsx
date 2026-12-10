@@ -10,6 +10,7 @@ import {
   formatPriceRange,
   formatPriceRangeLabel,
 } from '@/lib/merchant-labels';
+import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 import { merchantPath } from '@/lib/routes';
 
 export type MerchantCardProps = {
@@ -17,9 +18,15 @@ export type MerchantCardProps = {
   /** Las primeras tarjetas cargan la imagen de inmediato; el resto de forma diferida. */
   priority?: boolean;
   favoriteAction?: ReactNode;
+  distanceMeters?: number | undefined;
 };
 
-export function MerchantCard({ merchant, priority = false, favoriteAction }: MerchantCardProps) {
+export function MerchantCard({
+  merchant,
+  priority = false,
+  favoriteAction,
+  distanceMeters,
+}: MerchantCardProps) {
   const imageUrl = merchant.coverUrl ?? merchant.logoUrl;
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
@@ -87,7 +94,18 @@ export function MerchantCard({ merchant, priority = false, favoriteAction }: Mer
 
           <CardDescription className="mt-auto flex items-center gap-1.5 text-xs">
             <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{merchant.address}</span>
+            <span className="min-w-0 truncate">{merchant.address}</span>
+            {distanceMeters !== undefined && (
+              <>
+                <span aria-hidden="true" className="shrink-0 text-ink-muted">
+                  ·
+                </span>
+                <span className="shrink-0 font-mono text-xs font-semibold text-ink-muted tabular-nums">
+                  <span aria-hidden="true">{formatDistance(distanceMeters)}</span>
+                  <span className="sr-only">{formatDistanceAriaLabel(distanceMeters)}</span>
+                </span>
+              </>
+            )}
           </CardDescription>
         </div>
       </Link>

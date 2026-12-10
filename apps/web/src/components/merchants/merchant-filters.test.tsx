@@ -67,4 +67,50 @@ describe('MerchantFiltersBar y MerchantFiltersDialog', screenTimeout, () => {
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     expect(onChange).toHaveBeenLastCalledWith({});
   });
+
+  it('oculta o muestra el chip "Cerca tuyo" según su estado y pasa axe', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onToggle = vi.fn();
+    const onCancel = vi.fn();
+
+    const { container, rerender } = render(<MerchantFiltersBar filters={{}} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Cerca tuyo' })).toBeNull();
+
+    rerender(<MerchantFiltersBar filters={{}} onChange={vi.fn()} nearby={{ status: 'hidden' }} />);
+    expect(screen.queryByRole('button', { name: 'Cerca tuyo' })).toBeNull();
+
+    rerender(
+      <MerchantFiltersBar filters={{}} onChange={vi.fn()} nearby={{ status: 'idle', onToggle }} />,
+    );
+    const idleButton = screen.getByRole('button', { name: 'Cerca tuyo' });
+    expect(idleButton.getAttribute('aria-pressed')).toBe('false');
+    await user.click(idleButton);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    await expectNoAxeViolations(container);
+
+    rerender(
+      <MerchantFiltersBar
+        filters={{}}
+        onChange={vi.fn()}
+        nearby={{ status: 'locating', onCancel }}
+      />,
+    );
+    const locatingButton = screen.getByRole('button', { name: 'Ubicando…' });
+    expect(locatingButton.getAttribute('aria-busy')).toBe('true');
+    await user.click(locatingButton);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MerchantFiltersBar
+        filters={{}}
+        onChange={vi.fn()}
+        nearby={{ status: 'active', onToggle }}
+      />,
+    );
+    const activeButton = screen.getByRole('button', { name: 'Cerca tuyo' });
+    expect(activeButton.getAttribute('aria-pressed')).toBe('true');
+    await user.click(activeButton);
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    await expectNoAxeViolations(container);
+  });
 });
