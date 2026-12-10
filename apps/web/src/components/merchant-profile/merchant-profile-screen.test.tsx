@@ -1,19 +1,28 @@
 import {
+  favoriteListResponseSchema,
   menuResponseSchema,
   merchantProfileResponseSchema,
   publicReviewListResponseSchema,
 } from '@cartio/shared';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createQueryClient } from '../../../app/providers';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
+import {
+  apiUrl,
+  createTab,
+  fakeAccessToken,
+  sessionWrapper,
+  type Tab,
+} from '../../../test/session';
 import { MerchantProfileScreen } from './merchant-profile-screen';
+
+const pushMock = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }));
 
 const fullProfile = merchantProfileResponseSchema.parse({
   id: '00000000-0000-4000-8000-000000000001',
@@ -161,16 +170,17 @@ const fullReviews = publicReviewListResponseSchema.parse({
   nextCursor: null,
 });
 
-function renderScreen(slug = 'cafe-sur') {
-  const client = createQueryClient();
-  return render(
-    <QueryClientProvider client={client}>
-      <MerchantProfileScreen slug={slug} />
-    </QueryClientProvider>,
-  );
+function renderScreen(slug = 'cafe-sur', tab: Tab = createTab()) {
+  return render(<MerchantProfileScreen slug={slug} />, { wrapper: sessionWrapper(tab) });
 }
 
 const screenTimeout = { timeout: 15_000 };
+
+afterEach(() => {
+  localStorage.clear();
+  window.history.replaceState({}, '', '/');
+  pushMock.mockClear();
+});
 
 describe('MerchantProfileScreen', screenTimeout, () => {
   it('muestra esqueleto mientras carga y pasa axe', async () => {
@@ -358,6 +368,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     const { container } = renderScreen('desactivado');
 
     await screen.findByRole('heading', { level: 1, name: 'No encontramos este comercio' });
+    expect(screen.queryByRole('button', { name: /Favorito/i })).toBeNull();
     expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('/');
     await expectNoAxeViolations(container);
   });
@@ -397,5 +408,72 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 3, name: 'Cafetería' })).toBeTruthy(),
     );
+  });
+
+  it('muestra el favorito en la ficha y permite quitarlo con rollback optimista', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('cliente-sin-verificar'));
+    let saved = true;
+    const gate = Promise.withResolvers<void>();
+    const favorite = {
+      id: fullProfile.id,
+      slug: fullProfile.slug,
+      name: fullProfile.name,
+      typeSlug: fullProfile.typeSlug,
+      address: fullProfile.address,
+      priceRange: fullProfile.priceRange,
+      logoUrl: fullProfile.logoUrl,
+      coverUrl: fullProfile.coverUrl,
+      averageScore: fullProfile.averageScore,
+      reviewCount: fullProfile.reviewCount,
+      isNew: fullProfile.isNew,
+      openNow: fullProfile.openNow,
+      favoritedAt: '2026-12-10T12:00:00.000Z',
+    };
+    server.use(
+      http.get(apiUrl('/merchants/cafe-sur'), () => HttpResponse.json(fullProfile)),
+      http.get(apiUrl('/merchants/cafe-sur/menu'), () => HttpResponse.json(fullMenu)),
+      http.get(apiUrl('/merchants/cafe-sur/reviews'), () => HttpResponse.json(emptyReviews)),
+      http.get(apiUrl('/me/favorites'), () =>
+        HttpResponse.json(favoriteListResponseSchema.parse({ items: saved ? [favorite] : [] })),
+      ),
+      http.delete(apiUrl(`/me/favorites/${fullProfile.id}`), async () => {
+        await gate.promise;
+        saved = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.put(apiUrl(`/me/favorites/${fullProfile.id}`), () => {
+        saved = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { container } = renderScreen('cafe-sur', tab);
+    const button = await screen.findByRole('button', { name: 'Favorito de Café Sur' });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+
+    await userEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    gate.resolve();
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull());
+    await userEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull());
+    await expectNoAxeViolations(container);
+  });
+
+  it('el visitante puede ir al login desde la ficha y volver a la misma URL', async () => {
+    window.history.replaceState({}, '', '/comercios/cafe-sur');
+    server.use(
+      http.get(apiUrl('/merchants/cafe-sur'), () => HttpResponse.json(fullProfile)),
+      http.get(apiUrl('/merchants/cafe-sur/menu'), () => HttpResponse.json(fullMenu)),
+      http.get(apiUrl('/merchants/cafe-sur/reviews'), () => HttpResponse.json(emptyReviews)),
+    );
+    renderScreen();
+    const button = await screen.findByRole('button', {
+      name: 'Ingresá para marcar Café Sur como favorito',
+    });
+    await userEvent.click(button);
+    expect(pushMock).toHaveBeenCalledWith('/ingresar?next=%2Fcomercios%2Fcafe-sur');
   });
 });

@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { FavoriteButton } from '@/components/favorites/favorite-button';
+import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ApiError } from '@/lib/api/api-error';
@@ -64,6 +66,8 @@ export function MerchantsDirectory() {
     <div className="flex flex-col gap-6">
       <MerchantFiltersBar filters={filters} onChange={handleFiltersChange} />
 
+      <FavoritesReadError />
+
       {query.isPending ? (
         <MerchantListSkeleton />
       ) : query.isError && items.length === 0 ? (
@@ -105,7 +109,11 @@ export function MerchantsDirectory() {
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((merchant, index) => (
               <li key={merchant.id}>
-                <MerchantCard merchant={merchant} priority={index < 2} />
+                <MerchantCard
+                  merchant={merchant}
+                  priority={index < 2}
+                  favoriteAction={<FavoriteButton merchant={merchant} />}
+                />
               </li>
             ))}
           </ul>

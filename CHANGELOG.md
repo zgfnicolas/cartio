@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Favoritos en la web (#78):
+  - corazón accesible en las tarjetas del listado y en la ficha, fuera del enlace al comercio, con estado `aria-pressed`, nombre por comercio y respuesta optimista;
+  - los favoritos se consultan aparte como dato privado (`GET /me/favorites`), nunca mezclados en las respuestas públicas cacheables; el visitante va al login y vuelve a la página de origen;
+  - rollback por comercio ante error, con aviso persistente y reintento; la operación confirmada vuelve a consultar la lista y un cambio de usuario no puede restaurar datos de la sesión anterior;
+  - `/favoritos` privada y no indexable, con carga, vacío, error, quita optimista y foco trasladado a la lista o a la salida del estado vacío; enlace en `UserNav` solo para clientes (HU-22, RN-22, RN-24, RN-27).
 - Reseñas y Puntuación en la ficha del comercio (#77):
   - sección de reseñas paginadas por cursor (`GET /api/v1/merchants/:slug/reviews`) en `/comercios/[slug]` con `useMerchantReviews` (`useInfiniteQuery`), estado vacío, esqueleto accesible y reintento inline sin perder lo ya cargado;
   - tarjetas de reseña con autor (`RN-23`), fecha en hora de Argentina (`RN-40`), puntaje general y sub-puntajes opcionales, etiquetas y contexto de la visita, productos reseñados, fotos ordenadas con vista ampliada en `Dialog` y respuesta pública del dueño (`RN-18`);

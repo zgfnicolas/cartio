@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { FavoriteButton } from '@/components/favorites/favorite-button';
+import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -148,12 +150,15 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
                 <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
                   {merchant.name}
                 </h1>
-                <span
-                  aria-label={formatPriceRangeLabel(merchant.priceRange)}
-                  className="font-mono text-base font-bold text-ink"
-                >
-                  {formatPriceRange(merchant.priceRange)}
-                </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span
+                    aria-label={formatPriceRangeLabel(merchant.priceRange)}
+                    className="font-mono text-base font-bold text-ink"
+                  >
+                    {formatPriceRange(merchant.priceRange)}
+                  </span>
+                  <FavoriteButton merchant={merchant} />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -173,6 +178,8 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
               </div>
             </div>
           </div>
+
+          <FavoritesReadError />
 
           {merchant.description && <p className="text-base text-ink">{merchant.description}</p>}
 

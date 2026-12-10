@@ -1,6 +1,7 @@
 import type { MerchantCard as MerchantCardData } from '@cartio/shared';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { MerchantCard } from './merchant-card';
@@ -81,5 +82,26 @@ describe('MerchantCard', () => {
     const img = container.querySelector('img');
     expect(img?.getAttribute('src')).toBe('https://example.com/logo.png');
     expect(img?.getAttribute('loading')).toBe('lazy');
+  });
+
+  it('tiene acciones separadas: el botón no está dentro del enlace a la ficha', async () => {
+    const onFavorite = vi.fn();
+    const { container } = render(
+      <MerchantCard
+        merchant={baseMerchant}
+        favoriteAction={
+          <button type="button" onClick={onFavorite}>
+            Favorito de Café Sur
+          </button>
+        }
+      />,
+    );
+    const link = screen.getByRole('link', { name: /Café Sur/i });
+    const button = screen.getByRole('button', { name: 'Favorito de Café Sur' });
+    expect(link.contains(button)).toBe(false);
+    await userEvent.click(button);
+    expect(onFavorite).toHaveBeenCalledTimes(1);
+    expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
+    await expectNoAxeViolations(container);
   });
 });
