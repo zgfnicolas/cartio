@@ -16,6 +16,7 @@ import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
+import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
@@ -37,6 +38,7 @@ export type AppDeps = {
   admin?: Router;
   merchantListing?: Router;
   merchantMetrics?: Router;
+  merchantNearby?: Router;
   stampProgram?: Router;
   merchants?: Router;
   menu?: Router;
@@ -142,6 +144,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.profile) app.use(profilePaths.base, deps.profile);
   if (deps.admin) app.use(adminMerchantPaths.base, deps.admin);
   if (deps.merchantListing) app.use(merchantListingPaths.base, deps.merchantListing);
+  if (deps.merchantNearby) app.use(merchantNearbyPaths.base, deps.merchantNearby);
   if (deps.merchantMetrics) app.use(merchantMetricsPaths.base, deps.merchantMetrics);
   if (deps.stampProgram) app.use(stampProgramPaths.base, deps.stampProgram);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);

@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- API de cercanía (#94): `POST /api/v1/merchants/nearby` ordena los comercios activos por distancia en metros usando KNN `<->` y `ST_DWithin` sobre `location::geography` con el índice `ix_merchants_location_geography`, con radio configurable hasta 20 km (10 km por defecto) y los mismos filtros combinables que el listado público (HU-02, RN-14, RN-24, RN-40, RN-41). Redondea la ubicación a ~100 m en `@cartio/shared` y en la API, responde siempre con `Cache-Control: no-store`, pagina por cursor y no escribe coordenadas en los logs.
 - Perfil y baja en la web (#74):
   - `/perfil`, solo con sesión: edita el nombre (el email se muestra y no se cambia, RN-22) y la foto, que el celular recorta al cuadrado de 512 px como máximo y reduce a WebP o JPEG antes de subirla directo a Supabase Storage con la URL firmada (RN-17, RNF-08); quitarla pide confirmación;
   - baja del Usuario con contraseña, elección obligatoria sobre las reseñas con el aviso de seudonimización y una confirmación final; la contraseña incorrecta se marca en su campo y el dueño de un comercio recibe cómo pedir la transferencia (RN-23). El administrador no ve la baja;

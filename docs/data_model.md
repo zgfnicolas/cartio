@@ -362,6 +362,6 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda, y los logs la redactan (`lat`, `lng`) |
+| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda, y los logs la redactan (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | Se borran a los 30 días; las procesa un proveedor externo (Groq) |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

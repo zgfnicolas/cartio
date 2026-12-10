@@ -237,3 +237,16 @@ export {
   visitHistoryQuerySchema,
   type VisitHistoryQuery,
 } from './visit-history.ts';
+export {
+  NEARBY_DEFAULT_RADIUS_METERS,
+  NEARBY_MAX_RADIUS_METERS,
+  NEARBY_MIN_RADIUS_METERS,
+  nearbyMerchantCardSchema,
+  nearbyMerchantsRequestSchema,
+  nearbyMerchantsResponseSchema,
+  roundLocationTo100m,
+  type MerchantLocation,
+  type NearbyMerchantCard,
+  type NearbyMerchantsRequest,
+  type NearbyMerchantsResponse,
+} from './merchants-nearby.ts';
