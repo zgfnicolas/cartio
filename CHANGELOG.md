@@ -10,6 +10,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - carga desde el navegador con TanStack Query (`useMerchantProfile` y `useMerchantMenu`) mostrando imágenes, Puntuación o `"Nuevo"` (`RN-14`), rango de precio, `"Abierto ahora"` / `"Cerrado"`, contactos, servicios, medios de pago y horarios por día (`RN-41`);
   - menú por categorías con precios en ARS, etiquetas, fotos con carga diferida y productos agotados tachados con badge `"Agotado"`;
   - estado `"No encontramos este comercio"` para comercios inexistentes o desactivados (`RN-24`), esqueleto accesible y estado de error con `"Reintentar"`.
+- Denuncia automática al anular una visita (#66): al anular una visita con reseña, la denuncia a nombre del dueño se crea solo si la reseña sigue publicada (una oculta ya fue decidida y una borrada no cambia) y guarda el motivo como `Visita anulada por el dueño: <motivo>` para distinguirla de una manual en la cola del admin. La denuncia manual abierta del dueño se sigue reutilizando con su motivo original (RN-16, RN-25).
 - Listado de comercios con filtros en la URL (#75):
   - inicio `/` con tarjetas de comercios activos (`MerchantCard`), Puntuación o `"Nuevo"` (RN-14), rango de precio (`$` a `$$$$`), estado `"Abierto ahora"` / `"Cerrado"` y enlace a `/comercios/[slug]`;
   - filtros en la URL validados con Zod (`type`, `openNow`, `minScore`, `priceRange`, `tags`) con `useSearchParams` dentro de `<Suspense>`, chips rápidos y diálogo de filtros avanzados;
