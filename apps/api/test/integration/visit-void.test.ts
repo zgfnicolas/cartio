@@ -1,5 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { customerQrResponseSchema, voidVisitResponseSchema } from '@cartio/shared';
+import {
+  adminReviewFlagListResponseSchema,
+  customerQrResponseSchema,
+  voidVisitResponseSchema,
+} from '@cartio/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
@@ -22,7 +26,13 @@ import { requireAuth } from '../../src/middlewares/authentication.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createMerchantRepository } from '../../src/modules/merchants/merchants.repository.ts';
 import { createVisitReviewFlagRepository } from '../../src/modules/reviews/reviews-visit-flag.repository.ts';
-import { createVisitReviewFlagService } from '../../src/modules/reviews/reviews-visit-flag.service.ts';
+import { createReviewModerationRepository } from '../../src/modules/reviews/reviews-moderation.repository.ts';
+import { createReviewModerationRouter } from '../../src/modules/reviews/reviews-moderation.routes.ts';
+import { createReviewModerationService } from '../../src/modules/reviews/reviews-moderation.service.ts';
+import {
+  createVisitReviewFlagService,
+  voidedVisitFlagPrefix,
+} from '../../src/modules/reviews/reviews-visit-flag.service.ts';
 import { createReviewsRepository } from '../../src/modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from '../../src/modules/reviews/reviews.routes.ts';
 import { createReviewsService } from '../../src/modules/reviews/reviews.service.ts';
@@ -142,6 +152,14 @@ async function setup(options: SetupOptions = {}) {
       profile: createCustomerQrRouter(checkout, authenticate),
       reviews: createReviewsRouter(
         createReviewsService({ repository: createReviewsRepository(db), now }),
+        authenticate,
+      ),
+      reviewModeration: createReviewModerationRouter(
+        createReviewModerationService({
+          repository: createReviewModerationRepository(db),
+          now,
+          logger: { info: vi.fn() },
+        }),
         authenticate,
       ),
     }),
@@ -388,14 +406,14 @@ describe('anulación de visitas', () => {
         reviewId: review.id,
         userId: owner.id,
         status: 'open',
-        reason,
+        reason: `${voidedVisitFlagPrefix}${reason}`,
       }),
     ]);
     const [published] = await db.select().from(reviews).where(eq(reviews.id, review.id));
     expect(published).toMatchObject({ status: 'published', hiddenAt: null, deletedAt: null });
   });
 
-  it.each(['open', 'rejected'] as const)(
+  it.each(['open', 'rejected', 'accepted'] as const)(
     'rn25 conserva o reabre la denuncia previa en estado %s',
     async (status) => {
       const { voidRequest, visit, owner, clock } = await setup();
@@ -419,7 +437,10 @@ describe('anulación de visitas', () => {
           status: 'open',
           resolvedAt: null,
           resolvedBy: null,
-          reason: status === 'open' ? 'Motivo de la denuncia previa' : reason,
+          reason:
+            status === 'open'
+              ? 'Motivo de la denuncia previa'
+              : `${voidedVisitFlagPrefix}${reason}`,
         }),
       ]);
     },
@@ -435,6 +456,88 @@ describe('anulación de visitas', () => {
     expect(savedStamp?.voidedAt).toBeNull();
     expect(await db.select().from(reviewFlags)).toEqual([]);
     expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it('rn25 no denuncia una reseña ya oculta: la moderación ya decidió y no se puede restaurar', async () => {
+    const { voidRequest, visit, clock } = await setup();
+    const review = await addReview(visit);
+    const admin = await createUser(db, { role: 'admin' });
+    await db
+      .update(reviews)
+      .set({
+        status: 'hidden',
+        hiddenAt: clock.now(),
+        hiddenBy: admin.id,
+        hiddenReason: 'spam',
+      })
+      .where(eq(reviews.id, review.id));
+    await voidRequest().expect(200);
+    expect(await db.select().from(reviewFlags)).toEqual([]);
+  });
+
+  it('rn25 no denuncia una reseña borrada ni reabre una denuncia resuelta sobre ella', async () => {
+    const { voidRequest, visit, owner, clock } = await setup();
+    const review = await addReview(visit);
+    const admin = await createUser(db, { role: 'admin' });
+    // El dueño la había denunciado a mano, el admin rechazó y después el autor la borró.
+    const [original] = await db
+      .insert(reviewFlags)
+      .values({
+        reviewId: review.id,
+        userId: owner.id,
+        reason: 'Motivo de la denuncia previa',
+        status: 'rejected',
+        resolvedAt: clock.now(),
+        resolvedBy: admin.id,
+      })
+      .returning();
+    await db.update(reviews).set({ deletedAt: clock.now() }).where(eq(reviews.id, review.id));
+    await voidRequest().expect(200);
+    // La denuncia queda resuelta como estaba: una reseña borrada no cambia con la moderación.
+    expect(await db.select().from(reviewFlags)).toEqual([
+      expect.objectContaining({ id: original?.id, status: 'rejected' }),
+    ]);
+  });
+
+  it('rn25 y rn16 la denuncia automática llega a la cola del admin y aceptarla oculta la reseña', async () => {
+    const { voidRequest, visit, tokenFor, http } = await setup();
+    const review = await addReview(visit);
+    // El alta real de una reseña suma estos contadores; el fixture los reproduce para que
+    // el descuento de la moderación no viole ck_merchants_score_sum.
+    await db
+      .update(merchants)
+      .set({ scoreSum: 5, reviewCount: 1 })
+      .where(eq(merchants.id, visit.merchantId));
+    await voidRequest().expect(200);
+
+    const admin = await createUser(db, { role: 'admin', emailVerifiedAt: new Date() });
+    const adminToken = await tokenFor(admin);
+    const queue = await http
+      .get('/api/v1/admin/review-flags')
+      .auth(adminToken, { type: 'bearer' })
+      .expect(200);
+    const parsed = adminReviewFlagListResponseSchema.parse(queue.body);
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]).toMatchObject({
+      reason: `${voidedVisitFlagPrefix}${reason}`,
+      review: { id: review.id, status: 'published' },
+    });
+
+    // RN-16: aceptar la denuncia automática oculta la reseña y resuelve la cola.
+    const flagId = parsed.items[0]!.id;
+    await http
+      .post(`/api/v1/admin/review-flags/${flagId}/accept`)
+      .auth(adminToken, { type: 'bearer' })
+      .expect(200);
+    const [hidden] = await db.select().from(reviews).where(eq(reviews.id, review.id));
+    expect(hidden).toMatchObject({
+      status: 'hidden',
+      hiddenBy: admin.id,
+      hiddenReason: `${voidedVisitFlagPrefix}${reason}`,
+    });
+    // Y la reseña deja de contar en la Puntuación del comercio (RN-14, RN-16).
+    const [scored] = await db.select().from(merchants).where(eq(merchants.id, visit.merchantId));
+    expect(scored).toMatchObject({ scoreSum: 0, reviewCount: 0 });
   });
 
   it('rn25 si la entrega tiene el bloqueo primero, la anulación ve el sello consumido', async () => {
