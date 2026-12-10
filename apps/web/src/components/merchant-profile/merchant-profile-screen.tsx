@@ -31,11 +31,13 @@ import {
   formatScore,
 } from '@/lib/merchant-profile/format';
 import { useMerchantMenu, useMerchantProfile } from '@/lib/merchant-profile/use-merchant-profile';
+import { useMerchantReviews } from '@/lib/merchant-profile/use-merchant-reviews';
 import { routes } from '@/lib/routes';
 
 import { MerchantHoursList } from './merchant-hours-list';
 import { MerchantMenuSection } from './merchant-menu-section';
 import { MerchantProfileSkeleton } from './merchant-profile-skeleton';
+import { MerchantReviewsSection } from './merchant-reviews-section';
 
 export type MerchantProfileScreenProps = {
   slug: string;
@@ -44,17 +46,21 @@ export type MerchantProfileScreenProps = {
 export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
   const profileQuery = useMerchantProfile(slug);
   const menuQuery = useMerchantMenu(slug);
+  const reviewsQuery = useMerchantReviews(slug);
 
   if (profileQuery.isPending) {
     return <MerchantProfileSkeleton />;
   }
 
-  // RN-24: un comercio inexistente o desactivado responde 404 (en perfil o menú).
+  // RN-24: un comercio inexistente o desactivado responde 404 (en perfil, menú o reseñas).
   const isNotFound =
     (profileQuery.isError &&
       profileQuery.error instanceof ApiError &&
       profileQuery.error.status === 404) ||
-    (menuQuery.isError && menuQuery.error instanceof ApiError && menuQuery.error.status === 404);
+    (menuQuery.isError && menuQuery.error instanceof ApiError && menuQuery.error.status === 404) ||
+    (reviewsQuery.isError &&
+      reviewsQuery.error instanceof ApiError &&
+      reviewsQuery.error.status === 404);
 
   if (isNotFound) {
     return (
@@ -291,6 +297,13 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
       ) : (
         <MerchantMenuSection menu={menuQuery.data} />
       )}
+
+      <MerchantReviewsSection
+        averageScore={merchant.averageScore}
+        reviewCount={merchant.reviewCount}
+        isNew={merchant.isNew}
+        reviewsQuery={reviewsQuery}
+      />
     </article>
   );
 }

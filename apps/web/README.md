@@ -10,7 +10,7 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
 ├── page.tsx             # listado de comercios con filtros en la URL (#75)
-├── comercios/[slug]/    # ficha pública con menú, horarios y generateMetadata (#76)
+├── comercios/[slug]/    # ficha pública con menú, horarios, reseñas y generateMetadata (#76, #77)
 ├── ingresar/            # login (#73)
 ├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72)
 ├── verificar-email/     # verificación del email: con #token=, la contraseña (#72)
@@ -27,12 +27,12 @@ src/
 │                    # UserNav, el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
 ├── components/merchants/ # listado de comercios, tarjetas, esqueletos y filtros en barra/diálogo (#75)
-├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú y 404 (#76)
+├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken), merchants/ (filtros Zod en URL y useMerchantsList) y merchant-profile/
-│                    # (metadatos en servidor, formateadores y hooks de perfil/menú); después, el lector del SSE
+│                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts)

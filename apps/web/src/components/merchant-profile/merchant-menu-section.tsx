@@ -65,7 +65,10 @@ export function MerchantMenuSection({ menu }: MerchantMenuSectionProps) {
                             <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
                               {!item.available && <Badge variant="closed">Agotado</Badge>}
                               {hasScore && item.averageScore !== null ? (
-                                <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink">
+                                <span
+                                  aria-label={`Puntuación: ${formatScore(item.averageScore)} sobre 5, ${item.reviewCount} reseñas`}
+                                  className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink"
+                                >
                                   <Star
                                     aria-hidden="true"
                                     className="size-3.5 fill-mustard text-ink"
