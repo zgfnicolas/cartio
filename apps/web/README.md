@@ -10,7 +10,7 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
 ├── page.tsx             # listado de comercios con filtros en la URL (#75)
-├── comercios/[slug]/    # ficha pública con menú, horarios y generateMetadata (#76)
+├── comercios/[slug]/    # ficha pública con menú, horarios, reseñas y generateMetadata (#76, #77)
 ├── ingresar/            # login (#73)
 ├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72)
 ├── verificar-email/     # verificación del email: con #token=, la contraseña (#72)

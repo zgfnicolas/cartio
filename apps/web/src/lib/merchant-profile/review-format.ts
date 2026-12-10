@@ -27,7 +27,7 @@ export const MEAL_TIME_LABELS = {
 } as const satisfies Record<MealTime, string>;
 
 export const SERVICE_MODE_LABELS = {
-  dine_in: 'En el local',
+  dine_in: 'En el comercio',
   takeaway: 'Para llevar',
   delivery: 'Delivery',
 } as const satisfies Record<ServiceMode, string>;

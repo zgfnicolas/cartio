@@ -54,6 +54,7 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
             <p className="font-display text-base font-bold text-ink">{review.authorName}</p>
             <p className="text-xs text-ink-muted">
               <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt)}</time>
+              {/* RN-13: la reseña puede editarse en las primeras 48 h. */}
               {review.editedAt && <span> · Editada</span>}
             </p>
           </div>
@@ -101,9 +102,7 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
         )}
 
         <div className="flex flex-col gap-2">
-          <p className="font-display text-xs font-bold tracking-wide text-ink-muted uppercase">
-            Productos reseñados
-          </p>
+          <p className="font-display text-sm font-bold text-ink">Productos reseñados</p>
           <ul className="flex flex-col gap-2">
             {review.items.map((item) => (
               <li
@@ -155,7 +154,7 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
                 type="button"
                 aria-label={`Ver foto ${index + 1} de la reseña de ${review.authorName}`}
                 onClick={() => setSelectedPhoto(photo)}
-                className="size-24 overflow-hidden rounded-sm border-2 border-ink bg-sunken shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
+                className="size-24 overflow-hidden rounded-sm border-2 border-ink bg-sunken shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-md active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
               >
                 <img
                   src={photo.url}

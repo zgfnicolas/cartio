@@ -1,4 +1,11 @@
-import { publicReviewSchema } from '@cartio/shared';
+import {
+  mealTimeSchema,
+  occasionSchema,
+  publicReviewSchema,
+  reviewTagSchema,
+  serviceModeSchema,
+  waitTimeSchema,
+} from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -48,11 +55,14 @@ const baseReview = publicReviewSchema.parse({
 });
 
 describe('formateadores de reseñas', () => {
-  it('rn40 formatea fechas en huso horario de Argentina', () => {
-    // 2026-12-10T01:30:00Z corresponde al 9 de diciembre de 2026 en Argentina (UTC-3).
-    const formatted = formatReviewDate('2026-12-10T01:30:00.000Z');
-    expect(formatted).toContain('9');
-    expect(formatted).toContain('2026');
+  it('rn40 formatea fechas en el borde exacto de la medianoche de Argentina y conserva fechas inválidas', () => {
+    // 02:59:59.999Z sigue siendo 9 dic 2026 en UTC-3; 03:00:00.000Z ya es 10 dic 2026.
+    const beforeMidnight = formatReviewDate('2026-12-10T02:59:59.999Z');
+    const afterMidnight = formatReviewDate('2026-12-10T03:00:00.000Z');
+
+    expect(beforeMidnight).toMatch(/\b9\b.*dic.*2026/i);
+    expect(afterMidnight).toMatch(/\b10\b.*dic.*2026/i);
+    expect(formatReviewDate('fecha-invalida')).toBe('fecha-invalida');
   });
 
   it('extrae solo los sub-puntajes presentes', () => {
@@ -64,11 +74,16 @@ describe('formateadores de reseñas', () => {
   });
 
   it('mapea todas las etiquetas cerradas según docs/data_model.md', () => {
+    expect(Object.keys(REVIEW_TAG_LABELS).toSorted()).toEqual(reviewTagSchema.options.toSorted());
+    expect(Object.keys(MEAL_TIME_LABELS).toSorted()).toEqual(mealTimeSchema.options.toSorted());
+    expect(Object.keys(SERVICE_MODE_LABELS).toSorted()).toEqual(
+      serviceModeSchema.options.toSorted(),
+    );
+    expect(Object.keys(OCCASION_LABELS).toSorted()).toEqual(occasionSchema.options.toSorted());
+    expect(Object.keys(WAIT_TIME_LABELS).toSorted()).toEqual(waitTimeSchema.options.toSorted());
+
     expect(REVIEW_TAG_LABELS.friendly_staff).toBe('Buena atención');
     expect(REVIEW_TAG_LABELS.work_friendly).toBe('Apto para trabajar');
-    expect(MEAL_TIME_LABELS.afternoon_snack).toBe('Merienda');
-    expect(SERVICE_MODE_LABELS.dine_in).toBe('En el local');
-    expect(OCCASION_LABELS.couple).toBe('En pareja');
-    expect(WAIT_TIME_LABELS.from_10_to_20).toBe('10 a 20 min');
+    expect(SERVICE_MODE_LABELS.dine_in).toBe('En el comercio');
   });
 });

@@ -79,7 +79,11 @@ export function MerchantReviewsSection({
               ? reviewsQuery.error.message
               : errorMessage('internal_error', 500)}
           </p>
-          <Button variant="secondary" onClick={() => void reviewsQuery.refetch()}>
+          <Button
+            variant="secondary"
+            loading={reviewsQuery.isFetching}
+            onClick={() => void reviewsQuery.refetch()}
+          >
             Reintentar
           </Button>
         </Card>
@@ -104,7 +108,11 @@ export function MerchantReviewsSection({
                   ? reviewsQuery.error.message
                   : errorMessage('internal_error', 500)}
               </p>
-              <Button variant="secondary" onClick={() => void reviewsQuery.fetchNextPage()}>
+              <Button
+                variant="secondary"
+                loading={reviewsQuery.isFetchingNextPage}
+                onClick={() => void reviewsQuery.fetchNextPage()}
+              >
                 Reintentar
               </Button>
             </Card>

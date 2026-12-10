@@ -120,4 +120,22 @@ describe('useMerchantReviews', () => {
     expect((notFoundHook.result.current.error as ApiError).status).toBe(404);
     expect((errorHook.result.current.error as ApiError).code).toBe('internal_error');
   });
+
+  it('rechaza con invalid_response si el payload de la API no cumple el esquema', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/invalido/reviews', () =>
+        HttpResponse.json({
+          items: [{ ...reviewA, overall: 6 }],
+          nextCursor: null,
+        }),
+      ),
+    );
+
+    const { result } = renderHook(() => useMerchantReviews('invalido'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect((result.current.error as ApiError).code).toBe('invalid_response');
+  });
 });

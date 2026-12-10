@@ -15,7 +15,7 @@ Queda **fuera** de este ticket:
 
 ## Decisiones (para objetar al revisar)
 1. **Hook infinito para reseñas (`useMerchantReviews(slug)`).**
-   - Vive junto a `useMerchantProfile` y `useMerchantMenu` en `src/lib/merchant-profile/use-merchant-profile.ts` (o en `src/lib/merchant-profile/use-merchant-reviews.ts`, compartiendo `merchantProfileKeys.reviews(slug)`).
+   - Vive en `src/lib/merchant-profile/use-merchant-reviews.ts`, compartiendo `merchantProfileKeys.reviews(slug)` definido en `use-merchant-profile.ts`.
    - Usa `useInfiniteQuery` contra `GET /merchants/${encodeURIComponent(slug)}/reviews` con `publicReviewListResponseSchema` y `getNextPageParam: (page) => page.nextCursor ?? undefined`.
    - Hereda la política de `createQueryClient()` (sin reintentar `ApiError`).
 2. **Etiquetas de reseñas y fechas en hora de Argentina (`RN-40`).**
@@ -28,7 +28,7 @@ Queda **fuera** de este ticket:
    - Título opcional (`<h3>`) y cuerpo (`body`).
    - Etiquetas (`tags`) y datos de contexto presentes (`mealTime`, `serviceMode`, `occasion`, `waitTime`, `spendPerPersonCents` con `formatPriceArs`, `wouldReturn`) más desglose opcional de sub-puntajes si el autor los cargó.
    - **Productos reseñados (`items`):** bloque con cada producto (`name`, puntaje con `fill-mustard`, `"Recomendado"` / `"No recomendado"`, comentario opcional y etiquetas libres).
-   - **Fotos (`photos`, ordenadas por `sortOrder`):** grilla de miniaturas `aspect-square` con `loading="lazy"`; al tocar una foto se abre un `Dialog` de vista ampliada (con `DialogTitle` accesible y cierre con Escape/botón de 44 px).
+   - **Fotos (`photos`, ordenadas por `sortOrder`):** fila flexible de miniaturas cuadradas (`size-24`) con `loading="lazy"`; al tocar una foto se abre un `Dialog` de vista ampliada (con `DialogTitle` accesible y cierre con Escape/botón de 44 px).
    - **Respuesta del dueño (`reply`, `RN-18`):** bloque diferenciado en `bg-sunken` con borde `border-ink`, encabezado `"Respuesta del comercio"`, fecha (y `"Editada"` si corresponde) y el texto `reply.body`.
 4. **Sección paginada (`MerchantReviewsSection`) en `MerchantProfileScreen`.**
    - Encabezado `<h2>Reseñas</h2>` con resumen de Puntuación del comercio (`4,7 (18 reseñas)`) o `"Nuevo"` (`RN-14`).
@@ -43,6 +43,7 @@ Queda **fuera** de este ticket:
 ```
 apps/web/src/
 ├── lib/merchant-profile/
+│   ├── use-merchant-profile.ts                # suma merchantProfileKeys.reviews(slug)
 │   ├── review-format.ts                       # etiquetas de reseñas (docs/data_model.md) y fecha en hora Argentina (RN-40)
 │   ├── review-format.test.ts
 │   ├── use-merchant-reviews.ts                # useInfiniteQuery contra GET /merchants/:slug/reviews

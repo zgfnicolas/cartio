@@ -193,6 +193,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     deferred.resolve();
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+    await screen.findByText('Todavía no hay reseñas para este comercio.');
   });
 
   it('rn14 rn41 muestra ficha completa, horarios, servicios, pagos, contactos, menú ordenado con agotado tachado y pasa axe', async () => {
@@ -329,9 +330,22 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     screen.getByText('Sin servicios informados.');
     screen.getByText('Sin medios de pago informados.');
     await screen.findByText('Este comercio todavía no cargó su menú.');
+    await screen.findByText('Todavía no hay reseñas para este comercio.');
     expect(container.querySelector('img')).toBeNull();
 
     await expectNoAxeViolations(container);
+  });
+
+  it('rn24 muestra "No encontramos este comercio" si solo /reviews devuelve 404', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => problem(404, 'not_found')),
+    );
+
+    renderScreen('cafe-sur');
+
+    await screen.findByRole('heading', { level: 1, name: 'No encontramos este comercio' });
   });
 
   it('rn24 muestra "No encontramos este comercio" para inexistentes o desactivados y pasa axe', async () => {

@@ -154,7 +154,7 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     await screen.findByText('Todavía no hay reseñas para este comercio.');
   });
 
-  it('rn14 rn18 rn23 muestra productos, fotos con diálogo ampliado, respuesta del dueño, paginación y pasa axe', async () => {
+  it('rn13 rn14 rn18 rn23 rn40 muestra productos, fotos con diálogo ampliado, respuesta del dueño, paginación y pasa axe', async () => {
     let page2Attempts = 0;
     server.use(
       http.get('*/api/v1/merchants/cafe-sur/reviews', ({ request }) => {
@@ -176,8 +176,14 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     screen.getByText('Lucía');
     screen.getByText('Buena atención');
     screen.getByText('Merienda');
+    screen.getByText('En el comercio');
     screen.getByText('Gasto aprox.: $ 9.500');
     screen.getByText('Volvería');
+    screen.getByText('Comida:');
+    screen.getByText('4/5');
+    // Fechas en hora de Argentina (RN-40) y marcas de edición en reseña y respuesta (RN-13, RN-18)
+    expect(container.querySelectorAll('time')).toHaveLength(2);
+    expect(screen.getAllByText(/Editada/)).toHaveLength(2);
 
     // Productos reseñados
     screen.getByText('Flat White');
@@ -204,9 +210,13 @@ describe('MerchantReviewsSection', screenTimeout, () => {
 
     await user.click(photoButtons[0]!);
     const dialog = await screen.findByRole('dialog');
-    within(dialog).getByAltText('Foto publicada por Lucía');
+    const enlargedImg = within(dialog).getByAltText('Foto publicada por Lucía');
+    expect(enlargedImg.getAttribute('src')).toBe(
+      'https://demo.supabase.co/storage/v1/object/public/cartio/photo-1.jpg',
+    );
     await expectNoAxeViolations(document.body);
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     // Paginación: si falla página 2, conserva la página 1 y permite reintentar
     await user.click(screen.getByRole('button', { name: 'Cargar más reseñas' }));
@@ -217,8 +227,26 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await screen.findByText('Usuario dado de baja');
     screen.getByText('El mejor flat white del barrio');
+    // La reseña de página 2 no fue editada: siguen existiendo solo las 2 marcas de `reviewFull`.
+    expect(screen.getAllByText(/Editada/)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Cargar más reseñas' })).toBeNull();
 
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn14 muestra "Nuevo" en el encabezado aunque ya existan 1 o 2 reseñas publicadas', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () =>
+        pageResponse([reviewFull, reviewPage2], null),
+      ),
+    );
+
+    const { container } = renderSection({ averageScore: null, reviewCount: 2, isNew: true });
+
+    await screen.findByText('El mejor flat white del barrio');
+    screen.getByText('Usuario dado de baja');
+    screen.getByText('Nuevo');
+    expect(screen.queryByText('Todavía no hay reseñas para este comercio.')).toBeNull();
     await expectNoAxeViolations(container);
   });
 
