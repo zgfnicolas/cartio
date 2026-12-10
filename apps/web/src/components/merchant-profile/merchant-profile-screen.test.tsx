@@ -1,4 +1,8 @@
-import { menuResponseSchema, merchantProfileResponseSchema } from '@cartio/shared';
+import {
+  menuResponseSchema,
+  merchantProfileResponseSchema,
+  publicReviewListResponseSchema,
+} from '@cartio/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -107,6 +111,56 @@ const fullMenu = menuResponseSchema.parse({
   ],
 });
 
+const emptyReviews = publicReviewListResponseSchema.parse({
+  items: [],
+  nextCursor: null,
+});
+
+const fullReviews = publicReviewListResponseSchema.parse({
+  items: [
+    {
+      id: '00000000-0000-4000-8000-000000000101',
+      merchantId: fullProfile.id,
+      authorName: 'Lucía',
+      overall: 5,
+      food: null,
+      service: null,
+      ambience: null,
+      cleanliness: null,
+      valueForMoney: null,
+      mealTime: null,
+      serviceMode: null,
+      occasion: null,
+      spendPerPersonCents: null,
+      waitTime: null,
+      tags: ['friendly_staff'],
+      title: 'Muy recomendable',
+      body: 'Excelente café de especialidad y atención súper cordial, volveríamos sin dudas.',
+      wouldReturn: true,
+      items: [
+        {
+          id: '00000000-0000-4000-8000-000000000201',
+          menuItemId: '00000000-0000-4000-8000-000000000020',
+          name: 'Flat White',
+          score: 5,
+          tags: [],
+          comment: null,
+          recommends: true,
+        },
+      ],
+      photos: [],
+      reply: {
+        body: '¡Gracias por visitarnos!',
+        createdAt: '2026-12-09T20:00:00.000Z',
+        editedAt: null,
+      },
+      createdAt: '2026-12-09T18:00:00.000Z',
+      editedAt: null,
+    },
+  ],
+  nextCursor: null,
+});
+
 function renderScreen(slug = 'cafe-sur') {
   const client = createQueryClient();
   return render(
@@ -127,6 +181,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
         return HttpResponse.json(fullProfile);
       }),
       http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
     );
 
     const { container } = renderScreen();
@@ -138,23 +193,27 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     deferred.resolve();
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+    await screen.findByText('Todavía no hay reseñas para este comercio.');
   });
 
   it('rn14 rn41 muestra ficha completa, horarios, servicios, pagos, contactos, menú ordenado con agotado tachado y pasa axe', async () => {
     server.use(
       http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
       http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(fullReviews)),
     );
 
     const { container } = renderScreen();
 
-    await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
-    screen.getByText('Café de especialidad y pastelería casera.');
-    screen.getByText('Av. Corrientes 1234');
-    screen.getByText('Abierto ahora');
-    screen.getByText('4,7');
-    screen.getByText('(18)');
-    expect(screen.getByLabelText('Rango de precio: 2 de 4').textContent).toBe('$$');
+    const headerCard = (
+      await screen.findByRole('heading', { level: 1, name: 'Café Sur' })
+    ).closest<HTMLElement>('[data-slot="card"]')!;
+    within(headerCard).getByText('Café de especialidad y pastelería casera.');
+    within(headerCard).getByText('Av. Corrientes 1234');
+    within(headerCard).getByText('Abierto ahora');
+    within(headerCard).getByText('4,7');
+    within(headerCard).getByText('(18)');
+    expect(within(headerCard).getByLabelText('Rango de precio: 2 de 4').textContent).toBe('$$');
 
     // Contactos, servicios, medios de pago y horarios
     expect(screen.getByRole('link', { name: '+54 11 4321-0000' }).getAttribute('href')).toBe(
@@ -175,8 +234,9 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     // Menú: categorías ordenadas por sortOrder y categoría vacía filtrada
     await screen.findByRole('heading', { level: 3, name: 'Cafetería' });
-    expect(screen.queryByRole('heading', { level: 3, name: 'Sin ítems' })).toBeNull();
-    const categoryHeadings = screen
+    const menuSection = screen.getByRole('region', { name: 'Menú' });
+    expect(within(menuSection).queryByRole('heading', { level: 3, name: 'Sin ítems' })).toBeNull();
+    const categoryHeadings = within(menuSection)
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
     expect(categoryHeadings).toEqual(['Cafetería', 'Pastelería']);
@@ -217,6 +277,11 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     expect(images.some((img) => img.getAttribute('src') === fullProfile.logoUrl)).toBe(true);
     expect(images.some((img) => img.getAttribute('loading') === 'lazy')).toBe(true);
 
+    // Reseñas en la ficha
+    await screen.findByRole('heading', { level: 2, name: 'Reseñas' });
+    screen.getByText('Muy recomendable');
+    screen.getByText('¡Gracias por visitarnos!');
+
     await expectNoAxeViolations(container);
   });
 
@@ -249,28 +314,45 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     server.use(
       http.get('*/api/v1/merchants/nuevo-local', () => HttpResponse.json(minimalProfile)),
       http.get('*/api/v1/merchants/nuevo-local/menu', () => HttpResponse.json(emptyMenu)),
+      http.get('*/api/v1/merchants/nuevo-local/reviews', () => HttpResponse.json(emptyReviews)),
     );
 
     const { container } = renderScreen('nuevo-local');
 
-    await screen.findByRole('heading', { level: 1, name: 'Panadería Sol' });
-    screen.getByText('Panadería');
-    screen.getByText('Nuevo');
-    screen.getByText('Cerrado');
-    screen.getByText('P');
+    const headerCard = (
+      await screen.findByRole('heading', { level: 1, name: 'Panadería Sol' })
+    ).closest<HTMLElement>('[data-slot="card"]')!;
+    within(headerCard).getByText('Panadería');
+    within(headerCard).getByText('Nuevo');
+    within(headerCard).getByText('Cerrado');
+    within(headerCard).getByText('P');
     screen.getByText('Este comercio todavía no cargó sus horarios.');
     screen.getByText('Sin servicios informados.');
     screen.getByText('Sin medios de pago informados.');
     await screen.findByText('Este comercio todavía no cargó su menú.');
+    await screen.findByText('Todavía no hay reseñas para este comercio.');
     expect(container.querySelector('img')).toBeNull();
 
     await expectNoAxeViolations(container);
+  });
+
+  it('rn24 muestra "No encontramos este comercio" si solo /reviews devuelve 404', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => problem(404, 'not_found')),
+    );
+
+    renderScreen('cafe-sur');
+
+    await screen.findByRole('heading', { level: 1, name: 'No encontramos este comercio' });
   });
 
   it('rn24 muestra "No encontramos este comercio" para inexistentes o desactivados y pasa axe', async () => {
     server.use(
       http.get('*/api/v1/merchants/desactivado', () => problem(404, 'not_found')),
       http.get('*/api/v1/merchants/desactivado/menu', () => problem(404, 'not_found')),
+      http.get('*/api/v1/merchants/desactivado/reviews', () => problem(404, 'not_found')),
     );
 
     const { container } = renderScreen('desactivado');
@@ -294,6 +376,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
         if (menuAttempts === 1) return problem(500, 'internal_error');
         return HttpResponse.json(fullMenu);
       }),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
     );
 
     const user = userEvent.setup({ delay: null });
