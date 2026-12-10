@@ -1,33 +1,23 @@
-import type { MerchantProfileResponse, OpeningHours, menuItemTagSchema } from '@cartio/shared';
-import type { z } from 'zod';
+import type { MerchantProfileResponse, OpeningHours } from '@cartio/shared';
 
-export type MerchantType = MerchantProfileResponse['typeSlug'];
-export type MenuItemTag = z.infer<typeof menuItemTagSchema>;
+export {
+  MENU_ITEM_TAG_LABELS,
+  MERCHANT_TYPE_LABELS,
+  formatPriceRange,
+  formatPriceRangeLabel,
+  type MenuItemTag,
+  type MerchantPriceRange,
+  type MerchantType,
+} from '../merchant-labels';
+
 export type MerchantService = MerchantProfileResponse['services'][number];
 export type MerchantPaymentMethod = MerchantProfileResponse['paymentMethods'][number];
-export type MerchantPriceRange = MerchantProfileResponse['priceRange'];
-
-export const MERCHANT_TYPE_LABELS = {
-  restaurant: 'Restaurante',
-  cafe: 'Cafetería',
-  ice_cream_shop: 'Heladería',
-  fast_food: 'Comida rápida',
-  bakery: 'Panadería',
-} as const satisfies Record<MerchantType, string>;
-
-export const MENU_ITEM_TAG_LABELS = {
-  gluten_free: 'Sin TACC',
-  vegan: 'Vegano',
-  vegetarian: 'Vegetariano',
-  spicy: 'Picante',
-  lactose_free: 'Sin lactosa',
-} as const satisfies Record<MenuItemTag, string>;
 
 export const MERCHANT_SERVICE_LABELS = {
   takeaway: 'Para llevar',
   delivery: 'Delivery',
   wifi: 'Wi-Fi',
-  outdoor_seating: 'Mesas al aire libre',
+  outdoor_seating: 'Mesas afuera',
   accessible: 'Accesible',
   parking: 'Estacionamiento',
 } as const satisfies Record<MerchantService, string>;
@@ -36,7 +26,7 @@ export const MERCHANT_PAYMENT_METHOD_LABELS = {
   cash: 'Efectivo',
   debit: 'Débito',
   credit: 'Crédito',
-  transfer: 'Transferencia',
+  transfer: 'Transferencia o QR',
 } as const satisfies Record<MerchantPaymentMethod, string>;
 
 export const DAY_OF_WEEK_LABELS = [
@@ -48,14 +38,6 @@ export const DAY_OF_WEEK_LABELS = [
   'Viernes',
   'Sábado',
 ] as const;
-
-export function formatPriceRange(priceRange: MerchantPriceRange): string {
-  return '$'.repeat(priceRange);
-}
-
-export function formatPriceRangeLabel(priceRange: MerchantPriceRange): string {
-  return `Rango de precio: ${priceRange} de 4`;
-}
 
 /** Formatea centavos en pesos argentinos (`$ 4.500` o `$ 4.500,50`). */
 export function formatPriceArs(priceCents: number): string {
@@ -72,14 +54,14 @@ export function formatScore(score: number): string {
   return score.toFixed(1).replace('.', ',');
 }
 
-export type DaySchedule = {
+export type DayOpeningHours = {
   dayOfWeek: number;
   label: string;
   ranges: string[];
 };
 
 /** Agrupa las franjas por día (0 = Domingo .. 6 = Sábado) según RN-41. */
-export function groupOpeningHours(openingHours: readonly OpeningHours[]): DaySchedule[] {
+export function groupOpeningHours(openingHours: readonly OpeningHours[]): DayOpeningHours[] {
   const byDay = new Map<number, OpeningHours[]>();
   for (const slot of openingHours) {
     const list = byDay.get(slot.dayOfWeek) ?? [];

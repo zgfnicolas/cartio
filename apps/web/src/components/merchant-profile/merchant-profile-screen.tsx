@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
 import {
@@ -46,12 +47,14 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
     return <MerchantProfileSkeleton />;
   }
 
-  // RN-24: un comercio inexistente o desactivado responde 404.
-  if (
-    profileQuery.isError &&
-    profileQuery.error instanceof ApiError &&
-    profileQuery.error.status === 404
-  ) {
+  // RN-24: un comercio inexistente o desactivado responde 404 (en perfil o menú).
+  const isNotFound =
+    (profileQuery.isError &&
+      profileQuery.error instanceof ApiError &&
+      profileQuery.error.status === 404) ||
+    (menuQuery.isError && menuQuery.error instanceof ApiError && menuQuery.error.status === 404);
+
+  if (isNotFound) {
     return (
       <Card className="items-start gap-3">
         <h1 className="font-display text-2xl font-extrabold">No encontramos este comercio</h1>
@@ -258,7 +261,13 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
       {menuQuery.isPending ? (
         <div role="status" aria-busy="true" className="flex flex-col gap-3">
           <span className="sr-only">Cargando menú…</span>
-          <Card className="h-24" />
+          <Card className="gap-4">
+            <Skeleton className="h-6 w-28" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          </Card>
         </div>
       ) : menuQuery.isError ? (
         <Card role="alert" className="items-start gap-3">

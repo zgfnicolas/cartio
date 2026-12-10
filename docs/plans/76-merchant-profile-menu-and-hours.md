@@ -28,8 +28,7 @@ Queda **fuera** de este ticket:
 3. **Comercio inexistente o desactivado (`RN-24`).**
    - Si el perfil devuelve `404`, la ficha muestra un estado claro `"No encontramos este comercio"` con explicación breve y enlace `"Volver al inicio"` (`/`).
 4. **Etiquetas y formateadores propios del módulo (`src/lib/merchant-profile/format.ts`).**
-   - Mapeo en español rioplatense para `services` (`Para llevar`, `Delivery`, `Wi-Fi`, `Mesas al aire libre`, `Accesible`, `Estacionamiento`), `paymentMethods` (`Efectivo`, `Débito`, `Crédito`, `Transferencia`), `typeSlug`, `tags`, `priceRange` (`$`–`$$$$`), días de la semana (`Domingo` a `Sábado`, con `"24 hs"` para `00:00`–`00:00` y `"Cerrado"` para días sin franjas; `RN-41`), precios desde `priceCents` en pesos argentinos (`$ 4.500` / `$ 4.500,50`) y sanitización de enlaces de WhatsApp (`https://wa.me/<dígitos>`) y teléfono (`tel:`).
-   - Vive en `src/lib/merchant-profile/` para no colisionar con archivos de #75 mientras #75 está en revisión.
+   - Mapeo en español rioplatense para `services` (`Para llevar`, `Delivery`, `Wi-Fi`, `Mesas afuera`, `Accesible`, `Estacionamiento`) y `paymentMethods` (`Efectivo`, `Débito`, `Crédito`, `Transferencia o QR`) según `docs/data_model.md`, reutilizando `MERCHANT_TYPE_LABELS`, `MENU_ITEM_TAG_LABELS`, `formatPriceRange` y `formatPriceRangeLabel` de `src/lib/merchant-labels.ts` (#75 ya en `develop`). Suma días de la semana (`Domingo` a `Sábado`, con `"24 hs"` para `00:00`–`00:00` y `"Cerrado"` para días sin franjas; `RN-41`), precios desde `priceCents` en pesos argentinos (`$ 4.500` / `$ 4.500,50`) y sanitización de enlaces de WhatsApp (`https://wa.me/<dígitos>`) y teléfono (`tel:`).
 5. **Menú por categorías con agotados tachados.**
    - Cada categoría se muestra como sección con `<h3>` (dentro de la sección `<h2>Menú</h2>`) ordenada por `sortOrder`.
    - Productos con `available === false` muestran el nombre tachado (`line-through`) y un `Badge` `"Agotado"` (nunca solo color ni solo tachado).
@@ -80,6 +79,7 @@ apps/web/
 
 ### Fase 3 — Ruta `/comercios/[slug]` y tests de integración + axe
 - `apps/web/app/comercios/[slug]/page.tsx`: valida `slug` (si falla → `notFound()`), exporta `generateMetadata` y renderiza `<MerchantProfileScreen slug={slug} />`.
+- Ajuste en `src/components/ui/button.test.tsx` y `src/components/ui/card.test.tsx`: pasar `<a href="/comercios/el-bodegon">` a `<Link>` porque ahora `/comercios/[slug]` es una ruta real de Next.js (`@next/next/no-html-link-for-pages`).
 - `merchant-profile-screen.test.tsx` (Testing Library + MSW + `axe-core`):
   - carga completa con portada, datos, horarios, servicios, medios de pago, contactos y menú por categorías + axe;
   - producto agotado tachado con badge `"Agotado"` y producto con Puntuación vs `"Nuevo"` (`rn14`);

@@ -10,7 +10,7 @@ export type MerchantHoursListProps = {
 
 export function MerchantHoursList({ openingHours }: MerchantHoursListProps) {
   // RN-41: franjas agrupadas por día de la semana (0 = Domingo .. 6 = Sábado).
-  const schedule = groupOpeningHours(openingHours);
+  const openingHoursByDay = groupOpeningHours(openingHours);
 
   return (
     <Card asChild>
@@ -27,7 +27,7 @@ export function MerchantHoursList({ openingHours }: MerchantHoursListProps) {
           <p className="text-sm text-ink-muted">Este comercio todavía no cargó sus horarios.</p>
         ) : (
           <dl className="flex flex-col divide-y divide-line-muted text-sm">
-            {schedule.map((day) => (
+            {openingHoursByDay.map((day) => (
               <div key={day.dayOfWeek} className="flex items-baseline justify-between gap-4 py-1.5">
                 <dt className="font-semibold text-ink">{day.label}</dt>
                 <dd className="text-right text-ink-muted">

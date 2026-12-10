@@ -1,10 +1,11 @@
 import { menuResponseSchema, merchantProfileResponseSchema } from '@cartio/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import { createQueryClient } from '../../../app/providers';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -22,8 +23,8 @@ const fullProfile = merchantProfileResponseSchema.parse({
   whatsapp: '+54 9 11 5555-0000',
   socialLinks: { Instagram: 'https://instagram.com/cafesur' },
   priceRange: 2,
-  services: ['wifi', 'takeaway'],
-  paymentMethods: ['cash', 'debit'],
+  services: ['wifi', 'outdoor_seating'],
+  paymentMethods: ['cash', 'transfer'],
   logoUrl: 'https://demo.supabase.co/storage/v1/object/public/cartio/logo.png',
   coverUrl: 'https://demo.supabase.co/storage/v1/object/public/cartio/cover.jpg',
   openingHours: [
@@ -36,15 +37,57 @@ const fullProfile = merchantProfileResponseSchema.parse({
   openNow: true,
 });
 
+// Categorías e ítems desordenados por `sortOrder` + una categoría vacía que no debe mostrarse.
 const fullMenu = menuResponseSchema.parse({
   merchantId: fullProfile.id,
   slug: 'cafe-sur',
   categories: [
     {
+      id: '00000000-0000-4000-8000-000000000012',
+      name: 'Sin ítems',
+      sortOrder: 0,
+      items: [],
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000011',
+      name: 'Pastelería',
+      sortOrder: 2,
+      items: [
+        {
+          id: '00000000-0000-4000-8000-000000000021',
+          categoryId: '00000000-0000-4000-8000-000000000011',
+          name: 'Medialuna sin TACC',
+          description: null,
+          priceCents: 150000,
+          photoUrl: null,
+          tags: ['gluten_free'],
+          available: false,
+          sortOrder: 0,
+          averageScore: null,
+          reviewCount: 1,
+          isNew: true,
+        },
+      ],
+    },
+    {
       id: '00000000-0000-4000-8000-000000000010',
       name: 'Cafetería',
-      sortOrder: 0,
+      sortOrder: 1,
       items: [
+        {
+          id: '00000000-0000-4000-8000-000000000022',
+          categoryId: '00000000-0000-4000-8000-000000000010',
+          name: 'Cortado',
+          description: null,
+          priceCents: 290000,
+          photoUrl: null,
+          tags: [],
+          available: true,
+          sortOrder: 2,
+          averageScore: null,
+          reviewCount: 0,
+          isNew: true,
+        },
         {
           id: '00000000-0000-4000-8000-000000000020',
           categoryId: '00000000-0000-4000-8000-000000000010',
@@ -54,24 +97,10 @@ const fullMenu = menuResponseSchema.parse({
           photoUrl: 'https://demo.supabase.co/storage/v1/object/public/cartio/flat-white.jpg',
           tags: ['vegan'],
           available: true,
-          sortOrder: 0,
+          sortOrder: 1,
           averageScore: 4.8,
           reviewCount: 10,
           isNew: false,
-        },
-        {
-          id: '00000000-0000-4000-8000-000000000021',
-          categoryId: '00000000-0000-4000-8000-000000000010',
-          name: 'Medialuna sin TACC',
-          description: null,
-          priceCents: 150000,
-          photoUrl: null,
-          tags: ['gluten_free'],
-          available: false,
-          sortOrder: 1,
-          averageScore: null,
-          reviewCount: 1,
-          isNew: true,
         },
       ],
     },
@@ -79,9 +108,7 @@ const fullMenu = menuResponseSchema.parse({
 });
 
 function renderScreen(slug = 'cafe-sur') {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const client = createQueryClient();
   return render(
     <QueryClientProvider client={client}>
       <MerchantProfileScreen slug={slug} />
@@ -93,12 +120,10 @@ const screenTimeout = { timeout: 15_000 };
 
 describe('MerchantProfileScreen', screenTimeout, () => {
   it('muestra esqueleto mientras carga y pasa axe', async () => {
-    let resolveProfile!: () => void;
+    const deferred = Promise.withResolvers<void>();
     server.use(
       http.get('*/api/v1/merchants/cafe-sur', async () => {
-        await new Promise<void>((resolve) => {
-          resolveProfile = resolve;
-        });
+        await deferred.promise;
         return HttpResponse.json(fullProfile);
       }),
       http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
@@ -111,11 +136,11 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     screen.getByText('Cargando comercio…');
     await expectNoAxeViolations(container);
 
-    resolveProfile();
+    deferred.resolve();
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
   });
 
-  it('rn14 rn41 muestra ficha completa, horarios, servicios, pagos, contactos, menú con agotado tachado y pasa axe', async () => {
+  it('rn14 rn41 muestra ficha completa, horarios, servicios, pagos, contactos, menú ordenado con agotado tachado y pasa axe', async () => {
     server.use(
       http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
       http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
@@ -124,6 +149,8 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     const { container } = renderScreen();
 
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+    screen.getByText('Café de especialidad y pastelería casera.');
+    screen.getByText('Av. Corrientes 1234');
     screen.getByText('Abierto ahora');
     screen.getByText('4,7');
     screen.getByText('(18)');
@@ -140,28 +167,45 @@ describe('MerchantProfileScreen', screenTimeout, () => {
       'https://instagram.com/cafesur',
     );
     screen.getByText('Wi-Fi');
-    screen.getByText('Para llevar');
+    screen.getByText('Mesas afuera');
     screen.getByText('Efectivo');
-    screen.getByText('Débito');
+    screen.getByText('Transferencia o QR');
     screen.getByText('08:00 a 20:00');
     screen.getByText('24 hs');
 
-    // Menú por categorías: producto disponible y producto agotado tachado
+    // Menú: categorías ordenadas por sortOrder y categoría vacía filtrada
     await screen.findByRole('heading', { level: 3, name: 'Cafetería' });
-    screen.getByText('Flat White');
-    screen.getByText('$ 3.800');
-    screen.getByText('Vegano');
+    expect(screen.queryByRole('heading', { level: 3, name: 'Sin ítems' })).toBeNull();
+    const categoryHeadings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(categoryHeadings).toEqual(['Cafetería', 'Pastelería']);
+
+    // Ítems ordenados y RN-14 en producto con puntuación
+    const itemHeadings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((heading) => heading.textContent);
+    expect(itemHeadings).toEqual(['Flat White', 'Cortado', 'Medialuna sin TACC']);
+
+    const flatWhiteCard = screen
+      .getByRole('heading', { level: 4, name: 'Flat White' })
+      .closest('li')!;
+    within(flatWhiteCard).getByText('$ 3.800');
+    within(flatWhiteCard).getByText('4,8');
+    within(flatWhiteCard).getByText('(10)');
+    within(flatWhiteCard).getByText('Vegano');
 
     const unavailableHeading = screen.getByRole('heading', {
       level: 4,
       name: 'Medialuna sin TACC',
     });
     expect(unavailableHeading.className).toContain('line-through');
-    screen.getByText('Agotado');
-    screen.getByText('Nuevo');
-    screen.getByText('Sin TACC');
+    const unavailableCard = unavailableHeading.closest('li')!;
+    within(unavailableCard).getByText('Agotado');
+    within(unavailableCard).getByText('Nuevo');
+    within(unavailableCard).getByText('Sin TACC');
 
-    // Imágenes: portada eager + foto del plato lazy
+    // Imágenes: portada y logo eager + foto del plato lazy
     const images = [...container.querySelectorAll('img')];
     expect(
       images.some(
@@ -170,7 +214,55 @@ describe('MerchantProfileScreen', screenTimeout, () => {
           img.getAttribute('loading') === 'eager',
       ),
     ).toBe(true);
+    expect(images.some((img) => img.getAttribute('src') === fullProfile.logoUrl)).toBe(true);
     expect(images.some((img) => img.getAttribute('loading') === 'lazy')).toBe(true);
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn14 rn41 muestra comercio "Nuevo" cerrado sin horarios, menú, servicios, pagos ni imágenes', async () => {
+    const minimalProfile = merchantProfileResponseSchema.parse({
+      ...fullProfile,
+      slug: 'nuevo-local',
+      name: 'Panadería Sol',
+      typeSlug: 'bakery',
+      description: null,
+      phone: null,
+      whatsapp: null,
+      socialLinks: {},
+      services: [],
+      paymentMethods: [],
+      logoUrl: null,
+      coverUrl: null,
+      openingHours: [],
+      averageScore: null,
+      reviewCount: 1,
+      isNew: true,
+      openNow: false,
+    });
+    const emptyMenu = menuResponseSchema.parse({
+      merchantId: minimalProfile.id,
+      slug: 'nuevo-local',
+      categories: [],
+    });
+
+    server.use(
+      http.get('*/api/v1/merchants/nuevo-local', () => HttpResponse.json(minimalProfile)),
+      http.get('*/api/v1/merchants/nuevo-local/menu', () => HttpResponse.json(emptyMenu)),
+    );
+
+    const { container } = renderScreen('nuevo-local');
+
+    await screen.findByRole('heading', { level: 1, name: 'Panadería Sol' });
+    screen.getByText('Panadería');
+    screen.getByText('Nuevo');
+    screen.getByText('Cerrado');
+    screen.getByText('P');
+    screen.getByText('Este comercio todavía no cargó sus horarios.');
+    screen.getByText('Sin servicios informados.');
+    screen.getByText('Sin medios de pago informados.');
+    await screen.findByText('Este comercio todavía no cargó su menú.');
+    expect(container.querySelector('img')).toBeNull();
 
     await expectNoAxeViolations(container);
   });
@@ -188,26 +280,39 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('muestra error en role="alert" y permite reintentar', async () => {
-    let attempts = 0;
+  it('muestra error en role="alert" con mensaje traducido y permite reintentar perfil y menú', async () => {
+    let profileAttempts = 0;
+    let menuAttempts = 0;
     server.use(
       http.get('*/api/v1/merchants/cafe-sur', () => {
-        attempts += 1;
-        if (attempts === 1) return problem(500, 'internal_error');
+        profileAttempts += 1;
+        if (profileAttempts === 1) return problem(500, 'internal_error');
         return HttpResponse.json(fullProfile);
       }),
-      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => {
+        menuAttempts += 1;
+        if (menuAttempts === 1) return problem(500, 'internal_error');
+        return HttpResponse.json(fullMenu);
+      }),
     );
 
     const user = userEvent.setup({ delay: null });
     renderScreen();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('No pudimos cargar este comercio');
+    const profileAlert = await screen.findByRole('alert');
+    expect(profileAlert.textContent).toContain('No pudimos cargar este comercio');
+    expect(profileAlert.textContent).toContain('Algo salió mal de nuestro lado');
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+
+    const menuAlert = await screen.findByRole('alert');
+    expect(menuAlert.textContent).toContain('No pudimos cargar el menú');
+    expect(menuAlert.textContent).toContain('Algo salió mal de nuestro lado');
 
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: 'Café Sur' })).toBeTruthy(),
+      expect(screen.getByRole('heading', { level: 3, name: 'Cafetería' })).toBeTruthy(),
     );
   });
 });

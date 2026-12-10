@@ -23,25 +23,35 @@ describe('formateadores de la ficha del comercio', () => {
     expect(formatScore(4.5)).toBe('4,5');
   });
 
-  it('rn41 agrupa horarios por día, ordena franjas y marca 24 hs', () => {
-    const schedule = groupOpeningHours([
+  it('rn41 agrupa horarios por día, ordena franjas, incluye noches que cruzan medianoche y 24 hs', () => {
+    const openingHoursByDay = groupOpeningHours([
       { dayOfWeek: 1, opensAt: '19:00', closesAt: '23:30' },
       { dayOfWeek: 1, opensAt: '11:00', closesAt: '15:00' },
+      { dayOfWeek: 5, opensAt: '20:00', closesAt: '02:00' },
       { dayOfWeek: 6, opensAt: '00:00', closesAt: '00:00' },
     ]);
 
-    expect(schedule).toHaveLength(7);
-    expect(schedule[0]).toEqual({ dayOfWeek: 0, label: 'Domingo', ranges: [] });
-    expect(schedule[1]).toEqual({
+    expect(openingHoursByDay).toHaveLength(7);
+    expect(openingHoursByDay[0]).toEqual({ dayOfWeek: 0, label: 'Domingo', ranges: [] });
+    expect(openingHoursByDay[1]).toEqual({
       dayOfWeek: 1,
       label: 'Lunes',
       ranges: ['11:00 a 15:00', '19:00 a 23:30'],
     });
-    expect(schedule[6]).toEqual({
+    expect(openingHoursByDay[5]).toEqual({
+      dayOfWeek: 5,
+      label: 'Viernes',
+      ranges: ['20:00 a 02:00'],
+    });
+    expect(openingHoursByDay[6]).toEqual({
       dayOfWeek: 6,
       label: 'Sábado',
       ranges: ['24 hs'],
     });
+
+    const empty = groupOpeningHours([]);
+    expect(empty).toHaveLength(7);
+    expect(empty.every((day) => day.ranges.length === 0)).toBe(true);
   });
 
   it('arma enlaces seguros de WhatsApp y teléfono', () => {

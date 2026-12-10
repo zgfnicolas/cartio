@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GENERIC_MERCHANT_METADATA, buildMerchantMetadata } from './metadata';
 
@@ -25,6 +25,10 @@ const validProfile = {
   openNow: true,
 };
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('buildMerchantMetadata (ADR 0013)', () => {
   it('rechaza un slug inválido sin llamar a la API', async () => {
     const fetchFn = vi.fn<typeof fetch>();
@@ -39,7 +43,8 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     expect(metadata).toEqual(GENERIC_MERCHANT_METADATA);
   });
 
-  it('pide el perfil con X-Proxy-Secret, 1 h de caché y devuelve Open Graph con portada', async () => {
+  it('pide el perfil con tope de 2 s, X-Proxy-Secret, 1 h de caché y devuelve Open Graph con portada', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify(validProfile), {
         status: 200,
@@ -53,6 +58,7 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
       fetchFn,
     });
 
+    expect(timeoutSpy).toHaveBeenCalledWith(2_000);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0]!;
     expect(url).toBe('https://api.cartio.test/api/v1/merchants/cafe-sur');
@@ -71,7 +77,24 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     });
   });
 
-  it('devuelve respaldo genérico ante 404, timeout o falta de API_ORIGIN', async () => {
+  it('arma descripción por defecto y omite images cuando faltan description y coverUrl', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ ...validProfile, description: null, coverUrl: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const metadata = await buildMerchantMetadata('cafe-sur', {
+      apiOrigin: 'https://api.cartio.test',
+      fetchFn,
+    });
+
+    expect(metadata.description).toContain('Cafetería en Av. Corrientes 1234');
+    expect(metadata.openGraph).not.toHaveProperty('images');
+  });
+
+  it('devuelve respaldo genérico ante 404, 500, JSON inválido, timeout o falta de API_ORIGIN', async () => {
     const notFoundFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(null, { status: 404 }));
@@ -79,6 +102,26 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
       await buildMerchantMetadata('no-existe', {
         apiOrigin: 'https://api.cartio.test',
         fetchFn: notFoundFetch,
+      }),
+    ).toEqual(GENERIC_MERCHANT_METADATA);
+
+    const serverErrorFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 500 }));
+    expect(
+      await buildMerchantMetadata('cafe-sur', {
+        apiOrigin: 'https://api.cartio.test',
+        fetchFn: serverErrorFetch,
+      }),
+    ).toEqual(GENERIC_MERCHANT_METADATA);
+
+    const invalidPayloadFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ invalid: true }), { status: 200 }));
+    expect(
+      await buildMerchantMetadata('cafe-sur', {
+        apiOrigin: 'https://api.cartio.test',
+        fetchFn: invalidPayloadFetch,
       }),
     ).toEqual(GENERIC_MERCHANT_METADATA);
 
