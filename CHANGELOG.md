@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Favoritos en la web (#78):
+  - corazón accesible en las tarjetas del listado y en la ficha, fuera del enlace al comercio, con estado `aria-pressed`, nombre por comercio y respuesta optimista;
+  - los favoritos se consultan aparte como dato privado (`GET /me/favorites`), nunca mezclados en las respuestas públicas cacheables; el visitante va al login y vuelve a la página de origen;
+  - rollback por comercio ante error, con aviso persistente y reintento; la operación confirmada vuelve a consultar la lista y un cambio de usuario no puede restaurar datos de la sesión anterior;
+  - `/favoritos` privada y no indexable, con carga, vacío, error, quita optimista y foco trasladado a la lista o a la salida del estado vacío; enlace en `UserNav` solo para clientes (HU-22, RN-22, RN-24, RN-27).
 - Ficha del comercio con menú y horarios (#76):
   - ruta `/comercios/[slug]` con validación del `slug` y `generateMetadata` en el servidor (tope de 2 s, caché de 1 h, `X-Proxy-Secret`, Open Graph con portada y respaldo genérico; ADR 0013);
   - carga desde el navegador con TanStack Query (`useMerchantProfile` y `useMerchantMenu`) mostrando imágenes, Puntuación o `"Nuevo"` (`RN-14`), rango de precio, `"Abierto ahora"` / `"Cerrado"`, contactos, servicios, medios de pago y horarios por día (`RN-41`);

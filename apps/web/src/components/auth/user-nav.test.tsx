@@ -7,7 +7,7 @@ import LoginPage from '../../../app/ingresar/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
-import { serveProfile } from '../../../test/profile';
+import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession, sessionResponse } from '../../../test/session';
 import { UserNav } from './user-nav';
 
@@ -48,6 +48,7 @@ describe('UserNav', screenTimeout, () => {
     const { container } = renderWithSession(<UserNav />, signedInTab());
 
     await screen.findByText('Hola, Ana');
+    expect(screen.getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe('/favoritos');
     screen.getByRole('button', { name: 'Cerrar sesión' });
     await expectNoAxeViolations(container);
   });
@@ -108,6 +109,15 @@ describe('UserNav', screenTimeout, () => {
     expect(tab.session.getAccessToken()).toBe('token-actual');
     expect(tab.hint.has()).toBe(true);
     await expectNoAxeViolations(container);
+  });
+
+  it('no muestra favoritos a un Administrador, que no puede usarlos', async () => {
+    serveProfile(buildProfile({ role: 'admin' }));
+    renderWithSession(<UserNav />, signedInTab());
+
+    await screen.findByText('Hola, Ana');
+    expect(screen.queryByRole('link', { name: 'Favoritos' })).toBeNull();
+    screen.getByRole('button', { name: 'Cerrar sesión' });
   });
 
   it('si el perfil no carga, igual deja cerrar sesión', async () => {

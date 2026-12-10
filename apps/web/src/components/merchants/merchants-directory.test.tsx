@@ -1,5 +1,4 @@
-import { merchantListResponseSchema } from '@cartio/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { favoriteListResponseSchema, merchantListResponseSchema } from '@cartio/shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -8,6 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
+import {
+  apiUrl,
+  createTab,
+  fakeAccessToken,
+  sessionWrapper,
+  type Tab,
+} from '../../../test/session';
 import { MerchantsDirectory } from './merchants-directory';
 
 let currentSearch = '';
@@ -54,23 +60,11 @@ const merchantB = {
 const listResponse = (items: (typeof merchantA | typeof merchantB)[], nextCursor: string | null) =>
   HttpResponse.json(merchantListResponseSchema.parse({ items, nextCursor }));
 
-function renderDirectory() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const result = render(
-    <QueryClientProvider client={client}>
-      <MerchantsDirectory />
-    </QueryClientProvider>,
-  );
+function renderDirectory(tab: Tab = createTab()) {
+  const result = render(<MerchantsDirectory />, { wrapper: sessionWrapper(tab) });
   return {
     ...result,
-    rerenderDirectory: () =>
-      result.rerender(
-        <QueryClientProvider client={client}>
-          <MerchantsDirectory />
-        </QueryClientProvider>,
-      ),
+    rerenderDirectory: () => result.rerender(<MerchantsDirectory />),
   };
 }
 
@@ -83,6 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.IntersectionObserver = originalObserver;
+  localStorage.clear();
 });
 
 const screenTimeout = { timeout: 15_000 };
@@ -225,5 +220,72 @@ describe('MerchantsDirectory', screenTimeout, () => {
 
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(screen.getByText('Café Sur')).toBeTruthy());
+  });
+
+  it('rn22 agrega desde la tarjeta sin navegar a la ficha ni pedir favoritos en la respuesta pública', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('cliente-sin-verificar'));
+    const gate = Promise.withResolvers<void>();
+    let saved = false;
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.get(apiUrl('/me/favorites'), () =>
+        HttpResponse.json(
+          favoriteListResponseSchema.parse({
+            items: saved ? [{ ...merchantA, favoritedAt: '2026-12-10T12:00:00.000Z' }] : [],
+          }),
+        ),
+      ),
+      http.put(apiUrl(`/me/favorites/${merchantA.id}`), async () => {
+        await gate.promise;
+        saved = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete(apiUrl(`/me/favorites/${merchantA.id}`), () => {
+        saved = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { container } = renderDirectory(tab);
+    const button = await screen.findByRole('button', { name: 'Favorito de Café Sur' });
+    const link = screen.getByRole('link', { name: /Café Sur/i });
+    expect(link.contains(button)).toBe(false);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    await userEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(pushMock).not.toHaveBeenCalled();
+    gate.resolve();
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull());
+    await userEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull());
+    expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
+    await expectNoAxeViolations(container);
+  });
+
+  it('si falla la lectura privada conserva el listado público y deja reintentar', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('cliente'));
+    let attempts = 0;
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.get(apiUrl('/me/favorites'), () => {
+        attempts++;
+        return attempts === 1
+          ? problem(500, 'internal_error')
+          : HttpResponse.json(favoriteListResponseSchema.parse({ items: [] }));
+      }),
+    );
+    renderDirectory(tab);
+    await screen.findByRole('link', { name: /Café Sur/i });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos cargar tus favoritos');
+    expect(screen.getByRole('button', { name: 'Favorito de Café Sur no disponible' })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar favoritos' }));
+    await screen.findByRole('button', { name: 'Favorito de Café Sur' });
+    expect(attempts).toBe(2);
   });
 });
