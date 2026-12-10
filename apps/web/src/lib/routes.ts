@@ -5,6 +5,7 @@ import { webPaths } from '@cartio/shared';
 export const routes = {
   home: '/',
   login: '/ingresar',
+  favorites: '/favoritos',
   register: '/registrarse',
   terms: '/terminos-y-privacidad',
   profile: '/perfil',

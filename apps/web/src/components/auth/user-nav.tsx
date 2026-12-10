@@ -63,6 +63,11 @@ export function UserNav() {
           ) : (
             <p className="font-sans text-sm font-semibold">Sesión iniciada</p>
           )}
+          {user.data?.role === 'customer' && (
+            <Button asChild variant="secondary">
+              <Link href={routes.favorites}>Favoritos</Link>
+            </Button>
+          )}
           <Button
             variant="secondary"
             loading={logoutMutation.isPending}

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import Link from 'next/link';
 import { describe, expect, it } from 'vitest';
 
 import { expectNoAxeViolations } from '../../../test/axe';
@@ -47,7 +48,7 @@ describe('Card', () => {
   it('interactive con asChild renderiza un enlace con las clases de la tarjeta', () => {
     render(
       <Card asChild interactive>
-        <a href="/comercios/el-bodegon">El Bodegón</a>
+        <Link href="/comercios/el-bodegon">El Bodegón</Link>
       </Card>,
     );
     const link = screen.getByRole('link', { name: 'El Bodegón' });
@@ -105,10 +106,10 @@ describe('Card completa', () => {
   it('una tarjeta que es un enlace no tiene violaciones de axe', async () => {
     const { container } = render(
       <Card asChild interactive>
-        <a href="/comercios/el-bodegon">
+        <Link href="/comercios/el-bodegon">
           <CardTitle as="h2">El Bodegón</CardTitle>
           <CardDescription>Parrilla</CardDescription>
-        </a>
+        </Link>
       </Card>,
     );
     await expectNoAxeViolations(container);

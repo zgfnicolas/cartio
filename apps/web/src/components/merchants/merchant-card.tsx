@@ -1,6 +1,7 @@
 import type { MerchantCard as MerchantCardData } from '@cartio/shared';
 import { MapPin, Star } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,9 +16,10 @@ export type MerchantCardProps = {
   merchant: MerchantCardData;
   /** Las primeras tarjetas cargan la imagen de inmediato; el resto de forma diferida. */
   priority?: boolean;
+  favoriteAction?: ReactNode;
 };
 
-export function MerchantCard({ merchant, priority = false }: MerchantCardProps) {
+export function MerchantCard({ merchant, priority = false, favoriteAction }: MerchantCardProps) {
   const imageUrl = merchant.coverUrl ?? merchant.logoUrl;
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
@@ -26,8 +28,11 @@ export function MerchantCard({ merchant, priority = false }: MerchantCardProps) 
       : null;
 
   return (
-    <Card asChild interactive className="overflow-hidden p-0">
-      <Link href={merchantPath(merchant.slug)} className="group">
+    <Card interactive className="relative overflow-hidden p-0">
+      <Link
+        href={merchantPath(merchant.slug)}
+        className="group flex flex-1 flex-col gap-4 focus-visible:-outline-offset-4"
+      >
         <div className="relative aspect-16/9 w-full overflow-hidden border-b-2 border-ink bg-sunken">
           {imageUrl ? (
             <img
@@ -86,6 +91,7 @@ export function MerchantCard({ merchant, priority = false }: MerchantCardProps) 
           </CardDescription>
         </div>
       </Link>
+      {favoriteAction && <div className="absolute top-2 right-2 z-10">{favoriteAction}</div>}
     </Card>
   );
 }

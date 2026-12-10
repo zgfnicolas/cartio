@@ -1,4 +1,4 @@
-import { registerResponseSchema } from '@cartio/shared';
+import { favoriteListResponseSchema, registerResponseSchema } from '@cartio/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -20,6 +20,9 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => {
   server.use(
     http.get(apiUrl('/merchants'), () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get(apiUrl('/me/favorites'), () =>
+      HttpResponse.json(favoriteListResponseSchema.parse({ items: [] })),
+    ),
   );
 });
 
