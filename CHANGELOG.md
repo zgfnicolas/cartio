@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Reseñas y Puntuación en la ficha del comercio (#77):
+  - sección de reseñas paginadas por cursor (`GET /api/v1/merchants/:slug/reviews`) en `/comercios/[slug]` con `useMerchantReviews` (`useInfiniteQuery`), estado vacío, esqueleto accesible y reintento inline sin perder lo ya cargado;
+  - tarjetas de reseña con autor (`RN-23`), fecha en hora de Argentina (`RN-40`), puntaje general y sub-puntajes opcionales, etiquetas y contexto de la visita, productos reseñados, fotos ordenadas con vista ampliada en `Dialog` y respuesta pública del dueño (`RN-18`);
+  - Puntuación accesible de cada producto en el menú (`RN-14`) con tests dedicados.
 - Ficha del comercio con menú y horarios (#76):
   - ruta `/comercios/[slug]` con validación del `slug` y `generateMetadata` en el servidor (tope de 2 s, caché de 1 h, `X-Proxy-Secret`, Open Graph con portada y respaldo genérico; ADR 0013);
   - carga desde el navegador con TanStack Query (`useMerchantProfile` y `useMerchantMenu`) mostrando imágenes, Puntuación o `"Nuevo"` (`RN-14`), rango de precio, `"Abierto ahora"` / `"Cerrado"`, contactos, servicios, medios de pago y horarios por día (`RN-41`);
