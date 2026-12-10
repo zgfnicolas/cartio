@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Ficha del comercio con menú y horarios (#76):
+  - ruta `/comercios/[slug]` con validación del `slug` y `generateMetadata` en el servidor (tope de 2 s, caché de 1 h, `X-Proxy-Secret`, Open Graph con portada y respaldo genérico; ADR 0013);
+  - carga desde el navegador con TanStack Query (`useMerchantProfile` y `useMerchantMenu`) mostrando imágenes, Puntuación o `"Nuevo"` (`RN-14`), rango de precio, `"Abierto ahora"` / `"Cerrado"`, contactos, servicios, medios de pago y horarios por día (`RN-41`);
+  - menú por categorías con precios en ARS, etiquetas, fotos con carga diferida y productos agotados tachados con badge `"Agotado"`;
+  - estado `"No encontramos este comercio"` para comercios inexistentes o desactivados (`RN-24`), esqueleto accesible y estado de error con `"Reintentar"`.
 - Listado de comercios con filtros en la URL (#75):
   - inicio `/` con tarjetas de comercios activos (`MerchantCard`), Puntuación o `"Nuevo"` (RN-14), rango de precio (`$` a `$$$$`), estado `"Abierto ahora"` / `"Cerrado"` y enlace a `/comercios/[slug]`;
   - filtros en la URL validados con Zod (`type`, `openNow`, `minScore`, `priceRange`, `tags`) con `useSearchParams` dentro de `<Suspense>`, chips rápidos y diálogo de filtros avanzados;

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -75,7 +76,7 @@ describe('Button', () => {
   it('con asChild renderiza un enlace con las clases del botón', () => {
     render(
       <Button asChild variant="blue">
-        <a href="/comercios/el-bodegon">Cómo llegar</a>
+        <Link href="/comercios/el-bodegon">Cómo llegar</Link>
       </Button>,
     );
     const link = screen.getByRole('link', { name: 'Cómo llegar' });
