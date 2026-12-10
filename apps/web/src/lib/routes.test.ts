@@ -11,6 +11,7 @@ describe('routes', () => {
       login: '/ingresar',
       register: '/registrarse',
       terms: '/terminos-y-privacidad',
+      profile: '/perfil',
       resetPassword: '/recuperar-contrasena',
       setPassword: '/definir-contrasena',
       verifyEmail: '/verificar-email',

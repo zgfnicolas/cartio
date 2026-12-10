@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Perfil y baja en la web (#74):
+  - `/perfil`, solo con sesión: edita el nombre (el email se muestra y no se cambia, RN-22) y la foto, que el celular recorta al cuadrado de 512 px como máximo y reduce a WebP o JPEG antes de subirla directo a Supabase Storage con la URL firmada (RN-17, RNF-08); quitarla pide confirmación;
+  - baja del Usuario con contraseña, elección obligatoria sobre las reseñas con el aviso de seudonimización y una confirmación final; la contraseña incorrecta se marca en su campo y el dueño de un comercio recibe cómo pedir la transferencia (RN-23). El administrador no ve la baja;
+  - variable de servidor `STORAGE_ORIGIN`: suma el origen de Storage a `img-src` y `connect-src` de la CSP; sin ella la foto no se sube; se ve igual si está en `*.supabase.co`, que `img-src` ya permite desde #75 (hay que cargarla en Vercel, en Preview y en Production);
+  - el saludo de `UserNav` lleva al perfil.
 - Favoritos en la web (#78):
   - corazón accesible en las tarjetas del listado y en la ficha, fuera del enlace al comercio, con estado `aria-pressed`, nombre por comercio y respuesta optimista;
   - los favoritos se consultan aparte como dato privado (`GET /me/favorites`), nunca mezclados en las respuestas públicas cacheables; el visitante va al login y vuelve a la página de origen;

@@ -15,7 +15,7 @@ paths:
 - Estilo según docs/design.md: usá las clases de los tokens (`bg-cream`, `border-ink`, `shadow-md`, `bg-orange`). Nunca colores en hex ni sombras difusas en los componentes.
 - Texto sobre `orange` en `ink`, texto sobre `blue` en blanco; `lime` solo para sellos y recompensas.
 - Componentes base de shadcn/ui en `src/components/ui/`, adaptados al estilo (borde de 2 px, sombra dura, hover que sube, active que baja).
-- Datos del servidor solo con TanStack Query y el cliente tipado de `src/lib/`; nada de `fetch` suelto ni estado global para datos de la API.
+- Datos del servidor solo con TanStack Query y el cliente tipado de `src/lib/`; nada de `fetch` suelto ni estado global para datos de la API. Única excepción: la subida de la foto a la URL firmada de Storage (`src/lib/images/upload-to-signed-url.ts`), que es otro origen, sin credenciales ni sesión.
 - Formularios con React Hook Form y los esquemas Zod de `packages/shared`.
 - Cada lista y pantalla tiene estados de carga, vacío y error.
 - Accesibilidad: etiqueta visible en cada campo, inputs de 16 px o más, áreas táctiles de 44 px o más, `aria-label` en botones solo con ícono.
@@ -26,5 +26,5 @@ paths:
   - Pantallas con sesión, mapa, lector de QR, cámara y GPS: Client Components (`'use client'`). El mapa y el lector, con `next/dynamic` y `ssr: false`.
   - La sesión vive solo en el navegador (ADR 0004): no se protegen rutas en el servidor ni con `proxy.ts`.
   - Las carpetas de `app/` que forman la URL van en español (`verificar-email`, `comercios/[slug]`); los grupos de rutas, en inglés.
-- Solo `NEXT_PUBLIC_*` llega al navegador, y es público: ningún secreto con ese prefijo. `API_ORIGIN` y `PROXY_SECRET` son solo de servidor.
+- Solo `NEXT_PUBLIC_*` llega al navegador, y es público: ningún secreto con ese prefijo. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - Textos en español rioplatense, de vos, sin emojis.

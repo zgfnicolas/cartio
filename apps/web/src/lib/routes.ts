@@ -8,6 +8,7 @@ export const routes = {
   favorites: '/favoritos',
   register: '/registrarse',
   terms: '/terminos-y-privacidad',
+  profile: '/perfil',
   ...webPaths,
 } as const;
 
