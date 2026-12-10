@@ -50,9 +50,10 @@ export function parseStorageOrigin(value: string | undefined, isDev: boolean): s
 }
 
 /**
- * CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`. El
- * origen de Storage, si lo hay, solo se suma a `img-src` (la foto pública) y a `connect-src` (la
- * subida con la URL firmada).
+ * CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`.
+ * `img-src` deja las fotos públicas de Supabase (`https://*.supabase.co`, desde el listado de #75).
+ * El origen de Storage, si lo hay, solo se suma a `img-src` (la foto, también en un Storage local)
+ * y a `connect-src` (la subida con la URL firmada).
  */
 export function buildContentSecurityPolicy(
   nonce: string,
@@ -64,7 +65,7 @@ export function buildContentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    `img-src 'self' data: blob:${storage}`,
+    `img-src 'self' data: blob: https://*.supabase.co${storage}`,
     "font-src 'self'",
     `connect-src 'self'${storage}`,
     "worker-src 'self'",

@@ -9,6 +9,7 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 ```
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
+├── page.tsx             # listado de comercios con filtros en la URL (#75)
 ├── ingresar/            # login (#73)
 ├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72)
 ├── verificar-email/     # verificación del email: con #token=, la contraseña (#72)
@@ -25,11 +26,13 @@ src/
 ├── components/auth/ # pantallas y formularios de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # UserNav, el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
+├── components/merchants/ # listado de comercios, tarjetas, esqueletos y filtros en barra/diálogo (#75)
 ├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
-├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias y
-│                    # safeNextPath), api/ (cliente HTTP tipado,
-│                    # sesión en memoria, reintentos y errores) y auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken), images/ (preparar la foto y subirla a Storage) y profile/ (nombre, foto y baja); después, el lector del SSE
+├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
+│                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
+│                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
+│                    # useFragmentToken), merchants/ (filtros Zod en URL y useMerchantsList), images/ (preparar la
+│                    # foto y subirla a Storage) y profile/ (nombre, foto y baja); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
@@ -134,7 +137,7 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 - **`prepareImage`** (`src/lib/images/prepare-image.ts`): el celular reduce la imagen antes de subirla (RN-17). Acepta JPG, PNG o WebP (otro tipo falla con `invalid_image` sin decodificarla), respeta la orientación de la cámara, recorta al cuadrado centrado y la deja de 512 px (una imagen más chica no se agranda), y la codifica en WebP o, si el navegador no puede (Safari), en JPEG. Si pasa los 2 MB, falla. Es solo para el avatar: las fotos de reseñas (#62) sumarán su propio ajuste. En los tests se arma con `createImagePreparer` y un decodificador y un canvas falsos (jsdom no dibuja): `test/images.ts` trae uno listo.
 - **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, solo `https:` (`http:` en desarrollo), sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
 - **Mostrar la foto:** con `<img>` (`UserAvatar`), no con `next/image`: la imagen ya llega reducida y así no se usa la optimización de Vercel. Sin foto, o si la URL no carga, se ve la inicial del nombre.
-- **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se ve ni se sube, y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
+- **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se sube (se ve igual si está en `*.supabase.co`, que `img-src` ya permite para las fotos públicas desde #75), y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
 
 ## Service worker y headers
 

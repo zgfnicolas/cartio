@@ -46,7 +46,7 @@ describe('buildContentSecurityPolicy', () => {
   it('sin origen de Storage es la CSP de siempre', () => {
     expect(buildContentSecurityPolicy('abc', false)).toBe(
       "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; " +
-        "style-src 'self' 'nonce-abc'; img-src 'self' data: blob:; font-src 'self'; " +
+        "style-src 'self' 'nonce-abc'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; " +
         "connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; " +
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
     );
@@ -59,7 +59,9 @@ describe('buildContentSecurityPolicy', () => {
     const without = directivesOf(buildContentSecurityPolicy('abc', false));
     const withStorage = directivesOf(buildContentSecurityPolicy('abc', false, storageOrigin));
 
-    expect(withStorage.get('img-src')).toBe(`'self' data: blob: ${storageOrigin}`);
+    expect(withStorage.get('img-src')).toBe(
+      `'self' data: blob: https://*.supabase.co ${storageOrigin}`,
+    );
     expect(withStorage.get('connect-src')).toBe(`'self' ${storageOrigin}`);
     expect([...withStorage.keys()]).toEqual([...without.keys()]);
     for (const [name, sources] of withStorage) {

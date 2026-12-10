@@ -159,7 +159,7 @@ Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesi�
   - `develop` ya es la rama por defecto, y las dos ramas ya están protegidas sin push directo ni force push.
 - [ ] Supabase: proyecto de prueba (el segundo gratuito); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
 - [ ] Render: segundo Web Service, que despliega desde `develop` contra la base de prueba; las dos APIs duermen
-- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* y *Production*; sin ella la foto de perfil no se sube ni se ve, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31); vistas previas protegidas
+- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* y *Production*; sin ella la foto de perfil no se sube, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31); vistas previas protegidas
 - [ ] `docs/deployment.md` completo: variables de cada entorno y flujo de release
 
 Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.

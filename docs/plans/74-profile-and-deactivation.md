@@ -147,7 +147,7 @@ Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los compone
 ### Fase 4 — Documentación y cierre
 - `apps/web/README.md`: la ruta `/perfil` en el árbol, la sección "Imágenes" (`prepareImage`, subida firmada, `STORAGE_ORIGIN` y la CSP).
 - `docs/sad.md`: en la web, la subida directa del navegador a Storage y el origen de Storage en la CSP; en el diagrama ya figura "subida con URL firmada".
-- `docs/deployment.md`: `STORAGE_ORIGIN` en las variables de Vercel (Preview y Production), con la nota de que sin ella la foto no se ve ni se sube.
+- `docs/deployment.md`: `STORAGE_ORIGIN` en las variables de Vercel (Preview y Production), con la nota de que sin ella la foto no se sube.
 - `docs/plans/2026-11-30_project-foundation.md` › Fase 5: tildar perfil y baja.
 - `CHANGELOG.md` › `[Sin publicar]`: la pantalla de perfil y baja.
 - Sin ADR nuevo: la variable y la CSP aplican el ADR 0013; se sumó una "Aclaración (#74)" en el 0013 sobre el origen de Storage en la CSP.
@@ -167,7 +167,7 @@ Cada archivo con su `*.test.ts(x)` al lado, como el resto de la web. Los compone
 ## Riesgos
 - **Formato del `PUT` a Supabase:** si la URL firmada no acepta el cuerpo binario, se usa `FormData` (como hace `uploadToSignedUrl` de `storage-js`) sin sumar la dependencia. Solo cambia `upload-to-signed-url.ts`. **Pendiente (2026-12-09):** todavía no hay acceso a un Storage real, así que solo se probó con MSW y contra el código de `storage-js`, que acepta el cuerpo binario con su `Content-Type`; la prueba a mano contra Storage queda para cuando haya acceso, antes de mergear.
 - **Email de contacto del dueño:** `src/lib/contact.ts` sigue siendo provisorio (`correo-temporal@example.com`, no entrega a nadie): el equipo todavía no decidió cuál es. Queda como pendiente de release; hasta entonces el dueño no tiene a dónde escribir.
-- **`STORAGE_ORIGIN` sin cargar en Vercel:** la foto no se ve ni se sube, pero el resto del perfil y la baja funcionan. Va en el checklist del PR para que una persona la cargue antes de mergear.
+- **`STORAGE_ORIGIN` sin cargar en Vercel:** la foto no se sube (se ve igual: desde #75, `img-src` permite `https://*.supabase.co`), pero el resto del perfil y la baja funcionan. Va en el checklist del PR para que una persona la cargue antes de mergear.
 - **`createImageBitmap` con `imageOrientation`** no existe en navegadores viejos: sin él la foto puede quedar rotada. Se acepta; el soporte está en Baseline.
 - **Fotos HEIC del iPhone:** el selector con `accept` hace que iOS las convierta a JPEG; si llega otro tipo, el error local lo explica.
 - **Deuda para #75:** `components/auth` (`UserNav`) importa `UserAvatar` de `components/profile`, y `components/profile` importa `FormAlert`, `ScreenHeading`, `PasswordInput` y `RequireSession` de `components/auth`. Con la navegación definitiva conviene mover lo compartido a una carpeta común.

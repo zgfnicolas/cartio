@@ -221,6 +221,25 @@ export function createReviewsService({
       return created;
     },
 
+    // RN-16: el autor sigue viendo su reseña aunque esté oculta ("oculta por moderación").
+    async getOwnReview(customerId: string, reviewId: string) {
+      return repository.transaction(async (tx) => {
+        if (!(await tx.hasActiveVerifiedCustomer(customerId))) {
+          throw new ReviewError('unauthenticated');
+        }
+        const review = await tx.lockAuthorReview(reviewId, customerId);
+        if (!review) throw new ReviewError('review_not_found');
+        const { deletedAt, ...content } = review;
+        if (deletedAt !== null) throw new ReviewError('review_not_found');
+        return {
+          ...content,
+          items: await tx.listReviewMenuItems(review.id),
+          createdAt: review.createdAt.toISOString(),
+          editedAt: review.editedAt ? review.editedAt.toISOString() : null,
+        };
+      });
+    },
+
     // RN-13: el autor edita todo menos la visita durante las 48 h, salvo si está oculta.
     async updateReview(customerId: string, reviewId: string, input: UpdateReviewRequest) {
       const editedAt = now();

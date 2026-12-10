@@ -28,6 +28,7 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("img-src 'self' data: blob: https://*.supabase.co");
     expect(csp).not.toContain('unsafe-inline');
   });
 
@@ -71,7 +72,9 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('STORAGE_ORIGIN', 'https://proyecto.supabase.co');
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
-    expect(csp).toContain("img-src 'self' data: blob: https://proyecto.supabase.co;");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://*.supabase.co https://proyecto.supabase.co;",
+    );
     expect(csp).toContain("connect-src 'self' https://proyecto.supabase.co;");
   });
 
@@ -83,9 +86,9 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('STORAGE_ORIGIN', value);
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
-    expect(csp).toContain("img-src 'self' data: blob:;");
+    expect(csp).toContain("img-src 'self' data: blob: https://*.supabase.co;");
     expect(csp).toContain("connect-src 'self';");
-    expect(csp).not.toContain('supabase');
+    expect(csp).not.toContain('proyecto.supabase.co');
   });
 });
 
