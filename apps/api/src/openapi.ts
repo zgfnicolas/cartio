@@ -40,6 +40,8 @@ import {
   merchantListResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
+  nearbyMerchantsRequestSchema,
+  nearbyMerchantsResponseSchema,
   stampProgramParamsSchema,
   stampCardsQuerySchema,
   stampCardsResponseSchema,
@@ -102,6 +104,7 @@ import { reviewModerationPaths } from './modules/reviews/reviews-moderation.rout
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
+import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
@@ -656,6 +659,27 @@ registry.registerPath({
       content: { 'application/json': { schema: merchantListResponseSchema } },
     },
     400: { description: 'Revisá los filtros o el cursor de paginación' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${merchantNearbyPaths.base}${merchantNearbyPaths.nearby}`,
+  description:
+    'Busca comercios activos cercanos a la ubicación del usuario (HU-02), ordenados por distancia en metros mediante KNN sobre location::geography. Recibe la ubicación redondeada a ~100 m en el cuerpo y admite los mismos filtros combinables que el listado público. Siempre responde con Cache-Control no-store y nunca guarda ni loguea la ubicación.',
+  security: [],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: nearbyMerchantsRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Página de comercios activos ordenados por cercanía',
+      content: { 'application/json': { schema: nearbyMerchantsResponseSchema } },
+    },
+    400: { description: 'Revisá la ubicación, los filtros o el cursor de paginación' },
   },
 });
 

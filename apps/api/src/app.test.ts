@@ -62,6 +62,7 @@ describe('app', () => {
     assert.ok(profile['/api/v1/merchants/{merchantId}/hours']?.put);
     assert.deepEqual(Object.keys(profile['/api/v1/merchants/{merchantId}/metrics'] ?? {}), ['get']);
     assert.deepEqual(Object.keys(profile['/api/v1/merchants'] ?? {}), ['get']);
+    assert.deepEqual(Object.keys(profile['/api/v1/merchants/nearby'] ?? {}), ['post']);
     assert.deepEqual(
       Object.keys(profile['/api/v1/merchants/{merchantId}/stamp-program'] ?? {}).sort(),
       ['get', 'put'],

@@ -232,7 +232,15 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts` y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+
+### Búsqueda por cercanía (#94)
+
+- **Ruta:** `POST /api/v1/merchants/nearby`, pública (`security: []`), siempre con `Cache-Control: no-store` (sin sesión, con sesión y en errores). Recibe `location` (`{ longitude, latitude }`), `radiusMeters` (entero de `100` a `20_000`, `10_000` por defecto), los mismos filtros combinables que el listado (`type`, `openNow`, `minScore`, `priceRange` como array de enteros, `tags` como array de etiquetas), `cursor` y `limit` (`1..50`, `20` por defecto).
+- **Privacidad y redondeo:** la ubicación viaja en el cuerpo, nunca en la URL ni en los logs (redactada en `pino-http`), y nunca se guarda. El servicio aplica `roundLocationTo100m` (3 decimales, en `@cartio/shared`) como defensa en profundidad antes de consultar a PostGIS.
+- **Consulta espacial:** acota con `ST_DWithin` sobre `(location::geography)` y ordena con el operador KNN `<->` sobre la expresión exacta del índice `ix_merchants_location_geography`, con desempate por `id` ascendente y `distanceMeters` redondeado a metros enteros en cada tarjeta (`nearbyMerchantCardSchema`). Compatible con PostGIS 3.3 (Supabase) y 3.7 (local).
+- **Paginación:** keyset sobre `(distancia exacta, id)` con cursor opaco en base64url (`400 invalid_cursor` ante manipulación).
+- **Código:** dentro del módulo `merchants`, en `merchants-nearby.{rules,repository,service,controller,routes}.ts`, compartiendo las condiciones de filtrado de comercios activos y la carga de horarios en lote con el listado en `merchants-listing-filters.repository.ts`.
 
 ### Vencimiento de los sellos (#49)
 
@@ -305,7 +313,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Logs y observabilidad
 - **Formato:** JSON con `pino`, un `X-Request-Id` por pedido.
-- **Redacción:** contraseñas, tokens, cookies, `authorization` y la ubicación del cliente (`lat`, `lng` y `accuracy` del cuerpo). La ubicación nunca viaja en la URL, así tampoco queda en los logs de Vercel ni de Render.
+- **Redacción:** contraseñas, tokens, cookies, `authorization` y la ubicación del cliente (`location`, `latitude`, `longitude`, `lat`, `lng` y `accuracy` del cuerpo). La ubicación nunca viaja en la URL, así tampoco queda en los logs de Vercel ni de Render.
 - **Eventos con nombre estable:** las acciones de admin, dueño y caja (comercio creado o desactivado, dueño transferido, empleado agregado o quitado, visita anulada, reseña ocultada) son la auditoría del MVP.
 
 ### Asistente de IA
