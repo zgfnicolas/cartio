@@ -18,7 +18,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 ├── perfil/              # perfil del usuario: nombre, foto y baja del Usuario (#74)
-├── mi-qr/               # Mi QR personal del cliente verificado, renovado cada 30 s (#79)
+├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
 └── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
@@ -31,7 +31,7 @@ src/
 ├── components/merchants/ # listado de comercios, tarjetas con distancia, diálogo de ubicación y filtros (#75, #95)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
-├── components/stamps/  # Mi QR personal del cliente verificado con cuenta regresiva (#79); su hook, en lib/stamps/
+├── components/stamps/  # Mi QR del cliente verificado con cuenta regresiva (#79); su hook, en lib/stamps/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,

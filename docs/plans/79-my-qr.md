@@ -34,9 +34,10 @@ Queda **fuera** de este ticket:
    - Al llegar cada token nuevo se reinicia una cuenta regresiva de 30 s (acotada también a `expiresAt - now` por si hubo demora de red), actualizada cada 1 s con `setInterval` y limpiada en el cleanup del efecto.
    - Muestra `"Se renueva en XX s"` (`font-mono tabular-nums`), una barra de progreso sólida (`role="progressbar"`, sin transparencias) y un botón secundario `"Renovar ahora"` (`loading={isFetching}`) para generar otro QR manualmente después de un escaneo.
    - Región `role="status"` montada desde el inicio que anuncia únicamente cuando el QR se renovó (`"QR renovado"`), evitando saturar lectores de pantalla cada segundo.
-6. **QR de pantalla completa y alto contraste (US 1 y 2).**
-   - Contenedor `min-h-dvh` centrado (`max-w-120`), superficie `bg-paper` con borde `border-2 border-ink`, sombra `shadow-lg` y margen blanco generoso (`p-6`, *quiet zone*) alrededor de `<QRCodeSVG value={token} bgColor="#ffffff" fgColor="#111111" level="M" className="h-auto w-full max-w-72" />` para lectura rápida en caja.
-   - Muestra el nombre de pila del cliente debajo del QR como referencia visual para el cajero.
+6. **QR de pantalla completa y alto contraste (`05b-mi-qr-mobile` en `docs/screens.md`, `docs/design.md`).**
+   - Contenedor `min-h-dvh` centrado (`max-w-120`), encabezado con botón `"✕"` + `"Mi QR"`, `h1` `"Mostrale este QR a la caja"`, tarjeta con `border-3` (`stroke-thick`), sombra `shadow-lg` y margen blanco generoso (`p-6`, *quiet zone*) alrededor de `<QRCodeSVG value={token} bgColor="var(--color-paper)" fgColor="var(--color-ink)" level="M" aria-label="Tu QR para sumar un sello" />`.
+   - Banner `orange-soft` explicando el uso único cada 30 s y pie `"<Nombre> · subí el brillo si la caja no lo lee"` como referencia visual para la persona de la caja.
+   - Si el QR vence (60 s sin renovación exitosa), se oculta el SVG y se ofrece generar uno nuevo (`RN-03`).
 7. **Sin cambios en `apps/api` ni en `packages/shared`.**
 
 ## Diseño

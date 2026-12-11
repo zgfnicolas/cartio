@@ -5,7 +5,7 @@ import { MyQrScreen } from '@/components/stamps/my-qr-screen';
 
 export const metadata: Metadata = {
   title: 'Mi QR · Cartio',
-  description: 'Mostrá tu QR personal en la caja para sumar sellos.',
+  description: 'Mostrá tu QR en la caja para sumar sellos.',
   robots: { index: false },
 };
 

@@ -26,7 +26,8 @@ type ServerErrorCode =
   | 'merchant_type_unavailable'
   | 'merchant_slug_conflict'
   | 'owner_unavailable'
-  | 'admin_cannot_own_merchant';
+  | 'admin_cannot_own_merchant'
+  | 'checkout_unavailable';
 
 /** Códigos que arma la web cuando la API no llegó a contestar algo que se entienda. */
 type ClientErrorCode = 'network_error' | 'invalid_response' | 'server_waking';
@@ -65,6 +66,7 @@ const messagesByCode = {
   merchant_slug_conflict: 'No pudimos asignarle una dirección única al comercio. Probá de nuevo',
   owner_unavailable: 'La cuenta del dueño no está disponible. Usá otro email',
   admin_cannot_own_merchant: 'Una cuenta administradora no puede ser dueña de un comercio',
+  checkout_unavailable: 'El servicio de QR no está disponible',
   network_error: 'Sin conexión. Revisá tu conexión y probá de nuevo',
   invalid_response: 'Recibimos una respuesta que no pudimos entender. Probá de nuevo',
   server_waking: 'El servidor todavía se está despertando. Probá de nuevo en un momento',
