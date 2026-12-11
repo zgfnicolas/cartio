@@ -11,7 +11,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useUpdateName } from '@/lib/profile/use-update-name';
 
-// El esquema compartido solo trae "Revisá el nombre" (más de 80 caracteres); el vacío lo pone acá.
+// El esquema compartido trae el mensaje del límite de 80 caracteres; el del vacío lo pone acá.
 const resolver = zodResolver(updateProfileRequestSchema, {
   error: (issue) => (issue.code === 'too_small' ? 'Escribí tu nombre' : undefined),
 });

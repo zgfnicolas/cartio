@@ -28,7 +28,7 @@ import { PasswordInput } from './password-input';
 
 // El esquema compartido no trae todos los mensajes en español: los que faltan los pone el
 // formulario al validar (plan #72, decisión 2). Los que sí trae ("Usá al menos 10 caracteres",
-// "Revisá el nombre") tienen prioridad sobre estos.
+// "Usá 80 caracteres como máximo") tienen prioridad sobre estos.
 const fieldMessages: Record<string, string> = {
   name: 'Escribí tu nombre',
   email: 'Ingresá un email válido, como nombre@ejemplo.com',

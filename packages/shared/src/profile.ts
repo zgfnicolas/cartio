@@ -5,7 +5,9 @@ export const userNameSchema = z
   .string()
   .trim()
   .min(1)
-  .refine((name) => !name.includes('\0') && [...name].length <= 80, 'Revisá el nombre')
+  // El mensaje dice el límite: "Revisá el nombre" solo no explicaba qué estaba mal.
+  .refine((name) => [...name].length <= 80, 'Usá 80 caracteres como máximo')
+  .refine((name) => !name.includes('\0'), 'Revisá el nombre')
   .meta({ maxLength: 80 });
 
 // RN-17: JPG, PNG o WebP. El tamaño lo limitan el bucket y la API después de la subida.

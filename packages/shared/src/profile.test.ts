@@ -21,6 +21,11 @@ describe('updateProfileRequestSchema', () => {
     assert.equal(updateProfileRequestSchema.safeParse({ name: '   ' }).success, false);
     assert.equal(updateProfileRequestSchema.safeParse({ name: 'a'.repeat(81) }).success, false);
     assert.equal(updateProfileRequestSchema.safeParse({ name: 'a'.repeat(80) }).success, true);
+    // El error dice el límite, no solo "Revisá el nombre".
+    assert.equal(
+      updateProfileRequestSchema.safeParse({ name: 'a'.repeat(81) }).error?.issues[0]?.message,
+      'Usá 80 caracteres como máximo',
+    );
   });
 
   it('valida el nombre igual que el registro', () => {

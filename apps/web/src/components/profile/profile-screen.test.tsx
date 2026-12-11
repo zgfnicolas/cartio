@@ -172,7 +172,7 @@ describe('/perfil: nombre', screenTimeout, () => {
 
   it.each([
     ['vacío', '   ', 'Escribí tu nombre'],
-    ['de 81 caracteres', 'a'.repeat(81), 'Revisá el nombre'],
+    ['de 81 caracteres', 'a'.repeat(81), 'Usá 80 caracteres como máximo'],
   ])('un nombre %s se anuncia en el campo sin ir a la red', async (_case, value, message) => {
     // Sin handler de PATCH /me: si saliera el pedido, el test falla.
     serveMe();
