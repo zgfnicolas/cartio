@@ -31,7 +31,7 @@ export const config = {
     {
       // Todo menos `/api`, los archivos estáticos de Next y los de `public/` que no son páginas.
       source:
-        '/((?!api/|_next/static/|_next/image|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|icons/|favicon\\.ico$).*)',
+        '/((?!api/|_next/static/|_next/image|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|icons/|favicon\\.ico$|zxing_reader\\.wasm$).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

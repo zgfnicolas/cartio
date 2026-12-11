@@ -45,7 +45,7 @@ describe('parseStorageOrigin', () => {
 describe('buildContentSecurityPolicy', () => {
   it('sin origen de Storage es la CSP de siempre', () => {
     expect(buildContentSecurityPolicy('abc', false)).toBe(
-      "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; " +
+      "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval'; " +
         "style-src 'self' 'nonce-abc'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; " +
         "connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; " +
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",

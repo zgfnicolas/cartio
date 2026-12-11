@@ -19,6 +19,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 ├── perfil/              # perfil del usuario: nombre, foto y baja del Usuario (#74)
 ├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
+├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
 └── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
@@ -31,15 +32,15 @@ src/
 ├── components/merchants/ # listado de comercios, tarjetas con distancia, diálogo de ubicación y filtros (#75, #95)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
-├── components/stamps/  # Mi QR del cliente verificado con cuenta regresiva (#79); su hook, en lib/stamps/
+├── components/stamps/  # Mi QR del cliente (#79) y lector del QR del comercio con cámara y resultados (#80); su lógica, en lib/stamps/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
-│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr); después, el lector del SSE
+│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation y useScanMerchantQr); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
-public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
+public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
@@ -56,7 +57,7 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 |---|---|
 | `npm run dev` (raíz) | Compila `packages/shared` y levanta `shared` en modo watch, la API (`:3000`) y la web (`:5173`) |
 | `npm run dev:https` (raíz) | Igual, con la web en `https://localhost:5173` |
-| `npm run build -w apps/web` | Compila `packages/shared` y después `next build` (lo mismo que corre Vercel) |
+| `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
 | `npm test -w apps/web` | Vitest con jsdom; MSW hace fallar cualquier pedido sin handler |
 

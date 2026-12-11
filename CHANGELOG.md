@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Escanear el QR del comercio en la web (#80):
+  - ruta privada `/escanear` (`robots: { index: false }`, envuelta en `RequireSession`) con explicación previa de cámara y ubicación antes de pedir permisos (`HU-07`, `RNF-09`);
+  - lector `QrCameraScanner` con `barcode-detector@3.2.3` cargado dinámicamente (`next/dynamic`, `ssr: false`), copia automática de `zxing_reader.wasm` a `public/` en `dev`/`dev:https`/`build` servido desde `'self'` (`'wasm-unsafe-eval'` en CSP, ADR 0013) y liberación garantizada de los tracks de cámara al detectar o salir;
+  - solicita ubicación precisa (`enableHighAccuracy: true`) recién al escanear un QR válido y confirma la visita con `POST /api/v1/merchants/:merchantId/visits/scan` e `Idempotency-Key` en `apiClient` (`RN-01`, `RN-04`);
+  - pantallas de éxito (`"Sello sumado"`, `role="status"`) y de cada rechazo (`RN-02`, `RN-03`, `RN-04`, `RN-08`, `RN-22`, `RN-27`, cámara/GPS denegados) con la alternativa `"Mostrar mi QR a la caja"` (`/mi-qr`).
 - Mi QR del cliente en la web (#79):
   - ruta privada `/mi-qr` (`robots: { index: false }`, envuelta en `RequireSession`) con `qrcode.react@4.2.0`;
   - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva con barra de progreso accesible, botón `"Renovar ahora"` y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
