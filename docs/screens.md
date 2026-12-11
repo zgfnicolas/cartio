@@ -206,7 +206,7 @@ Acciones: ingresar; pasar a "Crear cuenta"; ir a recuperar la contraseña (HU-23
 
 - **Tableros:** `09a-listado-mobile`, `09b-filtros-mobile`, `09e-sin-resultados-mobile`, `09-descubrir-desktop` y la sección Comercios de `02-home-mobile`.
 - **Reglas:** RN-14 ("Nuevo"), RN-15 (orden "Mejor puntuados"), RN-41 ("Abierto ahora").
-- **Ticket:** [#75](https://github.com/zgfnicolas/cartio/issues/75) (9.1), con [#188](https://github.com/zgfnicolas/cartio/issues/188), [#189](https://github.com/zgfnicolas/cartio/issues/189), [#191](https://github.com/zgfnicolas/cartio/issues/191) y [#194](https://github.com/zgfnicolas/cartio/issues/194). "Cerca tuyo": [#95](https://github.com/zgfnicolas/cartio/issues/95) (12.2).
+- **Ticket:** [#75](https://github.com/zgfnicolas/cartio/issues/75) (9.1), con [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12, diseño del artefacto) y [#189](https://github.com/zgfnicolas/cartio/issues/189). "Cerca tuyo": [#95](https://github.com/zgfnicolas/cartio/issues/95) (12.2).
 
 **`09a-listado-mobile` — Comercios: lista con filtros.**
 1. Encabezado `paper`: `h1` "Comercios" a la izquierda y la barra segmentada "Lista | Mapa" a la derecha, con "Lista" activa.
@@ -264,7 +264,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 - **Tableros:** `09d-ficha-mobile`, `03-menu-mobile`, `03b-menu-sesion-mobile`, `03-menu-desktop`.
 - **Reglas:** RN-14 (Puntuación o "Nuevo"), RN-41 (abierto y horarios), RN-10 ("Visita verificada"), RN-18 (respuesta del comercio), RN-16 (denunciar).
-- **Ticket:** [#76](https://github.com/zgfnicolas/cartio/issues/76) (9.2, ficha y menú), [#77](https://github.com/zgfnicolas/cartio/issues/77) (9.3, reseñas) y [#192](https://github.com/zgfnicolas/cartio/issues/192) (9.9, esqueleto).
+- **Ticket:** [#76](https://github.com/zgfnicolas/cartio/issues/76) (9.2, ficha y menú), [#77](https://github.com/zgfnicolas/cartio/issues/77) (9.3, reseñas) y [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12, diseño del artefacto y esqueleto).
 
 **`09d-ficha-mobile` — Ficha con reseñas.** Es la ficha completa.
 1. Encabezado sobre la portada: "←" a la izquierda y el botón Secundario "Favorito" con corazón a la derecha (`aria-label` "Agregar a favoritos").
@@ -644,7 +644,7 @@ Al crear, vuelve a la lista con el banner "**Creaste Gelato Fiore** Quedó publi
 
 - **Tableros:** `11a-favoritos-mobile`, `11b-favoritos-vacio-mobile`; el corazón en `09a-listado-mobile`, `09d-ficha-mobile` y `09-descubrir-desktop`.
 - **Reglas:** RN-24 (comercio desactivado), RN-27 (el admin no usa favoritos).
-- **Ticket:** [#78](https://github.com/zgfnicolas/cartio/issues/78) (9.4) y [#193](https://github.com/zgfnicolas/cartio/issues/193) (9.10).
+- **Ticket:** [#78](https://github.com/zgfnicolas/cartio/issues/78) (9.4) y [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12).
 
 **`11a-favoritos-mobile` — Favoritos.** Encabezado "← Favoritos" y barra inferior con "Perfil" activa. "3 comercios guardados" en `caption`. Tarjetas con logo de iniciales, nombre, "Cafetería · San Juan 1240", "★ 4,6 · **Abierto**" (o "Cerrado · abre 14:00") y el corazón relleno `orange` a la derecha (`aria-label` "Quitar de favoritos"). Un comercio **desactivado** se ve atenuado, sin sombra: "Este comercio está desactivado: no aparece en búsquedas." y el enlace "Quitar".
 
@@ -753,23 +753,23 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 
 | # | Diferencia | Artefacto | Web hoy | Resolución |
 | --- | --- | --- | --- | --- |
-| 1 | Color `cream` | `#fff6e9` | `#e3dad8`, todavía en revisión (`design.md` › Pendiente) | Sin issue abierto: **hay que abrir uno** para decidir el color definitivo. Hasta entonces se mantiene `#e3dad8` |
-| 2 | Tarjeta de comercio | Baja, sin portada, con logo de iniciales de 48 px, "tipo · distancia · precio" y, abajo de una línea, Puntuación y sellos | Con portada 16:9, badge de tipo, precio y dirección | [#194](https://github.com/zgfnicolas/cartio/issues/194) (9.11), con la decisión de una o dos columnas pendiente |
+| 1 | Color `cream` | `#fff6e9` | `#e3dad8`, todavía en revisión (`design.md` › Pendiente) | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12): se decide antes de empezar, entre volver a `#fff6e9` u oscurecer `success` y `blue`. Hasta entonces se mantiene `#e3dad8` |
+| 2 | Tarjeta de comercio | Baja, sin portada, con logo de iniciales de 48 px, "tipo · distancia · precio" y, abajo de una línea, Puntuación y sellos | Con portada 16:9, badge de tipo, precio y dirección | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12): la tarjeta del artefacto, en una columna en el celular. La dirección se queda |
 | 3 | Inicio y Comercios | Pantallas distintas: Inicio (`02-home-mobile`) con Mis cartones y Comercios (`09a-listado-mobile`) con el listado | La raíz `/` es el listado, con el título "cartio" y una bajada | [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7); el Inicio con cartones llega con [#81](https://github.com/zgfnicolas/cartio/issues/81) (10.3) |
 | 4 | Navegación | Barra inferior en el celular, barra superior en escritorio, panel lateral para dueño y admin | `UserNav` provisorio solo en el inicio y un "Volver" suelto en cada pantalla | [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7) |
 | 5 | Logo | "Zarpo" en el artefacto (ver Inconsistencias) | "cartio" en texto | Manda `design.md`; el ícono, [#186](https://github.com/zgfnicolas/cartio/issues/186) |
-| 6 | Ingreso y registro | Una sola pantalla con la barra segmentada "Iniciar sesión \| Crear cuenta", el título "Tus sellos, en una sola cuenta" y "Ver el menú sin cuenta" | Dos páginas, `/ingresar` ("Ingresar") y `/registrarse` ("Registrate") | Sin issue: **hay que abrir uno** (o decidir que las dos páginas quedan y actualizar el artefacto) |
-| 7 | Estados vacíos | Centrados, sin tarjeta, con círculo punteado e ícono (`09e`, `11b`, `02b`) | Dentro de un `Card` | [#191](https://github.com/zgfnicolas/cartio/issues/191) (9.8). Ojo: #191 pide "Descubrir comercios" en favoritos vacío; el artefacto dice "Explorar comercios". Manda el artefacto |
-| 8 | Favorito marcado | Corazón relleno `orange` en la tarjeta; Secundario "Favorito" en la ficha | Corazón con un `Check` y fondo `blue-soft` | [#193](https://github.com/zgfnicolas/cartio/issues/193) (9.10). Ojo: #193 propone un token rojo `favorite`; el artefacto usa `orange`. Se decide en ese issue |
+| 6 | Ingreso y registro | Una sola pantalla con la barra segmentada "Iniciar sesión \| Crear cuenta", el título "Tus sellos, en una sola cuenta" y "Ver el menú sin cuenta" | Dos páginas, `/ingresar` ("Ingresar") y `/registrarse` ("Registrate") | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12): quedan las dos rutas y la barra segmentada son dos enlaces entre ellas, con los textos del artefacto |
+| 7 | Estados vacíos | Centrados, sin tarjeta, con círculo punteado e ícono (`09e`, `11b`, `02b`) | Dentro de un `Card` | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12), con "Explorar comercios" en favoritos vacío, como el artefacto |
+| 8 | Favorito marcado | Corazón relleno `orange` en la tarjeta; Secundario "Favorito" en la ficha | Corazón con un `Check` y fondo `blue-soft` | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12): corazón relleno `orange`, como el artefacto. La excepción a "sin íconos rellenos" se confirma antes de empezar |
 | 9 | Íconos de tipo de comercio | El artefacto no muestra íconos en los chips ni en los badges de tipo | Sin íconos | [#189](https://github.com/zgfnicolas/cartio/issues/189) (9.6) agrega algo que el artefacto no tiene: si se hace, se suma al artefacto |
-| 10 | Filtros en el celular | Hoja inferior con todas las secciones y "Ver 6 comercios" | Barra de chips y diálogo "Más filtros" | [#188](https://github.com/zgfnicolas/cartio/issues/188) (9.5) arregla la barra; la hoja inferior es un componente pendiente de `design.md`. **Hay que abrir un issue** para pasar el diálogo a hoja |
+| 10 | Filtros en el celular | Hoja inferior con todas las secciones y "Ver 6 comercios" | Barra de chips y diálogo "Más filtros" | [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12): arregla la barra y pasa el diálogo a hoja inferior. "Ver N comercios" sin el número hasta que la API lo dé |
 | 11 | Lista y mapa | Barra segmentada "Lista \| Mapa" en Comercios; en escritorio, filtros, lista y mapa en tres columnas | Solo lista | [#97](https://github.com/zgfnicolas/cartio/issues/97) (12.4) |
-| 12 | Ficha del comercio | Pestañas "Menú \| Reseñas (38)", "Cómo llegar" y "Llamar", caja "Sumá sellos acá" y aviso de otras sucursales | Menú y reseñas en secciones seguidas, sin pestañas ni "Cómo llegar" | "Cómo llegar": [#97](https://github.com/zgfnicolas/cartio/issues/97). "Sumá sellos acá": [#81](https://github.com/zgfnicolas/cartio/issues/81) y [#80](https://github.com/zgfnicolas/cartio/issues/80). Pestañas, "Llamar" y otras sucursales: sin issue, **hay que abrir uno** |
-| 13 | Perfil | Tarjeta con iniciales, badge "Email verificado", lista Mi QR · Favoritos · Mis reseñas, "Cerrar sesión" y "Darme de baja" | Con subida de foto (#40, #74) y sin la lista de accesos | La foto queda (la pide la API, #40): el artefacto no la dibuja. La lista de accesos llega con [#186](https://github.com/zgfnicolas/cartio/issues/186) |
+| 12 | Ficha del comercio | Pestañas "Menú \| Reseñas (38)", "Cómo llegar" y "Llamar", caja "Sumá sellos acá" y aviso de otras sucursales | Menú y reseñas en secciones seguidas, sin pestañas ni "Cómo llegar" | "Cómo llegar": [#97](https://github.com/zgfnicolas/cartio/issues/97). "Sumá sellos acá": [#81](https://github.com/zgfnicolas/cartio/issues/81) y [#80](https://github.com/zgfnicolas/cartio/issues/80). Pestañas y "Llamar": [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12). Otras sucursales: la API no relaciona sucursales, pasa a v1.0 |
+| 13 | Perfil | Tarjeta con iniciales, badge "Email verificado", lista Mi QR · Favoritos · Mis reseñas, "Cerrar sesión" y "Darme de baja" | Con subida de foto (#40, #74) y sin la lista de accesos | La foto queda (la pide la API, #40): el artefacto no la dibuja. La tarjeta y la lista de accesos: [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12), con los destinos que habilite [#186](https://github.com/zgfnicolas/cartio/issues/186) |
 | 14 | Baja | Todo en una pantalla, con el botón Destructivo | Agrega un diálogo final "¿Seguro que querés darte de baja?" | Resuelta: la confirmación extra sigue `design.md` (acción destructiva con confirmación) y no contradice el flujo |
 | 15 | Footer | No hay footer: la barra inferior ocupa el pie | Enlace "Términos y privacidad" al pie del inicio | [#187](https://github.com/zgfnicolas/cartio/issues/187) (8.10) agrega un footer que el artefacto no tiene: se decide ahí cómo convive con la barra inferior |
 
-Las diferencias 1, 6, 10 y 12 no tienen issue todavía. Se abren aparte, como sub-issues de sus specs (#21 y #22).
+Todas las diferencias tienen su issue. Las de las pantallas que ya existen se resuelven juntas en [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12).
 
 ## Tableros por historia
 
