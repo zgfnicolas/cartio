@@ -1,7 +1,7 @@
 # Plan: estilos del overlay de desarrollo de Next y páginas de error (#185)
 
 Fecha: 2026-12-11 · Spec 8 (#21) · Rama: `fix/185-estilos-overlay-y-errores`
-Estado: fases 1 y 2 completas; la 2, pendiente de revisión.
+Estado: completo y evaluado; listo para PR.
 
 ## Objetivo y alcance
 
