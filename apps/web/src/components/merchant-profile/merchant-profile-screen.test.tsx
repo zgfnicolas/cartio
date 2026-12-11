@@ -266,6 +266,10 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     within(article).getByText('Abierto');
     within(article).getByText('· hoy de 08:00 a 20:00');
     within(article).getByText('Ver todos los horarios');
+    // En el celular la semana empieza plegada.
+    expect(within(article).getByText('Ver todos los horarios').closest('details')!.open).toBe(
+      false,
+    );
     within(article).getByText('08:00 a 20:00');
     within(article).getByText('24 hs');
     expect(article.textContent).toContain('Wi-Fi · Mesas afuera');
@@ -340,6 +344,31 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     await user.click(screen.getByRole('tab', { name: 'Menú' }));
     expect(replaceMock).toHaveBeenLastCalledWith('/', { scroll: false });
+  });
+
+  it('rn41 en pantallas anchas la semana de horarios se ve entera, sin desplegarla', async () => {
+    // jsdom no trae `matchMedia`: se simula una pantalla de al menos 64rem.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 64rem)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      server.use(
+        http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+        http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+        http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
+      );
+      renderScreen();
+      await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+      const details = screen.getByText('Ver todos los horarios').closest('details')!;
+      expect(details.open).toBe(true);
+      // Los datos van en su propia zona, que se nombra para los lectores de pantalla.
+      screen.getByRole('complementary', { name: 'Datos del comercio' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('abre en "Reseñas" si la URL lo pide', async () => {

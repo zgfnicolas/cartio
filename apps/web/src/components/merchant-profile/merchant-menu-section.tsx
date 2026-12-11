@@ -34,12 +34,12 @@ function MenuItemCard({ item }: { item: MenuItem }) {
           alt=""
           loading="lazy"
           decoding="async"
-          className="size-20 shrink-0 rounded-sm border-2 border-ink bg-sunken object-cover"
+          className="size-20 shrink-0 rounded-sm border-2 border-ink bg-sunken object-cover lg:size-24"
         />
       ) : (
         <div
           aria-hidden="true"
-          className="flex size-20 shrink-0 flex-col items-center justify-center gap-1 rounded-sm border-2 border-dashed border-ink-muted bg-sunken text-ink-muted"
+          className="flex size-20 shrink-0 flex-col items-center justify-center gap-1 rounded-sm border-2 border-dashed border-ink-muted bg-sunken text-ink-muted lg:size-24"
         >
           <UtensilsCrossed className="size-5" />
           <span className="text-[0.6875rem] font-semibold">Sin foto</span>
@@ -107,7 +107,10 @@ export function MerchantMenuSection({ menu }: MerchantMenuSectionProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Categorías del menú" className="sticky top-0 z-10 -mx-4 bg-cream px-4 py-2">
+      <nav
+        aria-label="Categorías del menú"
+        className="sticky top-0 z-10 -mx-4 bg-cream px-4 py-2 lg:mx-0 lg:px-0"
+      >
         <ul className="flex snap-x scroll-px-4 gap-2 overflow-x-auto py-1">
           {categories.map((category) => (
             <li key={category.id} className="snap-start">
@@ -135,7 +138,8 @@ export function MerchantMenuSection({ menu }: MerchantMenuSectionProps) {
             >
               {category.name}
             </h2>
-            <ul className="flex flex-col gap-3">
+            {/* En pantallas anchas, de a dos: la columna del menú tiene lugar. */}
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {items.map((item) => (
                 <li key={item.id}>
                   <MenuItemCard item={item} />

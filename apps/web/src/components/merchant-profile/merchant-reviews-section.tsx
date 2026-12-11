@@ -32,7 +32,11 @@ export function MerchantReviewsSection({
   const reviews = reviewsQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section aria-labelledby="merchant-reviews-heading" className="flex flex-col gap-4">
+    // Las reseñas son texto para leer: en pantallas anchas se quedan en un ancho cómodo.
+    <section
+      aria-labelledby="merchant-reviews-heading"
+      className="flex flex-col gap-4 lg:max-w-2xl"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="merchant-reviews-heading" className="font-display text-xl font-bold">
           Reseñas verificadas

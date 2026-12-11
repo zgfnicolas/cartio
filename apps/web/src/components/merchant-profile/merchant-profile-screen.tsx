@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowLeft,
   Clock,
   CreditCard,
   ExternalLink,
@@ -14,11 +13,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
 import { MerchantLogo, merchantInitials } from '@/components/merchants/merchant-logo';
+import { BackLink } from '@/components/navigation/screen-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -58,16 +58,20 @@ export type MerchantProfileScreenProps = {
 
 type ProfileTab = 'menu' | 'resenas';
 
-/** "←" provisorio hasta que la navegación común (#186) traiga el encabezado de segundo nivel. */
-function BackLink() {
-  return (
-    <Link
-      href={routes.home}
-      aria-label="Volver"
-      className="inline-flex size-11 items-center justify-center rounded-full text-ink"
-    >
-      <ArrowLeft aria-hidden="true" className="size-6" />
-    </Link>
+// El `lg` de Tailwind (64rem): desde acá la ficha va en dos zonas.
+const WIDE_QUERY = '(min-width: 64rem)';
+
+/** Si la pantalla cumple `query`. En el servidor y en navegadores sin `matchMedia`, `false`. */
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== 'function') return () => {};
+      const list = window.matchMedia(query);
+      list.addEventListener('change', onChange);
+      return () => list.removeEventListener('change', onChange);
+    },
+    () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
+    () => false,
   );
 }
 
@@ -94,6 +98,7 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
   const tab: ProfileTab = searchParams.get('tab') === 'resenas' ? 'resenas' : 'menu';
   // El horario de hoy se calcula una vez al montar: no hace falta que cambie mientras se mira.
   const [now] = useState(() => new Date());
+  const isWide = useMediaQuery(WIDE_QUERY);
 
   if (profileQuery.isPending) {
     return <MerchantProfileSkeleton />;
@@ -154,14 +159,14 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
   };
 
   return (
-    <article className="mx-auto flex w-full max-w-120 flex-col gap-4">
+    <article className="mx-auto flex w-full max-w-120 flex-col gap-4 sm:max-w-160 lg:max-w-6xl lg:gap-6">
       <div className="flex items-center justify-between gap-3">
-        <BackLink />
+        <BackLink href={routes.home} />
         <FavoriteButton merchant={merchant} appearance="labeled" />
       </div>
 
       {/* P2: la portada o, sin portada, un bloque de la misma altura con las iniciales. */}
-      <div className="h-37.5 w-full overflow-hidden rounded-md border-2 border-ink bg-sunken">
+      <div className="h-37.5 w-full overflow-hidden rounded-md border-2 border-ink bg-sunken lg:h-60">
         {merchant.coverUrl ? (
           <img
             src={merchant.coverUrl}
@@ -182,9 +187,9 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
       </div>
 
       <div className="flex items-start gap-3">
-        <MerchantLogo merchant={merchant} priority />
+        <MerchantLogo merchant={merchant} priority className="lg:size-16" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance lg:text-4xl">
             {merchant.name}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
@@ -213,147 +218,165 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
 
       <FavoritesReadError />
 
-      {merchant.description && <p className="text-base text-ink">{merchant.description}</p>}
+      {/*
+        Desde `lg`, dos zonas: a la izquierda los datos del comercio, fijos al bajar, y a la
+        derecha las pestañas. En el celular y la tablet, todo en una columna.
+      */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <aside
+          aria-label="Datos del comercio"
+          className="flex flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:rounded-md lg:border-2 lg:border-ink lg:bg-paper lg:p-4 lg:shadow-md"
+        >
+          {merchant.description && <p className="text-base text-ink">{merchant.description}</p>}
 
-      <div className="flex flex-col gap-2">
-        <InfoLine icon={<MapPin aria-hidden="true" />}>{merchant.address}</InfoLine>
-        <InfoLine icon={<Clock aria-hidden="true" />}>
-          {/* RN-41: abierto ahora y el horario de hoy, con la semana entera en el desplegable. */}
-          <p>
-            <span
-              aria-hidden="true"
-              className={
-                merchant.openNow
-                  ? 'mr-1.5 inline-block size-2 rounded-full bg-success'
-                  : 'mr-1.5 inline-block size-2 rounded-full bg-ink-muted'
-              }
-            />
-            <strong className="font-semibold">{merchant.openNow ? 'Abierto' : 'Cerrado'}</strong>
-            {merchant.openingHours.length > 0 && (
-              <span> · {formatTodayHours(merchant.openingHours, now)}</span>
-            )}
-          </p>
-          {merchant.openingHours.length > 0 ? (
-            <details className="mt-1">
-              <summary className="min-h-11 py-2 font-semibold text-blue underline underline-offset-4">
-                Ver todos los horarios
-              </summary>
-              <MerchantHoursList openingHours={merchant.openingHours} />
-            </details>
-          ) : (
-            <p className="text-ink-muted">Este comercio todavía no cargó sus horarios.</p>
-          )}
-        </InfoLine>
-        {merchant.services.length > 0 && (
-          <InfoLine icon={<Sparkles aria-hidden="true" />}>
-            <span className="sr-only">Servicios: </span>
-            {merchant.services.map((service) => MERCHANT_SERVICE_LABELS[service]).join(' · ')}
-          </InfoLine>
-        )}
-        {merchant.paymentMethods.length > 0 && (
-          <InfoLine icon={<CreditCard aria-hidden="true" />}>
-            <span className="sr-only">Medios de pago: </span>
-            {merchant.paymentMethods
-              .map((method) => MERCHANT_PAYMENT_METHOD_LABELS[method])
-              .join(' · ')}
-          </InfoLine>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Button asChild variant="blue">
-            <a
-              href={buildDirectionsHref(merchant.location)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Navigation aria-hidden="true" />
-              Cómo llegar
-            </a>
-          </Button>
-          {phoneHref && (
-            <Button asChild variant="secondary">
-              <a href={phoneHref} aria-label={`Llamar al ${merchant.phone}`}>
-                <Phone aria-hidden="true" />
-                Llamar
-              </a>
-            </Button>
-          )}
-        </div>
-        {(whatsappHref || socialEntries.length > 0) && (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            {whatsappHref && (
-              <li>
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-blue underline underline-offset-4"
-                >
-                  <MessageCircle aria-hidden="true" className="size-4" />
-                  WhatsApp
-                </a>
-              </li>
-            )}
-            {socialEntries.map(([network, url]) => (
-              <li key={network}>
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-blue underline underline-offset-4"
-                >
-                  <ExternalLink aria-hidden="true" className="size-4" />
-                  {network}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <SegmentedTabs value={tab} onValueChange={changeTab} className="flex flex-col gap-4">
-        <SegmentedTabsList aria-label="Secciones del comercio">
-          <SegmentedTabsTrigger value="menu">Menú</SegmentedTabsTrigger>
-          <SegmentedTabsTrigger value="resenas">
-            Reseñas ({merchant.reviewCount})
-          </SegmentedTabsTrigger>
-        </SegmentedTabsList>
-
-        <SegmentedTabsContent value="menu">
-          {menuQuery.isPending ? (
-            <div role="status" aria-busy="true" className="flex flex-col gap-3">
-              <span className="sr-only">Cargando menú…</span>
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
-            </div>
-          ) : menuQuery.isError ? (
-            <Card role="alert" className="items-start gap-3">
-              <p className="font-display text-lg font-bold">No pudimos cargar el menú</p>
-              <p className="text-sm text-ink-muted">
-                {menuQuery.error instanceof ApiError
-                  ? menuQuery.error.message
-                  : errorMessage('internal_error', 500)}
+          <div className="flex flex-col gap-2">
+            <InfoLine icon={<MapPin aria-hidden="true" />}>{merchant.address}</InfoLine>
+            <InfoLine icon={<Clock aria-hidden="true" />}>
+              {/* RN-41: abierto ahora y el horario de hoy, con la semana entera en el desplegable. */}
+              <p>
+                <span
+                  aria-hidden="true"
+                  className={
+                    merchant.openNow
+                      ? 'mr-1.5 inline-block size-2 rounded-full bg-success'
+                      : 'mr-1.5 inline-block size-2 rounded-full bg-ink-muted'
+                  }
+                />
+                <strong className="font-semibold">
+                  {merchant.openNow ? 'Abierto' : 'Cerrado'}
+                </strong>
+                {merchant.openingHours.length > 0 && (
+                  <span> · {formatTodayHours(merchant.openingHours, now)}</span>
+                )}
               </p>
-              <Button variant="secondary" onClick={() => void menuQuery.refetch()}>
-                Reintentar
-              </Button>
-            </Card>
-          ) : (
-            <MerchantMenuSection menu={menuQuery.data} />
-          )}
-        </SegmentedTabsContent>
+              {merchant.openingHours.length > 0 ? (
+                // En pantallas anchas la semana se ve entera: hay lugar y no hace falta abrirla.
+                <details className="mt-1" open={isWide || undefined}>
+                  <summary className="min-h-11 py-2 font-semibold text-blue underline underline-offset-4 lg:hidden">
+                    Ver todos los horarios
+                  </summary>
+                  <MerchantHoursList openingHours={merchant.openingHours} />
+                </details>
+              ) : (
+                <p className="text-ink-muted">Este comercio todavía no cargó sus horarios.</p>
+              )}
+            </InfoLine>
+            {merchant.services.length > 0 && (
+              <InfoLine icon={<Sparkles aria-hidden="true" />}>
+                <span className="sr-only">Servicios: </span>
+                {merchant.services.map((service) => MERCHANT_SERVICE_LABELS[service]).join(' · ')}
+              </InfoLine>
+            )}
+            {merchant.paymentMethods.length > 0 && (
+              <InfoLine icon={<CreditCard aria-hidden="true" />}>
+                <span className="sr-only">Medios de pago: </span>
+                {merchant.paymentMethods
+                  .map((method) => MERCHANT_PAYMENT_METHOD_LABELS[method])
+                  .join(' · ')}
+              </InfoLine>
+            )}
+          </div>
 
-        <SegmentedTabsContent value="resenas">
-          <MerchantReviewsSection
-            averageScore={merchant.averageScore}
-            reviewCount={merchant.reviewCount}
-            isNew={merchant.isNew}
-            reviewsQuery={reviewsQuery}
-          />
-        </SegmentedTabsContent>
-      </SegmentedTabs>
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <Button asChild variant="blue">
+                <a
+                  href={buildDirectionsHref(merchant.location)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Navigation aria-hidden="true" />
+                  Cómo llegar
+                </a>
+              </Button>
+              {phoneHref && (
+                <Button asChild variant="secondary">
+                  <a href={phoneHref} aria-label={`Llamar al ${merchant.phone}`}>
+                    <Phone aria-hidden="true" />
+                    Llamar
+                  </a>
+                </Button>
+              )}
+            </div>
+            {(whatsappHref || socialEntries.length > 0) && (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {whatsappHref && (
+                  <li>
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-blue underline underline-offset-4"
+                    >
+                      <MessageCircle aria-hidden="true" className="size-4" />
+                      WhatsApp
+                    </a>
+                  </li>
+                )}
+                {socialEntries.map(([network, url]) => (
+                  <li key={network}>
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-blue underline underline-offset-4"
+                    >
+                      <ExternalLink aria-hidden="true" className="size-4" />
+                      {network}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+
+        <SegmentedTabs
+          value={tab}
+          onValueChange={changeTab}
+          className="flex min-w-0 flex-col gap-4"
+        >
+          <SegmentedTabsList aria-label="Secciones del comercio">
+            <SegmentedTabsTrigger value="menu">Menú</SegmentedTabsTrigger>
+            <SegmentedTabsTrigger value="resenas">
+              Reseñas ({merchant.reviewCount})
+            </SegmentedTabsTrigger>
+          </SegmentedTabsList>
+
+          <SegmentedTabsContent value="menu">
+            {menuQuery.isPending ? (
+              <div role="status" aria-busy="true" className="flex flex-col gap-3">
+                <span className="sr-only">Cargando menú…</span>
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            ) : menuQuery.isError ? (
+              <Card role="alert" className="items-start gap-3">
+                <p className="font-display text-lg font-bold">No pudimos cargar el menú</p>
+                <p className="text-sm text-ink-muted">
+                  {menuQuery.error instanceof ApiError
+                    ? menuQuery.error.message
+                    : errorMessage('internal_error', 500)}
+                </p>
+                <Button variant="secondary" onClick={() => void menuQuery.refetch()}>
+                  Reintentar
+                </Button>
+              </Card>
+            ) : (
+              <MerchantMenuSection menu={menuQuery.data} />
+            )}
+          </SegmentedTabsContent>
+
+          <SegmentedTabsContent value="resenas">
+            <MerchantReviewsSection
+              averageScore={merchant.averageScore}
+              reviewCount={merchant.reviewCount}
+              isNew={merchant.isNew}
+              reviewsQuery={reviewsQuery}
+            />
+          </SegmentedTabsContent>
+        </SegmentedTabs>
+      </div>
     </article>
   );
 }
