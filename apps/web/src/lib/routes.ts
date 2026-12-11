@@ -10,6 +10,7 @@ export const routes = {
   terms: '/terminos-y-privacidad',
   profile: '/perfil',
   myQr: '/mi-qr',
+  scan: '/escanear',
   ...webPaths,
 } as const;
 

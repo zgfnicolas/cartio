@@ -13,6 +13,7 @@ describe('routes', () => {
       terms: '/terminos-y-privacidad',
       profile: '/perfil',
       myQr: '/mi-qr',
+      scan: '/escanear',
       resetPassword: '/recuperar-contrasena',
       setPassword: '/definir-contrasena',
       verifyEmail: '/verificar-email',

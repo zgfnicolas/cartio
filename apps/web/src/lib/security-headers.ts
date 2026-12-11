@@ -63,7 +63,8 @@ export function buildContentSecurityPolicy(
   const storage = storageOrigin ? ` ${storageOrigin}` : '';
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
+    // `'wasm-unsafe-eval'` habilita WebAssembly (`zxing_reader.wasm` de `'self'`) sin abrir `unsafe-eval` de JS.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
     `img-src 'self' data: blob: https://*.supabase.co${storage}`,
     "font-src 'self'",

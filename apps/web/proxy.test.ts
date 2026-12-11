@@ -23,7 +23,7 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
     const nonce = nonceOf(csp);
 
-    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'`);
     expect(csp).toContain(`style-src 'self' 'nonce-${nonce}'`);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
@@ -57,7 +57,8 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
   it('fuera de desarrollo no permite eval y fuerza HTTPS', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
-    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).toContain("'wasm-unsafe-eval'");
     expect(csp).toContain('upgrade-insecure-requests');
   });
 
@@ -108,6 +109,7 @@ describe('proxy: a qué pedidos se aplica', () => {
     '/offline.html',
     '/manifest.webmanifest',
     '/icons/icon-192.png',
+    '/zxing_reader.wasm',
   ])('no corre en %s', (url) => {
     expect(matches(url)).toBe(false);
   });
