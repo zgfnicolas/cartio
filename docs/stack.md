@@ -97,7 +97,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141) |
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license") |
 | barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
-| qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Descartado: `qrcode`, con repo inactivo |
+| qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Instalada el 2026-12-11 (#79), sin avisos. Descartado: `qrcode`, con repo inactivo |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.8 | — | Interacciones en tests | — |
 | axe-core | 4.14.0 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | La misma versión que trae `@axe-core/playwright` 4.14.0 (`~4.14.0`): una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |

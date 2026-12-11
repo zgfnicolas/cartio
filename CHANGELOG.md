@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Mi QR del cliente en la web (#79):
+  - ruta privada `/mi-qr` (`robots: { index: false }`, envuelta en `RequireSession`) con `qrcode.react@4.2.0`;
+  - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva con barra de progreso accesible, botón `"Renovar ahora"` y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
+  - reutiliza `EmailVerificationNotice` para clientes sin verificar (`RN-22`) y bloquea la emisión para administradores (`RN-27`) sin llamar a la API.
 - API de cercanía (#94): `POST /api/v1/merchants/nearby` ordena los comercios activos por distancia en metros usando KNN `<->` y `ST_DWithin` sobre `location::geography` con el índice `ix_merchants_location_geography`, con radio configurable hasta 20 km (10 km por defecto) y los mismos filtros combinables que el listado público (HU-02, RN-14, RN-24, RN-40, RN-41). Redondea la ubicación a ~100 m en `@cartio/shared` y en la API, responde siempre con `Cache-Control: no-store`, pagina por cursor y no escribe coordenadas en los logs.
 - "Cerca tuyo" en la web (#95):
   - contrato Zod compartido en `packages/shared/src/merchants-nearby.ts` (`roundLocationTo100m`, `nearbyMerchantCardSchema`, `nearbyMerchantsRequestSchema`, `nearbyMerchantsResponseSchema`), reutilizable por `#94`;

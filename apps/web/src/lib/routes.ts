@@ -9,6 +9,7 @@ export const routes = {
   register: '/registrarse',
   terms: '/terminos-y-privacidad',
   profile: '/perfil',
+  myQr: '/mi-qr',
   ...webPaths,
 } as const;
 
