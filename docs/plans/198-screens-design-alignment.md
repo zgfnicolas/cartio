@@ -155,7 +155,7 @@ Resultado y desviaciones:
 
 - `docs/screens.md` › Diferencias con lo implementado: filas 1, 2, 6, 7, 8, 10, 13 y 14 resueltas; la 12 resuelta salvo "Sumá sellos acá" (#81 y #80) y las otras sucursales (v1.0); las filas 16 y 17 las decidió la web. Hecho.
 - `CHANGELOG.md` en `[Sin publicar]`, `docs/sad.md` (la baja es `/perfil/baja`) y `apps/web/README.md` (rutas y componentes). Hecho.
-- `/evaluate` antes del PR: dos pasadas, sin hallazgos altos. Hecho.
+- `/evaluate` antes del PR: tres pasadas, sin hallazgos altos ni medios en la última. Hecho.
 - Pendiente fuera de este ticket: pasar al artefacto las filas 16 y 17 de `screens.md` (ficha y perfil en escritorio), que no tienen issue de seguimiento.
 - PR a `develop` con `Closes #198`.
 

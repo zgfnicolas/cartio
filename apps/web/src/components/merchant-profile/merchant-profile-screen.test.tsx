@@ -184,6 +184,8 @@ function renderScreen(slug = 'cafe-sur', tab: Tab = createTab()) {
 const screenTimeout = { timeout: 15_000 };
 
 afterEach(() => {
+  // Por si un test que fija la fecha falla antes de restaurarla: que no se filtre a los siguientes.
+  vi.useRealTimers();
   currentSearch = '';
   localStorage.clear();
   window.history.replaceState({}, '', '/');

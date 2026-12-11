@@ -28,6 +28,12 @@ describe('updateProfileRequestSchema', () => {
     );
   });
 
+  it('rechaza un nombre con el carácter nulo y lo dice', () => {
+    const result = updateProfileRequestSchema.safeParse({ name: 'con\0nulo' });
+    assert.equal(result.success, false);
+    assert.equal(result.error?.issues[0]?.message, 'Revisá el nombre');
+  });
+
   it('valida el nombre igual que el registro', () => {
     const registration = { email: 'a@example.test', password: 'frase larga', termsAccepted: true };
     for (const name of ['', 'a'.repeat(81), 'con\0nulo', 'Ana']) {
