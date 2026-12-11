@@ -106,17 +106,19 @@ Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `sp
 
 ## Logo
 
-El ícono generado con IA ([`docs/assets/cartio-icono-borrador-assistant.png`](assets/cartio-icono-borrador-ia.png)) tiene la idea correcta: una C que es a la vez pin de ubicación y plato, con menú y tenedor. Para usarlo como ícono de app tiene tres problemas:
+El ícono de Cartio es un sombrero de cocinero sobre un pin de ubicación, en `cream` sobre `orange`: la cocina y el lugar en una sola pieza. Una forma, un color de fondo y uno de trazo: se lee igual a 512 px que a 16 y a 48 px.
 
-1. **Demasiados colores:** naranja, azul, mostaza, lima, salmón y blanco. El neobrutalismo pide pocos colores planos.
-2. **Detalles que desaparecen en chico:** a 48px (el tamaño real en la pantalla de inicio del celular) las líneas del menú y el tenedor se vuelven manchas, y el mango del tenedor toca el borde.
-3. **Trazos irregulares:** los bordes y la sombra cambian de grosor de un lado al otro, típico de la generación con IA.
+<img src="../apps/web/public/icons/icon.svg" alt="Ícono de Cartio" width="160">
 
-La propuesta simplificada ([`docs/assets/cartio-icono-propuesta.svg`](assets/cartio-icono-propuesta.svg)) conserva la idea en tres piezas: pin (`blue`) = ubicación, C (`cream`) = Cartio, punto (`lime`) = el sello. Usa tres colores más la tinta, bordes de un solo grosor y sombra dura, y se lee igual a 512px que a 48px. Es un punto de partida para que el equipo la ajuste, no una versión final.
+- **Fuente:** [`apps/web/public/icons/icon.svg`](../apps/web/public/icons/icon.svg). El cuadrado `orange` lleva el borde de `ink` y la sombra dura de los botones (`stroke-thick` y `shadow-md`, en la proporción de 512 px), con el dibujo en `#f6eddc`, el mismo valor que `sunken` y distinto del `cream` de la página.
+- **Maskable:** [`icon-maskable.svg`](../apps/web/public/icons/icon-maskable.svg) va naranja a sangre, sin borde ni sombra (el sistema lo recorta), con el dibujo dentro de la zona segura del 80 %.
+- **PNG** (`apps/web/public/icons/`): `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `apple-touch-icon.png` de 180 px, este último a sangre porque iOS no admite transparencia y redondea solo. `apps/web/app/icon.svg` (copia de `icon.svg`) es el favicon.
+- **Sobre `ink`** el borde y la sombra se confunden con el fondo y queda el cuadrado naranja con el dibujo; sobre `cream` se ve completo. En los dos se lee a 16 y 48 px.
+- Al cambiar el ícono se reemplazan esos archivos y los PNG se generan del SVG (con `sharp`, por ejemplo), no se dibujan aparte.
 
-<img src="assets/cartio-icono-propuesta.svg" alt="Ícono propuesto de Cartio" width="160">
+Logotipo: "cartio" en Bricolage Grotesque 800, minúscula, interletrado -0,03em, en `ink`. La barra de la app los usa juntos, el ícono a 32 px y el logotipo al lado, como un solo enlace al inicio con el nombre accesible "Cartio, inicio".
 
-Logotipo: "cartio" en Bricolage Grotesque 800, minúscula, interletrado -0,03em, en `ink`.
+El borrador generado con IA ([`cartio-icono-borrador-ia.png`](assets/cartio-icono-borrador-ia.png)) y la propuesta simplificada ([`cartio-icono-propuesta.svg`](assets/cartio-icono-propuesta.svg)) quedan como historia del proceso: ya no son el ícono de la app.
 
 ## Voz
 
@@ -338,11 +340,21 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 }
 ```
 
+### Navegación
+
+Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
+
+- **Barra inferior (celular, hasta `md`):** fija abajo, `paper` con borde superior `stroke`, 60 px de alto y destinos de igual ancho. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px; el último es la cuenta ("Perfil", o "Ingresar" sin sesión). El actual lleva fondo `blue-soft` y `aria-current="page"`. Suma `env(safe-area-inset-bottom)` para la PWA instalada (el layout declara `viewportFit: 'cover'`), y el contenido reserva su alto con `padding-bottom` para que no tape nada. Su nombre accesible es "Principal, barra inferior".
+- **Barra superior (desde `md`; en el celular, solo el logo):** `paper` con borde inferior `stroke`, 56 px en el celular y 72 px en escritorio. Logo a la izquierda, destinos centrados como texto en Inter 500 de 15 px y la cuenta a la derecha. El actual lleva un subrayado `orange` de 3 px y `aria-current="page"`. La cuenta es el avatar con el nombre (enlace a `/perfil`, sin subrayado: caería sobre la inicial) o el botón Secundario "Ingresar".
+- **Panel lateral (dueño y administrador):** columna `paper` de 250 px con borde derecho `stroke`. Destinos con ícono de 24 px; el actual en `orange-soft` con borde `ink` y `shadow-sm`. Tiene pie para "Abrir Modo caja" o la aclaración del administrador. Está hecho y probado, pero ninguna ruta lo monta todavía: lo montan los tickets de esas pantallas.
+- **Destinos sin pantalla:** cada uno tiene un `ready` y no se muestra hasta que su ticket lo pasa a `true`. Hoy solo está Comercios; Inicio, Asistente, Mis sellos y Mi QR esperan a sus pantallas.
+- **Un rol solo ve lo suyo (RN-27):** el administrador no ve destinos de cliente. Mientras se recupera la sesión, o si falta el rol de `GET /me`, solo se muestran los destinos que ven todos los roles posibles, así ninguno aparece y desaparece. La que autoriza es la API (`docs/roles.md`); la barra solo ordena lo que se ofrece.
+- **Accesibilidad:** `nav` con nombre, `aria-current="page"`, áreas táctiles de 44 px o más, íconos decorativos (`aria-hidden`) con la etiqueta visible al lado, y un esqueleto de la cuenta con texto para lectores de pantalla mientras carga.
+
 Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
 
 ## Pendiente
 
 - **Tema oscuro:** no está definido todavía; se define primero en el artefacto y va en su propio ticket. Para que sea redefinir los tokens y no tocar cada componente, los componentes usan solo las clases de los tokens (`bg-paper`, `text-ink`, `border-ink`), nunca hexadecimales ni `white` o `black` sueltos. Las sombras de `@theme` llevan `#111111` escrito: el tema oscuro las tiene que pasar a `var(--color-ink)` o a un token propio.
-- Ajustar el ícono con el equipo. Mientras tanto, la PWA usa la propuesta simplificada como ícono provisorio (#69): `apps/web/public/icons/` tiene los SVG fuente (`icon.svg` y `icon-maskable.svg`) y los PNG de 192 px, 512 px, *maskable* de 512 px y `apple-touch-icon` de 180 px; `apps/web/app/icon.svg` es el favicon. Al cambiar el ícono se reemplazan esos archivos.
 - Componentes que faltan: chat del asistente, formulario de reseña en 3 pasos, cartón de sellos y marcador del mapa. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), y chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198).
 - **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.
