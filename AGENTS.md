@@ -46,6 +46,7 @@ Detalle: docs/sad.md
 - Modelo de datos y diccionario: docs/data_model.md
 - Contrato de la API: OpenAPI generado desde Zod, en `/api/docs` con la API corriendo
 - Sistema de diseño (colores, tipografías, componentes): docs/design.md
+- Pantallas y flujos de la web, tablero por tablero (manda el artefacto de diseño): docs/screens.md
 - Glosario (español ↔ inglés): GLOSSARY.md
 
 ## Reglas inviolables
