@@ -6,14 +6,21 @@ import {
   isCurrent,
   navigationFor,
   panelItems,
+  type Destination,
   type PanelDestination,
 } from './destinations';
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 
+/** Todos los destinos de cliente ya encendidos: así la regla por rol se prueba sin el `ready`. */
+const allReady: Destination[] = clientDestinations.map((destination) => ({
+  ...destination,
+  ready: true,
+}));
+
 /** Destinos que solo ve un cliente: los que el admin nunca puede ver (RN-27). */
-const customerOnlyIds = clientDestinations
-  .filter((destination) => !(destination.audience as readonly string[]).includes('admin'))
+const customerOnlyIds = allReady
+  .filter((destination) => !destination.audience.includes('admin'))
   .map((destination) => destination.id);
 
 describe('navigationFor', () => {
@@ -32,9 +39,23 @@ describe('navigationFor', () => {
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
-  it('rn27 el admin no ve destinos de cliente', () => {
-    const navigation = navigationFor({ status: 'authenticated', role: 'admin', pathname: '/' });
+  it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
+    const navigation = navigationFor(
+      { status: 'authenticated', role: 'customer', pathname: '/' },
+      allReady,
+    );
 
+    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
+    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
+  });
+
+  it('rn27 el admin no ve destinos de cliente', () => {
+    const navigation = navigationFor(
+      { status: 'authenticated', role: 'admin', pathname: '/' },
+      allReady,
+    );
+
+    expect(customerOnlyIds.length).toBeGreaterThan(0);
     for (const id of customerOnlyIds) {
       expect(ids(navigation.bottom)).not.toContain(id);
       expect(ids(navigation.top)).not.toContain(id);
@@ -44,11 +65,10 @@ describe('navigationFor', () => {
   });
 
   it('rn27 sin el rol todavía no muestra destinos que el admin no puede ver', () => {
-    const navigation = navigationFor({
-      status: 'authenticated',
-      role: undefined,
-      pathname: '/',
-    });
+    const navigation = navigationFor(
+      { status: 'authenticated', role: undefined, pathname: '/' },
+      allReady,
+    );
 
     for (const id of customerOnlyIds) expect(ids(navigation.bottom)).not.toContain(id);
   });
@@ -64,7 +84,7 @@ describe('navigationFor', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
     const notReady = clientDestinations.filter((d) => !d.ready).map((d) => d.id);
 
-    expect(notReady).toEqual(['home', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(notReady.length).toBeGreaterThan(0);
     for (const id of notReady) {
       expect(ids(navigation.bottom)).not.toContain(id);
       expect(ids(navigation.top)).not.toContain(id);

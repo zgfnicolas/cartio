@@ -1,6 +1,6 @@
 # Plan: 8.7 · Navegación de la app e ícono de Cartio (#186)
 
-Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: plan aprobado; fase 1 commiteada; fases 2 y 3 hechas, pendientes de revisión
+Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: plan aprobado; fases 1, 2, 3 y 5 hechas y commiteadas; `/evaluate` corrido y sus hallazgos corregidos; la fase 4 espera a #198
 
 ## Contexto
 
@@ -16,19 +16,19 @@ Hoy no hay navegación común. `UserNav` (`components/auth/user-nav.tsx`) es el 
 ## Criterios de aceptación (#186)
 
 **Ícono**
-- [ ] El ícono definido reemplaza al provisorio en `icon.svg`, `icon-maskable.svg`, los PNG de 192 y 512 px, el *maskable* de 512 px, el `apple-touch-icon` de 180 px y el favicon `app/icon.svg`.
-- [ ] Se lee a 16 px y a 48 px, sobre `cream` y sobre `ink`.
-- [ ] La barra muestra el ícono o el logotipo y es un enlace al inicio con nombre accesible "Cartio, inicio".
+- [x] El ícono definido reemplaza al provisorio en `icon.svg`, `icon-maskable.svg`, los PNG de 192 y 512 px, el *maskable* de 512 px, el `apple-touch-icon` de 180 px y el favicon `app/icon.svg`.
+- [x] Se lee a 16 px y a 48 px, sobre `cream` y sobre `ink`.
+- [x] La barra muestra el ícono o el logotipo y es un enlace al inicio con nombre accesible "Cartio, inicio".
 
 **Navegación**
-- [ ] Layout común con la navegación de cada rol y tamaño, `aria-current="page"` en el destino actual e íconos de 24 px.
-- [ ] Cada rol ve solo sus destinos; la API sigue siendo la autoridad.
-- [ ] Los destinos sin pantalla no aparecen (constante).
-- [ ] La barra inferior fija no tapa contenido ni el aviso de verificación y respeta `env(safe-area-inset-bottom)`.
+- [x] Layout común con la navegación de cada rol y tamaño, `aria-current="page"` en el destino actual e íconos de 24 px.
+- [x] Cada rol ve solo sus destinos; la API sigue siendo la autoridad.
+- [x] Los destinos sin pantalla no aparecen (constante).
+- [x] La barra inferior fija no tapa contenido ni el aviso de verificación y respeta `env(safe-area-inset-bottom)`.
 - [ ] El saludo y el avatar no llevan subrayado.
 - [ ] Se borran los "Volver" que sobran.
-- [ ] `docs/design.md` documenta la navegación y el ícono definitivo.
-- [ ] Tests de la navegación por rol y axe.
+- [x] `docs/design.md` documenta la navegación y el ícono definitivo.
+- [x] Tests de la navegación por rol y axe.
 
 Regla: RN-27 (el admin no ve destinos de cliente).
 
@@ -98,7 +98,7 @@ Resultado y desviaciones:
 - Revisión en el navegador (puerto 5180, porque el 5173 lo usa otro worktree): barra inferior de cliente y visitante, la última línea del contenido queda visible arriba de la barra; barra superior con el subrayado `orange` y el avatar; panel del dueño con el actual en `orange-soft`.
 - `next dev` crea `apps/web/AGENTS.md` (reglas de Next para agentes). No entra en este ticket: queda sin commitear hasta que el equipo decida.
 
-### Fase 2 — Layout común · Estado: hecha, pendiente de revisión
+### Fase 2 — Layout común · Estado: hecha y commiteada
 
 - `AppShell` en `app/layout.tsx`, `viewportFit: 'cover'`, rutas sin navegación y `padding-bottom` para la barra inferior.
 - Test: cada rol ve sus destinos en cada pantalla, el ingreso no muestra barra, el aviso de verificación no queda tapado, axe.
@@ -113,7 +113,7 @@ Resultado y desviaciones:
 - El esqueleto de la cuenta cubre el tiempo hasta que llega `/me`, no solo el de la sesión.
 - Revisión en el navegador (celular de 375 px y escritorio): inicio de visitante con la barra, ingreso sin barra, última línea de términos y privacidad visible sobre la barra, barra superior de escritorio con "Comercios" subrayado en `orange`. No revisé la sesión iniciada en el navegador (no hay API local): la cubren los tests.
 
-### Fase 3 — Ícono definitivo · Estado: hecha, pendiente de revisión
+### Fase 3 — Ícono definitivo · Estado: hecha y commiteada
 
 - El usuario pasó el SVG final (`tabler-icon-map-pin.svg`: sombrero de cocinero sobre un pin, en cream sobre `orange`, 24 px) y pidió aplicarle el borde y la sombra de los botones.
 - **Hecho:** `icon.svg` y `app/icon.svg` (idénticos) con el cuadrado naranja, borde de `ink` y sombra dura, como el provisorio; `icon-maskable.svg` a sangre y sin borde (el sistema recorta) con el ícono en la zona segura del 80 %; PNG de 192, 512 y *maskable* 512 rasterizados con `sharp` (ya instalado por Next, sin dependencias nuevas); `apple-touch-icon.png` de 180 px **a sangre**, porque iOS no admite transparencia y redondea solo. `manifest.ts` sin "provisorios".
@@ -129,7 +129,7 @@ Resultado y desviaciones:
 - El avatar y el saludo sin subrayado (#198 ya lo arregló en `ac771de`; se verifica que siga así en la barra superior).
 - Si #198 se demora mucho, se vuelve a hablar: la alternativa es sacar `UserNav` sobre `develop` y poner "Cerrar sesión" en el perfil acá.
 
-### Fase 5 — Documentación, `/evaluate` y PR · Estado: pendiente
+### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y `/evaluate` hechos; el PR espera a la fase 4
 
 - `docs/design.md`: componente Navegación (las tres barras, medidas, estados y accesibilidad) en Componentes; el ícono definitivo y fuera de Pendiente.
 - `docs/screens.md`: la navegación implementada y sus diferencias (Inicio apagado, visitante con "Ingresar", panel sin montar, subrayado `orange` en la barra superior frente a la píldora `blue-soft` de los tableros de escritorio).

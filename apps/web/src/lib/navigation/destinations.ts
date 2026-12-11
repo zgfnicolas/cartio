@@ -24,7 +24,7 @@ import { loginPath, routes } from '@/lib/routes';
 /** Quién mira la barra. El dueño y el empleado son clientes con un comercio: los resuelve #85. */
 export type NavigationAudience = 'visitor' | 'customer' | 'admin';
 
-type Destination = {
+export type Destination = {
   id: string;
   label: string;
   href: string;
@@ -156,9 +156,12 @@ function possibleAudiences(
 }
 
 /** Qué destinos y qué cuenta muestra cada barra para quien mira, y cuál es el actual. */
-export function navigationFor({ status, role, pathname }: NavigationInput): Navigation {
+export function navigationFor(
+  { status, role, pathname }: NavigationInput,
+  // Los destinos son un parámetro para probar la regla por rol con destinos ya encendidos.
+  destinations: readonly Destination[] = clientDestinations,
+): Navigation {
   const audiences = possibleAudiences(status, role);
-  const destinations: readonly Destination[] = clientDestinations;
   const visible = destinations.filter(
     (destination) =>
       destination.ready && audiences.every((audience) => destination.audience.includes(audience)),

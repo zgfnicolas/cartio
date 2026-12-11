@@ -272,6 +272,17 @@ Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de
 - Implementación: `L.divIcon` de Leaflet con este HTML y las mismas clases; los grupos con `leaflet.markercluster` y su `iconCreateFunction`.
 - El mapa base de OpenStreetMap va con su estilo por defecto: no se recolorea, para que la atribución y la legibilidad queden intactas.
 
+### Navegación
+
+Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
+
+- **Barra inferior (celular, hasta `md`):** fija abajo, `paper` con borde superior `stroke`, 60 px de alto y destinos de igual ancho. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px; el último es la cuenta ("Perfil", o "Ingresar" sin sesión). El actual lleva fondo `blue-soft` y `aria-current="page"`. Suma `env(safe-area-inset-bottom)` para la PWA instalada (el layout declara `viewportFit: 'cover'`), y el contenido reserva su alto con `padding-bottom` para que no tape nada. Su nombre accesible es "Principal, barra inferior".
+- **Barra superior (desde `md`; en el celular, solo el logo):** `paper` con borde inferior `stroke`, 56 px en el celular y 72 px en escritorio. Logo a la izquierda, destinos centrados como texto en Inter 500 de 15 px y la cuenta a la derecha. El actual lleva un subrayado `orange` de 3 px y `aria-current="page"`. La cuenta es el avatar con el nombre (enlace a `/perfil`, sin subrayado: caería sobre la inicial) o el botón Secundario "Ingresar".
+- **Panel lateral (dueño y administrador):** columna `paper` de 250 px con borde derecho `stroke`. Destinos con ícono de 24 px; el actual en `orange-soft` con borde `ink` y `shadow-sm`. Tiene pie para "Abrir Modo caja" o la aclaración del administrador. Está hecho y probado, pero ninguna ruta lo monta todavía: lo montan los tickets de esas pantallas.
+- **Destinos sin pantalla:** cada uno tiene un `ready` y no se muestra hasta que su ticket lo pasa a `true`. Hoy solo está Comercios; Inicio, Asistente, Mis sellos y Mi QR esperan a sus pantallas.
+- **Un rol solo ve lo suyo (RN-27):** el administrador no ve destinos de cliente. Mientras se recupera la sesión, o si falta el rol de `GET /me`, solo se muestran los destinos que ven todos los roles posibles, así ninguno aparece y desaparece. La que autoriza es la API (`docs/roles.md`); la barra solo ordena lo que se ofrece.
+- **Accesibilidad:** `nav` con nombre, `aria-current="page"`, áreas táctiles de 44 px o más, íconos decorativos (`aria-hidden`) con la etiqueta visible al lado, y un esqueleto de la cuenta con texto para lectores de pantalla mientras carga.
+
 ## Implementación con Tailwind CSS 4 y shadcn/ui
 
 Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera las clases `bg-orange`, `text-ink`, `shadow-md`, `rounded-md`, etc.) y se mapean a las variables que usan los componentes de shadcn/ui:
@@ -339,17 +350,6 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
   --radius: 12px;
 }
 ```
-
-### Navegación
-
-Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
-
-- **Barra inferior (celular, hasta `md`):** fija abajo, `paper` con borde superior `stroke`, 60 px de alto y destinos de igual ancho. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px; el último es la cuenta ("Perfil", o "Ingresar" sin sesión). El actual lleva fondo `blue-soft` y `aria-current="page"`. Suma `env(safe-area-inset-bottom)` para la PWA instalada (el layout declara `viewportFit: 'cover'`), y el contenido reserva su alto con `padding-bottom` para que no tape nada. Su nombre accesible es "Principal, barra inferior".
-- **Barra superior (desde `md`; en el celular, solo el logo):** `paper` con borde inferior `stroke`, 56 px en el celular y 72 px en escritorio. Logo a la izquierda, destinos centrados como texto en Inter 500 de 15 px y la cuenta a la derecha. El actual lleva un subrayado `orange` de 3 px y `aria-current="page"`. La cuenta es el avatar con el nombre (enlace a `/perfil`, sin subrayado: caería sobre la inicial) o el botón Secundario "Ingresar".
-- **Panel lateral (dueño y administrador):** columna `paper` de 250 px con borde derecho `stroke`. Destinos con ícono de 24 px; el actual en `orange-soft` con borde `ink` y `shadow-sm`. Tiene pie para "Abrir Modo caja" o la aclaración del administrador. Está hecho y probado, pero ninguna ruta lo monta todavía: lo montan los tickets de esas pantallas.
-- **Destinos sin pantalla:** cada uno tiene un `ready` y no se muestra hasta que su ticket lo pasa a `true`. Hoy solo está Comercios; Inicio, Asistente, Mis sellos y Mi QR esperan a sus pantallas.
-- **Un rol solo ve lo suyo (RN-27):** el administrador no ve destinos de cliente. Mientras se recupera la sesión, o si falta el rol de `GET /me`, solo se muestran los destinos que ven todos los roles posibles, así ninguno aparece y desaparece. La que autoriza es la API (`docs/roles.md`); la barra solo ordena lo que se ofrece.
-- **Accesibilidad:** `nav` con nombre, `aria-current="page"`, áreas táctiles de 44 px o más, íconos decorativos (`aria-hidden`) con la etiqueta visible al lado, y un esqueleto de la cuenta con texto para lectores de pantalla mientras carga.
 
 Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
 

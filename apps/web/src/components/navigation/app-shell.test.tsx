@@ -15,6 +15,7 @@ import {
   sessionResponse,
 } from '../../../test/session';
 import { AppShell, hasNavigation } from './app-shell';
+import { bottomNavOffsetClass } from './bottom-nav';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
@@ -163,7 +164,7 @@ describe('AppShell', () => {
     renderAt('/');
 
     const content = screen.getByRole('main').parentElement!;
-    expect(content.className).toContain('pb-[calc(3.875rem+env(safe-area-inset-bottom))]');
+    expect(content.className).toBe(bottomNavOffsetClass);
   });
 });
 
