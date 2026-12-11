@@ -21,6 +21,8 @@ test-results/
 secrets/
 # Certificados de mkcert de `npm run dev:https` (ADR 0013)
 apps/web/certificates/
+# WebAssembly del lector de QR copiado en el build desde node_modules (ADR 0013)
+apps/web/public/zxing_reader.wasm
 
 # Claude Code: archivos personales y temporales
 CLAUDE.local.md

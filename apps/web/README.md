@@ -19,7 +19,11 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 ├── perfil/              # perfil del usuario: nombre, foto y accesos (#74, #198)
 │   └── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
-└── not-found.tsx        # 404 con el estilo de Cartio
+├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
+├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
+├── not-found.tsx        # 404 con el estilo de Cartio
+├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
+└── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
@@ -33,14 +37,16 @@ src/
 ├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
+├── components/stamps/  # Mi QR del cliente (#79) y lector del QR del comercio con cámara y resultados (#80); su lógica, en lib/stamps/
+├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
-│                    # foto y subirla a Storage) y profile/ (nombre, foto y baja); después, el lector del SSE
+│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation y useScanMerchantQr); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
-public/              # sw.js (service worker propio), offline.html, icons/ y el .wasm del lector de QR (copiado en el build)
+public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
@@ -57,7 +63,7 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 |---|---|
 | `npm run dev` (raíz) | Compila `packages/shared` y levanta `shared` en modo watch, la API (`:3000`) y la web (`:5173`) |
 | `npm run dev:https` (raíz) | Igual, con la web en `https://localhost:5173` |
-| `npm run build -w apps/web` | Compila `packages/shared` y después `next build` (lo mismo que corre Vercel) |
+| `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
 | `npm test -w apps/web` | Vitest con jsdom; MSW hace fallar cualquier pedido sin handler |
 
@@ -149,4 +155,4 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 ## Service worker y headers
 
 - **Service worker** (`public/sw.js`): se registra solo en producción. Guarda `/_next/static/*` al usarlos y precarga `offline.html`; nunca guarda páginas ni intercepta `/api`. Para publicar un cambio de lógica del SW, subí `VERSION` en `sw.js`: la caché vieja se borra al activarse.
-- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).
+- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). En desarrollo `style-src` lleva `'unsafe-inline'` sin nonce, para las herramientas de Next (#185, ADR 0013): un estilo sin nonce pasa en `next dev` y la CSP recién lo bloquea en producción, así que probalo con `next build && next start`. Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).

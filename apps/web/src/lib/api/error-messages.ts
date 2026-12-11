@@ -26,7 +26,15 @@ type ServerErrorCode =
   | 'merchant_type_unavailable'
   | 'merchant_slug_conflict'
   | 'owner_unavailable'
-  | 'admin_cannot_own_merchant';
+  | 'admin_cannot_own_merchant'
+  | 'checkout_unavailable'
+  | 'invalid_qr'
+  | 'qr_used'
+  | 'inaccurate_location'
+  | 'outside_geofence'
+  | 'already_visited_today'
+  | 'member_cannot_earn'
+  | 'idempotency_conflict';
 
 /** Códigos que arma la web cuando la API no llegó a contestar algo que se entienda. */
 type ClientErrorCode = 'network_error' | 'invalid_response' | 'server_waking';
@@ -65,6 +73,14 @@ const messagesByCode = {
   merchant_slug_conflict: 'No pudimos asignarle una dirección única al comercio. Probá de nuevo',
   owner_unavailable: 'La cuenta del dueño no está disponible. Usá otro email',
   admin_cannot_own_merchant: 'Una cuenta administradora no puede ser dueña de un comercio',
+  checkout_unavailable: 'El servicio de QR no está disponible',
+  invalid_qr: 'Ese QR ya no sirve. Pedile a la caja uno nuevo',
+  qr_used: 'Ese QR ya se usó. Pedile a la caja uno nuevo',
+  inaccurate_location: 'Activá la ubicación precisa para confirmar que estás en el comercio',
+  outside_geofence: 'Tenés que estar a 150 metros o menos del comercio para sumar el sello',
+  already_visited_today: 'Ya sumaste el sello de hoy en este comercio',
+  member_cannot_earn: 'Un miembro del comercio no puede sumar sellos en su propio comercio',
+  idempotency_conflict: 'No pudimos procesar ese escaneo. Probá de nuevo',
   network_error: 'Sin conexión. Revisá tu conexión y probá de nuevo',
   invalid_response: 'Recibimos una respuesta que no pudimos entender. Probá de nuevo',
   server_waking: 'El servidor todavía se está despertando. Probá de nuevo en un momento',

@@ -24,8 +24,10 @@ export type ReadOptions<Result> = {
   signal?: AbortSignal | undefined;
 };
 
-export type WriteOptions<Body, Result> = ReadOptions<Result> &
-  ({ request: Schema<Body>; body: NoInfer<Body> } | { request?: never; body?: never });
+export type WriteOptions<Body, Result> = ReadOptions<Result> & {
+  /** Clave de idempotencia opcional (`Idempotency-Key`) para reintentos seguros. */
+  idempotencyKey?: string | undefined;
+} & ({ request: Schema<Body>; body: NoInfer<Body> } | { request?: never; body?: never });
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -51,12 +53,14 @@ export function createApiClient({
     payload: string | undefined,
     token: string | null,
     signal: AbortSignal | undefined,
+    idempotencyKey?: string,
   ): Promise<Response> {
     const headers: Record<string, string> = {
       Accept: 'application/json, application/problem+json',
     };
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     if (token !== null) headers.Authorization = `Bearer ${token}`;
+    if (idempotencyKey !== undefined) headers['Idempotency-Key'] = idempotencyKey;
     // Reintenta lo transitorio; rechaza con `ApiError` (o con la cancelación de `signal`).
     return fetch(`${apiBasePath}${path}`, {
       method,
@@ -116,7 +120,7 @@ export function createApiClient({
     path: string,
     options: WriteOptions<Body, Result>,
   ): Promise<Result> {
-    const { request, body, response: schema, auth = false, signal } = options;
+    const { request, body, response: schema, auth = false, signal, idempotencyKey } = options;
 
     let payload: string | undefined;
     if (request) {
@@ -126,7 +130,7 @@ export function createApiClient({
     }
 
     const token = auth ? session.getAccessToken() : null;
-    let response = await send(method, path, payload, token, signal);
+    let response = await send(method, path, payload, token, signal, idempotencyKey);
 
     if (auth && response.status === 401 && !sessionPaths.has(withoutQuery(path))) {
       const error = await errorFrom(response, signal);
@@ -134,7 +138,14 @@ export function createApiClient({
       await renewAccessToken(token);
       signal?.throwIfAborted();
       // Un solo reintento: otro 401 sale como error.
-      response = await send(method, path, payload, session.getAccessToken(), signal);
+      response = await send(
+        method,
+        path,
+        payload,
+        session.getAccessToken(),
+        signal,
+        idempotencyKey,
+      );
     }
 
     if (!response.ok) throw await errorFrom(response, signal);

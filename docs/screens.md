@@ -206,7 +206,7 @@ Acciones: ingresar; pasar a "Crear cuenta"; ir a recuperar la contraseña (HU-23
 
 - **Tableros:** `09a-listado-mobile`, `09b-filtros-mobile`, `09e-sin-resultados-mobile`, `09-descubrir-desktop` y la sección Comercios de `02-home-mobile`.
 - **Reglas:** RN-14 ("Nuevo"), RN-15 (orden "Mejor puntuados"), RN-41 ("Abierto ahora").
-- **Ticket:** [#75](https://github.com/zgfnicolas/cartio/issues/75) (9.1), con [#188](https://github.com/zgfnicolas/cartio/issues/188), [#189](https://github.com/zgfnicolas/cartio/issues/189), [#191](https://github.com/zgfnicolas/cartio/issues/191) y [#194](https://github.com/zgfnicolas/cartio/issues/194). "Cerca tuyo": [#95](https://github.com/zgfnicolas/cartio/issues/95) (12.2).
+- **Ticket:** [#75](https://github.com/zgfnicolas/cartio/issues/75) (9.1), con [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12, diseño del artefacto) y [#189](https://github.com/zgfnicolas/cartio/issues/189). "Cerca tuyo": [#95](https://github.com/zgfnicolas/cartio/issues/95) (12.2).
 
 **`09a-listado-mobile` — Comercios: lista con filtros.**
 1. Encabezado `paper`: `h1` "Comercios" a la izquierda y la barra segmentada "Lista | Mapa" a la derecha, con "Lista" activa.
@@ -264,7 +264,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 - **Tableros:** `09d-ficha-mobile`, `03-menu-mobile`, `03b-menu-sesion-mobile`, `03-menu-desktop`.
 - **Reglas:** RN-14 (Puntuación o "Nuevo"), RN-41 (abierto y horarios), RN-10 ("Visita verificada"), RN-18 (respuesta del comercio), RN-16 (denunciar).
-- **Ticket:** [#76](https://github.com/zgfnicolas/cartio/issues/76) (9.2, ficha y menú), [#77](https://github.com/zgfnicolas/cartio/issues/77) (9.3, reseñas) y [#192](https://github.com/zgfnicolas/cartio/issues/192) (9.9, esqueleto).
+- **Ticket:** [#76](https://github.com/zgfnicolas/cartio/issues/76) (9.2, ficha y menú), [#77](https://github.com/zgfnicolas/cartio/issues/77) (9.3, reseñas) y [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12, diseño del artefacto y esqueleto).
 
 **`09d-ficha-mobile` — Ficha con reseñas.** Es la ficha completa.
 1. Encabezado sobre la portada: "←" a la izquierda y el botón Secundario "Favorito" con corazón a la derecha (`aria-label` "Agregar a favoritos").
@@ -644,7 +644,7 @@ Al crear, vuelve a la lista con el banner "**Creaste Gelato Fiore** Quedó publi
 
 - **Tableros:** `11a-favoritos-mobile`, `11b-favoritos-vacio-mobile`; el corazón en `09a-listado-mobile`, `09d-ficha-mobile` y `09-descubrir-desktop`.
 - **Reglas:** RN-24 (comercio desactivado), RN-27 (el admin no usa favoritos).
-- **Ticket:** [#78](https://github.com/zgfnicolas/cartio/issues/78) (9.4) y [#193](https://github.com/zgfnicolas/cartio/issues/193) (9.10).
+- **Ticket:** [#78](https://github.com/zgfnicolas/cartio/issues/78) (9.4) y [#198](https://github.com/zgfnicolas/cartio/issues/198) (9.12).
 
 **`11a-favoritos-mobile` — Favoritos.** Encabezado "← Favoritos" y barra inferior con "Perfil" activa. "3 comercios guardados" en `caption`. Tarjetas con logo de iniciales, nombre, "Cafetería · San Juan 1240", "★ 4,6 · **Abierto**" (o "Cerrado · abre 14:00") y el corazón relleno `orange` a la derecha (`aria-label` "Quitar de favoritos"). Un comercio **desactivado** se ve atenuado, sin sombra: "Este comercio está desactivado: no aparece en búsquedas." y el enlace "Quitar".
 

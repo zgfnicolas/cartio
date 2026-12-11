@@ -601,4 +601,43 @@ describe('reintentos', () => {
       'Bearer nuevo',
     ]);
   });
+
+  it('envía el header Idempotency-Key cuando se indica en un POST', async () => {
+    const seenKeys: (string | null)[] = [];
+    server.use(
+      http.post(url('/idempotent'), ({ request }) => {
+        seenKeys.push(request.headers.get('Idempotency-Key'));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await setup().client.post('/idempotent', { idempotencyKey: 'clave-idempotencia-1' });
+    expect(seenKeys).toEqual(['clave-idempotencia-1']);
+  });
+
+  it('conserva Idempotency-Key al reintentar un POST tras renovar un 401', async () => {
+    const seen: { auth: string | null; key: string | null }[] = [];
+    server.use(
+      http.post(url('/idempotent-auth'), ({ request }) => {
+        seen.push({
+          auth: request.headers.get('Authorization'),
+          key: request.headers.get('Idempotency-Key'),
+        });
+        if (request.headers.get('Authorization') !== 'Bearer nuevo') {
+          return problem(401, 'unauthenticated');
+        }
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(url('/auth/refresh'), () => sessionResponse('nuevo')),
+    );
+
+    await setup('viejo').client.post('/idempotent-auth', {
+      auth: true,
+      idempotencyKey: 'clave-idempotencia-401',
+    });
+    expect(seen).toEqual([
+      { auth: 'Bearer viejo', key: 'clave-idempotencia-401' },
+      { auth: 'Bearer nuevo', key: 'clave-idempotencia-401' },
+    ]);
+  });
 });

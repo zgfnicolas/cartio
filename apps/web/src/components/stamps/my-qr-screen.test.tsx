@@ -1,0 +1,289 @@
+import { customerQrResponseSchema } from '@cartio/shared';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import MyQrPage, { metadata } from '../../../app/mi-qr/page';
+import { problem } from '../../../test/api-responses';
+import { expectNoAxeViolations } from '../../../test/axe';
+import { server } from '../../../test/msw-server';
+import { buildProfile, serveProfile } from '../../../test/profile';
+import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
+import { CUSTOMER_QR_REFRESH_MS, CUSTOMER_QR_TTL_MS } from '@/lib/stamps/use-customer-qr';
+import { MyQrScreen } from './my-qr-screen';
+
+const replaceMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: replaceMock }),
+}));
+
+beforeEach(() => {
+  replaceMock.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  window.history.replaceState(null, '', '/');
+  localStorage.clear();
+});
+
+function signedInTab() {
+  const tab = createTab();
+  tab.session.setAccessToken('token-cliente');
+  tab.hint.set();
+  return tab;
+}
+
+const qrResponse = (token: string, offsetSeconds = 60) =>
+  HttpResponse.json(
+    customerQrResponseSchema.parse({
+      token,
+      expiresAt: new Date(Date.now() + offsetSeconds * 1000).toISOString(),
+    }),
+  );
+
+const screenTimeout = { timeout: 15_000 };
+
+const fakeClockConfig = {
+  toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const,
+};
+
+async function flushFakeTimers() {
+  for (let i = 0; i < 4; i += 1) {
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+}
+
+describe('MyQrScreen y /mi-qr', screenTimeout, () => {
+  it('define metadata privada no indexable para /mi-qr', () => {
+    expect(metadata.title).toBe('Mi QR · Cartio');
+    expect(metadata.robots).toEqual({ index: false });
+  });
+
+  it('muestra esqueleto accesible mientras carga el perfil', async () => {
+    const deferred = Promise.withResolvers<void>();
+    server.use(
+      http.get(apiUrl('/me'), async () => {
+        await deferred.promise;
+        return HttpResponse.json(buildProfile({ emailVerified: true, role: 'customer' }));
+      }),
+      http.post(apiUrl('/me/qr'), () => qrResponse('qr-inicial')),
+    );
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('aria-busy')).toBe('true');
+    screen.getByText('Cargando tu QR…');
+    await expectNoAxeViolations(container);
+
+    deferred.resolve();
+    await screen.findByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+  });
+
+  it('rn03 muestra QR SVG, cuenta regresiva determinista, no expone el token y renueva exactamente a los 30 s', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-11T16:30:00.000Z'));
+
+    let issued = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        issued += 1;
+        return qrResponse(`qr-secreto-${issued}`);
+      }),
+    );
+    serveProfile(buildProfile({ name: 'Sofía Martínez', emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    await flushFakeTimers();
+
+    screen.getByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+    const firstSvg = container.querySelector('svg[role="img"]');
+    expect(firstSvg).toBeTruthy();
+    const firstSvgHtml = firstSvg!.outerHTML;
+
+    // El token crudo nunca aparece como texto visible.
+    expect(container.textContent).not.toContain('qr-secreto-1');
+    screen.getByText(/Sofía · subí el brillo si la caja no lo lee/);
+    screen.getByText('Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('30');
+    screen.getByText('0:30');
+    expect(issued).toBe(1);
+
+    // A los 29 s todavía no renovó y marca 0:01.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_REFRESH_MS - 1_000);
+    });
+    expect(issued).toBe(1);
+    screen.getByText('0:01');
+
+    // Al llegar a los 30 s emite exactamente el segundo token y reinicia a 0:30.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    await flushFakeTimers();
+    expect(issued).toBe(2);
+    expect(container.querySelector('svg[role="img"]')?.outerHTML).not.toBe(firstSvgHtml);
+    expect(screen.getByRole('status').textContent).toBe('QR renovado');
+    screen.getByText('0:30');
+
+    vi.useRealTimers();
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn03 ante fallo de renovación a los 30 s avisa y a los 60 s oculta el QR vencido', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-11T16:30:00.000Z'));
+
+    let calls = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        calls += 1;
+        if (calls === 1) return qrResponse('qr-inicial');
+        return problem(500, 'internal_error');
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    await flushFakeTimers();
+    expect(container.querySelector('svg[role="img"]')).toBeTruthy();
+
+    // A los 30 s falla la renovación: avisa inline sin mostrar "Renovando…".
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_REFRESH_MS);
+    });
+    await flushFakeTimers();
+    expect(calls).toBe(2);
+    expect(screen.getByRole('alert').textContent).toContain('Algo salió mal de nuestro lado');
+    expect(screen.queryByText('Renovando…')).toBeNull();
+
+    // Al cumplir los 60 s de vida útil, oculta el QR vencido y pide generar uno nuevo.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_TTL_MS - CUSTOMER_QR_REFRESH_MS);
+    });
+    expect(container.querySelector('svg[role="img"]')).toBeNull();
+    screen.getByText('Tu QR venció');
+    screen.getByRole('button', { name: 'Generar QR nuevo' });
+  });
+
+  it('permite renovar manualmente con "Renovar ahora" y anuncia renovaciones sucesivas', async () => {
+    let issued = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        issued += 1;
+        return qrResponse(`manual-token-${issued}`);
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    await waitFor(() => expect(container.querySelector('svg[role="img"]')).toBeTruthy());
+    const initialSvg = container.querySelector('svg[role="img"]')?.outerHTML;
+    expect(initialSvg).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Renovar ahora' }));
+    await waitFor(() => expect(issued).toBe(2));
+    await waitFor(() =>
+      expect(container.querySelector('svg[role="img"]')?.outerHTML).not.toBe(initialSvg),
+    );
+    expect(screen.getByRole('status').textContent).toBe('QR renovado');
+
+    await user.click(screen.getByRole('button', { name: 'Renovar ahora' }));
+    await waitFor(() => expect(issued).toBe(3));
+    expect(screen.getByRole('status').textContent).toBe('QR renovado (2)');
+  });
+
+  it('rn22 muestra el aviso de verificación sin llamar a POST /me/qr y pasa axe', async () => {
+    serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    await screen.findByText(
+      'Verificá tu email para sumar sellos, canjear, dejar reseñas y usar el asistente.',
+    );
+    screen.getByRole('button', { name: 'Reenviar el enlace' });
+    expect(container.querySelector('svg[role="img"]')).toBeNull();
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn27 bloquea la emisión para administradores sin llamar a POST /me/qr y pasa axe', async () => {
+    serveProfile(buildProfile({ emailVerified: true, role: 'admin' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    await screen.findByText('Esta pantalla es solo para clientes.');
+    expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('/');
+    expect(container.querySelector('svg[role="img"]')).toBeNull();
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('muestra error en role="alert" al fallar GET /me y permite reintentar', async () => {
+    let profileAttempts = 0;
+    server.use(
+      http.get(apiUrl('/me'), () => {
+        profileAttempts += 1;
+        if (profileAttempts === 1) return problem(500, 'internal_error');
+        return HttpResponse.json(buildProfile({ emailVerified: true, role: 'customer' }));
+      }),
+      http.post(apiUrl('/me/qr'), () => qrResponse('recuperado-perfil')),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos cargar tu perfil');
+    await expectNoAxeViolations(container);
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(container.querySelector('svg[role="img"]')).toBeTruthy());
+  });
+
+  it('muestra error en role="alert" y permite reintentar la generación inicial del QR', async () => {
+    let attempts = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        attempts += 1;
+        if (attempts === 1) return problem(500, 'internal_error');
+        return qrResponse('recuperado-1');
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos generar tu QR');
+    expect(alert.textContent).toContain('Algo salió mal de nuestro lado');
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(container.querySelector('svg[role="img"]')).toBeTruthy());
+  });
+
+  it('sin sesión redirige a /ingresar con next=/mi-qr sin mostrar la pantalla', async () => {
+    window.history.replaceState({}, '', '/mi-qr');
+    renderWithSession(<MyQrPage />);
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/ingresar?next=%2Fmi-qr'));
+    expect(screen.queryByRole('heading', { name: 'Mostrale este QR a la caja' })).toBeNull();
+    await flushSession();
+  });
+});
