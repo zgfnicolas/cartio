@@ -2,7 +2,8 @@
 
 import type { MerchantCard, MerchantProfileResponse } from '@cartio/shared';
 import { useIsMutating, useMutationState } from '@tanstack/react-query';
-import { Check, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import type { ComponentProps, MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
@@ -36,30 +37,22 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
   const latestMutation = mutationStates.at(-1);
   const mutationError = latestMutation?.status === 'error' ? latestMutation.error : null;
   const selected = favorites.data?.items.some((item) => item.id === merchant.id) ?? false;
-  const icon = (
-    <span aria-hidden="true" className="relative">
-      <Heart />
-      {selected && <Check className="absolute -right-1 -bottom-1 size-3! rounded-full bg-paper" />}
-    </span>
-  );
 
   if (status === 'checking' || (status === 'authenticated' && favorites.isPending)) {
-    return <Skeleton className={cn('size-11 border-2 border-ink', className)} />;
+    return <Skeleton className={cn('size-11 rounded-full', className)} />;
   }
 
   if (status === 'visitor') {
     return (
-      <Button
-        variant="secondary"
+      <HeartButton
+        selected={false}
         aria-label={`Ingresá para marcar ${merchant.name} como favorito`}
-        className={cn('size-11 p-0', className)}
+        className={className}
         onClick={() => {
           const { pathname, search } = window.location;
           router.push(loginPath(`${pathname}${search}`));
         }}
-      >
-        {icon}
-      </Button>
+      />
     );
   }
 
@@ -68,14 +61,12 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
     // retira un control que para ese rol nunca puede funcionar.
     if (favorites.error instanceof ApiError && favorites.error.status === 403) return null;
     return (
-      <Button
-        variant="secondary"
+      <HeartButton
+        selected={false}
         disabled
         aria-label={`Favorito de ${merchant.name} no disponible`}
-        className={cn('size-11 p-0', className)}
-      >
-        {icon}
-      </Button>
+        className={className}
+      />
     );
   }
 
@@ -83,16 +74,13 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
 
   return (
     <div className={cn('flex flex-col items-end gap-2', className)}>
-      <Button
-        variant="secondary"
+      <HeartButton
+        selected={selected}
         aria-label={`Favorito de ${merchant.name}`}
         aria-pressed={selected}
         loading={pending}
-        className={cn('size-11 p-0', selected && 'bg-blue-soft')}
         onClick={retry}
-      >
-        {icon}
-      </Button>
+      />
       {mutationError !== null && (
         <div
           role="alert"
@@ -110,5 +98,43 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
         </div>
       )}
     </div>
+  );
+}
+
+type HeartButtonProps = ComponentProps<'button'> & {
+  selected: boolean;
+  loading?: boolean;
+};
+
+function blockClick(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
+}
+
+// Corazón de docs/screens.md › Tarjeta de comercio: de trazo `ink` sin marcar y relleno `orange`
+// marcado (docs/design.md › Íconos), con 44 px de área. El estado lo dice `aria-pressed`, no el
+// color. Mientras guarda queda `aria-busy` sin perder el foco, como el botón con `loading`.
+function HeartButton({
+  selected,
+  loading = false,
+  className,
+  onClick,
+  ...props
+}: HeartButtonProps) {
+  return (
+    <button
+      type="button"
+      {...props}
+      aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      onClick={loading ? blockClick : onClick}
+      className={cn(
+        'inline-flex size-11 items-center justify-center rounded-full text-ink',
+        'motion-safe:transition-transform motion-safe:duration-120 active:scale-90 motion-reduce:active:scale-100',
+        'disabled:text-ink-muted',
+        className,
+      )}
+    >
+      <Heart aria-hidden="true" className={cn('size-6', selected ? 'fill-orange' : 'fill-paper')} />
+    </button>
   );
 }

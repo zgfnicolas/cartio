@@ -5,6 +5,7 @@ export type MerchantListSkeletonProps = {
   count?: number;
 };
 
+// Misma forma que la tarjeta de comercio, para que nada salte al llegar los datos.
 export function MerchantListSkeleton({ count = 6 }: MerchantListSkeletonProps) {
   return (
     <div
@@ -14,18 +15,18 @@ export function MerchantListSkeleton({ count = 6 }: MerchantListSkeletonProps) {
     >
       <span className="sr-only">Cargando comercios…</span>
       {Array.from({ length: count }, (_, index) => (
-        <Card key={index} className="overflow-hidden p-0">
-          <Skeleton className="aspect-16/9 w-full rounded-none border-b-2 border-ink" />
-          <div className="flex flex-col gap-3 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-5 w-8" />
+        <Card key={index} className="gap-3">
+          <div className="flex items-start gap-3 pr-10">
+            <Skeleton className="size-12 shrink-0 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2 pt-1">
+              <Skeleton className="h-5 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3.5 w-4/5" />
             </div>
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-5 w-20" />
-              <Skeleton className="h-5 w-16" />
-            </div>
-            <Skeleton className="h-4 w-4/5" />
+          </div>
+          <Skeleton className="h-6 w-28 rounded-sm" />
+          <div className="border-t-2 border-line-muted pt-3">
+            <Skeleton className="h-5 w-20" />
           </div>
         </Card>
       ))}

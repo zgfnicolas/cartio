@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  countAdvancedFilters,
+  countActiveFilters,
   hasActiveFilters,
   parseMerchantFilters,
   serializeMerchantFilters,
@@ -64,10 +64,11 @@ describe('filtros de comercios en la URL', () => {
     );
   });
 
-  it('cuenta filtros avanzados y detecta si hay filtros activos', () => {
+  it('cuenta un filtro por chip quitable y detecta si hay filtros activos', () => {
     expect(hasActiveFilters({})).toBe(false);
-    expect(countAdvancedFilters({ type: 'cafe', openNow: true })).toBe(0);
+    expect(countActiveFilters({})).toBe(0);
+    expect(countActiveFilters({ type: 'cafe', openNow: true })).toBe(2);
     expect(hasActiveFilters({ type: 'cafe' })).toBe(true);
-    expect(countAdvancedFilters({ minScore: 4, priceRange: [1, 2], tags: ['vegan'] })).toBe(3);
+    expect(countActiveFilters({ minScore: 4, priceRange: [1, 2], tags: ['vegan'] })).toBe(4);
   });
 });

@@ -92,11 +92,15 @@ describe('FavoriteButton', () => {
     expect(screen.queryByRole('button', { name: `Favorito de ${merchant.name}` })).toBeNull();
     const button = await screen.findByRole('button', { name: `Favorito de ${merchant.name}` });
     expect(button.getAttribute('aria-pressed')).toBe('false');
+    // Sin marcar: corazón de trazo, sin relleno de color.
+    expect(button.querySelector('svg')?.classList).not.toContain('fill-orange');
     await userEvent.tab();
     expect(document.activeElement).toBe(button);
 
     await userEvent.keyboard(' ');
     await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    // Marcado: corazón relleno `orange`; el estado lo dice `aria-pressed`, no el color.
+    expect(button.querySelector('svg')?.classList).toContain('fill-orange');
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(document.activeElement).toBe(button);
     gate.resolve();

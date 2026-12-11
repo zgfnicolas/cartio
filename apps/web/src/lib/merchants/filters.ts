@@ -104,17 +104,20 @@ export function toMerchantListApiQuery(filters: MerchantFilters, cursor?: string
   return query ? `?${query}` : '';
 }
 
-/** Cantidad de grupos de filtro activos en el diálogo (precio, puntuación y etiquetas). */
-export function countAdvancedFilters(filters: MerchantFilters): number {
-  let count = 0;
-  if (filters.minScore !== undefined) count += 1;
-  if (filters.priceRange && filters.priceRange.length > 0) count += 1;
-  if (filters.tags && filters.tags.length > 0) count += 1;
-  return count;
+/**
+ * Cantidad de filtros activos, uno por chip quitable: tipo, abierto ahora, puntuación mínima y
+ * cada rango de precio y cada etiqueta. Es la "N" de "Filtros · N".
+ */
+export function countActiveFilters(filters: MerchantFilters): number {
+  return (
+    (filters.type !== undefined ? 1 : 0) +
+    (filters.openNow === true ? 1 : 0) +
+    (filters.minScore !== undefined ? 1 : 0) +
+    (filters.priceRange?.length ?? 0) +
+    (filters.tags?.length ?? 0)
+  );
 }
 
 export function hasActiveFilters(filters: MerchantFilters): boolean {
-  return (
-    filters.type !== undefined || filters.openNow === true || countAdvancedFilters(filters) > 0
-  );
+  return countActiveFilters(filters) > 0;
 }

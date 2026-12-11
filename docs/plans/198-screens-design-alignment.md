@@ -1,7 +1,7 @@
 # Plan: pantallas implementadas según el artefacto de diseño (#198)
 
 Fecha: 2026-12-11 · Spec 9 (#22), toca pantallas de #21 · Rama: `feat/198-pantallas-segun-el-artefacto`
-Estado: fase 1 completa y pendiente de revisión antes del commit.
+Estado: fases 1 y 2 completas; la 2, pendiente de revisión antes del commit.
 
 ## Objetivo y alcance
 
@@ -67,7 +67,7 @@ Resultado y desviaciones:
 - Revisión en el navegador con una página temporal, borrada al terminar: celular (375 px) y escritorio, con la hoja abierta en los dos.
 - `npm run lint` marca 4 errores en `.github/modernize/.runtime/`, una carpeta de una herramienta local que está en `.gitignore` y no es del repo; CI no la ve. Sin esa carpeta, lint y formato pasan.
 
-### Fase 2 — Listado y filtros (L1 a L10, F1 a F4, F6, F7)
+### Fase 2 — Listado y filtros (L1 a L10, F1 a F4, F6, F7) · Completa
 
 | Lugar | Cambio |
 | --- | --- |
@@ -78,6 +78,19 @@ Resultado y desviaciones:
 | `merchant-filters-bar.tsx` | "Filtros · N" primero, chips rápidos con `Chip`, quitables en `blue-soft`; fila borde a borde, `scroll-snap`, sin recortar sombra ni foco. |
 | `merchant-filters-dialog.tsx` → hoja | `BottomSheet` con Ordenar, Tipo, Cuándo, Puntuación mínima, Rango de precio y Etiquetas; borrador local que se aplica al confirmar; "Limpiar", "Cancelar" y "Ver comercios". Filtros en la URL como hoy. |
 | `merchant-list-skeleton.tsx` | Forma de la tarjeta nueva. |
+
+Resultado y desviaciones:
+
+- `MerchantLogo` (`merchant-logo.tsx`) arma el círculo del logo o las iniciales con su tinte estable; lo van a reusar favoritos y la ficha.
+- La tarjeta ya no muestra la portada: el tablero la reemplaza por el logo. Sin etiquetas de producto en la tarjeta, porque `MerchantCard` no las trae; la fila de badges lleva solo "Abierto ahora" o "Cerrado".
+- El resumen dice "Más de N comercios" mientras haya más páginas: la lista es por cursor y la API no da el total.
+- "Filtros · N" cuenta un filtro por chip quitable (tipo, abierto ahora, puntuación mínima, cada precio y cada etiqueta) más "Cerca tuyo". `countActiveFilters` reemplaza a `countAdvancedFilters`.
+- Se fue el chip "Limpiar filtros" de la fila: lo reemplazan "Limpiar" en la hoja, los chips quitables y "Limpiar filtros" del vacío.
+- Los chips rápidos de tipo ponen primero el elegido, como el tablero.
+- Puntuación mínima: 3, 4 y 4,5 o más, como el tablero (antes 3,5, 4 y 4,5). Un `minScore=3.5` en la URL sigue andando y aparece como chip quitable.
+- La hoja reemplaza a `merchant-filters-dialog.tsx` (renombrado a `merchant-filters-sheet.tsx`). "Ordenar" con "Cerca tuyo" llama a la misma lógica de ubicación del chip, con su diálogo de permiso.
+- La barra de desplazamiento de la fila queda visible, como pedía #188.
+- Revisión en el navegador contra la API local: celular y escritorio, hoja abierta, filtros aplicados en la URL, chips quitables y el vacío con la puntuación mínima.
 
 ### Fase 3 — Ficha, menú y reseñas (P1 a P11, R1 a R4; P12 y P13 si sobra tiempo; "Cómo llegar" opcional)
 
