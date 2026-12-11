@@ -56,7 +56,7 @@ describe('/favoritos', () => {
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith('/ingresar?next=%2Ffavoritos'),
     );
-    expect(screen.queryByRole('heading', { level: 1, name: 'Tus favoritos' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Favoritos' })).toBeNull();
   });
 
   it('con sesión y lista vacía explica el primer uso y enlaza al descubrimiento', async () => {
@@ -67,11 +67,12 @@ describe('/favoritos', () => {
     );
     const { container } = renderWithSession(<FavoritesPage />, signedInTab());
 
-    await screen.findByRole('heading', { level: 1, name: 'Tus favoritos' });
-    screen.getByText('Todavía no tenés comercios favoritos');
-    expect(screen.getByRole('link', { name: 'Descubrir comercios' }).getAttribute('href')).toBe(
-      '/',
-    );
+    await screen.findByRole('heading', { level: 1, name: 'Favoritos' });
+    // V3: vacío sin tarjeta, con "Explorar comercios"; V1: "←" provisorio hasta #186.
+    screen.getByRole('heading', { level: 2, name: 'Todavía no guardaste comercios' });
+    screen.getByText('Tocá el corazón en un comercio para tenerlo a mano acá.');
+    expect(screen.getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Explorar comercios' }).getAttribute('href')).toBe('/');
     await expectNoAxeViolations(container);
   });
 
@@ -85,7 +86,7 @@ describe('/favoritos', () => {
     );
     const { container } = renderWithSession(<FavoritesPage />, signedInTab());
 
-    await screen.findByRole('heading', { level: 1, name: 'Tus favoritos' });
+    await screen.findByRole('heading', { level: 1, name: 'Favoritos' });
     const status = screen.getByRole('status');
     expect(status.getAttribute('aria-busy')).toBe('true');
     screen.getByText('Cargando comercios…');
@@ -128,6 +129,7 @@ describe('/favoritos', () => {
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(link.contains(button)).toBe(false);
     expect(screen.queryByText('Comercio desactivado')).toBeNull();
+    screen.getByText('1 comercio guardado');
     await expectNoAxeViolations(container);
   });
 
@@ -154,7 +156,7 @@ describe('/favoritos', () => {
     const button = await screen.findByRole('button', { name: 'Favorito de Café Sur' });
 
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Volver al inicio' }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Volver' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: /Café Sur/i }));
     await user.tab();
@@ -162,7 +164,7 @@ describe('/favoritos', () => {
 
     await user.keyboard(' ');
     await waitFor(() => expect(screen.queryByRole('link', { name: /Café Sur/i })).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Descubrir comercios' }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Explorar comercios' }));
 
     gate.resolve();
     const alert = await screen.findByRole('alert');

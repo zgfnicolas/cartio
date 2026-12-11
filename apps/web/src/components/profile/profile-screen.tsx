@@ -1,21 +1,20 @@
 'use client';
 
+import { useMutation } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
-import { flushSync } from 'react-dom';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { RequireSession } from '@/components/auth/require-session';
-import { ScreenHeading } from '@/components/auth/screen-heading';
+import { ScreenHeader } from '@/components/navigation/screen-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
-import { DeactivationDone } from './deactivation-done';
-import { DeactivationForm } from './deactivation-form';
 import { ProfileNameForm } from './profile-name-form';
 import { ProfilePhoto } from './profile-photo';
 
@@ -24,22 +23,11 @@ export type ProfileScreenProps = {
   prepareImage?: PrepareImage | undefined;
 };
 
-/**
- * `/perfil` (plan #74, decisión 1): solo con sesión. El estado final de la baja vive por encima de
- * `RequireSession`: al darse de baja ya no hay sesión, y sin esto saltaría la redirección al login.
- */
+/** `/perfil` (plan #74, decisión 1; `12d-perfil-mobile`): solo con sesión. */
 export function ProfileScreen({ prepareImage }: ProfileScreenProps) {
-  const [deactivated, setDeactivated] = useState(false);
-
-  if (deactivated) return <DeactivationDone />;
-
   return (
     <RequireSession>
-      <ProfileContent
-        prepareImage={prepareImage}
-        // Sincrónico: tiene que estar pintado antes de que `useDeactivation` cierre la sesión.
-        onDeactivated={() => flushSync(() => setDeactivated(true))}
-      />
+      <ProfileContent prepareImage={prepareImage} />
     </RequireSession>
   );
 }
@@ -48,38 +36,94 @@ function ProfileSkeleton() {
   return (
     <div aria-busy="true" className="flex flex-col gap-4">
       <span className="sr-only">Cargando tu perfil…</span>
-      <Skeleton className="size-24 rounded-full" />
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-24 shrink-0 rounded-full" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
+      </div>
       <Skeleton className="h-11 w-full" />
       <Skeleton className="h-11 w-full" />
     </div>
   );
 }
 
-function ProfileContent({
-  prepareImage,
-  onDeactivated,
-}: ProfileScreenProps & { onDeactivated: () => void }) {
+// U4: los accesos que ya existen. "Mi QR" (#79) y "Mis reseñas" (#83) se suman cuando estén.
+function AccessList() {
+  return (
+    <nav aria-label="Tus accesos">
+      <Card className="gap-0 p-0">
+        <ul className="divide-y-2 divide-line-muted">
+          <li>
+            <Link
+              href={routes.favorites}
+              className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
+            >
+              Favoritos
+              <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+            </Link>
+          </li>
+        </ul>
+      </Card>
+    </nav>
+  );
+}
+
+function LogoutButton() {
+  const { logout } = useSession();
+  const logoutMutation = useMutation({ mutationFn: logout });
+  return (
+    <div className="flex flex-col gap-2">
+      <FormAlert error={logoutMutation.error} />
+      <Button
+        variant="secondary"
+        loading={logoutMutation.isPending}
+        onClick={() => logoutMutation.mutate()}
+        className="w-full lg:w-auto"
+      >
+        Cerrar sesión
+      </Button>
+    </div>
+  );
+}
+
+function ProfileContent({ prepareImage }: ProfileScreenProps) {
   const user = useCurrentUser();
   const profile = user.data;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <Link
-          href={routes.home}
-          className="self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
-        >
-          Volver al inicio
-        </Link>
-        <ScreenHeading>Tu perfil</ScreenHeading>
-      </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6 sm:max-w-160 sm:py-8 lg:max-w-5xl">
+      <ScreenHeader backHref={routes.home} title="Perfil" />
 
       {profile ? (
-        <>
-          <ProfilePhoto profile={profile} prepareImage={prepareImage} />
-          <ProfileNameForm profile={profile} />
-          <DeactivationForm profile={profile} onDeactivated={onDeactivated} />
-        </>
+        // Desde `lg`, dos zonas: la tarjeta del usuario fija a la izquierda y, a la derecha, sus
+        // datos, los accesos y la sesión. En el celular y la tablet, todo en una columna.
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <div className="lg:sticky lg:top-4">
+            <ProfilePhoto profile={profile} prepareImage={prepareImage} />
+          </div>
+          <div className="flex flex-col gap-6 lg:max-w-2xl">
+            <ProfileNameForm profile={profile} />
+            {/* RN-27: el admin no usa favoritos. */}
+            {profile.role === 'customer' && <AccessList />}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <LogoutButton />
+              {profile.role === 'customer' ? (
+                <Link
+                  href={routes.deactivation}
+                  className="inline-flex min-h-11 items-center self-center font-sans text-sm font-semibold text-error underline underline-offset-4"
+                >
+                  Darme de baja
+                </Link>
+              ) : (
+                <p className="text-center font-sans text-sm text-ink-muted lg:text-right">
+                  Como administrador, no podés darte de baja desde la web.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       ) : user.isError ? (
         <div className="flex flex-col gap-3">
           <FormAlert error={user.error} />
@@ -93,9 +137,16 @@ function ProfileContent({
           </Button>
         </div>
       ) : (
-        <Card>
-          <ProfileSkeleton />
-        </Card>
+        // Las mismas zonas que el perfil cargado, para que nada salte.
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <Card>
+            <ProfileSkeleton />
+          </Card>
+          <div aria-hidden="true" className="hidden flex-col gap-6 lg:flex lg:max-w-2xl">
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        </div>
       )}
     </main>
   );

@@ -1,7 +1,7 @@
 # Plan: pantallas implementadas según el artefacto de diseño (#198)
 
 Fecha: 2026-12-11 · Spec 9 (#22), toca pantallas de #21 · Rama: `feat/198-pantallas-segun-el-artefacto`
-Estado: fases 1 a 3 completas; la 3, pendiente de revisión antes del commit.
+Estado: fases 1 a 4 completas; la 4, pendiente de revisión antes del commit.
 
 ## Objetivo y alcance
 
@@ -115,13 +115,23 @@ Resultado y desviaciones:
 - La ficha va en una columna de 480 px centrada también en escritorio (P13).
 - Revisión en el navegador: celular y escritorio, pestañas con la URL. El comercio de demo no tiene menú ni reseñas: la tarjeta de producto y la reseña se verificaron con tests.
 
-### Fase 4 — Favoritos, perfil y baja (V1 a V3, U1 a U6, B1 a B6)
+### Fase 4 — Favoritos, perfil y baja (V1 a V3, U1 a U6, B1 a B6) · Completa
 
 | Lugar | Cambio |
 | --- | --- |
 | `favorites-screen.tsx` | "← Favoritos", "N comercios guardados", tarjeta nueva, vacío `11b` con "Explorar comercios" y foco en ese botón al quitar el último. |
 | `profile-screen.tsx` y afines | Tarjeta con avatar, email y "Email verificado" (o el aviso), "Cambiar foto", campo nombre con "El email no se puede cambiar.", lista de accesos (solo Favoritos por ahora), "Cerrar sesión" y enlace "Darme de baja". |
 | `app/perfil/baja/page.tsx`, `routes.ts`, `deactivation-form.tsx` | Pantalla propia `12e` con banner, caja de consecuencias sin números, opciones de reseñas, contraseña y la confirmación final de hoy (RN-23); dueño con `12f`. |
+
+Resultado y desviaciones:
+
+- `ScreenHeader` y `BackLink` (`components/navigation/screen-header.tsx`) arman el "← Título" provisorio de favoritos, perfil, baja y la ficha, en un solo lugar para que #186 lo reemplace.
+- Perfil: la sección de la foto pasó a ser la tarjeta del usuario (avatar, nombre, email, "Email verificado" o "Email sin verificar") con "Cambiar foto" y "Quitar foto". El campo del nombre lleva "El email no se puede cambiar." debajo. "Cerrar sesión" usa la misma lógica que `UserNav`, que sigue en el inicio hasta #186.
+- El administrador no ve Favoritos (RN-27) ni el enlace a la baja; el perfil le sigue explicando que no puede darse de baja desde la web.
+- Baja (`/perfil/baja`, `DeactivationScreen`): el estado final "Te diste de baja" vive ahí, por encima de `RequireSession`. El orden es el del tablero: banner, consecuencias, reseñas, contraseña, "Darme de baja" y "Cancelar". Se agregaron a la lista "Se cierran todas tus sesiones." y "Tu nombre y tu email se reemplazan por datos anónimos.", y se quedaron las de empleado y dueño.
+- Dueño (B6): el perfil no dice si la persona es dueña (su rol global es `customer`), así que `12f` aparece cuando la API responde `merchant_owner`: el aviso con el contacto, la caja, "Darme de baja" deshabilitado y "Volver al perfil". El nombre del comercio no aparece porque la API no lo manda.
+- Favoritos: "Volver al inicio" pasó a "←". El contador sale de la lista cargada.
+- Sin revisión en el navegador: las tres pantallas piden sesión y no hay una en el navegador integrado. Lo cubren los tests (contenido, foco, teclado y axe).
 
 ### Fase 5 — Cuenta (I1 a I7, E1 a E4, C1 a C3, C6) · recortable
 
@@ -136,6 +146,20 @@ Resultado y desviaciones:
 - `docs/screens.md` › Diferencias con lo implementado: filas 1, 2, 6, 7, 8, 10, 12 y 13 resueltas o con su ticket; lo recortado anotado ahí y en el PRD si pasa a v1.0.
 - `CHANGELOG.md` en `[Sin publicar]`.
 - `/evaluate` antes del PR. PR a `develop` con `Closes #198`.
+
+### Ficha en escritorio (pedido del usuario, después de la fase 4) · Completa
+
+La columna de 480 px de P13 seguía el tablero `03-menu-desktop`, pero en la computadora parecía la versión del celular. Por decisión del usuario manda la web (`screens.md` › Diferencias, fila 16):
+
+- Desde `lg` (64rem) la ficha mide hasta 72rem: portada de 240 px, logo de 64 px y, debajo, dos zonas. A la izquierda, en una tarjeta `paper` fija al bajar (`aside` "Datos del comercio"), la descripción, los datos, las acciones y la semana de horarios abierta. A la derecha, las pestañas.
+- El menú pone los productos de a dos, con la foto de 96 px; las reseñas quedan en un ancho de lectura (`max-w-2xl`).
+- En la tablet, una columna de 640 px; el celular no cambia.
+- La semana de horarios se abre con `matchMedia` (`useMediaQuery`), porque `<details>` no se puede abrir solo con CSS en todos los navegadores. En el celular sigue plegada.
+- El esqueleto tiene las mismas dos zonas, para que nada salte.
+
+### Perfil en escritorio (pedido del usuario) · Completa
+
+Lo mismo que la ficha (`screens.md` › Diferencias, fila 17): desde `lg` el perfil mide hasta 64rem y va en dos zonas. A la izquierda, fija al bajar, la tarjeta del usuario con el avatar arriba del nombre. A la derecha, en un ancho de lectura, "Tus datos" como tarjeta con su título (en el celular el título queda solo para lectores de pantalla), los accesos y una fila con "Cerrar sesión" y "Darme de baja". El esqueleto tiene las mismas zonas. La tablet va en una columna de 640 px y el celular no cambia. Sin revisión en el navegador: pide sesión.
 
 ## Riesgos a vigilar
 
