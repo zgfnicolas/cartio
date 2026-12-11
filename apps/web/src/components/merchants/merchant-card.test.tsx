@@ -104,4 +104,27 @@ describe('MerchantCard', () => {
     expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
     await expectNoAxeViolations(container);
   });
+
+  it('muestra la distancia en metros o kilómetros cuando recibe distanceMeters y pasa axe', async () => {
+    const { container, rerender } = render(
+      <MerchantCard merchant={baseMerchant} distanceMeters={350} />,
+    );
+
+    screen.getByText('350 m');
+    screen.getByText('A 350 metros');
+    await expectNoAxeViolations(container);
+
+    rerender(<MerchantCard merchant={baseMerchant} distanceMeters={0} />);
+    screen.getByText('0 m');
+    screen.getByText('A 0 metros');
+
+    rerender(<MerchantCard merchant={baseMerchant} distanceMeters={1240} />);
+    screen.getByText('1,2 km');
+    screen.getByText('A 1,2 kilómetros');
+    await expectNoAxeViolations(container);
+
+    rerender(<MerchantCard merchant={baseMerchant} />);
+    expect(screen.queryByText('1,2 km')).toBeNull();
+    expect(screen.queryByText('A 1,2 kilómetros')).toBeNull();
+  });
 });

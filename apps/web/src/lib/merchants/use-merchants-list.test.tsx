@@ -108,4 +108,24 @@ describe('useMerchantsList', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.pages[0]?.items[0]?.slug).toBe('cafe-sur');
   });
+
+  it('no dispara pedidos HTTP cuando enabled es false', async () => {
+    let requests = 0;
+    server.use(
+      http.get('*/api/v1/merchants', () => {
+        requests += 1;
+        return HttpResponse.json({ items: [merchantA], nextCursor: null });
+      }),
+    );
+
+    const { result } = renderHook(() => useMerchantsList({}, { enabled: false }), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(requests).toBe(0);
+    expect(result.current.fetchStatus).toBe('idle');
+  });
 });

@@ -1,4 +1,8 @@
-import { favoriteListResponseSchema, merchantListResponseSchema } from '@cartio/shared';
+import {
+  favoriteListResponseSchema,
+  merchantListResponseSchema,
+  nearbyMerchantsResponseSchema,
+} from '@cartio/shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -69,6 +73,63 @@ function renderDirectory(tab: Tab = createTab()) {
 }
 
 const originalObserver = globalThis.IntersectionObserver;
+const originalGeolocationDescriptor = Object.getOwnPropertyDescriptor(
+  Navigator.prototype,
+  'geolocation',
+);
+const originalPermissionsDescriptor = Object.getOwnPropertyDescriptor(
+  Navigator.prototype,
+  'permissions',
+);
+
+function setNavigatorProperty(name: 'geolocation' | 'permissions', value: unknown) {
+  Object.defineProperty(navigator, name, {
+    configurable: true,
+    value,
+  });
+}
+
+function createPosition(longitude: number, latitude: number): GeolocationPosition {
+  return {
+    coords: {
+      longitude,
+      latitude,
+      accuracy: 25,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+      toJSON: () => ({}),
+    },
+    timestamp: Date.now(),
+    toJSON: () => ({}),
+  };
+}
+
+function createGeolocationError(code: number): GeolocationPositionError {
+  return {
+    code,
+    message: 'error',
+    PERMISSION_DENIED: 1,
+    POSITION_UNAVAILABLE: 2,
+    TIMEOUT: 3,
+  };
+}
+
+function createMockPermissionStatus(state: PermissionState) {
+  const target = new EventTarget();
+  Object.defineProperties(target, {
+    name: { value: 'geolocation', configurable: true },
+    onchange: { value: null, writable: true, configurable: true },
+    state: { value: state, configurable: true },
+  });
+  return target as unknown as PermissionStatus;
+}
+
+const nearbyResponse = (
+  items: ((typeof merchantA | typeof merchantB) & { distanceMeters: number })[],
+  nextCursor: string | null,
+) => HttpResponse.json(nearbyMerchantsResponseSchema.parse({ items, nextCursor }));
 
 beforeEach(() => {
   currentSearch = '';
@@ -77,7 +138,18 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.IntersectionObserver = originalObserver;
+  if (originalGeolocationDescriptor) {
+    Object.defineProperty(navigator, 'geolocation', originalGeolocationDescriptor);
+  } else {
+    Reflect.deleteProperty(navigator, 'geolocation');
+  }
+  if (originalPermissionsDescriptor) {
+    Object.defineProperty(navigator, 'permissions', originalPermissionsDescriptor);
+  } else {
+    Reflect.deleteProperty(navigator, 'permissions');
+  }
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const screenTimeout = { timeout: 15_000 };
@@ -96,9 +168,8 @@ describe('MerchantsDirectory', screenTimeout, () => {
 
     const { container } = renderDirectory();
 
-    const status = screen.getByRole('status');
-    expect(status.getAttribute('aria-busy')).toBe('true');
-    screen.getByText('Cargando comercios…');
+    const loadingStatus = screen.getByText('Cargando comercios…').closest('[role="status"]');
+    expect(loadingStatus?.getAttribute('aria-busy')).toBe('true');
     await expectNoAxeViolations(container);
 
     resolveFetch();
@@ -287,5 +358,310 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar favoritos' }));
     await screen.findByRole('button', { name: 'Favorito de Café Sur' });
     expect(attempts).toBe(2);
+  });
+
+  it('pide permiso solo al tocar "Cerca tuyo" tras el diálogo y permite cancelar con "Ahora no"', async () => {
+    const getCurrentPosition = vi.fn();
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)));
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    screen.getByRole('heading', { name: 'Usar tu ubicación aproximada' });
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await expectNoAxeViolations(document.body);
+
+    await user.click(screen.getByRole('button', { name: 'Ahora no' }));
+    expect(screen.queryByRole('heading', { name: 'Usar tu ubicación aproximada' })).toBeNull();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Cerca tuyo' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    screen.getByText('Café Sur');
+  });
+
+  it('si el permiso ya estaba concedido solicita la ubicación directo sin mostrar el diálogo', async () => {
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success(createPosition(-58.83412, -27.46927));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', {
+      query: vi.fn().mockResolvedValue(createMockPermissionStatus('granted')),
+    });
+
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), () =>
+        nearbyResponse([{ ...merchantB, distanceMeters: 350 }], null),
+      ),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+
+    expect(screen.queryByRole('heading', { name: 'Usar tu ubicación aproximada' })).toBeNull();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    await screen.findByText('350 m');
+  });
+
+  it('rnf09 ordena por cercanía vía POST con ubicación redondeada, combina filtros, pagina y vuelve a puntaje', async () => {
+    currentSearch = 'type=cafe&openNow=true';
+    const seenUrls: string[] = [];
+    const seenBodies: unknown[] = [];
+
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success(createPosition(-58.83412, -27.46927));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), async ({ request }) => {
+        const url = new URL(request.url);
+        seenUrls.push(url.search);
+        const body = (await request.json()) as { cursor?: string };
+        seenBodies.push(body);
+        if (body.cursor === 'nearby-2') {
+          return nearbyResponse([{ ...merchantA, distanceMeters: 1240 }], null);
+        }
+        return nearbyResponse([{ ...merchantB, distanceMeters: 350 }], 'nearby-2');
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    await screen.findByText('350 m');
+    screen.getByText('Panadería Sol');
+    expect(screen.getByRole('status').textContent).toBe('Listado ordenado por cercanía.');
+    expect(screen.getByRole('button', { name: 'Cerca tuyo' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(seenUrls).toEqual(['']);
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByText('1,2 km');
+    screen.getByText('A 350 metros');
+    screen.getByText('A 1,2 kilómetros');
+    expect(seenBodies).toEqual([
+      {
+        location: { longitude: -58.834, latitude: -27.469 },
+        radiusMeters: 10_000,
+        limit: 20,
+        type: 'cafe',
+        openNow: true,
+      },
+      {
+        location: { longitude: -58.834, latitude: -27.469 },
+        radiusMeters: 10_000,
+        limit: 20,
+        type: 'cafe',
+        openNow: true,
+        cursor: 'nearby-2',
+      },
+    ]);
+    expect(pushMock).not.toHaveBeenCalled();
+
+    await expectNoAxeViolations(container);
+
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await waitFor(() => expect(screen.queryByText('350 m')).toBeNull());
+    expect(screen.queryByText('Panadería Sol')).toBeNull();
+    screen.getByText('Café Sur');
+    expect(screen.getByRole('status').textContent).toBe('Listado ordenado por Puntaje ajustado.');
+    expect(screen.getByRole('button', { name: 'Cerca tuyo' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Abierto ahora' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('muestra "Ubicando…" mientras busca la posición, permite cancelar y descarta respuesta tardía', async () => {
+    let onSuccess!: PositionCallback;
+    let nearbyRequests = 0;
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      onSuccess = success;
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), () => {
+        nearbyRequests += 1;
+        return nearbyResponse([{ ...merchantB, distanceMeters: 200 }], null);
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    const locatingChip = screen.getByRole('button', { name: 'Ubicando…' });
+    expect(locatingChip.getAttribute('aria-busy')).toBe('true');
+    screen.getByText('Café Sur');
+
+    await user.click(locatingChip);
+    const chipAfterCancel = screen.getByRole('button', { name: 'Cerca tuyo' });
+    expect(chipAfterCancel.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('status').textContent).toBe(
+      'Búsqueda de ubicación cancelada. Listado ordenado por Puntaje ajustado.',
+    );
+
+    act(() => {
+      onSuccess(createPosition(-58.834, -27.469));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(nearbyRequests).toBe(0);
+    expect(screen.queryByText('200 m')).toBeNull();
+    screen.getByText('Café Sur');
+  });
+
+  it('oculta "Cerca tuyo" al denegar permiso o sin soporte y conserva el listado por puntaje', async () => {
+    const getCurrentPosition = vi.fn(
+      (_success: PositionCallback, error?: PositionErrorCallback) => {
+        error?.(createGeolocationError(1));
+      },
+    );
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)));
+
+    const user = userEvent.setup({ delay: null });
+    const { container, unmount } = renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cerca tuyo' })).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('Sin permiso de ubicación');
+    screen.getByText('Café Sur');
+    await expectNoAxeViolations(container);
+    unmount();
+
+    setNavigatorProperty('geolocation', undefined);
+    renderDirectory();
+    await screen.findByText('Café Sur');
+    expect(screen.queryByRole('button', { name: 'Cerca tuyo' })).toBeNull();
+  });
+
+  it('muestra error transitorio de ubicación en role="alert" con Reintentar sin tapar el listado', async () => {
+    let attempts = 0;
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      attempts += 1;
+      if (attempts === 1) {
+        error?.(createGeolocationError(3));
+        return;
+      }
+      success(createPosition(-58.834, -27.469));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), () =>
+        nearbyResponse([{ ...merchantB, distanceMeters: 180 }], null),
+      ),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos ubicarte');
+    expect(alert.textContent).toContain('Tardamos demasiado en obtener tu ubicación');
+    screen.getByText('Café Sur');
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByText('180 m');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('maneja error de API y estado vacío en modo cercanía con salida a todos los comercios', async () => {
+    currentSearch = 'type=cafe';
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success(createPosition(-58.834, -27.469));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    let nearbyAttempts = 0;
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), () => {
+        nearbyAttempts += 1;
+        if (nearbyAttempts === 1) return problem(500, 'internal_error');
+        return nearbyResponse([], null);
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No pudimos cargar los comercios');
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByText('No encontramos comercios cerca tuyo con esos filtros');
+    screen.getAllByRole('button', { name: 'Limpiar filtros' });
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos los comercios' }));
+    await screen.findByText('Café Sur');
+  });
+
+  it('en modo cercanía sin filtros muestra el estado vacío propio sin botón Limpiar filtros', async () => {
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success(createPosition(-58.834, -27.469));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), () => nearbyResponse([], null)),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByText('Café Sur');
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    await screen.findByText('No encontramos comercios cerca tuyo todavía');
+    expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos los comercios' }));
+    await screen.findByText('Café Sur');
   });
 });

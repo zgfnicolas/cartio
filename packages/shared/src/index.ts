@@ -77,6 +77,7 @@ export {
   type MerchantMetricsResponse,
 } from './merchant-metrics.ts';
 export {
+  merchantLocationSchema,
   merchantPaymentMethodSchema,
   merchantImageKindSchema,
   merchantImagesResponseSchema,
@@ -87,6 +88,7 @@ export {
   openingHoursSchema,
   replaceOpeningHoursRequestSchema,
   updateMerchantProfileRequestSchema,
+  type MerchantLocation,
   type MerchantProfileResponse,
   type MerchantImageKind,
   type OpeningHours,
@@ -184,6 +186,18 @@ export {
   type MerchantListResponse,
 } from './merchants-listing.ts';
 export {
+  NEARBY_DEFAULT_RADIUS_METERS,
+  NEARBY_MAX_RADIUS_METERS,
+  NEARBY_MIN_RADIUS_METERS,
+  nearbyMerchantCardSchema,
+  nearbyMerchantsRequestSchema,
+  nearbyMerchantsResponseSchema,
+  roundLocationTo100m,
+  type NearbyMerchantCard,
+  type NearbyMerchantsRequest,
+  type NearbyMerchantsResponse,
+} from './merchants-nearby.ts';
+export {
   addMerchantStaffRequestSchema,
   merchantStaffListResponseSchema,
   merchantStaffMemberSchema,
@@ -237,16 +251,3 @@ export {
   visitHistoryQuerySchema,
   type VisitHistoryQuery,
 } from './visit-history.ts';
-export {
-  NEARBY_DEFAULT_RADIUS_METERS,
-  NEARBY_MAX_RADIUS_METERS,
-  NEARBY_MIN_RADIUS_METERS,
-  nearbyMerchantCardSchema,
-  nearbyMerchantsRequestSchema,
-  nearbyMerchantsResponseSchema,
-  roundLocationTo100m,
-  type MerchantLocation,
-  type NearbyMerchantCard,
-  type NearbyMerchantsRequest,
-  type NearbyMerchantsResponse,
-} from './merchants-nearby.ts';
