@@ -78,6 +78,9 @@ describe('UserNav', screenTimeout, () => {
     expect(link.classList).not.toContain('underline');
     expect(link.classList).not.toContain('text-blue');
     expect(screen.getByText('Hola, Ana').classList).toContain('underline');
+    // Un nombre largo se corta en una línea, pero el enlace conserva el nombre entero.
+    expect(screen.getByText('Hola, Ana').classList).toContain('truncate');
+    expect(link.getAttribute('title')).toBe('Ana');
     await expectNoAxeViolations(container);
   });
 

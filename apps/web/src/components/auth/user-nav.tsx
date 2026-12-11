@@ -57,10 +57,12 @@ export function UserNav() {
             // elemento flex) los hereda y la inicial se ve como un link.
             <Link
               href={routes.profile}
-              className="inline-flex min-h-11 items-center gap-2 font-sans text-sm font-semibold"
+              title={user.data.name}
+              className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 font-sans text-sm font-semibold"
             >
               <UserAvatar name={user.data.name} photoUrl={user.data.photoUrl} alt="" size="sm" />
-              <span className="text-blue underline underline-offset-4">{`Hola, ${user.data.name}`}</span>
+              {/* Un nombre largo se corta con "…" en una línea; el lector de pantalla lo lee entero. */}
+              <span className="max-w-40 truncate text-blue underline underline-offset-4 sm:max-w-64">{`Hola, ${user.data.name}`}</span>
             </Link>
           ) : (
             <p className="font-sans text-sm font-semibold">Sesión iniciada</p>
