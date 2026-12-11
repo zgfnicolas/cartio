@@ -2,6 +2,8 @@
 
 Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y color a pleno, pero sobre un fondo crema, con mucho aire y un solo color fuerte por pantalla. Lo brutal da personalidad y lo minimalista da elegancia. Este documento define colores, tipografías, tamaños, bordes, sombras y los componentes clave de la app. En el código, los valores viven una sola vez en `apps/web/src/styles/globals.css` (bloque al final).
 
+**Qué manda en cada cosa.** Este documento manda en **tokens y componentes**: colores, tipografías, tamaños, bordes, sombras y cómo se construye cada componente. El artefacto [Cartio — diseño del MVP](https://claude.ai/artifact/PzySaKuh9pctYKXTCSEFTz) manda en **pantallas y flujos**: qué hay en cada pantalla, sus textos, sus estados y la navegación. [`screens.md`](screens.md) lo describe tablero por tablero, con sus diferencias con lo implementado.
+
 ## Principios
 
 1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias, salvo el fondo del diálogo (`bg-ink/50`).
@@ -123,7 +125,7 @@ Rioplatense y breve, de vos: "Sumaste un sello", "Te faltan 3 para el café grat
 
 ## Componentes
 
-Cada componente se construye sobre shadcn/ui (o HTML propio) aplicando las reglas de arriba. Hay una versión navegable con vistas previas en vivo en el [sistema de diseño de Cartio](https://claude.ai/artifact/HGMaMuH4Ay7F53WwE4RzJe) (pedir acceso al dueño); si algo difiere, manda este documento.
+Cada componente se construye sobre shadcn/ui (o HTML propio) aplicando las reglas de arriba. Los componentes se ven armados, pantalla por pantalla, en el artefacto [Cartio — diseño del MVP](https://claude.ai/artifact/PzySaKuh9pctYKXTCSEFTz), descrito en [`screens.md`](screens.md).
 
 ### Botón
 
@@ -298,5 +300,5 @@ Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su vari
 - Tema oscuro: no está definido; la app arranca solo en claro.
 - **Color `cream` en revisión (#69):** `#fff6e9` se parecía demasiado a la página del bootcamp. Mientras el equipo elige el definitivo, `apps/web/src/styles/globals.css` usa `#e3dad8`, igual que el manifest, el `themeColor` del layout y `apps/web/public/offline.html`. Al decidir, se cambia en esos cuatro lugares, en la tabla de Color y en el bloque de Implementación de este documento, y se revisan los contrastes. Con `#e3dad8`: `ink` 13,75:1, `ink-muted` 5,27:1 y `error` 4,79:1 pasan AA, pero **`success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a 4,5:1**: ese color no sirve como definitivo sin oscurecer esos dos. La C de los íconos provisorios sigue en `#fff6e9`.
 - Ajustar el ícono con el equipo. Mientras tanto, la PWA usa la propuesta simplificada como ícono provisorio (#69): `apps/web/public/icons/` tiene los SVG fuente (`icon.svg` y `icon-maskable.svg`) y los PNG de 192 px, 512 px, *maskable* de 512 px y `apple-touch-icon` de 180 px; `apps/web/app/icon.svg` es el favicon. Al cambiar el ícono se reemplazan esos archivos.
-- Componentes que faltan: hoja inferior, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos. Ya están en `apps/web/src/components/ui/` (#70): botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo. Faltan el chip de filtro, el cartón de sellos y el marcador del mapa.
+- Componentes que faltan: hoja inferior, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/` (#70): botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo. Faltan el chip de filtro, el cartón de sellos y el marcador del mapa.
 - **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.
