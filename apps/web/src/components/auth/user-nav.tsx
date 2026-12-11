@@ -53,12 +53,14 @@ export function UserNav() {
             </span>
           ) : user.data ? (
             // Plan #74, decisión 13: el saludo lleva al perfil hasta que haya navegación (#75).
+            // El subrayado y el azul van solo en el texto: si los lleva el enlace, el avatar (un
+            // elemento flex) los hereda y la inicial se ve como un link.
             <Link
               href={routes.profile}
-              className="inline-flex min-h-11 items-center gap-2 font-sans text-sm font-semibold text-blue underline underline-offset-4"
+              className="inline-flex min-h-11 items-center gap-2 font-sans text-sm font-semibold"
             >
               <UserAvatar name={user.data.name} photoUrl={user.data.photoUrl} alt="" size="sm" />
-              <span>{`Hola, ${user.data.name}`}</span>
+              <span className="text-blue underline underline-offset-4">{`Hola, ${user.data.name}`}</span>
             </Link>
           ) : (
             <p className="font-sans text-sm font-semibold">Sesión iniciada</p>

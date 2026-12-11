@@ -74,6 +74,10 @@ describe('UserNav', screenTimeout, () => {
     const initial = link.querySelector('[data-slot="avatar-initial"]');
     expect(initial?.textContent).toBe('A');
     expect(initial?.getAttribute('aria-hidden')).toBe('true');
+    // El subrayado y el azul van en el texto, no en el enlace: si no, la inicial los hereda.
+    expect(link.classList).not.toContain('underline');
+    expect(link.classList).not.toContain('text-blue');
+    expect(screen.getByText('Hola, Ana').classList).toContain('underline');
     await expectNoAxeViolations(container);
   });
 
