@@ -771,7 +771,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 | 16 | Ficha en escritorio | Columna de 480 px centrada (`03-menu-desktop`), igual que el celular | Desde `lg`: portada ancha y dos zonas, los datos del comercio en una tarjeta fija a la izquierda y las pestañas a la derecha, con los productos de a dos y las reseñas en un ancho de lectura. La tablet va en una columna de 640 px | Resuelta a favor de la web en [#198](https://github.com/zgfnicolas/cartio/issues/198): la columna de 480 px parecía el celular estirado. Hay que pasarlo al artefacto |
 | 17 | Perfil en escritorio | Sin tablero de escritorio: la columna del celular | Desde `lg`: la tarjeta del usuario fija a la izquierda y, a la derecha, "Tus datos" en tarjeta, los accesos y la sesión. La tablet va en una columna de 640 px | Resuelta a favor de la web en [#198](https://github.com/zgfnicolas/cartio/issues/198), como la ficha (fila 16). Hay que pasarlo al artefacto |
 
-Las diferencias 1, 6, 10 y 12 no tienen issue todavía. Se abren aparte, como sub-issues de sus specs (#21 y #22).
+Las diferencias 1, 2, 6, 7, 8, 10, 13 y 14 las resuelve [#198](https://github.com/zgfnicolas/cartio/issues/198). De la 12 queda pendiente "Sumá sellos acá" ([#81](https://github.com/zgfnicolas/cartio/issues/81) y [#80](https://github.com/zgfnicolas/cartio/issues/80)) y las otras sucursales (v1.0). Las filas 16 y 17 las decidió la web y hay que pasarlas al artefacto.
 
 ## Tableros por historia
 

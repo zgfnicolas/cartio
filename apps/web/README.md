@@ -11,25 +11,28 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
 ├── page.tsx             # listado de comercios con filtros en la URL y orden "Cerca tuyo" (#75, #95)
 ├── comercios/[slug]/    # ficha pública con menú, horarios, reseñas y generateMetadata (#76, #77)
-├── ingresar/            # login (#73)
-├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72)
+├── ingresar/            # login con la barra "Iniciar sesión | Crear cuenta" (#73, #198)
+├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72, #198)
 ├── verificar-email/     # verificación del email: con #token=, la contraseña (#72)
 ├── terminos-y-privacidad/ # términos de uso y política de privacidad, estática (#72)
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
-├── perfil/              # perfil del usuario: nombre, foto y baja del Usuario (#74)
+├── perfil/              # perfil del usuario: nombre, foto y accesos (#74, #198)
+│   └── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
 └── not-found.tsx        # 404 con el estilo de Cartio
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
-├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo); ver abajo
-├── components/auth/ # pantallas y formularios de sesión (registro, verificación, login, recuperación, bienvenida),
+├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo, estado vacío, chip,
+│                    # banner, barra segmentada y hoja inferior); ver abajo
+├── components/navigation/ # encabezado de segundo nivel ("←" y título), provisorio hasta #186
+├── components/auth/ # marco y pantallas de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # UserNav, el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
-├── components/merchants/ # listado de comercios, tarjetas con distancia, diálogo de ubicación y filtros (#75, #95)
+├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
-├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
+├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
@@ -64,6 +67,7 @@ En `src/components/ui/`, escritos a mano sobre los componentes `new-york` de sha
 
 - `Button` (variantes `default`, `secondary`, `blue`, `destructive`; tamaños `default` y `cashier`; `asChild`; `loading` solo desde Client Components), `Badge`, `Card`, `Skeleton`.
 - `Field` + `FieldLabel` + `Input` + `FieldDescription` + `FieldError`: el campo conecta `id`, `aria-describedby` y `aria-invalid` solo. `<Field error={errors.email?.message}>` sirve con React Hook Form.
+- `EmptyState` (estado vacío centrado, con ícono o número y acción opcional), `Chip` y `RemovableChip` (filtros), `Banner` (avisos con ícono: `info`, `neutral`, `success`, `warning`, `error`), la barra segmentada (`SegmentedTabs` para pestañas y `SegmentedNav` para enlaces) y `BottomSheet` (hoja inferior en el celular, diálogo centrado desde `sm`). Detalle y reglas de uso en docs/design.md.
 - `Dialog` sobre Radix. Necesita `StyleNonce` (ya montado en `app/layout.tsx`) para que la CSP deje pasar el `<style>` que inserta al trabar el scroll.
 - El foco lo dibuja la regla global `:focus-visible` de `globals.css`: un componente nuevo no lleva su propio `outline-none` (`focus-ring.test.ts` lo verifica).
 - Textos de más de un tamaño propio (`text-display`, `text-h1`) se combinan con `cn()`, que ya los conoce.
@@ -123,7 +127,7 @@ const { data: profile } = useCurrentUser(); // GET /me, solo con sesión
 - **Recuperar la sesión al cargar:** el login guarda en `localStorage` una marca sin secretos (`cartio:session-hint`). Al cargar, solo si está, se pide un refresh; así un visitante no hace un `POST /auth/refresh` ni ve el aviso de servidor dormido. La marca la borran el logout, un refresh con 401 y `onSessionExpired`. Sin `localStorage` (modo privado de algunos navegadores) la sesión no se recupera al recargar.
 - **`logout()`** borra el token, la marca y la caché de TanStack Query solo si la API respondió `204` (o `401`: la sesión ya no existía). Ante un error de red o un 5xx no borra nada y rechaza con el `ApiError`: la cookie seguiría viva y al recargar la sesión volvería.
 - **`clearLocalSession()`** hace lo mismo sin llamar a la API. Es para después de definir o recuperar la contraseña, cuando la API ya cerró todas las sesiones.
-- **Baja (#74):** `useDeactivation` (`src/lib/profile/`) llama a `POST /me/deactivate`; con `204` avisa con `onDeactivated` y recién después llama a `clearLocalSession()`. `ProfileScreen` usa ese aviso para mostrar «Te diste de baja» por encima de `RequireSession` (con `flushSync`): sin eso, al quedar sin sesión saltaría la redirección al login.
+- **Baja (#74):** `useDeactivation` (`src/lib/profile/`) llama a `POST /me/deactivate`; con `204` avisa con `onDeactivated` y recién después llama a `clearLocalSession()`. `DeactivationScreen` (`/perfil/baja`, #198) usa ese aviso para mostrar «Te diste de baja» por encima de `RequireSession` (con `flushSync`): sin eso, al quedar sin sesión saltaría la redirección al login.
 - **Entre pestañas:** un `BroadcastChannel('cartio-session')` avisa `login` y `logout`. Al recibir `logout`, la pestaña borra su token y su caché; al recibir `login`, pide un refresh (Web Locks ya los turna). No es una barrera de seguridad: evita mostrar datos de una sesión cerrada.
 - **La caché nunca mezcla Usuarios:** se descarta al ingresar, cuando la sesión vence y cuando el token pasa a ser de otro Usuario (se compara el `sub` del JWT, sin verificarlo: solo decide qué datos mostrar). Un refresh del mismo Usuario la conserva. El login va con el mismo candado de Web Locks que el refresh (`refreshLockName`), así no se cruza con la rotación de otra pestaña.
 - **Registro y verificación (#72):** `/registrarse` muestra siempre "Revisá tu email", exista o no el Usuario (la API no lo revela). El enlace del mail abre `/verificar-email`, que pide la contraseña y verifica el email en un paso (RN-22). Mientras el email no esté verificado, `EmailVerificationNotice` (debajo de `UserNav`, solo para clientes) lo avisa y permite reenviar el enlace, con 60 s de espera entre pedidos.

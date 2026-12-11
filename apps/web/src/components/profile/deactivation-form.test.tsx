@@ -95,6 +95,58 @@ const confirmButton = (dialog: HTMLElement) =>
 // máquina cargada (el CI, la API con Testcontainers en paralelo) 5 s no alcanzan.
 const screenTimeout = { timeout: 15_000 };
 
+describe('/perfil/baja: acceso y carga', screenTimeout, () => {
+  it('sin sesión lleva al login y vuelve a la baja, sin mostrar el formulario', async () => {
+    renderWithSession(<DeactivationScreen />);
+
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith('/ingresar?next=%2Fperfil%2Fbaja'),
+    );
+    expect(screen.queryByRole('heading', { name: 'Darme de baja' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Darme de baja' })).toBeNull();
+    await flushSession();
+  });
+
+  it('mientras carga el perfil muestra el esqueleto, sin el formulario', async () => {
+    const gate = Promise.withResolvers<void>();
+    server.use(
+      http.get(apiUrl('/me'), async () => {
+        await gate.promise;
+        return HttpResponse.json(buildProfile());
+      }),
+    );
+    const { container } = renderWithSession(<DeactivationScreen />, signedInTab());
+
+    await screen.findByText('Cargando…');
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    gate.resolve();
+    await screen.findByRole('radio', { name: /Conservarlas/ });
+  });
+
+  it('si falla la carga del perfil avisa, ofrece reintentar y no muestra el formulario', async () => {
+    let attempts = 0;
+    server.use(
+      http.get(apiUrl('/me'), () => {
+        attempts += 1;
+        return attempts === 1 ? problem(500, 'internal_error') : HttpResponse.json(buildProfile());
+      }),
+    );
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<DeactivationScreen />, signedInTab());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Algo salió mal de nuestro lado. Probá de nuevo en un momento');
+    expect(screen.queryByRole('radio')).toBeNull();
+    await expectNoAxeViolations(container);
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await screen.findByRole('radio', { name: /Conservarlas/ });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('/perfil/baja: formulario', screenTimeout, () => {
   it('rn23 avisa de la seudonimización antes de elegir, asociado a "Conservarlas", y no marca nada', async () => {
     const { container } = renderProfile();

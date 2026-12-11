@@ -1,7 +1,7 @@
 # Plan: pantallas implementadas según el artefacto de diseño (#198)
 
 Fecha: 2026-12-11 · Spec 9 (#22), toca pantallas de #21 · Rama: `feat/198-pantallas-segun-el-artefacto`
-Estado: fases 1 a 4 completas; la 4, pendiente de revisión antes del commit.
+Estado: fases 1 a 5 completas, más la ficha y el perfil en escritorio; falta el PR (el CHANGELOG y `/evaluate` están hechos).
 
 ## Objetivo y alcance
 
@@ -11,7 +11,7 @@ El detalle de cada cambio (L1, F3, P7…) está en el issue #198 › Detalle por
 
 **Regla del ticket:** se aplica el diseño del tablero, pero no se saca nada que ya funciona solo porque el tablero no lo muestra. Solo desaparece lo que el tablero reemplaza por otra cosa que hace lo mismo.
 
-Fuera de alcance: todo lo marcado **Tarde** en el issue, la API, las migraciones y las dependencias nuevas. Solo `apps/web/` y `docs/`.
+Fuera de alcance: todo lo marcado **Tarde** en el issue, la API, las migraciones y las dependencias nuevas. Solo `apps/web/` y `docs/`, con una excepción: un arreglo del mensaje de validación del nombre en `packages/shared/src/profile.ts` (commit `53842b5`), que sale de este ticket porque la web mostraba un error sin decir por qué.
 
 ## Decisiones tomadas
 
@@ -33,7 +33,7 @@ Fuera de alcance: todo lo marcado **Tarde** en el issue, la API, las migraciones
 ## Base existente
 
 - `apps/web/src/components/ui/`: botón, badge, tarjeta, diálogo (Radix, con `bg-ink/50`, foco y `StyleNonce`), campo, input, etiqueta y esqueleto, con tests y axe.
-- Listado: `merchants-directory.tsx`, `merchant-card.tsx`, `merchant-filters-bar.tsx`, `merchant-filters-dialog.tsx`, `merchant-list-skeleton.tsx`, `location-permission-dialog.tsx`. Filtros en la URL.
+- Listado: `merchants-directory.tsx`, `merchant-card.tsx`, `merchant-filters-bar.tsx`, `merchant-filters-sheet.tsx` (antes `merchant-filters-dialog.tsx`), `merchant-list-skeleton.tsx`, `location-permission-dialog.tsx`. Filtros en la URL.
 - Ficha: `merchant-profile-screen.tsx`, `merchant-menu-section.tsx`, `merchant-reviews-section.tsx`, `merchant-review-card.tsx`, `merchant-hours-list.tsx`, `merchant-profile-skeleton.tsx`.
 - Favoritos: `favorite-button.tsx` (`aria-pressed`, oculto para el admin por RN-27), `favorites-screen.tsx`.
 - Perfil y baja: `profile-screen.tsx`, `profile-photo.tsx`, `profile-name-form.tsx`, `deactivation-form.tsx` (ya distingue al dueño), `deactivation-done.tsx`, `user-avatar.tsx`.
@@ -153,9 +153,11 @@ Resultado y desviaciones:
 
 ### Cierre
 
-- `docs/screens.md` › Diferencias con lo implementado: filas 1, 2, 6, 7, 8, 10, 12 y 13 resueltas o con su ticket; lo recortado anotado ahí y en el PRD si pasa a v1.0.
-- `CHANGELOG.md` en `[Sin publicar]`.
-- `/evaluate` antes del PR. PR a `develop` con `Closes #198`.
+- `docs/screens.md` › Diferencias con lo implementado: filas 1, 2, 6, 7, 8, 10, 13 y 14 resueltas; la 12 resuelta salvo "Sumá sellos acá" (#81 y #80) y las otras sucursales (v1.0); las filas 16 y 17 las decidió la web. Hecho.
+- `CHANGELOG.md` en `[Sin publicar]`, `docs/sad.md` (la baja es `/perfil/baja`) y `apps/web/README.md` (rutas y componentes). Hecho.
+- `/evaluate` antes del PR: dos pasadas, sin hallazgos altos. Hecho.
+- Pendiente fuera de este ticket: pasar al artefacto las filas 16 y 17 de `screens.md` (ficha y perfil en escritorio), que no tienen issue de seguimiento.
+- PR a `develop` con `Closes #198`.
 
 ### Ficha en escritorio (pedido del usuario, después de la fase 4) · Completa
 
