@@ -20,7 +20,9 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── perfil/              # perfil del usuario: nombre, foto y baja del Usuario (#74)
 ├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
 ├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
-└── not-found.tsx        # 404 con el estilo de Cartio
+├── not-found.tsx        # 404 con el estilo de Cartio
+├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
+└── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
 proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
@@ -33,6 +35,7 @@ src/
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # la pantalla de perfil (nombre, foto y baja) y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── components/stamps/  # Mi QR del cliente (#79) y lector del QR del comercio con cámara y resultados (#80); su lógica, en lib/stamps/
+├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
@@ -148,4 +151,4 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 ## Service worker y headers
 
 - **Service worker** (`public/sw.js`): se registra solo en producción. Guarda `/_next/static/*` al usarlos y precarga `offline.html`; nunca guarda páginas ni intercepta `/api`. Para publicar un cambio de lógica del SW, subí `VERSION` en `sw.js`: la caché vieja se borra al activarse.
-- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).
+- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). En desarrollo `style-src` lleva `'unsafe-inline'` sin nonce, para las herramientas de Next (#185, ADR 0013): un estilo sin nonce pasa en `next dev` y la CSP recién lo bloquea en producción, así que probalo con `next build && next start`. Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).

@@ -55,6 +55,31 @@ describe('buildContentSecurityPolicy', () => {
     );
   });
 
+  it('en producción style-src lleva el nonce y no permite estilos inline', () => {
+    const directives = directivesOf(buildContentSecurityPolicy('abc', false));
+
+    expect(directives.get('style-src')).toBe("'self' 'nonce-abc'");
+  });
+
+  it('en desarrollo style-src permite estilos inline, sin nonce que lo anule', () => {
+    const dev = directivesOf(buildContentSecurityPolicy('abc', true));
+    const prod = directivesOf(buildContentSecurityPolicy('abc', false));
+
+    expect(dev.get('style-src')).toBe("'self' 'unsafe-inline'");
+    expect(dev.get('script-src')).toBe(
+      "'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval' 'unsafe-eval'",
+    );
+    expect(dev.has('upgrade-insecure-requests')).toBe(false);
+    // Las mismas directivas en los dos sentidos: desarrollo no pierde ninguna de producción.
+    expect([...dev.keys()]).toEqual(
+      [...prod.keys()].filter((name) => name !== 'upgrade-insecure-requests'),
+    );
+    for (const [name, sources] of dev) {
+      if (name === 'style-src' || name === 'script-src') continue;
+      expect(sources, name).toBe(prod.get(name));
+    }
+  });
+
   it('con origen de Storage lo suma solo a img-src y connect-src', () => {
     const without = directivesOf(buildContentSecurityPolicy('abc', false));
     const withStorage = directivesOf(buildContentSecurityPolicy('abc', false, storageOrigin));

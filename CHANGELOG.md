@@ -232,6 +232,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Columnas `rewards.type`, `rewards.discount_percent`, `rewards.daily_limit`, `merchants.average_score_cache` y `menu_items.average_score_cache`, y el enum `reward_type`. Las reemplazan la recompensa como producto y `score_sum` (#12).
 
 ### Corregido
+- En desarrollo, el botón de Next y los overlays de error se ven con sus estilos (#185): la CSP de desarrollo usa `style-src 'self' 'unsafe-inline'`, sin nonce. La de producción no cambia.
+- Un error de código en la web muestra la pantalla de Cartio, "Algo salió mal" con "Reintentar", en vez del "Application error" de Next sin estilos (#185): `app/error.tsx` para las páginas y `app/global-error.tsx` para el layout raíz. No muestran el mensaje técnico.
 - `.agents/rules/migrations.md` empezaba una línea con `undefined-` (#10).
 - Se borraron 65 copias de `.claude/skills/` con nombres viejos que el sync no detectaba (#10).
 - README y CONTRIBUTING: funcionalidades, estado de los comandos, congelamiento de versiones desde la semana 2 y ejemplo de commit con "QR del comercio" (#10).

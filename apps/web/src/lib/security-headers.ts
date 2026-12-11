@@ -54,6 +54,12 @@ export function parseStorageOrigin(value: string | undefined, isDev: boolean): s
  * `img-src` deja las fotos públicas de Supabase (`https://*.supabase.co`, desde el listado de #75).
  * El origen de Storage, si lo hay, solo se suma a `img-src` (la foto, también en un Storage local)
  * y a `connect-src` (la subida con la URL firmada).
+ *
+ * `style-src` difiere por entorno (#185). En producción va con el nonce, sin `'unsafe-inline'`. En
+ * desarrollo va `'unsafe-inline'` sin nonce: el botón y los overlays de error de Next insertan
+ * `<style>` sin nonce y usan atributos `style`, que solo deja pasar `'unsafe-inline'`, y el navegador
+ * lo ignora si la directiva también tiene un nonce. Los `<style nonce>` de Radix (`StyleNonce`) entran
+ * en los dos entornos.
  */
 export function buildContentSecurityPolicy(
   nonce: string,
@@ -65,7 +71,7 @@ export function buildContentSecurityPolicy(
     "default-src 'self'",
     // `'wasm-unsafe-eval'` habilita WebAssembly (`zxing_reader.wasm` de `'self'`) sin abrir `unsafe-eval` de JS.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ''}`,
-    `style-src 'self' 'nonce-${nonce}'`,
+    isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     `img-src 'self' data: blob: https://*.supabase.co${storage}`,
     "font-src 'self'",
     `connect-src 'self'${storage}`,

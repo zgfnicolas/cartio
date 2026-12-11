@@ -62,10 +62,11 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).toContain('upgrade-insecure-requests');
   });
 
-  it('en desarrollo permite eval (React lo usa para depurar) y no fuerza HTTPS', () => {
+  it('en desarrollo permite eval (React lo usa para depurar), estilos inline para las herramientas de Next (#185) y no fuerza HTTPS', () => {
     vi.stubEnv('NODE_ENV', 'development');
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/')));
     expect(csp).toContain("'unsafe-eval'");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline';");
     expect(csp).not.toContain('upgrade-insecure-requests');
   });
 
