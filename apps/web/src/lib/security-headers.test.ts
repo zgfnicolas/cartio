@@ -66,7 +66,9 @@ describe('buildContentSecurityPolicy', () => {
     const prod = directivesOf(buildContentSecurityPolicy('abc', false));
 
     expect(dev.get('style-src')).toBe("'self' 'unsafe-inline'");
-    expect(dev.get('script-src')).toBe("'self' 'nonce-abc' 'strict-dynamic' 'unsafe-eval'");
+    expect(dev.get('script-src')).toBe(
+      "'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval' 'unsafe-eval'",
+    );
     expect(dev.has('upgrade-insecure-requests')).toBe(false);
     // Las mismas directivas en los dos sentidos: desarrollo no pierde ninguna de producción.
     expect([...dev.keys()]).toEqual(
