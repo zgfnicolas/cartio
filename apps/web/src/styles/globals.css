@@ -69,6 +69,16 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /*
+   * Tailwind 4 deja el cursor por defecto en los botones. En la computadora, la mano marca dónde
+   * empieza lo que se toca (el corazón, los chips); un botón deshabilitado no la muestra.
+   */
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']),
+  summary {
+    cursor: pointer;
+  }
+
   /* Foco de teclado: anillo de 2px en azul, separado 2px del borde (docs/design.md). */
   :focus-visible {
     outline: 2px solid var(--ring);
