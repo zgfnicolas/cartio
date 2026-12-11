@@ -20,7 +20,7 @@ export function BrandLink({ className }: BrandLinkProps) {
       className={cn('inline-flex min-h-11 shrink-0 items-center gap-2 text-ink', className)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG propio: next/image no suma nada. */}
-      <img src="/icons/icon.svg" alt="" width={32} height={32} className="size-8" />
+      <img src="/icons/icon.svg" alt="" width={40} height={40} className="size-10" />
       <span
         aria-hidden="true"
         className="font-display text-2xl font-extrabold tracking-[-0.03em] lowercase"

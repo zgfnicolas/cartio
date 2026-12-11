@@ -33,7 +33,7 @@ describe('BottomNav', () => {
     const { bottom, account } = customerAt('/comercios/cafe-anden');
     const { container } = render(<BottomNav items={bottom} account={account} />);
 
-    const nav = screen.getByRole('navigation', { name: 'Principal' });
+    const nav = screen.getByRole('navigation', { name: 'Principal, barra inferior' });
     const current = within(nav).getByRole('link', { name: 'Comercios' });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(current.classList).toContain('bg-blue-soft');

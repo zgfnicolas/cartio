@@ -46,12 +46,13 @@ function BottomNavLink({
 /**
  * Barra inferior del celular (docs/screens.md › Navegación): destinos de igual ancho y, al final,
  * la cuenta ("Perfil", o "Ingresar" sin sesión). Fija abajo, con la zona segura de la PWA. Desde
- * `md` la reemplaza la barra superior.
+ * `md` la reemplaza la barra superior. Su nombre difiere del de la barra superior porque en jsdom
+ * (sin CSS) conviven las dos, y dos regiones de navegación no pueden llamarse igual.
  */
 export function BottomNav({ items, account }: BottomNavProps) {
   return (
     <nav
-      aria-label="Principal"
+      aria-label="Principal, barra inferior"
       className={cn(
         'fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-paper md:hidden',
         'pb-[env(safe-area-inset-bottom)]',
