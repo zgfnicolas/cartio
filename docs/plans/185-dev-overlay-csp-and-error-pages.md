@@ -30,9 +30,9 @@ Fuera de alcance: cambiar la CSP de producción y rediseñar la 404.
 
 ## Fase 2 · Páginas de error
 
-- `apps/web/src/components/error-screen.tsx` (cliente): mismo esqueleto que `app/not-found.tsx` (`main` centrado, `h1` display, `Card` con el texto y `Button` "Reintentar"). Recibe `onRetry`. Textos: "Algo salió mal" y "No pudimos mostrar esta página. Probá de nuevo en un momento.". Nunca muestra `error.message` ni `digest`.
-- `apps/web/app/error.tsx` (`'use client'`): `<title>Algo salió mal · Cartio</title>` y `ErrorScreen` con `retry()`.
-- `apps/web/app/global-error.tsx` (`'use client'`): `<html lang="es-AR">` y `<body>` propios, importa `@/styles/globals.css`, `<title>` y `ErrorScreen` con `retry()`.
+- `apps/web/src/components/error-screen.tsx` (cliente): mismo esqueleto que `app/not-found.tsx` (`main` centrado, `h1` display, `Card` con el texto y `Button` "Reintentar"). Recibe `onRetry`. Textos: "Algo salió mal" y "No pudimos mostrar esta página. Probá de nuevo en un momento.". Pone el `<title>Algo salió mal · Cartio</title>`, que React lleva al `<head>`, porque los componentes de error no pueden exportar `metadata`. Nunca muestra `error.message` ni `digest`.
+- `apps/web/app/error.tsx` (`'use client'`): solo `ErrorScreen` con `retry()`.
+- `apps/web/app/global-error.tsx` (`'use client'`): `<html lang="es-AR">` y `<body>` propios, importa `@/styles/globals.css` y renderiza `ErrorScreen` con `retry()`.
 - Tests con Vitest, Testing Library y `expectNoAxeViolations`, como `not-found.test.tsx`: título, "Reintentar" llama a `retry`, no aparece el mensaje del error y no hay violaciones de axe. `global-error.test.tsx` revisa el HTML con `renderToStaticMarkup`, porque un `<html>` no se puede montar dentro del contenedor de Testing Library.
 
 ### Decisión: `retry()` en vez de `reset()`
@@ -50,3 +50,4 @@ El ticket pide "Reintentar" con `reset()`. En Next 16.4 el componente de error r
 
 - Desarrollo: el botón de Next y su menú, el overlay de ejecución y el de compilación se ven con estilos, sin violaciones de CSP.
 - Producción: `error.tsx` se ve con estilos bajo la CSP con nonce y "Reintentar" vuelve a mostrarla si el error sigue; `global-error.tsx` arma su documento en `es-AR`, con los colores de Cartio y la tipografía del sistema. Sin violaciones de CSP en ninguno.
+- Radix con `StyleNonce`, en los dos entornos: el diálogo "Más filtros" se abre, traba el scroll y su `<style>` de `react-remove-scroll` lleva el nonce. En `next dev` con `style-src 'self' 'unsafe-inline'` y en `next start` con `style-src 'self' 'nonce-…'`, sin violaciones.

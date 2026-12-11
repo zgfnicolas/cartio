@@ -88,7 +88,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod. Instalada el 2026-12-07 (#163): publicada el 2026-10-17, sin avisos y con peer de Zod `^3.25.0 \|\| ^4.0.0` |
 | tailwindcss, @tailwindcss/postcss | 4.3.5 | — | Estilos; Next procesa el CSS con PostCSS | Los dos en la misma versión. `@tailwindcss/postcss` trae `postcss`; se agrega aparte solo si #69 muestra que hace falta |
 | radix-ui | 1.8.1 | — | Primitivas de shadcn/ui | El paquete unificado, el que usa shadcn hoy |
-| get-nonce | 1.0.1 | — | Pasa el nonce de la CSP al `<style>` que inserta el diálogo de Radix al trabar el scroll (#70) | Es el paquete que lee `react-style-singleton`, dependencia de Radix: la misma versión, una sola copia. Librería terminada: sin dependencias, sin avisos y sin releases desde 2020. Descartado: `style-src 'unsafe-inline'` |
+| get-nonce | 1.0.1 | — | Pasa el nonce de la CSP al `<style>` que inserta el diálogo de Radix al trabar el scroll (#70) | Es el paquete que lee `react-style-singleton`, dependencia de Radix: la misma versión, una sola copia. Librería terminada: sin dependencias, sin avisos y sin releases desde 2020. Descartado: `style-src 'unsafe-inline'` en producción (en desarrollo sí va, sin nonce, por #185) |
 | class-variance-authority | 0.7.1 | — | Variantes de componentes | Sin releases desde 2024, pero shadcn lo sigue usando |
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |

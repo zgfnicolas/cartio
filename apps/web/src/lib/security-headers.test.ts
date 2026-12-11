@@ -68,6 +68,10 @@ describe('buildContentSecurityPolicy', () => {
     expect(dev.get('style-src')).toBe("'self' 'unsafe-inline'");
     expect(dev.get('script-src')).toBe("'self' 'nonce-abc' 'strict-dynamic' 'unsafe-eval'");
     expect(dev.has('upgrade-insecure-requests')).toBe(false);
+    // Las mismas directivas en los dos sentidos: desarrollo no pierde ninguna de producción.
+    expect([...dev.keys()]).toEqual(
+      [...prod.keys()].filter((name) => name !== 'upgrade-insecure-requests'),
+    );
     for (const [name, sources] of dev) {
       if (name === 'style-src' || name === 'script-src') continue;
       expect(sources, name).toBe(prod.get(name));
