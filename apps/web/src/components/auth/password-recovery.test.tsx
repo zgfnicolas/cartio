@@ -44,7 +44,7 @@ async function choosePassword(newPassword: string, confirmation: string) {
     await user.clear(field);
     if (value) await user.type(field, value);
   }
-  await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+  await user.click(screen.getByRole('button', { name: 'Guardar' }));
 }
 
 const errorOf = (field: HTMLElement) =>
@@ -116,11 +116,11 @@ describe('/recuperar-contrasena con el enlace del mail', screenTimeout, () => {
     await screen.findByLabelText('Contraseña nueva');
 
     await choosePassword('una-clave-larga', 'una-clave-larga');
-    const heading = await screen.findByRole('heading', { name: 'El enlace no es válido o venció' });
+    const heading = await screen.findByRole('heading', { name: 'Contraseña nueva' });
     expect(document.activeElement).toBe(heading);
     await user.click(screen.getByRole('button', { name: 'Pedir otro enlace' }));
 
-    await screen.findByRole('heading', { name: 'Recuperá tu contraseña' });
+    await screen.findByRole('heading', { name: 'Recuperar contraseña' });
     screen.getByLabelText('Email');
   });
 
@@ -137,14 +137,20 @@ describe('/recuperar-contrasena con el enlace del mail', screenTimeout, () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'El servicio no está disponible. Probá de nuevo en un momento',
     );
-    screen.getByRole('button', { name: 'Guardar contraseña' });
+    screen.getByRole('button', { name: 'Guardar' });
   });
 
   it('un token con forma inválida no va a la API y ofrece pedir otro', async () => {
     openLink('#token=no-sirve');
     renderWithSession(<PasswordRecoveryPage />);
 
-    await screen.findByRole('heading', { name: 'El enlace no es válido o venció' });
+    // 12c: el aviso de error con lo que dura el enlace.
+    expect(
+      (await screen.findByText('Este enlace venció o ya se usó.')).closest('[data-slot=banner]')
+        ?.textContent,
+    ).toBe('Este enlace venció o ya se usó. Pedí uno nuevo; dura 1 h.');
+
+    await screen.findByRole('heading', { name: 'Contraseña nueva' });
     screen.getByRole('button', { name: 'Pedir otro enlace' });
     expect(location.hash).toBe('');
   });
@@ -153,8 +159,12 @@ describe('/recuperar-contrasena con el enlace del mail', screenTimeout, () => {
     openLink();
     const { container } = renderWithSession(<PasswordRecoveryPage />);
 
-    await screen.findByRole('heading', { level: 1, name: 'Definí tu contraseña nueva' });
+    await screen.findByRole('heading', { level: 1, name: 'Contraseña nueva' });
     const newPassword = screen.getByLabelText('Contraseña nueva');
+    // 12c: avisa antes de guardar que se cierran todas las sesiones.
+    screen.getByText(
+      'Al guardarla se cierran todas tus sesiones abiertas, en todos los dispositivos.',
+    );
     expect(newPassword.getAttribute('autocomplete')).toBe('new-password');
     expect(screen.getByLabelText('Repetí la contraseña').getAttribute('autocomplete')).toBe(
       'new-password',
@@ -173,23 +183,31 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
     const user = userEvent.setup({ delay: null });
     openLink('');
     const { container, unmount } = renderWithSession(<PasswordRecoveryPage />);
-    await screen.findByRole('heading', { level: 1, name: 'Recuperá tu contraseña' });
+    await screen.findByRole('heading', { level: 1, name: 'Recuperar contraseña' });
+    // 12a: el límite de pedidos (RN-22) y la flecha de volver al ingreso.
+    screen.getByText('Podés pedir el enlace hasta 3 veces por hora.');
+    expect(screen.getByRole('link', { name: 'Volver al ingreso' }).getAttribute('href')).toBe(
+      '/ingresar',
+    );
     await expectNoAxeViolations(container);
 
     await user.type(screen.getByLabelText('Email'), ' Ana@Example.com');
-    await user.click(screen.getByRole('button', { name: 'Mandame el enlace' }));
-    const heading = await screen.findByRole('heading', { name: 'Revisá tu email' });
+    await user.click(screen.getByRole('button', { name: 'Mandar enlace' }));
+    const heading = await screen.findByRole('heading', { name: 'Revisá tu correo' });
     const firstText = container.textContent;
     expect(document.activeElement).toBe(heading);
     screen.getByText(`${neutralMessage}.`);
-    screen.getByText(/revisá la carpeta de spam/);
+    screen.getByText(/Revisá spam o promociones/);
+    // 12b: "Mandar de nuevo" vuelve a pedir el enlace.
+    await user.click(screen.getByRole('button', { name: 'Mandar de nuevo' }));
+    await screen.findByRole('heading', { level: 1, name: 'Recuperar contraseña' });
     unmount();
 
     // Otro email, la misma respuesta: la pantalla no deja adivinar si el usuario existe.
     const second = renderWithSession(<PasswordRecoveryPage />);
     await user.type(await screen.findByLabelText('Email'), 'nadie@example.com');
-    await user.click(screen.getByRole('button', { name: 'Mandame el enlace' }));
-    await screen.findByRole('heading', { name: 'Revisá tu email' });
+    await user.click(screen.getByRole('button', { name: 'Mandar enlace' }));
+    await screen.findByRole('heading', { name: 'Revisá tu correo' });
 
     expect(second.container.textContent).toBe(firstText);
     expect(bodies).toEqual([{ email: 'ana@example.com' }, { email: 'nadie@example.com' }]);
@@ -201,7 +219,7 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
     renderWithSession(<PasswordRecoveryPage />);
 
     await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
-    await user.click(screen.getByRole('button', { name: 'Mandame el enlace' }));
+    await user.click(screen.getByRole('button', { name: 'Mandar enlace' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
@@ -214,7 +232,7 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
     const email = await screen.findByLabelText('Email');
 
     await user.type(email, 'ana@');
-    await user.click(screen.getByRole('button', { name: 'Mandame el enlace' }));
+    await user.click(screen.getByRole('button', { name: 'Mandar enlace' }));
 
     await waitFor(() => expect(email.getAttribute('aria-invalid')).toBe('true'));
     expect(errorOf(email)).toBe('Ingresá un email válido, como nombre@ejemplo.com');

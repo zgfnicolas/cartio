@@ -25,7 +25,7 @@ async function choosePassword(password: string) {
   const user = userEvent.setup({ delay: null });
   await user.type(screen.getByLabelText('Contraseña nueva'), password);
   await user.type(screen.getByLabelText('Repetí la contraseña'), password);
-  await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+  await user.click(screen.getByRole('button', { name: 'Guardar' }));
 }
 
 // Pantallas completas: escriben en varios campos y corren axe, que en jsdom es lento. Con la

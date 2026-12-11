@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -50,7 +50,7 @@ async function fillAndSubmit(email: string, password: string) {
   const user = userEvent.setup({ delay: null });
   if (email) await user.type(screen.getByLabelText('Email'), email);
   if (password) await user.type(screen.getByLabelText('Contraseña'), password);
-  await user.click(screen.getByRole('button', { name: 'Ingresar' }));
+  await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
   return user;
 }
 
@@ -122,7 +122,7 @@ describe('/ingresar', screenTimeout, () => {
     const user = await fillAndSubmit('ana@example.com', 'equivocada');
     await screen.findByRole('alert');
     await user.click(screen.getByLabelText('Contraseña'));
-    await user.click(screen.getByRole('button', { name: 'Ingresar' }));
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('alert')));
   });
@@ -185,17 +185,24 @@ describe('/ingresar', screenTimeout, () => {
   it('enlaza a la recuperación de contraseña', async () => {
     renderWithSession(<LoginPage />);
 
-    expect(
-      screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).getAttribute('href'),
-    ).toBe('/recuperar-contrasena');
+    expect(screen.getByRole('link', { name: 'Me olvidé la contraseña' }).getAttribute('href')).toBe(
+      '/recuperar-contrasena',
+    );
     await flushSession();
   });
 
-  it('enlaza al registro', async () => {
+  it('la barra de cuenta tiene "Iniciar sesión" actual y enlaza al registro', async () => {
     renderWithSession(<LoginPage />);
 
-    expect(screen.getByRole('link', { name: 'Registrate' }).getAttribute('href')).toBe(
-      '/registrarse',
+    const nav = screen.getByRole('navigation', { name: 'Cuenta' });
+    expect(
+      within(nav).getByRole('link', { name: 'Iniciar sesión' }).getAttribute('aria-current'),
+    ).toBe('page');
+    const register = within(nav).getByRole('link', { name: 'Crear cuenta' });
+    expect(register.getAttribute('href')).toBe('/registrarse');
+    expect(register.getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
+      '/',
     );
     await flushSession();
   });
@@ -203,7 +210,7 @@ describe('/ingresar', screenTimeout, () => {
   it('sin errores no tiene violaciones de accesibilidad', async () => {
     const { container } = renderWithSession(<LoginPage />);
 
-    screen.getByRole('heading', { level: 1, name: 'Ingresar' });
+    screen.getByRole('heading', { level: 1, name: 'Tus sellos, en una sola cuenta' });
     await expectNoAxeViolations(container);
   });
 });

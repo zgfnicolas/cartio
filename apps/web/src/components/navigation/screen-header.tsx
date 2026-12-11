@@ -31,14 +31,22 @@ export type ScreenHeaderProps = {
   title: ReactNode;
   /** Lo que va a la derecha del título (un botón). */
   action?: ReactNode;
+  /** Lleva el foco al título al montarse (un cambio de estado sin navegar). */
+  focusTitle?: boolean;
 };
 
 /** "← Título" de las pantallas de segundo nivel, con el título como `h1`. */
-export function ScreenHeader({ backHref, backLabel, title, action }: ScreenHeaderProps) {
+export function ScreenHeader({
+  backHref,
+  backLabel,
+  title,
+  action,
+  focusTitle = false,
+}: ScreenHeaderProps) {
   return (
     <div className="flex items-center gap-1">
       <BackLink href={backHref} {...(backLabel ? { label: backLabel } : {})} />
-      <ScreenHeading>{title}</ScreenHeading>
+      <ScreenHeading focusOnMount={focusTitle}>{title}</ScreenHeading>
       {action !== undefined && <div className="ml-auto">{action}</div>}
     </div>
   );

@@ -1,5 +1,5 @@
 import { registerResponseSchema } from '@cartio/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ async function fillAndSubmit({ name = '', email = '', password = '', accept = fa
   if (email) await user.type(screen.getByLabelText('Email'), email);
   if (password) await user.type(screen.getByLabelText('Contraseña'), password);
   if (accept) await user.click(terms());
-  await user.click(screen.getByRole('button', { name: 'Registrarme' }));
+  await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
   return user;
 }
 
@@ -105,7 +105,7 @@ describe('/registrarse', screenTimeout, () => {
     await screen.findByRole('heading', { name: 'Revisá tu email' });
     await user.click(screen.getByRole('button', { name: 'Usar otro email' }));
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Registrate' });
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Crear cuenta' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('');
@@ -157,7 +157,7 @@ describe('/registrarse', screenTimeout, () => {
       'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
     );
     expect(document.activeElement).toBe(alert);
-    screen.getByRole('heading', { name: 'Registrate' });
+    screen.getByRole('heading', { name: 'Crear cuenta' });
   });
 
   it('con otro error lo muestra arriba y conserva lo escrito para reintentar', async () => {
@@ -170,14 +170,14 @@ describe('/registrarse', screenTimeout, () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'El servicio no está disponible. Probá de nuevo en un momento',
     );
-    screen.getByRole('heading', { name: 'Registrate' });
+    screen.getByRole('heading', { name: 'Crear cuenta' });
     expect(bodies).toHaveLength(1);
     expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ana Pérez');
     // `type="email"` saca los espacios de los bordes del valor; lo demás queda como se escribió.
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('Ana@Example.COM');
     expect(screen.getByLabelText<HTMLInputElement>('Contraseña').value).toBe('secreta-123');
     expect((terms() as HTMLInputElement).checked).toBe(true);
-    screen.getByRole('button', { name: 'Registrarme' });
+    screen.getByRole('button', { name: 'Crear cuenta' });
   });
 
   it('con una sesión abierta vuelve al inicio', async () => {
@@ -211,14 +211,23 @@ describe('/registrarse', screenTimeout, () => {
     const password = screen.getByLabelText('Contraseña');
     expect(password.getAttribute('type')).toBe('password');
     expect(password.getAttribute('autocomplete')).toBe('new-password');
-    expect(screen.getByRole('link', { name: 'Ingresá' }).getAttribute('href')).toBe('/ingresar');
+    const nav = screen.getByRole('navigation', { name: 'Cuenta' });
+    const login = within(nav).getByRole('link', { name: 'Iniciar sesión' });
+    expect(login.getAttribute('href')).toBe('/ingresar');
+    expect(login.getAttribute('aria-current')).toBeNull();
+    expect(
+      within(nav).getByRole('link', { name: 'Crear cuenta' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
+      '/',
+    );
     await flushSession();
   });
 
   it('sin errores no tiene violaciones de accesibilidad', async () => {
     const { container } = renderWithSession(<RegisterPage />);
 
-    screen.getByRole('heading', { level: 1, name: 'Registrate' });
+    screen.getByRole('heading', { level: 1, name: 'Crear cuenta' });
     await expectNoAxeViolations(container);
   });
 });

@@ -62,7 +62,7 @@ export function ForgotPasswordForm({ onSent }: ForgotPasswordFormProps) {
       </Field>
 
       <Button type="submit" loading={mutation.isPending} className="w-full">
-        Mandame el enlace
+        Mandar enlace
       </Button>
     </form>
   );

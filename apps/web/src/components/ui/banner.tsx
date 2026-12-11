@@ -80,7 +80,7 @@ export function Banner({
       <Icon aria-hidden="true" className={cn('mt-px size-5 shrink-0', ICON_COLORS[tone])} />
       <div className="min-w-0 flex-1 text-pretty">
         {title !== undefined && <strong className="font-semibold">{title}</strong>}
-        {title !== undefined && children !== undefined && ' '}
+        {title !== undefined && children != null && children !== false && ' '}
         {children}
       </div>
     </div>

@@ -74,27 +74,16 @@ export function LoginForm() {
         <FieldError />
       </Field>
 
-      <Button type="submit" loading={mutation.isPending} className="w-full">
-        Ingresar
-      </Button>
-
       <Link
         href={routes.resetPassword}
-        className="self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
+        className="-mt-2 inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
       >
-        ¿Olvidaste tu contraseña?
+        Me olvidé la contraseña
       </Link>
 
-      {/* Plan #72, decisión 10. */}
-      <p className="font-sans text-sm">
-        ¿No tenés usuario?{' '}
-        <Link
-          href={routes.register}
-          className="font-semibold text-blue underline underline-offset-4"
-        >
-          Registrate
-        </Link>
-      </p>
+      <Button type="submit" loading={mutation.isPending} className="w-full">
+        Iniciar sesión
+      </Button>
     </form>
   );
 }

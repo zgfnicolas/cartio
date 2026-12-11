@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFragmentToken } from '@/lib/auth/use-fragment-token';
 import { routes } from '@/lib/routes';
 
+import { AuthCard } from './auth-layout';
 import { ScreenHeading } from './screen-heading';
 import { emailVerificationEndpoint, SetPasswordForm } from './set-password-form';
 
@@ -76,7 +76,7 @@ export function EmailVerification() {
       <p className="text-ink-muted">
         Elegí tu contraseña para terminar. Puede ser la misma que usaste al registrarte.
       </p>
-      <Card>
+      <AuthCard>
         <SetPasswordForm
           token={fragment.token}
           endpoint={emailVerificationEndpoint}
@@ -84,7 +84,7 @@ export function EmailVerification() {
           onSuccess={() => setOutcome('done')}
           onInvalidLink={() => setOutcome('expired')}
         />
-      </Card>
+      </AuthCard>
     </section>
   );
 }

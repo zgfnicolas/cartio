@@ -133,13 +133,23 @@ Resultado y desviaciones:
 - Favoritos: "Volver al inicio" pasó a "←". El contador sale de la lista cargada.
 - Sin revisión en el navegador: las tres pantallas piden sesión y no hay una en el navegador integrado. Lo cubren los tests (contenido, foco, teclado y axe).
 
-### Fase 5 — Cuenta (I1 a I7, E1 a E4, C1 a C3, C6) · recortable
+### Fase 5 — Cuenta (I1 a I7, E1 a E4, C1 a C3, C6) · recortable · Completa
 
 | Lugar | Cambio |
 | --- | --- |
 | `ingresar`, `registrarse` | Barra segmentada de enlaces, textos del tablero, banner de error, pie "Ver el menú sin cuenta". `?next=` y enlaces de los mails intactos. |
 | `email-verification*.tsx` | `01c` y el aviso en banner `blue-soft`. |
 | `password-recovery.tsx`, `set-password-form.tsx` | `12a` a `12c`; "Guardar"; `/definir-contrasena` copia `12c`. |
+
+**Resultado de la fase 5:**
+
+- Marco común `auth-layout.tsx`: `AuthShell` (el `main`, con el logo y la columna de 480 px), `AuthCard` (sin caja en el celular, tarjeta con `shadow-lg` desde `sm`), `AuthTabs` (`SegmentedNav` "Iniciar sesión | Crear cuenta") y `AuthFooter` ("Ver el menú sin cuenta"). Lo usan las cinco páginas de sesión.
+- `/ingresar`: título "Tus sellos, en una sola cuenta", "Me olvidé la contraseña" antes del botón "Iniciar sesión". El enlace "Registrate" lo reemplaza la barra.
+- `/registrarse`: barra con "Crear cuenta" activa (el título queda solo para lectores de pantalla) y, al enviar, `01c`: círculo `blue-soft` con sobre, "Revisá tu email" y banner `info`.
+- `FormAlert` es el `Banner` de error: lo hereda toda la web (también perfil y baja), con el mismo foco y anuncio.
+- `EmailVerificationNotice`: banner `blue-soft` con el sobre, "Reenviar el enlace" y "Podés pedirlo hasta 3 veces por hora".
+- Recuperación (`12a` a `12c`): "← Recuperar contraseña" con "Mandar enlace" y el aviso de 3 pedidos por hora; "← Revisá tu correo" con el banner de éxito (el mensaje neutro de la API), la caja del enlace de 1 h y "Mandar de nuevo"; "Contraseña nueva" con la caja `sunken` de las sesiones y, si el enlace no sirve, el banner "Este enlace venció o ya se usó". El botón es "Guardar"; `/definir-contrasena` usa lo mismo.
+- Sin cambios de comportamiento: `next`, los enlaces de los mails, el foco al título al cambiar de estado y el mensaje neutro. Las diferencias con el tablero están en `screens.md`, fila 6.
 
 ### Cierre
 

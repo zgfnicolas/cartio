@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import { AuthCard, AuthFooter, AuthShell, AuthTabs } from '@/components/auth/auth-layout';
 import { LoginForm } from '@/components/auth/login-form';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export const metadata: Metadata = {
@@ -24,16 +24,24 @@ function LoginFormFallback() {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-6 px-4 py-12">
+    <AuthShell>
       <div className="flex flex-col gap-2">
-        <h1 className="font-display text-h1 font-extrabold tracking-tight">Ingresar</h1>
-        <p className="text-ink-muted">Entrá para sumar sellos y dejar reseñas.</p>
+        <h1 className="font-display text-h1 font-extrabold tracking-tight text-balance">
+          Tus sellos, en una sola cuenta
+        </h1>
+        <p className="text-ink-muted">
+          Entrá para sumar sellos y canjear recompensas en tus comercios.
+        </p>
       </div>
-      <Card>
+      <AuthCard>
+        <AuthTabs current="login" />
         <Suspense fallback={<LoginFormFallback />}>
           <LoginForm />
         </Suspense>
-      </Card>
-    </main>
+      </AuthCard>
+      <AuthFooter>
+        Los menús se ven sin registrarte. La cuenta es para sumar sellos, canjear y reseñar.
+      </AuthFooter>
+    </AuthShell>
   );
 }

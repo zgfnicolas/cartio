@@ -1,14 +1,17 @@
 'use client';
 
+import { Info } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { ScreenHeader } from '@/components/navigation/screen-header';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFragmentToken } from '@/lib/auth/use-fragment-token';
 import { routes } from '@/lib/routes';
 
+import { AuthCard } from './auth-layout';
 import { ForgotPasswordForm } from './forgot-password-form';
 import { ScreenHeading } from './screen-heading';
 import { passwordRecoveryEndpoint, SetPasswordForm } from './set-password-form';
@@ -23,8 +26,9 @@ type Outcome =
 const linkClass = 'font-sans text-sm font-semibold text-blue underline underline-offset-4';
 
 /**
- * `/recuperar-contrasena` (plan #73, decisión 2): sin token pide el enlace por email; con el
- * token del mail, la contraseña nueva. Un enlace vencido ofrece pedir otro en la misma pantalla.
+ * `/recuperar-contrasena` (plan #73, decisión 2; diseño `12a` a `12c`): sin token pide el enlace
+ * por email; con el token del mail, la contraseña nueva. Un enlace vencido ofrece pedir otro en
+ * la misma pantalla.
  */
 export function PasswordRecovery() {
   const fragment = useFragmentToken();
@@ -44,12 +48,12 @@ export function PasswordRecovery() {
 
   if (outcome?.kind === 'done') {
     return (
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col items-start gap-4">
         <ScreenHeading focusOnMount>Listo, ya tenés tu contraseña nueva</ScreenHeading>
         <p className="text-ink-muted">
           Cerramos las sesiones abiertas en todos tus dispositivos. Ingresá con tu contraseña nueva.
         </p>
-        <Button asChild className="self-start">
+        <Button asChild>
           <Link href={routes.login}>Ingresar</Link>
         </Button>
       </section>
@@ -59,17 +63,27 @@ export function PasswordRecovery() {
   if (outcome?.kind === 'sent') {
     return (
       <section className="flex flex-col gap-4">
-        <ScreenHeading focusOnMount>Revisá tu email</ScreenHeading>
-        <Card>
-          <p>{outcome.message}.</p>
-          {/* RN-22: el enlace de recuperación vence a la hora (lo decide la API). */}
-          <p className="text-sm text-ink-muted">
-            El enlace vence en una hora. Si no lo ves en unos minutos, revisá la carpeta de spam.
-          </p>
-          <Link href={routes.login} className={linkClass}>
-            Volver a ingresar
-          </Link>
-        </Card>
+        <ScreenHeader
+          backHref={routes.login}
+          backLabel="Volver al ingreso"
+          title="Revisá tu correo"
+          focusTitle
+        />
+        {/* HU-23: el mismo mensaje exista o no la cuenta; lo manda la API. */}
+        <Banner tone="success" title={`${outcome.message}.`}>
+          Mostramos este mismo mensaje exista o no la cuenta, para proteger tus datos.
+        </Banner>
+        {/* RN-22: el enlace de recuperación vence a la hora (lo decide la API). */}
+        <div className="rounded-md border-2 border-ink bg-paper p-3 text-sm">
+          El enlace vence en <strong className="font-semibold">1 h</strong> y sirve una sola vez.
+          ¿No llegó? Revisá spam o promociones.
+        </div>
+        <Button variant="secondary" onClick={() => setOutcome({ kind: 'requesting' })}>
+          Mandar de nuevo
+        </Button>
+        <Link href={routes.login} className={linkClass}>
+          Volver a ingresar
+        </Link>
       </section>
     );
   }
@@ -79,51 +93,56 @@ export function PasswordRecovery() {
   if (requesting) {
     return (
       <section className="flex flex-col gap-4">
-        <ScreenHeading focusOnMount={changed}>Recuperá tu contraseña</ScreenHeading>
+        <ScreenHeader
+          backHref={routes.login}
+          backLabel="Volver al ingreso"
+          title="Recuperar contraseña"
+          focusTitle={changed}
+        />
         <p className="text-ink-muted">
-          Escribí el email con el que te registraste y te mandamos un enlace para que definas una
+          Escribí el email de tu cuenta. Si existe, te mandamos un enlace para elegir una contraseña
           nueva.
         </p>
-        <Card>
+        <AuthCard>
           <ForgotPasswordForm onSent={(message) => setOutcome({ kind: 'sent', message })} />
           <Link href={routes.login} className={linkClass}>
             Volver a ingresar
           </Link>
-        </Card>
+        </AuthCard>
+        <Banner tone="warning" icon={Info} announce={false}>
+          Podés pedir el enlace hasta 3 veces por hora.
+        </Banner>
       </section>
     );
   }
 
-  if (outcome?.kind === 'expired' || fragment.status === 'invalid') {
-    return (
-      <section className="flex flex-col gap-4">
-        <ScreenHeading focusOnMount={changed}>El enlace no es válido o venció</ScreenHeading>
-        {/* RN-22: un solo uso y una hora de vigencia. */}
-        <p className="text-ink-muted">
-          Cada enlace sirve una sola vez y dura una hora. Pedí otro y usalo apenas te llegue.
-        </p>
-        <Button className="self-start" onClick={() => setOutcome({ kind: 'requesting' })}>
-          Pedir otro enlace
-        </Button>
-      </section>
-    );
-  }
+  // Con el enlace del mail, el formulario; si la API lo rechazó o no sirve, el aviso.
+  const showForm = fragment.status === 'valid' && outcome?.kind !== 'expired';
 
   return (
     <section className="flex flex-col gap-4">
-      <ScreenHeading>Definí tu contraseña nueva</ScreenHeading>
-      <p className="text-ink-muted">
-        Al guardarla cerramos las sesiones abiertas en todos tus dispositivos.
-      </p>
-      <Card>
-        <SetPasswordForm
-          token={fragment.token}
-          endpoint={passwordRecoveryEndpoint}
-          submitLabel="Guardar contraseña"
-          onSuccess={() => setOutcome({ kind: 'done' })}
-          onInvalidLink={() => setOutcome({ kind: 'expired' })}
-        />
-      </Card>
+      <ScreenHeading focusOnMount={changed}>Contraseña nueva</ScreenHeading>
+      {showForm ? (
+        <AuthCard>
+          <SetPasswordForm
+            token={fragment.token}
+            endpoint={passwordRecoveryEndpoint}
+            submitLabel="Guardar"
+            onSuccess={() => setOutcome({ kind: 'done' })}
+            onInvalidLink={() => setOutcome({ kind: 'expired' })}
+          />
+        </AuthCard>
+      ) : (
+        <>
+          {/* RN-22: un solo uso y una hora de vigencia. */}
+          <Banner tone="error" title="Este enlace venció o ya se usó." announce={false}>
+            Pedí uno nuevo; dura 1 h.
+          </Banner>
+          <Button className="self-start" onClick={() => setOutcome({ kind: 'requesting' })}>
+            Pedir otro enlace
+          </Button>
+        </>
+      )}
     </section>
   );
 }

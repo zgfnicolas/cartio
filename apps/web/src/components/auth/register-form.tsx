@@ -133,7 +133,7 @@ export function RegisterForm({ onRegistered }: RegisterFormProps) {
       </Field>
 
       <Button type="submit" loading={mutation.isPending} className="w-full">
-        Registrarme
+        Crear cuenta
       </Button>
     </form>
   );

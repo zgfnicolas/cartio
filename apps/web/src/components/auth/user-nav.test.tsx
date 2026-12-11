@@ -94,7 +94,7 @@ describe('UserNav', screenTimeout, () => {
     const first = renderWithSession(<LoginPage />);
     await user.type(screen.getByLabelText('Email'), 'ana@example.com');
     await user.type(screen.getByLabelText('Contraseña'), 'secreta-123');
-    await user.click(screen.getByRole('button', { name: 'Ingresar' }));
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('/'));
 
     // Recargar: se desmonta todo y la pestaña nueva arranca sin token, solo con la marca.
