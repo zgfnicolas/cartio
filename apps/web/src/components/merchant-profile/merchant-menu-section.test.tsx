@@ -51,17 +51,43 @@ describe('MerchantMenuSection', () => {
   it('rn14 muestra Puntuación accesible desde 3 reseñas y "Nuevo" antes, con agotados tachados', async () => {
     const { container } = render(<MerchantMenuSection menu={sampleMenu} />);
 
-    const flatWhite = screen.getByRole('heading', { level: 4, name: 'Flat White' }).closest('li')!;
-    within(flatWhite).getByLabelText('Puntuación: 4,6 sobre 5, 7 reseñas');
-    within(flatWhite).getByText('4,6');
-    within(flatWhite).getByText('(7)');
+    const flatWhite = screen.getByRole('heading', { level: 3, name: 'Flat White' }).closest('li')!;
+    expect(flatWhite.textContent).toContain('Puntuación 4,6');
+    expect(flatWhite.textContent).toContain('(7 reseñas)');
 
-    const chaiHeading = screen.getByRole('heading', { level: 4, name: 'Chai Latte' });
+    const chaiHeading = screen.getByRole('heading', { level: 3, name: 'Chai Latte' });
     expect(chaiHeading.className).toContain('line-through');
     const chai = chaiHeading.closest('li')!;
     within(chai).getByText('Nuevo');
-    within(chai).getByText('Agotado');
+    // Agotado: fondo `sunken`, sin sombra, precio tachado y "Agotado hoy".
+    within(chai).getByText('Agotado hoy');
+    expect(within(chai).getByText('$ 4.100').className).toContain('line-through');
+    const chaiCard = chai.querySelector('[data-slot="card"]')!;
+    expect(chaiCard.classList).toContain('bg-sunken');
+    expect(chaiCard.classList).toContain('shadow-none');
+    // Sin foto: el cuadrado punteado con "Sin foto".
+    within(chai).getByText('Sin foto');
 
     await expectNoAxeViolations(container);
+  });
+
+  it('los chips de categorías llevan a su sección, con un h2 por categoría y el pie de precios', () => {
+    render(<MerchantMenuSection menu={sampleMenu} />);
+    const nav = screen.getByRole('navigation', { name: 'Categorías del menú' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      const target = document.getElementById(link.getAttribute('href')!.slice(1));
+      expect(target).not.toBeNull();
+      within(target!).getByRole('heading', { level: 2, name: link.textContent });
+    }
+    screen.getByText(
+      'Precios en pesos. El menú es para consultar: los pedidos se hacen en el mostrador.',
+    );
+  });
+
+  it('sin productos muestra el vacío sin tarjeta', () => {
+    render(<MerchantMenuSection menu={{ ...sampleMenu, categories: [] }} />);
+    screen.getByRole('heading', { level: 2, name: 'Este comercio todavía no cargó su menú' });
   });
 });

@@ -22,7 +22,14 @@ import {
 import { MerchantProfileScreen } from './merchant-profile-screen';
 
 const pushMock = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }));
+const replaceMock = vi.fn((url: string) => {
+  currentSearch = url.startsWith('?') ? url.slice(1) : '';
+});
+let currentSearch = '';
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  useSearchParams: () => new URLSearchParams(currentSearch),
+}));
 
 const fullProfile = merchantProfileResponseSchema.parse({
   id: '00000000-0000-4000-8000-000000000001',
@@ -177,6 +184,7 @@ function renderScreen(slug = 'cafe-sur', tab: Tab = createTab()) {
 const screenTimeout = { timeout: 15_000 };
 
 afterEach(() => {
+  currentSearch = '';
   localStorage.clear();
   window.history.replaceState({}, '', '/');
   pushMock.mockClear();
@@ -203,10 +211,28 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     deferred.resolve();
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
-    await screen.findByText('Todavía no hay reseñas para este comercio.');
   });
 
-  it('rn14 rn41 muestra ficha completa, horarios, servicios, pagos, contactos, menú ordenado con agotado tachado y pasa axe', async () => {
+  it('el esqueleto reserva la portada aunque el comercio no tenga, para que nada salte', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () =>
+        HttpResponse.json({ ...fullProfile, coverUrl: null }),
+      ),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
+    );
+    const { container } = renderScreen();
+    expect(container.querySelector('[data-slot="skeleton"].h-37\\.5')).not.toBeNull();
+    await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+    // Sin portada: el bloque de la misma altura con las iniciales.
+    const coverBlock = container.querySelector('.h-37\\.5');
+    expect(coverBlock?.textContent).toBe('CS');
+  });
+
+  it('rn14 rn41 muestra la ficha del tablero: encabezado, datos, acciones y pestañas, y pasa axe', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Lunes 14/12/2026 a las 10:00 de Argentina.
+    vi.setSystemTime(new Date('2026-12-14T13:00:00Z'));
     server.use(
       http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
       http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
@@ -214,68 +240,52 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     );
 
     const { container } = renderScreen();
-
-    const headerCard = (
+    const article = (
       await screen.findByRole('heading', { level: 1, name: 'Café Sur' })
-    ).closest<HTMLElement>('[data-slot="card"]')!;
-    within(headerCard).getByText('Café de especialidad y pastelería casera.');
-    within(headerCard).getByText('Av. Corrientes 1234');
-    within(headerCard).getByText('Abierto ahora');
-    within(headerCard).getByText('4,7');
-    within(headerCard).getByText('(18)');
-    expect(within(headerCard).getByLabelText('Rango de precio: 2 de 4').textContent).toBe('$$');
+    ).closest<HTMLElement>('article')!;
+    vi.useRealTimers();
 
-    // Contactos, servicios, medios de pago y horarios
-    expect(screen.getByRole('link', { name: '+54 11 4321-0000' }).getAttribute('href')).toBe(
-      'tel:+541143210000',
+    // Encabezado: "←" y "Favorito" (P1). Ya no está "Volver a comercios".
+    expect(within(article).getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByText('Volver a comercios')).toBeNull();
+
+    // Nombre, tipo, precio y Puntuación (P3).
+    // "Cafetería" es el tipo (badge) y también una categoría del menú.
+    expect(
+      within(article)
+        .getAllByText('Cafetería')
+        .some((element) => element.closest('[data-slot="badge"]')),
+    ).toBe(true);
+    within(article).getByText('Rango de precio: 2 de 4');
+    expect(article.textContent).toContain('Puntuación 4,7');
+    within(article).getByText('(18 reseñas)');
+    within(article).getByText('Café de especialidad y pastelería casera.');
+
+    // Datos en líneas (P4, P5): dirección, abierto con el horario de hoy, servicios y pagos.
+    within(article).getByText('Av. Corrientes 1234');
+    within(article).getByText('Abierto');
+    within(article).getByText('· hoy de 08:00 a 20:00');
+    within(article).getByText('Ver todos los horarios');
+    within(article).getByText('08:00 a 20:00');
+    within(article).getByText('24 hs');
+    expect(article.textContent).toContain('Wi-Fi · Mesas afuera');
+    expect(article.textContent).toContain('Efectivo · Transferencia o QR');
+
+    // Acciones (P6): "Cómo llegar", "Llamar", WhatsApp y redes.
+    expect(screen.getByRole('link', { name: 'Cómo llegar' }).getAttribute('href')).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=-34.6037%2C-58.3816',
     );
+    expect(
+      screen.getByRole('link', { name: 'Llamar al +54 11 4321-0000' }).getAttribute('href'),
+    ).toBe('tel:+541143210000');
     expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(
       'https://wa.me/5491155550000',
     );
     expect(screen.getByRole('link', { name: 'Instagram' }).getAttribute('href')).toBe(
       'https://instagram.com/cafesur',
     );
-    screen.getByText('Wi-Fi');
-    screen.getByText('Mesas afuera');
-    screen.getByText('Efectivo');
-    screen.getByText('Transferencia o QR');
-    screen.getByText('08:00 a 20:00');
-    screen.getByText('24 hs');
 
-    // Menú: categorías ordenadas por sortOrder y categoría vacía filtrada
-    await screen.findByRole('heading', { level: 3, name: 'Cafetería' });
-    const menuSection = screen.getByRole('region', { name: 'Menú' });
-    expect(within(menuSection).queryByRole('heading', { level: 3, name: 'Sin ítems' })).toBeNull();
-    const categoryHeadings = within(menuSection)
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent);
-    expect(categoryHeadings).toEqual(['Cafetería', 'Pastelería']);
-
-    // Ítems ordenados y RN-14 en producto con puntuación
-    const itemHeadings = screen
-      .getAllByRole('heading', { level: 4 })
-      .map((heading) => heading.textContent);
-    expect(itemHeadings).toEqual(['Flat White', 'Cortado', 'Medialuna sin TACC']);
-
-    const flatWhiteCard = screen
-      .getByRole('heading', { level: 4, name: 'Flat White' })
-      .closest('li')!;
-    within(flatWhiteCard).getByText('$ 3.800');
-    within(flatWhiteCard).getByText('4,8');
-    within(flatWhiteCard).getByText('(10)');
-    within(flatWhiteCard).getByText('Vegano');
-
-    const unavailableHeading = screen.getByRole('heading', {
-      level: 4,
-      name: 'Medialuna sin TACC',
-    });
-    expect(unavailableHeading.className).toContain('line-through');
-    const unavailableCard = unavailableHeading.closest('li')!;
-    within(unavailableCard).getByText('Agotado');
-    within(unavailableCard).getByText('Nuevo');
-    within(unavailableCard).getByText('Sin TACC');
-
-    // Imágenes: portada y logo eager + foto del plato lazy
+    // Portada y logo cargan de inmediato.
     const images = [...container.querySelectorAll('img')];
     expect(
       images.some(
@@ -285,17 +295,66 @@ describe('MerchantProfileScreen', screenTimeout, () => {
       ),
     ).toBe(true);
     expect(images.some((img) => img.getAttribute('src') === fullProfile.logoUrl)).toBe(true);
-    expect(images.some((img) => img.getAttribute('loading') === 'lazy')).toBe(true);
 
-    // Reseñas en la ficha
-    await screen.findByRole('heading', { level: 2, name: 'Reseñas' });
-    screen.getByText('Muy recomendable');
-    screen.getByText('¡Gracias por visitarnos!');
+    // Pestañas (P7): Menú por defecto, con las categorías ordenadas y la vacía filtrada.
+    screen.getByRole('tab', { name: 'Menú', selected: true });
+    screen.getByRole('tab', { name: 'Reseñas (18)', selected: false });
+    const menuPanel = screen.getByRole('tabpanel', { name: 'Menú' });
+    await within(menuPanel).findByRole('heading', { level: 2, name: 'Cafetería' });
+    expect(
+      within(menuPanel)
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Cafetería', 'Pastelería']);
+    expect(
+      within(menuPanel)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Flat White', 'Cortado', 'Medialuna sin TACC']);
+    expect(
+      within(menuPanel).getByRole('heading', { level: 3, name: 'Medialuna sin TACC' }).className,
+    ).toContain('line-through');
+    expect(screen.queryByText('Muy recomendable')).toBeNull();
 
     await expectNoAxeViolations(container);
   });
 
-  it('rn14 rn41 muestra comercio "Nuevo" cerrado sin horarios, menú, servicios, pagos ni imágenes', async () => {
+  it('cambiar a "Reseñas" muestra solo las reseñas y deja la pestaña en la URL', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(fullReviews)),
+    );
+    const user = userEvent.setup();
+    const { rerender } = renderScreen();
+
+    await user.click(await screen.findByRole('tab', { name: 'Reseñas (18)' }));
+    expect(replaceMock).toHaveBeenCalledWith('?tab=resenas', { scroll: false });
+    rerender(<MerchantProfileScreen slug="cafe-sur" />);
+
+    const reviewsPanel = await screen.findByRole('tabpanel', { name: 'Reseñas (18)' });
+    within(reviewsPanel).getByRole('heading', { level: 2, name: 'Reseñas verificadas' });
+    await within(reviewsPanel).findByText('Muy recomendable');
+    screen.getByText('¡Gracias por visitarnos!');
+    expect(screen.queryByRole('heading', { name: 'Cafetería' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Menú' }));
+    expect(replaceMock).toHaveBeenLastCalledWith('/', { scroll: false });
+  });
+
+  it('abre en "Reseñas" si la URL lo pide', async () => {
+    currentSearch = 'tab=resenas';
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(fullReviews)),
+    );
+    renderScreen();
+    await screen.findByRole('tab', { name: 'Reseñas (18)', selected: true });
+    await screen.findByText('Muy recomendable');
+  });
+
+  it('rn14 rn41 muestra un comercio "Nuevo" cerrado sin horarios, menú, servicios, pagos ni imágenes', async () => {
     const minimalProfile = merchantProfileResponseSchema.parse({
       ...fullProfile,
       slug: 'nuevo-local',
@@ -329,18 +388,20 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     const { container } = renderScreen('nuevo-local');
 
-    const headerCard = (
+    const article = (
       await screen.findByRole('heading', { level: 1, name: 'Panadería Sol' })
-    ).closest<HTMLElement>('[data-slot="card"]')!;
-    within(headerCard).getByText('Panadería');
-    within(headerCard).getByText('Nuevo');
-    within(headerCard).getByText('Cerrado');
-    within(headerCard).getByText('P');
-    screen.getByText('Este comercio todavía no cargó sus horarios.');
-    screen.getByText('Sin servicios informados.');
-    screen.getByText('Sin medios de pago informados.');
-    await screen.findByText('Este comercio todavía no cargó su menú.');
-    await screen.findByText('Todavía no hay reseñas para este comercio.');
+    ).closest<HTMLElement>('article')!;
+    within(article).getByText('Panadería');
+    within(article).getByText('Nuevo');
+    within(article).getByText('Cerrado');
+    within(article).getByText('Este comercio todavía no cargó sus horarios.');
+    expect(screen.queryByRole('link', { name: /Llamar/ })).toBeNull();
+    // Sin portada ni logo: iniciales en el bloque de la portada y en el círculo.
+    expect(within(article).getAllByText('PS')).toHaveLength(2);
+    await screen.findByRole('heading', {
+      level: 2,
+      name: 'Este comercio todavía no cargó su menú',
+    });
     expect(container.querySelector('img')).toBeNull();
 
     await expectNoAxeViolations(container);
@@ -406,7 +467,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
 
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 3, name: 'Cafetería' })).toBeTruthy(),
+      expect(screen.getByRole('heading', { level: 2, name: 'Cafetería' })).toBeTruthy(),
     );
   });
 

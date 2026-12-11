@@ -151,7 +151,7 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     await expectNoAxeViolations(container);
 
     deferred.resolve();
-    await screen.findByText('Todavía no hay reseñas para este comercio.');
+    await screen.findByRole('heading', { level: 3, name: 'Todavía no hay reseñas' });
   });
 
   it('rn13 rn14 rn18 rn23 rn40 muestra productos, fotos con diálogo ampliado, respuesta del dueño, paginación y pasa axe', async () => {
@@ -172,13 +172,17 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     const { container } = renderSection();
 
     await screen.findByText('El mejor flat white del barrio');
-    screen.getByLabelText('Puntuación del comercio: 4,7 sobre 5, 18 reseñas');
+    screen.getByRole('heading', { level: 2, name: 'Reseñas verificadas' });
+    screen.getByText('Más nuevas primero');
+    screen.getByText('(18 reseñas)');
+    expect(screen.getAllByText('Visita verificada').length).toBeGreaterThan(0);
     screen.getByText('Lucía');
-    screen.getByText('Buena atención');
-    screen.getByText('Merienda');
-    screen.getByText('En el comercio');
-    screen.getByText('Gasto aprox.: $ 9.500');
-    screen.getByText('Volvería');
+    screen.getByText(/Buena atención/);
+    // La franja va en la línea de la puntuación; el resto del contexto, en una línea compacta.
+    screen.getByText('merienda');
+    screen.getByText(/En el comercio/);
+    screen.getByText(/Gasto aprox\.: \$ 9\.500/);
+    screen.getByText(/Volvería/);
     screen.getByText('Comida:');
     screen.getByText('4/5');
     // Fechas en hora de Argentina (RN-40) y marcas de edición en reseña y respuesta (RN-13, RN-18)
@@ -193,7 +197,9 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     screen.getByText('No recomendado');
 
     // Respuesta del dueño (RN-18)
-    screen.getByText('Respuesta del comercio');
+    const replyBox = screen.getByText('Respuesta del comercio').closest('div')!;
+    expect(replyBox.classList).toContain('border-l-4');
+    expect(replyBox.classList).toContain('bg-sunken');
     screen.getByText('¡Muchas gracias Lucía! Te esperamos pronto.');
 
     // Fotos ordenadas por sortOrder y diálogo ampliado con axe sobre document.body
@@ -246,7 +252,7 @@ describe('MerchantReviewsSection', screenTimeout, () => {
     await screen.findByText('El mejor flat white del barrio');
     screen.getByText('Usuario dado de baja');
     screen.getByText('Nuevo');
-    expect(screen.queryByText('Todavía no hay reseñas para este comercio.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Todavía no hay reseñas' })).toBeNull();
     await expectNoAxeViolations(container);
   });
 
@@ -255,7 +261,7 @@ describe('MerchantReviewsSection', screenTimeout, () => {
 
     const { container } = renderSection({ averageScore: null, reviewCount: 0, isNew: true });
 
-    await screen.findByText('Todavía no hay reseñas para este comercio.');
+    await screen.findByRole('heading', { level: 3, name: 'Todavía no hay reseñas' });
     screen.getByText('Nuevo');
     await expectNoAxeViolations(container);
   });

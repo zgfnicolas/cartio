@@ -91,3 +91,41 @@ export function buildPhoneHref(phone: string): string | null {
   const cleaned = phone.trim().replaceAll(/(?!^\+)[^\d]/g, '');
   return /\d/.test(cleaned) ? `tel:${cleaned}` : null;
 }
+
+// RN-40: el día se cuenta con la hora de Argentina, no con la del navegador.
+const argentinaWeekdayFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  weekday: 'short',
+});
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+/** Día de la semana en Argentina (0 = Domingo .. 6 = Sábado). */
+export function argentinaDayOfWeek(now: Date): number {
+  return WEEKDAY_INDEX[argentinaWeekdayFormatter.format(now)] ?? now.getDay();
+}
+
+/**
+ * Horario de hoy para la línea de la ficha (RN-41): "hoy de 08:00 a 20:00", "hoy de 08:00 a 12:00
+ * y de 16:00 a 20:00", "hoy las 24 hs" o "hoy no abre".
+ */
+export function formatTodayHours(openingHours: readonly OpeningHours[], now: Date): string {
+  const today = groupOpeningHours(openingHours)[argentinaDayOfWeek(now)];
+  const ranges = today?.ranges ?? [];
+  if (ranges.length === 0) return 'hoy no abre';
+  if (ranges.includes('24 hs')) return 'hoy las 24 hs';
+  return `hoy ${ranges.map((range) => `de ${range}`).join(' y ')}`;
+}
+
+/** Enlace de Google Maps con el recorrido hasta el comercio (HU-05). */
+export function buildDirectionsHref(location: { latitude: number; longitude: number }): string {
+  const destination = `${location.latitude},${location.longitude}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+}

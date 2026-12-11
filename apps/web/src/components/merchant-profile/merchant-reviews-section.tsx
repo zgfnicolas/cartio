@@ -5,6 +5,7 @@ import { MessageSquareText, Star } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
@@ -31,31 +32,30 @@ export function MerchantReviewsSection({
   const reviews = reviewsQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section aria-labelledby="merchant-reviews-heading" className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="merchant-reviews-heading"
-          className="flex items-center gap-2 font-display text-2xl font-extrabold"
-        >
-          <MessageSquareText aria-hidden="true" className="size-6 shrink-0" />
-          Reseñas
+    <section aria-labelledby="merchant-reviews-heading" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="merchant-reviews-heading" className="font-display text-xl font-bold">
+          Reseñas verificadas
         </h2>
-
-        {hasScore ? (
-          <span
-            aria-label={`Puntuación del comercio: ${formatScore(averageScore)} sobre 5, ${reviewCount} reseñas`}
-            className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink"
-          >
-            <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
-            <span>{formatScore(averageScore)}</span>
-            <span className="font-normal text-ink-muted">
-              ({reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'})
-            </span>
-          </span>
-        ) : (
-          <Badge variant="tag">Nuevo</Badge>
-        )}
+        <p className="text-xs text-ink-muted">Más nuevas primero</p>
       </div>
+
+      {hasScore ? (
+        <p className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink">
+          <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
+          <span>
+            <span className="sr-only">Puntuación del comercio: </span>
+            {formatScore(averageScore)}
+          </span>
+          <span className="font-normal text-ink-muted">
+            ({reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'})
+          </span>
+        </p>
+      ) : (
+        <Badge variant="tag" className="self-start">
+          Nuevo
+        </Badge>
+      )}
 
       {reviewsQuery.isPending ? (
         <div role="status" aria-busy="true" className="flex flex-col gap-4">
@@ -88,9 +88,9 @@ export function MerchantReviewsSection({
           </Button>
         </Card>
       ) : reviews.length === 0 ? (
-        <Card>
-          <p className="text-sm text-ink-muted">Todavía no hay reseñas para este comercio.</p>
-        </Card>
+        <EmptyState icon={<MessageSquareText />} title="Todavía no hay reseñas" titleAs="h3">
+          Las reseñas las dejan clientes con una visita verificada en este comercio.
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-4">
           <ul className="flex flex-col gap-4">

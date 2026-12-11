@@ -1,7 +1,7 @@
 # Plan: pantallas implementadas según el artefacto de diseño (#198)
 
 Fecha: 2026-12-11 · Spec 9 (#22), toca pantallas de #21 · Rama: `feat/198-pantallas-segun-el-artefacto`
-Estado: fases 1 y 2 completas; la 2, pendiente de revisión antes del commit.
+Estado: fases 1 a 3 completas; la 3, pendiente de revisión antes del commit.
 
 ## Objetivo y alcance
 
@@ -92,7 +92,7 @@ Resultado y desviaciones:
 - La barra de desplazamiento de la fila queda visible, como pedía #188.
 - Revisión en el navegador contra la API local: celular y escritorio, hoja abierta, filtros aplicados en la URL, chips quitables y el vacío con la puntuación mínima.
 
-### Fase 3 — Ficha, menú y reseñas (P1 a P11, R1 a R4; P12 y P13 si sobra tiempo; "Cómo llegar" opcional)
+### Fase 3 — Ficha, menú y reseñas (P1 a P11, R1 a R4; P12 y P13 si sobra tiempo; "Cómo llegar" opcional) · Completa
 
 | Lugar | Cambio |
 | --- | --- |
@@ -100,6 +100,20 @@ Resultado y desviaciones:
 | `merchant-menu-section.tsx` | Chips de categorías que llevan a cada `h2`; tarjeta de producto con foto de 80 px a la izquierda, "Sin foto" y "Agotado hoy" tachado; pie de precios. |
 | `merchant-reviews-section.tsx`, `merchant-review-card.tsx` | "Reseñas verificadas", "Visita verificada", línea compacta, productos en una línea, aspectos, "Volvería" y "Recomendado" en `caption`, respuesta en caja `sunken` con borde izquierdo; vacío con `EmptyState`. |
 | `merchant-hours-list.tsx`, `merchant-profile-skeleton.tsx` | Horario de hoy y esqueleto con la forma final (CLS cercano a 0, con y sin portada). |
+
+Resultado y desviaciones:
+
+- "Cómo llegar" (Azul) entró: la ficha ya trae `location`, así que abre el recorrido de Google Maps con la latitud y la longitud. #97 sigue con el mapa.
+- `FavoriteButton` suma `appearance="labeled"`: el Secundario "Favorito" de la ficha, con el mismo corazón y la misma lógica que la tarjeta.
+- El horario de hoy (`formatTodayHours`) usa el día de Argentina (RN-40), con varias franjas, "las 24 hs" y "no abre". La semana entera queda en `<details>` "Ver todos los horarios".
+- Servicios y medios de pago van en una línea cada uno; si el comercio no cargó ninguno, la línea no aparece (antes decía "Sin servicios informados").
+- "Llamar" reemplaza al botón con el número; el `aria-label` lleva el número. WhatsApp y redes quedan como enlaces debajo.
+- El logo se queda al lado del nombre (el tablero no lo dibuja, pero el dueño lo carga).
+- Pestañas con `SegmentedTabs`: la elegida va en `?tab=resenas` con `router.replace`, así no suma historial. La página envuelve la ficha en `Suspense` por `useSearchParams`.
+- Menú: un `h2` por categoría y `h3` por producto. Los chips de categorías son enlaces a cada sección y quedan fijos arriba al desplazarse (P12, sin la sombra al fijarse). La puntuación del producto se queda.
+- Reseñas: la franja horaria pasa a la línea de la puntuación; las etiquetas y el resto del contexto, a una línea compacta. Las etiquetas y comentarios de cada producto se quedan.
+- La ficha va en una columna de 480 px centrada también en escritorio (P13).
+- Revisión en el navegador: celular y escritorio, pestañas con la URL. El comercio de demo no tiene menú ni reseñas: la tarjeta de producto y la reseña se verificaron con tests.
 
 ### Fase 4 — Favoritos, perfil y baja (V1 a V3, U1 a U6, B1 a B6)
 

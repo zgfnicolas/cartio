@@ -18,9 +18,11 @@ import { cn } from '@/lib/utils';
 export type FavoriteButtonProps = {
   merchant: MerchantCard | MerchantProfileResponse;
   className?: string;
+  /** `icon`: el corazón solo, en la tarjeta. `labeled`: Secundario "Favorito", en la ficha. */
+  appearance?: 'icon' | 'labeled';
 };
 
-export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
+export function FavoriteButton({ merchant, className, appearance = 'icon' }: FavoriteButtonProps) {
   const router = useRouter();
   const { status } = useSession();
   const favorites = useFavorites();
@@ -39,12 +41,17 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
   const selected = favorites.data?.items.some((item) => item.id === merchant.id) ?? false;
 
   if (status === 'checking' || (status === 'authenticated' && favorites.isPending)) {
-    return <Skeleton className={cn('size-11 rounded-full', className)} />;
+    return (
+      <Skeleton
+        className={cn(appearance === 'labeled' ? 'h-11 w-32' : 'size-11 rounded-full', className)}
+      />
+    );
   }
 
   if (status === 'visitor') {
     return (
       <HeartButton
+        appearance={appearance}
         selected={false}
         aria-label={`Ingresá para marcar ${merchant.name} como favorito`}
         className={className}
@@ -62,6 +69,7 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
     if (favorites.error instanceof ApiError && favorites.error.status === 403) return null;
     return (
       <HeartButton
+        appearance={appearance}
         selected={false}
         disabled
         aria-label={`Favorito de ${merchant.name} no disponible`}
@@ -75,6 +83,7 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
   return (
     <div className={cn('flex flex-col items-end gap-2', className)}>
       <HeartButton
+        appearance={appearance}
         selected={selected}
         aria-label={`Favorito de ${merchant.name}`}
         aria-pressed={selected}
@@ -104,6 +113,7 @@ export function FavoriteButton({ merchant, className }: FavoriteButtonProps) {
 type HeartButtonProps = ComponentProps<'button'> & {
   selected: boolean;
   loading?: boolean;
+  appearance: 'icon' | 'labeled';
 };
 
 function blockClick(event: MouseEvent<HTMLButtonElement>) {
@@ -116,10 +126,30 @@ function blockClick(event: MouseEvent<HTMLButtonElement>) {
 function HeartButton({
   selected,
   loading = false,
+  appearance,
   className,
   onClick,
   ...props
 }: HeartButtonProps) {
+  const heart = (
+    <Heart aria-hidden="true" className={cn('size-6', selected ? 'fill-orange' : 'fill-paper')} />
+  );
+
+  if (appearance === 'labeled') {
+    return (
+      <Button
+        variant="secondary"
+        {...props}
+        loading={loading}
+        onClick={onClick}
+        className={cn('[&_svg]:size-5', className)}
+      >
+        {heart}
+        Favorito
+      </Button>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -134,7 +164,7 @@ function HeartButton({
         className,
       )}
     >
-      <Heart aria-hidden="true" className={cn('size-6', selected ? 'fill-orange' : 'fill-paper')} />
+      {heart}
     </button>
   );
 }

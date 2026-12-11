@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  argentinaDayOfWeek,
+  buildDirectionsHref,
   buildPhoneHref,
   buildWhatsappHref,
   formatPriceArs,
   formatPriceRange,
   formatPriceRangeLabel,
   formatScore,
+  formatTodayHours,
   groupOpeningHours,
 } from './format';
 
@@ -59,5 +62,41 @@ describe('formateadores de la ficha del comercio', () => {
     expect(buildWhatsappHref('sin numeros')).toBeNull();
     expect(buildPhoneHref('+54 11 4321-0000')).toBe('tel:+541143210000');
     expect(buildPhoneHref('---')).toBeNull();
+  });
+});
+
+describe('formatTodayHours', () => {
+  const hours = [
+    { dayOfWeek: 1, opensAt: '08:00', closesAt: '12:00' },
+    { dayOfWeek: 1, opensAt: '16:00', closesAt: '20:00' },
+    { dayOfWeek: 6, opensAt: '00:00', closesAt: '00:00' },
+  ];
+
+  it('rn41 junta las franjas de hoy', () => {
+    // Lunes 14/12/2026 a las 10:00 de Argentina.
+    expect(formatTodayHours(hours, new Date('2026-12-14T13:00:00Z'))).toBe(
+      'hoy de 08:00 a 12:00 y de 16:00 a 20:00',
+    );
+  });
+
+  it('rn41 dice "las 24 hs" y "no abre"', () => {
+    expect(formatTodayHours(hours, new Date('2026-12-19T15:00:00Z'))).toBe('hoy las 24 hs');
+    expect(formatTodayHours(hours, new Date('2026-12-15T15:00:00Z'))).toBe('hoy no abre');
+  });
+
+  it('rn40 usa el día de Argentina aunque en UTC ya sea el siguiente', () => {
+    // Lunes 23:30 en Argentina = martes 02:30 UTC.
+    expect(argentinaDayOfWeek(new Date('2026-12-15T02:30:00Z'))).toBe(1);
+    expect(formatTodayHours(hours, new Date('2026-12-15T02:30:00Z'))).toBe(
+      'hoy de 08:00 a 12:00 y de 16:00 a 20:00',
+    );
+  });
+});
+
+describe('buildDirectionsHref', () => {
+  it('arma el recorrido de Google Maps hasta la ubicación', () => {
+    expect(buildDirectionsHref({ latitude: -34.6037, longitude: -58.3816 })).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=-34.6037%2C-58.3816',
+    );
   });
 });
