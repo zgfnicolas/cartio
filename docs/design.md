@@ -21,7 +21,7 @@ Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y col
 | `sunken` | #f6eddc | Superficies secundarias | `ink` o `ink-muted` (6,2:1) |
 | `ink` | #111111 | Texto, bordes, sombras | — |
 | `orange` | #ff6125 | Acción principal, marca | **solo `ink`** (6,3:1) |
-| `blue` | #375ac7 | Enlaces, selección, pin del mapa, foco | **solo blanco** (6,1:1) |
+| `blue` | #375ac7 | Enlaces (como texto sobre `cream`, 5,7:1), selección, pin del mapa, foco | **solo blanco** (6,1:1) |
 | `mustard` | #d7b324 | Estrellas y puntuación | `ink` (9,3:1) |
 | `lime` | #cdf546 | Sello obtenido, recompensa disponible | `ink` (15:1) |
 | `error` | #b42318 | Errores y acciones destructivas; como texto sobre `cream` (6,1:1) | blanco (6,6:1) |
@@ -102,7 +102,7 @@ Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `sp
 
 ## Íconos
 
-`lucide-react`, que ya viene con shadcn/ui: trazo de 2px (el mismo grosor que los bordes), 20px dentro de botones y 24px en navegación, siempre en `ink` o en el color del texto que acompañan. Sin íconos rellenos ni emojis en la interfaz.
+`lucide-react`, que ya viene con shadcn/ui: trazo de 2px (el mismo grosor que los bordes), 20px dentro de botones y 24px en navegación, siempre en `ink` o en el color del texto que acompañan. Sin íconos rellenos ni emojis en la interfaz, con dos excepciones: la estrella `mustard` de la puntuación y el corazón del favorito marcado, relleno `orange` (sin marcar es de trazo `ink`). En los dos, el estado también se dice con texto o con `aria-pressed`, no solo con el relleno.
 
 ## Logo
 
@@ -150,8 +150,10 @@ Badges y chips marcan tipo de comercio, estado, etiquetas de productos y filtros
 
 - **Badge** (`caption`, radio `radius-sm`): tipo de comercio en `paper`, etiquetas de producto (SIN TACC, vegano) en `sunken`. "Abierto" lleva un punto `success`; "Cerrado" va en `ink-muted` sin punto.
 - **Chip de filtro** (`label`, radio `radius-full`, `shadow-sm`): `paper` sin seleccionar, `blue-soft` seleccionado. Toda el área es tocable, mínimo 36px de alto con 8px de margen alrededor.
+- **Chip quitable**: un filtro ya aplicado, en `blue-soft` con "✕" al final ("Heladería ✕"). Tocarlo lo quita.
 - **Recompensa disponible**: el único badge en `lime`. Aparece solo cuando el cliente ya puede canjear.
 - Máximo tres badges por tarjeta; si hay más, se muestran en la ficha.
+- En código (`src/components/ui/chip.tsx`): `Chip` es un botón de alternancia con `selected`, que se anuncia con `aria-pressed`; `RemovableChip` se lee "Quitar filtro: Heladería" (el verbo se cambia con `removeLabel`); `chipVariants` le da el mismo aspecto a un enlace, como los chips de categorías del menú, que llevan a su sección.
 
 ### Campo de formulario
 
@@ -177,6 +179,49 @@ Un diálogo interrumpe para pedir una decisión puntual (confirmar un borrado, a
 - Abre con un fundido de 150 ms, solo si el usuario no pidió reducir el movimiento; al cerrar desaparece sin animación.
 - En código (`src/components/ui/dialog.tsx`): Radix Dialog con `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` y `DialogClose`. Al trabar el scroll, Radix inserta un `<style>`; el nonce de la CSP le llega por `StyleNonce` (`src/components/style-nonce.tsx`, montado en `app/layout.tsx`), así que no hace falta `'unsafe-inline'`.
 
+### Hoja inferior
+
+La hoja inferior junta opciones que no entran en la pantalla (los filtros, una denuncia) sin sacar al usuario de donde está. En el celular sale desde abajo; desde `sm` es un diálogo centrado.
+
+- El mismo fondo de tinta al 50 % del diálogo. Superficie `paper`, borde `stroke`, `shadow-lg`, radio `radius-lg` solo arriba y alto máximo del 85 % de la pantalla.
+- Una manija de 32 × 4 px en `ink-muted`, centrada arriba. Es solo una señal: la hoja se cierra con Escape, tocando el fondo o con "Cancelar", no arrastrándola.
+- Título en `h2` a la izquierda y, si hace falta, una acción como enlace a la derecha ("Limpiar"). El contenido se desplaza solo; las acciones quedan fijas al pie, en fila: Secundario a la izquierda ("Cancelar") y Primario a la derecha ("Ver comercios"), separadas del contenido por una línea `line-muted`.
+- Foco, Escape, trampa de foco y vuelta del foco al disparador, como en el diálogo.
+- Sube en 200 ms solo si el usuario no pidió reducir el movimiento.
+- En código (`src/components/ui/bottom-sheet.tsx`): `BottomSheet`, `BottomSheetTrigger`, `BottomSheetContent`, `BottomSheetHeader`, `BottomSheetTitle`, `BottomSheetDescription`, `BottomSheetBody`, `BottomSheetFooter` y `BottomSheetClose`, sobre el Dialog de Radix y el mismo `DialogOverlay`.
+
+### Barra segmentada
+
+Dos o tres opciones del mismo nivel en una caja con borde `stroke` y radio `radius-md`. La activa va en `ink` con texto `paper`; las otras en `paper`. Cada opción mide al menos 44px de alto. El anillo de foco `blue` contrasta 3,1:1 con `ink`.
+
+- **Pestañas** ("Menú | Reseñas (38)", "Lista | Mapa"): cambian lo que se ve en la misma pantalla. Son pestañas accesibles (`tablist`, `tab`, `tabpanel`) y se recorren con las flechas. Si la pestaña tiene que quedar en la URL, la pantalla la controla.
+- **Enlaces** ("Iniciar sesión | Crear cuenta"): llevan a otra ruta. Son enlaces dentro de un `nav`, con `aria-current="page"` en el actual; no son pestañas.
+- En código (`src/components/ui/segmented-control.tsx`): `SegmentedTabs`, `SegmentedTabsList`, `SegmentedTabsTrigger` y `SegmentedTabsContent` (Tabs de Radix); `SegmentedNav` y `SegmentedNavLink` (con `current` y `asChild` para el `Link` de Next).
+
+### Banner de estado
+
+Un banner avisa algo sobre la pantalla sin interrumpirla: un error al enviar, un paso que falta, algo que salió bien. Siempre lleva ícono y texto; nunca depende solo del color.
+
+| Tono | Fondo | Borde | Ícono | Cuándo |
+| --- | --- | --- | --- | --- |
+| `info` | `orange-soft` | `ink` | info | Datos de la marca ("Es de un solo uso…") |
+| `neutral` | `sunken` | `ink` | info | Información sin urgencia ("No tenemos tu ubicación…") |
+| `success` | `paper` | `success`, `shadow-md` en `success` | tilde en `success` | Algo salió bien |
+| `warning` | `blue-soft` | `ink` | alerta | Falta un paso ("Verificá tu email para sumar sellos.") |
+| `error` | `paper` | `error`, `shadow-md` en `error` | alerta en `error` | Algo falló ("Email o contraseña incorrectos.") |
+
+- Borde de 2px, radio `radius-md`, padding `space-3`, ícono de 20px a la izquierda, texto `body-sm` en `ink`: la primera frase en negrita y el resto en regular.
+- Un banner que aparece después de una acción se anuncia: el error como `alert` y el resto como `status`. Uno que ya está al cargar la página no se anuncia.
+- En código (`src/components/ui/banner.tsx`): `<Banner tone="error" title="La baja es irreversible.">No vas a poder recuperar tu cuenta.</Banner>`; `icon` cambia el ícono y `announce={false}` le saca el rol.
+
+### Estado vacío
+
+Cada lista tiene su vacío, que explica por qué no hay nada y cómo seguir. Va centrado y sin tarjeta, para no parecer un comercio más.
+
+- Un círculo de 64px con borde punteado `ink` sobre `paper`, con un número ("0") o un ícono de 28px adentro. Es decorativo.
+- Título en `h2` (o `h3` dentro de una sección), texto en `body-sm` `ink-muted` y, si hay, una acción: Primario ("Limpiar filtros", "Explorar comercios").
+- En código (`src/components/ui/empty-state.tsx`): `<EmptyState icon="0" title="…" action={<Button>…</Button>}>texto</EmptyState>`; `titleAs` cambia el nivel del título.
+
 ### Esqueleto de carga
 
 Cada lista y pantalla tiene estado de carga. El esqueleto reserva el lugar del contenido para que no salte al llegar.
@@ -196,7 +241,7 @@ Cada lista y pantalla tiene estado de carga. El esqueleto reserva el lugar del c
 La tarjeta del listado muestra lo que el cliente necesita para decidir: quién es, qué tan lejos está, si está abierto, qué tan bien lo puntúan y cuántos sellos lleva ahí.
 
 - Superficie `paper`, borde `stroke`, radio `radius-md`, `shadow-md`, padding `space-4`; toda la tarjeta es un enlace a la ficha y sube al pasar el mouse.
-- Logo del comercio en círculo de 48px con borde de tinta; si no hay logo, sus iniciales en `display` sobre un tinte (`orange-soft` o `blue-soft`).
+- Logo del comercio en círculo de 48px con borde de tinta; si no hay logo, sus iniciales en `display` sobre un tinte `orange-soft` o `blue-soft`, elegido a partir del id del comercio para que no cambie entre visitas. El artefacto también usa `lime`, pero acá no: `lime` queda solo para la recompensa.
 - Nombre en `h3` (máximo dos líneas); debajo, tipo · distancia · horario en `body-sm` `ink-muted`.
 - Abajo, separado por una línea `line-muted`: estrella `mustard` con el puntaje y la cantidad de reseñas, y el contador de sellos en `mono-sm`. Cuando el cliente puede canjear, el contador pasa a `lime` con "Recompensa lista".
 - Sin reseñas suficientes (menos de 3), en lugar del puntaje dice "Nuevo".
@@ -297,8 +342,7 @@ Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su vari
 
 ## Pendiente
 
-- Tema oscuro: no está definido; la app arranca solo en claro.
-- **Color `cream` en revisión (#69):** `#fff6e9` se parecía demasiado a la página del bootcamp. Mientras el equipo elige el definitivo, `apps/web/src/styles/globals.css` usa `#e3dad8`, igual que el manifest, el `themeColor` del layout y `apps/web/public/offline.html`. Al decidir, se cambia en esos cuatro lugares, en la tabla de Color y en el bloque de Implementación de este documento, y se revisan los contrastes. Con `#e3dad8`: `ink` 13,75:1, `ink-muted` 5,27:1 y `error` 4,79:1 pasan AA, pero **`success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a 4,5:1**: ese color no sirve como definitivo sin oscurecer esos dos. La C de los íconos provisorios sigue en `#fff6e9`.
+- **Tema oscuro:** no está definido todavía; se define primero en el artefacto y va en su propio ticket. Para que sea redefinir los tokens y no tocar cada componente, los componentes usan solo las clases de los tokens (`bg-paper`, `text-ink`, `border-ink`), nunca hexadecimales ni `white` o `black` sueltos. Las sombras de `@theme` llevan `#111111` escrito: el tema oscuro las tiene que pasar a `var(--color-ink)` o a un token propio.
 - Ajustar el ícono con el equipo. Mientras tanto, la PWA usa la propuesta simplificada como ícono provisorio (#69): `apps/web/public/icons/` tiene los SVG fuente (`icon.svg` y `icon-maskable.svg`) y los PNG de 192 px, 512 px, *maskable* de 512 px y `apple-touch-icon` de 180 px; `apps/web/app/icon.svg` es el favicon. Al cambiar el ícono se reemplazan esos archivos.
-- Componentes que faltan: hoja inferior, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/` (#70): botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo. Faltan el chip de filtro, el cartón de sellos y el marcador del mapa.
+- Componentes que faltan: chat del asistente, formulario de reseña en 3 pasos, cartón de sellos y marcador del mapa. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), y chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198).
 - **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.

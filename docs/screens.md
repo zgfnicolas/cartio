@@ -753,7 +753,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 
 | # | Diferencia | Artefacto | Web hoy | Resolución |
 | --- | --- | --- | --- | --- |
-| 1 | Color `cream` | `#fff6e9` | `#e3dad8`, todavía en revisión (`design.md` › Pendiente) | Sin issue abierto: **hay que abrir uno** para decidir el color definitivo. Hasta entonces se mantiene `#e3dad8` |
+| 1 | Color `cream` | `#fff6e9` | `#fff6e9` | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198): la web volvió al color del artefacto |
 | 2 | Tarjeta de comercio | Baja, sin portada, con logo de iniciales de 48 px, "tipo · distancia · precio" y, abajo de una línea, Puntuación y sellos | Con portada 16:9, badge de tipo, precio y dirección | [#194](https://github.com/zgfnicolas/cartio/issues/194) (9.11), con la decisión de una o dos columnas pendiente |
 | 3 | Inicio y Comercios | Pantallas distintas: Inicio (`02-home-mobile`) con Mis cartones y Comercios (`09a-listado-mobile`) con el listado | La raíz `/` es el listado, con el título "cartio" y una bajada | [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7); el Inicio con cartones llega con [#81](https://github.com/zgfnicolas/cartio/issues/81) (10.3) |
 | 4 | Navegación | Barra inferior en el celular, barra superior en escritorio, panel lateral para dueño y admin | `UserNav` provisorio solo en el inicio y un "Volver" suelto en cada pantalla | [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7) |
