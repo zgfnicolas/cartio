@@ -1,6 +1,6 @@
 # Plan: 8.7 · Navegación de la app e ícono de Cartio (#186)
 
-Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: plan aprobado; fase 1 hecha, pendiente de revisión
+Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: plan aprobado; fase 1 commiteada; fases 2 y 3 hechas, pendientes de revisión
 
 ## Contexto
 
@@ -81,7 +81,7 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 
 - Rama `feat/186-navegacion-de-la-app` desde `origin/develop` (`0ea850b`), sin upstream hasta el primer push. Este plan entra en el commit de la fase 1.
 
-### Fase 1 — Destinos y barras · Estado: hecha, pendiente de revisión
+### Fase 1 — Destinos y barras · Estado: hecha y commiteada
 
 - `destinations.ts` (+ test), `brand-link.tsx`, `bottom-nav.tsx`, `top-nav.tsx` y `side-nav.tsx`, con sus tests y axe en `navigation-bars.test.tsx`.
 - `BrandLink` usa el ícono provisorio hasta la fase 3.
@@ -98,19 +98,26 @@ Resultado y desviaciones:
 - Revisión en el navegador (puerto 5180, porque el 5173 lo usa otro worktree): barra inferior de cliente y visitante, la última línea del contenido queda visible arriba de la barra; barra superior con el subrayado `orange` y el avatar; panel del dueño con el actual en `orange-soft`.
 - `next dev` crea `apps/web/AGENTS.md` (reglas de Next para agentes). No entra en este ticket: queda sin commitear hasta que el equipo decida.
 
-### Fase 2 — Layout común · Estado: pendiente
+### Fase 2 — Layout común · Estado: hecha, pendiente de revisión
 
 - `AppShell` en `app/layout.tsx`, `viewportFit: 'cover'`, rutas sin navegación y `padding-bottom` para la barra inferior.
 - Test: cada rol ve sus destinos en cada pantalla, el ingreso no muestra barra, el aviso de verificación no queda tapado, axe.
 - Revisión en el navegador: listado, ficha, favoritos, perfil e ingreso, como visitante y con sesión; la barra no tapa el último elemento de la lista ni el pie.
 - Mientras #198 no entre, el inicio muestra la barra y `UserNav`. Es temporal y no llega a `develop`.
 
-### Fase 3 — Ícono definitivo · Estado: **bloqueada**
+Resultado y desviaciones:
 
-- **Bloqueo:** el issue dice que el SVG final se sube antes de empezar y todavía no está (sin comentarios ni adjuntos al 2026-12-11). Sin él, esta fase no arranca; las demás no dependen de ella.
-- Reemplazar `icon.svg`, `icon-maskable.svg` (zona segura del 80 %) y `app/icon.svg`; exportar los PNG de 192, 512, *maskable* 512 y `apple-touch-icon` 180 (decisión 11).
-- Comparar a 16 y 48 px sobre `cream` y sobre `ink`, con capturas en el PR.
-- `BrandLink` con el ícono definitivo; comentario de `manifest.ts` sin "provisorios".
+- `app-shell.tsx` (+ test) monta `TopNav`, la pantalla con `padding-bottom` y `BottomNav`; `hasNavigation(pathname)` deja sin barras el ingreso, el registro, la recuperación, el definir contraseña y el verificar email. `layout.tsx` lo monta dentro de `Providers` y suma `viewportFit: 'cover'`.
+- **Nombre de la barra inferior:** pasó a "Principal, barra inferior". En el navegador solo se ve una de las dos barras (la otra tiene `display: none`), pero jsdom no carga CSS y axe marcó `landmark-unique` con las dos llamándose "Principal".
+- **Alto de las pantallas:** varias usan `min-h-dvh` y, con el encabezado arriba, pasan del alto de la ventana por 56 px. Se ajusta en la fase 4, cuando se tocan esas pantallas (son archivos de #198).
+- El esqueleto de la cuenta cubre el tiempo hasta que llega `/me`, no solo el de la sesión.
+- Revisión en el navegador (celular de 375 px y escritorio): inicio de visitante con la barra, ingreso sin barra, última línea de términos y privacidad visible sobre la barra, barra superior de escritorio con "Comercios" subrayado en `orange`. No revisé la sesión iniciada en el navegador (no hay API local): la cubren los tests.
+
+### Fase 3 — Ícono definitivo · Estado: hecha, pendiente de revisión
+
+- El usuario pasó el SVG final (`tabler-icon-map-pin.svg`: sombrero de cocinero sobre un pin, en cream sobre `orange`, 24 px) y pidió aplicarle el borde y la sombra de los botones.
+- **Hecho:** `icon.svg` y `app/icon.svg` (idénticos) con el cuadrado naranja, borde de `ink` y sombra dura, como el provisorio; `icon-maskable.svg` a sangre y sin borde (el sistema recorta) con el ícono en la zona segura del 80 %; PNG de 192, 512 y *maskable* 512 rasterizados con `sharp` (ya instalado por Next, sin dependencias nuevas); `apple-touch-icon.png` de 180 px **a sangre**, porque iOS no admite transparencia y redondea solo. `manifest.ts` sin "provisorios".
+- Comparación a 16 y 48 px sobre `cream` y `ink`: se lee en los dos tamaños; sobre `ink` el borde y la sombra se confunden con el fondo y queda el naranja. La captura va en el PR. `BrandLink` ya usa el definitivo, porque apunta a `icon.svg`.
 
 ### Fase 4 — Sacar lo provisorio (después de que #198 entre en `develop`) · Estado: pendiente
 
