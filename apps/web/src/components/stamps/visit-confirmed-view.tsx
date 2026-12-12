@@ -17,16 +17,14 @@ export type VisitConfirmedViewProps = {
  *
  * Es una vista mínima y provisoria. El tablero es `05d-exito-mobile` (el cartón del comercio con el
  * contador "6/8" y el sello nuevo), que arma #208 junto con el escaneo; cuando entre, este archivo
- * se reemplaza por esa pantalla en un solo lugar (`my-qr-screen.tsx`). El cliente no suma nada
- * acá: el sello ya lo sumó el servidor al validar la visita (RN-01).
+ * se reemplaza por esa pantalla en un solo lugar (`customer-qr-flow.tsx`). El cliente no suma nada
+ * acá: el sello ya lo sumó el servidor al validar la visita (RN-01). La anuncia la región `status`
+ * de `CustomerQrFlow`.
  */
 export function VisitConfirmedView({ visit }: VisitConfirmedViewProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4.5 text-center">
-      <p
-        role="status"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-success"
-      >
+      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success">
         <CircleCheck aria-hidden="true" className="size-5" />
         Visita confirmada
       </p>

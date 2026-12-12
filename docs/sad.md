@@ -357,6 +357,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - Un cliente verificado escanea con `POST /api/v1/merchants/:merchantId/visits/scan` y dispone de 10 intentos por minuto. Se usa `ST_DWithin` sobre `geography` con un radio inclusivo de 150 m y se rechaza una precisión peor que 100 m (RN-04). Las coordenadas viajan en el cuerpo y se usan solo para la consulta. Si el pedido es idempotente, se conserva una huella autenticada del cuerpo junto con la respuesta de visita y sello.
 - El escaneo revalida la membresía del emisor y reutiliza la confirmación atómica del #51, con el método `customer_scans`. Al emitir se purgan los QR del comercio vencidos y sin usar. Los QR usados se conservan para su visita.
 - **QR del comercio:** la pantalla consulta cada 2 s si el QR ya se usó (polling). Por eso "Sello sumado" aparece en 2 s o menos (HU-07, HU-13). No hace falta tiempo real ni SSE.
+- **QR del cliente, la confirmación (#207):** la API no avisa que la caja escaneó (la vista previa no consume el token), así que `/mi-qr` consulta `GET /api/v1/me/visits?limit=1` cada 4 s, desde que hay un QR y solo con la pestaña visible. Es la confirmación una visita no anulada con `createdAt` igual o posterior a la emisión del primer QR de la pantalla (`expiresAt` menos 60 s); las dos horas salen del reloj de la API. La web solo lee: el sello lo suma el servidor (RN-01).
 - **Renovación:** los dos QR se renuevan cada 30 s (RN-03, ADR 0007).
 
 ### PWA y conexión

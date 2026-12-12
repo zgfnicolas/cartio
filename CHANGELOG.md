@@ -6,9 +6,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Mi QR según el artefacto (#207, Spec #23):
-  - flujo a pantalla completa en el celular para `/mi-qr` y `/escanear`: solo la barra "✕ Título" (`FlowHeader` y `CloseLink`, compartidos con #208), sin logo ni barra inferior; desde `md`, la barra superior de siempre (`AppShell`);
+  - flujo a pantalla completa en el celular para `/mi-qr` y `/escanear`: sin logo ni barra inferior, y desde `md` la barra superior de siempre (`AppShell`); `/mi-qr` usa la barra "✕ Título" (`FlowHeader` y `CloseLink`, que #208 va a usar en `/escanear`);
   - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
-  - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita nueva pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
+  - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
   - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
   - el éxito es una vista mínima hasta que entre la `05d` de #208.
 - Pedido, cancelación y vencimiento de canjes en la API (#57):

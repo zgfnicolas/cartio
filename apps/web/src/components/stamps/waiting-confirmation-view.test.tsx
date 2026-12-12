@@ -8,18 +8,18 @@ import { WaitingConfirmationView } from './waiting-confirmation-view';
 const noop = () => undefined;
 
 describe('WaitingConfirmationView', () => {
-  it('05c muestra el círculo de 120 px, el título en un status y el texto del tablero', async () => {
+  it('05c muestra el círculo de 120 px, el título y el texto del tablero', async () => {
     const { container } = render(
       <WaitingConfirmationView
         timedOut={false}
+        failed={false}
         refreshing={false}
         onRefresh={noop}
         onShowQr={noop}
       />,
     );
 
-    const title = screen.getByRole('heading', { level: 1, name: 'Estamos confirmando tu visita' });
-    expect(title.parentElement?.getAttribute('role')).toBe('status');
+    screen.getByRole('heading', { level: 1, name: 'Estamos confirmando tu visita' });
     screen.getByText('Tarda unos segundos. No cierres la app.');
     const circle = container.querySelector('[aria-hidden="true"]');
     expect(circle?.classList).toContain('size-30');
@@ -45,6 +45,7 @@ describe('WaitingConfirmationView', () => {
     const { rerender } = render(
       <WaitingConfirmationView
         timedOut={false}
+        failed={false}
         refreshing={false}
         onRefresh={onRefresh}
         onShowQr={noop}
@@ -55,7 +56,13 @@ describe('WaitingConfirmationView', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
 
     rerender(
-      <WaitingConfirmationView timedOut={false} refreshing onRefresh={onRefresh} onShowQr={noop} />,
+      <WaitingConfirmationView
+        timedOut={false}
+        failed={false}
+        refreshing
+        onRefresh={onRefresh}
+        onShowQr={noop}
+      />,
     );
     await user.click(screen.getByRole('button', { name: 'Actualizar' }));
     expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -64,15 +71,38 @@ describe('WaitingConfirmationView', () => {
     );
   });
 
-  it('rn03 a los 60 s sin visita avisa sin afirmar qué pasó y ofrece volver a mostrar el QR', async () => {
+  it('avisa en un alert cuando la consulta falla, y deja actualizar', async () => {
+    const { container } = render(
+      <WaitingConfirmationView
+        timedOut={false}
+        failed
+        refreshing={false}
+        onRefresh={noop}
+        onShowQr={noop}
+      />,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'No pudimos consultar si la caja ya confirmó tu visita. Revisá tu conexión y actualizá.',
+    );
+    screen.getByRole('button', { name: 'Actualizar' });
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn02 rn03 a los 60 s sin visita avisa sin afirmar qué pasó y ofrece volver a mostrar el QR', async () => {
     const onShowQr = vi.fn();
     const user = userEvent.setup();
     const { container } = render(
-      <WaitingConfirmationView timedOut refreshing={false} onRefresh={noop} onShowQr={onShowQr} />,
+      <WaitingConfirmationView
+        timedOut
+        failed={false}
+        refreshing={false}
+        onRefresh={noop}
+        onShowQr={onShowQr}
+      />,
     );
 
-    const title = screen.getByRole('heading', { level: 1, name: 'Todavía no vemos tu visita' });
-    expect(title.parentElement?.getAttribute('role')).toBe('status');
+    screen.getByRole('heading', { level: 1, name: 'Todavía no vemos tu visita' });
     expect(container.querySelector('.motion-safe\\:animate-spin')).toBeNull();
     // No dice que la caja la rechazó: el cliente no puede saberlo.
     expect(container.textContent).not.toMatch(/rechaz/i);

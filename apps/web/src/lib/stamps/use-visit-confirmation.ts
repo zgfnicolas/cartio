@@ -15,39 +15,34 @@ export const visitConfirmationKeys = {
   all: ['visit-confirmation'] as const,
 };
 
-/**
- * - `checking`: todavía no llegó la primera respuesta, que fija la base.
- * - `waiting`: hay base y no apareció ninguna visita nueva.
- * - `confirmed`: apareció una visita nueva y no anulada.
- */
-export type VisitConfirmationStatus = 'checking' | 'waiting' | 'confirmed';
-
 export type UseVisitConfirmationOptions = {
-  enabled: boolean;
+  /**
+   * Cuándo se emitió el primer QR de esta pantalla, en milisegundos y con el reloj del servidor.
+   * `null` mientras no haya QR: no hay nada que confirmar y no se consulta.
+   */
+  since: number | null;
 };
 
 /**
  * Detecta que la caja confirmó la visita mientras el cliente muestra su QR. La API no avisa que la
  * caja escaneó (la vista previa no consume el token), así que lo único que el cliente puede ver es la
- * visita ya creada: se consulta `GET /me/visits?limit=1` y una visita con otro `visitId` que el de la
- * primera respuesta es la confirmación.
+ * visita ya creada: se consulta `GET /me/visits?limit=1` y es la confirmación si se creó después de
+ * que se emitió el QR. Las dos horas son del servidor de la API, así que no importa el reloj del
+ * celular ni si la primera consulta tarda o falla.
  *
  * Solo lee: el sello lo suma el servidor al validar la visita, nunca el celular (RN-01).
  */
-export function useVisitConfirmation({ enabled }: UseVisitConfirmationOptions) {
+export function useVisitConfirmation({ since }: UseVisitConfirmationOptions) {
   const client = useSessionApiClient();
   const queryClient = useQueryClient();
-
-  // `undefined`: la primera respuesta todavía no llegó. `null`: el cliente no tenía visitas.
-  const [baseline, setBaseline] = useState<string | null | undefined>(undefined);
   const [confirmedVisit, setConfirmedVisit] = useState<CustomerVisitHistoryItem | null>(null);
 
   const query = useQuery({
     queryKey: visitConfirmationKeys.all,
     // Confirmada la visita no hace falta seguir preguntando.
-    enabled: enabled && confirmedVisit === null,
+    enabled: since !== null && confirmedVisit === null,
     staleTime: 0,
-    // Nada de caché al salir de la pantalla: la base es la de esta vez.
+    // Nada de caché al salir de la pantalla.
     gcTime: 0,
     // Solo con la pantalla visible: no consulta de fondo.
     refetchInterval: VISIT_CONFIRMATION_POLL_MS,
@@ -62,14 +57,13 @@ export function useVisitConfirmation({ enabled }: UseVisitConfirmationOptions) {
   });
 
   const latest = query.data?.items[0] ?? null;
-  if (query.data && baseline === undefined) {
-    setBaseline(latest?.visitId ?? null);
-  } else if (
-    baseline !== undefined &&
+  if (
+    since !== null &&
     confirmedVisit === null &&
     latest !== null &&
+    // RN-25: una visita anulada no confirma nada.
     !latest.voided &&
-    latest.visitId !== baseline
+    Date.parse(latest.createdAt) >= since
   ) {
     setConfirmedVisit(latest);
   }
@@ -81,15 +75,15 @@ export function useVisitConfirmation({ enabled }: UseVisitConfirmationOptions) {
     void queryClient.invalidateQueries({ queryKey: stampCardsQueryKey });
   }, [confirmedVisit, queryClient]);
 
-  const status: VisitConfirmationStatus =
-    confirmedVisit !== null ? 'confirmed' : baseline === undefined ? 'checking' : 'waiting';
-
   return {
-    status,
     visit: confirmedVisit,
     /** Consulta en el momento ("Actualizar"). */
     refetch: query.refetch,
     isFetching: query.isFetching,
-    isError: query.isError,
+    /**
+     * La última consulta que terminó falló. No usa `isError`: sin datos, TanStack Query lo apaga en
+     * cada reintento y el aviso parpadearía.
+     */
+    failed: query.errorUpdatedAt > 0 && query.errorUpdatedAt >= query.dataUpdatedAt,
   };
 }

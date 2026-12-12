@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 export type WaitingConfirmationViewProps = {
   /** Pasó un minuto sin que aparezca la visita (el QR dura 60 s: RN-03). */
   timedOut: boolean;
+  /** La última consulta falló (sin conexión o error de la API). */
+  failed: boolean;
   /** Se está consultando si la caja ya confirmó. */
   refreshing: boolean;
   /** "Actualizar": consulta en el momento. */
@@ -26,6 +28,7 @@ export type WaitingConfirmationViewProps = {
  */
 export function WaitingConfirmationView({
   timedOut,
+  failed,
   refreshing,
   onRefresh,
   onShowQr,
@@ -44,18 +47,22 @@ export function WaitingConfirmationView({
         )}
       </div>
 
-      {/* El `role="status"` va en el contenedor y no en el `h1`: así sigue siendo un encabezado. */}
-      <div role="status">
-        <h1 className="font-display text-h1 font-extrabold tracking-tight">
-          {timedOut ? 'Todavía no vemos tu visita' : 'Estamos confirmando tu visita'}
-        </h1>
-      </div>
+      {/* El cambio de estado lo anuncia la región `status` de `CustomerQrFlow`. */}
+      <h1 className="font-display text-h1 font-extrabold tracking-tight">
+        {timedOut ? 'Todavía no vemos tu visita' : 'Estamos confirmando tu visita'}
+      </h1>
 
       <p className="text-base text-ink">
         {timedOut
           ? 'Puede que la caja todavía no la haya confirmado. Probá actualizar o mostrá tu QR otra vez.'
           : 'Tarda unos segundos. No cierres la app.'}
       </p>
+
+      {failed && (
+        <Banner tone="error" className="w-full">
+          No pudimos consultar si la caja ya confirmó tu visita. Revisá tu conexión y actualizá.
+        </Banner>
+      )}
 
       <Banner tone="neutral" announce={false} className="w-full bg-paper">
         Si mostraste tu QR, la caja tiene que tocar &quot;Confirmar&quot;. Si ya lo hizo y no ves el
