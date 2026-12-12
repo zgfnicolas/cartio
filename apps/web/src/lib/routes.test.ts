@@ -14,6 +14,7 @@ describe('routes', () => {
       profile: '/perfil',
       myQr: '/mi-qr',
       scan: '/escanear',
+      stamps: '/mis-sellos',
       resetPassword: '/recuperar-contrasena',
       setPassword: '/definir-contrasena',
       verifyEmail: '/verificar-email',

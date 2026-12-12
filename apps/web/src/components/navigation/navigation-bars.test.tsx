@@ -50,7 +50,7 @@ describe('BottomNav', () => {
     expect(screen.getByRole('navigation').className).toContain('pb-[env(safe-area-inset-bottom)]');
   });
 
-  it('el cliente ve Mi QR entre Comercios y Perfil, y lo marca en su pantalla', () => {
+  it('el cliente ve Mi QR entre Mis sellos y Perfil, y lo marca en su pantalla', () => {
     const { bottom, account } = customerAt('/mi-qr');
     render(<BottomNav items={bottom} account={account} />);
 
@@ -59,7 +59,7 @@ describe('BottomNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Mi QR', 'Perfil']);
+    ).toEqual(['Comercios', 'Mis sellos', 'Mi QR', 'Perfil']);
     const myQr = within(nav).getByRole('link', { name: 'Mi QR' });
     expect(myQr.getAttribute('href')).toBe('/mi-qr');
     expect(myQr.getAttribute('aria-current')).toBe('page');
@@ -186,6 +186,8 @@ describe('TopNav', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Cartio, inicio' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Comercios' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mis sellos' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mi QR' }));
     await user.tab();

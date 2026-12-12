@@ -1,7 +1,7 @@
 # 13. Frontend con Next.js (App Router) como cliente de la API de Express
 
 Fecha: 2026-12-05
-Estado: Propuesta (#141)
+Estado: Aceptada (#141; proxy verificado con el preset de Next el 2026-12-12 en #205)
 
 ## Contexto
 La web estaba planificada con React + Vite + React Router (`docs/sad.md`, `docs/stack.md`) y todavía no tiene código. El equipo quiere usar Next.js. Lo que no cambia:
@@ -43,7 +43,7 @@ Opción 2: Next.js App Router con servidor en Vercel, usado solo como frontend. 
 - **Aclaración (#185):** `style-src` difiere por entorno. En producción es `'self' 'nonce-…'`, sin `'unsafe-inline'`. En desarrollo es `'self' 'unsafe-inline'`, sin nonce: el botón y los overlays de error de Next insertan `<style>` sin nonce y usan atributos `style`, y un nonce en la directiva hace que el navegador ignore `'unsafe-inline'`. `script-src` sigue con nonce en los dos. Lo decide `buildContentSecurityPolicy` con `isDev`.
 
 ### Proxy de `/api`
-- **Vercel:** se mantiene `apps/web/vercel.json` con `routes` + `transforms`, resuelto por la CDN, sin invocar funciones de Next. Falta confirmarlo con el preset de Next.js: es el issue #146, que sale de #69 (header, `/api/health/ready`, SSE en una vista previa, y que un `X-Proxy-Secret` mandado por el navegador no pise el del proxy). Si falla, se pasa a `proxy.ts` con un ADR nuevo.
+- **Vercel:** se mantiene `apps/web/vercel.json` con `routes` + `transforms`, resuelto por la CDN, sin invocar funciones de Next. Con el preset de Next.js se verificó el 2026-12-12 en `cartio-dev.vercel.app` (#205, que absorbió #146): el header llega, `/api/health/ready` responde y un `X-Proxy-Secret` mandado por el navegador no pisa el del proxy. El SSE se prueba en #101. Si algún día falla, se pasa a `proxy.ts` con un ADR nuevo.
 - **Local:** rewrite de `next.config.ts` a `http://localhost:3000`, solo en desarrollo (sin secreto).
 - **Descartado:** un Route Handler que hace `fetch` (mantiene viva una función por cada stream y obliga a reenviar cookies a mano) y `proxy.ts` como primera opción (cada pedido a `/api` pasaría por el servidor de Next).
 - **Aclaración (#69):** `proxy.ts` existe, pero solo para los headers de seguridad: es el único lugar donde Next 16 arma la CSP con un nonce por pedido. Su `matcher` excluye `/api`, `/_next/static`, `sw.js`, `offline.html`, el manifest y los íconos, así que no reenvía ni toca ningún pedido a la API, ni protege rutas. Costo: todas las páginas se renderizan por pedido (el layout raíz llama a `connection()`), sin HTML estático.
@@ -81,7 +81,7 @@ Las carpetas de `app/` que forman la URL van en español (`app/verificar-email`,
 - (+) Menos dependencias: se van `react-router`, `vite-plugin-pwa`, `@vitejs/plugin-basic-ssl`, `@tailwindcss/vite` y los tres paquetes de Fontsource.
 - (−) Hay un servidor de Next expuesto, con avisos de seguridad casi todos los meses: hay que actualizarlo seguido.
 - (−) `PROXY_SECRET` vive también en el servidor de Next (lo usa `generateMetadata`), no solo en la CDN. Si alguien compromete Next, puede leerlo y llamar a Render salteando el proxy. Si eso pasa, o ante la duda, se rota: se cambia a la vez en Vercel y en Render y se vuelven a desplegar los dos (`docs/deployment.md`). Usar un secreto aparte para los `GET` públicos exigiría cambiar la API, y queda fuera de este ADR.
-- (−) El proxy con el preset de Next queda sin verificar hasta #146.
+- (−) ~~El proxy con el preset de Next queda sin verificar hasta #146.~~ Verificado en #205; falta el SSE, en #101.
 - (−) Un proceso más en desarrollo (`tsc -b --watch` de `shared`).
 - (−) HTTPS en desarrollo depende de un flag experimental de Next.
 - (−) Una excepción del ADR 0009 para los segmentos de ruta.

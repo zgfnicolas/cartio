@@ -133,7 +133,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | Servicio | Para qué | Límite que importa |
 |---|---|---|
 | Render | API (prueba y producción) | 512 MB y 0,1 CPU; 750 h por mes compartidas; duerme a los 15 min; **SMTP bloqueado**; sin *pre-deploy command* |
-| Vercel (Hobby) | Web | Rewrite externo con 120 s de timeout y caché según `Cache-Control`; vistas previas protegidas con login |
+| Vercel (Hobby) | Web | Rewrite externo con 120 s de timeout y caché según `Cache-Control`; vistas previas sin login: Hobby no permite miembros y la Deployment Protection está desactivada (#205) |
 | Supabase | Base y Storage | 2 proyectos activos; 500 MB de base; 1 GB de Storage; pausa tras una semana sin actividad |
 | Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, 1.000 por día y 8.000 tokens por minuto |
 | Mailjet | Mails de cuenta | 200 por día; remitente validado sin dominio propio; riesgo de spam |
@@ -170,5 +170,5 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
 6. ~~**Node 26 en Render:**~~ **Cerrado (#31):** confirmado Node `26.14.0` vía `NODE_VERSION=26`.
 7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).
-8. **Proxy con el preset de Next.js:** `apps/web/vercel.json` (`routes` + `transforms`) y el SSE se probaron en #31 con el preset `Other`. Falta confirmarlos con el preset de Next en #146; si falla, `proxy.ts` con un ADR (ADR 0013).
+8. **Proxy con el preset de Next.js:** `apps/web/vercel.json` (`routes` + `transforms`) y el SSE se probaron en #31 con el preset `Other`. Con el preset de Next, el rewrite se verificó el 2026-12-12 en #205 (absorbió #146); el SSE falta probarlo en #101.
 9. **HTTPS en desarrollo:** `next dev --experimental-https` es experimental. Alternativa: probar en una vista previa.

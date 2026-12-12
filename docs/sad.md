@@ -81,7 +81,7 @@ Next.js (App Router) usado solo como frontend (ADR 0013). No accede a la base, n
 | Entorno | Rama | Web | API | Base |
 |---|---|---|---|---|
 | Local | la del ticket | `npm run dev` (:5173) | `npm run dev` (:3000) | Docker (PostGIS 3.7 + pgvector), Mailpit |
-| Prueba | `develop` | vistas previas de Vercel, protegidas con login | segundo Web Service de Render | segundo proyecto de Supabase |
+| Prueba | `develop` | `cartio-dev.vercel.app` y vistas previas de Vercel, sin login y con `noindex` (#205) | Render `cartio-api-dev` | Supabase `cartio-dev` |
 | Producción | `main` | producción de Vercel | Web Service de Render | proyecto de Supabase de producción |
 
 Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de ramas: ADR 0010.
