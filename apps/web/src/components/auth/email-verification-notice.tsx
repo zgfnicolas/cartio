@@ -1,19 +1,14 @@
 'use client';
 
-import { registerResponseSchema } from '@cartio/shared';
-import { useMutation } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Banner } from '@/components/ui/banner';
-import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
+import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { useResendVerification } from '@/lib/auth/use-resend-verification';
 
 import { FormAlert } from './form-alert';
-
-/** Cuánto queda trabado el botón después de un reenvío. El cupo real lo pone la API (RN-22). */
-export const resendCooldownMs = 60_000;
 
 /**
  * Aviso de "verificá tu email" (plan #72, decisión 8): con sesión y el email sin verificar,
@@ -24,19 +19,7 @@ export const resendCooldownMs = 60_000;
 export function EmailVerificationNotice() {
   const { status } = useSession();
   const user = useCurrentUser();
-  const client = useSessionApiClient();
-  const [coolingDown, setCoolingDown] = useState(false);
-  const mutation = useMutation({
-    mutationFn: () =>
-      client.post('/auth/resend-verification', { auth: true, response: registerResponseSchema }),
-    onSuccess: () => setCoolingDown(true),
-  });
-
-  useEffect(() => {
-    if (!coolingDown) return;
-    const timer = setTimeout(() => setCoolingDown(false), resendCooldownMs);
-    return () => clearTimeout(timer);
-  }, [coolingDown]);
+  const resend = useResendVerification();
 
   const profile = user.data;
   if (status !== 'authenticated' || profile?.emailVerified !== false) return null;
@@ -55,7 +38,7 @@ export function EmailVerificationNotice() {
             queda `sr-only` y no `hidden`: sin `display: none` sigue en el árbol de accesibilidad.
           */}
           <p role="status" className="text-sm text-ink-muted empty:sr-only">
-            {mutation.isSuccess
+            {resend.isSuccess
               ? `Te mandamos un enlace nuevo a ${profile.email}. Revisá también el spam.`
               : ''}
           </p>
@@ -64,18 +47,16 @@ export function EmailVerificationNotice() {
           */}
           <Button
             variant="secondary"
-            loading={mutation.isPending}
-            aria-disabled={coolingDown || undefined}
-            onClick={() => {
-              if (!coolingDown) mutation.mutate();
-            }}
+            loading={resend.isPending}
+            aria-disabled={resend.coolingDown || undefined}
+            onClick={resend.resend}
           >
             Reenviar el enlace
           </Button>
           <p className="text-xs text-ink-muted">Podés pedirlo hasta 3 veces por hora.</p>
         </div>
       </Banner>
-      <FormAlert error={mutation.error} />
+      <FormAlert error={resend.error} />
     </section>
   );
 }

@@ -11,7 +11,7 @@ import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
 import { AppShell } from '@/components/navigation/app-shell';
 
-import { resendCooldownMs } from './email-verification-notice';
+import { resendCooldownMs } from '@/lib/auth/use-resend-verification';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
