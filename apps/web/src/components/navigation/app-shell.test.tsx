@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -169,6 +169,28 @@ describe('AppShell', () => {
     renderSignedInAt('/mi-qr', unverified);
     await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
     expect(screen.queryByRole('region', { name: 'Verificación del email' })).toBeNull();
+  });
+
+  it('si GET /me falla, la cuenta queda como un enlace al perfil y no como esqueleto', async () => {
+    server.use(http.post(apiUrl('/auth/refresh'), () => sessionResponse(fakeAccessToken('u1'))));
+    server.use(http.get(apiUrl('/me'), () => problem(500, 'internal_error')));
+    const tab = createTab();
+    tab.hint.set();
+    navigation.pathname = '/';
+    renderWithSession(
+      <AppShell>
+        <main>
+          <h1>Contenido</h1>
+        </main>
+      </AppShell>,
+      tab,
+    );
+
+    await waitFor(() => {
+      const perfil = screen.getAllByRole('link', { name: 'Perfil', hidden: true });
+      // Uno en la barra superior y otro en la inferior.
+      expect(perfil.map((link) => link.getAttribute('href'))).toEqual(['/perfil', '/perfil']);
+    });
   });
 
   it('reserva el alto de la barra inferior para que no tape el contenido', () => {

@@ -143,6 +143,25 @@ describe('TopNav', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('muestra la foto con alt vacío o, sin foto, la inicial oculta al lector', () => {
+    const { top, account } = customerAt('/');
+    const { rerender } = render(<TopNav items={top} account={account} user={ana} />);
+    const link = screen.getByRole('link', { name: 'Tu perfil: Ana' });
+    expect(link.querySelector('img')).toBeNull();
+    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe('A');
+
+    rerender(
+      <TopNav
+        items={top}
+        account={account}
+        user={{ name: 'Ana', photoUrl: 'https://storage.test/avatar.webp' }}
+      />,
+    );
+    const photo = screen.getByRole('link', { name: 'Tu perfil: Ana' }).querySelector('img');
+    expect(photo?.getAttribute('alt')).toBe('');
+    expect(photo?.getAttribute('src')).toBe('https://storage.test/avatar.webp');
+  });
+
   it('se recorre con el teclado en orden: logo, destinos y cuenta', async () => {
     const user = userEvent.setup();
     const { top, account } = customerAt('/');

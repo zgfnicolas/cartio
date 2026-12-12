@@ -31,10 +31,13 @@ const routesWithoutNavigation = [
  */
 const routesWithOwnVerificationNotice = [routes.myQr, routes.scan] as const;
 
+/** Si `pathname` es una de las rutas o una que cuelga de ellas. */
+function matchesRoute(pathname: string, paths: readonly string[]): boolean {
+  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
 export function hasNavigation(pathname: string): boolean {
-  return !routesWithoutNavigation.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  return !matchesRoute(pathname, routesWithoutNavigation);
 }
 
 /**
@@ -57,9 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname,
   });
 
-  const showNotice = !routesWithOwnVerificationNotice.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         items={top}
         account={account}
         user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
+        userFailed={user.isError}
       />
       {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}
       {showNotice && (

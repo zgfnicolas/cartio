@@ -18,13 +18,28 @@ export type TopNavProps = {
   account: NavigationAccount;
   /** Nombre y foto de quien ingresó; `undefined` mientras `GET /me` no llegó. */
   user: TopNavUser | undefined;
+  /** `GET /me` falló: sin nombre ni foto, la cuenta queda como un enlace "Perfil" y no como esqueleto. */
+  userFailed?: boolean;
 };
 
-function AccountSlot({ account, user }: Pick<TopNavProps, 'account' | 'user'>) {
+function AccountSlot({
+  account,
+  user,
+  userFailed,
+}: Pick<TopNavProps, 'account' | 'user' | 'userFailed'>) {
   if (account.kind === 'visitor') {
     return (
       <Button asChild variant="secondary">
         <Link href={account.href}>Ingresar</Link>
+      </Button>
+    );
+  }
+  if (account.kind === 'user' && !user && userFailed) {
+    return (
+      <Button asChild variant="secondary">
+        <Link href={account.href} aria-current={account.current ? 'page' : undefined}>
+          Perfil
+        </Link>
       </Button>
     );
   }
@@ -60,7 +75,7 @@ function AccountSlot({ account, user }: Pick<TopNavProps, 'account' | 'user'>) {
  * `md`, la barra superior del cliente: logo, destinos centrados con el actual subrayado en
  * `orange` y la cuenta a la derecha (docs/screens.md › Navegación).
  */
-export function TopNav({ items, account, user }: TopNavProps) {
+export function TopNav({ items, account, user, userFailed = false }: TopNavProps) {
   return (
     <header className="border-b-2 border-ink bg-paper">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4 md:h-18">
@@ -85,7 +100,7 @@ export function TopNav({ items, account, user }: TopNavProps) {
           </ul>
         </nav>
         <div className="ml-auto hidden md:flex">
-          <AccountSlot account={account} user={user} />
+          <AccountSlot account={account} user={user} userFailed={userFailed} />
         </div>
       </div>
     </header>

@@ -30,7 +30,7 @@ src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
 ├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo, estado vacío, chip,
 │                    # banner, barra segmentada y hoja inferior); ver abajo
-├── components/navigation/ # encabezado de segundo nivel ("←" y título), provisorio hasta #186
+├── components/navigation/ # AppShell y las barras de navegación (#186); ScreenHeader, el "←" y título de segundo nivel
 ├── components/auth/ # marco y pantallas de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"

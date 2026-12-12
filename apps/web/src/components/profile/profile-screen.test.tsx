@@ -183,6 +183,37 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
+  it('cerrar sesión la cierra y avisa a las otras pestañas', async () => {
+    serveMe();
+    server.use(http.post(apiUrl('/auth/logout'), () => new HttpResponse(null, { status: 204 })));
+    const user = userEvent.setup({ delay: null });
+    const tab = signedInTab();
+    renderProfile(tab);
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await waitFor(() => expect(tab.session.getAccessToken()).toBeNull());
+    expect(tab.hint.has()).toBe(false);
+    expect(tab.posted).toEqual(['logout']);
+  });
+
+  it('si el logout falla, la sesión sigue abierta y se muestra el error con el foco', async () => {
+    serveMe();
+    server.use(http.post(apiUrl('/auth/logout'), () => problem(503, 'service_unavailable')));
+    const user = userEvent.setup({ delay: null });
+    const tab = signedInTab();
+    const { container } = renderProfile(tab);
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('El servicio no está disponible. Probá de nuevo en un momento');
+    expect(document.activeElement).toBe(alert);
+    expect(tab.session.getAccessToken()).toBe('token-actual');
+    expect(tab.hint.has()).toBe(true);
+    await expectNoAxeViolations(container);
+  });
+
   it('rn27 el administrador no ve los accesos ni la baja, y se le explica por qué', async () => {
     serveMe(buildProfile({ role: 'admin' }));
     renderProfile();

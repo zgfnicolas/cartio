@@ -1,6 +1,6 @@
 # Plan: 8.7 · Navegación de la app e ícono de Cartio (#186)
 
-Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: plan aprobado; fases 1, 2, 3 y 5 hechas y commiteadas; `/evaluate` corrido y sus hallazgos corregidos; la fase 4 espera a #198
+Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: fases 1 a 5 hechas y commiteadas; `/evaluate` corrido dos veces y sus hallazgos corregidos; falta el push y el PR
 
 ## Contexto
 
@@ -25,8 +25,8 @@ Hoy no hay navegación común. `UserNav` (`components/auth/user-nav.tsx`) es el 
 - [x] Cada rol ve solo sus destinos; la API sigue siendo la autoridad.
 - [x] Los destinos sin pantalla no aparecen (constante).
 - [x] La barra inferior fija no tapa contenido ni el aviso de verificación y respeta `env(safe-area-inset-bottom)`.
-- [ ] El saludo y el avatar no llevan subrayado.
-- [ ] Se borran los "Volver" que sobran.
+- [x] El saludo y el avatar no llevan subrayado.
+- [x] Se borran los "Volver" que sobran.
 - [x] `docs/design.md` documenta la navegación y el ícono definitivo.
 - [x] Tests de la navegación por rol y axe.
 
@@ -103,7 +103,7 @@ Resultado y desviaciones:
 - `AppShell` en `app/layout.tsx`, `viewportFit: 'cover'`, rutas sin navegación y `padding-bottom` para la barra inferior.
 - Test: cada rol ve sus destinos en cada pantalla, el ingreso no muestra barra, el aviso de verificación no queda tapado, axe.
 - Revisión en el navegador: listado, ficha, favoritos, perfil e ingreso, como visitante y con sesión; la barra no tapa el último elemento de la lista ni el pie.
-- Mientras #198 no entre, el inicio muestra la barra y `UserNav`. Es temporal y no llega a `develop`.
+- Mientras #198 no entraba, el inicio mostraba la barra y `UserNav`: resuelto en la fase 4.
 
 Resultado y desviaciones:
 
@@ -119,7 +119,7 @@ Resultado y desviaciones:
 - **Hecho:** `icon.svg` y `app/icon.svg` (idénticos) con el cuadrado naranja, borde de `ink` y sombra dura, como el provisorio; `icon-maskable.svg` a sangre y sin borde (el sistema recorta) con el ícono en la zona segura del 80 %; PNG de 192, 512 y *maskable* 512 rasterizados con `sharp` (ya instalado por Next, sin dependencias nuevas); `apple-touch-icon.png` de 180 px **a sangre**, porque iOS no admite transparencia y redondea solo. `manifest.ts` sin "provisorios".
 - Comparación a 16 y 48 px sobre `cream` y `ink`: se lee en los dos tamaños; sobre `ink` el borde y la sombra se confunden con el fondo y queda el naranja. La captura va en el PR. `BrandLink` ya usa el definitivo, porque apunta a `icon.svg`.
 
-### Fase 4 — Sacar lo provisorio (después de que #198 entre en `develop`) · Estado: hecha salvo el borrado de `user-nav.tsx`, pendiente de permiso
+### Fase 4 — Sacar lo provisorio (después de que #198 entre en `develop`) · Estado: hecha y commiteada
 
 - Rebase sobre `develop`.
 - `app/page.tsx` sin `UserNav`; se borran `user-nav.tsx` y su test (con permiso, por ser un borrado). "Cerrar sesión" queda en el perfil (#198, U5); "Favoritos", en los accesos del perfil.
@@ -135,10 +135,10 @@ Resultado y desviaciones:
 - **Mi QR encendido:** #200 creó `/mi-qr`, así que el destino pasó a `ready: true`, solo para el cliente con sesión y en la barra superior (en el celular se abre desde el perfil).
 - El perfil es destino de la barra: sin "←". Términos y privacidad sin "Volver al inicio". Favoritos, la baja y la ficha mantienen su `ScreenHeader`. Los "Volver al inicio" de la 404, de Mi QR, de Escanear y de la baja son acciones de pantallas de error o de bloqueo y se quedan.
 - `min-h-dvh` de las pantallas con navegación pasó a `flex-1`: el `AppShell` es una columna de alto completo y, si no, cada una pasaba la ventana por el alto del encabezado.
-- **Pendiente:** borrar `user-nav.tsx` y `user-nav.test.tsx`, que ya nadie importa (un borrado pide permiso).
+- `user-nav.tsx` y su test se borraron (con permiso). Cerrar sesión y el avatar quedaron cubiertos en `profile-screen.test.tsx` y `navigation-bars.test.tsx`.
 - Si #198 se demora mucho, se vuelve a hablar: la alternativa es sacar `UserNav` sobre `develop` y poner "Cerrar sesión" en el perfil acá.
 
-### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y `/evaluate` hechos; el PR espera a la fase 4
+### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y dos `/evaluate` hechos; falta el push y el PR
 
 - `docs/design.md`: componente Navegación (las tres barras, medidas, estados y accesibilidad) en Componentes; el ícono definitivo y fuera de Pendiente.
 - `docs/screens.md`: la navegación implementada y sus diferencias (Inicio apagado, visitante con "Ingresar", panel sin montar, subrayado `orange` en la barra superior frente a la píldora `blue-soft` de los tableros de escritorio).
