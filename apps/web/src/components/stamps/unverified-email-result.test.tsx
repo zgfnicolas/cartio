@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
-import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
 import { UnverifiedEmailResult } from './unverified-email-result';
 
 afterEach(() => {
@@ -73,8 +73,12 @@ describe('UnverifiedEmailResult', { timeout: 15_000 }, () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
 
+    // Trabado, un segundo clic no vuelve a pedir. Se deja correr la red antes de contar.
     await user.click(button);
+    await flushSession();
+    await flushSession();
     expect(authorizations).toHaveLength(1);
+    expect(button.getAttribute('aria-busy')).toBeNull();
   });
 
   it('rnf08 con 429 muestra su mensaje y deja reintentar', async () => {

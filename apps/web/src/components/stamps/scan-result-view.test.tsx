@@ -181,7 +181,10 @@ describe('ScanResultView', () => {
     ['outside_geofence', 'Probar de nuevo'],
     ['location_required', 'Probar de nuevo'],
     ['camera_denied', 'Probar de nuevo'],
+    ['camera_unavailable', 'Probar de nuevo'],
     ['invalid_qr', 'Escanear otra vez'],
+    ['not_cartio_qr', 'Escanear otra vez'],
+    ['merchant_not_found', 'Probar de nuevo'],
     ['generic_error', 'Probar de nuevo'],
   ] as const)('con %s, "%s" reintenta', async (reason, name) => {
     const onRetry = vi.fn();
@@ -204,8 +207,7 @@ describe('ScanResultView', () => {
     const heading = screen.getByRole('heading', { level: 1, name: 'Sumaste un sello' });
     expect(document.activeElement).toBe(heading);
     expect(container.textContent).toContain('Vence el');
-    expect(container.textContent).toContain('11');
-    expect(container.textContent).not.toContain('12 mar');
+    expect(container.textContent).toContain('Vence el 11 mar 2027.');
     expect(screen.getByRole('link', { name: 'Seguir' }).getAttribute('href')).toBe('/');
     await expectNoAxeViolations(container);
   });

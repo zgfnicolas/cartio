@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
-import { apiUrl, createTab, sessionWrapper } from '../../../test/session';
+import { apiUrl, createTab, flushSession, sessionWrapper } from '../../../test/session';
 import { resendCooldownMs, useResendVerification } from './use-resend-verification';
 
 afterEach(() => {
@@ -59,7 +59,11 @@ describe('useResendVerification', () => {
     await waitFor(() => expect(result.current.coolingDown).toBe(true));
 
     act(() => result.current.resend());
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    // Sin la guarda, `mutate()` deja la mutación pendiente en el acto: no hace falta esperar a la red.
+    expect(result.current.isPending).toBe(false);
+    // Se deja correr la red antes de contar: si pidiera, el pedido llegaría a MSW en esos ciclos.
+    await flushSession();
+    await flushSession();
 
     expect(authorizations).toHaveLength(1);
   });

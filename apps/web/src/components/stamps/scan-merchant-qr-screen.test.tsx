@@ -190,6 +190,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
 
     profileDeferred.resolve(problem(500, 'internal_error'));
     await screen.findByRole('heading', { level: 1, name: 'No pudimos cargar tu perfil' });
+    // Sin barras en el celular, el "✕" es la salida también cuando falla el perfil.
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     await expectNoAxeViolations(container);
 
     const user = userEvent.setup({ delay: null });
@@ -265,8 +267,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
     expect(screen.getByRole('status').textContent).toBe('Sumaste un sello');
     expect(container.textContent).toContain('Vence el');
-    expect(container.textContent).toContain('11');
-    expect(container.textContent).not.toContain('12 mar');
+    expect(container.textContent).toContain('Vence el 11 mar 2027.');
     expect(getPosition).toHaveBeenCalledTimes(2);
     expect(capturedIdempotency).toBeTruthy();
 
@@ -616,6 +617,94 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     expect(scanRequests).toBe(0);
   });
 
+  it('rn04 "Probar de nuevo" tras un error de cámara vuelve a pedir los permisos y reabre el lector', async () => {
+    const getPosition = mockGeolocationSuccess();
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const CameraErrorScanner = createFakeScanner({ kind: 'error', reason: 'denied' });
+    renderWithSession(
+      <ScanMerchantQrScreen ScannerComponent={CameraErrorScanner} />,
+      signedInTab(),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular error de cámara' }));
+    await screen.findByRole('heading', { level: 1, name: 'Necesitamos permiso para la cámara' });
+    expect(getPosition).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+
+    await screen.findByRole('button', { name: 'Simular error de cámara' });
+    expect(getPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('rn04 "Probar de nuevo" lejos del comercio reabre el lector sin pedir los permisos otra vez', async () => {
+    const getPosition = mockGeolocationSuccess(15);
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () =>
+        problem(403, 'outside_geofence'),
+      ),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+    await screen.findByRole('heading', { level: 1, name: 'Parece que no estás en el comercio' });
+    // Una lectura por el permiso y otra por el escaneo.
+    expect(getPosition).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(getPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('rn04 un doble toque en "Activar cámara y ubicación" pide la ubicación una sola vez', async () => {
+    const permission = Promise.withResolvers<GeolocationPosition>();
+    const getPosition = mockGeolocation(permission.promise);
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const { SpyScanner, mounted } = createSpyScanner();
+    const user = userEvent.setup({ delay: null });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={SpyScanner} />, signedInTab());
+
+    const button = await screen.findByRole('button', { name: 'Activar cámara y ubicación' });
+    await user.click(button);
+    await user.click(button);
+
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      permission.resolve(makePosition(15));
+      await Promise.resolve();
+    });
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('rnf09 si se sale de la pantalla mientras se espera el permiso de ubicación, no se abre la cámara', async () => {
+    const permission = Promise.withResolvers<GeolocationPosition>();
+    mockGeolocation(permission.promise);
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const { SpyScanner, mounted } = createSpyScanner();
+    const user = userEvent.setup({ delay: null });
+    const view = renderWithSession(
+      <ScanMerchantQrScreen ScannerComponent={SpyScanner} />,
+      signedInTab(),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    view.unmount();
+    await act(async () => {
+      permission.resolve(makePosition(15));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mounted).not.toHaveBeenCalled();
+  });
+
   it('rn22 muestra aviso de verificación sin pedir cámara ni ubicación cuando el email no está verificado', async () => {
     const getPosition = mockGeolocationSuccess();
     serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
@@ -634,6 +723,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     const { container } = renderWithSession(<ScanMerchantQrScreen />, signedInTab());
 
     await screen.findByText('Esta pantalla es solo para clientes.');
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     expect(screen.queryByRole('button', { name: 'Activar cámara y ubicación' })).toBeNull();
     expect(getPosition).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
