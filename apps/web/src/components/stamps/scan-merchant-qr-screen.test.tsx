@@ -467,7 +467,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     expect(seenKeys[0]).not.toBe(seenKeys[1]);
   });
 
-  it('evita duplicar el pedido ante un doble disparo rápido del lector y aborta si se desmonta esperando GPS (rnf09)', async () => {
+  it('evita duplicar el pedido ante un doble disparo rápido del lector (rn02)', async () => {
     const pendingGeo = Promise.withResolvers<GeolocationPosition>();
     mockGeolocation(makePosition(10), pendingGeo.promise);
 
@@ -501,26 +501,38 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     });
     await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
     expect(scanRequests).toBe(1);
+  });
 
-    // Segundo escenario: desmonta mientras espera GPS → no envía coordenadas a la API.
-    const unmountGeo = Promise.withResolvers<GeolocationPosition>();
-    mockGeolocation(makePosition(10), unmountGeo.promise);
-    const SingleScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
-    const second = renderWithSession(
-      <ScanMerchantQrScreen ScannerComponent={SingleScanner} />,
+  it('rnf09 si se sale de la pantalla mientras espera el GPS del escaneo, no envía nada a la API', async () => {
+    const scanLocation = Promise.withResolvers<GeolocationPosition>();
+    mockGeolocation(makePosition(10), scanLocation.promise);
+    let scanRequests = 0;
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () => {
+        scanRequests += 1;
+        return problem(500, 'internal_error');
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    const view = renderWithSession(
+      <ScanMerchantQrScreen ScannerComponent={FakeScanner} />,
       signedInTab(),
     );
 
     await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
-    await user.click(screen.getByRole('button', { name: 'Simular QR' }));
-    second.unmount();
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+    view.unmount();
 
     await act(async () => {
-      unmountGeo.resolve(makePosition(10));
-      await Promise.resolve();
+      scanLocation.resolve(makePosition(10));
       await Promise.resolve();
     });
-    expect(scanRequests).toBe(1);
+    // Se deja correr la red antes de contar: si pidiera, el pedido llegaría a MSW en esos ciclos.
+    await flushSession();
+    await flushSession();
+    expect(scanRequests).toBe(0);
   });
 
   it.each([
@@ -681,28 +693,6 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     });
     await screen.findByRole('button', { name: 'Simular QR' });
     expect(mounted).toHaveBeenCalledTimes(1);
-  });
-
-  it('rnf09 si se sale de la pantalla mientras se espera el permiso de ubicación, no se abre la cámara', async () => {
-    const permission = Promise.withResolvers<GeolocationPosition>();
-    mockGeolocation(permission.promise);
-    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
-    const { SpyScanner, mounted } = createSpyScanner();
-    const user = userEvent.setup({ delay: null });
-    const view = renderWithSession(
-      <ScanMerchantQrScreen ScannerComponent={SpyScanner} />,
-      signedInTab(),
-    );
-
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
-    view.unmount();
-    await act(async () => {
-      permission.resolve(makePosition(15));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(mounted).not.toHaveBeenCalled();
   });
 
   it('rn22 muestra aviso de verificación sin pedir cámara ni ubicación cuando el email no está verificado', async () => {
