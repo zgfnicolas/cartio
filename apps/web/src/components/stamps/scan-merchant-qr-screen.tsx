@@ -1,11 +1,21 @@
 'use client';
 
-import { Camera, MapPin, X } from 'lucide-react';
+import { Camera, MapPin } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
+import { FlowHeader } from '@/components/navigation/flow-header';
+import { ResultScreen } from '@/components/result-screen';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,6 +27,7 @@ import { parseMerchantQrToken } from '@/lib/stamps/parse-merchant-qr';
 import { requestPreciseLocation } from '@/lib/stamps/request-precise-location';
 import { useScanMerchantQr } from '@/lib/stamps/use-scan-merchant-qr';
 
+import { CameraViewport } from './camera-viewport';
 import type { CameraErrorReason, QrCameraScannerProps } from './qr-camera-scanner';
 import { ScanResultView, type ScanFailureKind, type ScanResultState } from './scan-result-view';
 
@@ -26,7 +37,7 @@ const DynamicQrCameraScanner = dynamic(() => import('./qr-camera-scanner'), {
   loading: () => (
     <div role="status" aria-busy="true" className="w-full">
       <span className="sr-only">Cargando lector de QR…</span>
-      <Skeleton className="aspect-square w-full rounded-md" />
+      <Skeleton className="h-75 w-full rounded-lg" />
     </div>
   ),
 });
@@ -70,20 +81,34 @@ function mapApiErrorToFailure(error: unknown): { reason: ScanFailureKind; detail
   }
 }
 
-function ScanHeader() {
+/** Qué reintentar según el motivo: lo que depende de un permiso vuelve a pedirlos (decisión 2). */
+function needsPermissions(reason: ScanFailureKind): boolean {
   return (
-    <header className="flex items-center gap-3">
-      <Link
-        href={routes.home}
-        aria-label="Cerrar"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border-2 border-ink bg-paper text-ink shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-md active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
-      >
-        <X aria-hidden="true" className="size-5" />
-      </Link>
-      <span className="font-display text-lg font-bold text-ink">Sumar sello</span>
-    </header>
+    reason === 'location_required' || reason === 'camera_denied' || reason === 'camera_unavailable'
   );
 }
+
+/** Encabezado "✕ Sumar sello" y la columna del celular, que en escritorio queda a 480 px. */
+function ScanLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <FlowHeader title="Sumar sello" closeHref={routes.home} />
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col">{children}</div>
+    </>
+  );
+}
+
+/** Contenido de `05-sello-mobile` y su paso previo: márgenes de 16 px y la zona segura al pie. */
+function ScanBody({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col gap-4 px-4 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+      {children}
+    </div>
+  );
+}
+
+const showMyQrLinkClassName =
+  'inline-flex min-h-11 items-center justify-center self-center text-center font-sans text-sm font-semibold text-blue underline underline-offset-4';
 
 export function ScanMerchantQrScreen({
   ScannerComponent = DynamicQrCameraScanner,
@@ -91,9 +116,11 @@ export function ScanMerchantQrScreen({
   const userQuery = useCurrentUser();
   const scanMutation = useScanMerchantQr();
   const [step, setStep] = useState<ScreenStep>({ kind: 'intro' });
+  const [askingPermissions, setAskingPermissions] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const mountedRef = useRef(true);
   const processingRef = useRef(false);
+  const askingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -102,6 +129,7 @@ export function ScanMerchantQrScreen({
       // RNF-09: si la persona sale de `/escanear` mientras espera el GPS o la API, aborta el flujo.
       mountedRef.current = false;
       processingRef.current = false;
+      askingRef.current = false;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
     };
@@ -116,6 +144,42 @@ export function ScanMerchantQrScreen({
       },
     });
   }, []);
+
+  // Los permisos se piden juntos, en orden y nunca a la vez (algunos navegadores los encolan): la
+  // ubicación primero y, si la dan, se abre la cámara. Sin ubicación no hay escaneo (RN-04): va
+  // directo a "Activá la ubicación precisa", sin pedir la cámara.
+  const activate = useCallback(async () => {
+    if (askingRef.current) return;
+    askingRef.current = true;
+    setAskingPermissions(true);
+    try {
+      const locationResult = await requestPreciseLocation();
+      if (!mountedRef.current) return;
+      if (!locationResult.ok) {
+        setStep({
+          kind: 'result',
+          result: { kind: 'error', reason: 'location_required' },
+        });
+        return;
+      }
+      setStep({ kind: 'scanning' });
+    } finally {
+      askingRef.current = false;
+      if (mountedRef.current) setAskingPermissions(false);
+    }
+  }, []);
+
+  const handleRetry = useCallback(
+    (result: ScanResultState) => {
+      if (result.kind === 'error' && needsPermissions(result.reason)) {
+        setStep({ kind: 'intro' });
+        void activate();
+        return;
+      }
+      setStep({ kind: 'scanning' });
+    },
+    [activate],
+  );
 
   const handleDetect = useCallback(
     async (rawValue: string) => {
@@ -135,7 +199,8 @@ export function ScanMerchantQrScreen({
         setStep({ kind: 'submitting' });
         setStatusMessage('Validando ubicación y QR…');
 
-        // RN-04: pide la ubicación precisa recién al escanear el QR, nunca antes.
+        // RN-04: lectura nueva de la ubicación (`maximumAge: 0`, sin pedir el permiso otra vez):
+        // es la que viaja a la API, nunca la de cuando se activó la cámara.
         const locationResult = await requestPreciseLocation();
         if (!mountedRef.current) return;
         if (!locationResult.ok) {
@@ -194,30 +259,28 @@ export function ScanMerchantQrScreen({
 
   if (userQuery.isPending) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <ScanHeader />
-        <div role="status" aria-busy="true" className="flex flex-1 flex-col justify-center gap-4">
-          <span className="sr-only">Cargando…</span>
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-      </div>
+      <ScanLayout>
+        <ScanBody>
+          <div role="status" aria-busy="true" className="flex flex-col gap-4">
+            <span className="sr-only">Cargando…</span>
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-75 w-full rounded-lg" />
+          </div>
+        </ScanBody>
+      </ScanLayout>
     );
   }
 
   const profile = userQuery.data;
   if (userQuery.isError || !profile) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <ScanHeader />
-        <div className="flex flex-1 flex-col justify-center">
-          <Card role="alert" className="items-start gap-3">
-            <h1 className="font-display text-h1 font-extrabold">No pudimos cargar tu perfil</h1>
-            <p className="text-sm text-ink-muted">
-              {userQuery.error instanceof ApiError
-                ? userQuery.error.message
-                : errorMessage('internal_error', 500)}
-            </p>
+      <ScanLayout>
+        <ResultScreen
+          tone="error"
+          eyebrow="Error · tu perfil"
+          title="No pudimos cargar tu perfil"
+          primaryAction={
             <Button
               variant="secondary"
               loading={userQuery.isFetching}
@@ -225,128 +288,110 @@ export function ScanMerchantQrScreen({
             >
               Reintentar
             </Button>
-          </Card>
-        </div>
-      </div>
+          }
+        >
+          {userQuery.error instanceof ApiError
+            ? userQuery.error.message
+            : errorMessage('internal_error', 500)}
+        </ResultScreen>
+      </ScanLayout>
     );
   }
 
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <ScanHeader />
-        <div className="flex flex-1 flex-col justify-center">
-          <Card className="items-start gap-3">
-            <h1 className="font-display text-h1 font-extrabold">Sumar sello</h1>
-            <p className="text-sm text-ink-muted">Esta pantalla es solo para clientes.</p>
+      <ScanLayout>
+        <ResultScreen
+          tone="notice"
+          eyebrow="Aviso · solo para clientes"
+          title="Sumar sello"
+          primaryAction={
             <Button asChild variant="secondary">
               <Link href={routes.home}>Volver al inicio</Link>
             </Button>
-          </Card>
-        </div>
-      </div>
+          }
+        >
+          Esta pantalla es solo para clientes.
+        </ResultScreen>
+      </ScanLayout>
     );
   }
 
   // RN-22: sin email verificado se muestra el aviso antes de pedir permisos.
   if (!profile.emailVerified) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <ScanHeader />
-        <div className="flex flex-1 flex-col justify-center gap-4">
-          <h1 className="font-display text-h1 font-extrabold">Sumar sello</h1>
-          <EmailVerificationNotice />
-        </div>
-      </div>
+      <ScanLayout>
+        <ScanBody>
+          <div className="flex flex-1 flex-col justify-center gap-4">
+            <h1 className="font-display text-h1 font-extrabold">Sumar sello</h1>
+            <EmailVerificationNotice />
+          </div>
+        </ScanBody>
+      </ScanLayout>
     );
   }
 
+  const showsCamera = step.kind === 'intro' || step.kind === 'scanning';
+
   return (
-    <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-      <ScanHeader />
+    <ScanLayout>
+      <ScanBody>
+        <p role="status" className="sr-only">
+          {statusMessage}
+        </p>
 
-      <p role="status" className="sr-only">
-        {statusMessage}
-      </p>
+        {showsCamera && (
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display text-h1 font-extrabold">Escaneá el QR de la caja</h1>
+            <p className="text-sm text-ink-muted">
+              Cuando pagues, pedile a la persona de la caja que toque{' '}
+              <strong className="font-semibold text-ink">&quot;Cobrar con sello&quot;</strong>.
+              Aparece un QR en su pantalla: apuntalo con la cámara.
+            </p>
+          </div>
+        )}
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-5">
         {step.kind === 'intro' && (
-          <Card className="w-full gap-5 p-6 shadow-lg">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="font-display text-h1 font-extrabold">Escaneá el QR de la caja</h1>
-              <p className="text-sm text-ink-muted">
-                Antes de empezar, te contamos para qué vamos a pedirte estos permisos:
-              </p>
-            </div>
+          <>
+            {/* El visor apagado: el mismo rectángulo, para que no salte al prender la cámara. */}
+            <CameraViewport frame={false}>
+              <Button variant="default" loading={askingPermissions} onClick={() => void activate()}>
+                Activar cámara y ubicación
+              </Button>
+            </CameraViewport>
 
-            <ul className="flex flex-col gap-3 text-sm">
-              <li className="flex items-start gap-3 rounded-sm border-2 border-ink bg-paper p-3">
-                <Camera aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink" />
-                <div>
-                  <p className="font-semibold text-ink">Cámara</p>
-                  <p className="text-ink-muted">
-                    Solo para leer el QR que te muestra la persona de la caja. Se apaga apenas lo
-                    escanea o salís de la pantalla.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 rounded-sm border-2 border-ink bg-paper p-3">
-                <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
-                <div>
-                  <p className="font-semibold text-ink">Ubicación precisa</p>
-                  <p className="text-ink-muted">
-                    La pedimos recién al escanear, solo para confirmar que estás a 150 metros o
-                    menos del comercio. No la guardamos.
-                  </p>
-                </div>
-              </li>
-            </ul>
+            <Banner tone="plain" icon={Camera} announce={false}>
+              <strong className="font-semibold">
+                Vamos a usar tu cámara y tu ubicación solo mientras escaneás el QR.
+              </strong>{' '}
+              La ubicación sirve para confirmar que estás en el comercio y no la guardamos.
+            </Banner>
 
-            <Button
-              variant="default"
-              onClick={() => setStep({ kind: 'scanning' })}
-              className="w-full"
-            >
-              Activar cámara y escanear
-            </Button>
-
-            <Link
-              href={routes.myQr}
-              className="inline-flex min-h-11 items-center justify-center text-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
-            >
+            <Link href={routes.myQr} className={showMyQrLinkClassName}>
               No puedo escanear: mostrar mi QR
             </Link>
-          </Card>
+          </>
         )}
 
         {step.kind === 'scanning' && (
           <>
-            <div className="flex flex-col items-center gap-1.5 text-center">
-              <h1 className="font-display text-h1 font-extrabold">Escaneá el QR de la caja</h1>
-              <p className="text-sm text-ink-muted">
-                Cuando pagues, pedile a la persona de la caja que muestre el QR y apuntalo con la
-                cámara.
-              </p>
-            </div>
-
             <ScannerComponent
               onDetect={(value) => void handleDetect(value)}
               onCameraError={handleCameraError}
             />
 
-            <div className="flex w-full items-start gap-2.5 rounded-md border-2 border-ink bg-paper p-3 text-sm">
-              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-              <p className="text-ink-muted">
-                <strong className="font-semibold text-ink">Ubicación solo al escanear.</strong> La
-                usamos para confirmar que estás en el comercio. No la guardamos.
-              </p>
-            </div>
-
-            <Link
-              href={routes.myQr}
-              className="inline-flex min-h-11 items-center justify-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
+            <Banner
+              tone="plain"
+              icon={MapPin}
+              iconClassName="text-success"
+              announce={false}
+              title="Ubicación activada."
             >
+              La usamos solo para confirmar que estás en el comercio. No la guardamos.
+            </Banner>
+
+            <Link href={routes.myQr} className={showMyQrLinkClassName}>
               No puedo escanear: mostrar mi QR
             </Link>
           </>
@@ -363,9 +408,9 @@ export function ScanMerchantQrScreen({
         )}
 
         {step.kind === 'result' && (
-          <ScanResultView result={step.result} onRetry={() => setStep({ kind: 'scanning' })} />
+          <ScanResultView result={step.result} onRetry={() => handleRetry(step.result)} />
         )}
-      </div>
-    </div>
+      </ScanBody>
+    </ScanLayout>
   );
 }
