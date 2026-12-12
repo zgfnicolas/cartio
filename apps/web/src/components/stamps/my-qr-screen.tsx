@@ -20,6 +20,10 @@ import {
   CUSTOMER_QR_TTL_MS,
   useCustomerQr,
 } from '@/lib/stamps/use-customer-qr';
+import { useVisitConfirmation } from '@/lib/stamps/use-visit-confirmation';
+
+import { VisitConfirmedView } from './visit-confirmed-view';
+import { WaitingConfirmationView } from './waiting-confirmation-view';
 
 const REFRESH_SECONDS = CUSTOMER_QR_REFRESH_MS / 1000;
 
@@ -47,14 +51,14 @@ function firstNameOf(fullName: string): string {
 }
 
 /**
- * Encabezado "✕ Mi QR" (solo en el celular) y, debajo, la columna de la pantalla. La barra va a
+ * Encabezado "✕ Mi QR" ("✕ Sumar sello" en la espera y el éxito; solo en el celular) y, debajo, la columna de la pantalla. La barra va a
  * todo el ancho, fuera de la columna, como en `05b-mi-qr-mobile`. Desde `md` (`05-sello-desktop`) la
  * columna mide 480 px, sin margen a los costados, con 40 px arriba y 64 px abajo.
  */
-function MyQrLayout({ children }: { children: ReactNode }) {
+function MyQrLayout({ title = 'Mi QR', children }: { title?: string; children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
-      <FlowHeader title="Mi QR" />
+      <FlowHeader title={title} />
       <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7 md:px-0 md:pt-10 md:pb-16">
         {children}
       </div>
@@ -79,7 +83,14 @@ export function MyQrScreen() {
 
   // RN-22 y RN-27: solo clientes con email verificado emiten QR del cliente.
   const canIssueQr = profile?.role === 'customer' && profile.emailVerified === true;
-  const qrQuery = useCustomerQr(canIssueQr);
+
+  // `qr` es el 05b y `waiting` el 05c ("Ya me escanearon"). Con la visita confirmada ya no se emite
+  // más QR: la pantalla pasa al éxito.
+  const [view, setView] = useState<'qr' | 'waiting'>('qr');
+  const [timedOut, setTimedOut] = useState(false);
+  const confirmation = useVisitConfirmation({ enabled: canIssueQr });
+  const confirmed = confirmation.status === 'confirmed';
+  const qrQuery = useCustomerQr(canIssueQr && view === 'qr' && !confirmed);
 
   const [now, setNow] = useState(() => Date.now());
   const [renewalCount, setRenewalCount] = useState(0);
@@ -99,6 +110,13 @@ export function MyQrScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, [qrQuery.data]);
+
+  // Pasado el minuto de vida del QR (RN-03) sin que aparezca la visita, la espera lo dice.
+  useEffect(() => {
+    if (view !== 'waiting') return;
+    const timer = setTimeout(() => setTimedOut(true), CUSTOMER_QR_TTL_MS);
+    return () => clearTimeout(timer);
+  }, [view]);
 
   if (userQuery.isPending) {
     return (
@@ -159,6 +177,31 @@ export function MyQrScreen() {
           <h1 className="font-display text-h1 font-extrabold tracking-tight">Mi QR</h1>
           <EmailVerificationNotice />
         </div>
+      </MyQrLayout>
+    );
+  }
+
+  // La caja confirmó la visita: la API la devuelve. El sello ya lo sumó el servidor (RN-01).
+  if (confirmation.visit) {
+    return (
+      <MyQrLayout title="Sumar sello">
+        <VisitConfirmedView visit={confirmation.visit} />
+      </MyQrLayout>
+    );
+  }
+
+  if (view === 'waiting') {
+    return (
+      <MyQrLayout title="Sumar sello">
+        <WaitingConfirmationView
+          timedOut={timedOut}
+          refreshing={confirmation.isFetching}
+          onRefresh={() => void confirmation.refetch()}
+          onShowQr={() => {
+            setTimedOut(false);
+            setView('qr');
+          }}
+        />
       </MyQrLayout>
     );
   }
@@ -281,6 +324,18 @@ export function MyQrScreen() {
             <p className="text-sm text-ink-muted md:hidden">
               {firstNameOf(profile.name)} · subí el brillo si la caja no lo lee
             </p>
+
+            {/* Celular: la espera 05c. Escritorio: el tablero va al cartón (no hay 05c en escritorio). */}
+            <button
+              type="button"
+              onClick={() => setView('waiting')}
+              className="inline-flex min-h-11 items-center justify-center font-sans text-sm font-semibold text-blue underline underline-offset-4 md:hidden"
+            >
+              Ya me escanearon
+            </button>
+            <Button asChild variant="secondary" className="hidden w-full md:flex">
+              <Link href={routes.stamps}>Ya me confirmaron: ver mi cartón</Link>
+            </Button>
           </>
         )}
       </div>

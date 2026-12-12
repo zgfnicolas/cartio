@@ -1,5 +1,5 @@
-import { customerQrResponseSchema } from '@cartio/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { customerQrResponseSchema, customerVisitHistoryResponseSchema } from '@cartio/shared';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { server } from '../../../test/msw-server';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
 import { CUSTOMER_QR_REFRESH_MS, CUSTOMER_QR_TTL_MS } from '@/lib/stamps/use-customer-qr';
+import { VISIT_CONFIRMATION_POLL_MS } from '@/lib/stamps/use-visit-confirmation';
 import { MyQrScreen } from './my-qr-screen';
 
 const replaceMock = vi.fn();
@@ -19,8 +20,27 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: replaceMock }),
 }));
 
+const merchant = { id: '00000000-0000-4000-8000-000000000010', name: 'Cafetería Andén' };
+const visit = (n: number, voided = false) => ({
+  visitId: `00000000-0000-4000-8000-00000000000${n}`,
+  createdAt: '2026-12-12T15:00:00.000Z',
+  businessDate: '2026-12-12',
+  voided,
+  merchant,
+});
+
+const visitsResponse = (...items: ReturnType<typeof visit>[]) =>
+  HttpResponse.json(customerVisitHistoryResponseSchema.parse({ items, nextCursor: null }));
+
 beforeEach(() => {
   replaceMock.mockClear();
+  // La pantalla pregunta cada 4 s si la caja ya confirmó (decisión 2 del plan de #207): por defecto,
+  // el cliente solo tiene una visita vieja y nunca aparece una nueva.
+  server.use(http.get(apiUrl('/me/visits'), () => visitsResponse(visit(1))));
+});
+
+afterEach(() => {
+  server.events.removeAllListeners('request:start');
 });
 
 afterEach(() => {
@@ -275,6 +295,14 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(paper?.classList).toContain('md:flex');
     expect(paper?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(paper?.hasAttribute('role')).toBe(false);
+    // El tablero de escritorio manda al cartón; el enlace "Ya me escanearon" es solo del celular.
+    const cartLink = screen.getByRole('link', { name: 'Ya me confirmaron: ver mi cartón' });
+    expect(cartLink.getAttribute('href')).toBe('/mis-sellos');
+    expect(cartLink.classList).toContain('hidden');
+    expect(cartLink.classList).toContain('md:flex');
+    expect(screen.getByRole('button', { name: 'Ya me escanearon' }).classList).toContain(
+      'md:hidden',
+    );
     // En escritorio la cuenta regresiva no lleva ícono y el pie con el nombre no se muestra.
     expect(screen.getByRole('timer').querySelector('svg')?.classList).toContain('md:hidden');
     expect(screen.getByText('Lucía · subí el brillo si la caja no lo lee').classList).toContain(
@@ -314,6 +342,166 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
       expect(svgs).not.toContain(svg);
       svgs.push(svg);
     }
+  });
+
+  it('rn01 muestra el éxito solo cuando la API devuelve una visita nueva y deja de emitir QR', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00.000Z'));
+
+    let issued = 0;
+    let visitCalls = 0;
+    const visitMethods: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname.endsWith('/me/visits')) visitMethods.push(request.method);
+    });
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        issued += 1;
+        return qrResponse(`qr-${issued}`);
+      }),
+      // Las dos primeras respuestas son la visita que ya estaba; la tercera trae una nueva.
+      http.get(apiUrl('/me/visits'), () => {
+        visitCalls += 1;
+        return visitCalls <= 2 ? visitsResponse(visit(1)) : visitsResponse(visit(2), visit(1));
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+    await flushFakeTimers();
+
+    // Con la visita que ya estaba en la base no hay éxito.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(VISIT_CONFIRMATION_POLL_MS);
+    });
+    await flushFakeTimers();
+    expect(visitCalls).toBe(2);
+    screen.getByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+    expect(screen.queryByRole('heading', { name: 'Sumaste un sello' })).toBeNull();
+
+    // Con una visita distinta, sí.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(VISIT_CONFIRMATION_POLL_MS);
+    });
+    await act(async () => {
+      await vi.waitFor(() => screen.getByRole('heading', { level: 1, name: 'Sumaste un sello' }), {
+        timeout: 3_000,
+        interval: 50,
+      });
+    });
+    expect(container.textContent).toContain('Tu visita en Cafetería Andén ya cuenta.');
+    expect(screen.getByRole('link', { name: 'Seguir' }).getAttribute('href')).toBe('/mis-sellos');
+    expect(screen.getByRole('link', { name: 'Cerrar' }).closest('header')?.textContent).toBe(
+      'Sumar sello',
+    );
+
+    // Ya no se emiten QR nuevos y el cliente solo lee: nunca pide sumar un sello (RN-01).
+    const issuedWhenConfirmed = issued;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_REFRESH_MS * 2);
+    });
+    await flushFakeTimers();
+    expect(issued).toBe(issuedWhenConfirmed);
+    expect(visitMethods.every((method) => method === 'GET')).toBe(true);
+
+    vi.useRealTimers();
+    await expectNoAxeViolations(container);
+  });
+
+  it('"Ya me escanearon" lleva a la espera 05c, apaga la emisión de QR y "Actualizar" consulta en el momento', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00.000Z'));
+
+    let issued = 0;
+    let visitCalls = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        issued += 1;
+        return qrResponse(`qr-${issued}`);
+      }),
+      http.get(apiUrl('/me/visits'), () => {
+        visitCalls += 1;
+        return visitsResponse(visit(1));
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+    await flushFakeTimers();
+    expect(issued).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ya me escanearon' }));
+    await flushFakeTimers();
+
+    const title = screen.getByRole('heading', { level: 1, name: 'Estamos confirmando tu visita' });
+    expect(title.parentElement?.getAttribute('role')).toBe('status');
+    expect(screen.getByRole('link', { name: 'Cerrar' }).closest('header')?.textContent).toBe(
+      'Sumar sello',
+    );
+    expect(container.querySelector('svg[aria-label="Tu QR para sumar un sello"]')).toBeNull();
+
+    // La espera no emite más QR, aunque pase la renovación de 30 s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_REFRESH_MS);
+    });
+    await flushFakeTimers();
+    expect(issued).toBe(1);
+
+    // "Actualizar" no espera al próximo turno de 4 s.
+    const before = visitCalls;
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(visitCalls).toBe(before + 1), { timeout: 2_000, interval: 50 });
+    });
+
+    vi.useRealTimers();
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn03 a los 60 s sin visita dice que todavía no la ve y "Volver a mostrar mi QR" emite un QR nuevo', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00.000Z'));
+
+    let issued = 0;
+    server.use(
+      http.post(apiUrl('/me/qr'), () => {
+        issued += 1;
+        return qrResponse(`qr-${issued}`);
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+    await flushFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Ya me escanearon' }));
+    await flushFakeTimers();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CUSTOMER_QR_TTL_MS - 1_000);
+    });
+    expect(screen.queryByRole('heading', { name: 'Todavía no vemos tu visita' })).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    screen.getByRole('heading', { level: 1, name: 'Todavía no vemos tu visita' });
+
+    vi.useRealTimers();
+    await expectNoAxeViolations(container);
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-12T15:01:00.000Z'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a mostrar mi QR' }));
+    await act(async () => {
+      await vi.waitFor(() => screen.getByRole('img', { name: 'Tu QR para sumar un sello' }), {
+        timeout: 3_000,
+        interval: 50,
+      });
+    });
+    expect(issued).toBe(2);
+    screen.getByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+    expect(screen.getByRole('link', { name: 'Cerrar' }).closest('header')?.textContent).toBe(
+      'Mi QR',
+    );
   });
 
   it('rn22 muestra el aviso de verificación sin llamar a POST /me/qr y pasa axe', async () => {

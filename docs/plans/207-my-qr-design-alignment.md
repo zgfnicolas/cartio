@@ -69,8 +69,8 @@ Propias del plan, **a confirmar al aprobarlo**:
    - Si a los 60 s no aparece la visita, `05c` cambia el texto a "Todavía no vemos tu visita" con "Volver a mostrar mi QR" (sin diseño: cubre el rechazo de la caja, RN-02 y RN-08, que el cliente no ve).
    - **Alternativa (no en este ticket):** que la vista previa marque el QR del cliente como escaneado y la API lo exponga, para mostrar `05c` sola y con el comercio. Toca `apps/api/src/modules/stamps/` y la base: va en un issue aparte si se quiere.
 3. **Sin barra de progreso ni "Renovar ahora".** No están en el tablero; el QR ya se renueva solo y el estado vencido conserva "Generar QR nuevo". Se borra el test de "Renovar ahora"; el anuncio "QR renovado" queda y se sigue probando con la renovación automática.
-4. **"Ya me confirmaron: ver mi cartón" en escritorio.** El cartón llega con #81. Hasta entonces el botón dice "Ya me confirmaron" y lleva a `05c` (consulta la visita). #81 le cambia el destino al cartón.
-5. **Éxito de #208.** Al detectar la visita, `/mi-qr` muestra la pantalla `05d` que hace #208, con el nombre del comercio de la visita. Hasta que #208 entre a `develop`, la fase 5 no se cierra.
+4. **"Ya me confirmaron: ver mi cartón" en escritorio** (ajustada el 2026-12-12, fase 5). Planeaba llevar a `05c` hasta que llegara el cartón, pero #81 (Mis sellos) ya está en `develop` y el tablero de escritorio no tiene `05c`: el Secundario lleva a `/mis-sellos` con el texto del tablero. `05c` queda solo en el celular, a la que se llega con el enlace "Ya me escanearon".
+5. **Éxito de `/mi-qr`** (ajustada el 2026-12-12, fase 5). #208 todavía no entró a `develop`, así que el éxito es una vista mínima propia, `visit-confirmed-view.tsx` ("Visita confirmada", "Sumaste un sello", el comercio de la visita y "Seguir" a Mis sellos). Cuando entre #208, ese archivo se reemplaza por su `05d` en un solo lugar, `my-qr-screen.tsx`.
 6. **Mi QR en la barra inferior, provisorio** (decidido con el usuario el 2026-12-12). El destino `my-qr` de `destinations.ts` pasa de `placement: 'top'` a `'both'`: el cliente con sesión lo ve en la barra inferior entre "Comercios" y "Perfil", con el ícono `QrCode`. El visitante y el admin siguen sin verlo (RN-27). Es un puente hasta que se unan Escanear y Mi QR en un solo flujo con su propio acceso; ese ticket lo vuelve a sacar. Si se encienden todos los destinos, la barra inferior tendría seis: no pasa antes de esa unión, porque Inicio, Asistente y Mis sellos siguen apagados.
 
 ## Diseño
@@ -128,10 +128,10 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 - Tests: los dos textos están en el DOM con sus clases; axe.
 - **El Secundario "Ya me confirmaron" (decisión 4) pasa a la fase 5**, junto con `05c`: el botón lleva a esa pantalla, que todavía no existe, y no se deja un botón sin destino.
 
-### Fase 5 — Esperando la confirmación y éxito (espera a #208 para el éxito)
+### Fase 5 — Esperando la confirmación y éxito (hecha; el éxito se reemplaza cuando entre #208)
 
-- `use-visit-confirmation` y `WaitingConfirmationView` (decisión 2); el éxito usa la pantalla `05d` de #208.
-- El Secundario "Ya me confirmaron" de escritorio (decisión 4), que lleva a `05c`; en el celular, el enlace "Ya me escanearon".
+- `use-visit-confirmation` y `WaitingConfirmationView` (decisión 2); el éxito es `VisitConfirmedView`, provisoria hasta la `05d` de #208 (decisión 5). `develop` se trajo a la rama con un merge para reutilizar los hooks y las rutas de #212.
+- El Secundario "Ya me confirmaron: ver mi cartón" de escritorio, que lleva a `/mis-sellos` (decisión 4); en el celular, el enlace "Ya me escanearon", que lleva a `05c`.
 - Tests con MSW y reloj falso:
   - `rn01 muestra el éxito solo cuando la API devuelve una visita nueva` (y no con la que ya estaba en la base);
   - "Ya me escanearon" lleva a `05c`, apaga la emisión de QR y "Actualizar" consulta en el momento;
