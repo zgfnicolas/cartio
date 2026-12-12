@@ -48,8 +48,8 @@ const customer: readonly NavigationAudience[] = ['visitor', 'customer'];
  * (escritorio) no están acá: son el lugar de la cuenta, que el visitante ve como "Ingresar".
  */
 export const clientDestinations = [
-  // #81 decide la ruta del inicio con los cartones; mientras, el listado vive en `/` (plan #186,
-  // decisión 2) y este destino no se muestra para no marcar dos lugares a la vez.
+  // #81 encendió `/mis-sellos` (`stamp-cards`) y dejó Inicio (`/inicio`, `02-home-mobile`) para
+  // su propio ticket; mientras, el listado vive en `/` y este destino sigue apagado.
   {
     id: 'home',
     label: 'Inicio',
@@ -82,11 +82,12 @@ export const clientDestinations = [
   {
     id: 'stamp-cards',
     label: 'Mis sellos',
-    href: '/mis-sellos', // #81
+    href: routes.stamps,
     icon: WalletCards,
     placement: 'both',
-    audience: customer,
-    ready: false,
+    // Pide sesión: el visitante no lo ve (entraría al login) y el admin tampoco (RN-27).
+    audience: ['customer'],
+    ready: true,
   },
   {
     // En el celular, Mi QR se abre desde el inicio y el perfil (docs/screens.md).
