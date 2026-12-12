@@ -123,13 +123,15 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 
 ### Fase 4 — `05-sello-desktop`
 
-- Desde `md`: columna de 480 px, `h1` de 40 px, bajada y banner con los textos de escritorio, banner `paper` con `Smartphone` ("Para **escanear el QR del comercio** abrí Cartio en tu celular…"), QR de 280 px y el Secundario de la decisión 4.
-- Los textos de celular y escritorio se eligen con clases responsive (`md:hidden` / `hidden md:block`), no con JS, para no romper la hidratación.
-- Tests: los dos textos están en el DOM con sus clases; el botón lleva a `05c`; axe.
+- Desde `md`: columna de 480 px, `h1` de 40 px, bajada y banner con los textos de escritorio, banner `paper` con `Smartphone` ("Para **escanear el QR del comercio** abrí Cartio en tu celular…"), QR de 280 px, cuenta regresiva sin ícono y sin el pie con el nombre.
+- Los textos de celular y escritorio se eligen con clases responsive (`md:hidden` / `hidden md:inline`), no con JS, para no romper la hidratación.
+- Tests: los dos textos están en el DOM con sus clases; axe.
+- **El Secundario "Ya me confirmaron" (decisión 4) pasa a la fase 5**, junto con `05c`: el botón lleva a esa pantalla, que todavía no existe, y no se deja un botón sin destino.
 
 ### Fase 5 — Esperando la confirmación y éxito (espera a #208 para el éxito)
 
 - `use-visit-confirmation` y `WaitingConfirmationView` (decisión 2); el éxito usa la pantalla `05d` de #208.
+- El Secundario "Ya me confirmaron" de escritorio (decisión 4), que lleva a `05c`; en el celular, el enlace "Ya me escanearon".
 - Tests con MSW y reloj falso:
   - `rn01 muestra el éxito solo cuando la API devuelve una visita nueva` (y no con la que ya estaba en la base);
   - "Ya me escanearon" lleva a `05c`, apaga la emisión de QR y "Actualizar" consulta en el momento;

@@ -227,13 +227,59 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(timer.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     // Banner info (orange-soft) con ícono, que no se anuncia: ya estaba al cargar la pantalla.
     const banner = container.querySelector('[data-slot="banner"][data-tone="info"]');
-    expect(banner?.textContent).toBe(
+    // El texto del celular es el primero y el de escritorio, el segundo (se elige con clases).
+    expect(banner?.querySelector('.md\\:hidden')?.textContent).toBe(
       'Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.',
     );
     expect(banner?.classList).toContain('bg-orange-soft');
     expect(banner?.querySelector('svg')).toBeTruthy();
     expect(banner?.hasAttribute('role')).toBe(false);
     screen.getByText('Lucía · subí el brillo si la caja no lo lee');
+    await expectNoAxeViolations(container);
+  });
+
+  it('05-sello-desktop desde md: columna de 480 px, h1 de 40 px, QR de 280 px y los textos de escritorio', async () => {
+    server.use(http.post(apiUrl('/me/qr'), () => qrResponse('qr-desktop')));
+    serveProfile(buildProfile({ name: 'Lucía Pérez', emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+    // Sin CSS en jsdom, se prueban las clases responsive: nada se elige con JS (hidratación).
+    expect(h1.classList).toContain('md:text-display');
+    // La columna de 480 px, sin margen a los costados desde md.
+    const column = h1.closest('.max-w-120');
+    expect(column?.classList).toContain('md:px-0');
+    // QR de 280 px con 22 px de padding.
+    const qr = await screen.findByRole('img', { name: 'Tu QR para sumar un sello' });
+    expect(qr.classList).toContain('md:size-70');
+    expect(qr.parentElement?.classList).toContain('md:p-5.5');
+    // Bajada más larga, solo en escritorio.
+    const extra = screen.getByText('Cada visita suma un sello, una vez por día en cada comercio.');
+    expect(extra.classList).toContain('hidden');
+    expect(extra.classList).toContain('md:inline');
+    // Banner info con el texto de escritorio y banner paper con el ícono de celular.
+    const desktopBanner = screen.getByText(
+      /Cuando la caja confirme, vas a ver el sello en tu cartón\./,
+    );
+    expect(desktopBanner.classList).toContain('hidden');
+    expect(desktopBanner.classList).toContain('md:inline');
+    const paper = screen
+      .getByText(/abrí Cartio en tu celular: necesitamos la cámara y tu ubicación\./)
+      .closest('[data-slot="banner"]');
+    expect(paper?.textContent).toBe(
+      'Para escanear el QR del comercio abrí Cartio en tu celular: necesitamos la cámara y tu ubicación.',
+    );
+    expect(paper?.classList).toContain('bg-paper');
+    expect(paper?.classList).toContain('hidden');
+    expect(paper?.classList).toContain('md:flex');
+    expect(paper?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(paper?.hasAttribute('role')).toBe(false);
+    // En escritorio la cuenta regresiva no lleva ícono y el pie con el nombre no se muestra.
+    expect(screen.getByRole('timer').querySelector('svg')?.classList).toContain('md:hidden');
+    expect(screen.getByText('Lucía · subí el brillo si la caja no lo lee').classList).toContain(
+      'md:hidden',
+    );
     await expectNoAxeViolations(container);
   });
 

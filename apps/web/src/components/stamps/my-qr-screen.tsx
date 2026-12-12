@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -48,13 +48,14 @@ function firstNameOf(fullName: string): string {
 
 /**
  * Encabezado "✕ Mi QR" (solo en el celular) y, debajo, la columna de la pantalla. La barra va a
- * todo el ancho, fuera de la columna, como en `05b-mi-qr-mobile`.
+ * todo el ancho, fuera de la columna, como en `05b-mi-qr-mobile`. Desde `md` (`05-sello-desktop`) la
+ * columna mide 480 px, sin margen a los costados, con 40 px arriba y 64 px abajo.
  */
 function MyQrLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <FlowHeader title="Mi QR" />
-      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7">
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7 md:px-0 md:pt-10 md:pb-16">
         {children}
       </div>
     </div>
@@ -178,12 +179,22 @@ export function MyQrScreen() {
 
   return (
     <MyQrLayout>
-      {/* 05b-mi-qr-mobile: el contenido arranca debajo de la barra, con 18 px entre bloques. */}
-      <div className="flex flex-1 flex-col items-center gap-4.5 text-center">
-        <h1 className="font-display text-h1 font-extrabold tracking-tight">
+      {/*
+        05b-mi-qr-mobile: el contenido arranca debajo de la barra, con 18 px entre bloques.
+        05-sello-desktop (desde `md`): 22 px entre bloques, `h1` de 40 px y los textos de escritorio,
+        que se eligen con clases y no con JS para no romper la hidratación.
+      */}
+      <div className="flex flex-1 flex-col items-center gap-4.5 text-center md:gap-5.5">
+        <h1 className="font-display text-h1 font-extrabold tracking-tight md:text-display">
           Mostrale este QR a la caja
         </h1>
-        <p className="text-base text-ink">La persona de la caja lo escanea y confirma tu visita.</p>
+        <p className="text-base text-ink md:text-lg">
+          La persona de la caja lo escanea y confirma tu visita.
+          <span className="hidden md:inline">
+            {' '}
+            Cada visita suma un sello, una vez por día en cada comercio.
+          </span>
+        </p>
 
         <p role="status" className="sr-only">
           {statusAnnouncement}
@@ -214,7 +225,7 @@ export function MyQrScreen() {
         ) : (
           <>
             {/* docs/design.md: stroke-thick (border-3), radius-lg y shadow-lg para el QR del cliente (RN-03). */}
-            <div className="rounded-lg border-3 border-ink bg-paper p-4.5 shadow-lg">
+            <div className="rounded-lg border-3 border-ink bg-paper p-4.5 shadow-lg md:p-5.5">
               <QRCodeSVG
                 value={qrQuery.data.token}
                 size={232}
@@ -223,13 +234,13 @@ export function MyQrScreen() {
                 level="M"
                 aria-label="Tu QR para sumar un sello"
                 title="Tu QR para sumar un sello"
-                className="size-58"
+                className="size-58 md:size-70"
               />
             </div>
 
-            {/* Sin barra de progreso ni "Renovar ahora": el QR se renueva solo (RN-03). */}
-            <div role="timer" className="flex items-center gap-2 text-base text-ink">
-              <RefreshCw aria-hidden="true" className="size-5" />
+            {/* Sin barra de progreso ni "Renovar ahora": el QR se renueva solo (RN-03). En escritorio, sin ícono. */}
+            <div role="timer" className="flex items-center gap-2 text-base text-ink md:text-[17px]">
+              <RefreshCw aria-hidden="true" className="size-5 md:hidden" />
               <span>
                 {countdownLabel}{' '}
                 <span className="font-mono font-bold tabular-nums">
@@ -247,10 +258,27 @@ export function MyQrScreen() {
             )}
 
             <Banner tone="info" announce={false} className="w-full">
-              Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.
+              <span className="md:hidden">
+                Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.
+              </span>
+              <span className="hidden md:inline">
+                Es de un solo uso y cambia cada 30 segundos. Cuando la caja confirme, vas a ver el
+                sello en tu cartón.
+              </span>
             </Banner>
 
-            <p className="text-sm text-ink-muted">
+            {/* Solo en escritorio: ahí no se escanea, y el banner manda a abrir Cartio en el celular. */}
+            <Banner
+              tone="neutral"
+              icon={Smartphone}
+              announce={false}
+              className="hidden w-full bg-paper md:flex"
+            >
+              Para <strong className="font-semibold">escanear el QR del comercio</strong> abrí
+              Cartio en tu celular: necesitamos la cámara y tu ubicación.
+            </Banner>
+
+            <p className="text-sm text-ink-muted md:hidden">
               {firstNameOf(profile.name)} · subí el brillo si la caja no lo lee
             </p>
           </>
