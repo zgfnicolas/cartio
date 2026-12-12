@@ -62,6 +62,9 @@ import { createRewardService } from './modules/redemptions/redemptions-rewards.s
 import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
 import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
 import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
+import { createRedemptionRepository } from './modules/redemptions/redemptions.repository.ts';
+import { createCustomerRedemptionsRouter } from './modules/redemptions/redemptions.routes.ts';
+import { createRedemptionService } from './modules/redemptions/redemptions.service.ts';
 import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
 import { createMerchantService } from './modules/merchants/merchants.service.ts';
 import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
@@ -221,6 +224,16 @@ profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?
 profile.use(
   createStampCardsRouter(
     createStampCardsService(createStampCardsRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
+);
+profile.use(
+  createCustomerRedemptionsRouter(
+    createRedemptionService({
+      repository: createRedemptionRepository(db),
+      consumeRedemptionRequest: (customerId) => rateLimits.consumeRedemptionRequest(customerId),
+      logger,
+    }),
     authenticate ?? authUnavailable,
   ),
 );

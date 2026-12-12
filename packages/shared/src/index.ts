@@ -251,3 +251,18 @@ export {
   visitHistoryQuerySchema,
   type VisitHistoryQuery,
 } from './visit-history.ts';
+export {
+  createRedemptionRequestSchema,
+  customerRedemptionsListResponseSchema,
+  customerRedemptionsQuerySchema,
+  redemptionCodeSchema,
+  redemptionIdempotencyKeySchema,
+  redemptionItemParamsSchema,
+  redemptionResponseSchema,
+  redemptionStatusSchema,
+  type CreateRedemptionRequest,
+  type CustomerRedemptionsListResponse,
+  type CustomerRedemptionsQuery,
+  type RedemptionResponse,
+  type RedemptionStatus,
+} from './redemptions.ts';

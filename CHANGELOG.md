@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Pedido, cancelación y vencimiento de canjes en la API (#57):
+  - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para pedido, listado, detalle y cancelación de canjes del cliente;
+  - `POST /api/v1/me/redemptions` con código criptográfico de 6 dígitos válido 15 min, `stampCost` congelado, vencimiento en la misma transacción de pendientes expirados sin marcar, límite de un pendiente por comercio, cuota de 5 pedidos por hora (`RNF-08`), `Idempotency-Key` (`201`/`422`) y auditoría `redemption.requested` sin exponer el código (`RN-06`, `RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-25`, `RN-26`, `RN-27`);
+  - `GET /api/v1/me/redemptions`, `GET /api/v1/me/redemptions/:redemptionId` y `POST /api/v1/me/redemptions/:redemptionId/cancel` con vencimiento al leer o escribir, aislamiento por usuario (`404` BOLA) y auditoría `redemption.cancelled`.
 - Mis sellos en la web (#81):
   - ruta privada `/mis-sellos` (`robots: { index: false }`, envuelta en `RequireSession`) encendida en la navegación del cliente (`destinations.ts`, solo clientes autenticados por `RN-27`) con pestañas segmentadas `"Cartones"` e `"Historial"` (`HU-08`);
   - componente `StampCard` (`GET /api/v1/me/stamp-cards`) con saldo, grilla de sellos (`4/5/6` columnas hasta 12 y barra de progreso accesible hasta 50), próximo vencimiento en zona horaria de Argentina (`RN-06`, `RN-40`), faltante para cada recompensa activa con badge `lime` `"Recompensa lista"` (`RN-26`) y estado visible de comercios desactivados (`RN-24`);

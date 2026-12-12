@@ -3,7 +3,7 @@ import { ipKeyGenerator } from 'express-rate-limit';
 import { RateLimitError } from '../../middlewares/problem.ts';
 
 const LOGIN_WINDOW_MS = 15 * 60_000;
-const MAIL_WINDOW_MS = 60 * 60_000;
+const HOUR_WINDOW_MS = 60 * 60_000;
 const PHOTO_WINDOW_MS = 24 * 60 * 60_000;
 
 type Quota = { key: string; limit: number; windowMs: number };
@@ -49,7 +49,7 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
   return {
     consumeRegistration(ip: string) {
       consume([
-        { key: `registration:ip:${ipKeyGenerator(ip)}`, limit: 5, windowMs: MAIL_WINDOW_MS },
+        { key: `registration:ip:${ipKeyGenerator(ip)}`, limit: 5, windowMs: HOUR_WINDOW_MS },
       ]);
     },
 
@@ -72,8 +72,8 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
 
     consumeResend(ip: string, email: string) {
       consume([
-        { key: `resend:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
-        { key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
+        { key: `resend:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: HOUR_WINDOW_MS },
+        { key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: HOUR_WINDOW_MS },
       ]);
     },
 
@@ -83,7 +83,7 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
     },
 
     consumeStaffLookup(ownerId: string) {
-      consume([{ key: `staff-lookup:owner:${ownerId}`, limit: 20, windowMs: MAIL_WINDOW_MS }]);
+      consume([{ key: `staff-lookup:owner:${ownerId}`, limit: 20, windowMs: HOUR_WINDOW_MS }]);
     },
 
     // RNF-08: cuenta el escaneo aunque la ubicación o el token no sean válidos.
@@ -91,10 +91,17 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
       consume([{ key: `merchant-qr-scan:user:${customerId}`, limit: 10, windowMs: 60_000 }]);
     },
 
+    // RNF-08: 5 pedidos de canje por hora y por cliente.
+    consumeRedemptionRequest(customerId: string) {
+      consume([
+        { key: `redemption-request:user:${customerId}`, limit: 5, windowMs: HOUR_WINDOW_MS },
+      ]);
+    },
+
     consumePasswordRecovery(ip: string, email: string) {
       consume([
-        { key: `recovery:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: MAIL_WINDOW_MS },
-        { key: `recovery:email:${emailKey(email)}`, limit: 3, windowMs: MAIL_WINDOW_MS },
+        { key: `recovery:ip:${ipKeyGenerator(ip)}`, limit: 10, windowMs: HOUR_WINDOW_MS },
+        { key: `recovery:email:${emailKey(email)}`, limit: 3, windowMs: HOUR_WINDOW_MS },
       ]);
     },
   };
