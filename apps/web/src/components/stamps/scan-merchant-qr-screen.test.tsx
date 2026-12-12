@@ -262,8 +262,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       await Promise.resolve();
     });
 
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
-    expect(screen.getByRole('status').textContent).toBe('Sello sumado');
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
+    expect(screen.getByRole('status').textContent).toBe('Sumaste un sello');
     expect(container.textContent).toContain('Vence el');
     expect(container.textContent).toContain('11');
     expect(container.textContent).not.toContain('12 mar');
@@ -409,14 +409,16 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
       await user.click(screen.getByRole('button', { name: 'Simular QR' }));
 
-      const alert = await screen.findByRole('alert');
-      within(alert).getByRole('heading', { level: 1, name: expectedHeading });
+      await screen.findByRole('heading', { level: 1, name: expectedHeading });
+      // Los errores se anuncian como alert; los avisos (ya sumaste, miembro del comercio), no.
+      const isNotice = code === 'already_visited_today' || code === 'member_cannot_earn';
+      expect(screen.queryByRole('alert') !== null).toBe(!isNotice);
       if (code === 'not_found') {
-        within(alert).getByText('No encontramos este comercio.');
+        screen.getByText('No encontramos este comercio.');
       }
-      expect(
-        within(alert).getByRole('link', { name: expectedLinkLabel }).getAttribute('href'),
-      ).toBe(expectedLinkHref);
+      expect(screen.getByRole('link', { name: expectedLinkLabel }).getAttribute('href')).toBe(
+        expectedLinkHref,
+      );
 
       if (code === 'outside_geofence' || code === 'not_found') {
         await expectNoAxeViolations(container);
@@ -456,7 +458,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
 
     await user.click(screen.getByRole('button', { name: 'Escanear otra vez' }));
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
 
     expect(seenKeys).toHaveLength(2);
     expect(seenKeys[0]).toBeTruthy();
@@ -496,7 +498,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       pendingGeo.resolve(makePosition(10));
       await Promise.resolve();
     });
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
     expect(scanRequests).toBe(1);
 
     // Segundo escenario: desmonta mientras espera GPS → no envía coordenadas a la API.
@@ -539,9 +541,9 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
 
     const alert = await screen.findByRole('alert');
     within(alert).getByRole('heading', { level: 1, name: expectedHeading });
-    expect(
-      within(alert).getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
-    ).toBe('/mi-qr');
+    expect(screen.getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href')).toBe(
+      '/mi-qr',
+    );
   });
 
   it.each([
@@ -575,7 +577,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       const alert = await screen.findByRole('alert');
       within(alert).getByRole('heading', { level: 1, name: 'Activá la ubicación precisa' });
       expect(
-        within(alert).getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
+        screen.getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
       ).toBe('/mi-qr');
       expect(mounted).not.toHaveBeenCalled();
       expect(scanRequests).toBe(0);
@@ -608,9 +610,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       level: 1,
       name: 'Ese QR no es de un comercio de Cartio',
     });
-    expect(within(alert).getByRole('link', { name: 'Mostrar mi QR' }).getAttribute('href')).toBe(
-      '/mi-qr',
-    );
+    expect(screen.getByRole('link', { name: 'Mostrar mi QR' }).getAttribute('href')).toBe('/mi-qr');
     // Solo la del permiso: al leer un QR que no es de Cartio no se toma otra lectura.
     expect(getPosition).toHaveBeenCalledTimes(1);
     expect(scanRequests).toBe(0);
@@ -621,7 +621,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
     const { container } = renderWithSession(<ScanMerchantQrScreen />, signedInTab());
 
-    await screen.findByRole('button', { name: 'Reenviar el enlace' });
+    await screen.findByRole('heading', { level: 1, name: 'Verificá tu email para continuar' });
+    screen.getByRole('button', { name: 'Reenviar el enlace' });
     expect(screen.queryByRole('button', { name: 'Activar cámara y ubicación' })).toBeNull();
     expect(getPosition).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);

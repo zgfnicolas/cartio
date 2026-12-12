@@ -12,12 +12,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { FlowHeader } from '@/components/navigation/flow-header';
 import { ResultScreen } from '@/components/result-screen';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
@@ -29,6 +27,7 @@ import { useScanMerchantQr } from '@/lib/stamps/use-scan-merchant-qr';
 
 import { CameraViewport } from './camera-viewport';
 import type { CameraErrorReason, QrCameraScannerProps } from './qr-camera-scanner';
+import { UnverifiedEmailResult } from './unverified-email-result';
 import { ScanResultView, type ScanFailureKind, type ScanResultState } from './scan-result-view';
 
 // ADR 0013 / spec #23: el lector con zxing-wasm se carga solo en el navegador (ssr: false).
@@ -231,7 +230,7 @@ export function ScanMerchantQrScreen({
             },
           });
           if (!mountedRef.current) return;
-          setStatusMessage('Sello sumado');
+          setStatusMessage('Sumaste un sello');
           setStep({ kind: 'result', result: { kind: 'success', visit } });
         } catch (error) {
           if (!mountedRef.current || controller.signal.aborted) return;
@@ -318,16 +317,11 @@ export function ScanMerchantQrScreen({
     );
   }
 
-  // RN-22: sin email verificado se muestra el aviso antes de pedir permisos.
+  // RN-22: sin email verificado no se piden permisos: se explica qué falta y se deja reenviar.
   if (!profile.emailVerified) {
     return (
       <ScanLayout>
-        <ScanBody>
-          <div className="flex flex-1 flex-col justify-center gap-4">
-            <h1 className="font-display text-h1 font-extrabold">Sumar sello</h1>
-            <EmailVerificationNotice />
-          </div>
-        </ScanBody>
+        <UnverifiedEmailResult email={profile.email} />
       </ScanLayout>
     );
   }
@@ -336,12 +330,13 @@ export function ScanMerchantQrScreen({
 
   return (
     <ScanLayout>
-      <ScanBody>
-        <p role="status" className="sr-only">
-          {statusMessage}
-        </p>
+      {/* Región viva montada desde el principio: anuncia el paso de "validando" al resultado. */}
+      <p role="status" className="sr-only">
+        {statusMessage}
+      </p>
 
-        {showsCamera && (
+      {showsCamera && (
+        <ScanBody>
           <div className="flex flex-col gap-2">
             <h1 className="font-display text-h1 font-extrabold">Escaneá el QR de la caja</h1>
             <p className="text-sm text-ink-muted">
@@ -350,67 +345,68 @@ export function ScanMerchantQrScreen({
               Aparece un QR en su pantalla: apuntalo con la cámara.
             </p>
           </div>
-        )}
 
-        {step.kind === 'intro' && (
-          <>
-            {/* El visor apagado: el mismo rectángulo, para que no salte al prender la cámara. */}
-            <CameraViewport frame={false}>
-              <Button variant="default" loading={askingPermissions} onClick={() => void activate()}>
-                Activar cámara y ubicación
-              </Button>
-            </CameraViewport>
+          {step.kind === 'intro' && (
+            <>
+              {/* El visor apagado: el mismo rectángulo, para que no salte al prender la cámara. */}
+              <CameraViewport frame={false}>
+                <Button
+                  variant="default"
+                  loading={askingPermissions}
+                  onClick={() => void activate()}
+                >
+                  Activar cámara y ubicación
+                </Button>
+              </CameraViewport>
 
-            <Banner tone="plain" icon={Camera} announce={false}>
-              <strong className="font-semibold">
-                Vamos a usar tu cámara y tu ubicación solo mientras escaneás el QR.
-              </strong>{' '}
-              La ubicación sirve para confirmar que estás en el comercio y no la guardamos.
-            </Banner>
+              <Banner tone="plain" icon={Camera} announce={false}>
+                <strong className="font-semibold">
+                  Vamos a usar tu cámara y tu ubicación solo mientras escaneás el QR.
+                </strong>{' '}
+                La ubicación sirve para confirmar que estás en el comercio y no la guardamos.
+              </Banner>
 
-            <Link href={routes.myQr} className={showMyQrLinkClassName}>
-              No puedo escanear: mostrar mi QR
-            </Link>
-          </>
-        )}
+              <Link href={routes.myQr} className={showMyQrLinkClassName}>
+                No puedo escanear: mostrar mi QR
+              </Link>
+            </>
+          )}
 
-        {step.kind === 'scanning' && (
-          <>
-            <ScannerComponent
-              onDetect={(value) => void handleDetect(value)}
-              onCameraError={handleCameraError}
-            />
+          {step.kind === 'scanning' && (
+            <>
+              <ScannerComponent
+                onDetect={(value) => void handleDetect(value)}
+                onCameraError={handleCameraError}
+              />
 
-            <Banner
-              tone="plain"
-              icon={MapPin}
-              iconClassName="text-success"
-              announce={false}
-              title="Ubicación activada."
-            >
-              La usamos solo para confirmar que estás en el comercio. No la guardamos.
-            </Banner>
+              <Banner
+                tone="plain"
+                icon={MapPin}
+                iconClassName="text-success"
+                announce={false}
+                title="Ubicación activada."
+              >
+                La usamos solo para confirmar que estás en el comercio. No la guardamos.
+              </Banner>
 
-            <Link href={routes.myQr} className={showMyQrLinkClassName}>
-              No puedo escanear: mostrar mi QR
-            </Link>
-          </>
-        )}
+              <Link href={routes.myQr} className={showMyQrLinkClassName}>
+                No puedo escanear: mostrar mi QR
+              </Link>
+            </>
+          )}
+        </ScanBody>
+      )}
 
-        {step.kind === 'submitting' && (
-          <Card className="w-full items-center gap-4 p-6 text-center shadow-lg">
-            <h1 className="font-display text-h1 font-extrabold">Confirmando tu visita</h1>
-            <p className="text-sm text-ink-muted">
-              Estamos verificando el QR y tu ubicación. Tarda unos segundos.
-            </p>
-            <Skeleton className="h-4 w-48" />
-          </Card>
-        )}
+      {/* El "validando" se anuncia por la región de arriba: la pantalla no repite el anuncio. */}
+      {step.kind === 'submitting' && (
+        <ResultScreen tone="pending" title="Confirmando tu visita" announce={false}>
+          Estamos verificando el QR y tu ubicación. Tarda unos segundos.
+        </ResultScreen>
+      )}
 
-        {step.kind === 'result' && (
-          <ScanResultView result={step.result} onRetry={() => handleRetry(step.result)} />
-        )}
-      </ScanBody>
+      {step.kind === 'result' && (
+        <ScanResultView result={step.result} onRetry={() => handleRetry(step.result)} />
+      )}
     </ScanLayout>
   );
 }
