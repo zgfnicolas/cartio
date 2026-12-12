@@ -1,11 +1,12 @@
 'use client';
 
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
+import { FlowHeader } from '@/components/navigation/screen-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,18 +45,18 @@ function firstNameOf(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? fullName;
 }
 
-function MyQrHeader() {
+/**
+ * Encabezado "✕ Mi QR" (solo en el celular) y, debajo, la columna de la pantalla. La barra va a
+ * todo el ancho, fuera de la columna, como en `05b-mi-qr-mobile`.
+ */
+function MyQrLayout({ children }: { children: ReactNode }) {
   return (
-    <header className="flex items-center gap-3">
-      <Link
-        href={routes.home}
-        aria-label="Cerrar"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border-2 border-ink bg-paper text-ink shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-md active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
-      >
-        <X aria-hidden="true" className="size-5" />
-      </Link>
-      <span className="font-display text-lg font-bold text-ink">Mi QR</span>
-    </header>
+    <div className="flex flex-1 flex-col">
+      <FlowHeader title="Mi QR" />
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 py-6">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -99,19 +100,17 @@ export function MyQrScreen() {
 
   if (userQuery.isPending) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <MyQrHeader />
+      <MyQrLayout>
         <div className="flex flex-1 flex-col justify-center">
           <MyQrSkeleton />
         </div>
-      </div>
+      </MyQrLayout>
     );
   }
 
   if (userQuery.isError || !profile) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <MyQrHeader />
+      <MyQrLayout>
         <div className="flex flex-1 flex-col justify-center">
           <Card role="alert" className="items-start gap-3">
             <h1 className="font-display text-h1 font-extrabold">No pudimos cargar tu perfil</h1>
@@ -129,15 +128,14 @@ export function MyQrScreen() {
             </Button>
           </Card>
         </div>
-      </div>
+      </MyQrLayout>
     );
   }
 
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <MyQrHeader />
+      <MyQrLayout>
         <div className="flex flex-1 flex-col justify-center">
           <Card className="items-start gap-3">
             <h1 className="font-display text-h1 font-extrabold">Mi QR</h1>
@@ -147,20 +145,19 @@ export function MyQrScreen() {
             </Button>
           </Card>
         </div>
-      </div>
+      </MyQrLayout>
     );
   }
 
   // RN-22: sin email verificado se muestra el aviso para verificar antes de emitir el QR.
   if (!profile.emailVerified) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-        <MyQrHeader />
+      <MyQrLayout>
         <div className="flex flex-1 flex-col justify-center gap-4">
           <h1 className="font-display text-h1 font-extrabold tracking-tight">Mi QR</h1>
           <EmailVerificationNotice />
         </div>
-      </div>
+      </MyQrLayout>
     );
   }
 
@@ -174,9 +171,7 @@ export function MyQrScreen() {
     renewalCount === 0 ? '' : renewalCount === 1 ? 'QR renovado' : `QR renovado (${renewalCount})`;
 
   return (
-    <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
-      <MyQrHeader />
-
+    <MyQrLayout>
       <div className="flex flex-1 flex-col items-center justify-center gap-5">
         <div className="flex flex-col items-center gap-1.5 text-center">
           <h1 className="font-display text-h1 font-extrabold tracking-tight">
@@ -291,6 +286,6 @@ export function MyQrScreen() {
           </>
         )}
       </div>
-    </div>
+    </MyQrLayout>
   );
 }

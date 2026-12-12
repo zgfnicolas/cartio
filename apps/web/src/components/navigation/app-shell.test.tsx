@@ -89,7 +89,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Perfil']);
+    ).toEqual(['Comercios', 'Mi QR', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();
@@ -111,6 +111,17 @@ describe('AppShell', () => {
     for (const clientOnly of ['Inicio', 'Asistente', 'Mis sellos', 'Mi QR']) {
       expect(screen.queryByRole('link', { name: clientOnly, hidden: true })).toBeNull();
     }
+  });
+
+  it('rn27 el admin no ve Mi QR en la barra inferior', async () => {
+    renderSignedInAt('/', buildProfile({ role: 'admin' }));
+
+    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    const bottom = screen.getByRole('navigation', {
+      name: 'Principal, barra inferior',
+      hidden: true,
+    });
+    expect(within(bottom).queryByRole('link', { name: 'Mi QR', hidden: true })).toBeNull();
   });
 
   it('mientras se recupera la sesión muestra las barras con la cuenta en esqueleto', () => {
@@ -198,6 +209,46 @@ describe('AppShell', () => {
 
     const content = screen.getByRole('main').parentElement!;
     expect(content.className).toContain(bottomNavOffsetClass);
+  });
+
+  it('en una pantalla común muestra la barra superior con el logo y la barra inferior', () => {
+    renderAt('/');
+
+    const top = screen.getByRole('link', { name: 'Cartio, inicio', hidden: true });
+    expect(top.closest('header')?.parentElement?.className).not.toContain('max-md:hidden');
+    expect(
+      screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
+    ).toBeTruthy();
+  });
+
+  it.each(['/mi-qr', '/escanear'])(
+    'en %s no muestra el logo ni la barra inferior en el celular y reserva todo el alto',
+    (pathname) => {
+      renderAt(pathname);
+
+      // Sin CSS en jsdom los dos siguen en el DOM: se prueba la clase que los oculta debajo de `md`.
+      const header = screen
+        .getByRole('link', { name: 'Cartio, inicio', hidden: true })
+        .closest('header');
+      expect(header?.parentElement?.className).toContain('max-md:hidden');
+      // La barra superior de escritorio sigue ahí: la oculta solo el celular.
+      expect(screen.getByRole('navigation', { name: 'Principal', hidden: true })).toBeTruthy();
+      expect(
+        screen.queryByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
+      ).toBeNull();
+      const content = screen.getByRole('main').parentElement!;
+      expect(content.className).not.toContain(bottomNavOffsetClass);
+    },
+  );
+
+  it('en un flujo la barra superior de escritorio marca Mi QR para el cliente', async () => {
+    renderSignedInAt('/mi-qr');
+
+    const nav = await screen.findByRole('navigation', { name: 'Principal', hidden: true });
+    await waitFor(() => {
+      const current = within(nav).getByRole('link', { name: 'Mi QR', hidden: true });
+      expect(current.getAttribute('aria-current')).toBe('page');
+    });
   });
 });
 

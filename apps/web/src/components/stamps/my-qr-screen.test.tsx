@@ -70,6 +70,29 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(metadata.robots).toEqual({ index: false });
   });
 
+  it('arriba lleva la barra "✕ Mi QR" y "Cerrar" vuelve al inicio, en todos los estados', async () => {
+    server.use(http.post(apiUrl('/me/qr'), () => qrResponse('qr-inicial')));
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+
+    const { container, unmount } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    // Mientras carga el perfil ya está la barra.
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
+    await screen.findByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
+    const header = screen.getByRole('link', { name: 'Cerrar' }).closest('header');
+    expect(header?.textContent).toBe('Mi QR');
+    // Solo se ve en el celular: desde `md` manda la barra superior de la app.
+    expect(header?.classList).toContain('md:hidden');
+    await expectNoAxeViolations(container);
+    unmount();
+
+    // También en el estado sin verificar (RN-22).
+    serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
+    renderWithSession(<MyQrScreen />, signedInTab());
+    await screen.findByRole('region', { name: 'Verificación del email' });
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
+  });
+
   it('muestra esqueleto accesible mientras carga el perfil', async () => {
     const deferred = Promise.withResolvers<void>();
     server.use(

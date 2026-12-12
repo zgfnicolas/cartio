@@ -31,6 +31,14 @@ const routesWithoutNavigation = [
  */
 const routesWithOwnVerificationNotice = [routes.myQr, routes.scan] as const;
 
+/**
+ * Flujos de "Sumar sello" (`05b`, `05c`, `05-sello-mobile`): a pantalla completa en el celular,
+ * con solo la barra "✕ Título" de la pantalla; sin el logo ni la barra inferior. Desde `md` llevan
+ * la barra superior de siempre. Es otra lista que `routesWithOwnVerificationNotice`, aunque hoy
+ * tengan las mismas rutas: una decide la navegación y la otra el aviso.
+ */
+const flowRoutes = [routes.myQr, routes.scan] as const;
+
 /** Si `pathname` es una de las rutas o una que cuelga de ellas. */
 function matchesRoute(pathname: string, paths: readonly string[]): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -61,25 +69,30 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
+  const isFlow = matchesRoute(pathname, flowRoutes);
 
   return (
     // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
     // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
-      <TopNav
-        items={top}
-        account={account}
-        user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
-        userFailed={user.isError}
-      />
+      {/* En un flujo, la barra superior (con el logo) solo se ve desde `md`. */}
+      <div className={cn(isFlow && 'max-md:hidden')}>
+        <TopNav
+          items={top}
+          account={account}
+          user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
+          userFailed={user.isError}
+        />
+      </div>
       {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}
       {showNotice && (
         <div className="mx-auto w-full max-w-5xl px-4 pt-4 empty:hidden">
           <EmailVerificationNotice />
         </div>
       )}
-      <div className={cn('flex flex-1 flex-col', bottomNavOffsetClass)}>{children}</div>
-      <BottomNav items={bottom} account={account} />
+      <div className={cn('flex flex-1 flex-col', !isFlow && bottomNavOffsetClass)}>{children}</div>
+      {/* En un flujo no hay barra inferior: desde `md` ya estaba oculta, y debajo la reemplaza el "✕". */}
+      {!isFlow && <BottomNav items={bottom} account={account} />}
     </div>
   );
 }

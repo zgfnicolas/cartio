@@ -35,11 +35,11 @@ describe('navigationFor', () => {
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'my-qr']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
-  it('Mi QR ya existe: lo ve el cliente en la barra superior y el visitante no', () => {
+  it('Mi QR ya existe: lo ve el cliente en las dos barras y el visitante no', () => {
     const customer = navigationFor({
       status: 'authenticated',
       role: 'customer',
@@ -49,18 +49,21 @@ describe('navigationFor', () => {
 
     expect(ids(customer.top)).toEqual(['merchants', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'my-qr']);
+    expect(customer.bottom.find((item) => item.id === 'my-qr')?.current).toBe(true);
     expect(ids(visitor.top)).toEqual(['merchants']);
+    expect(ids(visitor.bottom)).toEqual(['merchants']);
   });
 
-  it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
+  it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR en las dos barras', () => {
     const navigation = navigationFor(
       { status: 'authenticated', role: 'customer', pathname: '/' },
       allReady,
     );
+    const all = ['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr'];
 
-    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
-    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(ids(navigation.bottom)).toEqual(all);
+    expect(ids(navigation.top)).toEqual(all);
   });
 
   it('rn27 el admin no ve destinos de cliente', () => {

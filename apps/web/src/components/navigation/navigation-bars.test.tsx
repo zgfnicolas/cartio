@@ -50,6 +50,21 @@ describe('BottomNav', () => {
     expect(screen.getByRole('navigation').className).toContain('pb-[env(safe-area-inset-bottom)]');
   });
 
+  it('el cliente ve Mi QR entre Comercios y Perfil, y lo marca en su pantalla', () => {
+    const { bottom, account } = customerAt('/mi-qr');
+    render(<BottomNav items={bottom} account={account} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Principal, barra inferior' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Comercios', 'Mi QR', 'Perfil']);
+    const myQr = within(nav).getByRole('link', { name: 'Mi QR' });
+    expect(myQr.getAttribute('href')).toBe('/mi-qr');
+    expect(myQr.getAttribute('aria-current')).toBe('page');
+  });
+
   it('los íconos miden 24 px y no se leen', () => {
     const { bottom, account } = customerAt('/');
     render(<BottomNav items={bottom} account={account} />);
