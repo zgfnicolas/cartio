@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { FlowHeader } from '@/components/navigation/screen-header';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -53,7 +54,7 @@ function MyQrLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <FlowHeader title="Mi QR" />
-      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7">
         {children}
       </div>
     </div>
@@ -165,22 +166,24 @@ export function MyQrScreen() {
     ? computeSecondsLeft(qrQuery.dataUpdatedAt, now)
     : REFRESH_SECONDS;
   const expired = qrQuery.data ? isTokenExpired(qrQuery.dataUpdatedAt, now) : false;
-  const progressPercent = Math.round((secondsLeft / REFRESH_SECONDS) * 100);
   // Cambia el texto en cada renovación para que los lectores de pantalla anuncien también la 2.ª, 3.ª, etc.
   const statusAnnouncement =
     renewalCount === 0 ? '' : renewalCount === 1 ? 'QR renovado' : `QR renovado (${renewalCount})`;
 
+  const countdownLabel = qrQuery.isFetching
+    ? 'Renovando…'
+    : secondsLeft > 0
+      ? 'Se renueva en'
+      : 'Esperando renovación';
+
   return (
     <MyQrLayout>
-      <div className="flex flex-1 flex-col items-center justify-center gap-5">
-        <div className="flex flex-col items-center gap-1.5 text-center">
-          <h1 className="font-display text-h1 font-extrabold tracking-tight">
-            Mostrale este QR a la caja
-          </h1>
-          <p className="text-sm text-ink-muted">
-            La persona de la caja lo escanea y confirma tu visita.
-          </p>
-        </div>
+      {/* 05b-mi-qr-mobile: el contenido arranca debajo de la barra, con 18 px entre bloques. */}
+      <div className="flex flex-1 flex-col items-center gap-4.5 text-center">
+        <h1 className="font-display text-h1 font-extrabold tracking-tight">
+          Mostrale este QR a la caja
+        </h1>
+        <p className="text-base text-ink">La persona de la caja lo escanea y confirma tu visita.</p>
 
         <p role="status" className="sr-only">
           {statusAnnouncement}
@@ -189,7 +192,7 @@ export function MyQrScreen() {
         {qrQuery.isPending ? (
           <MyQrSkeleton />
         ) : (qrQuery.isError && !qrQuery.data) || expired ? (
-          <Card role="alert" className="w-full items-start gap-3">
+          <Card role="alert" className="w-full items-start gap-3 text-left">
             <p className="font-display text-lg font-bold">
               {expired ? 'Tu QR venció' : 'No pudimos generar tu QR'}
             </p>
@@ -210,77 +213,44 @@ export function MyQrScreen() {
           </Card>
         ) : (
           <>
-            {/* docs/design.md: stroke-thick (border-3) y alto contraste para el QR del cliente (RN-03). */}
-            <Card className="w-full items-center gap-5 border-3 border-ink bg-paper p-6 shadow-lg">
-              <div className="flex w-full max-w-72 items-center justify-center rounded-md bg-paper p-3">
-                <QRCodeSVG
-                  value={qrQuery.data.token}
-                  size={260}
-                  bgColor="var(--color-paper)"
-                  fgColor="var(--color-ink)"
-                  level="M"
-                  aria-label="Tu QR para sumar un sello"
-                  title="Tu QR para sumar un sello"
-                  className="h-auto w-full"
-                />
-              </div>
-
-              <div className="flex w-full flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="text-ink-muted">
-                    {qrQuery.isFetching
-                      ? 'Renovando…'
-                      : secondsLeft > 0
-                        ? 'Se renueva en'
-                        : 'Esperando renovación'}
-                  </span>
-                  <span className="font-mono font-bold text-ink tabular-nums">
-                    {formatCountdown(secondsLeft)}
-                  </span>
-                </div>
-
-                <div
-                  role="progressbar"
-                  aria-label="Tiempo restante para renovar el QR"
-                  aria-valuemin={0}
-                  aria-valuemax={REFRESH_SECONDS}
-                  aria-valuenow={secondsLeft}
-                  className="h-3 w-full overflow-hidden rounded-full border-2 border-ink bg-sunken"
-                >
-                  <div
-                    className="h-full bg-ink motion-safe:transition-[width] motion-safe:duration-300"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-              </div>
-
-              {qrQuery.isError && (
-                <div
-                  role="alert"
-                  className="w-full rounded-sm border-2 border-error bg-paper p-3 text-sm text-error"
-                >
-                  {qrQuery.error instanceof ApiError
-                    ? qrQuery.error.message
-                    : errorMessage('internal_error', 500)}
-                </div>
-              )}
-
-              <Button
-                variant="secondary"
-                loading={qrQuery.isFetching}
-                onClick={() => void qrQuery.refetch()}
-                className="w-full"
-              >
-                <RefreshCw aria-hidden="true" />
-                Renovar ahora
-              </Button>
-            </Card>
-
-            <div className="w-full rounded-md border-2 border-ink bg-orange-soft p-3 text-center text-sm text-ink">
-              Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.
+            {/* docs/design.md: stroke-thick (border-3), radius-lg y shadow-lg para el QR del cliente (RN-03). */}
+            <div className="rounded-lg border-3 border-ink bg-paper p-4.5 shadow-lg">
+              <QRCodeSVG
+                value={qrQuery.data.token}
+                size={232}
+                bgColor="var(--color-paper)"
+                fgColor="var(--color-ink)"
+                level="M"
+                aria-label="Tu QR para sumar un sello"
+                title="Tu QR para sumar un sello"
+                className="size-58"
+              />
             </div>
 
-            <p className="text-center text-xs text-ink-muted">
+            {/* Sin barra de progreso ni "Renovar ahora": el QR se renueva solo (RN-03). */}
+            <div role="timer" className="flex items-center gap-2 text-base text-ink">
+              <RefreshCw aria-hidden="true" className="size-5" />
+              <span>
+                {countdownLabel}{' '}
+                <span className="font-mono font-bold tabular-nums">
+                  {formatCountdown(secondsLeft)}
+                </span>
+              </span>
+            </div>
+
+            {qrQuery.isError && (
+              <Banner tone="error" className="w-full">
+                {qrQuery.error instanceof ApiError
+                  ? qrQuery.error.message
+                  : errorMessage('internal_error', 500)}
+              </Banner>
+            )}
+
+            <Banner tone="info" announce={false} className="w-full">
+              Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.
+            </Banner>
+
+            <p className="text-sm text-ink-muted">
               {firstNameOf(profile.name)} · subí el brillo si la caja no lo lee
             </p>
           </>

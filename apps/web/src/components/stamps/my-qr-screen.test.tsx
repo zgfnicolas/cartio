@@ -140,8 +140,11 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(container.textContent).not.toContain('qr-secreto-1');
     screen.getByText(/Sofía · subí el brillo si la caja no lo lee/);
     screen.getByText('Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.');
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('30');
+    // 05b: la cuenta regresiva es un temporizador debajo del QR; no hay barra de progreso ni "Renovar ahora".
+    expect(screen.getByRole('timer').textContent).toBe('Se renueva en 0:30');
     screen.getByText('0:30');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Renovar ahora' })).toBeNull();
     expect(issued).toBe(1);
 
     // A los 29 s todavía no renovó y marca 0:01.
@@ -202,33 +205,69 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     screen.getByRole('button', { name: 'Generar QR nuevo' });
   });
 
-  it('permite renovar manualmente con "Renovar ahora" y anuncia renovaciones sucesivas', async () => {
+  it('05b muestra la tarjeta solo con el QR, la cuenta regresiva debajo, el banner info y el pie con el nombre', async () => {
+    server.use(http.post(apiUrl('/me/qr'), () => qrResponse('qr-05b')));
+    serveProfile(buildProfile({ name: 'Lucía Pérez', emailVerified: true, role: 'customer' }));
+
+    const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+
+    const qr = await screen.findByRole('img', { name: 'Tu QR para sumar un sello' });
+    expect(qr.getAttribute('width')).toBe('232');
+    // La tarjeta lleva solo el QR: borde stroke-thick, radius-lg, shadow-lg y 18 px de padding.
+    const card = qr.parentElement!;
+    expect(card.classList).toContain('border-3');
+    expect(card.classList).toContain('rounded-lg');
+    expect(card.classList).toContain('shadow-lg');
+    expect(card.classList).toContain('p-4.5');
+    expect(card.querySelector('[role="timer"]')).toBeNull();
+    expect(card.querySelector('button')).toBeNull();
+    // La cuenta regresiva queda debajo de la tarjeta, con el ícono de renovar.
+    const timer = screen.getByRole('timer');
+    expect(card.compareDocumentPosition(timer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timer.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    // Banner info (orange-soft) con ícono, que no se anuncia: ya estaba al cargar la pantalla.
+    const banner = container.querySelector('[data-slot="banner"][data-tone="info"]');
+    expect(banner?.textContent).toBe(
+      'Es de un solo uso y cambia cada 30 segundos, así una captura no sirve.',
+    );
+    expect(banner?.classList).toContain('bg-orange-soft');
+    expect(banner?.querySelector('svg')).toBeTruthy();
+    expect(banner?.hasAttribute('role')).toBe(false);
+    screen.getByText('Lucía · subí el brillo si la caja no lo lee');
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn03 anuncia cada renovación automática, la 2.ª y la 3.ª también, con un QR nuevo cada vez', async () => {
+    vi.useFakeTimers({ toFake: [...fakeClockConfig.toFake] });
+    vi.setSystemTime(new Date('2026-12-11T16:30:00.000Z'));
+
     let issued = 0;
     server.use(
       http.post(apiUrl('/me/qr'), () => {
         issued += 1;
-        return qrResponse(`manual-token-${issued}`);
+        return qrResponse(`auto-token-${issued}`);
       }),
     );
     serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
 
-    const user = userEvent.setup({ delay: null });
     const { container } = renderWithSession(<MyQrScreen />, signedInTab());
+    await flushFakeTimers();
 
-    await waitFor(() => expect(container.querySelector('svg[role="img"]')).toBeTruthy());
-    const initialSvg = container.querySelector('svg[role="img"]')?.outerHTML;
-    expect(initialSvg).toBeTruthy();
+    const svgs = [container.querySelector('svg[role="img"]')?.outerHTML];
+    expect(svgs[0]).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
 
-    await user.click(screen.getByRole('button', { name: 'Renovar ahora' }));
-    await waitFor(() => expect(issued).toBe(2));
-    await waitFor(() =>
-      expect(container.querySelector('svg[role="img"]')?.outerHTML).not.toBe(initialSvg),
-    );
-    expect(screen.getByRole('status').textContent).toBe('QR renovado');
-
-    await user.click(screen.getByRole('button', { name: 'Renovar ahora' }));
-    await waitFor(() => expect(issued).toBe(3));
-    expect(screen.getByRole('status').textContent).toBe('QR renovado (2)');
+    for (const [index, announcement] of ['QR renovado', 'QR renovado (2)'].entries()) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(CUSTOMER_QR_REFRESH_MS);
+      });
+      await flushFakeTimers();
+      expect(issued).toBe(index + 2);
+      expect(screen.getByRole('status').textContent).toBe(announcement);
+      const svg = container.querySelector('svg[role="img"]')?.outerHTML;
+      expect(svgs).not.toContain(svg);
+      svgs.push(svg);
+    }
   });
 
   it('rn22 muestra el aviso de verificación sin llamar a POST /me/qr y pasa axe', async () => {
