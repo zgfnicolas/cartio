@@ -132,6 +132,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado
+- Escanear y sus resultados según el artefacto de diseño (#208, solo la web):
+  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior. Destino provisorio "Escanear" en la barra inferior del cliente con sesión (RN-27), hasta que #81 encienda el Inicio;
+  - los permisos de ubicación y cámara se piden juntos al tocar "Activar cámara y ubicación", primero la ubicación: si se niega, no se abre la cámara (RN-04). Al leer el QR se toma una lectura nueva, que es la que viaja a la API (RNF-09);
+  - componentes nuevos: `FlowHeader`, `ResultScreen` (círculo de 96 px, foco en el título, acciones al pie), `CameraViewport` (visor de 300 px, cargado sin zxing-wasm), tono `plain` de `Banner` y el hook `useResendVerification`, que comparten el aviso de verificación y la pantalla de "sin verificar" (RN-22);
+  - cada resultado (RN-02, RN-03, RN-04, RN-08, RN-22, cámara y comercio no encontrado) es una pantalla de resultado con su antetítulo, título, texto y acciones; el éxito va sin tarjeta ("Sumaste un sello", con la fecha de vencimiento en hora de Argentina, RN-40). Los textos van sin el nombre del comercio, que la web no tiene;
+  - las diferencias con el artefacto están en `docs/screens.md` › Diferencias con lo implementado (filas 18 a 35).
 - Pantallas de la web según el artefacto de diseño (#198, sin tocar la API):
   - componentes nuevos en `src/components/ui/`: `EmptyState`, `Chip` y `RemovableChip`, `Banner`, barra segmentada (pestañas y enlaces) y `BottomSheet`; `cream` vuelve a `#fff6e9` y el cursor es una mano sobre todo lo que se puede apretar;
   - listado: título "Comercios", tarjeta baja con logo de iniciales, corazón relleno `orange`, "Filtros · N" con chips que se quitan de a uno y la hoja inferior de filtros con borrador (reemplaza al diálogo "Más filtros");
