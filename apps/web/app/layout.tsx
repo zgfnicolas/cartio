@@ -6,6 +6,7 @@ import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
+import { AppShell } from '@/components/navigation/app-shell';
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration';
 import { StyleNonce } from '@/components/style-nonce';
 
@@ -35,6 +36,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: '#fff6e9',
+  // Sin esto `env(safe-area-inset-bottom)` vale 0 y la barra inferior queda bajo la barra de gestos.
+  viewportFit: 'cover',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -47,7 +50,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="es-AR" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body>
         <StyleNonce nonce={nonce} />
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
         <ServiceWorkerRegistration />
       </body>
     </html>

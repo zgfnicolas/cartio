@@ -194,7 +194,7 @@ export function ScanMerchantQrScreen({
 
   if (userQuery.isPending) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <ScanHeader />
         <div role="status" aria-busy="true" className="flex flex-1 flex-col justify-center gap-4">
           <span className="sr-only">Cargando…</span>
@@ -208,7 +208,7 @@ export function ScanMerchantQrScreen({
   const profile = userQuery.data;
   if (userQuery.isError || !profile) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <ScanHeader />
         <div className="flex flex-1 flex-col justify-center">
           <Card role="alert" className="items-start gap-3">
@@ -234,7 +234,7 @@ export function ScanMerchantQrScreen({
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <ScanHeader />
         <div className="flex flex-1 flex-col justify-center">
           <Card className="items-start gap-3">
@@ -252,7 +252,7 @@ export function ScanMerchantQrScreen({
   // RN-22: sin email verificado se muestra el aviso antes de pedir permisos.
   if (!profile.emailVerified) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <ScanHeader />
         <div className="flex flex-1 flex-col justify-center gap-4">
           <h1 className="font-display text-h1 font-extrabold">Sumar sello</h1>
@@ -263,7 +263,7 @@ export function ScanMerchantQrScreen({
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+    <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
       <ScanHeader />
 
       <p role="status" className="sr-only">

@@ -23,7 +23,7 @@ export default async function MerchantPage({ params }: MerchantPageProps) {
   if (!parsed.success) notFound();
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex flex-1 flex-col">
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-4 sm:py-8">
         {/* La pestaña elegida sale de la URL (`useSearchParams`), que pide un límite de Suspense. */}
         <Suspense fallback={<MerchantProfileSkeleton />}>

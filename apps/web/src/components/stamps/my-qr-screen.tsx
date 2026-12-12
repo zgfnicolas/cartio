@@ -99,7 +99,7 @@ export function MyQrScreen() {
 
   if (userQuery.isPending) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <MyQrHeader />
         <div className="flex flex-1 flex-col justify-center">
           <MyQrSkeleton />
@@ -110,7 +110,7 @@ export function MyQrScreen() {
 
   if (userQuery.isError || !profile) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <MyQrHeader />
         <div className="flex flex-1 flex-col justify-center">
           <Card role="alert" className="items-start gap-3">
@@ -136,7 +136,7 @@ export function MyQrScreen() {
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <MyQrHeader />
         <div className="flex flex-1 flex-col justify-center">
           <Card className="items-start gap-3">
@@ -154,7 +154,7 @@ export function MyQrScreen() {
   // RN-22: sin email verificado se muestra el aviso para verificar antes de emitir el QR.
   if (!profile.emailVerified) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+      <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
         <MyQrHeader />
         <div className="flex flex-1 flex-col justify-center gap-4">
           <h1 className="font-display text-h1 font-extrabold tracking-tight">Mi QR</h1>
@@ -174,7 +174,7 @@ export function MyQrScreen() {
     renewalCount === 0 ? '' : renewalCount === 1 ? 'QR renovado' : `QR renovado (${renewalCount})`;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6">
+    <div className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6">
       <MyQrHeader />
 
       <div className="flex flex-1 flex-col items-center justify-center gap-5">

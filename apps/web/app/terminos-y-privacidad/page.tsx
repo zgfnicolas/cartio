@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Card } from '@/components/ui/card';
 import { privacyContactEmail } from '@/lib/contact';
-import { routes } from '@/lib/routes';
 
 // Términos de uso y política de privacidad (plan #72, decisión 11; RNF-09). Página estática e
 // indexable: no lee nada de la API. Si cambia lo que la app guarda o con quién lo comparte, se
@@ -250,12 +248,6 @@ export default function TermsPage() {
           </li>
         </ul>
       </Section>
-
-      <p>
-        <Link href={routes.home} className={linkClass}>
-          Volver al inicio
-        </Link>
-      </p>
     </main>
   );
 }

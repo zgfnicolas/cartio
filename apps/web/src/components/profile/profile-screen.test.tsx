@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UserNav } from '@/components/auth/user-nav';
+import { AppShell } from '@/components/navigation/app-shell';
 
 import ProfilePage, { metadata } from '../../../app/perfil/page';
 import { problem } from '../../../test/api-responses';
@@ -17,7 +17,7 @@ import { ProfileScreen } from './profile-screen';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/perfil' }));
 
 beforeEach(() => {
   history.replaceState(null, '', '/perfil');
@@ -183,6 +183,37 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
+  it('cerrar sesión la cierra y avisa a las otras pestañas', async () => {
+    serveMe();
+    server.use(http.post(apiUrl('/auth/logout'), () => new HttpResponse(null, { status: 204 })));
+    const user = userEvent.setup({ delay: null });
+    const tab = signedInTab();
+    renderProfile(tab);
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await waitFor(() => expect(tab.session.getAccessToken()).toBeNull());
+    expect(tab.hint.has()).toBe(false);
+    expect(tab.posted).toEqual(['logout']);
+  });
+
+  it('si el logout falla, la sesión sigue abierta y se muestra el error con el foco', async () => {
+    serveMe();
+    server.use(http.post(apiUrl('/auth/logout'), () => problem(503, 'service_unavailable')));
+    const user = userEvent.setup({ delay: null });
+    const tab = signedInTab();
+    const { container } = renderProfile(tab);
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('El servicio no está disponible. Probá de nuevo en un momento');
+    expect(document.activeElement).toBe(alert);
+    expect(tab.session.getAccessToken()).toBe('token-actual');
+    expect(tab.hint.has()).toBe(true);
+    await expectNoAxeViolations(container);
+  });
+
   it('rn27 el administrador no ve los accesos ni la baja, y se le explica por qué', async () => {
     serveMe(buildProfile({ role: 'admin' }));
     renderProfile();
@@ -244,7 +275,7 @@ describe('/perfil: nombre', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('al guardar actualiza el saludo del inicio sin otro GET /me y anuncia que se guardó', async () => {
+  it('al guardar actualiza el nombre de la barra sin otro GET /me y anuncia que se guardó', async () => {
     const getMe = serveMe();
     const bodies: unknown[] = [];
     server.use(
@@ -255,20 +286,19 @@ describe('/perfil: nombre', screenTimeout, () => {
     );
     const user = userEvent.setup({ delay: null });
     renderWithSession(
-      <>
-        <UserNav />
+      <AppShell>
         <ProfileScreen prepareImage={fakePrepareImage} />
-      </>,
+      </AppShell>,
       signedInTab(),
     );
 
-    await screen.findByText('Hola, Ana');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
     const name = screen.getByLabelText<HTMLInputElement>('Nombre');
     await user.clear(name);
     await user.type(name, '  Ana María  ');
     await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    await screen.findByText('Hola, Ana María');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana María', hidden: true });
     expect(bodies).toEqual([{ name: 'Ana María' }]);
     expect(getMe).toHaveBeenCalledOnce();
     expect(name.value).toBe('Ana María');

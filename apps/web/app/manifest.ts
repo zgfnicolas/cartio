@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 // Manifest de la PWA (ADR 0013). Next lo sirve en /manifest.webmanifest y lo enlaza en el <head>.
-// Los íconos son provisorios (docs/design.md › Pendiente).
+// Íconos: el definitivo de #186 (docs/design.md › Ícono de la app).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Cartio',
