@@ -119,14 +119,23 @@ Resultado y desviaciones:
 - **Hecho:** `icon.svg` y `app/icon.svg` (idénticos) con el cuadrado naranja, borde de `ink` y sombra dura, como el provisorio; `icon-maskable.svg` a sangre y sin borde (el sistema recorta) con el ícono en la zona segura del 80 %; PNG de 192, 512 y *maskable* 512 rasterizados con `sharp` (ya instalado por Next, sin dependencias nuevas); `apple-touch-icon.png` de 180 px **a sangre**, porque iOS no admite transparencia y redondea solo. `manifest.ts` sin "provisorios".
 - Comparación a 16 y 48 px sobre `cream` y `ink`: se lee en los dos tamaños; sobre `ink` el borde y la sombra se confunden con el fondo y queda el naranja. La captura va en el PR. `BrandLink` ya usa el definitivo, porque apunta a `icon.svg`.
 
-### Fase 4 — Sacar lo provisorio (después de que #198 entre en `develop`) · Estado: pendiente
+### Fase 4 — Sacar lo provisorio (después de que #198 entre en `develop`) · Estado: hecha salvo el borrado de `user-nav.tsx`, pendiente de permiso
 
 - Rebase sobre `develop`.
 - `app/page.tsx` sin `UserNav`; se borran `user-nav.tsx` y su test (con permiso, por ser un borrado). "Cerrar sesión" queda en el perfil (#198, U5); "Favoritos", en los accesos del perfil.
 - `EmailVerificationNotice` pasa al `AppShell` para que se vea en todas las pantallas con sesión, no solo en el inicio.
 - El perfil sin "←" (es destino de la barra); términos y privacidad sin "Volver al inicio". `ScreenHeader` queda en Favoritos, baja y ficha.
-- Los accesos del perfil (U4 de #198) leen `ready` de `destinations.ts`, si #198 no lo hizo ya.
+- Los accesos del perfil (U4 de #198) llevan sus propios destinos (`Mi QR` y `Favoritos`) y no leen `ready`: las dos pantallas existen. No se tocan.
 - El avatar y el saludo sin subrayado (#198 ya lo arregló en `ac771de`; se verifica que siga así en la barra superior).
+
+Resultado y desviaciones:
+
+- Rebase sobre `develop` (`264ee9f`, con #198, #185, #200 y #201). Conflictos en `layout.tsx` (`themeColor` vuelve a `#fff6e9`, más `viewportFit`), `CHANGELOG.md`, `design.md` y `screens.md`.
+- `UserNav` salió del inicio; el aviso de verificación pasó al `AppShell`. Mi QR y Escanear lo explican ellas mismas en el centro y bloquean lo que ofrecen: el shell no lo repite ahí.
+- **Mi QR encendido:** #200 creó `/mi-qr`, así que el destino pasó a `ready: true`, solo para el cliente con sesión y en la barra superior (en el celular se abre desde el perfil).
+- El perfil es destino de la barra: sin "←". Términos y privacidad sin "Volver al inicio". Favoritos, la baja y la ficha mantienen su `ScreenHeader`. Los "Volver al inicio" de la 404, de Mi QR, de Escanear y de la baja son acciones de pantallas de error o de bloqueo y se quedan.
+- `min-h-dvh` de las pantallas con navegación pasó a `flex-1`: el `AppShell` es una columna de alto completo y, si no, cada una pasaba la ventana por el alto del encabezado.
+- **Pendiente:** borrar `user-nav.tsx` y `user-nav.test.tsx`, que ya nadie importa (un borrado pide permiso).
 - Si #198 se demora mucho, se vuelve a hablar: la alternativa es sacar `UserNav` sobre `develop` y poner "Cerrar sesión" en el perfil acá.
 
 ### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y `/evaluate` hechos; el PR espera a la fase 4

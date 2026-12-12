@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { ScreenHeading } from '@/components/auth/screen-heading';
 
 // Encabezado de segundo nivel de docs/screens.md › Encabezados de celular: "←" de 24 px
-// (`aria-label` "Volver") y el título. Es provisorio: la navegación común (#186) lo reemplaza, por
-// eso vive en un solo lugar.
+// (`aria-label` "Volver") y el título. Es el encabezado de las pantallas que no son destino de la
+// barra de navegación (#186): Favoritos, la baja y la ficha. Vive en un solo lugar.
 
 export type BackLinkProps = {
   href: string;

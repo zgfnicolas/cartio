@@ -92,11 +92,12 @@ export const clientDestinations = [
     // En el celular, Mi QR se abre desde el inicio y el perfil (docs/screens.md).
     id: 'my-qr',
     label: 'Mi QR',
-    href: '/mi-qr', // #79
+    href: routes.myQr,
     icon: QrCode,
     placement: 'top',
-    audience: customer,
-    ready: false,
+    // Pide sesión: el visitante no lo ve (entraría al login).
+    audience: ['customer'],
+    ready: true,
   },
 ] as const satisfies readonly Destination[];
 

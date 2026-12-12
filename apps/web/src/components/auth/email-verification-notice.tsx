@@ -18,8 +18,8 @@ export const resendCooldownMs = 60_000;
 /**
  * Aviso de "verificá tu email" (plan #72, decisión 8): con sesión y el email sin verificar,
  * explica qué falta (RN-22) y deja pedir otro enlace (`POST /auth/resend-verification`). Solo para
- * el rol `customer`, el único al que la API le reenvía. Hoy vive en `UserNav`; la navegación de
- * specs siguientes lo puede mover.
+ * el rol `customer`, el único al que la API le reenvía. Lo muestra el `AppShell` debajo del
+ * encabezado (#186), y Mi QR y Escanear lo repiten en el centro de su pantalla.
  */
 export function EmailVerificationNotice() {
   const { status } = useSession();

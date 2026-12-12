@@ -3,10 +3,12 @@
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { navigationFor } from '@/lib/navigation/destinations';
 import { routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 
 import { BottomNav, bottomNavOffsetClass } from './bottom-nav';
 import { TopNav } from './top-nav';
@@ -22,6 +24,12 @@ const routesWithoutNavigation = [
   routes.setPassword,
   routes.verifyEmail,
 ] as const;
+
+/**
+ * Pantallas que ya explican por sí mismas que falta verificar el email (RN-22), en el centro de la
+ * pantalla y bloqueando lo que ofrecen: el aviso de arriba las repetiría.
+ */
+const routesWithOwnVerificationNotice = [routes.myQr, routes.scan] as const;
 
 export function hasNavigation(pathname: string): boolean {
   return !routesWithoutNavigation.some(
@@ -49,15 +57,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname,
   });
 
+  const showNotice = !routesWithOwnVerificationNotice.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <TopNav
         items={top}
         account={account}
         user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
       />
-      <div className={bottomNavOffsetClass}>{children}</div>
+      {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}
+      {showNotice && (
+        <div className="mx-auto w-full max-w-5xl px-4 pt-4 empty:hidden">
+          <EmailVerificationNotice />
+        </div>
+      )}
+      <div className={cn('flex flex-1 flex-col', bottomNavOffsetClass)}>{children}</div>
       <BottomNav items={bottom} account={account} />
-    </>
+    </div>
   );
 }

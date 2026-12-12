@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { RequireSession } from '@/components/auth/require-session';
-import { ScreenHeader } from '@/components/navigation/screen-header';
+import { ScreenHeading } from '@/components/auth/screen-heading';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -101,8 +101,8 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
   const profile = user.data;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6 sm:max-w-160 sm:py-8 lg:max-w-5xl">
-      <ScreenHeader backHref={routes.home} title="Perfil" />
+    <main className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6 sm:max-w-160 sm:py-8 lg:max-w-5xl">
+      <ScreenHeading>Perfil</ScreenHeading>
 
       {profile ? (
         // Desde `lg`, dos zonas: la tarjeta del usuario fija a la izquierda y, a la derecha, sus

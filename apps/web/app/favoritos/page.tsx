@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function FavoritesPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:py-8">
+    <main className="mx-auto flex flex-1 w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:py-8">
       <RequireSession>
         <FavoritesScreen />
       </RequireSession>

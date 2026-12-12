@@ -4,18 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import HomePage from '../../../app/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, flushSession, renderWithSession } from '../../../test/session';
+import { AppShell } from '@/components/navigation/app-shell';
+
 import { resendCooldownMs } from './email-verification-notice';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
 beforeEach(() => {
   server.use(
@@ -60,10 +58,15 @@ const accepted = () =>
 // Pantallas completas con axe, que en jsdom es lento. Con la máquina cargada 5 s no alcanzan.
 const screenTimeout = { timeout: 15_000 };
 
-describe('aviso de verificación del email en el inicio', screenTimeout, () => {
+describe('aviso de verificación del email en la navegación', screenTimeout, () => {
   it('rn22 aparece con el email sin verificar y no tiene violaciones de accesibilidad', async () => {
     serveProfile(buildProfile({ emailVerified: false }));
-    const { container } = renderWithSession(<HomePage />, signedInTab());
+    const { container } = renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
 
     await screen.findByText(noticeText);
     screen.getByRole('button', { name: 'Reenviar el enlace' });
@@ -72,25 +75,39 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
 
   it('no aparece con el email verificado', async () => {
     serveProfile(buildProfile({ emailVerified: true }));
-    renderWithSession(<HomePage />, signedInTab());
+    renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
 
-    await screen.findByText('Hola, Ana');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 
   it('no aparece sin sesión', async () => {
-    renderWithSession(<HomePage />);
+    renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+    );
 
-    await screen.findByRole('link', { name: 'Ingresar' });
+    await screen.findAllByRole('link', { name: 'Ingresar', hidden: true });
     expect(screen.queryByText(noticeText)).toBeNull();
     await flushSession();
   });
 
   it('no aparece para un Administrador, al que la API no le reenvía', async () => {
     serveProfile(buildProfile({ emailVerified: false, role: 'admin' }));
-    renderWithSession(<HomePage />, signedInTab());
+    renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
 
-    await screen.findByText('Hola, Ana');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 
@@ -98,7 +115,12 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     serveProfile(buildProfile({ emailVerified: false }));
     const authorizations = serveResend(accepted);
     const user = userEvent.setup({ delay: null });
-    const { container } = renderWithSession(<HomePage />, signedInTab());
+    const { container } = renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
     const button = await screen.findByRole('button', { name: 'Reenviar el enlace' });
 
     await user.click(button);
@@ -128,7 +150,12 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     serveProfile(buildProfile({ emailVerified: false }));
     const authorizations = serveResend(accepted);
     const user = userEvent.setup({ delay: null });
-    renderWithSession(<HomePage />, signedInTab());
+    renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
     const button = await screen.findByRole('button', { name: 'Reenviar el enlace' });
 
     // Se espía `setTimeout` (sin reemplazarlo) para encontrar la espera del botón y correrla a
@@ -161,7 +188,12 @@ describe('aviso de verificación del email en el inicio', screenTimeout, () => {
     serveProfile(buildProfile({ emailVerified: false }));
     serveResend(() => problem(429, 'rate_limited', { headers: { 'Retry-After': '3600' } }));
     const user = userEvent.setup({ delay: null });
-    renderWithSession(<HomePage />, signedInTab());
+    renderWithSession(
+      <AppShell>
+        <main />
+      </AppShell>,
+      signedInTab(),
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Reenviar el enlace' }));
 

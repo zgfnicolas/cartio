@@ -148,7 +148,7 @@ Detalles de cada barra:
 - **Barra superior del cliente:** `paper`, borde inferior `stroke`, 72 px de alto. Logo a la izquierda, destinos centrados en Inter 500 de 15 px y el avatar a la derecha. El destino actual es una píldora `blue-soft` con borde `stroke` (`02-home-desktop`, `04-carton-desktop`, `05-sello-desktop`).
 - **Panel lateral:** columna `paper` de unos 250 px con borde derecho `stroke`. Destinos en `body`, con el actual en una caja con fondo de color, borde `stroke` y `shadow-sm`. El color del actual no es igual en todos los tableros (ver [Inconsistencias](#inconsistencias-dentro-del-artefacto)).
 - **Cómo quedó (#186):** ver [`design.md`](design.md) › Navegación. Diferencias con los tableros:
-  - **Inicio apagado:** hasta [#81](https://github.com/zgfnicolas/cartio/issues/81), Inicio y Comercios serían la misma ruta (`/`). La barra muestra solo Comercios; Asistente, Mis sellos y Mi QR también esperan a su pantalla.
+  - **Inicio apagado:** hasta [#81](https://github.com/zgfnicolas/cartio/issues/81), Inicio y Comercios serían la misma ruta (`/`). La barra muestra Comercios y, en escritorio, Mi QR (ya existe); Asistente y Mis sellos esperan a su pantalla.
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen.
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
   - **Panel del dueño y del administrador:** el componente existe, pero ninguna ruta lo monta; el administrador ve la barra pública sin destinos de cliente (RN-27).

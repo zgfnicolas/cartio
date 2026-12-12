@@ -39,6 +39,20 @@ describe('navigationFor', () => {
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
+  it('Mi QR ya existe: lo ve el cliente en la barra superior y el visitante no', () => {
+    const customer = navigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      pathname: '/mi-qr',
+    });
+    const visitor = navigationFor({ status: 'visitor', role: undefined, pathname: '/' });
+
+    expect(ids(customer.top)).toEqual(['merchants', 'my-qr']);
+    expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
+    expect(ids(customer.bottom)).toEqual(['merchants']);
+    expect(ids(visitor.top)).toEqual(['merchants']);
+  });
+
   it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
     const navigation = navigationFor(
       { status: 'authenticated', role: 'customer', pathname: '/' },

@@ -12,7 +12,7 @@ import { routes } from '@/lib/routes';
  */
 export function DeactivationDone() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-120 flex-col justify-center gap-6 px-4 py-12">
+    <main className="mx-auto flex flex-1 w-full max-w-120 flex-col justify-center gap-6 px-4 py-12">
       <ScreenHeading focusOnMount>Te diste de baja</ScreenHeading>
       <p className="text-ink-muted">
         Cerramos tu sesión y tu baja quedó confirmada. Gracias por haber usado Cartio.

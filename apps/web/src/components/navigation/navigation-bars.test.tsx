@@ -153,6 +153,8 @@ describe('TopNav', () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Comercios' }));
     await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mi QR' }));
+    await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Tu perfil: Ana' }));
   });
 });

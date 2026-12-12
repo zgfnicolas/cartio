@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UserNav } from '@/components/auth/user-nav';
+import { AppShell } from '@/components/navigation/app-shell';
 
 import ProfilePage, { metadata } from '../../../app/perfil/page';
 import { problem } from '../../../test/api-responses';
@@ -17,7 +17,7 @@ import { ProfileScreen } from './profile-screen';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/perfil' }));
 
 beforeEach(() => {
   history.replaceState(null, '', '/perfil');
@@ -244,7 +244,7 @@ describe('/perfil: nombre', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('al guardar actualiza el saludo del inicio sin otro GET /me y anuncia que se guardó', async () => {
+  it('al guardar actualiza el nombre de la barra sin otro GET /me y anuncia que se guardó', async () => {
     const getMe = serveMe();
     const bodies: unknown[] = [];
     server.use(
@@ -255,20 +255,19 @@ describe('/perfil: nombre', screenTimeout, () => {
     );
     const user = userEvent.setup({ delay: null });
     renderWithSession(
-      <>
-        <UserNav />
+      <AppShell>
         <ProfileScreen prepareImage={fakePrepareImage} />
-      </>,
+      </AppShell>,
       signedInTab(),
     );
 
-    await screen.findByText('Hola, Ana');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
     const name = screen.getByLabelText<HTMLInputElement>('Nombre');
     await user.clear(name);
     await user.type(name, '  Ana María  ');
     await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    await screen.findByText('Hola, Ana María');
+    await screen.findAllByRole('link', { name: 'Tu perfil: Ana María', hidden: true });
     expect(bodies).toEqual([{ name: 'Ana María' }]);
     expect(getMe).toHaveBeenCalledOnce();
     expect(name.value).toBe('Ana María');

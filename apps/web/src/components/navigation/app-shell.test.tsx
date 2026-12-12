@@ -160,11 +160,22 @@ describe('AppShell', () => {
     }
   });
 
+  it('rn22 muestra el aviso de verificación debajo del encabezado, salvo donde la pantalla ya lo explica', async () => {
+    const unverified = buildProfile({ emailVerified: false });
+    const first = renderSignedInAt('/favoritos', unverified);
+    await screen.findByRole('region', { name: 'Verificación del email' });
+    first.unmount();
+
+    renderSignedInAt('/mi-qr', unverified);
+    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    expect(screen.queryByRole('region', { name: 'Verificación del email' })).toBeNull();
+  });
+
   it('reserva el alto de la barra inferior para que no tape el contenido', () => {
     renderAt('/');
 
     const content = screen.getByRole('main').parentElement!;
-    expect(content.className).toBe(bottomNavOffsetClass);
+    expect(content.className).toContain(bottomNavOffsetClass);
   });
 });
 
