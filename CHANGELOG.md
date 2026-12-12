@@ -5,6 +5,19 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Pedido, cancelación y vencimiento de canjes en la API (#57):
+  - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para pedido, listado, detalle y cancelación de canjes del cliente;
+  - `POST /api/v1/me/redemptions` con código criptográfico de 6 dígitos válido 15 min, `stampCost` congelado, vencimiento en la misma transacción de pendientes expirados sin marcar, límite de un pendiente por comercio, cuota de 5 pedidos por hora (`RNF-08`), `Idempotency-Key` (`201`/`422`) y auditoría `redemption.requested` sin exponer el código (`RN-06`, `RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-25`, `RN-26`, `RN-27`);
+  - `GET /api/v1/me/redemptions`, `GET /api/v1/me/redemptions/:redemptionId` y `POST /api/v1/me/redemptions/:redemptionId/cancel` con vencimiento al leer o escribir, aislamiento por usuario (`404` BOLA) y auditoría `redemption.cancelled`.
+- Mis sellos en la web (#81):
+  - ruta privada `/mis-sellos` (`robots: { index: false }`, envuelta en `RequireSession`) encendida en la navegación del cliente (`destinations.ts`, solo clientes autenticados por `RN-27`) con pestañas segmentadas `"Cartones"` e `"Historial"` (`HU-08`);
+  - componente `StampCard` (`GET /api/v1/me/stamp-cards`) con saldo, grilla de sellos (`4/5/6` columnas hasta 12 y barra de progreso accesible hasta 50), próximo vencimiento en zona horaria de Argentina (`RN-06`, `RN-40`), faltante para cada recompensa activa con badge `lime` `"Recompensa lista"` (`RN-26`) y estado visible de comercios desactivados (`RN-24`);
+  - componente `VisitHistoryList` (`GET /api/v1/me/visits`) paginado por cursor con `"Cargar más visitas"`, fecha y hora en Argentina (`RN-40`) y visitas anuladas marcadas con tachado, badge `"Anulada"` y aclaración `"Anulada por el comercio"` (`RN-25`).
+- Entorno de prueba (#205, Spec 16 #204):
+  - `develop` se despliega en `https://cartio-dev.vercel.app` con su propia API (Render `cartio-api-dev`) y su propia base (Supabase `cartio-dev`);
+  - las vistas previas de los PR usan ese entorno y se ven sin login de Vercel;
+  - `proxy.ts` agrega `X-Robots-Tag: noindex` fuera de producción;
+  - el proxy de `/api` quedó verificado con el preset de Next y el ADR 0013 pasa a "Aceptada" (absorbe #146).
 - Escanear el QR del comercio en la web (#80):
   - ruta privada `/escanear` (`robots: { index: false }`, envuelta en `RequireSession`) con un paso previo que explica para qué son la cámara y la ubicación antes de pedirlas (`HU-07`, `RNF-09`; el pedido conjunto se ajustó en #208);
   - lector `QrCameraScanner` con `barcode-detector@3.2.3` cargado dinámicamente (`next/dynamic`, `ssr: false`), copia automática de `zxing_reader.wasm` a `public/` en `dev`/`dev:https`/`build` servido desde `'self'` (`'wasm-unsafe-eval'` en CSP, ADR 0013) y liberación garantizada de los tracks de cámara al detectar o salir;

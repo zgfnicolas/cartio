@@ -12,6 +12,7 @@ export const routes = {
   deactivation: '/perfil/baja',
   myQr: '/mi-qr',
   scan: '/escanear',
+  stamps: '/mis-sellos',
   ...webPaths,
 } as const;
 

@@ -94,6 +94,30 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
   });
 });
 
+describe('proxy: noindex fuera de producción (#205)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('en producción de Vercel no pone X-Robots-Tag', () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    const response = proxy(new NextRequest('https://cartio.test/'));
+    expect(response.headers.get('X-Robots-Tag')).toBeNull();
+    expect(cspOf(response)).toContain("frame-ancestors 'none'");
+  });
+
+  // `undefined` borra la variable: es lo que pasa en local, donde Vercel no la define.
+  it.each([
+    ['en una vista previa', 'preview'],
+    ['en el entorno development de Vercel', 'development'],
+    ['en local, sin VERCEL_ENV', undefined],
+  ])('%s pone X-Robots-Tag: noindex', (_case, value) => {
+    vi.stubEnv('VERCEL_ENV', value);
+    const response = proxy(new NextRequest('https://cartio.test/comercios/la-esquina'));
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+});
+
 describe('proxy: a qué pedidos se aplica', () => {
   const matches = (url: string, headers?: Record<string, string>) =>
     unstable_doesMiddlewareMatch({ config, nextConfig, url, ...(headers ? { headers } : {}) });

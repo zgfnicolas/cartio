@@ -2,22 +2,29 @@
 
 Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones están en los ADR 0005, 0010 y 0012. Los límites de cada servicio gratuito, en [stack.md](stack.md) › Servicios externos.
 
-> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. Quedan pendientes el entorno de prueba y el CI (Fase 6b: #105, #106).
+> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. El entorno de prueba quedó armado y verificado el 2026-12-12 (#205, Spec 16 #204). Quedan pendientes el paso de producción a `main` con `cartio-arg.vercel.app` (#206) y el CI (#105).
 
 ## Entornos
 
 | | Local | Prueba | Producción |
 |---|---|---|---|
 | Rama | la del ticket | `develop` (cada merge) | `main` (cada release o hotfix) |
-| Web | Next.js en `:5173` (`next dev -p 5173`) | vistas previas de Vercel, protegidas con login | producción de Vercel |
-| API | Node en `:3000` | Web Service de Render (prueba) | Web Service de Render (producción) |
-| Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | proyecto de Supabase de prueba | proyecto de Supabase de producción |
+| Web | Next.js en `:5173` (`next dev -p 5173`) | `https://cartio-dev.vercel.app` (rama `develop`) y las vistas previas de cada PR, **sin login** y con `noindex` | producción de Vercel: hoy `cartio-web-six.vercel.app`; `cartio-arg.vercel.app` desde #206 |
+| API | Node en `:3000` | Render `cartio-api-dev` | Render `cartio-api` |
+| Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | Supabase `cartio-dev` | Supabase `cartio-prod` |
 | Mails | Mailpit (SMTP) | Mailjet (API HTTPS) | Mailjet (API HTTPS) |
 | Datos | seed de demo | seed de demo | seed de demo, para la presentación |
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
 - **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
-- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. *Excepción de la Fase 6a (#31):* Render sigue desplegando desde `develop` hasta la primera release.
+- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. *Excepción de la Fase 6a (#31):* Render `cartio-api` (producción) sigue desplegando desde `develop` hasta que #206 lo pase a `main`. Mientras tanto, la API y la base de prueba son las de `cartio-api-dev` y `cartio-dev`.
+
+## Acceso del equipo
+
+- **Las URLs del entorno de prueba son públicas:** `cartio-dev.vercel.app` y las vistas previas de los PR se abren sin cuenta de Vercel. El plan Hobby no permite sumar miembros, así que la protección de Vercel se desactivó (2026-12-12, #205).
+- **Los paneles de Vercel y Render** los maneja solo el dueño de las cuentas. Ninguno de los dos permite miembros en su plan gratuito.
+- **Supabase** permite invitar a la organización, pero la invitación llega también a `cartio-prod`. Por eso no se invita a nadie por ahora.
+- **Si algo falla en prueba,** quien lo vio pasa el `requestId` de la respuesta de error, y el dueño lo busca en los logs de `cartio-api-dev` en Render.
 
 ## Variables por entorno
 
@@ -36,7 +43,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `JWT_SECRET` | necesario para login y refresh | secreto propio de al menos 32 bytes | secreto propio de al menos 32 bytes |
 | `QR_TOKEN_SECRET` | opcional para arrancar. Las rutas de QR responden 503 si falta | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` |
 | `REFRESH_TOKEN_TTL_DAYS` | 7 por defecto | 7 por defecto | 7 por defecto |
-| `DATABASE_URL` | opcional: sin definir, Docker en `localhost:DB_PORT` | pooler de Supabase de prueba, en **modo transacción** (puerto 6543) | pooler de Supabase de producción, en modo transacción |
+| `DATABASE_URL` | opcional: sin definir, Docker en `localhost:DB_PORT` | pooler de Supabase de prueba, en **modo transacción** (puerto 6543); con la conexión directa (`db.<ref>.supabase.co`, solo IPv6) la API no conecta y `/api/health/ready` responde 503 a los 2 s (visto en #205) | pooler de Supabase de producción, en modo transacción |
 | `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
 | `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
 | `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
@@ -55,6 +62,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 ## Render (API)
 
 - **Servicio (producción):** `cartio-api` (`https://cartio-api.onrender.com`), región **Virginia (US East)**, instancia Free, **Node `26.14.0`** vía `NODE_VERSION=26` (#31).
+- **Servicio (prueba):** `cartio-api-dev` (`https://cartio-api-dev.onrender.com`), en el mismo workspace, proyecto `My project`, entorno `Prueba`. Misma región, instancia, build, start y health check que producción; rama `develop` y secretos propios (#205).
 - **Build:** `npm ci --include=dev && npm run build -w apps/api` (`--include=dev` porque con `NODE_ENV=production` `npm ci` omite `typescript`; `tsc -b tsconfig.build.json` compila primero `packages/shared` y luego `apps/api` según el ADR 0012). Requiere `ONNXRUNTIME_NODE_INSTALL=skip` para que `onnxruntime-node` no baje binarios CUDA en Linux x64.
 - **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` llegó en #30). Si una variable falta o es inválida, el proceso sale con código 1 y nombra las variables, sin mostrar sus valores.
 - **Solo por el proxy:** la API rechaza con 403 (`proxy_required`) los pedidos sin el header `X-Proxy-Secret` que agrega el rewrite de Vercel, o con otro valor, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
@@ -66,20 +74,38 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 
 ## Vercel (web)
 
-- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a), cambiado en el panel el 2026-12-05. `vercel.json` ya no tiene `framework`, `buildCommand` ni `outputDirectory`, y `skeleton/` se borró (ADR 0013). Probar el proxy en una vista previa queda en #146.
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a), cambiado en el panel el 2026-12-05. `vercel.json` ya no tiene `framework`, `buildCommand` ni `outputDirectory`, y `skeleton/` se borró (ADR 0013). El proxy con este preset quedó verificado en #205 (absorbió #146).
 - **Instalación:** `npm ci --include=dev --ignore-scripts`, fijado en `vercel.json` (#146). Con la carpeta raíz en `apps/web`, Vercel instala solo los paquetes de la web (183 según el log del build del 2026-12-05, contra 712 de un `npm ci` del monorepo entero), así que falta `husky` y el `prepare` de la raíz falla con `husky: command not found` (código 127). La web no necesita scripts de instalación: Next y Tailwind traen sus binarios como paquetes opcionales.
 - **Build:** se compila `packages/shared` (`tsc -b`) antes de `next build`, porque la web consume su `dist` (ADR 0013).
 - **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
 - **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. La web no tiene una URL de API configurable (`/api/v1` es una constante) ni CORS.
 - **Variables del servidor de Next:** `API_ORIGIN` y `PROXY_SECRET`, las mismas que usa `vercel.json`, también las lee `generateMetadata` de la ficha para pedir el comercio a Render (ADR 0013). `STORAGE_ORIGIN`, la tercera, va en la viñeta siguiente. Nunca con el prefijo `NEXT_PUBLIC_`. Como `PROXY_SECRET` queda también en el servidor de Next, si se sospecha que se filtró se rota: se cambia el valor a la vez en Render y en Vercel (Production y Preview) y se vuelven a desplegar los dos. Las públicas (`NEXT_PUBLIC_MAP_TILES_URL`, `NEXT_PUBLIC_MAP_CENTER`) se hornean en el build: cambiarlas exige volver a desplegar.
 - **`STORAGE_ORIGIN` (web, #74):** el origen de Supabase Storage, sin ruta ni barra final (`https://<proyecto>.supabase.co`, el origen de `SUPABASE_URL`). Lo lee `proxy.ts` para sumarlo a `img-src` y `connect-src` de la CSP. Solo de servidor: nunca con el prefijo `NEXT_PUBLIC_`. Se carga en Vercel en **Preview** (con el proyecto de prueba) y en **Production** (con el de producción), y se vuelve a desplegar para que lo tome. Sin ella, o con un valor que no sea un origen `https:`, la foto de perfil no se sube (se ve igual si está en `*.supabase.co`, que `img-src` ya permite desde #75); el resto de la web funciona. En local queda vacía: la API responde `503 storage_not_configured` sin Storage.
-- **Proxy con el preset de Next:** el rewrite y el SSE se probaron con el preset `Other`. En #146 se repite en una vista previa (header, `/api/health/ready` y SSE); si falla, `proxy.ts` con un ADR.
+- **Entorno público:** el entorno de prueba se trata como **público**. Va sin datos reales, sin emails de personas reales en el seed (`.test` o `.invalid`) y con contraseñas de demo propias de prueba. `noindex` no es un control de acceso. **Git Fork Protection** tiene que seguir activada. Si se sospecha una filtración (por ejemplo, alguien con push despliega código que lee `process.env.PROXY_SECRET`), se rota el `PROXY_SECRET` de Preview en Vercel y en `cartio-api-dev`. Las keys de Groq y Mailjet de prueba se rotan sin tocar las de producción.
+- **Dominios** (#205):
+  - `cartio-dev.vercel.app`, asignado a la rama `develop` (entorno Preview);
+  - `cartio-web-six.vercel.app`, de producción hasta #206, que lo reemplaza por `cartio-arg.vercel.app`.
+- **Variables por entorno:** `API_ORIGIN` y `PROXY_SECRET` tienen dos valores, uno en **Production** y otro en **Preview**, que apuntan a `cartio-api` y a `cartio-api-dev`. `STORAGE_ORIGIN` está solo en Preview, con `cartio-dev`: la de Production queda para #206. Las `NEXT_PUBLIC_MAP_*` van en todos los entornos.
+- **Deployment Protection desactivada** (2026-12-12, #205): Hobby no permite sumar miembros y la protección por contraseña es paga. Las vistas previas solo llegan a la API y la base de prueba, con secretos distintos de producción. **Git Fork Protection** sigue activada.
+- **`noindex` fuera de producción:** `proxy.ts` agrega `X-Robots-Tag: noindex` a las páginas cuando `VERCEL_ENV !== 'production'`. Necesita **Enable access to System Environment Variables**, que ya está activado en Settings → Environment Variables.
+- **`noindex` pendiente de verificar:** aparece recién cuando el PR de #205 llegue a `develop`. Hay que confirmarlo con `curl.exe -I https://cartio-dev.vercel.app/`.
+- **Proxy con el preset de Next:** verificado el 2026-12-12 sobre `cartio-dev.vercel.app` (#205, que absorbió #146):
+  - `/api/health/ready` responde `200` y llega a la base;
+  - con `X-Proxy-Secret: falso` también responde `200`, porque el header del cliente no pisa al del proxy;
+  - la página trae la CSP con nonce, `frame-ancestors 'none'` y Storage en `img-src` y `connect-src`, más `nosniff`, `referrer-policy` y `permissions-policy`;
+  - `/api/health` conserva sus headers (`cache-control: no-store` y su CSP);
+  - el login y la recarga mantienen la sesión.
+
+  El SSE con el preset de Next se prueba en #101, cuando exista el endpoint.
 - **Timeout y SSE:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. **SSE probado el 2026-12-04:** los eventos llegan en vivo de a 1 por segundo sin buffering (`X-Vercel-Cache: MISS`, `Cache-Control: no-store`).
 - **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
 
 ## Supabase (base y Storage)
 
-- **Proyectos:** dos, prueba (#106) y producción (`cartio-prod`, región **East US (North Virginia)**, creado el 2026-12-04 en #31).
+- **Proyectos:** dos, los que permite el plan gratuito, en la misma organización y región (**East US (North Virginia)**):
+  - `cartio-prod` (producción), creado el 2026-12-04 en #31;
+  - `cartio-dev` (prueba), creado el 2026-12-12 en #205, con migraciones `0000`–`0004`, RLS en 23 tablas (`spatial_ref_sys` es de PostGIS y queda afuera), PostGIS `3.3.7`, pgvector `0.8.2`, bucket `images` y el seed actual.
+- **Keys legacy:** la API usa la key legacy `service_role` (JWT) en `SUPABASE_SERVICE_ROLE_KEY`, porque `storage.ts` la manda también en `Authorization: Bearer`, y las keys nuevas `sb_secret_…` no son JWT. Supabase retira las legacy a principios de 2027: antes hay que adaptar `storage.ts` y cambiar la key en los dos entornos.
 - **Extensiones:** `postgis` y `vector` (las crea la migración `0000`). Versiones reales confirmadas el 2026-12-04: **PostGIS `3.3.7`** y **pgvector `0.8.2`**.
 - **Data API y RLS:** al crear cada proyecto, alguien del equipo desactiva la Data API y habilita RLS en todas las tablas, como paso manual de la checklist de abajo. La API entra con su propia cadena de conexión, que no pasa por RLS.
 - **Storage:** bucket `images`, de lectura pública, con tipos JPG, PNG y WebP, y 2 MB como máximo. Las subidas usan URLs firmadas que entrega la API.
@@ -150,7 +176,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Usuarios:**
   - los de la demo se crean con el email verificado, para no depender de los mails;
   - sus emails usan el dominio `.invalid`, así ningún mail de recuperación le llega a una persona real;
-  - los clientes usan `DEMO_SEED_PASSWORD`;
+  - los clientes usan `DEMO_SEED_PASSWORD` (en `cartio-dev`, el seed actual usa solo esta: `ADMIN_SEED_PASSWORD` llega con #104);
   - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno;
   - después de la presentación se rotan las dos contraseñas en producción.
 

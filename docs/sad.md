@@ -81,7 +81,7 @@ Next.js (App Router) usado solo como frontend (ADR 0013). No accede a la base, n
 | Entorno | Rama | Web | API | Base |
 |---|---|---|---|---|
 | Local | la del ticket | `npm run dev` (:5173) | `npm run dev` (:3000) | Docker (PostGIS 3.7 + pgvector), Mailpit |
-| Prueba | `develop` | vistas previas de Vercel, protegidas con login | segundo Web Service de Render | segundo proyecto de Supabase |
+| Prueba | `develop` | `cartio-dev.vercel.app` y vistas previas de Vercel, sin login y con `noindex` (#205) | Render `cartio-api-dev` | Supabase `cartio-dev` |
 | Producción | `main` | producción de Vercel | Web Service de Render | proyecto de Supabase de producción |
 
 Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de ramas: ADR 0010.
@@ -263,6 +263,15 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - `GET /api/v1/me/stamp-cards` usa el cliente de la sesión, rechaza parámetros de consulta y responde con `Cache-Control: no-store` (RN-27).
 - Devuelve un cartón por comercio con sellos registrados, incluso con saldo cero o comercio desactivado. El saldo y el vencimiento más próximo se calculan en la misma consulta sobre sellos sin canjear, sin anular y que vencen después del instante de consulta (HU-08, RN-06, RN-24, RN-25).
 - Cada recompensa activa muestra su costo y el faltante de sellos, con un mínimo de cero.
+
+### Pedido, cancelación y vencimiento de canjes (#57)
+
+- **Rutas bajo `/api/v1/me/redemptions` (siempre `Cache-Control: no-store`):**
+  - `POST /api/v1/me/redemptions` (cliente verificado, `RN-22`, `RN-27`): recibe `{ rewardId }`, valida la entrada y aplica cuota de **5 pedidos por hora** por cliente (`RNF-08`), aceptando `Idempotency-Key` con ventana de 24 h (`201` en replay, `422 idempotency_conflict` ante otro cuerpo). Dentro de la transacción bloquea `users` (`FOR UPDATE` si llega `Idempotency-Key` para serializar reintentos del mismo cliente incluso entre comercios distintos; `FOR SHARE` en el resto de los casos) y luego `merchants` (`FOR UPDATE`), valida comercio activo (`409 merchant_inactive`, `RN-24`), recompensa activa (`409 reward_inactive`, `RN-26`) y no membresía (`403 member_cannot_redeem`, `RN-08`), vence los pendientes expirados del cliente en ese comercio, exige ausencia de pendiente vigente (`409 pending_redemption_exists`), valida el saldo con `availableStampAt` (`409 insufficient_stamps`, `RN-06`, `RN-25`), congela `stampCost` y genera un código numérico criptográfico de 6 dígitos único entre los pendientes del comercio con vencimiento a **15 min** (`RN-07`).
+  - `GET /api/v1/me/redemptions` y `GET /api/v1/me/redemptions/:redemptionId` (cliente, también sin verificar según [roles.md](roles.md)): aplican el vencimiento (`pending → expired`) al leer (`RN-07`), filtran por `customer_id` (`404` para canjes ajenos) y paginan el listado por cursor (`created_at DESC, id DESC`).
+  - `POST /api/v1/me/redemptions/:redemptionId/cancel` (cliente verificado): transición atómica `pending → cancelled` sin descontar sellos; si ya pasó `expires_at`, confirma `expired` en la base y responde `409 redemption_expired` (`RN-07`).
+- **Auditoría:** eventos `redemption.requested` (IDs y `stampCost`) y `redemption.cancelled` (solo IDs) registrados tras el commit, sin escribir el código de 6 dígitos ni datos personales en los logs.
+- **Código:** módulo `redemptions`, en `redemptions.{rules,repository,service,controller,routes}.ts` y `packages/shared/src/redemptions.ts`.
 
 ### Reseñas (#60 a #65)
 

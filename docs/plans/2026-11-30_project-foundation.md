@@ -144,22 +144,22 @@ Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las se
 - [x] Rewrite de `/api` a `localhost:3000` en `next.config.ts`, solo en desarrollo, sin CORS; `npm run dev:https` (`next dev --experimental-https`) para probar en el celular
 - [x] Cliente HTTP propio sobre `fetch`, solo de cliente, tipado con los esquemas de `packages/shared` (ADR 0011). Renueva la sesión ante un 401, trata los errores RFC 9457 y reintenta mostrando "Estamos despertando el servidor…" (RNF-10)
 - [x] PWA instalable: `app/manifest.ts` y un service worker propio; la interfaz en caché y la API siempre por red; "Sin conexión" sin red
-- [ ] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto (hecho en #69); en una vista previa, `/api/health/ready` y el SSE pasan por el rewrite (ADR 0013): queda en #146
+- [x] Vercel con el preset Next.js: `vercel.json` conserva `routes` y deja el esqueleto (hecho en #69); `/api/health/ready` pasa por el rewrite, verificado en #205 (absorbió #146). El SSE queda para #101
 - [x] Pantallas de login, logout, recuperación de contraseña y bienvenida del dueño, con la sesión recuperada al recargar (#73; detalle en docs/plans/73-login-logout-and-recovery.md)
 - [x] Pantallas de registro y verificación, y página de términos y privacidad (#72; detalle en docs/plans/72-registration-verification-and-terms.md)
 - [x] Pantalla de perfil (nombre y foto) y baja del Usuario, con el origen de Storage en la CSP (`STORAGE_ORIGIN`) (#74; detalle en docs/plans/74-profile-and-deactivation.md)
 
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.
 
-### Fase 6b — CI y despliegue completo · Back 2 · Estado: Pendiente
+### Fase 6b — CI y despliegue completo · Back 2 · Estado: En curso (entorno de prueba hecho en #205; falta el CI, #105, y producción en `main`, #206)
 - [ ] GitHub Actions: `npm ci`, lint, typecheck, tests (con Testcontainers) y `npm run agents:check` en cada PR a `develop` y a `main`, con un check agregador
 - [ ] GitHub:
   - el check del CI pasa a ser obligatorio en `main` y en `develop`;
   - aprobaciones de los PR según lo que decida el equipo (pendiente).
   - `develop` ya es la rama por defecto, y las dos ramas ya están protegidas sin push directo ni force push.
-- [ ] Supabase: proyecto de prueba (el segundo gratuito); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
-- [ ] Render: segundo Web Service, que despliega desde `develop` contra la base de prueba; las dos APIs duermen
-- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* y *Production*; sin ella la foto de perfil no se sube, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31); vistas previas protegidas
+- [x] Supabase: proyecto de prueba `cartio-dev` (el segundo gratuito, #205); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
+- [x] Render: segundo Web Service `cartio-api-dev` (#205), que despliega desde `develop` contra la base de prueba; las dos APIs duermen
+- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* hecho en #205; *Production* en #206; sin ella la foto de perfil no se sube, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31; Preview hecho en #205); vistas previas sin login y con `noindex` (Hobby no permite miembros)
 - [ ] `docs/deployment.md` completo: variables de cada entorno y flujo de release
 
 Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.
