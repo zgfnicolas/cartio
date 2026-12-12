@@ -59,7 +59,8 @@ function describedBy(element: HTMLElement): string {
 }
 
 const statusOf = (section: HTMLElement) => within(section).getByRole('status');
-const photoSection = () => screen.getByRole('region', { name: 'Tu foto' });
+// La tarjeta del usuario se nombra con su nombre (U2) y lleva la foto, el email y la verificación.
+const photoSection = () => screen.getByRole('region', { name: 'Ana' });
 const dataSection = () => screen.getByRole('region', { name: 'Tus datos' });
 
 // Pantallas completas: escriben en varios campos y corren axe, que en jsdom es lento. Con la
@@ -75,7 +76,7 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
     renderWithSession(<ProfilePage />);
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/ingresar?next=%2Fperfil'));
-    expect(screen.queryByRole('heading', { name: 'Tu perfil' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Perfil' })).toBeNull();
   });
 
   it('rn22 muestra el nombre, el email como texto con su aclaración y la inicial sin foto', async () => {
@@ -84,11 +85,18 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
 
     const name = await screen.findByLabelText<HTMLInputElement>('Nombre');
     expect(name.value).toBe('Ana');
-    screen.getByRole('heading', { level: 1, name: 'Tu perfil' });
+    screen.getByRole('heading', { level: 1, name: 'Perfil' });
+    // U2: tarjeta con nombre, email y "Email verificado".
+    const card = photoSection();
+    within(card).getByRole('heading', { level: 2, name: 'Ana' });
+    within(card).getByText('ana@example.com');
+    within(card).getByText('Email verificado');
+    // U3: el nombre se edita y el email no.
     const data = dataSection();
-    within(data).getByText('ana@example.com');
     within(data).getByText('El email no se puede cambiar.');
-    expect(within(data).queryByRole('textbox', { name: /email/i })).toBeNull();
+    // En pantallas anchas la sección se ve como tarjeta con su título; en el celular, oculto.
+    within(data).getByRole('heading', { level: 2, name: 'Tus datos' });
+    expect(screen.queryByRole('textbox', { name: /email/i })).toBeNull();
     const initial = container.querySelector('[data-slot="avatar-initial"]');
     expect(initial?.textContent).toBe('A');
     expect(initial?.getAttribute('aria-hidden')).toBe('true');
@@ -150,6 +158,53 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
   });
 });
 
+describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
+  it('rn27 el cliente ve Mi QR y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
+    serveMe();
+    const { container } = renderProfile();
+
+    const access = await screen.findByRole('navigation', { name: 'Tus accesos' });
+    // 12d: Mi QR primero, después Favoritos.
+    expect(
+      within(access)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Mi QR', 'Favoritos']);
+    expect(within(access).getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
+    expect(within(access).getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe(
+      '/favoritos',
+    );
+    screen.getByRole('button', { name: 'Cerrar sesión' });
+    expect(screen.getByRole('link', { name: 'Darme de baja' }).getAttribute('href')).toBe(
+      '/perfil/baja',
+    );
+    // La baja ya no está en el perfil: tiene su pantalla.
+    expect(screen.queryByLabelText('Confirmá con tu contraseña')).toBeNull();
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn27 el administrador no ve los accesos ni la baja, y se le explica por qué', async () => {
+    serveMe(buildProfile({ role: 'admin' }));
+    renderProfile();
+
+    await screen.findByText('Como administrador, no podés darte de baja desde la web.');
+    expect(screen.queryByRole('navigation', { name: 'Tus accesos' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Mi QR' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Darme de baja' })).toBeNull();
+    screen.getByRole('button', { name: 'Cerrar sesión' });
+  });
+
+  it('rn22 sin verificar el email no muestra "Email verificado"', async () => {
+    serveMe(buildProfile({ emailVerified: false }));
+    renderProfile();
+
+    await screen.findByText('Email sin verificar');
+    expect(screen.queryByText('Email verificado')).toBeNull();
+    // Mi QR sigue en la lista: su pantalla explica que falta verificar el email.
+    screen.getByRole('link', { name: 'Mi QR' });
+  });
+});
+
 describe('/perfil: nombre', screenTimeout, () => {
   it('rn22 un Usuario sin verificar ve y edita su perfil, sin aviso que lo bloquee', async () => {
     serveMe(buildProfile({ emailVerified: false }));
@@ -172,7 +227,7 @@ describe('/perfil: nombre', screenTimeout, () => {
 
   it.each([
     ['vacío', '   ', 'Escribí tu nombre'],
-    ['de 81 caracteres', 'a'.repeat(81), 'Revisá el nombre'],
+    ['de 81 caracteres', 'a'.repeat(81), 'Usá 80 caracteres como máximo'],
   ])('un nombre %s se anuncia en el campo sin ir a la red', async (_case, value, message) => {
     // Sin handler de PATCH /me: si saliera el pedido, el test falla.
     serveMe();

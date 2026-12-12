@@ -9,7 +9,7 @@
 }
 
 @theme {
-  --color-cream: #e3dad8;
+  --color-cream: #fff6e9;
   --color-paper: #ffffff;
   --color-sunken: #f6eddc;
   --color-ink: #111111;
@@ -67,6 +67,16 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * Tailwind 4 deja el cursor por defecto en los botones. En la computadora, la mano marca dónde
+   * empieza lo que se toca (el corazón, los chips); un botón deshabilitado no la muestra.
+   */
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']),
+  summary {
+    cursor: pointer;
   }
 
   /* Foco de teclado: anillo de 2px en azul, separado 2px del borde (docs/design.md). */

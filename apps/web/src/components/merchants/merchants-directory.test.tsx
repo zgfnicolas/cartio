@@ -219,6 +219,8 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(screen.getByRole('button', { name: 'Abierto ahora' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+    // La API no da el total: con más páginas, el resumen dice "Más de N".
+    screen.getByText('Más de 1 comercio · ordenados por puntuación');
 
     act(() => {
       triggerIntersect?.();
@@ -227,6 +229,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await screen.findByText('Panadería Sol');
     screen.getByText('Café Sur');
     expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
+    screen.getByText('2 comercios · ordenados por puntuación');
 
     await expectNoAxeViolations(container);
   });
@@ -257,14 +260,20 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(screen.queryByText('Panadería Sol')).toBeNull();
   });
 
-  it('muestra estado vacío con opción de limpiar filtros y pasa axe', async () => {
-    currentSearch = 'type=ice_cream_shop';
+  it('rn14 muestra el vacío sin tarjeta, explica la puntuación mínima y limpia los filtros', async () => {
+    currentSearch = 'type=ice_cream_shop&minScore=4.5';
     server.use(http.get('*/api/v1/merchants', () => listResponse([], null)));
 
     const user = userEvent.setup({ delay: null });
     const { container } = renderDirectory();
 
-    await screen.findByText('No encontramos comercios con esos filtros');
+    const title = await screen.findByRole('heading', {
+      level: 2,
+      name: 'No encontramos comercios con esos filtros',
+    });
+    expect(title.closest('[data-slot="empty-state"]')).not.toBeNull();
+    expect(title.closest('[data-slot="card"]')).toBeNull();
+    screen.getByText(/La puntuación mínima deja afuera a los comercios "Nuevo"/);
     const clearButtons = screen.getAllByRole('button', { name: 'Limpiar filtros' });
     await user.click(clearButtons[clearButtons.length - 1]!);
     expect(pushMock).toHaveBeenCalledWith('/', { scroll: false });
@@ -448,6 +457,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await screen.findByText('350 m');
     screen.getByText('Panadería Sol');
     expect(screen.getByRole('status').textContent).toBe('Listado ordenado por cercanía.');
+    screen.getByText(/ordenados por distancia$/);
     expect(screen.getByRole('button', { name: 'Cerca tuyo' }).getAttribute('aria-pressed')).toBe(
       'true',
     );

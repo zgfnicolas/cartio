@@ -33,11 +33,7 @@ function initialOf(name: string): string {
 export function UserAvatar({ name, photoUrl, alt, size = 'lg', className }: UserAvatarProps) {
   // La URL que falló: si cambia la foto, se vuelve a intentar.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const base = cn(
-    'shrink-0 rounded-full border-2 border-ink bg-orange',
-    sizeClasses[size],
-    className,
-  );
+  const base = cn('shrink-0 rounded-full border-2 border-ink', sizeClasses[size], className);
 
   if (photoUrl && photoUrl !== failedUrl) {
     return (
@@ -60,9 +56,10 @@ export function UserAvatar({ name, photoUrl, alt, size = 'lg', className }: User
     <span
       aria-hidden="true"
       data-slot="avatar-initial"
+      // Inicial sobre `blue-soft`, como el avatar de docs/screens.md › Encabezados de celular.
       className={cn(
         base,
-        'inline-flex items-center justify-center font-display font-extrabold text-ink',
+        'inline-flex items-center justify-center bg-blue-soft font-display font-extrabold text-ink',
       )}
     >
       {initialOf(name)}

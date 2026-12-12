@@ -1,13 +1,15 @@
 'use client';
 
+import { Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
-import { ScreenHeading } from '@/components/auth/screen-heading';
 import { MerchantCard } from '@/components/merchants/merchant-card';
 import { MerchantListSkeleton } from '@/components/merchants/merchant-list-skeleton';
+import { ScreenHeader } from '@/components/navigation/screen-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
 import { useFavorites } from '@/lib/favorites/use-favorites';
@@ -36,9 +38,14 @@ export function FavoritesScreen() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <ScreenHeading>Tus favoritos</ScreenHeading>
+      <div className="flex flex-col gap-1">
+        <ScreenHeader backHref={routes.home} title="Favoritos" />
         <p className="text-ink-muted">Los comercios que guardaste para volver a visitarlos.</p>
+        {items.length > 0 && (
+          <p className="text-xs text-ink-muted">
+            {items.length} {items.length === 1 ? 'comercio guardado' : 'comercios guardados'}
+          </p>
+        )}
       </div>
 
       {favorites.isPending ? (
@@ -56,17 +63,19 @@ export function FavoritesScreen() {
           </Button>
         </Card>
       ) : items.length === 0 ? (
-        <Card className="items-start gap-3">
-          <p className="font-display text-lg font-bold">Todavía no tenés comercios favoritos</p>
-          <p className="text-sm text-ink-muted">
-            Tocá el corazón de un comercio para tenerlo a mano acá.
-          </p>
-          <Button asChild className="self-start">
-            <Link ref={emptyActionRef} href={routes.home}>
-              Descubrir comercios
-            </Link>
-          </Button>
-        </Card>
+        <EmptyState
+          icon={<Heart />}
+          title="Todavía no guardaste comercios"
+          action={
+            <Button asChild>
+              <Link ref={emptyActionRef} href={routes.home}>
+                Explorar comercios
+              </Link>
+            </Button>
+          }
+        >
+          Tocá el corazón en un comercio para tenerlo a mano acá.
+        </EmptyState>
       ) : (
         <ul ref={listRef} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((merchant, index) => (

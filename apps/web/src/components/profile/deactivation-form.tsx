@@ -6,11 +6,13 @@ import {
   type ProfileResponse,
 } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
+import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { PasswordInput } from '@/components/auth/password-input';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -26,6 +28,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { ApiError } from '@/lib/api/api-error';
 import { privacyContactEmail } from '@/lib/contact';
+import { routes } from '@/lib/routes';
 import { useDeactivation } from '@/lib/profile/use-deactivation';
 
 // Los mensajes de la validación local (el esquema compartido no trae ninguno en español).
@@ -58,16 +61,9 @@ export type DeactivationFormProps = {
 export function DeactivationForm({ profile, onDeactivated }: DeactivationFormProps) {
   if (profile.role === 'admin') {
     return (
-      <Card asChild>
-        <section aria-labelledby="deactivation-heading">
-          <h2 id="deactivation-heading" className="font-display text-xl font-bold">
-            Darte de baja
-          </h2>
-          <p className="font-sans text-sm text-ink-muted">
-            Como administrador, no podés darte de baja desde la web.
-          </p>
-        </section>
-      </Card>
+      <p className="font-sans text-sm text-ink-muted">
+        Como administrador, no podés darte de baja desde la web.
+      </p>
     );
   }
   return <CustomerDeactivationForm onDeactivated={onDeactivated} />;
@@ -119,33 +115,62 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
   }
 
   return (
-    <Card asChild>
-      <section aria-labelledby="deactivation-heading">
-        <h2 id="deactivation-heading" className="font-display text-xl font-bold">
-          Darte de baja
-        </h2>
-        <p className="font-sans text-sm text-ink-muted">
-          Es definitivo: no se puede deshacer. Perdés tus sellos, se cancelan tus canjes pendientes
-          y se borran tus favoritos y tus consultas al asistente. Si sos empleado de un comercio,
-          perdés el acceso a su panel. Si sos dueño de un comercio, primero hay que transferirlo a
-          otra persona.
-        </p>
+    <div className="flex flex-col gap-5">
+      {/* B2: aviso fijo de la pantalla, no se anuncia como alerta. */}
+      <Banner tone="error" title="La baja es irreversible." announce={false}>
+        No vas a poder recuperar tu cuenta.
+      </Banner>
 
-        <div ref={alertRegion}>
-          <FormAlert error={failure}>
-            {isMerchantOwner ? (
-              <p className="mt-2 font-normal">
-                Pedile al administrador de Cartio que transfiera tu comercio a otra persona antes de
-                darte de baja. Podés escribirnos a{' '}
-                <a href={`mailto:${privacyContactEmail}`} className={linkClass}>
-                  {privacyContactEmail}
-                </a>
-                .
-              </p>
-            ) : null}
-          </FormAlert>
+      {/* B3: lo que se pierde, sin cantidades (el perfil no las trae). */}
+      <Card asChild>
+        <section aria-labelledby="deactivation-consequences-heading" className="gap-2">
+          <h2 id="deactivation-consequences-heading" className="font-display text-lg font-bold">
+            Qué pasa al darte de baja
+          </h2>
+          <ul className="flex list-disc flex-col gap-1 pl-5 font-sans text-sm">
+            <li>Se cierran todas tus sesiones.</li>
+            <li>Tu nombre y tu email se reemplazan por datos anónimos.</li>
+            <li>Perdés tus sellos.</li>
+            <li>Se cancelan tus canjes pendientes.</li>
+            <li>Se borran tus favoritos y tus consultas al asistente.</li>
+            <li>Si sos empleado de un comercio, perdés el acceso a su panel.</li>
+            <li>Si sos dueño de un comercio, primero hay que transferirlo a otra persona.</li>
+          </ul>
+        </section>
+      </Card>
+
+      <div ref={alertRegion}>
+        <FormAlert error={failure}>
+          {isMerchantOwner ? (
+            <p className="mt-2 font-normal">
+              Pedile al administrador de Cartio que transfiera tu comercio a otra persona antes de
+              darte de baja. Podés escribirnos a{' '}
+              <a href={`mailto:${privacyContactEmail}`} className={linkClass}>
+                {privacyContactEmail}
+              </a>
+              .
+            </p>
+          ) : null}
+        </FormAlert>
+      </div>
+
+      {isMerchantOwner ? (
+        // B6 (`12f`): un dueño no puede darse de baja hasta que transfieran su comercio.
+        <div className="flex flex-col gap-4">
+          <Card>
+            <p className="font-sans text-sm">
+              Cuando el administrador transfiera el comercio a otra cuenta, vas a poder darte de
+              baja desde acá.
+            </p>
+          </Card>
+          <Button variant="destructive" disabled className="w-full border-dashed">
+            Darme de baja
+          </Button>
+          <Button asChild variant="secondary" className="w-full">
+            <Link href={routes.profile}>Volver al perfil</Link>
+          </Button>
         </div>
-
+      ) : (
         <form
           noValidate
           aria-label="Darte de baja"
@@ -153,21 +178,12 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
           onSubmit={(event) => void handleSubmit((values) => setPending(values))(event)}
           className="flex flex-col gap-4"
         >
-          <Field error={errors.currentPassword?.message}>
-            <FieldLabel>Tu contraseña</FieldLabel>
-            <PasswordInput autoComplete="current-password" {...register('currentPassword')} />
-            <FieldDescription>La necesitamos para confirmar que sos vos.</FieldDescription>
-            <FieldError />
-          </Field>
-
           {/* Sin opción marcada por defecto: la elección sobre las reseñas es explícita (RN-23). */}
           <fieldset
             aria-describedby={errors.reviews ? reviewsErrorId : undefined}
             className="flex flex-col gap-2"
           >
-            <legend className="font-sans text-sm font-semibold">
-              ¿Qué hacemos con tus reseñas?
-            </legend>
+            <legend className="font-sans text-sm font-semibold">Tus reseñas</legend>
 
             <label className="flex min-h-11 items-start gap-3 py-2 font-sans">
               <input
@@ -177,12 +193,12 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
                 className="mt-0.5 size-5 shrink-0 accent-ink"
                 {...register('reviews')}
               />
-              <span>Conservarlas, firmadas como «Usuario dado de baja»</span>
+              <span>Conservarlas</span>
             </label>
             {/* Visible antes de decidir, no solo al elegir la opción (RN-23). */}
             <p id={keepNoticeId} className="pl-8 font-sans text-sm text-ink-muted">
-              Tus reseñas quedan publicadas sin tu nombre, pero el texto puede tener datos tuyos. Si
-              escribiste algo personal, elegí borrarlas.
+              Siguen publicadas, firmadas como «Usuario dado de baja». Revisá que el texto no tenga
+              datos tuyos.
             </p>
 
             <label className="flex min-h-11 items-start gap-3 py-2 font-sans">
@@ -192,8 +208,9 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
                 className="mt-0.5 size-5 shrink-0 accent-ink"
                 {...register('reviews')}
               />
-              <span>Borrarlas, con sus fotos</span>
+              <span>Borrarlas</span>
             </label>
+            <p className="pl-8 font-sans text-sm text-ink-muted">Se borran junto con sus fotos.</p>
 
             {errors.reviews ? (
               <p id={reviewsErrorId} className="font-sans text-sm text-error">
@@ -201,6 +218,13 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
               </p>
             ) : null}
           </fieldset>
+
+          <Field error={errors.currentPassword?.message}>
+            <FieldLabel>Confirmá con tu contraseña</FieldLabel>
+            <PasswordInput autoComplete="current-password" {...register('currentPassword')} />
+            <FieldDescription>La necesitamos para confirmar que sos vos.</FieldDescription>
+            <FieldError />
+          </Field>
 
           <Dialog
             open={pending !== null}
@@ -210,7 +234,7 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
             }}
           >
             <DialogTrigger asChild>
-              <Button type="submit" variant="destructive" className="self-start">
+              <Button type="submit" variant="destructive" className="w-full">
                 Darme de baja
               </Button>
             </DialogTrigger>
@@ -242,8 +266,14 @@ function CustomerDeactivationForm({ onDeactivated }: Pick<DeactivationFormProps,
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          <Link
+            href={routes.profile}
+            className="inline-flex min-h-11 items-center self-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
+          >
+            Cancelar
+          </Link>
         </form>
-      </section>
-    </Card>
+      )}
+    </div>
   );
 }

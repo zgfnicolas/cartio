@@ -22,22 +22,42 @@ const baseMerchant: MerchantCardData = {
 };
 
 describe('MerchantCard', () => {
-  it('muestra puntuación, rango de precio, abierto ahora y enlace a la ficha', async () => {
-    const { container } = render(<MerchantCard merchant={baseMerchant} priority />);
+  it('muestra logo, tipo, precio, dirección, abierto ahora, puntuación y enlace a la ficha', async () => {
+    const { container } = render(
+      <MerchantCard
+        merchant={{ ...baseMerchant, logoUrl: 'https://example.com/logo.png' }}
+        priority
+      />,
+    );
 
     const link = screen.getByRole('link', { name: /Café Sur/i });
     expect(link.getAttribute('href')).toBe('/comercios/cafe-sur');
+    screen.getByRole('heading', { level: 2, name: 'Café Sur' });
     const img = container.querySelector('img');
-    expect(img?.getAttribute('src')).toBe('https://example.com/cafe-sur.jpg');
+    expect(img?.getAttribute('src')).toBe('https://example.com/logo.png');
     expect(img?.getAttribute('alt')).toBe('');
     expect(img?.getAttribute('loading')).toBe('eager');
     screen.getByText('Cafetería');
-    screen.getByText('4,5');
-    screen.getByText('(12)');
+    screen.getByText('Av. Corrientes 1234');
     screen.getByText('Abierto ahora');
-    expect(screen.getByLabelText('Rango de precio: 2 de 4').textContent).toBe('$$');
+    screen.getByText('Rango de precio: 2 de 4');
+    screen.getByText('$$');
+    expect(link.textContent).toContain('Puntuación 4,5');
+    expect(link.textContent).toContain('(12 reseñas)');
 
     await expectNoAxeViolations(container);
+  });
+
+  it('no muestra la portada: la tarjeta es baja aunque el comercio tenga una', () => {
+    const { container } = render(<MerchantCard merchant={baseMerchant} />);
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('el logo carga diferido si no es de las primeras tarjetas', () => {
+    const { container } = render(
+      <MerchantCard merchant={{ ...baseMerchant, logoUrl: 'https://example.com/logo.png' }} />,
+    );
+    expect(container.querySelector('img')?.getAttribute('loading')).toBe('lazy');
   });
 
   it('rn14 muestra "Nuevo" cuando el comercio no tiene puntuación y "Cerrado" si está cerrado', async () => {
@@ -46,7 +66,7 @@ describe('MerchantCard', () => {
         merchant={{
           ...baseMerchant,
           slug: 'panaderia-sol',
-          name: 'Panadería Sol',
+          name: 'Panadería del Sol',
           typeSlug: 'bakery',
           coverUrl: null,
           averageScore: null,
@@ -61,27 +81,13 @@ describe('MerchantCard', () => {
     screen.getByText('Nuevo');
     screen.getByText('Cerrado');
     screen.getByText('Panadería');
-    screen.getByText('P');
+    // Sin logo: las iniciales de las dos primeras palabras.
+    screen.getByText('PD');
     expect(container.querySelector('img')).toBeNull();
-    expect(screen.getByLabelText('Rango de precio: 1 de 4').textContent).toBe('$');
+    expect(screen.queryByText(/Puntuación/)).toBeNull();
+    screen.getByText('Rango de precio: 1 de 4');
 
     await expectNoAxeViolations(container);
-  });
-
-  it('usa logoUrl con carga diferida cuando falta coverUrl', () => {
-    const { container } = render(
-      <MerchantCard
-        merchant={{
-          ...baseMerchant,
-          coverUrl: null,
-          logoUrl: 'https://example.com/logo.png',
-        }}
-      />,
-    );
-
-    const img = container.querySelector('img');
-    expect(img?.getAttribute('src')).toBe('https://example.com/logo.png');
-    expect(img?.getAttribute('loading')).toBe('lazy');
   });
 
   it('tiene acciones separadas: el botón no está dentro del enlace a la ficha', async () => {

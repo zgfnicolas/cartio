@@ -9,6 +9,7 @@ export const routes = {
   register: '/registrarse',
   terms: '/terminos-y-privacidad',
   profile: '/perfil',
+  deactivation: '/perfil/baja',
   myQr: '/mi-qr',
   scan: '/escanear',
   ...webPaths,

@@ -109,7 +109,7 @@ Decisiones propias del plan (se pueden objetar al revisar):
 - Aclaración de `proxy.ts` en el ADR 0013, plan de #141 en "Cerrado", README de la web, CHANGELOG, `docs/deployment.md`, ítems de la Fase 5 del plan base y nota del color en `docs/design.md`.
 - *Dependabot alerts* y *security updates*: activadas por el usuario.
 - `.playwright-mcp/` al `.gitignore`; el guardia bloqueó su borrado recursivo.
-- **Color `cream`:** el usuario lo cambió a `#e3dad8` porque `#fff6e9` se parecía a la página del bootcamp y va a elegir el definitivo después. El manifest, el `themeColor` y `offline.html` se alinearon a `#e3dad8`. Con ese valor, `success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a AA (detalle en `docs/design.md` › Pendiente).
+- **Color `cream`:** se probó `#e3dad8`, un tono más neutro que `#fff6e9`. El manifest, el `themeColor` y `offline.html` se alinearon a ese valor. Con él, `success` (3,70:1) y `blue` como enlace (4,43:1) no llegan a AA; #198 volvió a `#fff6e9`.
 - **Diferido a #146** (decisión del usuario, porque quien despliega no podía hacerlo ahora): el preset en el panel de Vercel, la prueba del proxy en una vista previa (`/api/health/ready`, `X-Proxy-Secret`, headers, SSE) y el ADR 0013 a "Aceptada".
 
 **`/evaluate` (2026-12-05):** sin hallazgos altos. Se resolvieron:

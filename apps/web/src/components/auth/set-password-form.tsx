@@ -129,6 +129,10 @@ export function SetPasswordForm({
         <FieldError />
       </Field>
 
+      <p className="rounded-md bg-sunken p-3 font-sans text-sm text-ink">
+        Al guardarla se cierran todas tus sesiones abiertas, en todos los dispositivos.
+      </p>
+
       <Button type="submit" loading={mutation.isPending} className="w-full">
         {submitLabel}
       </Button>

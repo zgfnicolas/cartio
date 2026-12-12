@@ -74,6 +74,13 @@ describe('UserNav', screenTimeout, () => {
     const initial = link.querySelector('[data-slot="avatar-initial"]');
     expect(initial?.textContent).toBe('A');
     expect(initial?.getAttribute('aria-hidden')).toBe('true');
+    // El subrayado y el azul van en el texto, no en el enlace: si no, la inicial los hereda.
+    expect(link.classList).not.toContain('underline');
+    expect(link.classList).not.toContain('text-blue');
+    expect(screen.getByText('Hola, Ana').classList).toContain('underline');
+    // Un nombre largo se corta en una línea, pero el enlace conserva el nombre entero.
+    expect(screen.getByText('Hola, Ana').classList).toContain('truncate');
+    expect(link.getAttribute('title')).toBe('Ana');
     await expectNoAxeViolations(container);
   });
 
@@ -87,7 +94,7 @@ describe('UserNav', screenTimeout, () => {
     const first = renderWithSession(<LoginPage />);
     await user.type(screen.getByLabelText('Email'), 'ana@example.com');
     await user.type(screen.getByLabelText('Contraseña'), 'secreta-123');
-    await user.click(screen.getByRole('button', { name: 'Ingresar' }));
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('/'));
 
     // Recargar: se desmonta todo y la pestaña nueva arranca sin token, solo con la marca.

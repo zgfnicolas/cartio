@@ -22,10 +22,11 @@ afterEach(() => {
 });
 
 describe('inicio', () => {
-  it('muestra el logotipo en minúscula como título principal', async () => {
+  it('el título principal es "Comercios" y la bajada se queda', async () => {
     renderWithSession(<HomePage />);
     // getByRole falla si no encuentra exactamente un título así.
-    screen.getByRole('heading', { level: 1, name: 'cartio' });
+    screen.getByRole('heading', { level: 1, name: 'Comercios' });
+    screen.getByText('Menús, sellos y reseñas de los comercios de tu barrio.');
     await screen.findByText('Todavía no hay comercios publicados');
     await flushSession();
   });

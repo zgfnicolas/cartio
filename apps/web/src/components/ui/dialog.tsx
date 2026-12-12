@@ -18,6 +18,23 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+/** Fondo de tinta al 50 % que tapa la página. Lo comparten el diálogo y la hoja inferior. */
+export function DialogOverlay({
+  className,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Overlay>) {
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(
+        'fixed inset-0 z-50 bg-ink/50 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:starting:opacity-0',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function DialogContent({
   className,
   children,
@@ -25,10 +42,7 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay
-        data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-ink/50 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:starting:opacity-0"
-      />
+      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         aria-modal="true"

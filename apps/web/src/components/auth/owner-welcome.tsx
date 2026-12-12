@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFragmentToken } from '@/lib/auth/use-fragment-token';
 import { routes } from '@/lib/routes';
 
+import { AuthCard } from './auth-layout';
 import { ScreenHeading } from './screen-heading';
 import { ownerWelcomeEndpoint, SetPasswordForm } from './set-password-form';
 
@@ -81,15 +81,15 @@ export function OwnerWelcome() {
       <p className="text-ink-muted">
         Tu comercio ya está en Cartio. Elegí una contraseña para entrar al panel del comercio.
       </p>
-      <Card>
+      <AuthCard>
         <SetPasswordForm
           token={fragment.token}
           endpoint={ownerWelcomeEndpoint}
-          submitLabel="Guardar contraseña"
+          submitLabel="Guardar"
           onSuccess={() => setOutcome('done')}
           onInvalidLink={() => setOutcome('expired')}
         />
-      </Card>
+      </AuthCard>
     </section>
   );
 }

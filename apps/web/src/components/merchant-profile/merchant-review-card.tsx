@@ -1,8 +1,8 @@
 'use client';
 
 import type { PublicReview, PublicReviewPhoto } from '@cartio/shared';
-import { MessageSquareReply, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { useState } from 'react';
+import { BadgeCheck, MessageSquareReply, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Fragment, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -23,6 +23,12 @@ import {
   extractReviewAspectScores,
   formatReviewDate,
 } from '@/lib/merchant-profile/review-format';
+import { cn } from '@/lib/utils';
+
+/** Separador "·" entre datos de una misma línea; decorativo. */
+function Dot() {
+  return <span aria-hidden="true">·</span>;
+}
 
 export type MerchantReviewCardProps = {
   review: PublicReview;
@@ -34,7 +40,6 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
   const aspects = extractReviewAspectScores(review);
 
   const contextItems: string[] = [];
-  if (review.mealTime) contextItems.push(MEAL_TIME_LABELS[review.mealTime]);
   if (review.serviceMode) contextItems.push(SERVICE_MODE_LABELS[review.serviceMode]);
   if (review.occasion) contextItems.push(OCCASION_LABELS[review.occasion]);
   if (review.waitTime) contextItems.push(`Espera: ${WAIT_TIME_LABELS[review.waitTime]}`);
@@ -45,53 +50,100 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
     contextItems.push(review.wouldReturn ? 'Volvería' : 'No volvería');
   }
 
+  const mealTime = review.mealTime ? MEAL_TIME_LABELS[review.mealTime] : null;
+
   return (
     <Card asChild>
-      <article className="gap-4">
-        <header className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex flex-col gap-0.5">
+      <article className="gap-3">
+        {/* R2: autor con "Visita verificada" (RN-10: toda reseña sale de una visita validada). */}
+        <header className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             {/* RN-23: el nombre de pila o "Usuario dado de baja" viene resuelto desde la API. */}
-            <p className="font-display text-base font-bold text-ink">{review.authorName}</p>
-            <p className="text-xs text-ink-muted">
-              <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt)}</time>
-              {/* RN-13: la reseña puede editarse en las primeras 48 h. */}
-              {review.editedAt && <span> · Editada</span>}
-            </p>
+            <p className="font-sans text-sm font-semibold text-ink">{review.authorName}</p>
+            <Badge variant="default">
+              <BadgeCheck aria-hidden="true" className="size-3.5 text-success" />
+              Visita verificada
+            </Badge>
           </div>
-
-          <span
-            aria-label={`Puntuación: ${review.overall} de 5`}
-            className="inline-flex items-center gap-1 rounded-sm border-2 border-ink bg-paper px-2 py-0.5 font-sans text-sm font-bold text-ink"
-          >
-            <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
-            <span>{review.overall}</span>
-          </span>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  className={cn(
+                    'size-3.5 text-ink',
+                    star <= review.overall ? 'fill-mustard' : 'fill-paper',
+                  )}
+                />
+              ))}
+            </span>
+            <span className="font-semibold text-ink">
+              <span className="sr-only">Puntuación: </span>
+              {review.overall}
+              <span className="sr-only"> de 5</span>
+            </span>
+            <Dot />
+            <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt)}</time>
+            {mealTime && (
+              <>
+                <Dot />
+                <span>{mealTime.toLocaleLowerCase('es-AR')}</span>
+              </>
+            )}
+            {/* RN-13: la reseña puede editarse en las primeras 48 h. */}
+            {review.editedAt && (
+              <>
+                <Dot />
+                <span>Editada</span>
+              </>
+            )}
+          </p>
         </header>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           {review.title && (
-            <h3 className="font-display text-base font-bold text-ink">{review.title}</h3>
+            <h3 className="font-sans text-base font-semibold text-ink">{review.title}</h3>
           )}
           <p className="text-sm leading-relaxed whitespace-pre-line text-ink">{review.body}</p>
         </div>
 
-        {(review.tags.length > 0 || contextItems.length > 0) && (
-          <div className="flex flex-wrap gap-1.5">
-            {review.tags.map((tag) => (
-              <Badge key={tag} variant="tag">
-                {REVIEW_TAG_LABELS[tag]}
-              </Badge>
+        {/* R2: productos, uno por línea y compactos, con su puntuación y si lo recomienda. */}
+        {review.items.length > 0 && (
+          <ul aria-label="Productos reseñados" className="flex flex-col gap-1 text-xs">
+            {review.items.map((item) => (
+              <li key={item.id} className="flex flex-col">
+                <p className="flex flex-wrap items-center gap-x-1.5 text-ink">
+                  <span className="font-semibold">{item.name}</span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <Star aria-hidden="true" className="size-3 fill-mustard text-ink" />
+                    <span className="sr-only">Puntuación del producto: </span>
+                    {item.score}
+                  </span>
+                  <Dot />
+                  <span className="inline-flex items-center gap-1 text-ink-muted">
+                    {item.recommends ? (
+                      <ThumbsUp aria-hidden="true" className="size-3" />
+                    ) : (
+                      <ThumbsDown aria-hidden="true" className="size-3" />
+                    )}
+                    {item.recommends ? 'Recomendado' : 'No recomendado'}
+                  </span>
+                  {item.tags.map((tag) => (
+                    <Fragment key={tag}>
+                      <Dot />
+                      <span className="text-ink-muted">{tag}</span>
+                    </Fragment>
+                  ))}
+                </p>
+                {item.comment && <p className="text-ink-muted">{item.comment}</p>}
+              </li>
             ))}
-            {contextItems.map((entry) => (
-              <Badge key={entry} variant="default">
-                {entry}
-              </Badge>
-            ))}
-          </div>
+          </ul>
         )}
 
+        {/* R3: aspectos, contexto y "Volvería", que el tablero no dibuja, en una línea compacta. */}
         {aspects.length > 0 && (
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+          <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
             {aspects.map((aspect) => (
               <div key={aspect.key} className="inline-flex items-center gap-1">
                 <dt>{aspect.label}:</dt>
@@ -100,51 +152,11 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
             ))}
           </dl>
         )}
-
-        <div className="flex flex-col gap-2">
-          <p className="font-display text-sm font-bold text-ink">Productos reseñados</p>
-          <ul className="flex flex-col gap-2">
-            {review.items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1.5 rounded-sm border-2 border-ink bg-paper p-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold text-ink">{item.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-label={`Puntuación del producto: ${item.score} de 5`}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-ink"
-                    >
-                      <Star aria-hidden="true" className="size-3.5 fill-mustard text-ink" />
-                      <span>{item.score}</span>
-                    </span>
-                    <Badge variant={item.recommends ? 'default' : 'closed'}>
-                      {item.recommends ? (
-                        <ThumbsUp aria-hidden="true" className="size-3" />
-                      ) : (
-                        <ThumbsDown aria-hidden="true" className="size-3" />
-                      )}
-                      {item.recommends ? 'Recomendado' : 'No recomendado'}
-                    </Badge>
-                  </div>
-                </div>
-
-                {item.comment && <p className="text-xs text-ink-muted">{item.comment}</p>}
-
-                {item.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {item.tags.map((tag) => (
-                      <Badge key={tag} variant="tag">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {(review.tags.length > 0 || contextItems.length > 0) && (
+          <p className="text-xs text-ink-muted">
+            {[...review.tags.map((tag) => REVIEW_TAG_LABELS[tag]), ...contextItems].join(' · ')}
+          </p>
+        )}
 
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -154,7 +166,7 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
                 type="button"
                 aria-label={`Ver foto ${index + 1} de la reseña de ${review.authorName}`}
                 onClick={() => setSelectedPhoto(photo)}
-                className="size-24 overflow-hidden rounded-sm border-2 border-ink bg-sunken shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-md active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
+                className="size-20 overflow-hidden rounded-sm border-2 border-ink bg-sunken shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-md active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
               >
                 <img
                   src={photo.url}
@@ -168,21 +180,25 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
           </div>
         )}
 
-        {/* RN-18: respuesta pública del dueño de la reseña. */}
+        {/* RN-18: respuesta pública del dueño, en caja `sunken` con borde izquierdo de tinta. */}
         {review.reply && (
-          <div className="flex flex-col gap-1.5 rounded-sm border-2 border-ink bg-sunken p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-ink">
+          <div className="flex flex-col gap-1 rounded-r-sm border-l-4 border-ink bg-sunken p-3">
+            <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                 <MessageSquareReply aria-hidden="true" className="size-4 shrink-0" />
                 Respuesta del comercio
-              </p>
-              <p className="text-xs text-ink-muted">
-                <time dateTime={review.reply.createdAt}>
-                  {formatReviewDate(review.reply.createdAt)}
-                </time>
-                {review.reply.editedAt && <span> · Editada</span>}
-              </p>
-            </div>
+              </span>
+              <Dot />
+              <time dateTime={review.reply.createdAt}>
+                {formatReviewDate(review.reply.createdAt)}
+              </time>
+              {review.reply.editedAt && (
+                <>
+                  <Dot />
+                  <span>Editada</span>
+                </>
+              )}
+            </p>
             <p className="text-sm whitespace-pre-line text-ink">{review.reply.body}</p>
           </div>
         )}

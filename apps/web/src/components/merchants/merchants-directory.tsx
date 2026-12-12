@@ -1,6 +1,7 @@
 'use client';
 
 import type { MerchantCard as MerchantCardData, NearbyMerchantCard } from '@cartio/shared';
+import { Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -8,6 +9,7 @@ import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
 import {
@@ -41,7 +43,7 @@ function locationErrorMessage(reason: LocationErrorReason): string {
   }
 }
 
-function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean) {
+function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean, hasMinScore: boolean) {
   if (isNearbyActive && anyActive) {
     return {
       title: 'No encontramos comercios cerca tuyo con esos filtros',
@@ -57,7 +59,10 @@ function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean) {
   if (anyActive) {
     return {
       title: 'No encontramos comercios con esos filtros',
-      description: 'Probá sacando algún filtro para ver más opciones.',
+      // RN-14: la Puntuación mínima deja afuera a los "Nuevo", que no tienen puntuación.
+      description: hasMinScore
+        ? 'Probá sacar algún filtro. La puntuación mínima deja afuera a los comercios "Nuevo", que todavía tienen menos de 3 reseñas.'
+        : 'Probá sacar algún filtro para ver más opciones.',
     };
   }
   return {
@@ -164,7 +169,13 @@ export function MerchantsDirectory() {
     ? (nearbyQuery.data?.pages.flatMap((page) => page.items) ?? [])
     : (defaultQuery.data?.pages.flatMap((page) => page.items) ?? []);
 
-  const emptyCopy = getEmptyStateCopy(isNearbyActive, anyActive);
+  const emptyCopy = getEmptyStateCopy(isNearbyActive, anyActive, filters.minScore !== undefined);
+  // La lista viene paginada por cursor y la API no da el total: si hay más páginas, "Más de N".
+  const countNoun = items.length === 1 ? 'comercio' : 'comercios';
+  const countText = hasNextPage
+    ? `Más de ${items.length} ${countNoun}`
+    : `${items.length} ${countNoun}`;
+  const summary = `${countText} · ordenados por ${isNearbyActive ? 'distancia' : 'puntuación'}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -213,30 +224,33 @@ export function MerchantsDirectory() {
           </div>
         </Card>
       ) : items.length === 0 ? (
-        <Card className="items-start gap-3">
-          <p className="font-display text-lg font-bold">{emptyCopy.title}</p>
-          <p className="text-sm text-ink-muted">{emptyCopy.description}</p>
-          {(anyActive || isNearbyActive) && (
-            <div className="flex flex-wrap gap-2">
-              {anyActive && (
-                <Button variant="secondary" onClick={() => handleFiltersChange({})}>
-                  Limpiar filtros
-                </Button>
-              )}
-              {isNearbyActive && (
-                <Button variant="secondary" onClick={handleExitNearby}>
-                  Ver todos los comercios
-                </Button>
-              )}
-            </div>
-          )}
-        </Card>
+        <EmptyState
+          icon={anyActive || isNearbyActive ? '0' : <Store />}
+          title={emptyCopy.title}
+          action={
+            anyActive || isNearbyActive ? (
+              <div className="flex flex-col items-center gap-3">
+                {anyActive && (
+                  <Button onClick={() => handleFiltersChange({})}>Limpiar filtros</Button>
+                )}
+                {isNearbyActive && (
+                  <Button variant="secondary" onClick={handleExitNearby}>
+                    Ver todos los comercios
+                  </Button>
+                )}
+              </div>
+            ) : undefined
+          }
+        >
+          {emptyCopy.description}
+        </EmptyState>
       ) : (
         <section
           aria-label="Listado de comercios"
           aria-busy={activeQuery.isFetching && !isFetchingNextPage ? true : undefined}
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-4"
         >
+          <p className="text-xs text-ink-muted">{summary}</p>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((merchant, index) => (
               <li key={merchant.id}>

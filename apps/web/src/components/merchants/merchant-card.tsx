@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import {
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
@@ -13,21 +13,34 @@ import {
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 import { merchantPath } from '@/lib/routes';
 
+import { MerchantLogo } from './merchant-logo';
+
 export type MerchantCardProps = {
   merchant: MerchantCardData;
-  /** Las primeras tarjetas cargan la imagen de inmediato; el resto de forma diferida. */
+  /** Las primeras tarjetas cargan el logo de inmediato; el resto de forma diferida. */
   priority?: boolean;
   favoriteAction?: ReactNode;
   distanceMeters?: number | undefined;
 };
 
+/** Separador "·" entre datos de una misma línea; decorativo. */
+function Dot() {
+  return (
+    <span aria-hidden="true" className="shrink-0">
+      ·
+    </span>
+  );
+}
+
+// Tarjeta baja del listado (docs/screens.md › Tarjeta de comercio): sin portada, con el logo o las
+// iniciales, "Tipo · distancia · $$", la dirección, el horario y, abajo de una línea, la
+// Puntuación o "Nuevo".
 export function MerchantCard({
   merchant,
   priority = false,
   favoriteAction,
   distanceMeters,
 }: MerchantCardProps) {
-  const imageUrl = merchant.coverUrl ?? merchant.logoUrl;
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
     !merchant.isNew && merchant.averageScore !== null
@@ -35,78 +48,64 @@ export function MerchantCard({
       : null;
 
   return (
-    <Card interactive className="relative overflow-hidden p-0">
+    <Card interactive className="relative h-full p-0">
       <Link
         href={merchantPath(merchant.slug)}
-        className="group flex flex-1 flex-col gap-4 focus-visible:-outline-offset-4"
+        className="flex flex-1 flex-col gap-3 rounded-md p-4 focus-visible:-outline-offset-4"
       >
-        <div className="relative aspect-16/9 w-full overflow-hidden border-b-2 border-ink bg-sunken">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt=""
-              loading={priority ? 'eager' : 'lazy'}
-              decoding="async"
-              className="size-full object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="flex size-full items-center justify-center font-display text-3xl font-extrabold text-ink-muted"
-            >
-              {merchant.name.slice(0, 1).toUpperCase()}
-            </div>
-          )}
-          <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
-            <Badge variant={merchant.openNow ? 'open' : 'closed'}>
-              {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
-            </Badge>
+        {/* `pr-10`: deja lugar al corazón, que va en la esquina. */}
+        <div className="flex items-start gap-3 pr-10">
+          <MerchantLogo merchant={merchant} priority={priority} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <CardTitle as="h2" className="line-clamp-2 text-lg leading-snug">
+              {merchant.name}
+            </CardTitle>
+            <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-muted">
+              <span>{MERCHANT_TYPE_LABELS[merchant.typeSlug]}</span>
+              {distanceMeters !== undefined && (
+                <>
+                  <Dot />
+                  <span className="font-mono text-xs font-semibold tabular-nums">
+                    <span aria-hidden="true">{formatDistance(distanceMeters)}</span>
+                    <span className="sr-only">{formatDistanceAriaLabel(distanceMeters)}</span>
+                  </span>
+                </>
+              )}
+              <Dot />
+              <span className="font-mono text-xs font-bold text-ink">
+                <span aria-hidden="true">{formatPriceRange(merchant.priceRange)}</span>
+                <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
+              </span>
+            </p>
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+              <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="min-w-0 truncate">{merchant.address}</span>
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-3 p-4">
-          <CardHeader className="gap-1.5">
-            <div className="flex items-start justify-between gap-2">
-              <CardTitle as="h2" className="text-lg leading-snug">
-                {merchant.name}
-              </CardTitle>
-              <span
-                aria-label={formatPriceRangeLabel(merchant.priceRange)}
-                className="shrink-0 font-mono text-sm font-bold text-ink"
-              >
-                {formatPriceRange(merchant.priceRange)}
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant={merchant.openNow ? 'open' : 'closed'}>
+            {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
+          </Badge>
+        </div>
+
+        <div className="mt-auto flex items-center border-t-2 border-line-muted pt-3">
+          {scoreFormatted !== null ? (
+            <span className="inline-flex items-center gap-1 font-sans text-sm font-semibold text-ink">
+              <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
+              <span>
+                <span className="sr-only">Puntuación </span>
+                {scoreFormatted}
               </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default">{MERCHANT_TYPE_LABELS[merchant.typeSlug]}</Badge>
-              {scoreFormatted !== null ? (
-                <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink">
-                  <Star aria-hidden="true" className="size-3.5 fill-mustard text-ink" />
-                  <span>{scoreFormatted}</span>
-                  <span className="font-normal text-ink-muted">({merchant.reviewCount})</span>
-                </span>
-              ) : (
-                <Badge variant="tag">Nuevo</Badge>
-              )}
-            </div>
-          </CardHeader>
-
-          <CardDescription className="mt-auto flex items-center gap-1.5 text-xs">
-            <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{merchant.address}</span>
-            {distanceMeters !== undefined && (
-              <>
-                <span aria-hidden="true" className="shrink-0 text-ink-muted">
-                  ·
-                </span>
-                <span className="shrink-0 font-mono text-xs font-semibold text-ink-muted tabular-nums">
-                  <span aria-hidden="true">{formatDistance(distanceMeters)}</span>
-                  <span className="sr-only">{formatDistanceAriaLabel(distanceMeters)}</span>
-                </span>
-              </>
-            )}
-          </CardDescription>
+              <span className="font-normal text-ink-muted">
+                ({merchant.reviewCount}
+                <span className="sr-only"> reseñas</span>)
+              </span>
+            </span>
+          ) : (
+            <Badge variant="tag">Nuevo</Badge>
+          )}
         </div>
       </Link>
       {favoriteAction && <div className="absolute top-2 right-2 z-10">{favoriteAction}</div>}

@@ -1,9 +1,11 @@
 'use client';
 
 import type { ProfileResponse } from '@cartio/shared';
+import { Check } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 
 import { FormAlert } from '@/components/auth/form-alert';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -67,13 +69,28 @@ export function ProfilePhoto({ profile, prepareImage }: ProfilePhotoProps) {
   return (
     <Card asChild>
       <section aria-labelledby="profile-photo-heading">
-        <h2 id="profile-photo-heading" className="font-display text-xl font-bold">
-          Tu foto
-        </h2>
-
-        <div className="flex flex-wrap items-center gap-4">
+        {/* U2: el avatar, el nombre, el email y si está verificado (RN-22). */}
+        {/* En la columna angosta de las pantallas anchas, el avatar va arriba del nombre. */}
+        <div className="flex items-center gap-4 lg:flex-col lg:items-start">
           <UserAvatar name={profile.name} photoUrl={profile.photoUrl} alt="Tu foto de perfil" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 id="profile-photo-heading" className="font-display text-xl font-bold break-words">
+              {profile.name}
+            </h2>
+            <p className="font-sans text-sm break-all text-ink-muted">{profile.email}</p>
+            {profile.emailVerified ? (
+              <Badge variant="default" className="self-start text-success">
+                <Check aria-hidden="true" className="size-3.5" />
+                Email verificado
+              </Badge>
+            ) : (
+              <p className="font-sans text-xs text-ink-muted">Email sin verificar</p>
+            )}
+          </div>
+        </div>
 
+        {/* La foto se cambia desde acá: el tablero no la dibuja, pero la API la tiene (#40). */}
+        <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <div>
               {/* El input queda accesible por teclado; la etiqueta es lo que se ve. */}

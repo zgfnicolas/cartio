@@ -11,7 +11,7 @@ export default function HomePage() {
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 pt-6 pb-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">cartio</h1>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">Comercios</h1>
           <p className="text-sm text-ink-muted">
             Menús, sellos y reseñas de los comercios de tu barrio.
           </p>

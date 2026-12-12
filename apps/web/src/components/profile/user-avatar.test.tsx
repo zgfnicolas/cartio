@@ -28,6 +28,7 @@ describe('UserAvatar', () => {
     const initial = initialOf(container);
     expect(initial?.textContent).toBe('A');
     expect(initial?.getAttribute('aria-hidden')).toBe('true');
+    expect(initial?.classList).toContain('bg-blue-soft');
     await expectNoAxeViolations(container);
   });
 

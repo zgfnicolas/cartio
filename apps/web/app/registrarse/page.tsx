@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { AuthShell } from '@/components/auth/auth-layout';
 import { RegisterScreen } from '@/components/auth/register-screen';
 
 export const metadata: Metadata = {
@@ -9,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-6 px-4 py-12">
+    <AuthShell>
       <RegisterScreen />
-    </main>
+    </AuthShell>
   );
 }
