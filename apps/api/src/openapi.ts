@@ -22,8 +22,14 @@ import {
   createMerchantResponseSchema,
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
+  createRedemptionRequestSchema,
   createReviewRequestSchema,
   createRewardRequestSchema,
+  customerRedemptionsListResponseSchema,
+  customerRedemptionsQuerySchema,
+  redemptionIdempotencyKeySchema,
+  redemptionItemParamsSchema,
+  redemptionResponseSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   favoriteListResponseSchema,
@@ -97,6 +103,10 @@ import {
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.ts';
+import {
+  customerRedemptionPaths,
+  emptyRedemptionQuerySchema,
+} from './modules/redemptions/redemptions.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
@@ -334,6 +344,112 @@ registry.registerPath({
     400: { description: 'Revisá los datos enviados' },
     401: profileUnauthorized,
     403: { description: 'Solo los clientes pueden consultar sus cartones' },
+    503: sessionsUnavailable,
+  },
+});
+
+const customerRedemptionItemPath = `${profilePaths.base}/redemptions/{redemptionId}`;
+
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${customerRedemptionPaths.collection}`,
+  description:
+    'Pide un canje de una recompensa activa, emite un código de 6 dígitos válido por 15 min y guarda el costo vigente (RN-07). Acepta Idempotency-Key y limita a 5 pedidos por hora (RNF-08).',
+  security: [{ bearerToken: [] }],
+  request: {
+    query: emptyRedemptionQuerySchema,
+    headers: z.object({ 'Idempotency-Key': redemptionIdempotencyKeySchema.optional() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createRedemptionRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Canje pendiente creado',
+      headers: {
+        Location: {
+          description: 'Ruta del canje creado',
+          schema: { type: 'string' },
+        },
+      },
+      content: { 'application/json': { schema: redemptionResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: {
+      description: 'Solo clientes verificados no miembros del comercio pueden pedir un canje',
+    },
+    404: { description: 'No encontramos esta recompensa' },
+    409: {
+      description:
+        'Saldo insuficiente, comercio desactivado, recompensa inactiva o ya existe un canje pendiente en ese comercio',
+    },
+    422: { description: 'La clave de idempotencia ya se usó con otros datos' },
+    429: rateLimitResponse,
+    503: {
+      description:
+        'El servicio de sesión no está disponible o no se pudo generar un código de canje único',
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${customerRedemptionPaths.collection}`,
+  description:
+    'Lista los canjes propios del cliente paginados por cursor, aplicando vencimientos al leer (RN-07).',
+  security: [{ bearerToken: [] }],
+  request: { query: customerRedemptionsQuerySchema },
+  responses: {
+    200: {
+      description: 'Canjes del cliente ordenados del más reciente al más antiguo',
+      content: { 'application/json': { schema: customerRedemptionsListResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados o el cursor de paginación' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar sus canjes' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: customerRedemptionItemPath,
+  description:
+    'Consulta el estado actual de un canje propio, aplicando su vencimiento al leer si pasaron los 15 min (RN-07).',
+  security: [{ bearerToken: [] }],
+  request: { params: redemptionItemParamsSchema, query: emptyRedemptionQuerySchema },
+  responses: {
+    200: {
+      description: 'Detalle del canje',
+      content: { 'application/json': { schema: redemptionResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes pueden consultar sus canjes' },
+    404: { description: 'No encontramos este canje' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${customerRedemptionItemPath}/cancel`,
+  description:
+    'Cancela un canje pendiente propio sin descontar sellos. Si ya venció, confirma el estado expired y responde 409 (RN-07).',
+  security: [{ bearerToken: [] }],
+  request: { params: redemptionItemParamsSchema, query: emptyRedemptionQuerySchema },
+  responses: {
+    200: {
+      description: 'Canje cancelado',
+      content: { 'application/json': { schema: redemptionResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'Solo clientes verificados pueden cancelar un canje' },
+    404: { description: 'No encontramos este canje' },
+    409: { description: 'El canje ya venció, ya fue entregado o ya estaba cancelado' },
     503: sessionsUnavailable,
   },
 });

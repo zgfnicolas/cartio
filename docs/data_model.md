@@ -72,7 +72,7 @@ erDiagram
 | `review_flags` | Denuncia | Cola de moderación (RN-16) |
 | `favorites` | Favorito | Comercios marcados por el cliente |
 | `assistant_queries` | Consulta al asistente | Registro de consultas, para el límite diario (RN-31); se purga a los 30 días |
-| `idempotency_keys` | — | Respuesta guardada de `POST /visits` y `POST /redemptions` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
+| `idempotency_keys` | — | Respuesta guardada de `POST /visits` y `POST /me/redemptions` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
 
@@ -324,7 +324,7 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 
 - **Clave primaria:** `(user_id, route, key)`, para que la misma clave no choque entre rutas.
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
-- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja, una confirmación exitosa con clave purga las filas vencidas del mismo usuario y ruta.
+- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /visits`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
 
 ## Políticas referenciales
 
