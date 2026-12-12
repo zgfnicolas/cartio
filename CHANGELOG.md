@@ -130,7 +130,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - componentes nuevos en `src/components/ui/`: `EmptyState`, `Chip` y `RemovableChip`, `Banner`, barra segmentada (pestañas y enlaces) y `BottomSheet`; `cream` vuelve a `#fff6e9` y el cursor es una mano sobre todo lo que se puede apretar;
   - listado: título "Comercios", tarjeta baja con logo de iniciales, corazón relleno `orange`, "Filtros · N" con chips que se quitan de a uno y la hoja inferior de filtros con borrador (reemplaza al diálogo "Más filtros");
   - ficha: pestañas "Menú | Reseñas (N)" con `?tab=resenas` en la URL, horario de hoy con el día de Argentina (RN-40, RN-41), "Cómo llegar" y "Llamar", categorías del menú, reseñas compactas con "Visita verificada" y, desde `lg`, dos zonas con los datos del comercio fijos a la izquierda;
-  - favoritos con estado vacío; perfil con tarjeta de usuario y lista de accesos (en dos zonas desde `lg`); la baja pasa a su propia pantalla, `/perfil/baja` (RN-23), con el caso del dueño;
+  - favoritos con estado vacío; perfil con tarjeta de usuario y lista de accesos (Mi QR y Favoritos; en dos zonas desde `lg`); la baja pasa a su propia pantalla, `/perfil/baja` (RN-23), con el caso del dueño;
   - ingreso, registro, verificación y recuperación de contraseña con un marco común, la barra "Iniciar sesión | Crear cuenta" y los avisos como banners; el error de todos los formularios es el banner de error;
   - `packages/shared`: el nombre de más de 80 caracteres dice "Usá 80 caracteres como máximo" en vez de un mensaje genérico (mismo límite, mismo rechazo del carácter nulo).
   - Las diferencias con el artefacto que decidió la web están en `docs/screens.md` › Diferencias con lo implementado.

@@ -120,7 +120,7 @@ Resultado y desviaciones:
 | Lugar | Cambio |
 | --- | --- |
 | `favorites-screen.tsx` | "← Favoritos", "N comercios guardados", tarjeta nueva, vacío `11b` con "Explorar comercios" y foco en ese botón al quitar el último. |
-| `profile-screen.tsx` y afines | Tarjeta con avatar, email y "Email verificado" (o el aviso), "Cambiar foto", campo nombre con "El email no se puede cambiar.", lista de accesos (solo Favoritos por ahora), "Cerrar sesión" y enlace "Darme de baja". |
+| `profile-screen.tsx` y afines | Tarjeta con avatar, email y "Email verificado" (o el aviso), "Cambiar foto", campo nombre con "El email no se puede cambiar.", lista de accesos (Mi QR y Favoritos; "Mis reseñas" cuando exista su pantalla), "Cerrar sesión" y enlace "Darme de baja". |
 | `app/perfil/baja/page.tsx`, `routes.ts`, `deactivation-form.tsx` | Pantalla propia `12e` con banner, caja de consecuencias sin números, opciones de reseñas, contraseña y la confirmación final de hoy (RN-23); dueño con `12f`. |
 
 Resultado y desviaciones:

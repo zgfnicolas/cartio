@@ -159,11 +159,18 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
 });
 
 describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
-  it('rn27 el cliente ve Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
+  it('rn27 el cliente ve Mi QR y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
     serveMe();
     const { container } = renderProfile();
 
     const access = await screen.findByRole('navigation', { name: 'Tus accesos' });
+    // 12d: Mi QR primero, después Favoritos.
+    expect(
+      within(access)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Mi QR', 'Favoritos']);
+    expect(within(access).getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
     expect(within(access).getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe(
       '/favoritos',
     );
@@ -176,12 +183,13 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rn27 el administrador no ve Favoritos ni la baja, y se le explica por qué', async () => {
+  it('rn27 el administrador no ve los accesos ni la baja, y se le explica por qué', async () => {
     serveMe(buildProfile({ role: 'admin' }));
     renderProfile();
 
     await screen.findByText('Como administrador, no podés darte de baja desde la web.');
     expect(screen.queryByRole('navigation', { name: 'Tus accesos' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Mi QR' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Darme de baja' })).toBeNull();
     screen.getByRole('button', { name: 'Cerrar sesión' });
   });
@@ -192,6 +200,8 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
 
     await screen.findByText('Email sin verificar');
     expect(screen.queryByText('Email verificado')).toBeNull();
+    // Mi QR sigue en la lista: su pantalla explica que falta verificar el email.
+    screen.getByRole('link', { name: 'Mi QR' });
   });
 });
 

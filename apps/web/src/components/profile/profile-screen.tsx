@@ -50,20 +50,28 @@ function ProfileSkeleton() {
 }
 
 // U4: los accesos que ya existen. "Mi QR" (#79) y "Mis reseñas" (#83) se suman cuando estén.
+// Mi QR · Favoritos (`12d`). "Mis reseñas" se suma cuando exista su pantalla.
+const accesses = [
+  { href: routes.myQr, label: 'Mi QR' },
+  { href: routes.favorites, label: 'Favoritos' },
+] as const;
+
 function AccessList() {
   return (
     <nav aria-label="Tus accesos">
       <Card className="gap-0 p-0">
         <ul className="divide-y-2 divide-line-muted">
-          <li>
-            <Link
-              href={routes.favorites}
-              className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
-            >
-              Favoritos
-              <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
-            </Link>
-          </li>
+          {accesses.map(({ href, label }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
+              >
+                {label}
+                <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+              </Link>
+            </li>
+          ))}
         </ul>
       </Card>
     </nav>
