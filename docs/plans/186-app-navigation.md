@@ -1,6 +1,6 @@
 # Plan: 8.7 · Navegación de la app e ícono de Cartio (#186)
 
-Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: fases 1 a 5 hechas y commiteadas; `/evaluate` corrido dos veces y sus hallazgos corregidos; falta el push y el PR
+Fecha: 2026-12-11 · Issue: #186 (spec #21) · Rama: `feat/186-navegacion-de-la-app` (desde `develop`) · PR hacia `develop` con `Closes #186` · Estado: fases 1 a 5 hechas y commiteadas; `/evaluate` corrido tres veces y sus hallazgos corregidos; falta el push y el PR
 
 ## Contexto
 
@@ -138,7 +138,7 @@ Resultado y desviaciones:
 - `user-nav.tsx` y su test se borraron (con permiso). Cerrar sesión y el avatar quedaron cubiertos en `profile-screen.test.tsx` y `navigation-bars.test.tsx`.
 - Si #198 se demora mucho, se vuelve a hablar: la alternativa es sacar `UserNav` sobre `develop` y poner "Cerrar sesión" en el perfil acá.
 
-### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y dos `/evaluate` hechos; falta el push y el PR
+### Fase 5 — Documentación, `/evaluate` y PR · Estado: documentación y tres `/evaluate` hechos; falta el push y el PR
 
 - `docs/design.md`: componente Navegación (las tres barras, medidas, estados y accesibilidad) en Componentes; el ícono definitivo y fuera de Pendiente.
 - `docs/screens.md`: la navegación implementada y sus diferencias (Inicio apagado, visitante con "Ingresar", panel sin montar, subrayado `orange` en la barra superior frente a la píldora `blue-soft` de los tableros de escritorio).

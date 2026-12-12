@@ -63,6 +63,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
 
   return (
+    // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
+    // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
       <TopNav
         items={top}

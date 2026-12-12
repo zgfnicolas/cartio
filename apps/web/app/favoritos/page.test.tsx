@@ -68,7 +68,7 @@ describe('/favoritos', () => {
     const { container } = renderWithSession(<FavoritesPage />, signedInTab());
 
     await screen.findByRole('heading', { level: 1, name: 'Favoritos' });
-    // V3: vacío sin tarjeta, con "Explorar comercios"; V1: "←" provisorio hasta #186.
+    // V3: vacío sin tarjeta, con "Explorar comercios"; V1: "←" de segundo nivel (`ScreenHeader`).
     screen.getByRole('heading', { level: 2, name: 'Todavía no guardaste comercios' });
     screen.getByText('Tocá el corazón en un comercio para tenerlo a mano acá.');
     expect(screen.getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe('/');
