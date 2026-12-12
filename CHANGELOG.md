@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Entorno de prueba (#205, Spec 16 #204):
+  - `develop` se despliega en `https://cartio-dev.vercel.app` con su propia API (Render `cartio-api-dev`) y su propia base (Supabase `cartio-dev`);
+  - las vistas previas de los PR usan ese entorno y se ven sin login de Vercel;
+  - `proxy.ts` agrega `X-Robots-Tag: noindex` fuera de producción;
+  - el proxy de `/api` quedó verificado con el preset de Next y el ADR 0013 pasa a "Aceptada" (absorbe #146).
 - Escanear el QR del comercio en la web (#80):
   - ruta privada `/escanear` (`robots: { index: false }`, envuelta en `RequireSession`) con explicación previa de cámara y ubicación antes de pedir permisos (`HU-07`, `RNF-09`);
   - lector `QrCameraScanner` con `barcode-detector@3.2.3` cargado dinámicamente (`next/dynamic`, `ssr: false`), copia automática de `zxing_reader.wasm` a `public/` en `dev`/`dev:https`/`build` servido desde `'self'` (`'wasm-unsafe-eval'` en CSP, ADR 0013) y liberación garantizada de los tracks de cámara al detectar o salir;

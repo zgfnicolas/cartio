@@ -23,6 +23,12 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
+  // Las vistas previas y `cartio-dev` se ven sin login (#205): que no las indexen los buscadores.
+  // Vercel define `VERCEL_ENV` (`production`, `preview` o `development`); en local no existe y
+  // también lleva `noindex`, que ahí no molesta.
+  if (process.env.VERCEL_ENV !== 'production') {
+    response.headers.set('X-Robots-Tag', 'noindex');
+  }
   return response;
 }
 
