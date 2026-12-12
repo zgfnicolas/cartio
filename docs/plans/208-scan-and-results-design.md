@@ -1,7 +1,7 @@
 # Plan: 10.8 · Escanear y sus resultados según el artefacto (#208)
 
 Fecha: 2026-12-12 · Spec 10 (#23) · Rama: `feat/208-escanear-segun-el-artefacto`
-Estado: plan escrito, sin empezar.
+Estado: fase 0 hecha; fase 1 hecha, en revisión (filas 18 a 35 de `docs/screens.md`).
 
 ## Objetivo y alcance
 
