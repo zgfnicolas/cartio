@@ -35,7 +35,7 @@ describe('navigationFor', () => {
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'scan']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
@@ -49,8 +49,31 @@ describe('navigationFor', () => {
 
     expect(ids(customer.top)).toEqual(['merchants', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'scan']);
     expect(ids(visitor.top)).toEqual(['merchants']);
+  });
+
+  // Destino provisorio de #208: se saca cuando #81 encienda el Inicio con sus botones.
+  it('rn27 Escanear es solo del cliente con sesión y solo del celular', () => {
+    const customer = navigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      pathname: '/escanear',
+    });
+    const visitor = navigationFor({ status: 'visitor', role: undefined, pathname: '/escanear' });
+    const admin = navigationFor({ status: 'authenticated', role: 'admin', pathname: '/escanear' });
+    const checking = navigationFor({ status: 'checking', role: undefined, pathname: '/escanear' });
+
+    expect(customer.bottom.map((item) => item.label)).toEqual(['Comercios', 'Escanear']);
+    expect(customer.bottom.find((item) => item.id === 'scan')).toMatchObject({
+      href: '/escanear',
+      current: true,
+    });
+    expect(ids(customer.top)).not.toContain('scan');
+    for (const navigation of [visitor, admin, checking]) {
+      expect(ids(navigation.bottom)).not.toContain('scan');
+      expect(ids(navigation.top)).not.toContain('scan');
+    }
   });
 
   it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
@@ -59,7 +82,13 @@ describe('navigationFor', () => {
       allReady,
     );
 
-    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
+    expect(ids(navigation.bottom)).toEqual([
+      'home',
+      'merchants',
+      'scan',
+      'assistant',
+      'stamp-cards',
+    ]);
     expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
   });
 
