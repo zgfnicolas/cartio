@@ -60,3 +60,11 @@ Queda para resolver en la Fase 6:
 
 ## Nota (2026-12-05)
 Desde el ADR 0013 la web es Next.js: no existe `VITE_API_URL` ni ninguna URL de API configurable (`/api/v1` es una constante), y las variables públicas llevan el prefijo `NEXT_PUBLIC_`. La regla del mismo sitio en las vistas previas no cambia: el rewrite de `apps/web/vercel.json` apunta a la API de prueba con las variables del entorno *Preview* (#31, #106).
+
+## Nota (2026-12-12)
+El entorno de prueba de la nota del 2026-11-30 quedó armado (#205, Spec 16 #204):
+- **Recursos:** web en `cartio-dev.vercel.app` (rama `develop`) y en las vistas previas de los PR, API en Render `cartio-api-dev` y base en Supabase `cartio-dev`.
+- **Cupo:** dos Web Services gratuitos entran en el cupo de Render, porque comparten 750 horas por mes y se duermen.
+- **Sin login:** las vistas previas se ven sin login. Vercel Hobby no permite sumar miembros, así que se desactivó la protección y se compensa con `noindex` y con secretos distintos de producción.
+
+Producción pasa a `main`, con el dominio `cartio-arg.vercel.app`, en #206.

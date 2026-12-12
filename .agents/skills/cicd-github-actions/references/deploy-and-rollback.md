@@ -3,7 +3,7 @@
 Todo lo de esta página es configuración de despliegue: se propone y se espera confirmación. Los paneles de Render, Vercel y Supabase cambian seguido, así que verificá cada opción en su documentación antes de darla por cierta.
 
 ## Entornos (estrategia B, ADR 0010)
-Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `develop` y **producción** desde `main`. Cada uno tiene su Web Service de Render, su proyecto de Supabase y sus propias variables y secretos, que nunca se comparten. Se arma en la Fase 6; antes, verificá en la página de precios que dos Web Services gratuitos entran en el cupo de la cuenta.
+Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `develop` y **producción** desde `main`. Cada uno tiene su Web Service de Render, su proyecto de Supabase y sus propias variables y secretos, que nunca se comparten. Prueba quedó armado en #205: `cartio-dev.vercel.app`, `cartio-api-dev` y `cartio-dev`. Producción usa `cartio-api` y `cartio-prod`, y pasa a `main` con `cartio-arg.vercel.app` en #206. El detalle está en `docs/deployment.md`.
 
 ## Render (API)
 - Integración de Git: el servicio de producción hace auto-deploy en cada push a `main`, y el de prueba en cada push a `develop`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).
@@ -14,7 +14,7 @@ Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `devel
 
 ## Vercel (web)
 - Proyecto con root directory `apps/web`; la instalación sale de la raíz del monorepo.
-- Una vista previa por PR. Las vistas previas no se indexan (`semantic-html-seo-a11y`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: una URL de API hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura en `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` / `$PROXY_SECRET` por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
+- Una vista previa por PR, más `cartio-dev.vercel.app` asignado a `develop`. Las vistas previas se ven sin login: Deployment Protection está desactivada porque Hobby no permite sumar miembros, y Git Fork Protection sigue activa. No se indexan (`X-Robots-Tag: noindex` en `proxy.ts` cuando `VERCEL_ENV !== 'production'`) y tienen que llamar a la **API de prueba**, nunca a la de producción, así que probar un flujo que escribe datos no toca la demo. El rewrite tiene que seguir siendo del mismo sitio: una URL de API hacia otro dominio rompe la cookie `SameSite=Strict` del refresh (`identity-sessions-authorization`). Se configura en `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` / `$PROXY_SECRET` por entorno, sin `vercel.ts` ni `@vercel/config`, #31).
 - El rewrite de `/api/*` ya vive en `apps/web/vercel.json`; en #69 pasa al preset Next.js conservando `routes`, y ahí se suman los headers de seguridad y el de `sw.js` (ADR 0013).
 - Producción se despliega con cada push a `main`.
 
