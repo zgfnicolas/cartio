@@ -76,7 +76,7 @@ describe('AppShell', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('con sesión de cliente ve Comercios y Perfil, y no ve destinos del admin', async () => {
+  it('con sesión de cliente ve Comercios, Mis sellos y Perfil, y no ve destinos del admin', async () => {
     const { container } = renderSignedInAt('/comercios/cafe-anden');
 
     const profile = await screen.findAllByRole('link', { name: /Perfil|Tu perfil/, hidden: true });
@@ -89,7 +89,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Perfil']);
+    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();

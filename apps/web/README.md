@@ -21,6 +21,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 │   └── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
 ├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
 ├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
+├── mis-sellos/          # cartones por comercio e historial paginado de visitas del cliente (#81)
 ├── not-found.tsx        # 404 con el estilo de Cartio
 ├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
 └── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
@@ -37,14 +38,14 @@ src/
 ├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
-├── components/stamps/  # Mi QR del cliente (#79) y lector del QR del comercio con cámara y resultados (#80); su lógica, en lib/stamps/
+├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
 ├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
-│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation y useScanMerchantQr); después, el lector del SSE
+│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
