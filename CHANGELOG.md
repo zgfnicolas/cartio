@@ -8,6 +8,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Canje en la web (#82):
   - botón `"Canjear"` (y `"Ver código de canje"` si ya existe un pendiente) en los cartones de `/mis-sellos`, con `Idempotency-Key`, desambiguación accesible para múltiples recompensas (`RN-26`) y respeto de `RN-22` y `RN-24`;
   - ruta privada `/canjes/[redemptionId]` (`noindex`, `<RequireSession>`, `RN-27`) con código grande de 6 dígitos (`"482 913"`, lectura dígito por dígito), cuenta regresiva `MM:SS`, actualización automática por polling y al vencer (`RN-07`), vista de canje entregado con cartón actualizado e historial `"Canjes"` (`RN-40`), cancelación con diálogo de confirmación y anuncios accesibles (`role="status"`).
+- Mi QR según el artefacto (#207, Spec #23):
+  - `/mi-qr` es un flujo a pantalla completa en el celular, con la barra "✕ Título" (`FlowHeader` y las barras de `AppShell`, que entraron con #208);
+  - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
+  - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
+  - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
+  - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
 - Cancelaciones automáticas de canjes por otras reglas (#59):
   - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
   - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;
@@ -38,12 +44,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - pantallas de éxito ("Sumaste un sello", `role="status"`; antes "Sello sumado") y de cada rechazo (`RN-02`, `RN-03`, `RN-04`, `RN-08`, `RN-22`, `RN-27`, cámara/GPS denegados) con la alternativa `"Mostrar mi QR a la caja"` (`/mi-qr`).
 - Mi QR del cliente en la web (#79):
   - ruta privada `/mi-qr` (`robots: { index: false }`, envuelta en `RequireSession`) con `qrcode.react@4.2.0`;
-  - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva con barra de progreso accesible, botón `"Renovar ahora"` y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
+  - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
   - reutiliza `EmailVerificationNotice` para clientes sin verificar (`RN-22`) y bloquea la emisión para administradores (`RN-27`) sin llamar a la API.
 - Navegación de la app e ícono de Cartio (#186):
   - barra inferior en el celular y barra superior en escritorio en todas las pantallas, salvo el ingreso y los pasos de la cuenta, con `aria-current="page"`, íconos de 24 px, la zona segura de la PWA (`viewportFit: 'cover'`) y el alto reservado para que no tape el contenido; el visitante ve "Ingresar" en lugar de la cuenta (RN-27);
   - destinos por rol en `src/lib/navigation/destinations.ts`, ocultos hasta que existe su pantalla; el administrador no ve destinos de cliente (RN-27); panel lateral del dueño y del administrador listo y probado, sin montar;
-  - el inicio ya no lleva el acceso provisorio (`UserNav`): la cuenta vive en la barra, y "Cerrar sesión" y "Favoritos" en el perfil; se sacaron los "Volver" que sobraban (perfil y términos y privacidad) y Mi QR se enciende en la barra superior del cliente con sesión;
+  - el inicio ya no lleva el acceso provisorio (`UserNav`): la cuenta vive en la barra, y "Cerrar sesión" y "Favoritos" en el perfil; se sacaron los "Volver" que sobraban (perfil y términos y privacidad) y Mi QR se enciende en la navegación del cliente con sesión;
   - el aviso de verificación del email (RN-22) se ve debajo del encabezado en todas las pantallas con sesión, salvo Mi QR y Escanear, que ya lo explican; si `GET /me` falla, la cuenta de la barra superior queda como un enlace "Perfil";
   - ícono definitivo (sombrero de cocinero sobre un pin) en `icon.svg`, el maskable, los PNG de 192, 512 y 180 px y el favicon, con el borde y la sombra dura de los botones.
 - API de cercanía (#94): `POST /api/v1/merchants/nearby` ordena los comercios activos por distancia en metros usando KNN `<->` y `ST_DWithin` sobre `location::geography` con el índice `ix_merchants_location_geography`, con radio configurable hasta 20 km (10 km por defecto) y los mismos filtros combinables que el listado público (HU-02, RN-14, RN-24, RN-40, RN-41). Redondea la ubicación a ~100 m en `@cartio/shared` y en la API, responde siempre con `Cache-Control: no-store`, pagina por cursor y no escribe coordenadas en los logs.

@@ -35,11 +35,11 @@ describe('navigationFor', () => {
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'scan', 'stamp-cards']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'scan', 'stamp-cards', 'my-qr']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
-  it('Mi QR y Mis sellos ya existen: los ve el cliente y el visitante no', () => {
+  it('Mi QR y Mis sellos ya existen: los ve el cliente en las dos barras y el visitante no', () => {
     const customer = navigationFor({
       status: 'authenticated',
       role: 'customer',
@@ -54,7 +54,8 @@ describe('navigationFor', () => {
 
     expect(ids(customer.top)).toEqual(['merchants', 'stamp-cards', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants', 'scan', 'stamp-cards']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'scan', 'stamp-cards', 'my-qr']);
+    expect(customer.bottom.find((item) => item.id === 'my-qr')?.current).toBe(true);
     expect(stamps.bottom.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(stamps.top.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(ids(visitor.top)).toEqual(['merchants']);
@@ -76,6 +77,7 @@ describe('navigationFor', () => {
       'Comercios',
       'Escanear',
       'Mis sellos',
+      'Mi QR',
     ]);
     expect(customer.bottom.find((item) => item.id === 'scan')).toMatchObject({
       href: '/escanear',
@@ -88,18 +90,18 @@ describe('navigationFor', () => {
     }
   });
 
-  it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
+  it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR en las dos barras', () => {
     const navigation = navigationFor(
       { status: 'authenticated', role: 'customer', pathname: '/' },
       allReady,
     );
-
     expect(ids(navigation.bottom)).toEqual([
       'home',
       'merchants',
       'scan',
       'assistant',
       'stamp-cards',
+      'my-qr',
     ]);
     expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
   });
