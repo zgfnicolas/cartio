@@ -209,12 +209,21 @@ Un banner avisa algo sobre la pantalla sin interrumpirla: un error al enviar, un
 | `info` | `orange-soft` | `ink` | info | Datos de la marca ("Es de un solo uso…") |
 | `neutral` | `sunken` | `ink` | info | Información sin urgencia ("No tenemos tu ubicación…") |
 | `success` | `paper` | `success`, `shadow-md` en `success` | tilde en `success` | Algo salió bien |
+| `plain` | `paper` | `ink` | info, o el que se elija | Aviso sobre la pantalla, sin énfasis ("Ubicación activada…" en `05-sello-mobile`) |
 | `warning` | `blue-soft` | `ink` | alerta | Falta un paso ("Verificá tu email para sumar sellos.") |
 | `error` | `paper` | `error`, `shadow-md` en `error` | alerta en `error` | Algo falló ("Email o contraseña incorrectos.") |
 
 - Borde de 2px, radio `radius-md`, padding `space-3`, ícono de 20px a la izquierda, texto `body-sm` en `ink`: la primera frase en negrita y el resto en regular.
 - Un banner que aparece después de una acción se anuncia: el error como `alert` y el resto como `status`. Uno que ya está al cargar la página no se anuncia.
-- En código (`src/components/ui/banner.tsx`): `<Banner tone="error" title="La baja es irreversible.">No vas a poder recuperar tu cuenta.</Banner>`; `icon` cambia el ícono y `announce={false}` le saca el rol.
+- En código (`src/components/ui/banner.tsx`): `<Banner tone="error" title="La baja es irreversible.">No vas a poder recuperar tu cuenta.</Banner>`; `icon` cambia el ícono, `iconClassName` su color (el pin `text-success` de "Ubicación activada") y `announce={false}` le saca el rol.
+
+### Flujos y resultados
+
+Tres piezas de #208 que arman las pantallas de `docs/screens.md` › HU-07 (y, después, otras):
+
+- **`FlowHeader`** (`src/components/navigation/flow-header.tsx`): el encabezado "✕ título" de los flujos. Barra `paper` a todo el ancho con borde inferior `ink` de 2px, "✕" en un área de 44px (`aria-label` "Cerrar") y el nombre del flujo en `label`, que no es el `h1`. Solo se ve en el celular (`md:hidden`).
+- **`ResultScreen`** (`src/components/result-screen.tsx`): la pantalla de resultado, sin tarjeta. Tonos `error`, `notice`, `notice-soft` (`blue-soft`) y `pending` (el ícono gira solo si no se pidió menos movimiento). Círculo de 96px con borde de 3px y `shadow-md`, ícono de 44px, antetítulo de 13px, `h1` con el token `h1`, texto `body-sm` y las acciones pegadas al pie (`mt-auto`, con la zona segura). El foco va al `h1` al montarse; el rol (`alert` para el error, `status` para el resto) va solo sobre el texto y `announce={false}` lo saca.
+- **`CameraViewport`** (`src/components/stamps/camera-viewport.tsx`): el visor de la cámara. `ink`, 300px de alto, `radius-lg`, borde de 3px y un marco de 180px (borde de 4px `cream` y anillo `ink`). Apagado (`frame={false}`) lleva el botón que enciende la cámara. Vive aparte del lector para no cargar zxing-wasm hasta abrir la cámara.
 
 ### Estado vacío
 
@@ -274,7 +283,7 @@ Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de
 
 ### Navegación
 
-Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
+Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Los flujos con encabezado "✕ título" (`/escanear` y `/mi-qr`) van sin barras en el celular, porque el `FlowHeader` las reemplaza; en escritorio (`md+`) queda la barra superior y el "✕" se oculta. Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
 
 - **Barra inferior (celular, hasta `md`):** fija abajo, `paper` con borde superior `stroke`, 60 px de alto y destinos de igual ancho. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px; el último es la cuenta ("Perfil", o "Ingresar" sin sesión). El actual lleva fondo `blue-soft` y `aria-current="page"`. Suma `env(safe-area-inset-bottom)` para la PWA instalada (el layout declara `viewportFit: 'cover'`), y el contenido reserva su alto con `padding-bottom` para que no tape nada. El aviso de verificación del email (RN-22) va debajo del encabezado en todas las pantallas con sesión, salvo Mi QR y Escanear, que ya lo explican en el centro de la pantalla. Su nombre accesible es "Principal, barra inferior".
 - **Barra superior (desde `md`; en el celular, solo el logo):** `paper` con borde inferior `stroke`, 56 px en el celular y 72 px en escritorio. Logo a la izquierda, destinos centrados como texto en Inter 500 de 15 px y la cuenta a la derecha. El actual lleva un subrayado `orange` de 3 px y `aria-current="page"`. La cuenta es el avatar con el nombre (enlace a `/perfil`, sin subrayado: caería sobre la inicial) o el botón Secundario "Ingresar".
@@ -356,5 +365,5 @@ Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su vari
 ## Pendiente
 
 - **Tema oscuro:** no está definido todavía; se define primero en el artefacto y va en su propio ticket. Para que sea redefinir los tokens y no tocar cada componente, los componentes usan solo las clases de los tokens (`bg-paper`, `text-ink`, `border-ink`), nunca hexadecimales ni `white` o `black` sueltos. Las sombras de `@theme` llevan `#111111` escrito: el tema oscuro las tiene que pasar a `var(--color-ink)` o a un token propio.
-- Componentes que faltan: chat del asistente, formulario de reseña en 3 pasos y marcador del mapa. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198), y en `apps/web/src/components/stamps/`: cartón de sellos (#81).
+- Componentes que faltan: chat del asistente, formulario de reseña en 3 pasos y marcador del mapa. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198), y en `apps/web/src/components/stamps/`: cartón de sellos (#81). Fuera de `ui/`, de #208: `FlowHeader` (`components/navigation/`), `ResultScreen` (`components/`) y `CameraViewport` (`components/stamps/`); ver [Flujos y resultados](#flujos-y-resultados).
 - **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.

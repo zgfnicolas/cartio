@@ -2,6 +2,7 @@ import { checkoutVisitResponseSchema } from '@cartio/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ScanMerchantQrPage, { metadata } from '../../../app/escanear/page';
@@ -40,10 +41,10 @@ function setGeolocation(value: Geolocation | undefined) {
   });
 }
 
-function makePosition(accuracy = 20): GeolocationPosition {
+function makePosition(accuracy = 20, latitude = -34.6037): GeolocationPosition {
   return {
     coords: {
-      latitude: -34.6037,
+      latitude,
       longitude: -58.3816,
       accuracy,
       altitude: null,
@@ -57,9 +58,30 @@ function makePosition(accuracy = 20): GeolocationPosition {
   };
 }
 
-function mockGeolocationSuccess(accuracy = 20) {
-  const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((success) => {
-    success(makePosition(accuracy));
+type GeolocationStep = GeolocationPosition | Promise<GeolocationPosition> | { code: 1 | 2 | 3 };
+
+/**
+ * Cada llamada a `getCurrentPosition` toma el paso que le toca (la última se repite): la primera
+ * es la del permiso, al activar la cámara, y la segunda la lectura nueva al leer el QR.
+ */
+function mockGeolocation(...steps: GeolocationStep[]) {
+  let call = 0;
+  const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((success, fail) => {
+    const step = steps[Math.min(call, steps.length - 1)];
+    call += 1;
+    if (step instanceof Promise) {
+      void step.then(success);
+    } else if (step && 'code' in step) {
+      fail?.({
+        code: step.code,
+        message: '',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      });
+    } else if (step) {
+      success(step);
+    }
   });
   setGeolocation({
     getCurrentPosition,
@@ -67,6 +89,26 @@ function mockGeolocationSuccess(accuracy = 20) {
     clearWatch: vi.fn(),
   });
   return getCurrentPosition;
+}
+
+function mockGeolocationSuccess(accuracy = 20) {
+  return mockGeolocation(makePosition(accuracy));
+}
+
+/** Lector que avisa cuándo se monta, para probar que la cámara no se abre antes de tiempo. */
+function createSpyScanner() {
+  const mounted = vi.fn();
+  function SpyScanner({ onDetect }: QrCameraScannerProps) {
+    useEffect(() => {
+      mounted();
+    }, []);
+    return (
+      <button type="button" onClick={() => onDetect(validMerchantQr)}>
+        Simular QR
+      </button>
+    );
+  }
+  return { SpyScanner, mounted };
 }
 
 function createFakeScanner(
@@ -148,6 +190,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
 
     profileDeferred.resolve(problem(500, 'internal_error'));
     await screen.findByRole('heading', { level: 1, name: 'No pudimos cargar tu perfil' });
+    // Sin barras en el celular, el "✕" es la salida también cuando falla el perfil.
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     await expectNoAxeViolations(container);
 
     const user = userEvent.setup({ delay: null });
@@ -155,16 +199,9 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     await screen.findByRole('heading', { level: 1, name: 'Escaneá el QR de la caja' });
   });
 
-  it('rn01 rn04 rn40 explica permisos, muestra estado submitting, suma sello con fecha en hora de Argentina y pasa axe', async () => {
-    const pendingGeo = Promise.withResolvers<GeolocationPosition>();
-    const getPosition = vi.fn<Geolocation['getCurrentPosition']>((success) => {
-      void pendingGeo.promise.then(success);
-    });
-    setGeolocation({
-      getCurrentPosition: getPosition,
-      watchPosition: vi.fn(),
-      clearWatch: vi.fn(),
-    });
+  it('rn01 rn04 rn40 explica permisos, pide ubicación y cámara juntas, suma sello con fecha en hora de Argentina y pasa axe', async () => {
+    const scanLocation = Promise.withResolvers<GeolocationPosition>();
+    const getPosition = mockGeolocation(makePosition(15), scanLocation.promise);
 
     let capturedIdempotency: string | null = null;
     server.use(
@@ -191,21 +228,31 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       signedInTab(),
     );
 
-    // 1) Explicación previa sin pedir ubicación todavía.
+    // 1) Paso previo: explica para qué son los permisos y no pide ninguno todavía.
     await screen.findByRole('heading', { level: 1, name: 'Escaneá el QR de la caja' });
-    screen.getByText('Cámara');
-    screen.getByText('Ubicación precisa');
+    expect(screen.getByText('"Cobrar con sello"')).toBeTruthy();
+    expect(
+      screen.getByText('Vamos a usar tu cámara y tu ubicación solo mientras escaneás el QR.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Simular QR')).toBeNull();
     expect(
       screen.getByRole('link', { name: 'No puedo escanear: mostrar mi QR' }).getAttribute('href'),
     ).toBe('/mi-qr');
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     expect(getPosition).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
 
-    // 2) Paso scanning + axe.
-    await user.click(screen.getByRole('button', { name: 'Activar cámara y escanear' }));
+    // 2) Activar pide la ubicación y, con ella, abre la cámara y avisa que está activada.
+    await user.click(screen.getByRole('button', { name: 'Activar cámara y ubicación' }));
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Ubicación activada.')).toBeTruthy();
+    expect(
+      screen.getByText('La usamos solo para confirmar que estás en el comercio. No la guardamos.'),
+    ).toBeTruthy();
     await expectNoAxeViolations(container);
 
-    // 3) Paso submitting mientras espera GPS + axe.
+    // 3) Paso submitting mientras espera la lectura nueva del GPS + axe.
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
     await screen.findByRole('heading', { level: 1, name: 'Confirmando tu visita' });
     expect(screen.getByRole('status').textContent).toBe('Validando ubicación y QR…');
@@ -213,19 +260,104 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
 
     // 4) Resuelve GPS → POST /visits/scan → éxito con fecha en hora de Argentina.
     await act(async () => {
-      pendingGeo.resolve(makePosition(15));
+      scanLocation.resolve(makePosition(15));
       await Promise.resolve();
     });
 
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
-    expect(screen.getByRole('status').textContent).toBe('Sello sumado');
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
+    expect(screen.getByRole('status').textContent).toBe('Sumaste un sello');
     expect(container.textContent).toContain('Vence el');
-    expect(container.textContent).toContain('11');
-    expect(container.textContent).not.toContain('12 mar');
-    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Vence el 11 mar 2027.');
+    expect(getPosition).toHaveBeenCalledTimes(2);
     expect(capturedIdempotency).toBeTruthy();
 
     await expectNoAxeViolations(container);
+  });
+
+  it('rn04 pide la ubicación primero y la cámara después, nunca a la vez', async () => {
+    const permission = Promise.withResolvers<GeolocationPosition>();
+    const getPosition = mockGeolocation(permission.promise);
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const { SpyScanner, mounted } = createSpyScanner();
+    const user = userEvent.setup({ delay: null });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={SpyScanner} />, signedInTab());
+
+    const button = await screen.findByRole('button', { name: 'Activar cámara y ubicación' });
+    expect(mounted).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(mounted).not.toHaveBeenCalled();
+
+    await act(async () => {
+      permission.resolve(makePosition(15));
+      await Promise.resolve();
+    });
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('rn04 rnf09 al leer el QR toma una lectura nueva y esa es la que viaja a la API', async () => {
+    const getPosition = mockGeolocation(makePosition(30, -34.1), makePosition(12, -34.7));
+    let body: { location: { lat: number; accuracy: number } } | null = null;
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), async ({ request }) => {
+        body = (await request.json()) as typeof body;
+        return problem(409, 'already_visited_today');
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+    await screen.findByRole('heading', { level: 1, name: 'Ya sumaste el sello de hoy' });
+
+    expect(getPosition).toHaveBeenCalledTimes(2);
+    expect(body).toMatchObject({ location: { lat: -34.7, accuracy: 12 } });
+  });
+
+  it('rn04 si la ubicación se revoca antes de enviar, no llama a la API', async () => {
+    mockGeolocation(makePosition(15), { code: 1 });
+    let scanRequests = 0;
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () => {
+        scanRequests += 1;
+        return problem(500, 'internal_error');
+      }),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+
+    const alert = await screen.findByRole('alert');
+    within(alert).getByRole('heading', { level: 1, name: 'Activá la ubicación precisa' });
+    expect(scanRequests).toBe(0);
+  });
+
+  it('rn04 "Probar de nuevo" sin ubicación vuelve a pedir los permisos y abre la cámara', async () => {
+    const getPosition = mockGeolocation({ code: 1 }, makePosition(15));
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const { SpyScanner, mounted } = createSpyScanner();
+    const user = userEvent.setup({ delay: null });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={SpyScanner} />, signedInTab());
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await screen.findByRole('heading', { level: 1, name: 'Activá la ubicación precisa' });
+    expect(mounted).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(getPosition).toHaveBeenCalledTimes(2);
+    expect(mounted).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -275,17 +407,19 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
         signedInTab(),
       );
 
-      await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
+      await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
       await user.click(screen.getByRole('button', { name: 'Simular QR' }));
 
-      const alert = await screen.findByRole('alert');
-      within(alert).getByRole('heading', { level: 1, name: expectedHeading });
+      await screen.findByRole('heading', { level: 1, name: expectedHeading });
+      // Los errores se anuncian como alert; los avisos (ya sumaste, miembro del comercio), no.
+      const isNotice = code === 'already_visited_today' || code === 'member_cannot_earn';
+      expect(screen.queryByRole('alert') !== null).toBe(!isNotice);
       if (code === 'not_found') {
-        within(alert).getByText('No encontramos este comercio.');
+        screen.getByText('No encontramos este comercio.');
       }
-      expect(
-        within(alert).getByRole('link', { name: expectedLinkLabel }).getAttribute('href'),
-      ).toBe(expectedLinkHref);
+      expect(screen.getByRole('link', { name: expectedLinkLabel }).getAttribute('href')).toBe(
+        expectedLinkHref,
+      );
 
       if (code === 'outside_geofence' || code === 'not_found') {
         await expectNoAxeViolations(container);
@@ -319,13 +453,13 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
     renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
 
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
     await screen.findByRole('heading', { level: 1, name: 'Ese QR ya no sirve' });
 
     await user.click(screen.getByRole('button', { name: 'Escanear otra vez' }));
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
 
     expect(seenKeys).toHaveLength(2);
     expect(seenKeys[0]).toBeTruthy();
@@ -333,15 +467,9 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     expect(seenKeys[0]).not.toBe(seenKeys[1]);
   });
 
-  it('evita duplicar el pedido ante un doble disparo rápido del lector y aborta si se desmonta esperando GPS (rnf09)', async () => {
+  it('evita duplicar el pedido ante un doble disparo rápido del lector (rn02)', async () => {
     const pendingGeo = Promise.withResolvers<GeolocationPosition>();
-    setGeolocation({
-      getCurrentPosition: vi.fn<Geolocation['getCurrentPosition']>((success) => {
-        void pendingGeo.promise.then(success);
-      }),
-      watchPosition: vi.fn(),
-      clearWatch: vi.fn(),
-    });
+    mockGeolocation(makePosition(10), pendingGeo.promise);
 
     let scanRequests = 0;
     server.use(
@@ -364,47 +492,54 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     const DoubleScanner = createFakeScanner({ kind: 'double-detect', value: validMerchantQr });
     renderWithSession(<ScanMerchantQrScreen ScannerComponent={DoubleScanner} />, signedInTab());
 
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
     await user.click(screen.getByRole('button', { name: 'Simular doble QR' }));
 
     await act(async () => {
       pendingGeo.resolve(makePosition(10));
       await Promise.resolve();
     });
-    await screen.findByRole('heading', { level: 1, name: 'Sello sumado' });
+    await screen.findByRole('heading', { level: 1, name: 'Sumaste un sello' });
     expect(scanRequests).toBe(1);
+  });
 
-    // Segundo escenario: desmonta mientras espera GPS → no envía coordenadas a la API.
-    const unmountGeo = Promise.withResolvers<GeolocationPosition>();
-    setGeolocation({
-      getCurrentPosition: vi.fn<Geolocation['getCurrentPosition']>((success) => {
-        void unmountGeo.promise.then(success);
+  it('rnf09 si se sale de la pantalla mientras espera el GPS del escaneo, no envía nada a la API', async () => {
+    const scanLocation = Promise.withResolvers<GeolocationPosition>();
+    mockGeolocation(makePosition(10), scanLocation.promise);
+    let scanRequests = 0;
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () => {
+        scanRequests += 1;
+        return problem(500, 'internal_error');
       }),
-      watchPosition: vi.fn(),
-      clearWatch: vi.fn(),
-    });
-    const SingleScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
-    const second = renderWithSession(
-      <ScanMerchantQrScreen ScannerComponent={SingleScanner} />,
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    const view = renderWithSession(
+      <ScanMerchantQrScreen ScannerComponent={FakeScanner} />,
       signedInTab(),
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
-    await user.click(screen.getByRole('button', { name: 'Simular QR' }));
-    second.unmount();
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+    view.unmount();
 
     await act(async () => {
-      unmountGeo.resolve(makePosition(10));
-      await Promise.resolve();
+      scanLocation.resolve(makePosition(10));
       await Promise.resolve();
     });
-    expect(scanRequests).toBe(1);
+    // Se deja correr la red antes de contar: si pidiera, el pedido llegaría a MSW en esos ciclos.
+    await flushSession();
+    await flushSession();
+    expect(scanRequests).toBe(0);
   });
 
   it.each([
     ['denied', 'Necesitamos permiso para la cámara'],
     ['unavailable', 'No pudimos abrir la cámara'],
   ] as const)('ofrece mostrar mi QR si la cámara reporta %s', async (reason, expectedHeading) => {
+    mockGeolocationSuccess();
     serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
     const user = userEvent.setup({ delay: null });
 
@@ -414,69 +549,73 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       signedInTab(),
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
     await user.click(screen.getByRole('button', { name: 'Simular error de cámara' }));
 
     const alert = await screen.findByRole('alert');
     within(alert).getByRole('heading', { level: 1, name: expectedHeading });
-    expect(
-      within(alert).getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
-    ).toBe('/mi-qr');
+    expect(screen.getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href')).toBe(
+      '/mi-qr',
+    );
   });
 
   it.each([
-    ['denegada', 1],
-    ['indisponible', 2],
-    ['timeout', 3],
+    ['denegada', { code: 1 as const }],
+    ['indisponible', { code: 2 as const }],
+    ['timeout', { code: 3 as const }],
     ['sin soporte', null],
-  ] as const)(
-    'rn04 ofrece mostrar mi QR cuando la ubicación falla (%s) sin llamar a la API',
-    async (_label, errorCode) => {
-      if (errorCode === null) {
+  ])(
+    'rn04 ofrece mostrar mi QR cuando la ubicación falla (%s), sin abrir la cámara ni llamar a la API',
+    async (_label, failure) => {
+      if (failure === null) {
         setGeolocation(undefined);
       } else {
-        setGeolocation({
-          getCurrentPosition: (_ok, fail) =>
-            fail?.({
-              code: errorCode,
-              message: '',
-              PERMISSION_DENIED: 1,
-              POSITION_UNAVAILABLE: 2,
-              TIMEOUT: 3,
-            }),
-          watchPosition: vi.fn(),
-          clearWatch: vi.fn(),
-        });
+        mockGeolocation(failure);
       }
+      let scanRequests = 0;
+      server.use(
+        http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () => {
+          scanRequests += 1;
+          return problem(500, 'internal_error');
+        }),
+      );
       serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
       const user = userEvent.setup({ delay: null });
 
-      const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
-      renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
+      const { SpyScanner, mounted } = createSpyScanner();
+      renderWithSession(<ScanMerchantQrScreen ScannerComponent={SpyScanner} />, signedInTab());
 
-      await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
-      await user.click(screen.getByRole('button', { name: 'Simular QR' }));
+      await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
 
       const alert = await screen.findByRole('alert');
       within(alert).getByRole('heading', { level: 1, name: 'Activá la ubicación precisa' });
       expect(
-        within(alert).getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
+        screen.getByRole('link', { name: 'Mostrar mi QR a la caja' }).getAttribute('href'),
       ).toBe('/mi-qr');
+      expect(mounted).not.toHaveBeenCalled();
+      expect(scanRequests).toBe(0);
     },
   );
 
   it.each([
     ['URL externa', 'https://otra-cosa.com'],
     ['QR del cliente', customerQr],
-  ])('rechaza %s sin pedir ubicación ni llamar a la API', async (_label, qrValue) => {
+  ])('rechaza %s sin tomar otra ubicación ni llamar a la API', async (_label, qrValue) => {
     const getPosition = mockGeolocationSuccess();
+    let scanRequests = 0;
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () => {
+        scanRequests += 1;
+        return problem(500, 'internal_error');
+      }),
+    );
     serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
     const user = userEvent.setup({ delay: null });
 
     const FakeScanner = createFakeScanner({ kind: 'detect', value: qrValue });
     renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
 
-    await user.click(await screen.findByRole('button', { name: 'Activar cámara y escanear' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
 
     const alert = await screen.findByRole('alert');
@@ -484,10 +623,76 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
       level: 1,
       name: 'Ese QR no es de un comercio de Cartio',
     });
-    expect(within(alert).getByRole('link', { name: 'Mostrar mi QR' }).getAttribute('href')).toBe(
-      '/mi-qr',
+    expect(screen.getByRole('link', { name: 'Mostrar mi QR' }).getAttribute('href')).toBe('/mi-qr');
+    // Solo la del permiso: al leer un QR que no es de Cartio no se toma otra lectura.
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(scanRequests).toBe(0);
+  });
+
+  it('rn04 "Probar de nuevo" tras un error de cámara vuelve a pedir los permisos y reabre el lector', async () => {
+    const getPosition = mockGeolocationSuccess();
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const CameraErrorScanner = createFakeScanner({ kind: 'error', reason: 'denied' });
+    renderWithSession(
+      <ScanMerchantQrScreen ScannerComponent={CameraErrorScanner} />,
+      signedInTab(),
     );
-    expect(getPosition).not.toHaveBeenCalled();
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular error de cámara' }));
+    await screen.findByRole('heading', { level: 1, name: 'Necesitamos permiso para la cámara' });
+    expect(getPosition).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+
+    await screen.findByRole('button', { name: 'Simular error de cámara' });
+    expect(getPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('rn04 "Probar de nuevo" lejos del comercio reabre el lector sin pedir los permisos otra vez', async () => {
+    const getPosition = mockGeolocationSuccess(15);
+    server.use(
+      http.post(apiUrl(`/merchants/${merchantId}/visits/scan`), () =>
+        problem(403, 'outside_geofence'),
+      ),
+    );
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const user = userEvent.setup({ delay: null });
+    const FakeScanner = createFakeScanner({ kind: 'detect', value: validMerchantQr });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={FakeScanner} />, signedInTab());
+
+    await user.click(await screen.findByRole('button', { name: 'Activar cámara y ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Simular QR' }));
+    await screen.findByRole('heading', { level: 1, name: 'Parece que no estás en el comercio' });
+    // Una lectura por el permiso y otra por el escaneo.
+    expect(getPosition).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(getPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('rn04 un doble toque en "Activar cámara y ubicación" pide la ubicación una sola vez', async () => {
+    const permission = Promise.withResolvers<GeolocationPosition>();
+    const getPosition = mockGeolocation(permission.promise);
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    const { SpyScanner, mounted } = createSpyScanner();
+    const user = userEvent.setup({ delay: null });
+    renderWithSession(<ScanMerchantQrScreen ScannerComponent={SpyScanner} />, signedInTab());
+
+    const button = await screen.findByRole('button', { name: 'Activar cámara y ubicación' });
+    await user.click(button);
+    await user.click(button);
+
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      permission.resolve(makePosition(15));
+      await Promise.resolve();
+    });
+    await screen.findByRole('button', { name: 'Simular QR' });
+    expect(mounted).toHaveBeenCalledTimes(1);
   });
 
   it('rn22 muestra aviso de verificación sin pedir cámara ni ubicación cuando el email no está verificado', async () => {
@@ -495,8 +700,9 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
     const { container } = renderWithSession(<ScanMerchantQrScreen />, signedInTab());
 
-    await screen.findByRole('button', { name: 'Reenviar el enlace' });
-    expect(screen.queryByRole('button', { name: 'Activar cámara y escanear' })).toBeNull();
+    await screen.findByRole('heading', { level: 1, name: 'Verificá tu email para continuar' });
+    screen.getByRole('button', { name: 'Reenviar el enlace' });
+    expect(screen.queryByRole('button', { name: 'Activar cámara y ubicación' })).toBeNull();
     expect(getPosition).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
   });
@@ -507,7 +713,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     const { container } = renderWithSession(<ScanMerchantQrScreen />, signedInTab());
 
     await screen.findByText('Esta pantalla es solo para clientes.');
-    expect(screen.queryByRole('button', { name: 'Activar cámara y escanear' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Activar cámara y ubicación' })).toBeNull();
     expect(getPosition).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
   });
