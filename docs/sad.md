@@ -353,6 +353,9 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Asistente de IA
 - **Herramientas:** LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`).
+- **Herramientas internas (#100):** los cuatro nombres y sus argumentos Zod estrictos viven en `assistant-tools.ts`; el ejecutor recibe argumentos como `unknown`, valida antes de consultar y devuelve errores internos acotados, sin exponer SQL ni stack. Groq todavía no está conectado.
+- **Búsqueda:** productos y reseñas usan el mismo `multilingual-e5-small` que la ingesta, con `query: `; los repositorios de `menu`, `reviews` y `merchants` aplican visibilidad dentro de SQL. Los productos toman hasta 40 candidatos por similitud y reordenan por su Puntaje ajustado (RN-15); las reseñas quedan por similitud. Comercios no tienen embeddings: el texto busca coincidencias en nombre/descripción y los filtros de tipo, horario y radio vienen de SQL.
+- **Ficha del comercio:** `get_merchant` compone por servicios la ficha activa y hasta 50 productos disponibles, con precio, horarios y puntajes actuales. Las consultas no devuelven ubicación exacta ni datos de autores; las búsquedas cercanas usan el contexto confiable, redondeado a ~100 m, y no lo mandan al modelo. Si faltan vectores, se devuelve menos resultados, nunca texto inventado.
 - **Límites de uso:** sin historial (cada consulta es independiente), como máximo dos rondas de herramientas y un tope de tokens por respuesta. El plan gratuito permite unos 8.000 tokens por minuto para toda la app; ante un 429 se responde 503 sin descontar la consulta (RN-31).
 - **Embeddings:**
   - `Xenova/multilingual-e5-small` **cuantizado (`q8`)** en el proceso de la API; `predev` y `prebuild` lo preparan en `apps/api/.cache/huggingface`, excluido de Git, y el runtime usa `local_files_only`;

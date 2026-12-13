@@ -1,0 +1,336 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { createDb } from '../../src/db/client.ts';
+import {
+  menuCategories,
+  menuItems,
+  merchantTypes,
+  type merchants,
+  openingHours,
+  reviews,
+} from '../../src/db/schema/index.ts';
+import {
+  createAssistantTools,
+  type AssistantToolName,
+  type AssistantToolServices,
+} from '../../src/modules/assistant/assistant-tools.ts';
+import { createMenuAssistantRepository } from '../../src/modules/menu/menu-assistant.repository.ts';
+import { createMenuAssistantService } from '../../src/modules/menu/menu-assistant.service.ts';
+import { createMerchantAssistantRepository } from '../../src/modules/merchants/merchants-assistant.repository.ts';
+import { createMerchantAssistantService } from '../../src/modules/merchants/merchants-assistant.service.ts';
+import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
+import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
+import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+
+const db = createDb(inject('databaseUrl'));
+const queryVector = [1, ...Array<number>(383).fill(0)];
+const lessSimilarVector = [0.8, 0.6, ...Array<number>(382).fill(0)];
+const now = () => new Date('2026-12-03T15:00:00.000Z');
+const categories = new Map<string, string>();
+
+beforeEach(async () => {
+  await db.execute(sql`TRUNCATE TABLE users, merchant_types RESTART IDENTITY CASCADE`);
+  await db.insert(merchantTypes).values([
+    { slug: 'cafe', name: 'Cafetería' },
+    { slug: 'restaurant', name: 'Restaurante' },
+  ]);
+  categories.clear();
+});
+
+afterAll(async () => db.$client.end());
+
+const createTestMerchant = (overrides: Partial<typeof merchants.$inferInsert> = {}) =>
+  createMerchant(db, { typeSlug: 'cafe', ...overrides });
+
+async function createTestMenuItem(
+  merchantId: string,
+  overrides: Partial<typeof menuItems.$inferInsert> = {},
+) {
+  let categoryId = categories.get(merchantId);
+  if (!categoryId) {
+    const [category] = await db
+      .insert(menuCategories)
+      .values({ merchantId, name: 'Menú del asistente' })
+      .returning({ id: menuCategories.id });
+    if (!category) throw new Error('No se pudo crear la categoría de prueba');
+    categoryId = category.id;
+    categories.set(merchantId, categoryId);
+  }
+
+  const [item] = await db
+    .insert(menuItems)
+    .values({
+      merchantId,
+      categoryId,
+      name: 'Producto de prueba',
+      priceCents: 2500,
+      ...overrides,
+    })
+    .returning();
+  if (!item) throw new Error('No se pudo crear el producto de prueba');
+  return item;
+}
+
+async function createTestReview(
+  merchantId: string,
+  overrides: Partial<typeof reviews.$inferInsert> = {},
+) {
+  const customer = await createUser(db);
+  const staff = await createUser(db, { name: 'Empleado de prueba' });
+  const visit = await createVisit(db, {
+    customerId: customer.id,
+    merchantId,
+    staffId: staff.id,
+    businessDate: '2026-12-03',
+  });
+  const [review] = await db
+    .insert(reviews)
+    .values({
+      visitId: visit.id,
+      customerId: customer.id,
+      merchantId,
+      overall: 5,
+      body: ' '.repeat(90),
+      embedding: queryVector,
+      ...overrides,
+    })
+    .returning();
+  if (!review) throw new Error('No se pudo crear la reseña de prueba');
+  return review;
+}
+
+function setupTools(onToolError: (tool: AssistantToolName, error: unknown) => void = () => {}) {
+  const menuService = createMenuAssistantService({
+    repository: createMenuAssistantRepository(db),
+    embedQuery: () => Promise.resolve(queryVector),
+  });
+  const merchantService = createMerchantAssistantService({
+    repository: createMerchantAssistantRepository(db),
+    now,
+  });
+  const reviewService = createReviewsAssistantService({
+    repository: createReviewsAssistantRepository(db),
+    embedQuery: () => Promise.resolve(queryVector),
+  });
+  const services: AssistantToolServices = {
+    searchMenuItems: menuService.searchItems.bind(menuService),
+    searchMerchants: merchantService.search.bind(merchantService),
+    searchReviews: reviewService.search.bind(reviewService),
+    getMerchantProfile: merchantService.getPublicSummary.bind(merchantService),
+    getMerchantMenu: menuService.getAvailableByMerchant.bind(menuService),
+  };
+  return createAssistantTools(services, { onToolError });
+}
+
+describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () => {
+  it('busca productos visibles por distancia y ordena candidatos por RN-15', async () => {
+    const merchant = await createTestMerchant({
+      name: 'Parrilla del Centro',
+      scoreSum: 500,
+      reviewCount: 100,
+    });
+    await createTestMenuItem(merchant.id, {
+      name: 'Asado muy parecido',
+      priceCents: 4000,
+      scoreSum: 18,
+      reviewCount: 5,
+      embedding: queryVector,
+    });
+    const adjustedWinner = await createTestMenuItem(merchant.id, {
+      name: 'Asado mejor puntuado',
+      priceCents: 5000,
+      scoreSum: 25,
+      reviewCount: 5,
+      embedding: lessSimilarVector,
+    });
+    await createTestMenuItem(merchant.id, {
+      name: 'Muy caro',
+      priceCents: 9000,
+      embedding: queryVector,
+    });
+    await createTestMenuItem(merchant.id, {
+      name: 'Agotado',
+      available: false,
+      embedding: queryVector,
+    });
+    await createTestMenuItem(merchant.id, {
+      name: 'Archivado',
+      archivedAt: now(),
+      embedding: queryVector,
+    });
+    const inactiveMerchant = await createTestMerchant({
+      name: 'Comercio inactivo',
+      active: false,
+    });
+    await createTestMenuItem(inactiveMerchant.id, {
+      name: 'No visible',
+      embedding: queryVector,
+    });
+
+    const tools = setupTools();
+    const response = await tools.execute('search_menu_items', {
+      query: 'asado',
+      maxPriceCents: 6000,
+      limit: 1,
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      tool: 'search_menu_items',
+      result: {
+        results: [
+          {
+            menuItemId: adjustedWinner.id,
+            name: 'Asado mejor puntuado',
+            priceCents: 5000,
+            adjustedScore: 4.65,
+          },
+        ],
+      },
+    });
+  });
+
+  it('busca comercios activos por filtros estructurados y cercanía sin exponer coordenadas', async () => {
+    const openMerchant = await createTestMerchant({
+      name: 'Café del Centro',
+      description: 'Cafetería con pastelería',
+      location: { x: -58.834, y: -27.467 },
+      scoreSum: 36,
+      reviewCount: 8,
+    });
+    await db.insert(openingHours).values({
+      merchantId: openMerchant.id,
+      dayOfWeek: 4,
+      opensAt: '11:00',
+      closesAt: '18:00',
+    });
+    await createTestMerchant({
+      name: 'Café inactivo',
+      active: false,
+      location: { x: -58.834, y: -27.467 },
+    });
+    await createTestMerchant({
+      name: 'Café lejano',
+      location: { x: -58.6, y: -27.467 },
+    });
+
+    const toolErrors: unknown[] = [];
+    const response = await setupTools((_tool, error) => toolErrors.push(error)).execute(
+      'search_merchants',
+      {
+        query: 'café',
+        type: 'cafe',
+        openNow: true,
+        near: true,
+        limit: 5,
+      },
+      { location: { longitude: -58.834, latitude: -27.467 } },
+    );
+    const toolError = toolErrors[0];
+    if (toolError instanceof Error) throw toolError;
+    expect(toolErrors).toEqual([]);
+
+    expect(response).toMatchObject({
+      ok: true,
+      tool: 'search_merchants',
+      result: {
+        results: [
+          {
+            merchantId: openMerchant.id,
+            name: 'Café del Centro',
+            openNow: true,
+          },
+        ],
+      },
+    });
+    if (response.ok && response.tool === 'search_merchants') {
+      expect(response.result.results[0]).toHaveProperty('distanceMeters');
+      expect(response.result.results[0]).not.toHaveProperty('location');
+    }
+  });
+
+  it('solo busca reseñas publicadas y vigentes y no devuelve datos de autor', async () => {
+    const merchant = await createTestMerchant({ name: 'Comercio visible' });
+    const hiddenBy = await createUser(db, { role: 'admin' });
+    const visible = await createTestReview(merchant.id, {
+      title: 'Muy rico',
+      body: 'Asado y guarnición. '.repeat(20),
+    });
+    await createTestReview(merchant.id, {
+      status: 'hidden',
+      hiddenAt: now(),
+      hiddenBy: hiddenBy.id,
+    });
+    await createTestReview(merchant.id, { deletedAt: now() });
+    const inactiveMerchant = await createTestMerchant({
+      name: 'Comercio dado de baja',
+      active: false,
+    });
+    await createTestReview(inactiveMerchant.id);
+
+    const response = await setupTools().execute('search_reviews', {
+      query: 'asado',
+      limit: 5,
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      tool: 'search_reviews',
+      result: {
+        results: [
+          {
+            reviewId: visible.id,
+            merchantId: merchant.id,
+            merchantName: 'Comercio visible',
+            title: 'Muy rico',
+          },
+        ],
+      },
+    });
+    if (response.ok && response.tool === 'search_reviews') {
+      expect(response.result.results[0]?.excerpt).toHaveLength(300);
+      expect(response.result.results[0]).not.toHaveProperty('customerId');
+      expect(response.result.results[0]).not.toHaveProperty('visitId');
+      expect(response.result.results[0]).not.toHaveProperty('authorName');
+    }
+  });
+
+  it('obtiene la ficha de un comercio activo con solo productos disponibles', async () => {
+    const merchant = await createTestMerchant({
+      name: 'Ficha pública',
+      description: 'Comercio de prueba',
+      scoreSum: 16,
+      reviewCount: 4,
+    });
+    await createTestMenuItem(merchant.id, { name: 'Disponible', available: true });
+    await createTestMenuItem(merchant.id, { name: 'Agotado', available: false });
+    await createTestMenuItem(merchant.id, { name: 'Archivado', archivedAt: now() });
+
+    const response = await setupTools().execute('get_merchant', {
+      merchantId: merchant.id,
+    });
+
+    expect(response).toMatchObject({
+      ok: true,
+      tool: 'get_merchant',
+      result: {
+        result: {
+          merchantId: merchant.id,
+          name: 'Ficha pública',
+          averageScore: 4,
+          menuItems: [{ name: 'Disponible' }],
+          menuTruncated: false,
+        },
+      },
+    });
+    if (response.ok && response.tool === 'get_merchant') {
+      expect(response.result.result).not.toHaveProperty('location');
+      expect(response.result.result).not.toHaveProperty('phone');
+    }
+
+    const inactiveMerchant = await createTestMerchant({ active: false });
+    await expect(
+      setupTools().execute('get_merchant', { merchantId: inactiveMerchant.id }),
+    ).resolves.toEqual({ ok: true, tool: 'get_merchant', result: { result: null } });
+  });
+});
