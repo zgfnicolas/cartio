@@ -19,20 +19,36 @@ import {
 } from '@/lib/redemptions/format-redemption';
 
 type Step = 'entry' | 'pending' | 'review' | 'delivered' | 'closed' | 'access';
-type Props = { merchantId: string; onExit: () => void; onAccessLost: () => void };
+type Props = {
+  merchantId: string;
+  onExit: () => void;
+  onAccessLost: () => void;
+  onDeliveryPendingChange?: (pending: boolean) => void;
+};
 
-export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) {
+export function CashierRedemptions({
+  merchantId,
+  onExit,
+  onAccessLost,
+  onDeliveryPendingChange,
+}: Props) {
   const [step, setStep] = useState<Step>('entry');
   const [found, setFound] = useState<CashierRedemptionPreviewResponse | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [invalidCode, setInvalidCode] = useState(false);
+  const [activeDigit, setActiveDigit] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const codeInput = useRef<HTMLInputElement | null>(null);
   const operation = useRef<AbortController | null>(null);
   const idempotencyKey = useRef('');
   const { register, control, setValue, handleSubmit } = useForm<{ code: string }>({
     defaultValues: { code: '' },
   });
   const code = useWatch({ control, name: 'code' });
+  const codeField = register('code');
   const { pending, preview, deliver } = useCashierRedemptions(merchantId, step === 'pending');
 
   const pendingAccessLost =
@@ -44,6 +60,9 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
 
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
+    heading.current?.focus();
+  }, [step, pendingAccessLost]);
+  useEffect(() => {
     if (step !== 'review') return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -52,6 +71,8 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
   function updateCode(value: string) {
     setValue('code', value.replace(/[^0-9]/g, '').slice(0, 6));
     setMessage('');
+    setInvalidCode(false);
+    setActiveDigit(Math.min(value.replace(/[^0-9]/g, '').length, 5));
   }
 
   function handleError(error: unknown, action: 'preview' | 'deliver') {
@@ -63,6 +84,7 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
       }
       if (error.code === 'redemption_code_invalid' || error.code === 'redemption_expired') {
         setStep('entry');
+        setInvalidCode(true);
         setMessage(
           'Código inválido o vencido. Revisá los números con el cliente. Si pasaron 15 minutos, tiene que pedir el canje de nuevo.',
         );
@@ -82,6 +104,7 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
         action === 'deliver' &&
         (error.status === 0 || error.status >= 500 || error.code === 'invalid_response')
       ) {
+        setUncertain(true);
         setMessage('No pudimos comprobar el resultado. Reintentá la entrega.');
         return;
       }
@@ -120,12 +143,17 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
 
   async function confirm() {
     if (!found || operation.current) return;
+    if (!uncertain && computeRemainingSeconds(found.expiresAt, Date.now()) === 0) {
+      setNow(Date.now());
+      return;
+    }
     if (!onlineManager.isOnline()) {
       setMessage('Sin conexión. Volvé a conectarte y confirmá de nuevo.');
       return;
     }
     const controller = new AbortController();
     operation.current = controller;
+    onDeliveryPendingChange?.(true);
     setBusy(true);
     setMessage('');
     try {
@@ -134,9 +162,26 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
         idempotencyKey: idempotencyKey.current,
         signal: controller.signal,
       });
-      if (!controller.signal.aborted) setStep('delivered');
+      if (!controller.signal.aborted) {
+        setUncertain(false);
+        onDeliveryPendingChange?.(false);
+        setStep('delivered');
+      }
     } catch (error) {
-      if (!controller.signal.aborted) handleError(error, 'deliver');
+      if (!controller.signal.aborted) {
+        const resultUnknown =
+          !(error instanceof ApiError) ||
+          error.status === 0 ||
+          error.status >= 500 ||
+          error.code === 'invalid_response';
+        if (!resultUnknown) {
+          setUncertain(false);
+          onDeliveryPendingChange?.(false);
+        } else {
+          setUncertain(true);
+        }
+        handleError(error, 'deliver');
+      }
     } finally {
       operation.current = null;
       deliver.reset();
@@ -145,12 +190,21 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
   }
 
   if (step === 'access' || pendingAccessLost) {
-    return <Banner tone="warning" title="La caja ya no está disponible." />;
+    return (
+      <div>
+        <h1 ref={heading} tabIndex={-1} className="sr-only">
+          Caja no disponible
+        </h1>
+        <Banner tone="warning" title="La caja ya no está disponible." />
+      </div>
+    );
   }
   if (step === 'delivered')
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Canje entregado</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+          Canje entregado
+        </h1>
         <p role="status">
           Registramos la entrega de {found?.reward.name} a {found?.customerFirstName}.
         </p>
@@ -162,7 +216,9 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
   if (step === 'closed')
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">No entregues la recompensa</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+          No entregues la recompensa
+        </h1>
         <Banner tone="error" title={message} />
         <Button size="cashier" variant="secondary" onClick={onExit}>
           Volver al inicio
@@ -172,7 +228,9 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
   if (step === 'pending')
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Canjes pendientes</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+          Canjes pendientes
+        </h1>
         <p>Se muestran hasta 50 canjes pendientes.</p>
         {pending.isPending ? (
           <p role="status">Cargando canjes…</p>
@@ -207,7 +265,9 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
   if (step === 'review' && found)
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Canje encontrado</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+          Canje encontrado
+        </h1>
         <p className="font-mono text-xl">{formatRedemptionCode(found.code)}</p>
         <Card>
           <p>Canje pendiente</p>
@@ -219,15 +279,26 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
             Vence en {formatRemainingTime(computeRemainingSeconds(found.expiresAt, now))}
           </p>
         </Card>
-        <p>Entregá la recompensa y después marcala. Los sellos se descuentan en ese momento.</p>
+        {uncertain ? (
+          <p>No vuelvas a entregar la recompensa. Reintentá para comprobar el resultado.</p>
+        ) : computeRemainingSeconds(found.expiresAt, now) === 0 ? (
+          <Banner tone="error" title="Código vencido. No entregues la recompensa." />
+        ) : (
+          <p>Entregá la recompensa y después marcala. Los sellos se descuentan en ese momento.</p>
+        )}
         {message && <Banner tone="error" title={message} />}
-        <Button size="cashier" loading={busy} onClick={() => void confirm()}>
-          Marcar como entregado
+        <Button
+          size="cashier"
+          loading={busy}
+          disabled={!uncertain && computeRemainingSeconds(found.expiresAt, now) === 0}
+          onClick={() => void confirm()}
+        >
+          {uncertain ? 'Comprobar entrega' : 'Marcar como entregado'}
         </Button>
         <Button
           size="cashier"
           variant="secondary"
-          disabled={busy}
+          disabled={busy || uncertain}
           onClick={() => {
             setMessage('');
             setStep('entry');
@@ -239,28 +310,40 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
     );
   return (
     <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(search)(event)}>
-      <h1 className="font-display text-3xl font-bold">Código de canje</h1>
+      <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+        Código de canje
+      </h1>
       <p>Pedile al cliente el código de 6 dígitos de su app.</p>
       <label htmlFor="cashier-redemption-code">Código de canje de 6 dígitos</label>
-      <input
-        {...register('code')}
-        id="cashier-redemption-code"
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        value={code}
-        onChange={(event) => updateCode(event.target.value)}
-        className="min-h-12 rounded-md border-2 border-ink bg-paper px-3 font-mono text-xl"
-      />
-      <div aria-hidden="true" className="flex gap-2 font-mono text-xl">
-        {Array.from({ length: 6 }, (_, index) => (
-          <span
-            key={index}
-            className="grid h-12 w-10 place-items-center rounded-md border-2 border-ink bg-paper"
-          >
-            {code[index] ?? ''}
-          </span>
-        ))}
+      <div className="relative w-fit">
+        <input
+          {...codeField}
+          ref={(element) => {
+            codeField.ref(element);
+            codeInput.current = element;
+          }}
+          id="cashier-redemption-code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={busy}
+          aria-invalid={invalidCode || undefined}
+          aria-describedby={invalidCode ? 'cashier-code-error' : undefined}
+          value={code}
+          onChange={(event) => updateCode(event.target.value)}
+          onSelect={(event) => setActiveDigit(Math.min(event.currentTarget.selectionStart ?? 0, 5))}
+          className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+        />
+        <div aria-hidden="true" className="flex gap-2 font-mono text-xl">
+          {Array.from({ length: 6 }, (_, index) => (
+            <span
+              key={index}
+              className={`grid h-12 w-10 place-items-center rounded-md border-2 bg-paper ${invalidCode ? 'border-error' : index === activeDigit ? 'border-blue shadow-sm' : 'border-ink'} ${index === 3 ? 'ml-3' : ''}`}
+            >
+              {code[index] ?? ''}
+            </span>
+          ))}
+        </div>
       </div>
       <div aria-label="Teclado numérico" className="grid grid-cols-3 gap-2">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
@@ -268,22 +351,50 @@ export function CashierRedemptions({ merchantId, onExit, onAccessLost }: Props) 
             key={digit}
             size="cashier"
             variant="secondary"
+            disabled={busy}
             onClick={() => updateCode(code + digit)}
           >
             {digit}
           </Button>
         ))}
-        <Button size="cashier" variant="secondary" onClick={() => updateCode('')}>
+        <Button size="cashier" variant="secondary" disabled={busy} onClick={() => updateCode('')}>
           Borrar todo
         </Button>
-        <Button size="cashier" variant="secondary" onClick={() => updateCode(code + '0')}>
+        <Button
+          size="cashier"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => updateCode(code + '0')}
+        >
           0
         </Button>
-        <Button size="cashier" variant="secondary" onClick={() => updateCode(code.slice(0, -1))}>
+        <Button
+          size="cashier"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => updateCode(code.slice(0, -1))}
+        >
           Borrar un dígito
         </Button>
       </div>
-      {message && <Banner tone="error" title={message} />}
+      {message && (
+        <div id={invalidCode ? 'cashier-code-error' : undefined}>
+          <Banner tone="error" title={message} />
+        </div>
+      )}
+      {invalidCode && (
+        <Button
+          size="cashier"
+          variant="secondary"
+          onClick={() => {
+            setInvalidCode(false);
+            setMessage('');
+            codeInput.current?.focus();
+          }}
+        >
+          Corregir el código
+        </Button>
+      )}
       <Button type="submit" size="cashier" disabled={code.length !== 6} loading={busy}>
         Buscar canje
       </Button>

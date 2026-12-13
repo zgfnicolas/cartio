@@ -22,6 +22,7 @@ function accessDenied(error: unknown) {
 
 export function CashierScreen({ merchantId, Scanner }: Props) {
   const [redemptionsOpen, setRedemptionsOpen] = useState(false);
+  const [deliveryPending, setDeliveryPending] = useState(false);
   const user = useCurrentUser();
   const profile = user.data;
   const canOperate = profile?.role === 'customer' && profile.emailVerified;
@@ -43,12 +44,14 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
               Modo caja{profile && selected ? ` · ${profile.name}` : ''}
             </p>
           </div>
-          <Link
-            href={routes.profile}
-            className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
-          >
-            Salir
-          </Link>
+          {!deliveryPending && (
+            <Link
+              href={routes.profile}
+              className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
+            >
+              Salir
+            </Link>
+          )}
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
@@ -95,17 +98,20 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
             </>
           ) : (
             <>
-              <Link
-                href={routes.cashier}
-                className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
-              >
-                Cambiar de comercio
-              </Link>
+              {!deliveryPending && (
+                <Link
+                  href={routes.cashier}
+                  className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
+                >
+                  Cambiar de comercio
+                </Link>
+              )}
               {redemptionsOpen ? (
                 <CashierRedemptions
                   key={selected.merchantId}
                   merchantId={selected.merchantId}
                   onExit={() => setRedemptionsOpen(false)}
+                  onDeliveryPendingChange={setDeliveryPending}
                   onAccessLost={() => {
                     void user.refetch();
                     void memberships.refetch();
