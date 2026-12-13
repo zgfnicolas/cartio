@@ -19,6 +19,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
   - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
   - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
+- Denunciar reseñas en la ficha pública del comercio (#84): acción para clientes con email verificado, motivo validado de 5 a 500 caracteres, confirmación y mensajes específicos para denuncia repetida y límite diario de 10 denuncias.
 - Cancelaciones automáticas de canjes por otras reglas (#59):
   - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
   - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;

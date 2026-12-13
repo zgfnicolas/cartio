@@ -40,7 +40,7 @@ src/
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
 ├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
-├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
+├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas, denuncia de reseñas y 404 (#76, #77, #84)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── components/reviews/ # creación, edición y gestión de reseñas verificadas (#83); sus contratos y subidas, en lib/reviews/
 ├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial con inicio de canje (#81, #82); su lógica, en lib/stamps/
@@ -50,7 +50,7 @@ src/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath, redemptionPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), merchant-profile/
+│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
 │                    # foto y subirla a Storage), profile/ (nombre, foto y baja), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
