@@ -2,6 +2,7 @@ import type { MerchantProfileResponse, OpeningHours } from '@cartio/shared';
 
 export {
   MENU_ITEM_TAG_LABELS,
+  MERCHANT_TYPE_ICONS,
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
   formatPriceRangeLabel,

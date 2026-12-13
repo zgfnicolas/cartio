@@ -1,5 +1,5 @@
 import type { MerchantCard as MerchantCardData } from '@cartio/shared';
-import { MapPin, Star } from 'lucide-react';
+import { BadgePlus, MapPin, Star } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -104,7 +104,10 @@ export function MerchantCard({
               </span>
             </span>
           ) : (
-            <Badge variant="tag">Nuevo</Badge>
+            <Badge variant="tag">
+              <BadgePlus aria-hidden="true" />
+              Nuevo
+            </Badge>
           )}
         </div>
       </Link>

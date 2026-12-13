@@ -22,7 +22,7 @@ describe('formateadores de la ficha del comercio', () => {
 
   it('formatea rango de precio y puntuación', () => {
     expect(formatPriceRange(3)).toBe('$$$');
-    expect(formatPriceRangeLabel(3)).toBe('Rango de precio: 3 de 4');
+    expect(formatPriceRangeLabel(3)).toBe('Rango de precio: hasta $25.000 por persona');
     expect(formatScore(4.5)).toBe('4,5');
   });
 

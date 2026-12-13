@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  BadgePlus,
   Clock,
   CreditCard,
   ExternalLink,
+  Lock,
   MapPin,
   MessageCircle,
   Navigation,
@@ -34,6 +36,7 @@ import { errorMessage } from '@/lib/api/error-messages';
 import {
   MERCHANT_PAYMENT_METHOD_LABELS,
   MERCHANT_SERVICE_LABELS,
+  MERCHANT_TYPE_ICONS,
   MERCHANT_TYPE_LABELS,
   buildDirectionsHref,
   buildPhoneHref,
@@ -147,6 +150,7 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
   const merchant = profileQuery.data;
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const hasScore = !merchant.isNew && merchant.averageScore !== null;
+  const TypeIcon = MERCHANT_TYPE_ICONS[merchant.typeSlug];
   const phoneHref = merchant.phone ? buildPhoneHref(merchant.phone) : null;
   const whatsappHref = merchant.whatsapp ? buildWhatsappHref(merchant.whatsapp) : null;
   const socialEntries = Object.entries(merchant.socialLinks);
@@ -193,7 +197,10 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
             {merchant.name}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default">{MERCHANT_TYPE_LABELS[merchant.typeSlug]}</Badge>
+            <Badge variant="default">
+              <TypeIcon aria-hidden="true" />
+              {MERCHANT_TYPE_LABELS[merchant.typeSlug]}
+            </Badge>
             <Badge variant="default" className="font-mono">
               <span aria-hidden="true">{formatPriceRange(merchant.priceRange)}</span>
               <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
@@ -210,7 +217,10 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
                 </span>
               </span>
             ) : (
-              <Badge variant="tag">Nuevo</Badge>
+              <Badge variant="tag">
+                <BadgePlus aria-hidden="true" />
+                Nuevo
+              </Badge>
             )}
           </div>
         </div>
@@ -234,17 +244,19 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
             <InfoLine icon={<Clock aria-hidden="true" />}>
               {/* RN-41: abierto ahora y el horario de hoy, con la semana entera en el desplegable. */}
               <p>
-                <span
-                  aria-hidden="true"
-                  className={
-                    merchant.openNow
-                      ? 'mr-1.5 inline-block size-2 rounded-full bg-success'
-                      : 'mr-1.5 inline-block size-2 rounded-full bg-ink-muted'
-                  }
-                />
-                <strong className="font-semibold">
-                  {merchant.openNow ? 'Abierto' : 'Cerrado'}
-                </strong>
+                <span className="inline-flex items-center gap-1.5">
+                  {merchant.openNow ? (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block size-2 rounded-full bg-success"
+                    />
+                  ) : (
+                    <Lock aria-hidden="true" className="size-3.5 text-ink-muted" />
+                  )}
+                  <strong className="font-semibold">
+                    {merchant.openNow ? 'Abierto' : 'Cerrado'}
+                  </strong>
+                </span>
                 {merchant.openingHours.length > 0 && (
                   <span> · {formatTodayHours(merchant.openingHours, now)}</span>
                 )}

@@ -6,6 +6,15 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Un solo flujo "Sumar sello" (#220): "Mis sellos" tiene un botón "Sumar sello" visible con y sin cartones (abre `/escanear` en el celular y `/mi-qr` en escritorio), y las dos pantallas comparten el título y el selector "Escanear | Mi QR". La barra inferior del celular deja de tener "Escanear" y "Mi QR". Sin cambios en las reglas ni en la API.
+- Referencias del rango de precio (#190, Spec #22):
+  - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
+  - los chips de "Rango de precio" de la hoja de filtros muestran el símbolo y la referencia ("`$$` · hasta $15.000") con la leyenda "Gasto por persona.", y su nombre accesible vuelve a ser el texto visible (WCAG 2.5.3);
+  - el lector de pantalla lee "Rango de precio: hasta $15.000 por persona" en la tarjeta, en la ficha y en los chips removibles de la barra, en lugar de "2 de 4".
+- Íconos de tipo de comercio, "Cerrado" y "Nuevo" (#189, Spec #22):
+  - mapa único `MERCHANT_TYPE_ICONS` en `apps/web/src/lib/merchant-labels.ts` (`satisfies Record<MerchantType, LucideIcon>`): `restaurant` → `UtensilsCrossed`, `cafe` → `Coffee`, `ice_cream_shop` → `IceCreamCone`, `fast_food` → `Hamburger`, `bakery` → `Croissant`;
+  - los chips de tipo de la barra y de la hoja de filtros llevan el ícono a la izquierda del texto, decorativo (`aria-hidden`), a 16 px; los badges lo llevan a 14 px, decisión documentada en `docs/design.md`;
+  - la variante `closed` del `Badge` rinde el candado `Lock` automáticamente, en simetría con el punto `success` de la variante `open`;
+  - "Nuevo" lleva `BadgePlus` en la tarjeta del comercio, en la ficha y en los productos del menú (`RN-14`); en la ficha, el estado cerrado de la línea de horarios muestra el candado en lugar del punto gris, conservando el punto verde para "Abierto".
 - Canje en la web (#82):
   - botón `"Canjear"` (y `"Ver código de canje"` si ya existe un pendiente) en los cartones de `/mis-sellos`, con `Idempotency-Key`, desambiguación accesible para múltiples recompensas (`RN-26`) y respeto de `RN-22` y `RN-24`;
   - ruta privada `/canjes/[redemptionId]` (`noindex`, `<RequireSession>`, `RN-27`) con código grande de 6 dígitos (`"482 913"`, lectura dígito por dígito), cuenta regresiva `MM:SS`, actualización automática por polling y al vencer (`RN-07`), vista de canje entregado con cartón actualizado e historial `"Canjes"` (`RN-40`), cancelación con diálogo de confirmación y anuncios accesibles (`role="status"`).
@@ -14,6 +23,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
   - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
   - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
+- Denunciar reseñas en la ficha pública del comercio (#84): acción para clientes con email verificado, motivo validado de 5 a 500 caracteres, confirmación y mensajes específicos para denuncia repetida y límite diario de 10 denuncias.
 - Cancelaciones automáticas de canjes por otras reglas (#59):
   - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
   - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;

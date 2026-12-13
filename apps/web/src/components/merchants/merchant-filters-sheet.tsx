@@ -19,9 +19,10 @@ import {
   MENU_ITEM_TAG_LABELS,
   MERCHANT_PRICE_RANGES,
   MERCHANT_TYPES,
+  MERCHANT_TYPE_ICONS,
   MERCHANT_TYPE_LABELS,
+  PRICE_RANGE_REFERENCES,
   formatPriceRange,
-  formatPriceRangeLabel,
   type MenuItemTag,
   type MerchantPriceRange,
   type MerchantType,
@@ -139,15 +140,19 @@ function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: Filte
         </Section>
 
         <Section legend="Tipo">
-          {MERCHANT_TYPES.map((type) => (
-            <Chip
-              key={type}
-              selected={draft.type === type}
-              onClick={() => update({ type: draft.type === type ? undefined : type })}
-            >
-              {MERCHANT_TYPE_LABELS[type]}
-            </Chip>
-          ))}
+          {MERCHANT_TYPES.map((type) => {
+            const TypeIcon = MERCHANT_TYPE_ICONS[type];
+            return (
+              <Chip
+                key={type}
+                selected={draft.type === type}
+                onClick={() => update({ type: draft.type === type ? undefined : type })}
+              >
+                <TypeIcon aria-hidden="true" />
+                {MERCHANT_TYPE_LABELS[type]}
+              </Chip>
+            );
+          })}
         </Section>
 
         <Section legend="Cuándo">
@@ -174,16 +179,17 @@ function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: Filte
           ))}
         </Section>
 
-        <Section legend="Rango de precio">
+        <Section legend="Rango de precio" hint="Gasto por persona.">
           {MERCHANT_PRICE_RANGES.map((price) => (
             <Chip
               key={price}
               selected={draft.priceRange.includes(price)}
-              aria-label={formatPriceRangeLabel(price)}
-              className="min-w-12 justify-center font-mono"
               onClick={() => update({ priceRange: toggleInList(draft.priceRange, price) })}
             >
-              {formatPriceRange(price)}
+              {/* El nombre accesible es el propio texto visible (WCAG 2.5.3, Label in Name). */}
+              <span className="font-mono">{formatPriceRange(price)}</span>
+              {' · '}
+              {PRICE_RANGE_REFERENCES[price]}
             </Chip>
           ))}
         </Section>
