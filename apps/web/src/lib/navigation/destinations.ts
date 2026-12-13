@@ -7,6 +7,7 @@ import {
   MessageSquareText,
   Plus,
   QrCode,
+  ScanLine,
   Sparkles,
   Stamp,
   Store,
@@ -69,6 +70,20 @@ export const clientDestinations = [
     audience: ['visitor', 'customer', 'admin'],
     ready: true,
     prefixes: ['/comercios'],
+  },
+  {
+    // Provisorio (#208): hoy ninguna pantalla enlaza a `/escanear`. Según el artefacto se entra
+    // por "Escanear QR del comercio" del Inicio y "Sumar sello" de la ficha y el cartón: cuando
+    // #81 los encienda, este destino se saca (si no, la barra tendría seis). Solo celular: en
+    // escritorio no se escanea.
+    id: 'scan',
+    label: 'Escanear',
+    href: routes.scan,
+    icon: ScanLine,
+    placement: 'bottom',
+    // Pide sesión y es del cliente: ni el visitante ni el admin lo ven (RN-27).
+    audience: ['customer'],
+    ready: true,
   },
   {
     id: 'assistant',

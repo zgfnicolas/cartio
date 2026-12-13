@@ -3,6 +3,8 @@
 import { BarcodeDetector, prepareZXingModule } from 'barcode-detector/ponyfill';
 import { useEffect, useRef } from 'react';
 
+import { CameraViewport } from './camera-viewport';
+
 export type CameraErrorReason = 'unsupported' | 'denied' | 'unavailable';
 
 export type QrDetector = {
@@ -159,19 +161,15 @@ export function QrCameraScanner({
   }, []);
 
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-md border-3 border-ink bg-ink shadow-lg">
+    <CameraViewport>
       <video
         ref={videoRef}
         playsInline
         muted
         aria-label="Visor de cámara para escanear el QR del comercio"
-        className="size-full object-cover"
+        className="absolute inset-0 size-full object-cover"
       />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-10 rounded-md border-3 border-paper"
-      />
-    </div>
+    </CameraViewport>
   );
 }
 

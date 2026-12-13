@@ -59,7 +59,7 @@ describe('BottomNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Mis sellos', 'Mi QR', 'Perfil']);
+    ).toEqual(['Comercios', 'Escanear', 'Mis sellos', 'Mi QR', 'Perfil']);
     const myQr = within(nav).getByRole('link', { name: 'Mi QR' });
     expect(myQr.getAttribute('href')).toBe('/mi-qr');
     expect(myQr.getAttribute('aria-current')).toBe('page');

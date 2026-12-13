@@ -6,11 +6,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Mi QR según el artefacto (#207, Spec #23):
-  - flujo a pantalla completa en el celular para `/mi-qr` y `/escanear`: sin logo ni barra inferior, y desde `md` la barra superior de siempre (`AppShell`); `/mi-qr` usa la barra "✕ Título" (`FlowHeader` y `CloseLink`, que #208 va a usar en `/escanear`);
+  - `/mi-qr` es un flujo a pantalla completa en el celular, con la barra "✕ Título" (`FlowHeader` y las barras de `AppShell`, que entraron con #208);
   - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
   - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
   - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
-  - el éxito es una vista mínima hasta que entre la `05d` de #208.
+  - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
 - Pedido, cancelación y vencimiento de canjes en la API (#57):
   - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para pedido, listado, detalle y cancelación de canjes del cliente;
   - `POST /api/v1/me/redemptions` con código criptográfico de 6 dígitos válido 15 min, `stampCost` congelado, vencimiento en la misma transacción de pendientes expirados sin marcar, límite de un pendiente por comercio, cuota de 5 pedidos por hora (`RNF-08`), `Idempotency-Key` (`201`/`422`) y auditoría `redemption.requested` sin exponer el código (`RN-06`, `RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-25`, `RN-26`, `RN-27`);
@@ -25,10 +25,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - `proxy.ts` agrega `X-Robots-Tag: noindex` fuera de producción;
   - el proxy de `/api` quedó verificado con el preset de Next y el ADR 0013 pasa a "Aceptada" (absorbe #146).
 - Escanear el QR del comercio en la web (#80):
-  - ruta privada `/escanear` (`robots: { index: false }`, envuelta en `RequireSession`) con explicación previa de cámara y ubicación antes de pedir permisos (`HU-07`, `RNF-09`);
+  - ruta privada `/escanear` (`robots: { index: false }`, envuelta en `RequireSession`) con un paso previo que explica para qué son la cámara y la ubicación antes de pedirlas (`HU-07`, `RNF-09`; el pedido conjunto se ajustó en #208);
   - lector `QrCameraScanner` con `barcode-detector@3.2.3` cargado dinámicamente (`next/dynamic`, `ssr: false`), copia automática de `zxing_reader.wasm` a `public/` en `dev`/`dev:https`/`build` servido desde `'self'` (`'wasm-unsafe-eval'` en CSP, ADR 0013) y liberación garantizada de los tracks de cámara al detectar o salir;
-  - solicita ubicación precisa (`enableHighAccuracy: true`) recién al escanear un QR válido y confirma la visita con `POST /api/v1/merchants/:merchantId/visits/scan` e `Idempotency-Key` en `apiClient` (`RN-01`, `RN-04`);
-  - pantallas de éxito (`"Sello sumado"`, `role="status"`) y de cada rechazo (`RN-02`, `RN-03`, `RN-04`, `RN-08`, `RN-22`, `RN-27`, cámara/GPS denegados) con la alternativa `"Mostrar mi QR a la caja"` (`/mi-qr`).
+  - pide la ubicación precisa (`enableHighAccuracy: true`) junto con la cámara y toma una lectura nueva al leer un QR válido (ajustado en #208); confirma la visita con `POST /api/v1/merchants/:merchantId/visits/scan` e `Idempotency-Key` en `apiClient` (`RN-01`, `RN-04`);
+  - pantallas de éxito ("Sumaste un sello", `role="status"`; antes "Sello sumado") y de cada rechazo (`RN-02`, `RN-03`, `RN-04`, `RN-08`, `RN-22`, `RN-27`, cámara/GPS denegados) con la alternativa `"Mostrar mi QR a la caja"` (`/mi-qr`).
 - Mi QR del cliente en la web (#79):
   - ruta privada `/mi-qr` (`robots: { index: false }`, envuelta en `RequireSession`) con `qrcode.react@4.2.0`;
   - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
@@ -151,6 +151,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado
+- Escanear y sus resultados según el artefacto de diseño (#208, solo la web):
+  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior. Destino provisorio "Escanear" en la barra inferior del cliente con sesión (RN-27), hasta que #81 encienda el Inicio;
+  - los permisos de ubicación y cámara se piden juntos al tocar "Activar cámara y ubicación", primero la ubicación: si se niega, no se abre la cámara (RN-04). Al leer el QR se toma una lectura nueva, que es la que viaja a la API (RNF-09);
+  - componentes nuevos: `FlowHeader`, `ResultScreen` (círculo de 96 px, foco en el título, acciones al pie), `CameraViewport` (visor de 300 px, cargado sin zxing-wasm), tono `plain` de `Banner` y el hook `useResendVerification`, que comparten el aviso de verificación y la pantalla de "sin verificar" (RN-22);
+  - cada resultado (RN-02, RN-03, RN-04, RN-08, RN-22, cámara y comercio no encontrado) es una pantalla de resultado con su antetítulo, título, texto y acciones; el éxito va sin tarjeta ("Sumaste un sello", con la fecha de vencimiento en hora de Argentina, RN-40). Los textos van sin el nombre del comercio, que la web no tiene;
+  - las diferencias con el artefacto están en `docs/screens.md` › Diferencias con lo implementado (filas 18 a 35).
 - Pantallas de la web según el artefacto de diseño (#198, sin tocar la API):
   - componentes nuevos en `src/components/ui/`: `EmptyState`, `Chip` y `RemovableChip`, `Banner`, barra segmentada (pestañas y enlaces) y `BottomSheet`; `cream` vuelve a `#fff6e9` y el cursor es una mano sobre todo lo que se puede apretar;
   - listado: título "Comercios", tarjeta baja con logo de iniciales, corazón relleno `orange`, "Filtros · N" con chips que se quitan de a uno y la hoja inferior de filtros con borrador (reemplaza al diálogo "Más filtros");

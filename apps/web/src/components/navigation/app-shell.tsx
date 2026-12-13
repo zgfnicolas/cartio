@@ -32,16 +32,19 @@ const routesWithoutNavigation = [
 const routesWithOwnVerificationNotice = [routes.myQr, routes.scan] as const;
 
 /**
- * Flujos de "Sumar sello" (`05b`, `05c`, `05-sello-mobile`): a pantalla completa en el celular,
- * con solo la barra "✕ Título" de la pantalla; sin el logo ni la barra inferior. Desde `md` llevan
- * la barra superior de siempre. Es otra lista que `routesWithOwnVerificationNotice`, aunque hoy
- * tengan las mismas rutas: una decide la navegación y la otra el aviso.
+ * Flujos con encabezado "✕ título" (docs/screens.md › Encabezados de celular): en el celular van
+ * sin barra superior ni inferior, el encabezado de la pantalla las reemplaza (#208). En escritorio
+ * queda la barra superior, que ya ofrece a dónde ir.
  */
-const flowRoutes = [routes.myQr, routes.scan] as const;
+const flowRoutes = [routes.scan, routes.myQr] as const;
 
 /** Si `pathname` es una de las rutas o una que cuelga de ellas. */
 function matchesRoute(pathname: string, paths: readonly string[]): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+export function isFlowRoute(pathname: string): boolean {
+  return matchesRoute(pathname, flowRoutes);
 }
 
 export function hasNavigation(pathname: string): boolean {
@@ -52,7 +55,8 @@ export function hasNavigation(pathname: string): boolean {
  * Navegación común de la app (plan #186): barra superior (en el celular, solo el logo), barra
  * inferior del celular y, entre las dos, la pantalla. Reserva el alto de la barra inferior para que
  * no tape el último contenido. Con la sesión sin resolver muestra las barras con la cuenta en
- * esqueleto, así nada salta al llegar. Los paneles del dueño y del admin la reemplazan cuando
+ * esqueleto, así nada salta al llegar. Las rutas de flujo (`flowRoutes`) van sin barras en el
+ * celular. Los paneles del dueño y del admin la reemplazan cuando
  * existan sus pantallas.
  */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -69,14 +73,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
-  const isFlow = matchesRoute(pathname, flowRoutes);
+  const inFlow = isFlowRoute(pathname);
 
   return (
     // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
     // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
-      {/* En un flujo, la barra superior (con el logo) solo se ve desde `md`. */}
-      <div className={cn(isFlow && 'max-md:hidden')}>
+      {/* En un flujo la barra superior es solo de escritorio: en el celular manda el `FlowHeader`. */}
+      <div className={cn(inFlow && 'hidden md:block')}>
         <TopNav
           items={top}
           account={account}
@@ -90,9 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <EmailVerificationNotice />
         </div>
       )}
-      <div className={cn('flex flex-1 flex-col', !isFlow && bottomNavOffsetClass)}>{children}</div>
-      {/* En un flujo no hay barra inferior: desde `md` ya estaba oculta, y debajo la reemplaza el "✕". */}
-      {!isFlow && <BottomNav items={bottom} account={account} />}
+      <div className={cn('flex flex-1 flex-col', !inFlow && bottomNavOffsetClass)}>{children}</div>
+      {!inFlow && <BottomNav items={bottom} account={account} />}
     </div>
   );
 }

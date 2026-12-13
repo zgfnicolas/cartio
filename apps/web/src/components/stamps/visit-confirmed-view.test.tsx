@@ -4,21 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { VisitConfirmedView } from './visit-confirmed-view';
 
-const visit = {
-  visitId: '00000000-0000-4000-8000-000000000001',
-  createdAt: '2026-12-12T15:00:00.000Z',
-  businessDate: '2026-12-12',
-  voided: false,
-  merchant: { id: '00000000-0000-4000-8000-000000000010', name: 'Cafetería Andén' },
-};
-
 describe('VisitConfirmedView', () => {
-  it('rn01 muestra la visita confirmada, nombra el comercio y lleva a Mis sellos', async () => {
-    const { container } = render(<VisitConfirmedView visit={visit} />);
+  it('rn01 muestra la visita confirmada con su detalle, lleva el foco al título y ofrece seguir', async () => {
+    const { container } = render(
+      <VisitConfirmedView
+        detail="Tu visita en Cafetería Andén ya cuenta."
+        continueHref="/mis-sellos"
+      />,
+    );
 
     screen.getByText('Visita confirmada');
-    screen.getByRole('heading', { level: 1, name: 'Sumaste un sello' });
-    expect(container.textContent).toContain('Tu visita en Cafetería Andén ya cuenta.');
+    const title = screen.getByRole('heading', { level: 1, name: 'Sumaste un sello' });
+    expect(document.activeElement).toBe(title);
+    screen.getByText('Tu visita en Cafetería Andén ya cuenta.');
     expect(screen.getByRole('link', { name: 'Seguir' }).getAttribute('href')).toBe('/mis-sellos');
     await expectNoAxeViolations(container);
   });

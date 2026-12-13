@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { FlowHeader } from '@/components/navigation/screen-header';
+import { FlowHeader } from '@/components/navigation/flow-header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { routes } from '@/lib/routes';
 
 /**
  * Encabezado "✕ Mi QR" ("✕ Sumar sello" en la espera y el éxito; solo en el celular) y, debajo, la
@@ -12,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export function MyQrLayout({ title = 'Mi QR', children }: { title?: string; children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
-      <FlowHeader title={title} />
+      <FlowHeader title={title} closeHref={routes.home} />
       <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7 md:px-0 md:pt-10 md:pb-16">
         {children}
       </div>

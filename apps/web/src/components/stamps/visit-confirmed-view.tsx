@@ -1,42 +1,50 @@
 'use client';
 
-import { CircleCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { routes } from '@/lib/routes';
-import type { CustomerVisitHistoryItem } from '@/lib/stamps/use-visit-history';
+import { cn } from '@/lib/utils';
 
 export type VisitConfirmedViewProps = {
-  /** La visita que la API devolvió después de que la caja la confirmó. */
-  visit: CustomerVisitHistoryItem;
+  /** La línea bajo el título: cuándo vence el sello (escaneo) o en qué comercio fue (Mi QR). */
+  detail: ReactNode;
+  /** A dónde lleva "Seguir". */
+  continueHref: string;
+  /** El margen de la pantalla, si quien la usa no lo pone. */
+  className?: string;
 };
 
 /**
- * Éxito de `/mi-qr`: la caja confirmó la visita y la API ya la devuelve.
- *
- * Es una vista mínima y provisoria. El tablero es `05d-exito-mobile` (el cartón del comercio con el
- * contador "6/8" y el sello nuevo), que arma #208 junto con el escaneo; cuando entre, este archivo
- * se reemplaza por esa pantalla en un solo lugar (`customer-qr-flow.tsx`). El cliente no suma nada
- * acá: el sello ya lo sumó el servidor al validar la visita (RN-01). La anuncia la región `status`
- * de `CustomerQrFlow`.
+ * `05d-exito-mobile` sin el cartón (decisión 7 de #208): sin tarjeta y alineado a la izquierda. La
+ * usan los dos caminos que suman un sello: escanear el QR del comercio (`/escanear`) y mostrar el
+ * QR propio (`/mi-qr`). No suma nada: el sello ya lo sumó el servidor al validar la visita (RN-01).
  */
-export function VisitConfirmedView({ visit }: VisitConfirmedViewProps) {
+export function VisitConfirmedView({ detail, continueHref, className }: VisitConfirmedViewProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // El resultado llega sin navegar: el foco va al título para que el lector diga dónde quedó.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4.5 text-center">
-      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success">
-        <CircleCheck aria-hidden="true" className="size-5" />
+    <div data-slot="visit-success" className={cn('flex flex-1 flex-col gap-3 text-ink', className)}>
+      <p className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-success">
+        <Check aria-hidden="true" className="size-5" />
         Visita confirmada
       </p>
-      <h1 className="font-display text-h1 font-extrabold tracking-tight md:text-display">
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="font-display text-display font-extrabold tracking-tight text-balance"
+      >
         Sumaste un sello
       </h1>
-      <p className="text-base text-ink">
-        Tu visita en <strong className="font-semibold">{visit.merchant.name}</strong> ya cuenta.
-        Mirá tu cartón para ver cuánto te falta.
-      </p>
-      <Button asChild className="w-full">
-        <Link href={routes.stamps}>Seguir</Link>
+      <p className="font-sans text-sm text-ink-muted">{detail}</p>
+      <Button asChild className="mt-auto">
+        <Link href={continueHref}>Seguir</Link>
       </Button>
     </div>
   );

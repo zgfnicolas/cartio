@@ -96,6 +96,10 @@ Propias del plan, **a confirmar al aprobarlo**:
 
 Sin cambios en la API, en `packages/shared`, en la base ni en dependencias.
 
+## Integración con #208 (2026-12-12)
+
+#208 entró antes a `develop` y esta rama lo trajo con un merge. Se adoptaron sus piezas en lugar de las propias: `FlowHeader` (`flow-header.tsx`, en vez del que este plan ponía en `screen-header.tsx`), los cambios de `AppShell`, el tono `plain` de `Banner` y el `05d` del éxito, que ahora es `visit-confirmed-view.tsx` y lo usan `/escanear` y `/mi-qr`. Las filas de `screens.md` que este plan llama 18 a 29 quedaron como 36 a 47. El resto del plan describe cómo se pensó antes de integrar.
+
 ## Fases
 
 Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde, una revisión en el navegador (390 px y 1280 px) y **se detiene para revisión**. Un commit por fase, con permiso.

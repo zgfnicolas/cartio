@@ -7,7 +7,7 @@ import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export type BannerTone = 'info' | 'neutral' | 'success' | 'warning' | 'error';
+export type BannerTone = 'info' | 'neutral' | 'plain' | 'success' | 'warning' | 'error';
 
 const bannerVariants = cva(
   'flex items-start gap-3 rounded-md border-2 p-3 text-left font-sans text-sm text-ink',
@@ -18,6 +18,8 @@ const bannerVariants = cva(
         info: 'border-ink bg-orange-soft',
         // Info neutra ("No tenemos tu ubicación…").
         neutral: 'border-ink bg-sunken',
+        // Aviso sobre la pantalla, sin énfasis ("Ubicación activada…" en `05-sello-mobile`).
+        plain: 'border-ink bg-paper',
         success: 'border-success bg-paper shadow-md shadow-success',
         // Aviso: falta un paso ("Verificá tu email para sumar sellos.").
         warning: 'border-ink bg-blue-soft',
@@ -30,6 +32,7 @@ const bannerVariants = cva(
 const ICONS = {
   info: Info,
   neutral: Info,
+  plain: Info,
   success: CircleCheck,
   warning: TriangleAlert,
   error: CircleAlert,
@@ -38,6 +41,7 @@ const ICONS = {
 const ICON_COLORS = {
   info: 'text-ink',
   neutral: 'text-ink',
+  plain: 'text-ink',
   success: 'text-success',
   warning: 'text-ink',
   error: 'text-error',
@@ -49,6 +53,8 @@ export type BannerProps = Omit<ComponentProps<'div'>, 'title'> & {
   title?: ReactNode;
   /** Ícono de lucide en lugar del del tono (un sobre para el aviso de verificar el email). */
   icon?: LucideIcon;
+  /** Color del ícono en lugar del del tono (el pin `text-success` de "Ubicación activada"). */
+  iconClassName?: string;
   /**
    * Si es un mensaje que aparece después de una acción (un error al enviar), se anuncia:
    * `alert` para el error y `status` para el resto. Un banner que ya está al cargar la página
@@ -61,6 +67,7 @@ export function Banner({
   tone,
   title,
   icon,
+  iconClassName,
   announce = true,
   className,
   children,
@@ -77,7 +84,10 @@ export function Banner({
       className={cn(bannerVariants({ tone }), className)}
       {...props}
     >
-      <Icon aria-hidden="true" className={cn('mt-px size-5 shrink-0', ICON_COLORS[tone])} />
+      <Icon
+        aria-hidden="true"
+        className={cn('mt-px size-5 shrink-0', iconClassName ?? ICON_COLORS[tone])}
+      />
       <div className="min-w-0 flex-1 text-pretty">
         {title !== undefined && <strong className="font-semibold">{title}</strong>}
         {title !== undefined && children != null && children !== false && ' '}

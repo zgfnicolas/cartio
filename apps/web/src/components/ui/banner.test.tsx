@@ -9,6 +9,7 @@ describe('Banner', () => {
   it.each([
     ['info', ['bg-orange-soft', 'border-ink']],
     ['neutral', ['bg-sunken', 'border-ink']],
+    ['plain', ['bg-paper', 'border-ink']],
     ['success', ['bg-paper', 'border-success', 'shadow-md', 'shadow-success']],
     ['warning', ['bg-blue-soft', 'border-ink']],
     ['error', ['bg-paper', 'border-error', 'shadow-md', 'shadow-error']],
@@ -71,10 +72,21 @@ describe('Banner', () => {
     expect(icons[1]?.classList).toContain('lucide-mail');
   });
 
+  it('el ícono puede llevar otro color que el del tono', () => {
+    const { container } = render(
+      <Banner tone="plain" icon={Mail} iconClassName="text-success">
+        ubicación
+      </Banner>,
+    );
+    const icon = container.querySelector('svg');
+    expect(icon?.classList).toContain('text-success');
+    expect(icon?.classList).not.toContain('text-ink');
+  });
+
   it('no tiene violaciones de accesibilidad', async () => {
     const { container } = render(
       <div>
-        {(['info', 'neutral', 'success', 'warning', 'error'] as const).map((tone) => (
+        {(['info', 'neutral', 'plain', 'success', 'warning', 'error'] as const).map((tone) => (
           <Banner key={tone} tone={tone} title="Título.">
             Texto del banner.
           </Banner>

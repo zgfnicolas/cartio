@@ -64,7 +64,7 @@ export function WaitingConfirmationView({
         </Banner>
       )}
 
-      <Banner tone="neutral" announce={false} className="w-full bg-paper">
+      <Banner tone="plain" announce={false} className="w-full">
         Si mostraste tu QR, la caja tiene que tocar &quot;Confirmar&quot;. Si ya lo hizo y no ves el
         sello, actualizá.
       </Banner>

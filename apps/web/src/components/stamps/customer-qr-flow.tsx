@@ -141,7 +141,16 @@ export function CustomerQrFlow({ name }: { name: string }) {
 
       {confirmation.visit ? (
         // La caja confirmó la visita: la API la devuelve. El sello ya lo sumó el servidor (RN-01).
-        <VisitConfirmedView visit={confirmation.visit} />
+        <VisitConfirmedView
+          continueHref={routes.stamps}
+          detail={
+            <>
+              Tu visita en{' '}
+              <strong className="font-semibold text-ink">{confirmation.visit.merchant.name}</strong>{' '}
+              ya cuenta. Mirá tu cartón para ver cuánto te falta.
+            </>
+          }
+        />
       ) : view === 'waiting' ? (
         <WaitingConfirmationView
           timedOut={timedOut}
@@ -239,10 +248,10 @@ export function CustomerQrFlow({ name }: { name: string }) {
 
               {/* Solo en escritorio: ahí no se escanea, y el banner manda a abrir Cartio en el celular. */}
               <Banner
-                tone="neutral"
+                tone="plain"
                 icon={Smartphone}
                 announce={false}
-                className="hidden w-full bg-paper md:flex"
+                className="hidden w-full md:flex"
               >
                 Para <strong className="font-semibold">escanear el QR del comercio</strong> abrí
                 Cartio en tu celular: necesitamos la cámara y tu ubicación.
