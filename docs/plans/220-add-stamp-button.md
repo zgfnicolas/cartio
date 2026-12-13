@@ -1,6 +1,6 @@
 # Plan: 10.9 · Un solo botón "Sumar sello" con selector Escanear | Mi QR (#220)
 
-Fecha: 2026-12-13 · Issue: #220 (spec #23) · Rama: `feat/220-boton-sumar-sello` (desde `develop`) · PR hacia `develop` con `Closes #220` · Estado: propuesto
+Fecha: 2026-12-13 · Issue: #220 (spec #23) · Rama: `feat/220-boton-sumar-sello` (desde `develop`) · PR hacia `develop` con `Closes #220` · Estado: aprobado; fases 1 y 2 hechas
 
 ## Contexto
 
