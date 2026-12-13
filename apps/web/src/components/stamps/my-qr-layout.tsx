@@ -12,12 +12,18 @@ import { AddStampMethodNav } from './add-stamp-method-nav';
  * `05b-mi-qr-mobile`. Desde `md` (`05-sello-desktop`) la columna mide 480 px, sin margen a los
  * costados, con 40 px arriba y 64 px abajo.
  */
-export function MyQrLayout({ children }: { children: ReactNode }) {
+export function MyQrLayout({
+  showMethodNav = true,
+  children,
+}: {
+  showMethodNav?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-1 flex-col">
       <FlowHeader title="Sumar sello" closeHref={routes.home} />
       <div className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-6 px-4 pt-5 pb-7 md:px-0 md:pt-10 md:pb-16">
-        <AddStampMethodNav current="myQr" />
+        {showMethodNav && <AddStampMethodNav current="myQr" />}
         {children}
       </div>
     </div>

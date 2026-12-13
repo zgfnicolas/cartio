@@ -146,6 +146,9 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     screen.getByText('8/8');
     screen.getByText('Verificá tu email para canjear recompensas.');
     expect(screen.queryByRole('button', { name: /Canjear/i })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Sumar sello' })[0]?.className).toContain(
+      'bg-orange',
+    );
   });
 
   it('rn27 bloquea a administradores sin consultar /me/stamp-cards, /me/visits ni /me/redemptions', async () => {
@@ -176,6 +179,7 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     expect(cardsSpy).not.toHaveBeenCalled();
     expect(visitsSpy).not.toHaveBeenCalled();
     expect(redemptionsSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Sumar sello' })).toBeNull();
     await expectNoAxeViolations(container);
   });
 
@@ -509,6 +513,7 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
           }),
         ),
       ),
+      http.get(apiUrl('/me/visits'), () => HttpResponse.json({ items: [], nextCursor: null })),
       http.post(apiUrl('/me/redemptions'), ({ request }) => {
         attempts += 1;
         capturedKey = request.headers.get('Idempotency-Key') ?? '';
@@ -521,17 +526,26 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     const user = userEvent.setup({ delay: null });
     const { container } = renderWithSession(<MyStampsScreen />, signedInTab());
 
+    await screen.findByRole('button', {
+      name: 'Canjear Pizza muzzarella chica en Pizzería Sur',
+    });
+    // #220: con un "Canjear" primario a la vista, "Sumar sello" pasa a secundario.
+    for (const link of screen.getAllByRole('link', { name: 'Sumar sello' })) {
+      expect(link.className).not.toContain('bg-orange');
+    }
+    // En "Historial" no hay "Canjear" a la vista: vuelve a ser Primario.
+    await user.click(screen.getByRole('tab', { name: 'Historial' }));
+    expect(screen.getAllByRole('link', { name: 'Sumar sello' })[0]?.className).toContain(
+      'bg-orange',
+    );
+    await user.click(screen.getByRole('tab', { name: /Cartones/ }));
+
     const redeemA = await screen.findByRole('button', {
       name: 'Canjear Pizza muzzarella chica en Pizzería Sur',
     });
     const redeemB = screen.getByRole('button', {
       name: 'Canjear Café con leche en Cafetería Andén',
     });
-
-    // #220: con un "Canjear" primario a la vista, "Sumar sello" pasa a secundario.
-    for (const link of screen.getAllByRole('link', { name: 'Sumar sello' })) {
-      expect(link.className).not.toContain('bg-orange');
-    }
 
     // RN-08: 403 member_cannot_redeem.
     await user.click(redeemA);

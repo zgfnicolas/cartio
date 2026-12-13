@@ -56,7 +56,7 @@ export function MyQrScreen() {
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <MyQrLayout>
+      <MyQrLayout showMethodNav={false}>
         <div className="flex flex-1 flex-col justify-center">
           <Card className="items-start gap-3">
             <h1 className="font-display text-h1 font-extrabold">Mi QR</h1>

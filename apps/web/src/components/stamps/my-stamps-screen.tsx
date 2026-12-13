@@ -230,7 +230,9 @@ export function MyStampsScreen() {
 
       <AddStampButton
         variant={
-          activeTab === 'cards' && firstPrimaryRedeemMerchantId !== undefined
+          activeTab === 'cards' &&
+          profile.emailVerified &&
+          firstPrimaryRedeemMerchantId !== undefined
             ? 'secondary'
             : 'default'
         }

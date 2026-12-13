@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 
 // Encabezado "✕ título" de los flujos de docs/screens.md › Encabezados de celular ("Sumar sello",
-// "Mi QR"): barra `paper` a todo el ancho con borde inferior, el "✕" en un área de 44 px y el
+// para Escanear y Mi QR): barra `paper` a todo el ancho con borde inferior, el "✕" en un área de 44 px y el
 // nombre del flujo en `label`. Solo se ve en el celular: ahí `AppShell` saca las barras de
 // navegación de estas rutas (#208); en escritorio queda la barra superior, que ya ofrece a dónde
 // ir. El título no es el `h1`: el `h1` es el de la pantalla.

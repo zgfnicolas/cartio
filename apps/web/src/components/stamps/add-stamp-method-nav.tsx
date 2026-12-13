@@ -27,9 +27,10 @@ function handleClick(event: MouseEvent) {
 export function AddStampMethodNav({ current }: { current: AddStampMethod }) {
   useEffect(() => {
     if (!focusHeadingOnMount) return;
+    // La marca vale para este montaje: si queda prendida, movería el foco en una visita posterior.
+    focusHeadingOnMount = false;
     const heading = document.querySelector('h1');
     if (!heading) return;
-    focusHeadingOnMount = false;
     heading.tabIndex = -1;
     heading.focus();
   }, []);

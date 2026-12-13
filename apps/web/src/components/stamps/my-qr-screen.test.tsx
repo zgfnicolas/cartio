@@ -117,6 +117,10 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     await screen.findByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
     const header = screen.getByRole('link', { name: 'Cerrar' }).closest('header');
     expect(header?.textContent).toBe('Sumar sello');
+    // #220: el selector está montado, con "Mi QR" marcado.
+    const current = screen.getByRole('link', { name: 'Mi QR' });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Escanear' }).getAttribute('href')).toBe('/escanear');
     // Solo se ve en el celular: desde `md` manda la barra superior de la app.
     expect(header?.classList).toContain('md:hidden');
     await expectNoAxeViolations(container);
@@ -451,6 +455,8 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
 
     screen.getByRole('heading', { level: 1, name: 'Estamos confirmando tu visita' });
     expect(screen.getByRole('status').textContent).toBe('Estamos confirmando tu visita');
+    // #220: sin selector mientras se confirma la visita.
+    expect(screen.queryByRole('navigation', { name: 'Método para sumar el sello' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Cerrar' }).closest('header')?.textContent).toBe(
       'Sumar sello',
     );
@@ -652,6 +658,7 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     const { container } = renderWithSession(<MyQrScreen />, signedInTab());
 
     await screen.findByText('Esta pantalla es solo para clientes.');
+    expect(screen.queryByRole('navigation', { name: 'Método para sumar el sello' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Volver al inicio' }).getAttribute('href')).toBe('/');
     expect(container.querySelector('svg[role="img"]')).toBeNull();
 

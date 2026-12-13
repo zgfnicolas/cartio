@@ -41,4 +41,17 @@ describe('AddStampMethodNav', () => {
     render(<Screen current="myQr" />);
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('no marca el foco al abrir en otra pestaña ni al tocar el método actual', async () => {
+    const user = userEvent.setup();
+    const first = render(<Screen current="scan" />);
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByRole('link', { name: 'Mi QR' }));
+    await user.keyboard('{/Control}');
+    await user.click(screen.getByRole('link', { name: 'Escanear' }));
+    first.unmount();
+
+    render(<Screen current="myQr" />);
+    expect(document.activeElement).toBe(document.body);
+  });
 });
