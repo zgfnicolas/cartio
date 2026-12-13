@@ -27,7 +27,9 @@ export function MyQrScreen() {
     );
   }
 
-  if (userQuery.isError || !profile) {
+  // Solo sin perfil: si falla una recarga (al volver a la app con mala señal) se sigue con el que ya
+  // está, para no desmontar el flujo y perder la espera o la visita confirmada.
+  if (!profile) {
     return (
       <MyQrLayout>
         <div className="flex flex-1 flex-col justify-center">

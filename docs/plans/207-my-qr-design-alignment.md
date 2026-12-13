@@ -1,6 +1,6 @@
 # Plan: 10.7 · Mi QR según el artefacto (#207)
 
-Fecha: 2026-12-12 · Issue: #207 (spec #23) · Rama: `feat/207-mi-qr-segun-el-artefacto` (desde `develop`) · PR hacia `develop` con `Closes #207` · Estado: plan escrito, sin aprobar
+Fecha: 2026-12-12 · Issue: #207 (spec #23) · Rama: `feat/207-mi-qr-segun-el-artefacto` (desde `develop`) · PR hacia `develop` con `Closes #207` · Estado: aprobado; fases 0 a 6 hechas y revisado dos veces con `/evaluate`
 
 ## Contexto
 
@@ -64,14 +64,14 @@ Propias del plan, **a confirmar al aprobarlo**:
 
 1. **Navegación: sin barras en el celular, con la barra superior en escritorio.** `05b` y `05c` son un flujo con "✕" y sin barra inferior; `05-sello-desktop` tiene la barra superior con "Mi QR" activa y no tiene "✕". En `AppShell` se agrega `flowRoutes = [routes.myQr, routes.scan]`: debajo de `md` no muestra `TopNav` ni `BottomNav` ni reserva su alto; desde `md` muestra `TopNav`. El `FlowHeader` se ve solo debajo de `md`. Vale igual para `/escanear` (#208 lo hereda).
 2. **"Esperando la confirmación" sin cambios en la API.** La API no le dice al cliente que la caja escaneó su QR: la vista previa (`POST /merchants/:id/visits/preview`) no consume el token, y el token del cliente no tiene estado consultable. Lo único que el cliente puede ver es la visita ya creada, en `GET /me/visits` (más nueva primero, con el nombre del comercio). Entonces:
-   - Mientras se muestra el QR, la pantalla consulta `GET /me/visits?limit=1` cada 4 s (es el "consulta cada pocos segundos si la caja confirmó" de los supuestos del artefacto). La primera respuesta es la base; una visita con otro `visitId` es la confirmación y lleva al éxito.
-   - A `05c` se llega con un enlace "Ya me escanearon" debajo del pie del QR en el celular y con el botón del tablero en escritorio (decisión 4). Ahí se deja de mostrar el QR, se sigue consultando y "Actualizar" consulta en el momento. El nombre del comercio no se conoce hasta que existe la visita: el `h1` va sin él (fila nueva en la tabla).
+   - Con el primer QR emitido, la pantalla consulta `GET /me/visits?limit=1` cada 4 s (es el "consulta cada pocos segundos si la caja confirmó" de los supuestos del artefacto). Confirma una visita no anulada creada desde que se emitió ese primer QR, con la hora del servidor de la API en las dos puntas: no se pierde si la primera consulta tarda o falla, y el QR no espera al historial.
+   - A `05c` se llega con el enlace "Ya me escanearon" debajo del pie del QR en el celular (en escritorio el botón va al cartón: decisión 4). Ahí se deja de mostrar el QR, se sigue consultando y "Actualizar" consulta en el momento. El nombre del comercio no se conoce hasta que existe la visita: el `h1` va sin él (fila 25).
    - Si a los 60 s no aparece la visita, `05c` cambia el texto a "Todavía no vemos tu visita" con "Volver a mostrar mi QR" (sin diseño: cubre el rechazo de la caja, RN-02 y RN-08, que el cliente no ve).
    - **Alternativa (no en este ticket):** que la vista previa marque el QR del cliente como escaneado y la API lo exponga, para mostrar `05c` sola y con el comercio. Toca `apps/api/src/modules/stamps/` y la base: va en un issue aparte si se quiere.
-   - **Ajuste tras la revisión (2026-12-12):** ya no se compara contra la primera respuesta. Confirma una visita no anulada creada desde que se emitió el primer QR de la pantalla (hora del servidor de la API en las dos puntas), así que no se pierde la confirmación si la primera consulta tarda o falla, y el QR no espera al historial.
+   - Este criterio reemplaza (2026-12-12, tras la revisión) al de comparar el `visitId` contra la primera respuesta.
 3. **Sin barra de progreso ni "Renovar ahora".** No están en el tablero; el QR ya se renueva solo y el estado vencido conserva "Generar QR nuevo". Se borra el test de "Renovar ahora"; el anuncio "QR renovado" queda y se sigue probando con la renovación automática.
 4. **"Ya me confirmaron: ver mi cartón" en escritorio** (ajustada el 2026-12-12, fase 5). Planeaba llevar a `05c` hasta que llegara el cartón, pero #81 (Mis sellos) ya está en `develop` y el tablero de escritorio no tiene `05c`: el Secundario lleva a `/mis-sellos` con el texto del tablero. `05c` queda solo en el celular, a la que se llega con el enlace "Ya me escanearon".
-5. **Éxito de `/mi-qr`** (ajustada el 2026-12-12, fase 5). #208 todavía no entró a `develop`, así que el éxito es una vista mínima propia, `visit-confirmed-view.tsx` ("Visita confirmada", "Sumaste un sello", el comercio de la visita y "Seguir" a Mis sellos). Cuando entre #208, ese archivo se reemplaza por su `05d` en un solo lugar, `my-qr-screen.tsx`.
+5. **Éxito de `/mi-qr`** (ajustada el 2026-12-12, fase 5). #208 todavía no entró a `develop`, así que el éxito es una vista mínima propia, `visit-confirmed-view.tsx` ("Visita confirmada", "Sumaste un sello", el comercio de la visita y "Seguir" a Mis sellos). Cuando entre #208, ese archivo se reemplaza por su `05d` en un solo lugar, `customer-qr-flow.tsx`.
 6. **Mi QR en la barra inferior, provisorio** (decidido con el usuario el 2026-12-12). El destino `my-qr` de `destinations.ts` pasa de `placement: 'top'` a `'both'`: el cliente con sesión lo ve en la barra inferior entre "Comercios" y "Perfil", con el ícono `QrCode`. El visitante y el admin siguen sin verlo (RN-27). Es un puente hasta que se unan Escanear y Mi QR en un solo flujo con su propio acceso; ese ticket lo vuelve a sacar. Si se encienden todos los destinos, la barra inferior tendría seis: no pasa antes de esa unión, porque Inicio, Asistente y Mis sellos siguen apagados.
 
 ## Diseño
@@ -80,15 +80,18 @@ Propias del plan, **a confirmar al aprobarlo**:
 
 | Archivo | Qué hace |
 | --- | --- |
-| `src/lib/stamps/use-visit-confirmation.ts` (+ test) | TanStack Query sobre `GET /me/visits?limit=1` con `customerVisitHistoryResponseSchema`, `refetchInterval` de 4 s solo mientras está activo, sin caché (`gcTime: 0`). Guarda la base y devuelve `{ status: 'waiting' \| 'confirmed', visit? }`. No suma nada en el cliente (RN-01). |
-| `src/components/stamps/waiting-confirmation-view.tsx` | `05c`: círculo de 120 px con `Loader2` girando (quieto con "reducir movimiento"), `h1` con `role="status"`, texto, el `Banner` de la fila 27, Secundario "Actualizar" y el estado de 60 s sin respuesta. |
+| `src/lib/stamps/use-visit-confirmation.ts` (+ test) | TanStack Query sobre `GET /me/visits?limit=1` con `customerVisitHistoryResponseSchema`, `refetchInterval` de 4 s desde que hay un QR, sin caché (`gcTime: 0`). Devuelve `{ visit, refresh, isRefreshing, failed }`. No suma nada en el cliente (RN-01). |
+| `src/components/stamps/waiting-confirmation-view.tsx` | `05c`: círculo de 120 px con `Loader2` girando (quieto con "reducir movimiento"), `h1`, texto, el `Banner` de la fila 27, Secundario "Actualizar", el aviso de error y el estado de 60 s sin respuesta. |
+| `src/components/stamps/visit-confirmed-view.tsx` | El éxito provisorio (decisión 5). |
+| `src/components/stamps/customer-qr-flow.tsx` | El flujo del cliente verificado: QR, espera y éxito, con la única región `status`. Se monta con `key` por usuario. |
+| `src/components/stamps/my-qr-layout.tsx` | El encabezado y la columna de la pantalla, y su esqueleto. |
 
 ### Archivos que se tocan
 
 - `src/components/navigation/screen-header.tsx`: `CloseLink` ("✕" de 24 px, área de 44 px, `aria-label` "Cerrar") y `FlowHeader` (barra `paper` con borde inferior y el título en `label`). **Compartido con #208.**
 - `src/components/navigation/app-shell.tsx` y su test: `flowRoutes` (decisión 1). **Compartido con #208.**
-- `src/components/stamps/my-qr-screen.tsx` y su test: `05b`, `05-sello-desktop` y los estados nuevos. Si crece mucho, el QR con su cuenta regresiva pasa a `customer-qr-card.tsx`.
-- `src/lib/stamps/use-customer-qr.ts`: se apaga cuando la pantalla pasa a `05c` o al éxito, para no seguir emitiendo tokens.
+- `src/components/stamps/my-qr-screen.tsx` y su test: la carga, los permisos (RN-22, RN-27) y el montaje del flujo.
+- `src/lib/stamps/use-customer-qr.ts` no cambia: su `enabled` alcanza para apagar la emisión en `05c` y en el éxito.
 - `docs/screens.md` (HU-06 y filas 18 a 29), `CHANGELOG.md`.
 
 Sin cambios en la API, en `packages/shared`, en la base ni en dependencias.
@@ -148,5 +151,5 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 ## Riesgos
 
 - **Conflictos con #208** en `app-shell.tsx`, `screen-header.tsx`, `screens.md` y `CHANGELOG.md`: se evitan con los dueños de la tabla de Trabajo en paralelo.
-- **Consultas de más a `/me/visits`:** una cada 4 s solo con la pantalla visible (`refetchIntervalInBackground: false`) y nunca en `05b` sin la base cargada. No tiene límite de tasa propio hoy.
-- **Dos visitas del mismo día en comercios distintos:** la detección compara `visitId`, no la fecha, así que funciona igual.
+- **Consultas de más a `/me/visits`:** una cada 4 s solo con la pantalla visible (`refetchIntervalInBackground: false`) y desde que hay un QR. No tiene tope ni límite de tasa propio hoy.
+- **Dos visitas del mismo día en comercios distintos:** la detección compara la hora de la visita con la del primer QR, así que funciona igual.

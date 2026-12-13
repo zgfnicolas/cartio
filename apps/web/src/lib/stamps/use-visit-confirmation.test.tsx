@@ -1,5 +1,5 @@
 import { customerVisitHistoryResponseSchema } from '@cartio/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import { focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,8 @@ const realSetTimeout = globalThis.setTimeout;
 afterEach(() => {
   vi.useRealTimers();
   server.events.removeAllListeners('request:start');
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
   localStorage.clear();
 });
 
@@ -217,5 +219,121 @@ describe('useVisitConfirmation', () => {
 
     expect(spy).not.toHaveBeenCalled();
     expect(result.current.visit).toBeNull();
+  });
+
+  it.each([
+    ['1 s antes de emitirse el QR no confirma', -1_000, false],
+    ['en el mismo instante en que se emitió confirma', 0, true],
+  ])('rn01 una visita creada %s', async (_case, offset, confirms) => {
+    useFakeClock();
+    let calls = 0;
+    const edge = visit(4, new Date(SINCE + offset).toISOString());
+    server.use(
+      http.get(apiUrl('/me/visits'), () => {
+        calls += 1;
+        return page(edge);
+      }),
+    );
+
+    const { result } = render();
+    await until(() => expect(calls).toBe(1));
+    await advance(VISIT_CONFIRMATION_POLL_MS);
+    await until(() => expect(calls).toBeGreaterThanOrEqual(confirms ? 1 : 2));
+
+    expect(result.current.visit?.visitId ?? null).toBe(confirms ? edge.visitId : null);
+  });
+
+  it('mientras reintenta después de un fallo, el aviso sigue puesto', async () => {
+    useFakeClock();
+    let calls = 0;
+    const retry = Promise.withResolvers<void>();
+    server.use(
+      http.get(apiUrl('/me/visits'), async () => {
+        calls += 1;
+        if (calls === 1) return problem(500, 'internal_error');
+        await retry.promise;
+        return page(OLD);
+      }),
+    );
+
+    const { result } = render();
+    await until(() => expect(result.current.failed).toBe(true));
+    await advance(VISIT_CONFIRMATION_POLL_MS);
+    await until(() => expect(calls).toBe(2));
+    expect(result.current.failed).toBe(true);
+
+    retry.resolve();
+    await until(() => expect(result.current.failed).toBe(false));
+  });
+
+  it('sin conexión lo avisa, no queda "actualizando" y se recupera al volver', async () => {
+    useFakeClock();
+    let calls = 0;
+    server.use(
+      http.get(apiUrl('/me/visits'), () => {
+        calls += 1;
+        return page(OLD);
+      }),
+    );
+
+    const { result } = render();
+    await until(() => expect(calls).toBe(1));
+
+    act(() => onlineManager.setOnline(false));
+    act(() => result.current.refresh());
+    await until(() => expect(result.current.failed).toBe(true));
+    expect(result.current.isRefreshing).toBe(false);
+    expect(calls).toBe(1);
+
+    act(() => onlineManager.setOnline(true));
+    await until(() => expect(result.current.failed).toBe(false));
+  });
+
+  it('solo "Actualizar" marca que está actualizando, no la consulta de cada 4 s', async () => {
+    useFakeClock();
+    let calls = 0;
+    let gate = Promise.withResolvers<void>();
+    server.use(
+      http.get(apiUrl('/me/visits'), async () => {
+        calls += 1;
+        if (calls > 1) await gate.promise;
+        return page(OLD);
+      }),
+    );
+
+    const { result } = render();
+    await until(() => expect(calls).toBe(1));
+
+    await advance(VISIT_CONFIRMATION_POLL_MS);
+    await until(() => expect(calls).toBe(2));
+    expect(result.current.isRefreshing).toBe(false);
+    gate.resolve();
+    await advance(0);
+
+    gate = Promise.withResolvers<void>();
+    act(() => result.current.refresh());
+    await until(() => expect(calls).toBe(3));
+    expect(result.current.isRefreshing).toBe(true);
+    gate.resolve();
+    await until(() => expect(result.current.isRefreshing).toBe(false));
+  });
+
+  it('con la pestaña oculta no consulta', async () => {
+    useFakeClock();
+    let calls = 0;
+    server.use(
+      http.get(apiUrl('/me/visits'), () => {
+        calls += 1;
+        return page(OLD);
+      }),
+    );
+
+    render();
+    await until(() => expect(calls).toBe(1));
+
+    act(() => focusManager.setFocused(false));
+    await advance(VISIT_CONFIRMATION_POLL_MS * 3);
+
+    expect(calls).toBe(1);
   });
 });

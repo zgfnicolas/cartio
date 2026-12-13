@@ -123,7 +123,7 @@ Tarjeta `paper` con `stroke` y `shadow-md`: foto cuadrada de 80 px a la izquierd
 
 ### Código de canje y QR rotativo
 
-- **QR:** cuadrado `paper` con borde `stroke-thick`, radio `radius-md` y `shadow-lg`. Debajo, "Se renueva en **0:18**" con ícono de recarga y el contador en `mono`.
+- **QR:** cuadrado `paper` con borde `stroke-thick`, radio `radius-md` y `shadow-lg` (el QR del cliente en `05b` usa `radius-lg`, fila 20). Debajo, "Se renueva en **0:18**" con ícono de recarga y el contador en `mono`.
 - **Código de canje:** seis dígitos en dos grupos de tres ("482 913"), en `mono` bold de 40 px, dentro de una caja `paper` con `stroke-thick` y `shadow-lg`. Debajo, "Vence en **14:32**" con ícono de reloj. El glosario lo llama Código de canje: nunca "PIN".
 
 ### Barra de pasos
@@ -321,7 +321,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 1. `h1` centrado "Mostrale este QR a la caja" y "La persona de la caja lo escanea y confirma tu visita."
 2. [QR rotativo](#código-de-canje-y-qr-rotativo) grande, centrado, con `aria-label` "Tu QR para sumar un sello", y debajo "Se renueva en **0:18**".
 3. Banner info `orange-soft`: "Es de un solo uso y cambia cada 30 segundos, así una captura no sirve."
-4. Al pie, en `caption`: "Lucía · subí el brillo si la caja no lo lee".
+4. Al pie, en `body-sm`: "Lucía · subí el brillo si la caja no lo lee".
 
 **`05c-esperando-mobile` — Esperando la confirmación.** Encabezado "✕ Sumar sello". Centrado: círculo de 120 px con un indicador giratorio, `h1` "Estamos confirmando tu visita", el nombre del comercio, "Tarda unos segundos. No cierres la app.", un banner info `paper` ("Si mostraste tu QR, la caja tiene que tocar "Confirmar". Si ya lo hizo y no ves el sello, actualizá.") y el Secundario "Actualizar".
 
@@ -335,7 +335,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 **`05-sello-desktop` — Sumar un sello (escritorio).** Con la barra superior y "Mi QR" activa. En la columna de 480 px: `h1` "Mostrale este QR a la caja", "La persona de la caja lo escanea y confirma tu visita. Cada visita suma un sello, una vez por día en cada comercio.", el QR con "Se renueva en 0:18", el banner "Es de un solo uso y cambia cada 30 segundos. Cuando la caja confirme, vas a ver el sello en tu cartón.", un banner `paper` con ícono de celular "Para **escanear el QR del comercio** abrí Cartio en tu celular: necesitamos la cámara y tu ubicación." y el Secundario "Ya me confirmaron: ver mi cartón". En escritorio no se escanea: solo se muestra el QR.
 
-**Estados:** email sin verificar: `05-error-sin-verificar-mobile` (HU-07). El rechazo de la caja (ya sumó hoy, miembro del comercio) se muestra en la caja (HU-12); qué ve el cliente en ese caso: **sin diseño**.
+**Estados:** email sin verificar: `05-error-sin-verificar-mobile` (HU-07). La caja confirmó: en el celular y en escritorio la pantalla pasa sola al éxito. En el celular, "Ya me escanearon" lleva a `05c`. El rechazo de la caja (ya sumó hoy, miembro del comercio) se muestra en la caja (HU-12) y el cliente no lo ve: a los 60 s, "Todavía no vemos tu visita" con "Volver a mostrar mi QR" (sin diseño). Si la consulta falla o no hay conexión, `05c` lo avisa.
 
 ### HU-07 — Escanear el QR del comercio al pagar
 
@@ -783,7 +783,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 | 21 | Cuenta regresiva | Debajo de la tarjeta: ícono de renovar y "Se renueva en **0:18**" en mono, con `role="timer"`; sin barra de progreso | Texto y número a los lados y una barra de progreso con `role="progressbar"` | Resuelta en #207 (fase 3): temporizador con `role="timer"` debajo de la tarjeta, sin barra de progreso |
 | 22 | "Renovar ahora" | No está | Botón Secundario dentro de la tarjeta | Resuelta en #207 (fase 3): se sacó; "Generar QR nuevo" queda en el estado vencido, que el artefacto no dibuja |
 | 23 | Banner del celular | Banner info `orange-soft` con ícono, alineado a la izquierda | `div` centrado y sin ícono | Resuelta en #207 (fase 3): `<Banner tone="info">` de `ui/` |
-| 24 | Mi QR en escritorio (`05-sello-desktop`) | Barra superior con "Mi QR" activa y sin "✕"; columna de 480 px; `h1` de 40 px; bajada de 18 px con "Cada visita suma un sello, una vez por día en cada comercio."; QR de 280 px con 22 px de padding; cuenta regresiva de 17 px sin ícono; banner `orange-soft` con otro texto ("Cuando la caja confirme, vas a ver el sello en tu cartón."); banner `paper` con ícono de celular; Secundario "Ya me confirmaron: ver mi cartón" | La misma columna del celular, con la barra superior | Resuelta en #207 (fase 4), con textos y medidas del tablero. El Secundario "Ya me confirmaron: ver mi cartón" lleva a `/mis-sellos` (#81 ya llegó); en escritorio no hay `05c` |
+| 24 | Mi QR en escritorio (`05-sello-desktop`) | Barra superior con "Mi QR" activa y sin "✕"; columna de 480 px; `h1` de 40 px; bajada de 18 px con "Cada visita suma un sello, una vez por día en cada comercio."; QR de 280 px con 22 px de padding; cuenta regresiva de 17 px sin ícono; banner `orange-soft` con otro texto ("Cuando la caja confirme, vas a ver el sello en tu cartón."); banner `paper` con ícono de celular; Secundario "Ya me confirmaron: ver mi cartón" | La misma columna del celular, con la barra superior | Resuelta en #207 (fase 4), con textos y medidas del tablero, salvo la cuenta regresiva, que va en 18 px (`body-lg`, el token más cercano a los 17). El Secundario "Ya me confirmaron: ver mi cartón" lleva a `/mis-sellos` (#81 ya llegó); en escritorio no hay `05c` |
 | 25 | Esperando la confirmación (`05c-esperando-mobile`) | "✕ Sumar sello"; círculo de 120 px con indicador; `h1` "Estamos confirmando tu visita" con `role="status"`; nombre del comercio; "Tarda unos segundos. No cierres la app."; banner `paper`; Secundario "Actualizar" | No existe | Resuelta en #207 (fase 5). La API no avisa que la caja escaneó: la pantalla consulta `GET /me/visits?limit=1` cada 4 s, y una visita no anulada creada después de que se emitió el QR es la confirmación (las dos horas son del servidor). Si la consulta falla, `05c` lo avisa. Se llega con "Ya me escanearon" (solo en el celular). El nombre del comercio no se conoce hasta que existe la visita, así que el `h1` va sin él. Si a los 60 s no aparece la visita, "Todavía no vemos tu visita" (sin diseño). El cambio lo anuncia una región `status` propia de la pantalla, montada desde el principio, y el `h1` sigue siendo un encabezado. El éxito es una vista mínima hasta que entre la `05d` de #208 |
 | 26 | `screens.md` desactualizado | El círculo de `05c` mide 120 px | `screens.md` decía 72 px | Resuelta en #207, fase 1: HU-06 corregida; manda el artefacto |
 | 27 | Banner `paper` de `05c` y de escritorio | Fondo `paper` con borde `ink` e ícono | `Banner` `neutral` de `ui/`: fondo `sunken` | Resuelta en #207 (fases 4 y 5): `<Banner tone="neutral" className="bg-paper">`, sin variante nueva en `banner.tsx` (solo estas pantallas lo usan) |
@@ -805,7 +805,7 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-03 | visitante o cliente | `09c-mapa-mobile`, `09-descubrir-desktop` | #97 |
 | HU-04 | visitante o cliente | `09d-ficha-mobile`, `03-menu-mobile`, `03b-menu-sesion-mobile`, `03-menu-desktop` | #76, #77 |
 | HU-05 | visitante o cliente | `09d-ficha-mobile` ("Cómo llegar") | #97 |
-| HU-06 | cliente | `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`, `05-sello-desktop` | #79 |
+| HU-06 | cliente | `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`, `05-sello-desktop` | #79, #207 |
 | HU-07 | cliente | `05-sello-mobile`, `05-sello-desktop`, `05-sello-errores-mobile`, `05-error-fuera-mobile`, `05-error-ubicacion-mobile`, `05-error-ya-sumaste-mobile`, `05-error-sin-verificar-mobile` | #80 |
 | HU-08 | cliente | `04-carton-mobile`, `04b-carton-progreso-mobile`, `04c-carton-completo-mobile`, `04-carton-desktop`, `02-home-mobile`, `02b-home-vacio-mobile` | #81 |
 | HU-09 | cliente | `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |

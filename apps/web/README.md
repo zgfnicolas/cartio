@@ -19,7 +19,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 ├── perfil/              # perfil del usuario: nombre, foto y accesos (#74, #198)
 │   └── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
-├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
+├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s, con la espera y el éxito de la visita (#79, #207)
 ├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
 ├── mis-sellos/          # cartones por comercio e historial paginado de visitas del cliente (#81)
 ├── not-found.tsx        # 404 con el estilo de Cartio
@@ -38,7 +38,7 @@ src/
 ├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
-├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
+├── components/stamps/  # Mi QR del cliente: QR, espera y éxito (#79, #207), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
 ├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,

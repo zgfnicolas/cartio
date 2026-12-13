@@ -100,6 +100,9 @@ export function CustomerQrFlow({ name }: { name: string }) {
     // El token de antes ya venció: se descarta para que no aparezca "Tu QR venció" mientras llega
     // el nuevo.
     queryClient.removeQueries({ queryKey: customerQrKeys.all });
+    // El que llega es un QR nuevo, no una renovación: no se anuncia "QR renovado".
+    setSeenToken(null);
+    setRenewalCount(0);
     setTimedOut(false);
     setView('qr');
   };
@@ -143,8 +146,8 @@ export function CustomerQrFlow({ name }: { name: string }) {
         <WaitingConfirmationView
           timedOut={timedOut}
           failed={confirmation.failed}
-          refreshing={confirmation.isFetching}
-          onRefresh={() => void confirmation.refetch()}
+          refreshing={confirmation.isRefreshing}
+          onRefresh={confirmation.refresh}
           onShowQr={showQrAgain}
         />
       ) : (
@@ -163,7 +166,11 @@ export function CustomerQrFlow({ name }: { name: string }) {
             </span>
           </p>
 
-          {qrQuery.isPending ? (
+          {qrQuery.isPending && qrQuery.isPaused ? (
+            <Banner tone="error" className="w-full">
+              Sin conexión. Revisá tu internet: el QR aparece cuando vuelva.
+            </Banner>
+          ) : qrQuery.isPending ? (
             <MyQrSkeleton />
           ) : (qrQuery.isError && !qrQuery.data) || expired ? (
             <Card role="alert" className="w-full items-start gap-3 text-left">
@@ -202,10 +209,7 @@ export function CustomerQrFlow({ name }: { name: string }) {
               </div>
 
               {/* Sin barra de progreso ni "Renovar ahora": el QR se renueva solo (RN-03). En escritorio, sin ícono. */}
-              <div
-                role="timer"
-                className="flex items-center gap-2 text-base text-ink md:text-[17px]"
-              >
+              <div role="timer" className="flex items-center gap-2 text-base text-ink md:text-lg">
                 <RefreshCw aria-hidden="true" className="size-5 md:hidden" />
                 <span>
                   {countdownLabel}{' '}

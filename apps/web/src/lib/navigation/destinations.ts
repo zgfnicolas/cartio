@@ -98,7 +98,7 @@ export const clientDestinations = [
     href: routes.myQr,
     icon: QrCode,
     placement: 'both',
-    // Pide sesión: el visitante no lo ve (entraría al login).
+    // Pide sesión: el visitante no lo ve (entraría al login) y el admin tampoco (RN-27).
     audience: ['customer'],
     ready: true,
   },

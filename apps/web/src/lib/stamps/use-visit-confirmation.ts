@@ -36,6 +36,8 @@ export function useVisitConfirmation({ since }: UseVisitConfirmationOptions) {
   const client = useSessionApiClient();
   const queryClient = useQueryClient();
   const [confirmedVisit, setConfirmedVisit] = useState<CustomerVisitHistoryItem | null>(null);
+  // Solo el pedido de "Actualizar": las consultas de cada 4 s no tienen que mover el botón.
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const query = useQuery({
     queryKey: visitConfirmationKeys.all,
@@ -75,15 +77,22 @@ export function useVisitConfirmation({ since }: UseVisitConfirmationOptions) {
     void queryClient.invalidateQueries({ queryKey: stampCardsQueryKey });
   }, [confirmedVisit, queryClient]);
 
+  // Sin conexión, TanStack Query no falla la consulta: la deja en pausa hasta que vuelva.
+  const paused = query.fetchStatus === 'paused';
+  const { refetch } = query;
+
   return {
     visit: confirmedVisit,
     /** Consulta en el momento ("Actualizar"). */
-    refetch: query.refetch,
-    isFetching: query.isFetching,
+    refresh: () => {
+      setManualRefreshing(true);
+      void refetch().finally(() => setManualRefreshing(false));
+    },
+    isRefreshing: manualRefreshing && !paused,
     /**
-     * La última consulta que terminó falló. No usa `isError`: sin datos, TanStack Query lo apaga en
-     * cada reintento y el aviso parpadearía.
+     * No hay conexión, o la última consulta que terminó falló. No usa `isError`: sin datos, TanStack
+     * Query lo apaga en cada reintento y el aviso parpadearía.
      */
-    failed: query.errorUpdatedAt > 0 && query.errorUpdatedAt >= query.dataUpdatedAt,
+    failed: paused || (query.errorUpdatedAt > 0 && query.errorUpdatedAt >= query.dataUpdatedAt),
   };
 }
