@@ -24,10 +24,15 @@ import { hashPassword } from '../../src/lib/password-hasher.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
 import {
   createDeactivationRepository,
-  type DeactivationRepository,
+  createDeactivationTransaction,
 } from '../../src/modules/auth/auth-deactivation.repository.ts';
 import { createDeactivationRouter } from '../../src/modules/auth/auth-deactivation.routes.ts';
-import { createDeactivationService } from '../../src/modules/auth/auth-deactivation.service.ts';
+import {
+  createDeactivationService,
+  type DeactivationContext,
+} from '../../src/modules/auth/auth-deactivation.service.ts';
+import { createRedemptionCancellationRepository } from '../../src/modules/redemptions/redemptions-cancellation.repository.ts';
+import { createRedemptionCancellationService } from '../../src/modules/redemptions/redemptions-cancellation.service.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
 import { createAuthSessionsRepository } from '../../src/modules/auth/auth-sessions.repository.ts';
 import { createAuthSessionsService } from '../../src/modules/auth/auth-sessions.service.ts';
@@ -56,18 +61,36 @@ beforeAll(async () => {
 beforeEach(async () => db.execute(sql`TRUNCATE TABLE users, merchant_types CASCADE`));
 afterAll(async () => db.$client.end());
 
-function setup(repository = createDeactivationRepository(db)) {
+function setup(
+  runTransaction?: <T>(operation: (context: DeactivationContext) => Promise<T>) => Promise<T>,
+) {
   const clock = new TestClock();
   const now = () => clock.now();
   const tokens = createAccessTokenService({ secret: TEST_JWT_SECRET, now });
   const authRepository = createAuthRepository(db, now);
-  const logger = { warn: vi.fn() };
+  const deactivationRepository = createDeactivationRepository(db);
+  const defaultTransaction = <T>(operation: (context: DeactivationContext) => Promise<T>) =>
+    db.transaction((tx) =>
+      operation({
+        deactivation: createDeactivationTransaction(tx),
+        redemptions: createRedemptionCancellationService(
+          createRedemptionCancellationRepository(tx),
+        ),
+      }),
+    );
+  const logger = { warn: vi.fn(), info: vi.fn() };
   const storage = {
     publicUrl: (path: string) => `${publicBase}/${path}`,
     remove: vi.fn<(paths: readonly string[]) => Promise<void>>().mockResolvedValue(undefined),
   };
   const profile = createDeactivationRouter(
-    createDeactivationService({ repository, storage, logger, now }),
+    createDeactivationService({
+      findCredentials: (userId) => deactivationRepository.findCredentials(userId),
+      transaction: runTransaction ?? defaultTransaction,
+      storage,
+      logger,
+      now,
+    }),
     requireAuth({
       verifyAccessToken: (token) => tokens.verify(token),
       findActivePrincipal: (userId, claims) => authRepository.findActivePrincipal(userId, claims),
@@ -225,6 +248,8 @@ describe('baja del cliente (RN-23)', () => {
       rewardId: reward.id,
       stampCost: 1,
       code: '031452',
+      createdAt: context.now(),
+      expiresAt: new Date(context.now().getTime() + 15 * 60_000),
     });
     await db.insert(favorites).values({ customerId: user.id, merchantId: merchant.id });
     await db
@@ -373,21 +398,23 @@ describe('baja del cliente (RN-23)', () => {
   });
 
   it('revierte la baja y las reseñas si falla la transacción y mantiene intacto Storage', async () => {
-    const actual = createDeactivationRepository(db);
-    const repository: DeactivationRepository = {
-      ...actual,
-      transaction: (run) =>
-        actual.transaction((tx) =>
-          run({
-            ...tx,
+    const context = setup((run) =>
+      db.transaction((tx) => {
+        const deactivation = createDeactivationTransaction(tx);
+        return run({
+          deactivation: {
+            ...deactivation,
             async deleteReviews(userId, now) {
-              await tx.deleteReviews(userId, now);
+              await deactivation.deleteReviews(userId, now);
               throw new Error('Fallo de prueba después de modificar las reseñas');
             },
-          }),
-        ),
-    };
-    const context = setup(repository);
+          },
+          redemptions: createRedemptionCancellationService(
+            createRedemptionCancellationRepository(tx),
+          ),
+        });
+      }),
+    );
     const user = await createUser(db, { passwordHash });
     const staff = await createUser(db);
     const merchant = await createMerchant(db);

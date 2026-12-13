@@ -10,6 +10,10 @@ import { z } from 'zod';
 import type { ImageStorage } from '../../lib/storage/storage.ts';
 import { OwnerAccountError, type OwnerAccountService } from '../auth/auth.service.ts';
 import { toMerchantImages } from '../merchants/merchants.service.ts';
+import {
+  logCancelledRedemptions,
+  type RedemptionCancellationService,
+} from '../redemptions/redemptions-cancellation.service.ts';
 import type {
   AdminMerchantReadRepository,
   AdminMerchantTransaction,
@@ -33,7 +37,14 @@ export class AdminMerchantError extends Error {
   }
 }
 
-type AdminMerchantContext = { merchants: AdminMerchantTransaction; owners: OwnerAccountService };
+type AdminMerchantContext = {
+  merchants: AdminMerchantTransaction;
+  owners: OwnerAccountService;
+  redemptions: Pick<
+    RedemptionCancellationService,
+    'cancelForNewMember' | 'cancelForDeactivatedMerchant'
+  >;
+};
 export type AdminMerchantUnitOfWork = <T>(
   operation: (context: AdminMerchantContext) => Promise<T>,
 ) => Promise<T>;
@@ -193,31 +204,36 @@ export function createAdminMerchantService(
     },
 
     async transfer(adminId: string, merchantId: string, { ownerEmail }: TransferMerchantRequest) {
-      const { detail, previousOwnerId, newOwnerId } = await transaction(async ({ merchants }) => {
-        // RN-20, RN-27, RN-23: bloquear primero el usuario destino para no competir con la baja.
-        const target = await merchants.lockTargetOwnerByEmail(ownerEmail);
-        if (!target || target.deactivatedAt !== null) {
-          throw new OwnerAccountError('owner_unavailable');
-        }
-        if (target.role !== 'customer') throw new OwnerAccountError('admin_cannot_own_merchant');
-        if (target.emailVerifiedAt === null) throw new OwnerAccountError('owner_unavailable');
-        if (!(await merchants.lockMerchant(merchantId))) {
-          throw new AdminMerchantError('merchant_not_found');
-        }
-        const currentOwner = await merchants.lockOwnerMembership(merchantId);
-        if (currentOwner?.userId === target.id) {
-          throw new AdminMerchantError('already_merchant_owner');
-        }
-        if (currentOwner) {
-          await merchants.removeOwnerMembership(merchantId, currentOwner.userId);
-        }
-        await merchants.promoteOrAssignOwner(merchantId, target.id);
-        return {
-          detail: toDetail(await merchants.findDetailById(merchantId), storage),
-          previousOwnerId: currentOwner?.userId ?? null,
-          newOwnerId: target.id,
-        };
-      });
+      const { detail, previousOwnerId, newOwnerId, cancelledRedemptions } = await transaction(
+        async ({ merchants, redemptions }) => {
+          // RN-20, RN-27, RN-23: bloquear primero el usuario destino para no competir con la baja.
+          const target = await merchants.lockTargetOwnerByEmail(ownerEmail);
+          if (!target || target.deactivatedAt !== null) {
+            throw new OwnerAccountError('owner_unavailable');
+          }
+          if (target.role !== 'customer') throw new OwnerAccountError('admin_cannot_own_merchant');
+          if (target.emailVerifiedAt === null) throw new OwnerAccountError('owner_unavailable');
+          if (!(await merchants.lockMerchant(merchantId))) {
+            throw new AdminMerchantError('merchant_not_found');
+          }
+          const currentOwner = await merchants.lockOwnerMembership(merchantId);
+          if (currentOwner?.userId === target.id) {
+            throw new AdminMerchantError('already_merchant_owner');
+          }
+          if (currentOwner) {
+            await merchants.removeOwnerMembership(merchantId, currentOwner.userId);
+          }
+          await merchants.promoteOrAssignOwner(merchantId, target.id);
+          // RN-08: al pasar a ser dueño del comercio se cancelan sus canjes pendientes en ese comercio.
+          const cancelled = await redemptions.cancelForNewMember(target.id, merchantId, now());
+          return {
+            detail: toDetail(await merchants.findDetailById(merchantId), storage),
+            previousOwnerId: currentOwner?.userId ?? null,
+            newOwnerId: target.id,
+            cancelledRedemptions: cancelled,
+          };
+        },
+      );
       logger.info(
         {
           event: 'admin.merchant_transferred',
@@ -228,33 +244,45 @@ export function createAdminMerchantService(
         },
         'Comercio transferido',
       );
+      logCancelledRedemptions(
+        logger,
+        cancelledRedemptions,
+        'member_added',
+        'Se canceló un canje pendiente al transferir el comercio',
+      );
       return detail;
     },
 
     async deactivate(adminId: string, merchantId: string) {
-      const { detail, cancelledRedemptionsCount } = await transaction(async ({ merchants }) => {
-        const current = await merchants.lockMerchant(merchantId);
-        if (!current) throw new AdminMerchantError('merchant_not_found');
-        if (!current.active) throw new AdminMerchantError('merchant_already_inactive');
-        const timestamp = now();
-        await merchants.setMerchantActive(merchantId, false, timestamp);
-        const cancelledRedemptionsCount = await merchants.cancelPendingRedemptions(
-          merchantId,
-          timestamp,
-        );
-        return {
-          detail: toDetail(await merchants.findDetailById(merchantId), storage),
-          cancelledRedemptionsCount,
-        };
-      });
+      const { detail, cancelledRedemptions } = await transaction(
+        async ({ merchants, redemptions }) => {
+          const current = await merchants.lockMerchant(merchantId);
+          if (!current) throw new AdminMerchantError('merchant_not_found');
+          if (!current.active) throw new AdminMerchantError('merchant_already_inactive');
+          const timestamp = now();
+          await merchants.setMerchantActive(merchantId, false, timestamp);
+          // RN-24: al desactivar el comercio se cancelan todos sus canjes pendientes.
+          const cancelled = await redemptions.cancelForDeactivatedMerchant(merchantId, timestamp);
+          return {
+            detail: toDetail(await merchants.findDetailById(merchantId), storage),
+            cancelledRedemptions: cancelled,
+          };
+        },
+      );
       logger.info(
         {
           event: 'admin.merchant_deactivated',
           adminId,
           merchantId,
-          cancelledRedemptionsCount,
+          cancelledRedemptionsCount: cancelledRedemptions.length,
         },
         'Comercio desactivado',
+      );
+      logCancelledRedemptions(
+        logger,
+        cancelledRedemptions,
+        'merchant_deactivated',
+        'Se canceló un canje pendiente al desactivar el comercio',
       );
       return detail;
     },

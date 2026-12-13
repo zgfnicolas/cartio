@@ -6,7 +6,6 @@ import {
   merchants,
   merchantTypes,
   openingHours,
-  redemptions,
   stampPrograms,
   users,
 } from '../../db/schema/index.ts';
@@ -199,16 +198,6 @@ export function createAdminMerchantTransaction(db: TransactionDb) {
         .update(merchants)
         .set({ active, updatedAt: now })
         .where(eq(merchants.id, merchantId));
-    },
-
-    async cancelPendingRedemptions(merchantId: string, now: Date) {
-      // RN-24: al desactivar el comercio se cancelan sus canjes pendientes.
-      const cancelled = await db
-        .update(redemptions)
-        .set({ status: 'cancelled', cancelledAt: now })
-        .where(and(eq(redemptions.merchantId, merchantId), eq(redemptions.status, 'pending')))
-        .returning({ id: redemptions.id });
-      return cancelled.length;
     },
 
     findDetailById: (merchantId: string) => findDetailById(db, merchantId),

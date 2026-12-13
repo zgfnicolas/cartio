@@ -11,6 +11,15 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
   - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
   - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
+- Cancelaciones automáticas de canjes por otras reglas (#59):
+  - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
+  - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;
+  - `RN-23` y `RN-24`: la baja del cliente y la desactivación del comercio delegan en `redemptions-cancellation` (con orden global `redemptions → stamps`);
+  - en los tres casos (`RN-08`, `RN-23` y `RN-24`) se marcan primero los pendientes vencidos sin actualizar (`RN-07`) y se registran eventos `redemption.cancelled` post-commit con motivo (`member_added`, `customer_deactivated`, `merchant_deactivated`) sin exponer el código.
+- Entrega de canjes en Modo caja en la API (#58):
+  - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para consulta de pendientes (sin exponer el código de 6 dígitos), vista previa por código y entrega en caja;
+  - `GET /api/v1/merchants/:merchantId/redemptions/pending` y `POST /api/v1/merchants/:merchantId/redemptions/preview` para dueños y empleados verificados, con vencimiento al leer, nombre de pila del cliente y rechazo `"Código inválido o vencido"` (`RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-27`, `HU-14`);
+  - `POST /api/v1/merchants/:merchantId/redemptions/deliver` con transición atómica `pending → delivered`, bloqueo `FOR UPDATE` sobre los `N` sellos vigentes que vencen antes (`RN-09`), vencimiento confirmado en base ante falta de saldo o expiración (`409`), rechazo de autoentrega/miembro (`403`, `RN-08`), soporte de `Idempotency-Key` (`200`/`422`) y auditoría `redemption.delivered` sin exponer el código.
 - Pedido, cancelación y vencimiento de canjes en la API (#57):
   - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para pedido, listado, detalle y cancelación de canjes del cliente;
   - `POST /api/v1/me/redemptions` con código criptográfico de 6 dígitos válido 15 min, `stampCost` congelado, vencimiento en la misma transacción de pendientes expirados sin marcar, límite de un pendiente por comercio, cuota de 5 pedidos por hora (`RNF-08`), `Idempotency-Key` (`201`/`422`) y auditoría `redemption.requested` sin exponer el código (`RN-06`, `RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-25`, `RN-26`, `RN-27`);

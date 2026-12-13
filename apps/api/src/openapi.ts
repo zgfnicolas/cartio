@@ -20,6 +20,10 @@ import {
   adminMerchantListResponseSchema,
   createMerchantRequestSchema,
   createMerchantResponseSchema,
+  cashierPendingRedemptionsResponseSchema,
+  cashierRedemptionCodeRequestSchema,
+  cashierRedemptionDeliverResponseSchema,
+  cashierRedemptionPreviewResponseSchema,
   createMenuCategoryRequestSchema,
   createMenuItemRequestSchema,
   createRedemptionRequestSchema,
@@ -102,6 +106,7 @@ import {
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
+import { emptyCashierRedemptionQuerySchema } from './modules/redemptions/redemptions-cashier.routes.ts';
 import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.ts';
 import {
   customerRedemptionPaths,
@@ -949,6 +954,91 @@ registry.registerPath({
   security: [{ bearerToken: [] }],
   request: { params: rewardItemParamsSchema, query: rewardQuerySchema },
   responses: { 204: { description: 'Recompensa desactivada' }, ...rewardOwnerErrors },
+});
+
+const cashierRedemptionParams = rewardItemParamsSchema.pick({ merchantId: true });
+const cashierRedemptionBasePath = `${merchantPaths.base}/{merchantId}/redemptions`;
+const cashierPendingErrors = {
+  400: { description: 'Revisá los datos enviados' },
+  401: profileUnauthorized,
+  403: { description: 'Se requiere email verificado' },
+  404: merchantNotFoundResponse,
+  503: sessionsUnavailable,
+};
+const cashierCodeErrors = {
+  400: { description: 'Revisá los datos enviados' },
+  401: profileUnauthorized,
+  403: { description: 'Se requiere email verificado o no se permite operar sobre canjes propios' },
+  404: { description: 'No encontramos este comercio o el código es inválido o vencido' },
+  503: sessionsUnavailable,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: `${cashierRedemptionBasePath}/pending`,
+  description:
+    'Lista los canjes pendientes del comercio en Modo caja solo para consulta (sin código de 6 dígitos), aplicando vencimientos al leer (RN-07).',
+  security: [{ bearerToken: [] }],
+  request: { params: cashierRedemptionParams, query: emptyCashierRedemptionQuerySchema },
+  responses: {
+    200: {
+      description: 'Canjes pendientes vigentes ordenados por vencimiento próximo',
+      content: { 'application/json': { schema: cashierPendingRedemptionsResponseSchema } },
+    },
+    ...cashierPendingErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${cashierRedemptionBasePath}/preview`,
+  description:
+    'Busca un canje pendiente del comercio por su código de 6 dígitos y devuelve la recompensa y el nombre de pila del cliente antes de entregar (HU-14, RN-07, RN-08).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: cashierRedemptionParams,
+    query: emptyCashierRedemptionQuerySchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: cashierRedemptionCodeRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Canje pendiente encontrado',
+      content: { 'application/json': { schema: cashierRedemptionPreviewResponseSchema } },
+    },
+    ...cashierCodeErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${cashierRedemptionBasePath}/deliver`,
+  description:
+    'Entrega un canje en Modo caja con transición atómica pending → delivered y descuento FOR UPDATE de los N sellos que vencen antes (RN-07, RN-08, RN-09). Acepta Idempotency-Key.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: cashierRedemptionParams,
+    query: emptyCashierRedemptionQuerySchema,
+    headers: z.object({ 'Idempotency-Key': redemptionIdempotencyKeySchema.optional() }),
+    body: {
+      required: true,
+      content: { 'application/json': { schema: cashierRedemptionCodeRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Canje entregado y sellos descontados',
+      content: { 'application/json': { schema: cashierRedemptionDeliverResponseSchema } },
+    },
+    ...cashierCodeErrors,
+    409: {
+      description:
+        'Canje ya entregado, cancelado, vencido o sin saldo suficiente (en cuyo caso queda vencido)',
+    },
+    422: { description: 'La clave de idempotencia ya se usó con otros datos' },
+  },
 });
 
 const stampProgramContent = { 'application/json': { schema: stampProgramResponseSchema } };
