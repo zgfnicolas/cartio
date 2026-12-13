@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loginPath, merchantPath, routes, safeNextPath } from './routes';
+import { loginPath, merchantPath, redemptionPath, routes, safeNextPath } from './routes';
 
 const origin = 'https://cartio.example';
 
@@ -29,6 +29,13 @@ describe('routes', () => {
   it('merchantPath arma la ruta pública codificando el slug', () => {
     expect(merchantPath('cafe-sur')).toBe('/comercios/cafe-sur');
     expect(merchantPath('cafe sur')).toBe('/comercios/cafe%20sur');
+  });
+
+  it('redemptionPath arma la ruta privada del canje codificando el id', () => {
+    expect(redemptionPath('00000000-0000-4000-8000-000000000001')).toBe(
+      '/canjes/00000000-0000-4000-8000-000000000001',
+    );
+    expect(redemptionPath('id con espacio')).toBe('/canjes/id%20con%20espacio');
   });
 });
 

@@ -5,6 +5,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Canje en la web (#82):
+  - botón `"Canjear"` (y `"Ver código de canje"` si ya existe un pendiente) en los cartones de `/mis-sellos`, con `Idempotency-Key`, desambiguación accesible para múltiples recompensas (`RN-26`) y respeto de `RN-22` y `RN-24`;
+  - ruta privada `/canjes/[redemptionId]` (`noindex`, `<RequireSession>`, `RN-27`) con código grande de 6 dígitos (`"482 913"`, lectura dígito por dígito), cuenta regresiva `MM:SS`, actualización automática por polling y al vencer (`RN-07`), vista de canje entregado con cartón actualizado e historial `"Canjes"` (`RN-40`), cancelación con diálogo de confirmación y anuncios accesibles (`role="status"`).
 - Mi QR según el artefacto (#207, Spec #23):
   - `/mi-qr` es un flujo a pantalla completa en el celular, con la barra "✕ Título" (`FlowHeader` y las barras de `AppShell`, que entraron con #208);
   - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
