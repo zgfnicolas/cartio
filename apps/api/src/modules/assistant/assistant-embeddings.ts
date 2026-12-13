@@ -107,9 +107,9 @@ async function loadModelExtractor(): Promise<EmbeddingExtractor> {
 export function createPassageEmbedder(loadExtractor: ExtractorLoader = loadModelExtractor) {
   let extractorPromise: Promise<EmbeddingExtractor> | undefined;
 
-  async function embed(text: string): Promise<number[]> {
-    const passage = text.trim();
-    if (!passage) throw new Error('No se puede generar un embedding con texto vacío');
+  async function embed(text: string, prefix: 'query' | 'passage'): Promise<number[]> {
+    const content = text.trim();
+    if (!content) throw new Error('No se puede generar un embedding con texto vacío');
 
     extractorPromise ??= loadExtractor();
     let extractor: EmbeddingExtractor;
@@ -120,7 +120,7 @@ export function createPassageEmbedder(loadExtractor: ExtractorLoader = loadModel
       throw error;
     }
 
-    const output = await extractor(`passage: ${passage}`);
+    const output = await extractor(`${prefix}: ${content}`);
     if (
       output.dims.length !== 2 ||
       output.dims[0] !== 1 ||
@@ -141,10 +141,13 @@ export function createPassageEmbedder(loadExtractor: ExtractorLoader = loadModel
 
   return {
     embedMenuItem(item: MenuItemEmbeddingInput) {
-      return embed(buildMenuItemEmbeddingText(item));
+      return embed(buildMenuItemEmbeddingText(item), 'passage');
     },
     embedReview(review: ReviewEmbeddingInput) {
-      return embed(buildReviewEmbeddingText(review));
+      return embed(buildReviewEmbeddingText(review), 'passage');
+    },
+    embedQuery(text: string) {
+      return embed(text, 'query');
     },
   };
 }
