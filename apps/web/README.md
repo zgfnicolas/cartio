@@ -74,7 +74,7 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 | `npm run dev:https` (raíz) | Igual, con la web en `https://localhost:5173` |
 | `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
-| `npm test -w apps/web` | Vitest con jsdom; MSW hace fallar cualquier pedido sin handler |
+| `npm test -w apps/web` | Vitest en dos proyectos: `node` (`vmThreads`, tests sin navegador) y `jsdom` (`forks`, componentes, hooks y DOM); MSW hace fallar cualquier pedido sin handler. Para iterar rápido desde la raíz: `npm run test:web:changed` |
 
 ## Componentes base
 
