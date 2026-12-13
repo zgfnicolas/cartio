@@ -56,6 +56,21 @@ describe('createPassageEmbedder', () => {
     expect(extractor).toHaveBeenCalledWith('passage: Café');
   });
 
+  it('prefija query y comparte la misma carga del modelo con los pasajes', async () => {
+    const extractor = vi.fn().mockResolvedValue({ dims: [1, 384], data: fixedVector });
+    const loadExtractor = vi.fn().mockResolvedValue(extractor);
+    const embedder = createPassageEmbedder(loadExtractor);
+
+    await expect(embedder.embedQuery('algo sin TACC')).resolves.toEqual(fixedVector);
+    await expect(
+      embedder.embedMenuItem({ name: 'Tostado', description: null, tags: [] }),
+    ).resolves.toEqual(fixedVector);
+
+    expect(loadExtractor).toHaveBeenCalledOnce();
+    expect(extractor).toHaveBeenNthCalledWith(1, 'query: algo sin TACC');
+    expect(extractor).toHaveBeenNthCalledWith(2, 'passage: Tostado');
+  });
+
   it('comparte una única carga diferida entre llamadas concurrentes', async () => {
     const extractor = vi.fn().mockResolvedValue({ dims: [1, 384], data: fixedVector });
     let resolveLoader!: (value: typeof extractor) => void;

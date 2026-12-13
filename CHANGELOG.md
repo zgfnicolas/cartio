@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Herramientas del asistente (#100, Spec #26):
+  - catálogo cerrado con cuatro herramientas internas (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`), argumentos estrictos con Zod y errores seguros;
+  - búsquedas de productos y reseñas por pgvector usando `query: `, filtros de visibilidad en SQL y Puntaje ajustado de productos (RN-15);
+  - búsqueda estructurada de comercios activos por nombre, tipo, horario y cercanía con PostGIS; la ficha devuelve hasta 50 productos disponibles;
+  - los extractos de reseñas no incluyen datos del autor; no se agregan Groq, ruta HTTP, migraciones ni dependencias.
 - Viewport del mapa en la API (#96, spec #25):
   - `GET /api/v1/merchants/map` con validación del rectángulo (`west`, `south`, `east`, `north`, tope `1°` por lado), operador espacial `&&` con `ST_MakeEnvelope` sobre el índice `ix_merchants_location`, filtros compartidos con el listado (`type`, `openNow`, `minScore`, `priceRange`, `tags`), orden por Puntaje ajustado (RN-15), `limit` (`1..200`, `100` por defecto), indicador `truncated` y `Cache-Control: public, max-age=60` sin sesión;
   - esquemas Zod `merchantMapQuerySchema`, `merchantMapPinSchema` y `merchantMapResponseSchema` en `packages/shared`, OpenAPI actualizado y tests de integración contra PostGIS real con verificación de `EXPLAIN`.
