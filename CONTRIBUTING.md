@@ -141,9 +141,11 @@ Las mismas reglas se aplican en cinco momentos:
   git config blame.ignoreRevsFile .git-blame-ignore-revs    # git blame saltea los commits de solo formato
   ```
 - **Comandos:**
-  - `npm run format` formatea todo;
-  - `npm run lint` corre ESLint y `format:check` sobre todo el monorepo;
+  - `npm run format` formatea todo (`format:changed` solo lo modificado respecto a `origin/develop`);
+  - `npm run lint` corre ESLint y `format:check` sobre todo el monorepo (`lint:changed` solo sobre lo modificado);
+  - `npm run test:web:changed` corre los tests de `apps/web` afectados respecto a `origin/develop` y `npm run test:api:unit` corre los unitarios de `apps/api` sin Docker;
   - `npm run build`, `npm run typecheck` y `npm test` corren en los workspaces que definen el script, y **fallan si ninguno lo define** (`scripts/run-workspaces.mjs`).
+  - Verificación en dos niveles: comandos acotados durante cada fase del ticket y verificación del workspace afectado antes de abrir el PR (la corrida completa del monorepo va en CI y antes de cada release).
 
 ### Código
 - TypeScript estricto (`tsconfig.base.json`, que extiende cada workspace), sin `any`: ESLint lo rechaza, igual que las promesas sin `await` ni `catch`. Nombres: camelCase para variables y funciones, PascalCase para componentes y tipos, kebab-case para archivos.
@@ -157,7 +159,7 @@ Las mismas reglas se aplican en cinco momentos:
 
 ## Tests
 
-- `npm test` corre los tests de `scripts/` (el guardia, el sync de los agentes y los scripts del tablero) y los de cada workspace: unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers.
+- `npm test` corre los tests de `scripts/` (el guardia, el sync de los agentes, `run-changed` y los scripts del tablero) y los de cada workspace: unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers. Para iterar rápido sin Docker: `npm run test:api:unit` y `npm run test:web:changed`.
 - Todo PR con lógica nueva incluye tests **en el mismo ticket**: unitarios y de servicio siempre, y de integración con Testcontainers cuando la regla la garantiza la base. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
 - En la semana 3 se suma un único E2E con Playwright que recorre el guion de `docs/demo-script.md`.
 
