@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { routes } from '@/lib/routes';
+
 import { expectNoAxeViolations } from '../../../test/axe';
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
@@ -193,8 +195,8 @@ describe('AppShell', () => {
       ).toBeNull();
       const topBar = screen.getByRole('banner', { hidden: true }).parentElement!;
       expect([...topBar.classList]).toEqual(expect.arrayContaining(['hidden', 'md:block']));
-      const content = screen.getByRole('main').parentElement!;
-      expect(content.className).not.toContain(bottomNavOffsetClass);
+      const frame = screen.getByRole('main').parentElement!.parentElement!;
+      expect(frame.className).not.toContain(bottomNavOffsetClass);
       await expectNoAxeViolations(container);
     },
   );
@@ -236,8 +238,77 @@ describe('AppShell', () => {
   it('reserva el alto de la barra inferior para que no tape el contenido', () => {
     renderAt('/');
 
-    const content = screen.getByRole('main').parentElement!;
-    expect(content.className).toContain(bottomNavOffsetClass);
+    const frame = screen.getByRole('main').parentElement!.parentElement!;
+    expect(frame.className).toContain(bottomNavOffsetClass);
+  });
+
+  it('muestra el footer en las pantallas con navegación', async () => {
+    for (const path of ['/', '/comercios/cafe-anden', '/perfil', routes.terms]) {
+      const { unmount } = renderAt(path);
+      await flushSession();
+
+      const footer = screen.getByRole('contentinfo');
+      const termsLink = within(footer).getByRole('link', { name: 'Términos y privacidad' });
+      expect(termsLink.getAttribute('aria-current')).toBe(path === routes.terms ? 'page' : null);
+      unmount();
+    }
+  });
+
+  it('no muestra el footer en el ingreso ni en los pasos de la cuenta', () => {
+    for (const path of [
+      routes.login,
+      routes.register,
+      routes.resetPassword,
+      routes.setPassword,
+      routes.verifyEmail,
+    ]) {
+      navigation.pathname = path;
+      const { unmount } = renderWithSession(
+        <AppShell>
+          <main>
+            <h1>Contenido</h1>
+          </main>
+        </AppShell>,
+      );
+      expect(screen.queryByRole('contentinfo', { hidden: true }), path).toBeNull();
+      unmount();
+    }
+  });
+
+  it.each([routes.myQr, routes.scan])(
+    'no muestra el footer en los flujos a pantalla completa (%s)',
+    async (pathname) => {
+      renderSignedInAt(pathname);
+
+      await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+      expect(screen.queryByRole('contentinfo', { hidden: true })).toBeNull();
+    },
+  );
+
+  it('el footer queda dentro del espacio reservado para la barra inferior', async () => {
+    renderAt('/');
+    await flushSession();
+
+    const footer = screen.getByRole('contentinfo');
+    const frame = footer.parentElement!;
+    expect(frame.className).toContain(bottomNavOffsetClass);
+    expect(frame.contains(screen.getByRole('main'))).toBe(true);
+
+    const bottom = screen.getByRole('navigation', {
+      name: 'Principal, barra inferior',
+      hidden: true,
+    });
+    expect(frame.contains(bottom)).toBe(false);
+    expect(Boolean(footer.compareDocumentPosition(bottom) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      true,
+    );
+  });
+
+  it('hay un solo contentinfo por pantalla', async () => {
+    renderAt('/');
+    await flushSession();
+
+    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
   });
 
   it('en un flujo la barra superior de escritorio marca Mi QR para el cliente', async () => {

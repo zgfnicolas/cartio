@@ -10,6 +10,7 @@ import { navigationFor } from '@/lib/navigation/destinations';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
+import { AppFooter } from './app-footer';
 import { BottomNav, bottomNavOffsetClass } from './bottom-nav';
 import { TopNav } from './top-nav';
 
@@ -34,7 +35,7 @@ const routesWithOwnVerificationNotice = [routes.myQr, routes.scan] as const;
 /**
  * Flujos con encabezado "✕ título" (docs/screens.md › Encabezados de celular): en el celular van
  * sin barra superior ni inferior, el encabezado de la pantalla las reemplaza (#208). En escritorio
- * queda la barra superior, que ya ofrece a dónde ir.
+ * queda la barra superior, que ya ofrece a dónde ir. En ningún tamaño llevan footer (plan #187).
  */
 const flowRoutes = [routes.scan, routes.myQr] as const;
 
@@ -53,11 +54,11 @@ export function hasNavigation(pathname: string): boolean {
 
 /**
  * Navegación común de la app (plan #186): barra superior (en el celular, solo el logo), barra
- * inferior del celular y, entre las dos, la pantalla. Reserva el alto de la barra inferior para que
- * no tape el último contenido. Con la sesión sin resolver muestra las barras con la cuenta en
- * esqueleto, así nada salta al llegar. Las rutas de flujo (`flowRoutes`) van sin barras en el
- * celular. Los paneles del dueño y del admin la reemplazan cuando
- * existan sus pantallas.
+ * inferior del celular y, entre las dos, la pantalla y el pie común (plan #187). Reserva el alto
+ * de la barra inferior debajo del pie para que no tape nada. Con la sesión sin resolver muestra las
+ * barras con la cuenta en esqueleto, así nada salta al llegar. Las rutas de flujo (`flowRoutes`)
+ * van sin barras en el celular y sin pie en ningún tamaño. Los paneles del dueño y del
+ * administrador la reemplazan cuando existan sus pantallas.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -94,7 +95,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <EmailVerificationNotice />
         </div>
       )}
-      <div className={cn('flex flex-1 flex-col', !inFlow && bottomNavOffsetClass)}>{children}</div>
+      <div className={cn('flex flex-1 flex-col', !inFlow && bottomNavOffsetClass)}>
+        <div className="flex flex-1 flex-col">{children}</div>
+        {!inFlow && <AppFooter pathname={pathname} />}
+      </div>
       {!inFlow && <BottomNav items={bottom} account={account} />}
     </div>
   );
