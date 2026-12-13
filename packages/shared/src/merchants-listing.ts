@@ -33,7 +33,7 @@ const commaSeparatedList = z
   .transform((value) => value.split(',').map((part) => part.trim()));
 const hasNoRepeatedValues = (values: readonly unknown[]) => new Set(values).size === values.length;
 
-export const merchantListQuerySchema = z.strictObject({
+export const merchantCatalogQueryFields = {
   type: merchantTypeSchema.optional(),
   openNow: z
     .enum(['true', 'false'])
@@ -60,6 +60,10 @@ export const merchantListQuerySchema = z.strictObject({
       z.array(menuItemTagSchema).min(1).max(5).refine(hasNoRepeatedValues, 'No repitas valores'),
     )
     .optional(),
+};
+
+export const merchantListQuerySchema = z.strictObject({
+  ...merchantCatalogQueryFields,
   cursor: z.string().min(1).max(512).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

@@ -26,6 +26,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
 ├── mis-sellos/          # cartones por comercio e historial paginado de visitas del cliente (#81, #82)
 ├── canjes/[redemptionId]/ # código de canje, cuenta regresiva, entrega y cancelación del cliente (#82)
+├── caja/                # selector de comercio y Modo caja: QR del cliente (#85) y QR del comercio (#86)
 ├── not-found.tsx        # 404 con el estilo de Cartio
 ├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
 └── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
@@ -35,7 +36,7 @@ src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
 ├── components/ui/   # componentes base (botón, badge, tarjeta, esqueleto, campo, input, diálogo, estado vacío, chip,
 │                    # banner, barra segmentada y hoja inferior); ver abajo
-├── components/navigation/ # AppShell y las barras de navegación (#186); ScreenHeader, el "←" y título de segundo nivel
+├── components/navigation/ # AppShell, las barras de navegación (#186) y el pie de la app (#187); ScreenHeader, el "←" y título de segundo nivel
 ├── components/auth/ # marco y pantallas de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
@@ -45,14 +46,14 @@ src/
 ├── components/reviews/ # creación, edición y gestión de reseñas verificadas (#83); sus contratos y subidas, en lib/reviews/
 ├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial con inicio de canje (#81, #82); su lógica, en lib/stamps/
 ├── components/redemptions/ # código de canje grande, vista entregada (04e) y pantalla /canjes/[redemptionId] (#82); su lógica, en lib/redemptions/
-├── components/stamps/  # Mi QR del cliente: QR, espera y éxito (#79, #207), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
+├── components/cashier/  # selector de comercio y Modo caja: QR del cliente (#85) y QR del comercio (#86); su lógica, en lib/cashier/
 ├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath, redemptionPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
 │                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
-│                    # foto y subirla a Storage), profile/ (nombre, foto y baja), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
+│                    # foto y subirla a Storage), profile/ (nombre, foto y baja), cashier/ (useMerchantMemberships, useCashierCheckout, useMerchantQr), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
@@ -73,7 +74,7 @@ En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.con
 | `npm run dev:https` (raíz) | Igual, con la web en `https://localhost:5173` |
 | `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
-| `npm test -w apps/web` | Vitest con jsdom; MSW hace fallar cualquier pedido sin handler |
+| `npm test -w apps/web` | Vitest en dos proyectos: `node` (`vmThreads`, tests sin navegador) y `jsdom` (`forks`, componentes, hooks y DOM); MSW hace fallar cualquier pedido sin handler. Para iterar rápido desde la raíz: `npm run test:web:changed` |
 
 ## Componentes base
 

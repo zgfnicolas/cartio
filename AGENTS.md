@@ -11,9 +11,13 @@ npm ci                  # dependencias (nunca npm install en CI)
 npm run dev             # web :5173 y API :3000
 npm run build           # compila los workspaces (shared y API); falla si no corre nada
 npm test                # tests de scripts/ y de los workspaces; falla si no corre nada
-npm run lint            # ESLint + Prettier
+npm run lint            # ESLint + Prettier en todo el repo
+npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto a origin/develop
+npm run test:api:unit   # unitarios de apps/api sin Docker
+npm run test:web:changed # tests de apps/web afectados por cambios respecto a origin/develop
 npm run typecheck       # tipos
 npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)
+npm run format:changed  # Prettier solo en archivos cambiados respecto a origin/develop
 npm run format:check    # falla si algo no tiene formato
 npm run db:generate -- --name <cambio>   # genera la migración desde el esquema (con permiso)
 npm run db:check        # verifica que el esquema y las migraciones coincidan
@@ -22,7 +26,7 @@ npm run db:seed         # recarga los datos de demo (con permiso)
 npm run agents:sync     # regenera reglas, skills y agentes de cada herramienta desde .agents/
 node --test "scripts/**/*.test.mjs"   # tests del guardia y del sync
 ```
-Antes de dar una tarea por terminada: `npm test`, `npm run lint` y `npm run typecheck` en verde.
+Verificación en dos niveles: durante cada fase del ticket usá los comandos acotados (`npm run lint:changed`, `npm run typecheck -w <workspace>` y tests afectados con `test:web:changed` / `test:api:unit` / archivo puntual); antes de abrir el PR verificá el workspace afectado (`npm run lint:changed`, `npm run typecheck`, `npm run build` si corresponde y tests del workspace: en `apps/api`, `npm test -w apps/api` con Testcontainers cuando tocás base/integración). Si cambiás `packages/shared`, `eslint.config.mjs` o `tsconfig.base.json` (o hasta que esté activo el CI de `#105`), corré `npm run lint` completo. La corrida total del monorepo va en CI y antes de cada release.
 Si un comando todavía no existe, el proyecto está en armado: revisá el plan activo en docs/plans/.
 
 ## Estructura

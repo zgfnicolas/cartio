@@ -16,7 +16,7 @@ Plan: `docs/plans/<n°>-<slug>.md`
 ## Checklist
 - [ ] El PR apunta a `develop` (o a `main` si es `release/*` o `hotfix/*`)
 - [ ] El título sigue Conventional Commits: `tipo(scope): descripción` en español
-- [ ] `npm test`, `npm run lint` y `npm run typecheck` pasan localmente
+- [ ] `npm run lint:changed` (o `npm run lint`), `npm run typecheck` y los tests del workspace afectado pasan localmente
 - [ ] Corrí `/evaluate` y resolví o justifiqué lo que reportó
 - [ ] Agregué tests para la lógica nueva (los de reglas de negocio citan el ID)
 - [ ] Los identificadores nuevos usan los nombres de GLOSSARY.md, en inglés

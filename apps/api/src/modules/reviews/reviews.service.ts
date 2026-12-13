@@ -383,22 +383,33 @@ export function createReviewsService({
           reviewItems = await tx.replaceReviewMenuItems(review.id, review.merchantId, nextItems);
         }
 
-        const saved = await tx.updateReviewContent(review.id, content, editedAt);
+        const embeddingTextChanged =
+          (content.title !== undefined && content.title !== review.title) ||
+          (content.body !== undefined && content.body !== review.body);
+        const saved = await tx.updateReviewContent(
+          review.id,
+          content,
+          editedAt,
+          embeddingTextChanged,
+        );
         // RN-14: solo cambia la diferencia; la cantidad de reseñas del comercio sigue igual.
         const overallDelta = input.overall === undefined ? 0 : input.overall - review.overall;
         await tx.applyMerchantScoreDelta(review.merchantId, overallDelta, 0, editedAt);
         await tx.applyMenuItemScoreDeltas(review.merchantId, itemDeltas, editedAt);
 
         return {
-          ...saved,
-          items: reviewItems,
-          createdAt: saved.createdAt.toISOString(),
-          editedAt: saved.editedAt ? saved.editedAt.toISOString() : null,
+          review: {
+            ...saved,
+            items: reviewItems,
+            createdAt: saved.createdAt.toISOString(),
+            editedAt: saved.editedAt ? saved.editedAt.toISOString() : null,
+          },
+          embeddingTextChanged,
         };
       });
 
-      await runEditedHook(updated.id);
-      return updated;
+      if (updated.embeddingTextChanged) await runEditedHook(updated.review.id);
+      return updated.review;
     },
 
     // RN-13: el autor borra su reseña cuando quiere. Borrado lógico: deja de verse y de contar, y

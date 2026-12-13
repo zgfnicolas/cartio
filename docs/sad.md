@@ -233,7 +233,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía y el mapa) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
 
 ### Búsqueda por cercanía (#94)
 
@@ -242,6 +242,13 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Consulta espacial:** acota con `ST_DWithin` sobre `(location::geography)` y ordena con el operador KNN `<->` sobre la expresión exacta del índice `ix_merchants_location_geography`, con desempate por `id` ascendente y `distanceMeters` redondeado a metros enteros en cada tarjeta (`nearbyMerchantCardSchema`). Compatible con PostGIS 3.3 (Supabase) y 3.7 (local).
 - **Paginación:** keyset sobre `(distancia exacta, id)` con cursor opaco en base64url (`400 invalid_cursor` ante manipulación).
 - **Código:** dentro del módulo `merchants`, en `merchants-nearby.{rules,repository,service,controller,routes}.ts`, compartiendo las condiciones de filtrado de comercios activos y la carga de horarios en lote con el listado en `merchants-listing-filters.repository.ts`.
+
+### Viewport del mapa (#96)
+
+- **Ruta:** `GET /api/v1/merchants/map` (montada antes de `GET /api/v1/merchants/:slug`), pública (`security: []`). Valida el rectángulo `west`, `south`, `east`, `north` en grados WGS 84 (`west < east`, `south < north`, tope de `1°` por lado) y admite los mismos filtros combinables que el listado público (`type`, `openNow`, `minScore`, `priceRange`, `tags`), con `limit` (`1..200`, `100` por defecto).
+- **Consulta espacial y orden:** usa `location && ST_MakeEnvelope(west, south, east, north, 4326)` sobre el índice GiST `ix_merchants_location` (compatible con PostGIS 3.3 en Supabase), ordena por Puntaje ajustado (RN-15, reutilizando `adjustedScore` de `merchants-listing.repository.ts`) + `id`, y devuelve `{ items, truncated }` con `location: { longitude, latitude }` en cada pin (`merchantMapPinSchema`).
+- **Caché:** `public, max-age=60` solo en `200` sin `Authorization` ni cookie (`Vary: Authorization, Cookie`); con sesión y en errores, `no-store`.
+- **Código:** dentro del módulo `merchants`, en `merchants-map.{repository,service,controller,routes}.ts`, compartiendo los filtros activos y horarios en lote en `merchants-listing-filters.repository.ts`.
 
 ### Vencimiento de los sellos (#49)
 
@@ -346,14 +353,21 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Asistente de IA
 - **Herramientas:** LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`).
+- **Herramientas internas (#100):** los cuatro nombres y sus argumentos Zod estrictos viven en `assistant-tools.ts`; el ejecutor recibe argumentos como `unknown`, valida antes de consultar y devuelve errores internos acotados, sin exponer SQL ni stack. Groq todavía no está conectado.
+- **Búsqueda:** productos y reseñas usan el mismo `multilingual-e5-small` que la ingesta, con `query: `; los repositorios de `menu`, `reviews` y `merchants` aplican visibilidad dentro de SQL. Los productos toman hasta 40 candidatos por similitud y reordenan por su Puntaje ajustado (RN-15); las reseñas quedan por similitud. Comercios no tienen embeddings: el texto busca coincidencias en nombre/descripción y los filtros de tipo, horario y radio vienen de SQL.
+- **Ficha del comercio:** `get_merchant` compone por servicios la ficha activa y hasta 50 productos disponibles, con precio, horarios y puntajes actuales. Las consultas no devuelven ubicación exacta ni datos de autores; las búsquedas cercanas usan el contexto confiable, redondeado a ~100 m, y no lo mandan al modelo. Si faltan vectores, se devuelve menos resultados, nunca texto inventado.
 - **Límites de uso:** sin historial (cada consulta es independiente), como máximo dos rondas de herramientas y un tope de tokens por respuesta. El plan gratuito permite unos 8.000 tokens por minuto para toda la app; ante un 429 se responde 503 sin descontar la consulta (RN-31).
 - **Embeddings:**
-  - `multilingual-e5-small` **cuantizado (int8)** en el proceso de la API;
-  - se descarga y carga bajo demanda en la primera consulta (37,9 s en frío; 596 ms en caché, medido en #31);
+  - `Xenova/multilingual-e5-small` **cuantizado (`q8`)** en el proceso de la API; `predev` y `prebuild` lo preparan en `apps/api/.cache/huggingface`, excluido de Git, y el runtime usa `local_files_only`;
+  - los pesos se cargan una sola vez bajo demanda en la primera tarea de ingesta, nunca al iniciar la API; el build falla si no puede preparar el modelo;
   - es un modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos, la búsqueda empeora sin dar error;
+  - el texto canónico de producto es nombre, descripción y etiquetas; el de reseña, título y cuerpo. El precio, el puntaje y los datos personales no forman parte del embedding;
+  - el alta y edición confirman primero el dato principal y encolan después el cálculo con concurrencia 1 y hasta 100 tareas pendientes. Si falla o se llena la cola, `embedding` queda `NULL`; al editar texto se invalida dentro de la transacción y el guardado condicional descarta resultados obsoletos;
+  - el backfill idempotente procesa solo filas `NULL`, hasta 500 por tipo por ejecución por defecto. Después de revisar `DATABASE_URL`, se puede invocar con `npm run backfill:embeddings -w apps/api -- --apply` (o ajustar el límite con `--limit`); no se ejecuta automáticamente ni se corrió durante el ticket;
   - el orden final usa el puntaje ajustado (RN-15).
 - **Chat en la web:** lee el SSE con `fetch` (`POST` con `Authorization`) y un parser propio sobre `ReadableStream`; los eventos se validan con los esquemas de `packages/shared` (ADR 0011). Sin Vercel AI SDK (ADR 0013).
 - **Memoria:** medida en Render (512 MB, #31): RSS pico **436,2 MB** y estable **422,6 MB** (~75–90 MB de margen, con `ONNXRUNTIME_NODE_INSTALL=skip`). Cargar bajo demanda en una sola instancia; plan B si luego no alcanzara: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
+  - La validación local de #99 confirmó que el build conserva el modelo `q8` en caché y que una inferencia desde `dist` funciona sin red (384 valores, norma ≈1). No se volvió a medir RSS en Render; el margen de #31 sigue siendo el único dato de producción.
 
 ### Empleados del comercio (#50)
 
@@ -364,6 +378,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### Modo caja
 
 - **Selector y caja web (#85):** `GET /api/v1/me/merchant-memberships` lista las membresías del cliente verificado de la sesión con el nombre, rol y estado de cada comercio. `/caja` permite elegir un comercio activo y `/caja/[merchantId]` toma el comercio de la ruta. La caja pide el nombre de pila con la vista previa y confirma con el endpoint existente y una clave de idempotencia por intento. El token del cliente se mantiene en memoria durante el flujo.
+- **QR del comercio en caja (#86):** `"Cobrar con sello"` emite `POST /api/v1/merchants/:merchantId/qr` bajo demanda (`gcTime: 0`), lo renueva cada 30 s sin re-emitir al enfocar ni reconectar, y consulta `GET /api/v1/merchants/:merchantId/qr/:jti` cada 2 s manteniendo la consulta de los `jti` anteriores vigentes (< 60 s) para no perder escaneos en el borde de la rotación (RN-03). Al vencer en el servidor o a los 60 s se oculta el QR y se detienen emisión y polling hasta regenerar; ante `403`/`404` se bloquea la caja y se revalidan membresías (RN-21, RN-24).
 
 - **Anulación de visitas (#53):** el dueño verificado de un comercio activo usa `POST /api/v1/merchants/:merchantId/visits/:visitId/void` y envía un motivo de 5 a 500 caracteres. La API bloquea la visita y el sello, vuelve a verificar los permisos y exige un sello sin consumir y una visita dentro de las 24 h. Escribe la anulación en ambas filas en la misma transacción. La visita sigue ocupando el día (RN-02, RN-25).
 - Si existe una reseña, la transacción crea una denuncia a nombre del dueño, conserva la denuncia previa si sigue abierta o reabre la misma fila si estaba resuelta. La reseña conserva su estado de publicación y la moderación decide sobre ella (RN-16). El evento `visit.voided` se registra después del commit con identificadores.

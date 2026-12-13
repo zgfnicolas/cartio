@@ -6,8 +6,13 @@ import {
   type UpdateMenuCategoryRequest,
   type UpdateMenuItemRequest,
 } from '@cartio/shared';
+import type { EmbeddingTaskQueue } from '../assistant/assistant-embeddings.ts';
 import { isImagePath, type ImageStorage } from '../../lib/storage/storage.ts';
-import type { MenuRepository, MenuTransactionRepository } from './menu.repository.ts';
+import type {
+  MenuItemEmbeddingSource,
+  MenuRepository,
+  MenuTransactionRepository,
+} from './menu.repository.ts';
 
 export class MenuNotFoundError extends Error {}
 export class MenuConflictError extends Error {}
@@ -18,10 +23,29 @@ export type MenuUnitOfWork = <T>(
 ) => Promise<T>;
 
 type Dependencies = {
-  repository: Pick<MenuRepository, 'findPublicBySlug' | 'findManagedMenu' | 'findOwnedMenuItem'>;
+  repository: Pick<
+    MenuRepository,
+    | 'findPublicBySlug'
+    | 'findManagedMenu'
+    | 'findOwnedMenuItem'
+    | 'findMenuItemEmbeddingSource'
+    | 'listMenuItemsMissingEmbeddings'
+    | 'saveMenuItemEmbeddingIfCurrent'
+  >;
   withTransaction: MenuUnitOfWork;
   storage: ImageStorage;
   consumePhotoQuota: (userId: string) => void;
+  embedding?: {
+    queue: EmbeddingTaskQueue;
+    embed: (source: MenuItemEmbeddingSource) => Promise<number[]>;
+    logger?: {
+      warn(fields: {
+        event: 'assistant.embedding_queue_full';
+        entity: 'menu_item';
+        id: string;
+      }): void;
+    };
+  };
   now?: () => Date;
 };
 
@@ -106,8 +130,26 @@ export function createMenuService({
   withTransaction,
   storage,
   consumePhotoQuota,
+  embedding,
   now = () => new Date(),
 }: Dependencies) {
+  function enqueueEmbedding(itemId: string) {
+    if (!embedding) return;
+    const enqueued = embedding.queue.enqueue(`menu_item:${itemId}`, async () => {
+      const source = await repository.findMenuItemEmbeddingSource(itemId);
+      if (!source) return;
+      const vector = await embedding.embed(source);
+      await repository.saveMenuItemEmbeddingIfCurrent(source, vector);
+    });
+    if (!enqueued) {
+      embedding.logger?.warn({
+        event: 'assistant.embedding_queue_full',
+        entity: 'menu_item',
+        id: itemId,
+      });
+    }
+  }
+
   async function assertOwned(
     transaction: MenuTransactionRepository,
     userId: string,
@@ -168,12 +210,14 @@ export function createMenuService({
     },
 
     async createItem(userId: string, merchantId: string, input: CreateMenuItemRequest) {
-      return withTransaction(async (transaction) => {
+      const item = await withTransaction(async (transaction) => {
         await assertOwned(transaction, userId, merchantId);
         const item = await transaction.createItem(merchantId, input);
         if (!item) throw new MenuNotFoundError();
-        return toMenuItem(item, storage);
+        return item;
       });
+      enqueueEmbedding(item.id);
+      return toMenuItem(item, storage);
     },
 
     async updateItem(
@@ -182,12 +226,14 @@ export function createMenuService({
       itemId: string,
       input: UpdateMenuItemRequest,
     ) {
-      return withTransaction(async (transaction) => {
+      const updated = await withTransaction(async (transaction) => {
         await assertOwned(transaction, userId, merchantId);
-        const item = await transaction.updateItem(merchantId, itemId, input);
-        if (!item) throw new MenuNotFoundError();
-        return toMenuItem(item, storage);
+        const result = await transaction.updateItem(merchantId, itemId, input);
+        if (!result) throw new MenuNotFoundError();
+        return result;
       });
+      if (updated.embeddingTextChanged) enqueueEmbedding(updated.item.id);
+      return toMenuItem(updated.item, storage);
     },
 
     async reorderItems(
