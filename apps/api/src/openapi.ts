@@ -66,6 +66,8 @@ import {
   merchantSlugSchema,
   merchantStaffListResponseSchema,
   merchantStaffMemberSchema,
+  merchantMembershipsQuerySchema,
+  merchantMembershipsResponseSchema,
   menuItemPhotoResponseSchema,
   menuItemResponseSchema,
   menuResponseSchema,
@@ -111,6 +113,7 @@ import {
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
+import { merchantMembershipsPath } from './modules/merchants/merchants-memberships.routes.ts';
 import { emptyCashierRedemptionQuerySchema } from './modules/redemptions/redemptions-cashier.routes.ts';
 import { stampCardsPath } from './modules/redemptions/redemptions-cards.routes.ts';
 import {
@@ -367,6 +370,23 @@ registry.registerPath({
 
 // Perfil (#40): todos los roles con sesión, también sin el email verificado (RN-22).
 const profilePath = profilePaths.base;
+registry.registerPath({
+  method: 'get',
+  path: `${profilePath}${merchantMembershipsPath}`,
+  description: 'Lista los comercios a los que pertenece el operador verificado, con su estado.',
+  security: [{ bearerToken: [] }],
+  request: { query: merchantMembershipsQuerySchema },
+  responses: {
+    200: {
+      description: 'Membresías propias',
+      content: { 'application/json': { schema: merchantMembershipsResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'Solo los clientes verificados pueden consultar sus membresías' },
+    503: { description: 'El servicio de sesión no está disponible' },
+  },
+});
 const photoPath = `${profilePaths.base}${profilePaths.photo}`;
 const profileSuccess = {
   description: 'Perfil del usuario con sesión; photoUrl es la URL pública de la foto o null',

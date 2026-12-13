@@ -15,6 +15,7 @@ export const routes = {
   myQr: '/mi-qr',
   scan: '/escanear',
   stamps: '/mis-sellos',
+  cashier: '/caja',
   ...webPaths,
 } as const;
 
@@ -30,6 +31,10 @@ export function loginPath(next: string): string {
 /** Ficha pública de un comercio: `/comercios/<slug>`. */
 export function merchantPath(slug: string): string {
   return `/comercios/${encodeURIComponent(slug)}`;
+}
+
+export function cashierPath(merchantId: string): string {
+  return `${routes.cashier}/${encodeURIComponent(merchantId)}`;
 }
 
 /** Pantalla privada de un canje del cliente: `/canjes/<redemptionId>`. */

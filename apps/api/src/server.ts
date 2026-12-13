@@ -25,6 +25,9 @@ import { createDeactivationRouter } from './modules/auth/auth-deactivation.route
 import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
 import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
 import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
+import { createMerchantMembershipsRepository } from './modules/merchants/merchants-memberships.repository.ts';
+import { createMerchantMembershipsRouter } from './modules/merchants/merchants-memberships.routes.ts';
+import { createMerchantMembershipsService } from './modules/merchants/merchants-memberships.service.ts';
 import { createProfileService } from './modules/auth/auth-profile.service.ts';
 import { createAccountRateLimits } from './modules/auth/auth-rate-limits.ts';
 import {
@@ -241,6 +244,12 @@ profile.use(
   ),
 );
 profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
+profile.use(
+  createMerchantMembershipsRouter(
+    createMerchantMembershipsService(createMerchantMembershipsRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
+);
 profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?? authUnavailable));
 profile.use(
   createStampCardsRouter(
