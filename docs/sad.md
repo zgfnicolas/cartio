@@ -348,12 +348,16 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Herramientas:** LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`).
 - **Límites de uso:** sin historial (cada consulta es independiente), como máximo dos rondas de herramientas y un tope de tokens por respuesta. El plan gratuito permite unos 8.000 tokens por minuto para toda la app; ante un 429 se responde 503 sin descontar la consulta (RN-31).
 - **Embeddings:**
-  - `multilingual-e5-small` **cuantizado (int8)** en el proceso de la API;
-  - se descarga y carga bajo demanda en la primera consulta (37,9 s en frío; 596 ms en caché, medido en #31);
+  - `Xenova/multilingual-e5-small` **cuantizado (`q8`)** en el proceso de la API; `predev` y `prebuild` lo preparan en `apps/api/.cache/huggingface`, excluido de Git, y el runtime usa `local_files_only`;
+  - los pesos se cargan una sola vez bajo demanda en la primera tarea de ingesta, nunca al iniciar la API; el build falla si no puede preparar el modelo;
   - es un modelo asimétrico: las preguntas se embeben con el prefijo `query: ` y los productos y reseñas con `passage: `; sin prefijos, la búsqueda empeora sin dar error;
+  - el texto canónico de producto es nombre, descripción y etiquetas; el de reseña, título y cuerpo. El precio, el puntaje y los datos personales no forman parte del embedding;
+  - el alta y edición confirman primero el dato principal y encolan después el cálculo con concurrencia 1 y hasta 100 tareas pendientes. Si falla o se llena la cola, `embedding` queda `NULL`; al editar texto se invalida dentro de la transacción y el guardado condicional descarta resultados obsoletos;
+  - el backfill idempotente procesa solo filas `NULL`, hasta 500 por tipo por ejecución por defecto. Después de revisar `DATABASE_URL`, se puede invocar con `npm run backfill:embeddings -w apps/api -- --apply` (o ajustar el límite con `--limit`); no se ejecuta automáticamente ni se corrió durante el ticket;
   - el orden final usa el puntaje ajustado (RN-15).
 - **Chat en la web:** lee el SSE con `fetch` (`POST` con `Authorization`) y un parser propio sobre `ReadableStream`; los eventos se validan con los esquemas de `packages/shared` (ADR 0011). Sin Vercel AI SDK (ADR 0013).
 - **Memoria:** medida en Render (512 MB, #31): RSS pico **436,2 MB** y estable **422,6 MB** (~75–90 MB de margen, con `ONNXRUNTIME_NODE_INSTALL=skip`). Cargar bajo demanda en una sola instancia; plan B si luego no alcanzara: calcular los embeddings fuera de la API y buscar con texto completo de PostgreSQL.
+  - La validación local de #99 confirmó que el build conserva el modelo `q8` en caché y que una inferencia desde `dist` funciona sin red (384 valores, norma ≈1). No se volvió a medir RSS en Render; el margen de #31 sigue siendo el único dato de producción.
 
 ### Empleados del comercio (#50)
 

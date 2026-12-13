@@ -24,6 +24,11 @@ type ItemRow = {
   reviewCount: number;
   archivedAt: Date | null;
 };
+export type MenuItemEmbeddingSource = Pick<ItemRow, 'id' | 'name' | 'description' | 'tags'>;
+export type UpdatedMenuItem = {
+  item: ItemRow;
+  embeddingTextChanged: boolean;
+};
 
 const itemColumns = {
   id: menuItems.id,
@@ -165,6 +170,50 @@ export function createMenuRepository(db: MenuDb) {
       return item;
     },
 
+    async findMenuItemEmbeddingSource(itemId: string) {
+      const [item] = await db
+        .select({
+          id: menuItems.id,
+          name: menuItems.name,
+          description: menuItems.description,
+          tags: menuItems.tags,
+        })
+        .from(menuItems)
+        .where(eq(menuItems.id, itemId));
+      return item;
+    },
+
+    async listMenuItemsMissingEmbeddings(limit: number) {
+      return db
+        .select({
+          id: menuItems.id,
+          name: menuItems.name,
+          description: menuItems.description,
+          tags: menuItems.tags,
+        })
+        .from(menuItems)
+        .where(isNull(menuItems.embedding))
+        .orderBy(menuItems.id)
+        .limit(limit);
+    },
+
+    async saveMenuItemEmbeddingIfCurrent(source: MenuItemEmbeddingSource, embedding: number[]) {
+      const [updated] = await db
+        .update(menuItems)
+        .set({ embedding })
+        .where(
+          and(
+            eq(menuItems.id, source.id),
+            eq(menuItems.name, source.name),
+            sql`${menuItems.description} IS NOT DISTINCT FROM ${source.description}`,
+            eq(menuItems.tags, [...source.tags]),
+            isNull(menuItems.embedding),
+          ),
+        )
+        .returning({ id: menuItems.id });
+      return updated !== undefined;
+    },
+
     async lockOwnedMenu(userId: string, merchantId: string) {
       return lockOwnedMenu(db, userId, merchantId);
     },
@@ -295,6 +344,30 @@ export function createMenuRepository(db: MenuDb) {
           );
         if (!category) return undefined;
       }
+      const [previous] = await db
+        .select({
+          id: menuItems.id,
+          name: menuItems.name,
+          description: menuItems.description,
+          tags: menuItems.tags,
+        })
+        .from(menuItems)
+        .where(
+          and(
+            eq(menuItems.id, itemId),
+            eq(menuItems.merchantId, merchantId),
+            isNull(menuItems.archivedAt),
+          ),
+        )
+        .for('update');
+      if (!previous) return undefined;
+
+      const embeddingTextChanged =
+        (patch.name !== undefined && patch.name !== previous.name) ||
+        (patch.description !== undefined && patch.description !== previous.description) ||
+        (patch.tags !== undefined &&
+          (patch.tags.length !== previous.tags.length ||
+            patch.tags.some((tag, index) => tag !== previous.tags[index])));
       const values = {
         ...(patch.categoryId !== undefined && { categoryId: patch.categoryId }),
         ...(patch.name !== undefined && { name: patch.name }),
@@ -302,6 +375,7 @@ export function createMenuRepository(db: MenuDb) {
         ...(patch.priceCents !== undefined && { priceCents: patch.priceCents }),
         ...(patch.tags !== undefined && { tags: patch.tags }),
         ...(patch.sortOrder !== undefined && { sortOrder: patch.sortOrder }),
+        ...(embeddingTextChanged && { embedding: null }),
       };
       const [item] = await db
         .update(menuItems)
@@ -314,7 +388,7 @@ export function createMenuRepository(db: MenuDb) {
           ),
         )
         .returning(itemColumns);
-      return item;
+      return item ? { item, embeddingTextChanged } : undefined;
     },
 
     async reorderItems(merchantId: string, categoryId: string, itemIds: readonly string[]) {
