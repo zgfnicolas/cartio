@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
@@ -58,7 +59,13 @@ const accesses = [
 ] as const;
 
 function AccessList({ emailVerified }: { emailVerified: boolean }) {
-  const visibleAccesses = accesses.filter(({ verifiedOnly }) => !verifiedOnly || emailVerified);
+  const memberships = useMerchantMemberships(emailVerified);
+  const visibleAccesses = [
+    ...accesses.filter(({ verifiedOnly }) => !verifiedOnly || emailVerified),
+    ...(emailVerified && memberships.isSuccess && memberships.data.items.length > 0
+      ? [{ href: routes.cashier, label: 'Modo caja' }]
+      : []),
+  ];
   return (
     <nav aria-label="Tus accesos">
       <Card className="gap-0 p-0">

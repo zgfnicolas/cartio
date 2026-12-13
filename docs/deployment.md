@@ -171,13 +171,38 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 
 ## Seed
 
-- **Qué hace:** vacía y recarga la base (`npm run db:seed`). Se niega a correr contra una base remota sin `SEED_ALLOW_REMOTE=1`. "Local" es un host `localhost`, `127.0.0.1` o `db`. `SEED_ALLOW_REMOTE=1` va solo en la terminal de quien lo corre, **nunca** en Render ni en Vercel.
-- **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.**
+- **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:
+  - `SEED_ALLOW_REMOTE=1`;
+  - `SEED_CONFIRM_TARGET` igual al destino (`host:puerto/base`, el mismo que imprime al empezar y que se ve en la `DATABASE_URL` sin usuario ni contraseña). Así una `DATABASE_URL` de producción cargada por error no se vacía sin que alguien la haya escrito a propósito;
+  - que `NODE_ENV` no sea `production`.
+
+  Rechaza también una `DATABASE_URL` con `?host=` en la consulta, que haría pasar una base remota por local. Todos los guardias están en `apps/api/src/db/seed/seed-config.ts`, con su test.
+- **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.** Borra todo lo cargado a mano (cuentas, sesiones, reseñas).
+- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
+- **Fotos:** el seed las sube al bucket `images` de Supabase Storage (unos 400 archivos, 47 MB, de los 1.024 MB del plan gratuito). Hace falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del **mismo proyecto** que `DATABASE_URL`: el seed lo comprueba (el id del proyecto tiene que estar en el usuario `postgres.<id>` del pooler o en el host) y se niega si no coincide, porque la clave de servicio escribe en ese Storage. Con una base local nunca sube fotos. Sin las claves carga los datos y avisa que no sube las fotos.
+  - Las rutas son fijas y se suben con `upsert`: repetir el seed sobrescribe.
+  - Antes de subir, prueba la conexión a la base y valida que estén todos los archivos de `apps/api/src/db/seed/assets/`; si algo falla, no sube ni borra nada.
+  - Los archivos que no sean del seed (por ejemplo, fotos subidas a mano) quedan huérfanos en el bucket: se borran desde el panel de Supabase.
+  - Las fotos son de Unsplash, con su autor en `assets/CREDITS.md`.
+- **Variables y cómo correrlo:** en la terminal de quien lo corre, sin guardarlas en ningún archivo del repo:
+  ```powershell
+  $env:DATABASE_URL = Read-Host "pooler (modo sesión, puerto 5432)"
+  $env:SUPABASE_URL = "https://<proyecto>.supabase.co"
+  $env:SUPABASE_SERVICE_ROLE_KEY = Read-Host "service_role"
+  $env:DEMO_SEED_PASSWORD = Read-Host "contraseña de demo"
+  $env:ADMIN_SEED_PASSWORD = Read-Host "contraseña del admin"
+  $env:SEED_ALLOW_REMOTE = "1"
+  $env:SEED_CONFIRM_TARGET = "<host>:5432/postgres"   # el destino de la DATABASE_URL, sin usuario ni clave
+  npm run db:seed
+  ```
+  - El usuario del pooler es `postgres.<proyecto>`, con el id del proyecto. Si la contraseña tiene símbolos (`@ : / # ?`), van codificados en la URL.
+  - Un error `28P01` es la contraseña o el usuario de `DATABASE_URL`.
 - **Usuarios:**
   - los de la demo se crean con el email verificado, para no depender de los mails;
   - sus emails usan el dominio `.invalid`, así ningún mail de recuperación le llega a una persona real;
-  - los clientes usan `DEMO_SEED_PASSWORD` (en `cartio-dev`, el seed actual usa solo esta: `ADMIN_SEED_PASSWORD` llega con #104);
-  - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno;
+  - los de los guiones son `ana@` (clienta), `bruno@` (empleado de dos comercios), `carla@` (dueña de Café Aurora) y `admin@`, todos con `@cartio-demo.invalid`;
+  - los clientes, empleados y dueños usan `DEMO_SEED_PASSWORD`;
+  - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno y distinta de la anterior en una base remota;
   - después de la presentación se rotan las dos contraseñas en producción.
 
 ## Release

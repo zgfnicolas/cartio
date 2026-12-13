@@ -14,6 +14,7 @@ export type QrDetector = {
 export type QrCameraScannerProps = {
   onDetect: (rawValue: string) => void;
   onCameraError: (reason: CameraErrorReason) => void;
+  viewportLabel?: string;
   /** Solo para tests: permite inyectar un detector simulado. */
   createDetector?: () => Promise<QrDetector>;
 };
@@ -46,6 +47,7 @@ function stopStream(stream: MediaStream | null) {
 export function QrCameraScanner({
   onDetect,
   onCameraError,
+  viewportLabel = 'Visor de cámara para escanear el QR del comercio',
   createDetector = createDefaultDetector,
 }: QrCameraScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -166,7 +168,7 @@ export function QrCameraScanner({
         ref={videoRef}
         playsInline
         muted
-        aria-label="Visor de cámara para escanear el QR del comercio"
+        aria-label={viewportLabel}
         className="absolute inset-0 size-full object-cover"
       />
     </CameraViewport>

@@ -5,7 +5,17 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
-- Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear ni el ingreso, y reemplaza el pie suelto del inicio.
+- Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear, el Modo caja ni el ingreso, y reemplaza el pie suelto del inicio.
+- Selector de comercio y Modo caja con el QR del cliente (#85): los dueños y empleados verificados pueden elegir uno de sus comercios activos, escanear el QR y confirmar el sello después de ver el nombre de pila del cliente. Los comercios desactivados aparecen sin acceso a caja.
+- Seed de demo grande y realista (#104, spec #27):
+  - 30 comercios ficticios de Corrientes capital (6 por tipo), con direcciones y coordenadas reales, horarios, menús de 280 platos con precios de 2026 y 35 recompensas;
+  - 42 personas (1 admin, 10 dueños, 6 empleados y 25 clientes, entre ellos `ana@`, `bruno@` y `carla@` del guion) y su historial: unas 1.070 visitas con sello (RN-01 a RN-09), canjes, unas 390 reseñas con fotos, respuestas del dueño y denuncias (RN-10 a RN-18, RN-25), y favoritos;
+  - determinista (semilla fija, ids fijos, fechas relativas a ahora) y cargado en una transacción que verifica 37 reglas de negocio antes de confirmar;
+  - el comercio B del guion queda a 43 m de Devlights (Junín 1250) y el A a 87 m, dentro de los 150 m de RN-04, y las reseñas, el asado y los comercios "Nuevo" que pide el guion no dependen de la fecha de la corrida;
+  - 102 fotos de Unsplash (créditos en `assets/CREDITS.md`), 30 logos generados y 31 avatares ilustrados de DiceBear (CC0), que el seed sube al bucket `images` con `SEED_ALLOW_REMOTE=1`; antes de subir prueba la conexión y valida los archivos;
+  - `ADMIN_SEED_PASSWORD` obligatoria y distinta de `DEMO_SEED_PASSWORD` en una base remota;
+  - `docs/demo-data.md`: catálogo de las 42 cuentas por rol (con los comercios de cada dueño y empleado), los 30 comercios y qué probar con cada cuenta, y de dónde sale cada contraseña (nunca en el repo); un test avisa si el catálogo cambia y el documento no;
+  - contra una base remota, además de `SEED_ALLOW_REMOTE=1` exige `SEED_CONFIRM_TARGET` con el destino, rechaza `NODE_ENV=production` y `?host=` en la URL, y solo sube fotos si el proyecto de Storage es el de la base (`seed-config.ts`, con test).
 - Un solo flujo "Sumar sello" (#220): "Mis sellos" tiene un botón "Sumar sello" visible con y sin cartones (abre `/escanear` en el celular y `/mi-qr` en escritorio), y las dos pantallas comparten el título y el selector "Escanear | Mi QR". La barra inferior del celular deja de tener "Escanear" y "Mi QR". Sin cambios en las reglas ni en la API.
 - Referencias del rango de precio (#190, Spec #22):
   - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
