@@ -255,6 +255,8 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     // 3) Paso submitting mientras espera la lectura nueva del GPS + axe.
     await user.click(screen.getByRole('button', { name: 'Simular QR' }));
     await screen.findByRole('heading', { level: 1, name: 'Confirmando tu visita' });
+    // #220: sin selector mientras se confirma la visita.
+    expect(screen.queryByRole('navigation', { name: 'Método para sumar el sello' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Validando ubicación y QR…');
     await expectNoAxeViolations(container);
 
@@ -272,6 +274,17 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     expect(capturedIdempotency).toBeTruthy();
 
     await expectNoAxeViolations(container);
+  });
+
+  it('#220 muestra el selector con "Escanear" marcado', async () => {
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    renderWithSession(<ScanMerchantQrScreen />, signedInTab());
+
+    await screen.findByRole('heading', { level: 1, name: 'Escaneá el QR de la caja' });
+    const nav = screen.getByRole('navigation', { name: 'Método para sumar el sello' });
+    const current = within(nav).getByRole('link', { name: 'Escanear' });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
   });
 
   it('rn04 pide la ubicación primero y la cámara después, nunca a la vez', async () => {
@@ -716,6 +729,7 @@ describe('ScanMerchantQrScreen y /escanear', screenTimeout, () => {
     expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     expect(screen.queryByRole('button', { name: 'Activar cámara y ubicación' })).toBeNull();
     expect(getPosition).not.toHaveBeenCalled();
+    expect(screen.queryByRole('navigation', { name: 'Método para sumar el sello' })).toBeNull();
     await expectNoAxeViolations(container);
   });
 

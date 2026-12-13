@@ -89,7 +89,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Escanear', 'Mis sellos', 'Mi QR', 'Perfil']);
+    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();
@@ -113,15 +113,15 @@ describe('AppShell', () => {
     }
   });
 
-  it('rn27 el admin no ve Mi QR en la barra inferior', async () => {
+  it('rn27 el admin no ve Mi QR en la barra superior', async () => {
     renderSignedInAt('/', buildProfile({ role: 'admin' }));
 
     await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
-    const bottom = screen.getByRole('navigation', {
-      name: 'Principal, barra inferior',
+    const top = screen.getByRole('navigation', {
+      name: 'Principal',
       hidden: true,
     });
-    expect(within(bottom).queryByRole('link', { name: 'Mi QR', hidden: true })).toBeNull();
+    expect(within(top).queryByRole('link', { name: 'Mi QR', hidden: true })).toBeNull();
   });
 
   it('mientras se recupera la sesión muestra las barras con la cuenta en esqueleto', () => {

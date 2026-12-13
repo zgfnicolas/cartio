@@ -67,6 +67,23 @@ function HistorySkeleton() {
   );
 }
 
+/**
+ * Única entrada al flujo "Sumar sello" (#220). En el celular abre Escanear y desde `md` abre Mi QR
+ * (en escritorio no hay forma cómoda de escanear): se ve un solo enlace por tamaño.
+ */
+function AddStampButton({ variant }: { variant: 'default' | 'secondary' }) {
+  return (
+    <>
+      <Button asChild variant={variant} className="md:hidden">
+        <Link href={routes.scan}>Sumar sello</Link>
+      </Button>
+      <Button asChild variant={variant} className="hidden md:inline-flex">
+        <Link href={routes.myQr}>Sumar sello</Link>
+      </Button>
+    </>
+  );
+}
+
 /** Pantalla privada "Mis sellos" del cliente: cartones por comercio e historial de visitas (HU-08). */
 export function MyStampsScreen() {
   const router = useRouter();
@@ -211,6 +228,16 @@ export function MyStampsScreen() {
         </p>
       </div>
 
+      <AddStampButton
+        variant={
+          activeTab === 'cards' &&
+          profile.emailVerified &&
+          firstPrimaryRedeemMerchantId !== undefined
+            ? 'secondary'
+            : 'default'
+        }
+      />
+
       <SegmentedTabs
         value={activeTab}
         onValueChange={(value) => {
@@ -245,23 +272,7 @@ export function MyStampsScreen() {
               </Button>
             </Card>
           ) : sortedCards.length === 0 ? (
-            <EmptyState
-              icon={<WalletCards />}
-              title="Tu primer sello te espera"
-              action={
-                <div className="flex flex-col items-center gap-2">
-                  <Button asChild>
-                    <Link href={routes.scan}>Escanear QR del comercio</Link>
-                  </Button>
-                  <Link
-                    href={routes.myQr}
-                    className="inline-flex min-h-11 items-center justify-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
-                  >
-                    O mostrá tu QR en la caja
-                  </Link>
-                </div>
-              }
-            >
+            <EmptyState icon={<WalletCards />} title="Tu primer sello te espera">
               Cuando pagues en un comercio de Cartio, pedile a la caja el QR y escanealo. Cada
               visita suma un sello.
             </EmptyState>

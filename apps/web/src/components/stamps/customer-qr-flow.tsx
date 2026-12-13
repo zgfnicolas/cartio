@@ -129,8 +129,11 @@ export function CustomerQrFlow({ name }: { name: string }) {
       ? 'Se renueva en'
       : 'Esperando renovación';
 
+  // Sin selector mientras se confirma la visita, como en Escanear: salir desarma la espera (#220).
+  const confirming = view === 'waiting' && !timedOut && !confirmation.visit;
+
   return (
-    <MyQrLayout title={confirmation.visit || view === 'waiting' ? 'Sumar sello' : 'Mi QR'}>
+    <MyQrLayout showMethodNav={!confirming}>
       {/*
         Una sola región `status`, montada desde el principio: muchos lectores de pantalla no anuncian
         una región que aparece ya con el texto adentro.

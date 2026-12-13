@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Plus,
   QrCode,
-  ScanLine,
   Sparkles,
   Stamp,
   Store,
@@ -72,20 +71,6 @@ export const clientDestinations = [
     prefixes: ['/comercios'],
   },
   {
-    // Provisorio (#208): hoy ninguna pantalla enlaza a `/escanear`. Según el artefacto se entra
-    // por "Escanear QR del comercio" del Inicio y "Sumar sello" de la ficha y el cartón: cuando
-    // #81 los encienda, este destino se saca (si no, la barra tendría seis). Solo celular: en
-    // escritorio no se escanea.
-    id: 'scan',
-    label: 'Escanear',
-    href: routes.scan,
-    icon: ScanLine,
-    placement: 'bottom',
-    // Pide sesión y es del cliente: ni el visitante ni el admin lo ven (RN-27).
-    audience: ['customer'],
-    ready: true,
-  },
-  {
     id: 'assistant',
     label: 'Asistente',
     href: '/asistente', // #102
@@ -105,14 +90,13 @@ export const clientDestinations = [
     ready: true,
   },
   {
-    // El artefacto abre Mi QR desde el inicio y el perfil, no desde la barra inferior. Va en las dos
-    // barras de forma provisoria (#207, decisión 6) hasta que el inicio tenga sus botones y se
-    // unan Escanear y Mi QR en un solo flujo con su propio acceso: ese ticket lo vuelve a sacar.
+    // Solo en la barra superior, como `05-sello-desktop`. En el celular se entra por "Sumar sello" de
+    // Mis sellos o por el perfil (#220); ahí la barra inferior no lleva Escanear ni Mi QR.
     id: 'my-qr',
     label: 'Mi QR',
     href: routes.myQr,
     icon: QrCode,
-    placement: 'both',
+    placement: 'top',
     // Pide sesión: el visitante no lo ve (entraría al login) y el admin tampoco (RN-27).
     audience: ['customer'],
     ready: true,

@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Un solo flujo "Sumar sello" (#220): "Mis sellos" tiene un botón "Sumar sello" visible con y sin cartones (abre `/escanear` en el celular y `/mi-qr` en escritorio), y las dos pantallas comparten el título y el selector "Escanear | Mi QR". La barra inferior del celular deja de tener "Escanear" y "Mi QR". Sin cambios en las reglas ni en la API.
 - Referencias del rango de precio (#190, Spec #22):
   - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
   - los chips de "Rango de precio" de la hoja de filtros muestran el símbolo y la referencia ("`$$` · hasta $15.000") con la leyenda "Gasto por persona.", y su nombre accesible vuelve a ser el texto visible (WCAG 2.5.3);
@@ -21,7 +22,6 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - `/mi-qr` es un flujo a pantalla completa en el celular, con la barra "✕ Título" (`FlowHeader` y las barras de `AppShell`, que entraron con #208);
   - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
   - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
-  - Mi QR en la barra inferior del cliente, de forma provisoria hasta unir Escanear y Mi QR en un solo flujo (`RN-27`: el admin no lo ve);
   - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
 - Denunciar reseñas en la ficha pública del comercio (#84): acción para clientes con email verificado, motivo validado de 5 a 500 caracteres, confirmación y mensajes específicos para denuncia repetida y límite diario de 10 denuncias.
 - Cancelaciones automáticas de canjes por otras reglas (#59):
@@ -175,7 +175,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Cambiado
 - Escanear y sus resultados según el artefacto de diseño (#208, solo la web):
-  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior. Destino provisorio "Escanear" en la barra inferior del cliente con sesión (RN-27), hasta que #81 encienda el Inicio;
+  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior;
   - los permisos de ubicación y cámara se piden juntos al tocar "Activar cámara y ubicación", primero la ubicación: si se niega, no se abre la cámara (RN-04). Al leer el QR se toma una lectura nueva, que es la que viaja a la API (RNF-09);
   - componentes nuevos: `FlowHeader`, `ResultScreen` (círculo de 96 px, foco en el título, acciones al pie), `CameraViewport` (visor de 300 px, cargado sin zxing-wasm), tono `plain` de `Banner` y el hook `useResendVerification`, que comparten el aviso de verificación y la pantalla de "sin verificar" (RN-22);
   - cada resultado (RN-02, RN-03, RN-04, RN-08, RN-22, cámara y comercio no encontrado) es una pantalla de resultado con su antetítulo, título, texto y acciones; el éxito va sin tarjeta ("Sumaste un sello", con la fecha de vencimiento en hora de Argentina, RN-40). Los textos van sin el nombre del comercio, que la web no tiene;
