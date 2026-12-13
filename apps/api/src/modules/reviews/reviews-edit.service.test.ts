@@ -145,6 +145,7 @@ describe('edición de reseñas (RN-13, RN-14)', () => {
       reviewId,
       { overall: 2, food: null, title: 'Mejor de lo que pensaba' },
       now,
+      true,
     );
     expect(tx.applyMerchantScoreDelta).toHaveBeenCalledWith(merchantId, -2, 0, now);
     expect(tx.applyMenuItemScoreDeltas).toHaveBeenCalledWith(merchantId, [], now);
@@ -234,12 +235,33 @@ describe('edición de reseñas (RN-13, RN-14)', () => {
       },
     });
     await expect(
-      context.service.updateReview(customerId, reviewId, { overall: 5 }),
+      context.service.updateReview(customerId, reviewId, {
+        overall: 5,
+        title: 'Un cambio de texto',
+      }),
     ).resolves.toBeDefined();
     expect(sawCommit).toBe(true);
     expect(context.logger.warn).toHaveBeenCalledWith(
       { event: 'review.post_edit_hook_failed', reviewId, errorName: 'Error' },
       expect.any(String),
+    );
+  });
+
+  it('recalcula el embedding solo cuando cambian el título o el cuerpo', async () => {
+    const onReviewEdited = vi.fn();
+    const { service, tx } = setup({ onReviewEdited });
+
+    await service.updateReview(customerId, reviewId, { overall: 3 });
+    expect(onReviewEdited).not.toHaveBeenCalled();
+    expect(tx.updateReviewContent).toHaveBeenLastCalledWith(reviewId, { overall: 3 }, now, false);
+
+    await service.updateReview(customerId, reviewId, { title: 'Un título nuevo' });
+    expect(onReviewEdited).toHaveBeenCalledExactlyOnceWith(reviewId);
+    expect(tx.updateReviewContent).toHaveBeenLastCalledWith(
+      reviewId,
+      { title: 'Un título nuevo' },
+      now,
+      true,
     );
   });
 });

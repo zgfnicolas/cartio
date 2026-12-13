@@ -327,4 +327,50 @@ describe('menú del comercio', () => {
     const [stored] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
     expect(stored?.name).toBe(item.name);
   });
+
+  it('invalida el embedding al cambiar texto y conserva el vector en cambios de precio', async () => {
+    const merchant = await createTestMerchant();
+    const owner = await createUser(db, { emailVerifiedAt: new Date() });
+    await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
+    const item = await createMenuItem(db, merchant.id, {
+      embedding: Array.from({ length: 384 }, () => 0.1),
+    });
+    const context = setup();
+    const path = `${root}/${merchant.id}/menu/items/${item.id}`;
+    const token = await context.tokenFor(owner);
+
+    await context.http
+      .patch(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Producto con texto actualizado' })
+      .expect(200);
+    let [stored] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
+    expect(stored?.embedding).toBeNull();
+
+    const vector = Array.from({ length: 384 }, () => 0.2);
+    await db.update(menuItems).set({ embedding: vector }).where(eq(menuItems.id, item.id));
+    await context.http
+      .patch(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ priceCents: item.priceCents + 100 })
+      .expect(200);
+    [stored] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
+    expect(stored?.embedding).toEqual(vector);
+
+    const repository = createMenuRepository(db);
+    const source = await repository.findMenuItemEmbeddingSource(item.id);
+    expect(source).toBeDefined();
+    await db
+      .update(menuItems)
+      .set({ name: 'Texto más nuevo', embedding: null })
+      .where(eq(menuItems.id, item.id));
+    await expect(
+      repository.saveMenuItemEmbeddingIfCurrent(
+        source!,
+        Array.from({ length: 384 }, () => 0.3),
+      ),
+    ).resolves.toBe(false);
+    [stored] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
+    expect(stored?.embedding).toBeNull();
+  });
 });

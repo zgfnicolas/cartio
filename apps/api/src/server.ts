@@ -12,6 +12,10 @@ import { createImageStorage } from './lib/storage/storage.ts';
 import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
 import { requireAuth } from './middlewares/authentication.ts';
 import {
+  createEmbeddingTaskQueue,
+  passageEmbedder,
+} from './modules/assistant/assistant-embeddings.ts';
+import {
   createAdminMerchantRepository,
   createAdminMerchantTransaction,
 } from './modules/admin/admin-merchants.repository.ts';
@@ -49,6 +53,9 @@ import { createMerchantImagesService } from './modules/merchants/merchants-image
 import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
 import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
 import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
+import { createMerchantMapRepository } from './modules/merchants/merchants-map.repository.ts';
+import { createMerchantMapRouter } from './modules/merchants/merchants-map.routes.ts';
+import { createMerchantMapService } from './modules/merchants/merchants-map.service.ts';
 import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
 import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
 import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
@@ -186,14 +193,52 @@ const favoritesService = createMerchantFavoritesService({
   timeZone: env.BUSINESS_TZ,
 });
 const menuRepository = createMenuRepository(db);
+const embeddingQueue = createEmbeddingTaskQueue({
+  onTaskError: (key, error) => {
+    const separator = key.indexOf(':');
+    logger.warn(
+      {
+        event: 'assistant.embedding_task_failed',
+        entity: key.slice(0, separator),
+        id: key.slice(separator + 1),
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló la generación de un embedding',
+    );
+  },
+});
 const menuService = createMenuService({
   repository: menuRepository,
   withTransaction: (operation) => db.transaction((tx) => operation(createMenuRepository(tx))),
   storage,
   consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+  embedding: {
+    queue: embeddingQueue,
+    embed: (source) => passageEmbedder.embedMenuItem(source),
+    logger: {
+      warn: (fields) => logger.warn(fields, 'La cola de embeddings está llena'),
+    },
+  },
 });
+const reviewsRepository = createReviewsRepository(db);
+function enqueueReviewEmbedding(reviewId: string) {
+  const enqueued = embeddingQueue.enqueue(`review:${reviewId}`, async () => {
+    const source = await reviewsRepository.findReviewEmbeddingSource(reviewId);
+    if (!source) return;
+    const vector = await passageEmbedder.embedReview(source);
+    await reviewsRepository.saveReviewEmbeddingIfCurrent(source, vector);
+  });
+  if (!enqueued) {
+    logger.warn(
+      { event: 'assistant.embedding_queue_full', entity: 'review', id: reviewId },
+      'La cola de embeddings está llena',
+    );
+  }
+}
 const reviewsService = createReviewsService({
-  repository: createReviewsRepository(db),
+  repository: reviewsRepository,
+  onReviewPublished: enqueueReviewEmbedding,
+  onReviewEdited: enqueueReviewEmbedding,
   storage,
   logger,
 });
@@ -299,6 +344,13 @@ const app = createApp({
   merchantListing: createMerchantListingRouter(
     createMerchantListingService({
       repository: createMerchantListingRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantMap: createMerchantMapRouter(
+    createMerchantMapService({
+      repository: createMerchantMapRepository(db),
       storage,
       timeZone: env.BUSINESS_TZ,
     }),
