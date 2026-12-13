@@ -53,6 +53,8 @@ import {
   merchantImagesResponseSchema,
   merchantListQuerySchema,
   merchantListResponseSchema,
+  merchantMapQuerySchema,
+  merchantMapResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
   nearbyMerchantsRequestSchema,
@@ -126,6 +128,7 @@ import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { reviewModerationPaths } from './modules/reviews/reviews-moderation.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
+import { merchantMapPaths } from './modules/merchants/merchants-map.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
@@ -840,6 +843,22 @@ registry.registerPath({
       content: { 'application/json': { schema: merchantListResponseSchema } },
     },
     400: { description: 'Revisá los filtros o el cursor de paginación' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantMapPaths.base}${merchantMapPaths.map}`,
+  description:
+    'Devuelve los comercios activos dentro del rectángulo visible del mapa (HU-03) usando el operador espacial && sobre location. Admite los mismos filtros combinables que el listado público y un tope de 1° por lado. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+  security: [],
+  request: { query: merchantMapQuerySchema },
+  responses: {
+    200: {
+      description: 'Comercios activos dentro del viewport solicitado',
+      content: { 'application/json': { schema: merchantMapResponseSchema } },
+    },
+    400: { description: 'Revisá el rectángulo, los filtros o el límite' },
   },
 });
 

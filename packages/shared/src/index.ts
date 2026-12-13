@@ -96,6 +96,17 @@ export {
   type UpdateMerchantProfileRequest,
 } from './merchants.ts';
 export {
+  MAP_DEFAULT_LIMIT,
+  MAP_MAX_LIMIT,
+  MAP_MAX_SPAN_DEGREES,
+  merchantMapPinSchema,
+  merchantMapQuerySchema,
+  merchantMapResponseSchema,
+  type MerchantMapPin,
+  type MerchantMapQuery,
+  type MerchantMapResponse,
+} from './merchants-map.ts';
+export {
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   imageContentTypeSchema,
