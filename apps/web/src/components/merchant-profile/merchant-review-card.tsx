@@ -6,6 +6,7 @@ import { Fragment, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { ReviewFlagSheet } from '@/components/merchant-profile/review-flag-sheet';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { formatPriceArs } from '@/lib/merchant-profile/format';
+import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { useSession } from '@/lib/auth/session-provider';
 import {
   MEAL_TIME_LABELS,
   OCCASION_LABELS,
@@ -36,6 +39,12 @@ export type MerchantReviewCardProps = {
 
 export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<PublicReviewPhoto | null>(null);
+  const { status } = useSession();
+  const currentUser = useCurrentUser();
+  const canFlag =
+    status === 'authenticated' &&
+    currentUser.data?.role === 'customer' &&
+    currentUser.data.emailVerified;
   const photos = review.photos.toSorted((a, b) => a.sortOrder - b.sortOrder);
   const aspects = extractReviewAspectScores(review);
 
@@ -202,6 +211,8 @@ export function MerchantReviewCard({ review }: MerchantReviewCardProps) {
             <p className="text-sm whitespace-pre-line text-ink">{review.reply.body}</p>
           </div>
         )}
+
+        {canFlag && <ReviewFlagSheet reviewId={review.id} authorName={review.authorName} />}
 
         <Dialog
           open={selectedPhoto !== null}

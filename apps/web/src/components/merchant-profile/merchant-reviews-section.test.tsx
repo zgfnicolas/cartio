@@ -1,14 +1,14 @@
 import { publicReviewListResponseSchema } from '@cartio/shared';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { createQueryClient } from '../../../app/providers';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
+import { buildProfile, serveProfile } from '../../../test/profile';
+import { createTab, fakeAccessToken, sessionWrapper, type Tab } from '../../../test/session';
 import { useMerchantReviews } from '@/lib/merchant-profile/use-merchant-reviews';
 import { MerchantReviewsSection } from './merchant-reviews-section';
 
@@ -122,18 +122,108 @@ function ReviewsHarness({
   );
 }
 
-function renderSection(props?: Parameters<typeof ReviewsHarness>[0]) {
-  const client = createQueryClient();
-  return render(
-    <QueryClientProvider client={client}>
-      <ReviewsHarness {...props} />
-    </QueryClientProvider>,
-  );
+function renderSection(props?: Parameters<typeof ReviewsHarness>[0], tab: Tab = createTab()) {
+  return render(<ReviewsHarness {...props} />, { wrapper: sessionWrapper(tab) });
 }
 
 const screenTimeout = { timeout: 15_000 };
 
 describe('MerchantReviewsSection', screenTimeout, () => {
+  it('no muestra la acción a visitantes, clientes sin verificar ni administradores', async () => {
+    const cases = [
+      { token: false, profile: buildProfile() },
+      { token: true, profile: buildProfile({ emailVerified: false }) },
+      { token: true, profile: buildProfile({ role: 'admin' }) },
+    ];
+
+    for (const [index, testCase] of cases.entries()) {
+      const tab = createTab();
+      if (testCase.token) tab.session.setAccessToken(fakeAccessToken(`user-${index}`));
+      serveProfile(testCase.profile);
+      server.use(
+        http.get('*/api/v1/merchants/cafe-sur/reviews', () => pageResponse([reviewFull], null)),
+      );
+      const { unmount } = renderSection(undefined, tab);
+      await screen.findByText('El mejor flat white del barrio');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull());
+      unmount();
+    }
+  });
+
+  it('permite denunciar a un cliente verificado y confirma el envío', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('customer-1'));
+    serveProfile(buildProfile());
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => pageResponse([reviewFull], null)),
+      http.post('*/api/v1/reviews/:reviewId/flags', async ({ request, params }) => {
+        expect(params.reviewId).toBe(reviewFull.id);
+        expect(await request.json()).toEqual({ reason: 'Contenido ofensivo' });
+        return HttpResponse.json({
+          id: '00000000-0000-4000-8000-000000000401',
+          reviewId: reviewFull.id,
+          reason: 'Contenido ofensivo',
+          status: 'open',
+          createdAt: '2026-12-10T18:00:00.000Z',
+        });
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderSection(undefined, tab);
+    await screen.findByText('El mejor flat white del barrio');
+    await user.click(await screen.findByRole('button', { name: 'Denunciar' }));
+    const dialog = await screen.findByRole('dialog');
+    within(dialog).getByText(/Reseña de Lucía/);
+    const reason = within(dialog).getByRole('textbox', { name: 'Motivo *' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar denuncia' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Contanos el motivo en 5 a 500 caracteres',
+    );
+    expect(reason.getAttribute('aria-describedby')).toContain('review-flag-reason-error');
+    await user.type(reason, 'Contenido ofensivo');
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar denuncia' }));
+
+    await within(dialog).findByRole('status');
+    expect(within(dialog).getByRole('status').textContent).toContain('Recibimos tu denuncia');
+    expect(within(dialog).getByRole('status').textContent).toContain(
+      'No te vamos a mandar un mail',
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it('muestra los motivos de denuncia duplicada y límite diario sin perder el motivo', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('customer-1'));
+    serveProfile(buildProfile());
+    let status = 409;
+    let code = 'flag_already_exists';
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => pageResponse([reviewFull], null)),
+      http.post('*/api/v1/reviews/:reviewId/flags', () => problem(status, code)),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderSection(undefined, tab);
+    await screen.findByText('El mejor flat white del barrio');
+    await user.click(await screen.findByRole('button', { name: 'Denunciar' }));
+    const dialog = await screen.findByRole('dialog');
+    const reason = within(dialog).getByRole('textbox', { name: 'Motivo *' });
+    await user.type(reason, 'Contenido ofensivo');
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar denuncia' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Ya denunciaste esta reseña',
+    );
+    expect((reason as HTMLTextAreaElement).value).toBe('Contenido ofensivo');
+
+    status = 429;
+    code = 'rate_limited';
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar denuncia' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Llegaste al límite de 10 denuncias por día, probá más tarde',
+    );
+  });
+
   it('muestra esqueleto mientras carga y pasa axe', async () => {
     const deferred = Promise.withResolvers<void>();
     server.use(
