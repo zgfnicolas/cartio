@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Referencias del rango de precio (#190, Spec #22):
+  - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
+  - los chips de "Rango de precio" de la hoja de filtros muestran el símbolo y la referencia ("`$$` · hasta $15.000") con la leyenda "Gasto por persona.", y su nombre accesible vuelve a ser el texto visible (WCAG 2.5.3);
+  - el lector de pantalla lee "Rango de precio: hasta $15.000 por persona" en la tarjeta, en la ficha y en los chips removibles de la barra, en lugar de "2 de 4".
 - Íconos de tipo de comercio, "Cerrado" y "Nuevo" (#189, Spec #22):
   - mapa único `MERCHANT_TYPE_ICONS` en `apps/web/src/lib/merchant-labels.ts` (`satisfies Record<MerchantType, LucideIcon>`): `restaurant` → `UtensilsCrossed`, `cafe` → `Coffee`, `ice_cream_shop` → `IceCreamCone`, `fast_food` → `Hamburger`, `bakery` → `Croissant`;
   - los chips de tipo de la barra y de la hoja de filtros llevan el ícono a la izquierda del texto, decorativo (`aria-hidden`), a 16 px; los badges lo llevan a 14 px, decisión documentada en `docs/design.md`;
