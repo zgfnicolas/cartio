@@ -515,7 +515,7 @@ Todas las pantallas del Modo caja llevan el [encabezado del Modo caja](#encabeza
 
 **`06c-sello-sumado-mobile` — Sello sumado.** Pantalla de resultado de éxito con círculo `lime` y tilde: `h1` "Sello sumado a Ana", "Ya tiene **6 de 8** sellos en este comercio.", "Mié 3/12 · 10:42 · registrado por Bruno" en `caption` y el Primario "Listo, siguiente cliente".
 
-En el #85 está disponible **Escanear QR del cliente**. Las otras acciones son de #86 y #87. Al leer el QR, se cierra la cámara y el visor marca la lectura sin guardar una imagen. El resultado muestra el día de negocio de la visita y el nombre del operador. Las respuestas actuales de la API no incluyen la hora de la visita, el progreso del cartón ni los totales del día.
+En el #85 está disponible **Escanear QR del cliente** y en el #86 se suma **Cobrar con sello** como botón Primario (el escaneo del cliente pasa a Secundario); la entrega de canjes queda para #87. Al leer el QR del cliente, se cierra la cámara y el visor marca la lectura sin guardar una imagen. En `06c-sello-sumado-mobile`, el flujo del QR del cliente (`06d`) muestra el día de negocio de la visita y el nombre del operador, mientras que el del QR del comercio (`06b`) muestra el nombre de pila del cliente y el operador (sin fecha de negocio). Las respuestas actuales de la API no incluyen la hora de la visita, el progreso del cartón ni los totales del día.
 
 Errores, con la pantalla de resultado y el Secundario "Volver al inicio":
 
@@ -535,7 +535,7 @@ Errores, con la pantalla de resultado y el Secundario "Volver al inicio":
 
 **`06b-cobrar-mobile` — Cobrar con sello.** `h1` "Que el cliente escanee este QR", "Desde su app Cartio, estando en el comercio.", el QR grande con `aria-label` "QR del comercio, de un solo uso", "Se renueva en **0:24** · sirve para un solo sello", "Esperando el escaneo…" con un indicador giratorio y, al pie, el Secundario "Cancelar". Cuando el cliente escanea, pasa a `06c-sello-sumado-mobile`.
 
-**Estados sin diseño:** QR del comercio ya usado del lado de la caja (la caja ve el resultado, no un error de QR).
+**Estados sin diseño (resueltos en [#86](https://github.com/zgfnicolas/cartio/issues/86)):** QR del comercio ya usado del lado de la caja (la caja ve el resultado, no un error de QR). Carga inicial con esqueleto accesible; sin conexión al emitir con banner de error; error de emisión con tarjeta de alerta y `"Reintentar"`; vencimiento en el servidor (`expired`) o a los 60 s ocultando el QR hasta pulsar `"Generar QR nuevo"`; aviso durante el polling conservando el QR vigente; y pérdida de acceso (`403`/`404`) con pantalla de resultado y revalidación de membresías.
 
 ### HU-14 — Entregar un canje con el código del cliente (empleado)
 

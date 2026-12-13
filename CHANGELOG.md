@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Modo caja con el QR del comercio (#86): agrega "Cobrar con sello" en `/caja/[merchantId]` con QR rotativo cada 30 s, cuenta regresiva, polling cada 2 s con solapamiento de token anterior, confirmación "Sello sumado" con el nombre de pila del cliente y bloqueo ante pérdida de acceso.
 - Selector de comercio y Modo caja con el QR del cliente (#85): los dueños y empleados verificados pueden elegir uno de sus comercios activos, escanear el QR y confirmar el sello después de ver el nombre de pila del cliente. Los comercios desactivados aparecen sin acceso a caja.
 - Seed de demo grande y realista (#104, spec #27):
   - 30 comercios ficticios de Corrientes capital (6 por tipo), con direcciones y coordenadas reales, horarios, menús de 280 platos con precios de 2026 y 35 recompensas;
