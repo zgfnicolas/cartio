@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -15,12 +15,28 @@ import {
   heldPost,
   renderWithSession,
 } from '../../../test/session';
+import {
+  MERCHANT_QR_POLL_MS,
+  MERCHANT_QR_REFRESH_MS,
+  MERCHANT_QR_TTL_MS,
+} from '@/lib/cashier/use-merchant-qr';
 import type { QrCameraScannerProps } from '../stamps/qr-camera-scanner';
 import { CashierScreen } from './cashier-screen';
+
+const BASE_TIME = Date.UTC(2026, 11, 13, 16, 0, 0);
+const expiresAtFromNow = () => new Date(Date.now() + MERCHANT_QR_TTL_MS).toISOString();
+
+afterEach(() => {
+  vi.useRealTimers();
+  onlineManager.setOnline(true);
+});
 
 const merchantId = '0b6c5a1e-8f4e-4a57-9a3b-2c1d4e5f6a7b';
 const inactiveId = '7d1e2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b';
 const visits = `/merchants/${merchantId}/visits`;
+const merchantQrPath = `/merchants/${merchantId}/qr`;
+const jti1 = '11111111-1111-4111-8111-111111111111';
+const jti2 = '22222222-2222-4222-8222-222222222222';
 const membershipsPath = '/me/merchant-memberships';
 const merchant = { merchantId, name: 'Cafetería Andén', role: 'staff', active: true };
 const inactive = { merchantId: inactiveId, name: 'Cafetería Sur', role: 'owner', active: false };
@@ -226,4 +242,280 @@ it('permite volver al inicio cuando se deniega el permiso de cámara', async () 
   await screen.findByRole('heading', { name: 'No pudimos abrir la cámara' });
   await user.click(screen.getByRole('button', { name: 'Volver al inicio' }));
   expect(screen.getByRole('button', { name: 'Escanear QR del cliente' })).toBeTruthy();
+});
+
+it('no emite el QR del comercio hasta tocar "Cobrar con sello"', async () => {
+  const issueQr = vi.fn(() =>
+    HttpResponse.json(
+      { token: 'qr-comercio', jti: jti1, expiresAt: expiresAtFromNow() },
+      { status: 201 },
+    ),
+  );
+  server.use(http.post(apiUrl(merchantQrPath), issueQr));
+  setup(merchantId);
+  expect(await screen.findByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+  expect(issueQr).not.toHaveBeenCalled();
+});
+
+it('rn03 muestra el QR del comercio, cuenta regresiva, renueva a los 30 s y pasa axe', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(BASE_TIME);
+  let issued = 0;
+  server.use(
+    http.post(apiUrl(merchantQrPath), () => {
+      issued += 1;
+      return HttpResponse.json(
+        {
+          token: `qr-comercio-${issued}`,
+          jti: issued === 1 ? jti1 : jti2,
+          expiresAt: expiresAtFromNow(),
+        },
+        { status: 201 },
+      );
+    }),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => HttpResponse.json({ status: 'pending' })),
+  );
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(http.get(apiUrl(membershipsPath), () => HttpResponse.json({ items: [merchant] })));
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
+
+  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  const heading = await screen.findByRole('heading', { name: 'Que el cliente escanee este QR' });
+  expect(document.activeElement).toBe(heading);
+  const firstSvg = await screen.findByLabelText('QR del comercio, de un solo uso');
+  const firstMarkup = firstSvg.outerHTML;
+  expect(container.textContent).not.toContain('qr-comercio-1');
+  expect(screen.getByText('0:30')).toBeTruthy();
+  expect(screen.getByText('Esperando el escaneo…')).toBeTruthy();
+
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_REFRESH_MS));
+  await waitFor(() => expect(issued).toBe(2));
+  expect(screen.getByRole('status').textContent).toBe('QR renovado');
+  expect(screen.getByLabelText('QR del comercio, de un solo uso').outerHTML).not.toBe(firstMarkup);
+  expect(screen.getByText('0:30')).toBeTruthy();
+
+  vi.useRealTimers();
+  await expectNoAxeViolations(container);
+});
+
+it('rn01 y rn03 pasa a "Sello sumado" cuando el cliente escanea, detiene el polling y permite seguir', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(BASE_TIME);
+  let polls = 0;
+  server.use(
+    http.post(apiUrl(merchantQrPath), () =>
+      HttpResponse.json(
+        { token: 'qr-comercio-1', jti: jti1, expiresAt: expiresAtFromNow() },
+        { status: 201 },
+      ),
+    ),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => {
+      polls += 1;
+      if (polls >= 2) {
+        return HttpResponse.json({ status: 'used', firstName: 'Ana' });
+      }
+      return HttpResponse.json({ status: 'pending' });
+    }),
+  );
+  serveProfile(buildProfile({ name: 'Bruno Díaz', emailVerified: true }));
+  server.use(http.get(apiUrl(membershipsPath), () => HttpResponse.json({ items: [merchant] })));
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
+
+  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await screen.findByLabelText('QR del comercio, de un solo uso');
+
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_POLL_MS));
+  expect(await screen.findByRole('heading', { name: 'Sello sumado a Ana' })).toBeTruthy();
+  expect(screen.getByText('Registrado por Bruno Díaz')).toBeTruthy();
+
+  const pollsAtUsed = polls;
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_POLL_MS * 3));
+  expect(polls).toBe(pollsAtUsed);
+
+  await user.click(screen.getByRole('button', { name: 'Listo, siguiente cliente' }));
+  expect(screen.getByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+
+  vi.useRealTimers();
+  await expectNoAxeViolations(container);
+});
+
+it('permite cancelar "Cobrar con sello" y detiene el polling', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(BASE_TIME);
+  let polls = 0;
+  server.use(
+    http.post(apiUrl(merchantQrPath), () =>
+      HttpResponse.json(
+        { token: 'qr-comercio-1', jti: jti1, expiresAt: expiresAtFromNow() },
+        { status: 201 },
+      ),
+    ),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => {
+      polls += 1;
+      return HttpResponse.json({ status: 'pending' });
+    }),
+  );
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(http.get(apiUrl(membershipsPath), () => HttpResponse.json({ items: [merchant] })));
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
+
+  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await screen.findByLabelText('QR del comercio, de un solo uso');
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.getByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+
+  const pollsAtCancel = polls;
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_POLL_MS * 3));
+  expect(polls).toBe(pollsAtCancel);
+});
+
+it('rn03 maneja error 503 al emitir y estado expired ocultando el QR hasta regenerar', async () => {
+  let issued = 0;
+  server.use(
+    http.post(apiUrl(merchantQrPath), () => {
+      issued += 1;
+      if (issued === 1) return problem(503, 'checkout_unavailable');
+      return HttpResponse.json(
+        {
+          token: `qr-${issued}`,
+          jti: issued === 2 ? jti1 : jti2,
+          expiresAt: expiresAtFromNow(),
+        },
+        { status: 201 },
+      );
+    }),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), ({ params }) =>
+      HttpResponse.json({ status: params.jti === jti1 ? 'expired' : 'pending' }),
+    ),
+  );
+  const { user } = setup(merchantId);
+  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  expect(await screen.findByText('No pudimos generar el QR')).toBeTruthy();
+  expect(screen.getByText('El servicio de QR no está disponible')).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('El QR venció')).toBeTruthy();
+  expect(screen.queryByLabelText('QR del comercio, de un solo uso')).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Generar QR nuevo' }));
+  expect(await screen.findByLabelText('QR del comercio, de un solo uso')).toBeTruthy();
+});
+
+it('rn03 ante fallo de renovación a los 30 s avisa y a los 60 s oculta el QR vencido hasta regenerar', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(BASE_TIME);
+  let issued = 0;
+  let failRenewal = true;
+  server.use(
+    http.post(apiUrl(merchantQrPath), () => {
+      issued += 1;
+      if (issued >= 2 && failRenewal) return problem(503, 'checkout_unavailable');
+      return HttpResponse.json(
+        {
+          token: `qr-${issued}`,
+          jti: issued === 1 ? jti1 : jti2,
+          expiresAt: expiresAtFromNow(),
+        },
+        { status: 201 },
+      );
+    }),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => HttpResponse.json({ status: 'pending' })),
+  );
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(http.get(apiUrl(membershipsPath), () => HttpResponse.json({ items: [merchant] })));
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
+
+  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await screen.findByLabelText('QR del comercio, de un solo uso');
+
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_REFRESH_MS));
+  expect(await screen.findByText('El servicio de QR no está disponible')).toBeTruthy();
+  expect(screen.getByLabelText('QR del comercio, de un solo uso')).toBeTruthy();
+  expect(screen.getByText(/Esperando renovación/)).toBeTruthy();
+
+  await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_TTL_MS - MERCHANT_QR_REFRESH_MS + 100));
+  expect(await screen.findByText('El QR venció')).toBeTruthy();
+  expect(screen.queryByLabelText('QR del comercio, de un solo uso')).toBeNull();
+  expect(
+    screen.getByText(
+      'Por seguridad, el código vence al minuto. Generá uno nuevo para mostrarle al cliente.',
+    ),
+  ).toBeTruthy();
+
+  failRenewal = false;
+  await user.click(screen.getByRole('button', { name: 'Generar QR nuevo' }));
+  expect(await screen.findByLabelText('QR del comercio, de un solo uso')).toBeTruthy();
+});
+
+it('muestra aviso sin conexión al emitir y aviso si falla el polling con QR activo', async () => {
+  const { user } = setup(merchantId);
+  const chargeButton = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  act(() => onlineManager.setOnline(false));
+  await user.click(chargeButton);
+  expect(
+    await screen.findByText('Sin conexión. Revisá tu internet: el QR aparece cuando vuelva.'),
+  ).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+  act(() => onlineManager.setOnline(true));
+  server.use(
+    http.post(apiUrl(merchantQrPath), () =>
+      HttpResponse.json(
+        { token: 'qr-ok', jti: jti1, expiresAt: expiresAtFromNow() },
+        { status: 201 },
+      ),
+    ),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => problem(500, 'internal_error')),
+  );
+  await user.click(screen.getByRole('button', { name: 'Cobrar con sello' }));
+  expect(await screen.findByLabelText('QR del comercio, de un solo uso')).toBeTruthy();
+  expect(
+    await screen.findByText('No pudimos comprobar si ya escanearon. Seguimos intentando…'),
+  ).toBeTruthy();
+});
+
+it('rn21 y rn24 bloquea la caja si pierde acceso al emitir o durante el polling', async () => {
+  server.use(http.post(apiUrl(merchantQrPath), () => problem(404, 'not_found')));
+  const first = setup(merchantId);
+  const chargeButton = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  const updatedMemberships = vi.fn(() => HttpResponse.json({ items: [inactive] }));
+  server.use(http.get(apiUrl(membershipsPath), updatedMemberships));
+  await first.user.click(chargeButton);
+  expect(await screen.findByText('No tenés acceso a este comercio.')).toBeTruthy();
+  expect(updatedMemberships).toHaveBeenCalledOnce();
+  first.unmount();
+
+  server.use(
+    http.post(apiUrl(merchantQrPath), () =>
+      HttpResponse.json(
+        { token: 'qr-ok', jti: jti1, expiresAt: expiresAtFromNow() },
+        { status: 201 },
+      ),
+    ),
+    http.get(apiUrl(`${merchantQrPath}/:jti`), () => problem(403, 'forbidden')),
+  );
+  const second = setup(merchantId);
+  const secondCharge = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  const secondMemberships = vi.fn(() => HttpResponse.json({ items: [inactive] }));
+  server.use(http.get(apiUrl(membershipsPath), secondMemberships));
+  await second.user.click(secondCharge);
+  expect(await screen.findByText('No tenés acceso a este comercio.')).toBeTruthy();
+  expect(secondMemberships).toHaveBeenCalledOnce();
 });
