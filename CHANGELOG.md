@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear ni el ingreso, y reemplaza el pie suelto del inicio.
 - Un solo flujo "Sumar sello" (#220): "Mis sellos" tiene un botón "Sumar sello" visible con y sin cartones (abre `/escanear` en el celular y `/mi-qr` en escritorio), y las dos pantallas comparten el título y el selector "Escanear | Mi QR". La barra inferior del celular deja de tener "Escanear" y "Mi QR". Sin cambios en las reglas ni en la API.
 - Referencias del rango de precio (#190, Spec #22):
   - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
