@@ -16,6 +16,7 @@ export function useCashierCheckout(merchantId: string) {
   const visitsPath = `/merchants/${encodeURIComponent(merchantId)}/visits`;
   const preview = useMutation({
     gcTime: 0,
+    networkMode: 'always',
     mutationFn: ({ token, signal }: CheckoutInput) =>
       client.post(`${visitsPath}/preview`, {
         auth: true,
@@ -27,6 +28,7 @@ export function useCashierCheckout(merchantId: string) {
   });
   const confirm = useMutation({
     gcTime: 0,
+    networkMode: 'always',
     mutationFn: ({ token, signal, idempotencyKey }: ConfirmInput) =>
       client.post(visitsPath, {
         auth: true,

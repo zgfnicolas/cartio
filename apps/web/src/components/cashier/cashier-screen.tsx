@@ -3,16 +3,21 @@
 import { merchantMembershipSchema } from '@cartio/shared';
 import Link from 'next/link';
 import { type ComponentType } from 'react';
+import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/api-error';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { cashierPath, routes } from '@/lib/routes';
-import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
 import { CashierCheckout } from './cashier-checkout';
 
 type Props = { merchantId?: string; Scanner?: ComponentType<QrCameraScannerProps> };
+
+function accessDenied(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
 
 export function CashierScreen({ merchantId, Scanner }: Props) {
   const user = useCurrentUser();
@@ -45,7 +50,7 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
-        {user.isError ? (
+        {user.isError && (!profile || accessDenied(user.error)) ? (
           <>
             <Banner tone="error" title="No pudimos cargar tu sesión." />
             <Button size="cashier" onClick={() => void user.refetch()}>
@@ -66,7 +71,7 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
                 : 'Verificá tu email para usar el Modo caja.'
             }
           />
-        ) : memberships.isError ? (
+        ) : memberships.isError && (!memberships.data || accessDenied(memberships.error)) ? (
           <>
             <Banner tone="error" title="No pudimos cargar tus comercios." />
             <Button size="cashier" onClick={() => void memberships.refetch()}>
@@ -97,8 +102,12 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
               <CashierCheckout
                 key={selected.merchantId}
                 merchantId={selected.merchantId}
+                operatorName={profile.name}
                 {...(Scanner ? { Scanner } : {})}
-                onAccessLost={() => void memberships.refetch()}
+                onAccessLost={() => {
+                  void user.refetch();
+                  void memberships.refetch();
+                }}
               />
             </>
           )

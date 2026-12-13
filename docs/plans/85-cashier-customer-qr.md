@@ -15,8 +15,9 @@ Rama: `feat/85-selector-de-comercio-y-modo-caja`. Base: `develop` (`8fd1a2a`).
 ## 3. Escanear y confirmar la visita
 
 - Reutilizar el lector QR y los endpoints de vista previa y confirmación del #51. Mostrar el nombre de pila y pedir confirmación explícita antes de sumar un sello.
-- Conservar la clave de idempotencia al reintentar una confirmación de resultado incierto. Informar si el QR dejó de servir, ya se sumó el sello del día o se perdieron los permisos.
-- Mostrar el resultado confirmado por la API. La vista previa y la confirmación vigentes no entregan el progreso del cartón. El QR del comercio y la entrega de canjes pertenecen a los tickets #86 y #87.
+- Conservar la clave de idempotencia ante una confirmación de resultado incierto, incluso si llega una respuesta exitosa con un cuerpo inválido. Un error transitorio al refrescar el perfil o las membresías conserva la confirmación en curso. Una revocación confirmada impide nuevas operaciones.
+- Si no hay conexión, informar el estado y pedir una confirmación explícita tras reconectar. Informar si el QR dejó de servir o ya se sumó el sello del día.
+- Mostrar el día de negocio confirmado por la API y el operador. Las respuestas vigentes no entregan la hora, el progreso del cartón ni los totales del día. El QR del comercio y la entrega de canjes pertenecen a los tickets #86 y #87.
 
 ## 4. Verificar y documentar
 

@@ -1,10 +1,13 @@
 'use client';
 
 import { checkoutQrRequestSchema } from '@cartio/shared';
+import { onlineManager } from '@tanstack/react-query';
 import { Check, ScanLine } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { UserAvatar } from '@/components/profile/user-avatar';
 import { ResultScreen } from '@/components/result-screen';
+import { CameraViewport } from '@/components/stamps/camera-viewport';
 import type {
   CameraErrorReason,
   QrCameraScannerProps,
@@ -27,13 +30,24 @@ type Step =
   | { kind: 'previewing' }
   | { kind: 'review'; intent: Intent; retryMessage?: string }
   | { kind: 'confirming'; intent: Intent }
-  | { kind: 'registered'; firstName: string }
-  | { kind: 'failed'; title: string; detail: string };
+  | { kind: 'registered'; firstName: string; businessDate: string }
+  | { kind: 'failed'; title: string; detail: string; accessLost?: boolean };
 
 const invalidQr = {
   title: 'Ese QR ya no sirve',
   detail: 'Pedile al cliente que abra Mi QR y escaneá el código nuevo.',
 };
+
+const offlineMessage = {
+  title: 'Sin conexión',
+  detail: 'Volvé a conectarte y luego reintentá.',
+};
+
+// La API devuelve un día de negocio, sin hora. UTC conserva ese día ya calculado por el servidor.
+const businessDateFormatter = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+});
 
 function checkoutMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -72,11 +86,17 @@ const cameraMessages = {
 
 type Props = {
   merchantId: string;
+  operatorName: string;
   Scanner?: ComponentType<QrCameraScannerProps>;
   onAccessLost: () => void;
 };
 
-export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessLost }: Props) {
+export function CashierCheckout({
+  merchantId,
+  operatorName,
+  Scanner = CameraScanner,
+  onAccessLost,
+}: Props) {
   const [step, setStep] = useState<Step>({ kind: 'start' });
   const heading = useRef<HTMLHeadingElement>(null);
   const operation = useRef<AbortController | null>(null);
@@ -101,14 +121,18 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
   }
 
   function showError(error: unknown) {
-    setStep({ kind: 'failed', ...checkoutMessage(error) });
-    if (error instanceof ApiError && ['forbidden', 'not_found'].includes(error.code))
-      onAccessLost();
+    const accessLost = error instanceof ApiError && ['forbidden', 'not_found'].includes(error.code);
+    setStep({ kind: 'failed', ...checkoutMessage(error), accessLost });
+    if (accessLost) onAccessLost();
   }
 
   async function readQr(raw: string) {
     if (acceptedScan.current || operation.current) return;
     acceptedScan.current = true;
+    if (!onlineManager.isOnline()) {
+      setStep({ kind: 'failed', ...offlineMessage });
+      return;
+    }
     const body = checkoutQrRequestSchema.safeParse({ token: raw.trim() });
     if (!body.success) {
       setStep({ kind: 'failed', ...invalidQr });
@@ -138,19 +162,32 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
 
   async function confirmVisit(intent: Intent) {
     if (operation.current) return;
+    if (!onlineManager.isOnline()) {
+      setStep({
+        kind: 'review',
+        intent,
+        retryMessage: 'Sin conexión. Volvé a conectarte y confirmá de nuevo.',
+      });
+      return;
+    }
     const controller = new AbortController();
     operation.current = controller;
     setStep({ kind: 'confirming', intent });
     try {
-      await confirm.mutateAsync({
+      const { businessDate } = await confirm.mutateAsync({
         token: intent.token,
         idempotencyKey: intent.idempotencyKey,
         signal: controller.signal,
       });
-      if (!controller.signal.aborted) setStep({ kind: 'registered', firstName: intent.firstName });
+      if (!controller.signal.aborted) {
+        setStep({ kind: 'registered', firstName: intent.firstName, businessDate });
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
+      if (
+        error instanceof ApiError &&
+        (error.status === 0 || error.status >= 500 || error.code === 'invalid_response')
+      ) {
         setStep({
           kind: 'review',
           intent,
@@ -169,7 +206,10 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
     case 'start':
       return (
         <div className="flex flex-col gap-4">
-          <h1 className="font-display text-3xl font-bold">Sumar un sello</h1>
+          <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
+            ¿Qué querés hacer?
+          </h1>
+          <p className="text-sm text-ink-muted">Cada acción queda registrada a tu nombre.</p>
           <p>Usá la cámara para leer el QR que te muestra el cliente.</p>
           <Button size="cashier" onClick={openCamera}>
             <ScanLine aria-hidden="true" />
@@ -211,9 +251,16 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
           <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
             Confirmá la visita
           </h1>
+          <CameraViewport className="h-36" frameClassName="size-24 border-lime" />
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <Check aria-hidden="true" className="size-4" />
+            QR leído
+          </p>
           <Card>
-            <p className="text-sm text-ink-muted">QR leído</p>
-            <h2 className="break-words font-display text-2xl font-bold">{intent.firstName}</h2>
+            <div className="flex items-center gap-3">
+              <UserAvatar name={intent.firstName} photoUrl={null} alt="" size="sm" />
+              <h2 className="break-words font-display text-2xl font-bold">{intent.firstName}</h2>
+            </div>
           </Card>
           <p>Confirmá solo si {intent.firstName} pagó en esta visita.</p>
           {step.kind === 'review' && step.retryMessage && (
@@ -247,6 +294,13 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
             <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold">
               Sello sumado a {step.firstName}
             </h1>
+            <p className="text-sm text-ink-muted">
+              <time dateTime={step.businessDate}>
+                {businessDateFormatter.format(new Date(step.businessDate))}
+              </time>
+              {' · Registrado por '}
+              {operatorName}
+            </p>
           </div>
           <Button size="cashier" onClick={reset}>
             Listo, siguiente cliente
@@ -259,14 +313,18 @@ export function CashierCheckout({ merchantId, Scanner = CameraScanner, onAccessL
           tone="error"
           title={step.title}
           primaryAction={
-            <Button size="cashier" onClick={openCamera}>
-              Escanear otra vez
-            </Button>
+            step.accessLost ? undefined : (
+              <Button size="cashier" onClick={openCamera}>
+                Escanear otra vez
+              </Button>
+            )
           }
           secondaryAction={
-            <Button size="cashier" variant="secondary" onClick={reset}>
-              Volver al inicio
-            </Button>
+            step.accessLost ? undefined : (
+              <Button size="cashier" variant="secondary" onClick={reset}>
+                Volver al inicio
+              </Button>
+            )
           }
         >
           {step.detail}
