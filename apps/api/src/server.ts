@@ -53,6 +53,9 @@ import { createMerchantImagesService } from './modules/merchants/merchants-image
 import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
 import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
 import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
+import { createMerchantMapRepository } from './modules/merchants/merchants-map.repository.ts';
+import { createMerchantMapRouter } from './modules/merchants/merchants-map.routes.ts';
+import { createMerchantMapService } from './modules/merchants/merchants-map.service.ts';
 import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
 import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
 import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
@@ -341,6 +344,13 @@ const app = createApp({
   merchantListing: createMerchantListingRouter(
     createMerchantListingService({
       repository: createMerchantListingRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantMap: createMerchantMapRouter(
+    createMerchantMapService({
+      repository: createMerchantMapRepository(db),
       storage,
       timeZone: env.BUSINESS_TZ,
     }),

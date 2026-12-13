@@ -233,7 +233,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía y el mapa) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
 
 ### Búsqueda por cercanía (#94)
 
@@ -242,6 +242,13 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Consulta espacial:** acota con `ST_DWithin` sobre `(location::geography)` y ordena con el operador KNN `<->` sobre la expresión exacta del índice `ix_merchants_location_geography`, con desempate por `id` ascendente y `distanceMeters` redondeado a metros enteros en cada tarjeta (`nearbyMerchantCardSchema`). Compatible con PostGIS 3.3 (Supabase) y 3.7 (local).
 - **Paginación:** keyset sobre `(distancia exacta, id)` con cursor opaco en base64url (`400 invalid_cursor` ante manipulación).
 - **Código:** dentro del módulo `merchants`, en `merchants-nearby.{rules,repository,service,controller,routes}.ts`, compartiendo las condiciones de filtrado de comercios activos y la carga de horarios en lote con el listado en `merchants-listing-filters.repository.ts`.
+
+### Viewport del mapa (#96)
+
+- **Ruta:** `GET /api/v1/merchants/map` (montada antes de `GET /api/v1/merchants/:slug`), pública (`security: []`). Valida el rectángulo `west`, `south`, `east`, `north` en grados WGS 84 (`west < east`, `south < north`, tope de `1°` por lado) y admite los mismos filtros combinables que el listado público (`type`, `openNow`, `minScore`, `priceRange`, `tags`), con `limit` (`1..200`, `100` por defecto).
+- **Consulta espacial y orden:** usa `location && ST_MakeEnvelope(west, south, east, north, 4326)` sobre el índice GiST `ix_merchants_location` (compatible con PostGIS 3.3 en Supabase), ordena por Puntaje ajustado (RN-15, reutilizando `adjustedScore` de `merchants-listing.repository.ts`) + `id`, y devuelve `{ items, truncated }` con `location: { longitude, latitude }` en cada pin (`merchantMapPinSchema`).
+- **Caché:** `public, max-age=60` solo en `200` sin `Authorization` ni cookie (`Vary: Authorization, Cookie`); con sesión y en errores, `no-store`.
+- **Código:** dentro del módulo `merchants`, en `merchants-map.{repository,service,controller,routes}.ts`, compartiendo los filtros activos y horarios en lote en `merchants-listing-filters.repository.ts`.
 
 ### Vencimiento de los sellos (#49)
 

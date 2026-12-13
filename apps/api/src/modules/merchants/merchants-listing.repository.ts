@@ -19,7 +19,7 @@ export type MerchantListFilters = MerchantCatalogFilters & {
 const merchantAverage = sql`(SELECT COALESCE(SUM(m2.score_sum)::float8 / NULLIF(SUM(m2.review_count), 0), 0) FROM merchants AS m2)`;
 
 // RN-15: (suma + m·C) / (cantidad + m), en float8 para que el cursor compare el mismo valor exacto.
-const adjustedScore = sql<number>`((${merchants.scoreSum} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int * ${merchantAverage}) / (${merchants.reviewCount} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int))::float8`;
+export const adjustedScore = sql<number>`((${merchants.scoreSum} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int * ${merchantAverage}) / (${merchants.reviewCount} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int))::float8`;
 
 export function createMerchantListingRepository(db: Db) {
   return {
