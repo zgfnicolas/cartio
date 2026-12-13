@@ -76,7 +76,7 @@ describe('AppShell', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('con sesión de cliente ve Comercios, Mis sellos y Perfil, y no ve destinos del admin', async () => {
+  it('con sesión de cliente ve sus destinos y Perfil, y no ve destinos del admin', async () => {
     const { container } = renderSignedInAt('/comercios/cafe-anden');
 
     const profile = await screen.findAllByRole('link', { name: /Perfil|Tu perfil/, hidden: true });
@@ -89,7 +89,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Escanear', 'Mis sellos', 'Perfil']);
+    ).toEqual(['Comercios', 'Escanear', 'Mis sellos', 'Mi QR', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();
@@ -111,6 +111,17 @@ describe('AppShell', () => {
     for (const clientOnly of ['Inicio', 'Asistente', 'Mis sellos', 'Mi QR', 'Escanear']) {
       expect(screen.queryByRole('link', { name: clientOnly, hidden: true })).toBeNull();
     }
+  });
+
+  it('rn27 el admin no ve Mi QR en la barra inferior', async () => {
+    renderSignedInAt('/', buildProfile({ role: 'admin' }));
+
+    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    const bottom = screen.getByRole('navigation', {
+      name: 'Principal, barra inferior',
+      hidden: true,
+    });
+    expect(within(bottom).queryByRole('link', { name: 'Mi QR', hidden: true })).toBeNull();
   });
 
   it('mientras se recupera la sesión muestra las barras con la cuenta en esqueleto', () => {
@@ -227,6 +238,16 @@ describe('AppShell', () => {
 
     const content = screen.getByRole('main').parentElement!;
     expect(content.className).toContain(bottomNavOffsetClass);
+  });
+
+  it('en un flujo la barra superior de escritorio marca Mi QR para el cliente', async () => {
+    renderSignedInAt('/mi-qr');
+
+    const nav = await screen.findByRole('navigation', { name: 'Principal', hidden: true });
+    await waitFor(() => {
+      const current = within(nav).getByRole('link', { name: 'Mi QR', hidden: true });
+      expect(current.getAttribute('aria-current')).toBe('page');
+    });
   });
 });
 

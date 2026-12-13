@@ -105,13 +105,15 @@ export const clientDestinations = [
     ready: true,
   },
   {
-    // En el celular, Mi QR se abre desde el inicio y el perfil (docs/screens.md).
+    // El artefacto abre Mi QR desde el inicio y el perfil, no desde la barra inferior. Va en las dos
+    // barras de forma provisoria (#207, decisión 6) hasta que el inicio tenga sus botones y se
+    // unan Escanear y Mi QR en un solo flujo con su propio acceso: ese ticket lo vuelve a sacar.
     id: 'my-qr',
     label: 'Mi QR',
     href: routes.myQr,
     icon: QrCode,
-    placement: 'top',
-    // Pide sesión: el visitante no lo ve (entraría al login).
+    placement: 'both',
+    // Pide sesión: el visitante no lo ve (entraría al login) y el admin tampoco (RN-27).
     audience: ['customer'],
     ready: true,
   },
