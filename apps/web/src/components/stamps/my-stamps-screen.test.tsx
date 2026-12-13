@@ -1,4 +1,8 @@
-import { customerVisitHistoryResponseSchema, stampCardsResponseSchema } from '@cartio/shared';
+import {
+  customerVisitHistoryResponseSchema,
+  redemptionResponseSchema,
+  stampCardsResponseSchema,
+} from '@cartio/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -13,9 +17,10 @@ import { apiUrl, createTab, flushSession, renderWithSession } from '../../../tes
 import { MyStampsScreen } from './my-stamps-screen';
 
 const replaceMock = vi.fn();
+const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: replaceMock }),
+  useRouter: () => ({ replace: replaceMock, push: pushMock }),
 }));
 
 function signedInTab() {
@@ -27,6 +32,10 @@ function signedInTab() {
 
 beforeEach(() => {
   replaceMock.mockClear();
+  pushMock.mockClear();
+  server.use(
+    http.get(apiUrl('/me/redemptions'), () => HttpResponse.json({ items: [], nextCursor: null })),
+  );
 });
 
 afterEach(() => {
@@ -101,7 +110,7 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     await screen.findByRole('heading', { level: 2, name: 'Todavía no tenés visitas' });
   });
 
-  it('rn22 permite a un cliente con email sin verificar consultar sus cartones en solo lectura', async () => {
+  it('rn22 permite a un cliente con email sin verificar ver sus cartones en solo lectura sin habilitar Canjear', async () => {
     serveProfile(buildProfile({ emailVerified: false, role: 'customer' }));
     server.use(
       http.get(apiUrl('/me/stamp-cards'), () =>
@@ -114,14 +123,14 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
                   name: 'Cafetería Andén',
                   active: true,
                 },
-                balance: 2,
+                balance: 8,
                 nextExpirationAt: '2027-06-02T15:00:00.000Z',
                 rewards: [
                   {
                     id: '00000000-0000-4000-8000-000000000012',
                     name: 'Café con leche',
                     stampCost: 8,
-                    stampsNeeded: 6,
+                    stampsNeeded: 0,
                   },
                 ],
               },
@@ -134,12 +143,15 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     renderWithSession(<MyStampsScreen />, signedInTab());
 
     await screen.findByRole('heading', { level: 2, name: 'Cafetería Andén' });
-    screen.getByText('2/8');
+    screen.getByText('8/8');
+    screen.getByText('Verificá tu email para canjear recompensas.');
+    expect(screen.queryByRole('button', { name: /Canjear/i })).toBeNull();
   });
 
-  it('rn27 bloquea a administradores sin consultar /me/stamp-cards ni /me/visits', async () => {
+  it('rn27 bloquea a administradores sin consultar /me/stamp-cards, /me/visits ni /me/redemptions', async () => {
     const cardsSpy = vi.fn();
     const visitsSpy = vi.fn();
+    const redemptionsSpy = vi.fn();
     serveProfile(buildProfile({ emailVerified: true, role: 'admin' }));
     server.use(
       http.get(apiUrl('/me/stamp-cards'), () => {
@@ -148,6 +160,10 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
       }),
       http.get(apiUrl('/me/visits'), () => {
         visitsSpy();
+        return HttpResponse.json({ items: [], nextCursor: null });
+      }),
+      http.get(apiUrl('/me/redemptions'), () => {
+        redemptionsSpy();
         return HttpResponse.json({ items: [], nextCursor: null });
       }),
     );
@@ -159,6 +175,7 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(cardsSpy).not.toHaveBeenCalled();
     expect(visitsSpy).not.toHaveBeenCalled();
+    expect(redemptionsSpy).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
   });
 
@@ -446,6 +463,187 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     expect(
       screen.getByRole('link', { name: 'O mostrá tu QR en la caja' }).getAttribute('href'),
     ).toBe('/mi-qr');
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn07 rn08 rnf08 permite pedir un canje con Idempotency-Key, bloquea otros cartones en vuelo, maneja 403/429 y navega al código', async () => {
+    const merchantA = '00000000-0000-4000-8000-000000000003';
+    const merchantB = '00000000-0000-4000-8000-000000000004';
+    const rewardA = '00000000-0000-4000-8000-000000000014';
+    const rewardB = '00000000-0000-4000-8000-000000000015';
+    const createdId = '00000000-0000-4000-8000-000000000077';
+    let capturedKey = '';
+    let attempts = 0;
+    const heldSuccess = Promise.withResolvers<Response>();
+
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    server.use(
+      http.get(apiUrl('/me/stamp-cards'), () =>
+        HttpResponse.json(
+          stampCardsResponseSchema.parse({
+            items: [
+              {
+                merchant: { id: merchantA, name: 'Pizzería Sur', active: true },
+                balance: 8,
+                nextExpirationAt: '2027-07-10T15:00:00.000Z',
+                rewards: [
+                  {
+                    id: rewardA,
+                    name: 'Pizza muzzarella chica',
+                    stampCost: 8,
+                    stampsNeeded: 0,
+                  },
+                ],
+              },
+              {
+                merchant: { id: merchantB, name: 'Cafetería Andén', active: true },
+                balance: 5,
+                nextExpirationAt: '2027-07-10T15:00:00.000Z',
+                rewards: [
+                  {
+                    id: rewardB,
+                    name: 'Café con leche',
+                    stampCost: 5,
+                    stampsNeeded: 0,
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      ),
+      http.post(apiUrl('/me/redemptions'), ({ request }) => {
+        attempts += 1;
+        capturedKey = request.headers.get('Idempotency-Key') ?? '';
+        if (attempts === 1) return problem(403, 'member_cannot_redeem');
+        if (attempts === 2) return problem(429, 'rate_limited');
+        return heldSuccess.promise;
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<MyStampsScreen />, signedInTab());
+
+    const redeemA = await screen.findByRole('button', {
+      name: 'Canjear Pizza muzzarella chica en Pizzería Sur',
+    });
+    const redeemB = screen.getByRole('button', {
+      name: 'Canjear Café con leche en Cafetería Andén',
+    });
+
+    // RN-08: 403 member_cannot_redeem.
+    await user.click(redeemA);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      'Un miembro del comercio no puede canjear en su propio comercio',
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // RNF-08: 429 rate_limited sin reintento automático.
+    await user.click(redeemA);
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
+      ),
+    );
+    expect(attempts).toBe(2);
+
+    // En vuelo: bloquea el propio botón con aria-busy y deshabilita el otro comercio.
+    await user.click(redeemA);
+    await waitFor(() => expect(redeemA.getAttribute('aria-busy')).toBe('true'));
+    expect((redeemB as HTMLButtonElement).disabled).toBe(true);
+
+    heldSuccess.resolve(
+      HttpResponse.json(
+        redemptionResponseSchema.parse({
+          id: createdId,
+          merchant: { id: merchantA, name: 'Pizzería Sur' },
+          reward: { id: rewardA, name: 'Pizza muzzarella chica' },
+          stampCost: 8,
+          code: '482913',
+          status: 'pending',
+          createdAt: '2026-12-12T15:00:00.000Z',
+          expiresAt: '2026-12-12T15:15:00.000Z',
+          deliveredAt: null,
+          cancelledAt: null,
+        }),
+        { status: 201 },
+      ),
+    );
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/canjes/${createdId}`));
+    expect(capturedKey.length).toBeGreaterThanOrEqual(8);
+    await expectNoAxeViolations(container);
+  });
+
+  it('rn07 retoma un canje pendiente desde /mis-sellos y refresca ante 409 pending_redemption_exists', async () => {
+    const merchantId = '00000000-0000-4000-8000-000000000003';
+    const rewardId = '00000000-0000-4000-8000-000000000014';
+    const existingId = '00000000-0000-4000-8000-000000000066';
+    let hasPendingInServer = false;
+
+    const existingPending = redemptionResponseSchema.parse({
+      id: existingId,
+      merchant: { id: merchantId, name: 'Pizzería Sur' },
+      reward: { id: rewardId, name: 'Pizza muzzarella chica' },
+      stampCost: 8,
+      code: '482913',
+      status: 'pending',
+      createdAt: '2026-12-12T15:00:00.000Z',
+      expiresAt: '2026-12-12T15:15:00.000Z',
+      deliveredAt: null,
+      cancelledAt: null,
+    });
+
+    serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
+    server.use(
+      http.get(apiUrl('/me/stamp-cards'), () =>
+        HttpResponse.json(
+          stampCardsResponseSchema.parse({
+            items: [
+              {
+                merchant: { id: merchantId, name: 'Pizzería Sur', active: true },
+                balance: 8,
+                nextExpirationAt: '2027-07-10T15:00:00.000Z',
+                rewards: [
+                  {
+                    id: rewardId,
+                    name: 'Pizza muzzarella chica',
+                    stampCost: 8,
+                    stampsNeeded: 0,
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      ),
+      http.get(apiUrl('/me/redemptions'), () =>
+        HttpResponse.json({
+          items: hasPendingInServer ? [existingPending] : [],
+          nextCursor: null,
+        }),
+      ),
+      http.post(apiUrl('/me/redemptions'), () => {
+        hasPendingInServer = true;
+        return problem(409, 'pending_redemption_exists');
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    const { container } = renderWithSession(<MyStampsScreen />, signedInTab());
+
+    const redeemButton = await screen.findByRole('button', {
+      name: 'Canjear Pizza muzzarella chica en Pizzería Sur',
+    });
+    await user.click(redeemButton);
+
+    // 409 invalida pendientes y el cartón pasa automáticamente a ofrecer "Ver código de canje".
+    await screen.findByRole('alert');
+    const viewLink = await screen.findByRole('link', {
+      name: 'Ver código de canje en Pizzería Sur',
+    });
+    expect(viewLink.getAttribute('href')).toBe(`/canjes/${existingId}`);
     await expectNoAxeViolations(container);
   });
 });

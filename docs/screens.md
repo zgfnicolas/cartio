@@ -404,7 +404,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 - **Tableros:** `04c-carton-completo-mobile` (inicio), `04d-canje-mobile`, `04e-canjeado-mobile`.
 - **Reglas:** RN-07 (canje en dos pasos, código de un solo uso que vence a los 15 min), RN-09 (se descuentan los sellos que vencen antes).
-- **Ticket:** [#82](https://github.com/zgfnicolas/cartio/issues/82) (10.4). API: [#57](https://github.com/zgfnicolas/cartio/issues/57), [#58](https://github.com/zgfnicolas/cartio/issues/58) y [#59](https://github.com/zgfnicolas/cartio/issues/59), abiertos.
+- **Ticket:** [#82](https://github.com/zgfnicolas/cartio/issues/82) (10.4). API: [#57](https://github.com/zgfnicolas/cartio/issues/57), [#58](https://github.com/zgfnicolas/cartio/issues/58) y [#59](https://github.com/zgfnicolas/cartio/issues/59).
 
 **`04d-canje-mobile` — Código para la caja.** Encabezado "← Canje".
 1. El comercio en `caption` `ink-muted`, centrado.
@@ -415,7 +415,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 **`04e-canjeado-mobile` — Recompensa entregada.** Encabezado "← Mis sellos". Banner de éxito "**Canje entregado.** Disfrutá tu pizza muzzarella chica."; el comercio y la recompensa; el cartón con el título "Cartón nuevo" y "0/8"; "Empezás de nuevo con tu próxima visita."; `h2` "Canjes" con filas "Jue 3/12 · Pizza muzzarella chica" y el badge "Entregado".
 
-**Estados sin diseño:** canje vencido del lado del cliente, canje cancelado por otra regla (RN-07, RN-24) y confirmación antes de cancelar.
+**Estados sin diseño (resueltos en [#82](https://github.com/zgfnicolas/cartio/issues/82)):** canje vencido del lado del cliente y canje cancelado (por el cliente o por otra regla `RN-08`/`RN-24`) usan la [pantalla de resultado](#pantalla-de-resultado) con anuncio accesible (`role="status"`); la confirmación antes de cancelar usa el [diálogo de confirmación](#diálogo-de-confirmación) con la acción segura `"Seguir con el código"` enfocada por defecto. En `04e-canjeado-mobile` se reutiliza `StampCard` con el título `"Cartón nuevo"` cuando el saldo queda en `0` (`"Tu cartón"` si conserva saldo).
 
 ### HU-10 — Dejar una reseña detallada, con fotos
 
@@ -851,7 +851,7 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-06 | cliente | `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`, `05-sello-desktop` | #79, #207 |
 | HU-07 | cliente | `05-sello-mobile`, `05-sello-desktop`, `05-sello-errores-mobile`, `05-error-fuera-mobile`, `05-error-ubicacion-mobile`, `05-error-ya-sumaste-mobile`, `05-error-sin-verificar-mobile` | #80 |
 | HU-08 | cliente | `04-carton-mobile`, `04b-carton-progreso-mobile`, `04c-carton-completo-mobile`, `04-carton-desktop`, `02-home-mobile`, `02b-home-vacio-mobile` | #81 |
-| HU-09 | cliente | `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |
+| HU-09 | cliente | `04c-carton-completo-mobile`, `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |
 | HU-10 | cliente | `13a-resena-paso1-mobile`, `13b-resena-paso2-mobile`, `13c-resena-paso3-mobile`, `13d-resena-errores-mobile`, `05f-resena-enviada-mobile`, `13e-mis-resenas-mobile`, `13f-denunciar-mobile` | #83, #84 |
 | HU-11 | cliente | `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop` | #102 |
 | HU-12 | empleado | `06-caja-mobile`, `06d-qr-cliente-mobile`, `06c-sello-sumado-mobile`, `06-error-ya-sumo-mobile`, `06-error-miembro-mobile` | #85 |

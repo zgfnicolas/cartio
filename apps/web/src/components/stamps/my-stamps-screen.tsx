@@ -1,8 +1,11 @@
 'use client';
 
+import type { RedemptionResponse } from '@cartio/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { WalletCards } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,15 +20,31 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { routes } from '@/lib/routes';
-import { sortStampCards } from '@/lib/stamps/format-stamp-dates';
-import { useStampCards } from '@/lib/stamps/use-stamp-cards';
+import {
+  createRedemptionIdempotencyKey,
+  isTransientRedemptionError,
+} from '@/lib/redemptions/format-redemption';
+import {
+  pendingRedemptionsQueryKey,
+  usePendingRedemptions,
+  useRequestRedemption,
+} from '@/lib/redemptions/use-redemptions';
+import { redemptionPath, routes } from '@/lib/routes';
+import { hasReadyReward, sortStampCards } from '@/lib/stamps/format-stamp-dates';
+import { stampCardsQueryKey, useStampCards } from '@/lib/stamps/use-stamp-cards';
 import { useVisitHistory } from '@/lib/stamps/use-visit-history';
 
 import { StampCard } from './stamp-card';
 import { VisitHistoryList } from './visit-history-list';
 
 type StampsTab = 'cards' | 'history';
+
+const staleStateCodes = new Set([
+  'pending_redemption_exists',
+  'insufficient_stamps',
+  'merchant_inactive',
+  'reward_inactive',
+]);
 
 function CardsSkeleton() {
   return (
@@ -50,8 +69,16 @@ function HistorySkeleton() {
 
 /** Pantalla privada "Mis sellos" del cliente: cartones por comercio e historial de visitas (HU-08). */
 export function MyStampsScreen() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const userQuery = useCurrentUser();
   const [activeTab, setActiveTab] = useState<StampsTab>('cards');
+  const [requesting, setRequesting] = useState<{ merchantId: string; rewardId: string } | null>(
+    null,
+  );
+  const [redemptionErrors, setRedemptionErrors] = useState<Record<string, string>>({});
+  const requestingRef = useRef(false);
+  const retryKeyRef = useRef<{ rewardId: string; key: string } | null>(null);
 
   const profile = userQuery.data;
   // RN-27: solo clientes ven cartones e historial. RN-22: consulta de solo lectura permitida sin
@@ -59,7 +86,51 @@ export function MyStampsScreen() {
   const isCustomer = profile?.role === 'customer';
 
   const stampCards = useStampCards({ enabled: isCustomer });
+  const pendingRedemptions = usePendingRedemptions({ enabled: isCustomer });
   const visitHistory = useVisitHistory({ enabled: isCustomer && activeTab === 'history' });
+  const requestRedemption = useRequestRedemption();
+
+  async function handleRedeem(merchantId: string, rewardId: string) {
+    // Guarda sincrónica contra doble toque rápido para no consumir dos intentos de RNF-08.
+    if (requestingRef.current) return;
+    requestingRef.current = true;
+    setRequesting({ merchantId, rewardId });
+    setRedemptionErrors((previous) => {
+      if (!(merchantId in previous)) return previous;
+      const next = { ...previous };
+      delete next[merchantId];
+      return next;
+    });
+
+    const idempotencyKey =
+      retryKeyRef.current?.rewardId === rewardId
+        ? retryKeyRef.current.key
+        : createRedemptionIdempotencyKey();
+    retryKeyRef.current = { rewardId, key: idempotencyKey };
+
+    try {
+      const redemption = await requestRedemption.mutateAsync({
+        rewardId,
+        idempotencyKey,
+      });
+      retryKeyRef.current = null;
+      router.push(redemptionPath(redemption.id));
+    } catch (error) {
+      if (!(error instanceof ApiError && isTransientRedemptionError(error))) {
+        retryKeyRef.current = null;
+      }
+      const message =
+        error instanceof ApiError ? error.message : errorMessage('internal_error', 500);
+      setRedemptionErrors((previous) => ({ ...previous, [merchantId]: message }));
+      if (error instanceof ApiError && staleStateCodes.has(error.code)) {
+        void queryClient.invalidateQueries({ queryKey: stampCardsQueryKey });
+        void queryClient.invalidateQueries({ queryKey: pendingRedemptionsQueryKey });
+      }
+    } finally {
+      requestingRef.current = false;
+      setRequesting(null);
+    }
+  }
 
   if (userQuery.isPending) {
     return (
@@ -113,6 +184,16 @@ export function MyStampsScreen() {
   }
 
   const sortedCards = stampCards.data ? sortStampCards(stampCards.data.items) : [];
+  const pendingByMerchant = new Map<string, RedemptionResponse>(
+    (pendingRedemptions.data?.items ?? []).map((item) => [item.merchant.id, item]),
+  );
+  // docs/design.md: como máximo un botón primario naranja a la vista entre los cartones listos.
+  const firstPrimaryRedeemMerchantId = sortedCards.find(
+    (card) =>
+      hasReadyReward(card) &&
+      !pendingByMerchant.has(card.merchant.id) &&
+      card.rewards.every((reward) => reward.stampsNeeded === 0),
+  )?.merchant.id;
   const visits = visitHistory.data?.pages.flatMap((page) => page.items) ?? [];
   const nextPageError =
     visitHistory.isFetchNextPageError && visitHistory.error
@@ -188,7 +269,20 @@ export function MyStampsScreen() {
             <ul aria-label="Cartones por comercio" className="flex flex-col gap-6">
               {sortedCards.map((card) => (
                 <li key={card.merchant.id}>
-                  <StampCard card={card} />
+                  <StampCard
+                    card={card}
+                    pendingRedemption={pendingByMerchant.get(card.merchant.id)}
+                    canRedeem={profile.emailVerified}
+                    requestingRewardId={
+                      requesting?.merchantId === card.merchant.id ? requesting.rewardId : null
+                    }
+                    redemptionDisabled={requesting !== null}
+                    primaryActionVariant={
+                      card.merchant.id === firstPrimaryRedeemMerchantId ? 'default' : 'secondary'
+                    }
+                    redemptionError={redemptionErrors[card.merchant.id] ?? null}
+                    onRedeem={(rewardId) => void handleRedeem(card.merchant.id, rewardId)}
+                  />
                 </li>
               ))}
             </ul>

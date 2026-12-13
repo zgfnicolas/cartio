@@ -32,6 +32,11 @@ export function merchantPath(slug: string): string {
   return `/comercios/${encodeURIComponent(slug)}`;
 }
 
+/** Pantalla privada de un canje del cliente: `/canjes/<redemptionId>`. */
+export function redemptionPath(redemptionId: string): string {
+  return `/canjes/${encodeURIComponent(redemptionId)}`;
+}
+
 /**
  * Adónde volver después del login sin abrir una redirección a otro sitio: solo una ruta relativa
  * del mismo origen (empieza con `/`, no con `//` ni `/\`). Cualquier otra cosa vuelve al inicio.
