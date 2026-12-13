@@ -45,10 +45,21 @@ export const MENU_ITEM_TAG_LABELS = {
   lactose_free: 'Sin lactosa',
 } as const satisfies Record<MenuItemTag, string>;
 
+// Referencias del gasto por persona de cada rango (docs/data_model.md › Rango de precio, que
+// sigue siendo la fuente). En minúscula porque siempre van en medio de una oración.
+// MerchantPriceRange es `number` (1 a 4 por Zod en el borde): la cobertura de los cuatro
+// valores la prueba merchant-labels.test.ts contra MERCHANT_PRICE_RANGES.
+export const PRICE_RANGE_REFERENCES: Record<MerchantPriceRange, string> = {
+  1: 'hasta $8.000',
+  2: 'hasta $15.000',
+  3: 'hasta $25.000',
+  4: 'más de $25.000',
+};
+
 export function formatPriceRange(priceRange: MerchantPriceRange): string {
   return '$'.repeat(priceRange);
 }
 
 export function formatPriceRangeLabel(priceRange: MerchantPriceRange): string {
-  return `Rango de precio: ${priceRange} de 4`;
+  return `Rango de precio: ${PRICE_RANGE_REFERENCES[priceRange]} por persona`;
 }

@@ -67,7 +67,9 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     });
 
     await user.click(
-      screen.getByRole('button', { name: 'Quitar filtro: Rango de precio: 1 de 4' }),
+      screen.getByRole('button', {
+        name: 'Quitar filtro: Rango de precio: hasta $8.000 por persona',
+      }),
     );
     expect(onChange).toHaveBeenLastCalledWith({
       type: 'ice_cream_shop',
@@ -105,6 +107,12 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     }
     within(sheet).getByText('Deja afuera a los comercios "Nuevo" (menos de 3 reseñas).');
 
+    // Los chips de precio muestran el símbolo y la referencia, y la leyenda dice "por persona".
+    within(sheet).getByText('Gasto por persona.');
+    within(sheet).getByRole('button', { name: '$ · hasta $8.000' });
+    within(sheet).getByRole('button', { name: '$$$ · hasta $25.000' });
+    within(sheet).getByRole('button', { name: '$$$$ · más de $25.000' });
+
     // Los chips de tipo de la hoja llevan el mismo ícono decorativo que los de la barra.
     expect(
       within(sheet)
@@ -115,7 +123,7 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     await user.click(within(sheet).getByRole('button', { name: 'Heladería' }));
     await user.click(within(sheet).getByRole('button', { name: 'Abierto ahora' }));
     await user.click(within(sheet).getByRole('button', { name: '4 o más' }));
-    await user.click(within(sheet).getByRole('button', { name: 'Rango de precio: 2 de 4' }));
+    await user.click(within(sheet).getByRole('button', { name: '$$ · hasta $15.000' }));
     await user.click(within(sheet).getByRole('button', { name: 'Sin TACC' }));
     expect(onChange).not.toHaveBeenCalled();
 

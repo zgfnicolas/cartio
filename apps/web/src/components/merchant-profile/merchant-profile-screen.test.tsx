@@ -258,7 +258,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
         .getAllByText('Cafetería')
         .some((element) => element.closest('[data-slot="badge"]')),
     ).toBe(true);
-    within(article).getByText('Rango de precio: 2 de 4');
+    within(article).getByText('Rango de precio: hasta $15.000 por persona');
     expect(article.textContent).toContain('Puntuación 4,7');
     within(article).getByText('(18 reseñas)');
     within(article).getByText('Café de especialidad y pastelería casera.');

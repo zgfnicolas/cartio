@@ -40,7 +40,7 @@ describe('MerchantCard', () => {
     screen.getByText('Cafetería');
     screen.getByText('Av. Corrientes 1234');
     screen.getByText('Abierto ahora');
-    screen.getByText('Rango de precio: 2 de 4');
+    screen.getByText('Rango de precio: hasta $15.000 por persona');
     screen.getByText('$$');
     expect(link.textContent).toContain('Puntuación 4,5');
     expect(link.textContent).toContain('(12 reseñas)');
@@ -91,7 +91,7 @@ describe('MerchantCard', () => {
     screen.getByText('PD');
     expect(container.querySelector('img')).toBeNull();
     expect(screen.queryByText(/Puntuación/)).toBeNull();
-    screen.getByText('Rango de precio: 1 de 4');
+    screen.getByText('Rango de precio: hasta $8.000 por persona');
 
     await expectNoAxeViolations(container);
   });
