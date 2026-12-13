@@ -515,7 +515,7 @@ Todas las pantallas del Modo caja llevan el [encabezado del Modo caja](#encabeza
 
 **`06c-sello-sumado-mobile` — Sello sumado.** Pantalla de resultado de éxito con círculo `lime` y tilde: `h1` "Sello sumado a Ana", "Ya tiene **6 de 8** sellos en este comercio.", "Mié 3/12 · 10:42 · registrado por Bruno" en `caption` y el Primario "Listo, siguiente cliente".
 
-En el #85 está disponible **Escanear QR del cliente**. Las otras acciones son de #86 y #87. Al leer el QR, se cierra la cámara y el visor marca la lectura sin guardar una imagen. El resultado muestra el día de negocio de la visita y el nombre del operador. Las respuestas actuales de la API no incluyen la hora de la visita, el progreso del cartón ni los totales del día.
+En caja están disponibles **Escanear QR del cliente** (#85) y **Entregar canje con código** (#87). Al leer el QR, se cierra la cámara y el visor marca la lectura sin guardar una imagen. El resultado muestra el día de negocio de la visita y el nombre del operador. Las respuestas actuales de la API no incluyen la hora de la visita, el progreso del cartón ni los totales del día.
 
 Errores, con la pantalla de resultado y el Secundario "Volver al inicio":
 
@@ -556,6 +556,8 @@ Errores, con la pantalla de resultado y el Secundario "Volver al inicio":
 **`06-error-canje-usado-mobile` — No se pudo entregar.** Pantalla de resultado con un regalo tachado en `error`, "Error · no se pudo entregar", `h1` "No entregues la recompensa", "A Ana ya no le alcanzan los sellos (venció alguno) o el canje lo entregó otra persona. El canje quedó cerrado." y el Secundario "Volver al inicio".
 
 **Estados sin diseño:** confirmación de entrega exitosa (después de "Marcar como entregado").
+
+La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin códigos ni acciones de entrega. El código se mantiene en memoria durante el flujo. Una entrega de resultado incierto se puede reintentar con la misma clave de idempotencia.
 
 ### HU-15 — Cargar y editar mi menú (dueño)
 

@@ -2,7 +2,7 @@
 
 import { merchantMembershipSchema } from '@cartio/shared';
 import Link from 'next/link';
-import { type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { cashierPath, routes } from '@/lib/routes';
 import { CashierCheckout } from './cashier-checkout';
+import { CashierRedemptions } from './cashier-redemptions';
 
 type Props = { merchantId?: string; Scanner?: ComponentType<QrCameraScannerProps> };
 
@@ -20,6 +21,7 @@ function accessDenied(error: unknown) {
 }
 
 export function CashierScreen({ merchantId, Scanner }: Props) {
+  const [redemptionsOpen, setRedemptionsOpen] = useState(false);
   const user = useCurrentUser();
   const profile = user.data;
   const canOperate = profile?.role === 'customer' && profile.emailVerified;
@@ -99,16 +101,29 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
               >
                 Cambiar de comercio
               </Link>
-              <CashierCheckout
-                key={selected.merchantId}
-                merchantId={selected.merchantId}
-                operatorName={profile.name}
-                {...(Scanner ? { Scanner } : {})}
-                onAccessLost={() => {
-                  void user.refetch();
-                  void memberships.refetch();
-                }}
-              />
+              {redemptionsOpen ? (
+                <CashierRedemptions
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  onExit={() => setRedemptionsOpen(false)}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              ) : (
+                <CashierCheckout
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  operatorName={profile.name}
+                  onOpenRedemptions={() => setRedemptionsOpen(true)}
+                  {...(Scanner ? { Scanner } : {})}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              )}
             </>
           )
         ) : (
