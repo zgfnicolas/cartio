@@ -273,6 +273,15 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Auditoría:** eventos `redemption.requested` (IDs y `stampCost`) y `redemption.cancelled` (solo IDs) registrados tras el commit, sin escribir el código de 6 dígitos ni datos personales en los logs.
 - **Código:** módulo `redemptions`, en `redemptions.{rules,repository,service,controller,routes}.ts` y `packages/shared/src/redemptions.ts`.
 
+### Entrega de canjes en caja (#58)
+
+- **Rutas de Modo caja bajo `/api/v1/merchants/:merchantId/redemptions` (siempre `Cache-Control: no-store`):** exigen `authenticate`, `requireMembership(['owner', 'staff'])` (`404` para `admin`, no miembro o comercio desactivado; `RN-24`, `RN-27`) y `requireVerified()` (`RN-22`), y revalidan staff activo/verificado, comercio activo y membresía vigente dentro de la transacción.
+  - `GET /pending`: vence pendientes expirados del comercio al leer (`RN-07`) y devuelve la lista de consulta ordenada por vencimiento próximo (`customerFirstName`, recompensa, costo y `expiresAt`), **sin exponer el código de 6 dígitos**.
+  - `POST /preview`: recibe `{ code }` en el cuerpo (nunca en la URL ni logs), vence expirados del comercio y devuelve recompensa, nombre de pila y vencimiento (`HU-14`); responde `404 redemption_code_invalid` (`"Código inválido o vencido"`) ante códigos inexistentes, de otro comercio, vencidos, cancelados o entregados, y `403 member_cannot_redeem` si el cliente es miembro del comercio (`RN-08`).
+  - `POST /deliver`: recibe `{ code }` y acepta `Idempotency-Key` (ventana de 24 h, `200` en replay, `422 idempotency_conflict` ante otro código). Bloquea en orden global `users` (`FOR UPDATE` con clave / `FOR SHARE` sin clave) → `merchants` → `merchant_members` → `redemptions` (`FOR UPDATE`, sin join) → `stamps` (`FOR UPDATE` sobre los `N` sellos vigentes que vencen antes por `expires_at ASC, created_at ASC, id ASC`, `RN-09`), manteniendo compatibilidad sin deadlocks con `stamps-void` (`RN-25`) y `redemptions` (`#57`). Rechaza autoentrega y membresía (`403 member_cannot_redeem`, `RN-08`); ante falta de saldo o vencimiento confirma `status = 'expired'` en base antes de responder `409` (`RN-07`); ante entrega o cancelación previa responde `409`.
+- **Auditoría:** evento `redemption.delivered` (IDs y `stampCost`) registrado tras el commit, sin escribir el código de 6 dígitos ni datos personales en los logs.
+- **Código:** módulo `redemptions`, en `redemptions-cashier.{repository,service,controller,routes}.ts`, `redemptions.rules.ts` (`customerFirstName`, `selectExpiringStampIds`) y `packages/shared/src/redemptions.ts`. Como excepción acotada al límite entre módulos (igual que `reviews` en #60 y `redemptions-balance.repository.ts`), `redemptions-cashier.repository.ts` bloquea y actualiza `stamps.redemption_id` dentro de la misma transacción para sostener el orden de bloqueos `redemptions` → `stamps`.
+
 ### Reseñas (#60 a #65)
 
 - **Alta (#60):** `POST /api/v1/reviews`, siempre con `Cache-Control: no-store`, responde `201` con header `Location: /api/v1/reviews/<id>`.
