@@ -53,7 +53,7 @@ function formatStampExpiry(iso: string): string {
 /**
  * `05d-exito-mobile` sin el cartón (decisión 7 de #208): sin tarjeta y alineado a la izquierda. En
  * el lugar del cartón va la línea de cuándo vence el sello (RN-40), que el tablero no tiene pero
- * ya funciona. "Seguir" va al inicio hasta que exista la invitación a reseñar (#83).
+ * ya funciona. Desde acá también se puede iniciar la reseña verificada de esta visita (#83).
  */
 function SuccessView({ visit }: { visit: CheckoutVisitResponse }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -86,6 +86,11 @@ function SuccessView({ visit }: { visit: CheckoutVisitResponse }) {
         </strong>
         .
       </p>
+      <Button asChild variant="secondary">
+        <Link href={`${routes.newReview}?${new URLSearchParams({ visitId: visit.visitId })}`}>
+          Escribir una reseña
+        </Link>
+      </Button>
       <Button asChild className="mt-auto">
         <Link href={routes.home}>Seguir</Link>
       </Button>

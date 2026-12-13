@@ -8,6 +8,9 @@ import {
   reviewReplyRequestSchema,
   reviewReplyResponseSchema,
   reviewResponseSchema,
+  ownReviewListQuerySchema,
+  ownReviewListResponseSchema,
+  reviewVisitContextResponseSchema,
 } from './reviews.ts';
 
 const visitId = '018e4f2a-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
@@ -322,5 +325,47 @@ test('rn18 la respuesta del dueño exige entre 1 y 1000 caracteres Unicode sin c
       createdAt: '2026-12-06T16:00:00.000Z',
       editedAt: null,
     }).success,
+  );
+});
+
+test('hu10 las lecturas propias validan cursor, fotos y contexto de una visita', () => {
+  assert.deepEqual(ownReviewListQuerySchema.parse({}), { limit: 20 });
+  assert.equal(ownReviewListQuerySchema.safeParse({ limit: 51 }).success, false);
+  assert.equal(
+    ownReviewListResponseSchema.safeParse({
+      items: [
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          merchantId: '29ca86fc-d7ca-4c2c-8d3d-8dc71d263cb0',
+          merchantName: 'El buen sabor',
+          overall: 5,
+          title: null,
+          body: validBody,
+          status: 'published',
+          createdAt: '2026-12-06T16:00:00.000Z',
+          editedAt: null,
+          photos: [
+            {
+              id: '44444444-4444-4444-8444-444444444444',
+              url: 'https://storage.test/photo.webp',
+              sortOrder: 0,
+            },
+          ],
+        },
+      ],
+      nextCursor: null,
+    }).success,
+    true,
+  );
+  assert.equal(
+    reviewVisitContextResponseSchema.safeParse({
+      visitId,
+      merchantId: '29ca86fc-d7ca-4c2c-8d3d-8dc71d263cb0',
+      merchantName: 'El buen sabor',
+      businessDate: '2026-12-06',
+      daysRemaining: 7,
+      menuItems: [{ id: menuItemId, name: 'Empanada' }],
+    }).success,
+    true,
   );
 });

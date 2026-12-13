@@ -362,7 +362,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 | `05-sello-errores-mobile` (RN-03) | Reloj, "Error · QR vencido" | "Ese QR ya no sirve" | "Cada QR dura un minuto y se usa una sola vez. Pedile a la caja que toque "Cobrar con sello" de nuevo y escaneá el QR nuevo." | Primario "Escanear otra vez"; enlace "Mostrar mi QR" |
 | `05-error-sin-verificar-mobile` (RN-22) | Sobre en `blue-soft`, "Aviso · falta un paso" | "Verificá tu email para continuar" | "Te mandamos un enlace a lucia@ejemplo.com. Cuando lo toques, vas a poder sumar sellos, canjear y reseñar." | Primario "Reenviar el enlace"; enlace "Seguir viendo el menú" |
 
-**`05d-exito-mobile` — Visita confirmada.** Sin tarjeta, alineado a la izquierda, con el encabezado "✕ Sumar sello". "✓ Visita confirmada" en `label` `success`; `display` de 40 px "Sumaste un sello"; el cartón con el contador y "Te faltan 2…"; la variante "Recompensa lista" cuando se completa; Primario "Seguir" (lleva a la invitación a reseñar, `13a`, HU-10).
+**`05d-exito-mobile` — Visita confirmada.** Sin tarjeta, alineado a la izquierda, con el encabezado "✕ Sumar sello". "✓ Visita confirmada" en `label` `success`; `display` de 40 px "Sumaste un sello"; el cartón con el contador y "Te faltan 2…"; la variante "Recompensa lista" cuando se completa; Secundario "Escribir una reseña" (lleva a `/resenas/nueva?visitId=…`, HU-10) y Primario "Seguir" (lleva al inicio).
 
 **Estados sin diseño** (se resuelven con la [pantalla de resultado](#pantalla-de-resultado) y sus textos actuales, en [#208](https://github.com/zgfnicolas/cartio/issues/208)): enviando ("Confirmando tu visita"); cámara denegada o no disponible; QR que no es de Cartio; miembro del comercio que escanea (RN-08, del lado del cliente); comercio no encontrado o desactivado; error genérico.
 
@@ -431,6 +431,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 4. Primario "Siguiente" al pie.
 
 **`13b-resena-paso2-mobile` — Paso 2 de 3: detalles (todo opcional).**
+- Los detalles opcionales se muestran abiertos, como en este tablero; no se pliegan.
 - "Aspectos": filas con estrellas para Comida, Atención, Ambiente, Limpieza y Relación precio-calidad.
 - "Momento": Desayuno, Almuerzo, Merienda, Cena, Trasnoche.
 - "Modalidad": En el local, Para llevar, Delivery.
@@ -460,7 +461,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 **`13f-denunciar-mobile` — Denunciar una reseña.** Hoja inferior sobre la ficha: "Denunciar reseña", "Reseña de Martín G. · Una denuncia por persona y reseña. La revisa el administrador.", "Motivo \*" como texto libre (ejemplo: "Contanos qué tiene de malo esta reseña"), "Las respuestas del comercio no se pueden denunciar.", y "Cancelar" con "Enviar denuncia" (Primario). Después de enviar: banner de éxito "**Recibimos tu denuncia** No te vamos a mandar un mail con el resultado."
 
-**Cómo se llega a reseñar:** después de sumar un sello (`05d-exito-mobile`) y desde la visita. El punto de entrada exacto (botón, aviso o lista de visitas para reseñar): **sin diseño** en los tableros `13x`; `05e` lo mostraba como invitación con "Ahora no".
+**Cómo se llega a reseñar:** después de sumar un sello (`05d-exito-mobile`), el botón "Escribir una reseña" lleva a `/resenas/nueva?visitId=…`. El formulario usa los datos de esa visita; no se agrega un historial de visitas.
 
 **Estados sin diseño:** editar una reseña (formulario de edición), lista de "Mis reseñas" vacía, y denuncia repetida.
 
@@ -808,7 +809,7 @@ Comparación de `/escanear` contra `05-sello-mobile`, los cinco `05-error-*` y `
 | 28 | Ya sumaste | Secundario "Ver mi cartón" y enlace "Volver al inicio" | Secundario "Volver al inicio" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5) salvo "Ver mi cartón": hasta que exista el cartón, Secundario "Volver al inicio" y sin enlace. "Ver mi cartón": [#81](https://github.com/zgfnicolas/cartio/issues/81) |
 | 29 | QR vencido | "…Pedile a la caja que toque "Cobrar con sello" de nuevo y escaneá el QR nuevo." | "…Pedile a la caja uno nuevo y escanealo otra vez." | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): se toma el tablero |
 | 30 | Sin verificar | Pantalla de resultado: sobre en `blue-soft`, "Aviso · falta un paso", "Verificá tu email para continuar" | `h1` "Sumar sello" y el banner de verificación | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): pantalla de resultado con el email real, Primario "Reenviar el enlace" (mismo reenvío, cupo y mensajes que el aviso de verificación) y el enlace "Seguir viendo el menú" a Comercios |
-| 31 | Éxito | Sin tarjeta, alineado a la izquierda: "✓ Visita confirmada" en `label` `success`, `display` de 40 px "Sumaste un sello", cartón, "Te faltan 2…", variante "Recompensa lista", Primario "Seguir" | Tarjeta centrada con círculo `lime`, "Sello sumado" y "Vence el …" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): mismo diseño sin el cartón, con la línea "Vence el …" (RN-40) en su lugar; "Seguir" va al inicio. El cartón: [#81](https://github.com/zgfnicolas/cartio/issues/81); la invitación a reseñar: [#83](https://github.com/zgfnicolas/cartio/issues/83) |
+| 31 | Éxito | Sin tarjeta, alineado a la izquierda: "✓ Visita confirmada" en `label` `success`, `display` de 40 px "Sumaste un sello", cartón, "Te faltan 2…", variante "Recompensa lista", Primario "Seguir" | Tarjeta centrada con círculo `lime`, "Sello sumado" y "Vence el …" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): mismo diseño sin el cartón, con la línea "Vence el …" (RN-40) en su lugar. #83 agrega el Secundario "Escribir una reseña" a `/resenas/nueva?visitId=…`; el Primario "Seguir" vuelve al inicio. El cartón: [#81](https://github.com/zgfnicolas/cartio/issues/81) |
 | 32 | Enviando | Sin diseño en HU-07 (`05c` es de HU-06) | Tarjeta con esqueleto | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): `ResultScreen` con indicador giratorio, como `05c`, con su texto actual |
 | 33 | Resultados sin tablero | Sin diseño (cámara denegada o no disponible, QR que no es de Cartio, miembro del comercio, comercio no encontrado, error genérico) | Mismo `Card` que los demás | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): `ResultScreen` con sus textos actuales |
 | 34 | `/escanear` en escritorio | `05-sello-desktop` dice que en escritorio no se escanea | Se puede escanear con la cámara de la compu | Sin cambio en [#208](https://github.com/zgfnicolas/cartio/issues/208): lo decide [#207](https://github.com/zgfnicolas/cartio/issues/207) junto con `05-sello-desktop` |

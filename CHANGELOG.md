@@ -22,6 +22,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - ruta privada `/mis-sellos` (`robots: { index: false }`, envuelta en `RequireSession`) encendida en la navegación del cliente (`destinations.ts`, solo clientes autenticados por `RN-27`) con pestañas segmentadas `"Cartones"` e `"Historial"` (`HU-08`);
   - componente `StampCard` (`GET /api/v1/me/stamp-cards`) con saldo, grilla de sellos (`4/5/6` columnas hasta 12 y barra de progreso accesible hasta 50), próximo vencimiento en zona horaria de Argentina (`RN-06`, `RN-40`), faltante para cada recompensa activa con badge `lime` `"Recompensa lista"` (`RN-26`) y estado visible de comercios desactivados (`RN-24`);
   - componente `VisitHistoryList` (`GET /api/v1/me/visits`) paginado por cursor con `"Cargar más visitas"`, fecha y hora en Argentina (`RN-40`) y visitas anuladas marcadas con tachado, badge `"Anulada"` y aclaración `"Anulada por el comercio"` (`RN-25`).
+- Reseñas verificadas con fotos, edición y borrado (#83): formulario guiado en tres pasos, preparación de imágenes hasta 1280 px y 2 MB, reintento de fotos sin duplicar la reseña, lista propia y edición durante 48 h; lecturas de contexto y reseñas propias protegidas por sesión (`RN-10` a `RN-17`).
 - Entorno de prueba (#205, Spec 16 #204):
   - `develop` se despliega en `https://cartio-dev.vercel.app` con su propia API (Render `cartio-api-dev`) y su propia base (Supabase `cartio-dev`);
   - las vistas previas de los PR usan ese entorno y se ven sin login de Vercel;

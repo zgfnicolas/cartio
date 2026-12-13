@@ -28,6 +28,11 @@ import {
   createMenuItemRequestSchema,
   createRedemptionRequestSchema,
   createReviewRequestSchema,
+  ownReviewListQuerySchema,
+  ownReviewListResponseSchema,
+  ownReviewResponseSchema,
+  reviewVisitContextParamsSchema,
+  reviewVisitContextResponseSchema,
   createRewardRequestSchema,
   customerRedemptionsListResponseSchema,
   customerRedemptionsQuerySchema,
@@ -136,6 +141,7 @@ import { reviewReplyPaths } from './modules/reviews/reviews-replies.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 
 const registry = new OpenAPIRegistry();
+const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
 
 registry.registerComponent('securitySchemes', 'refreshCookie', {
   type: 'apiKey',
@@ -178,6 +184,41 @@ registry.registerPath({
       content: { 'application/json': { schema: healthResponseSchema } },
     },
     503: { description: 'La base no está disponible' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewPaths.base}/mine`,
+  description:
+    'Lista paginada de reseñas propias activas, incluidas las ocultas por moderación (RN-13, RN-16).',
+  security: [{ bearerToken: [] }],
+  request: { query: ownReviewListQuerySchema },
+  responses: {
+    200: {
+      description: 'Reseñas propias',
+      content: { 'application/json': { schema: ownReviewListResponseSchema } },
+    },
+    400: { description: 'El cursor de paginación no es válido' },
+    401: profileUnauthorized,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewPaths.base}/visits/{visitId}/context`,
+  description:
+    'Devuelve el contexto mínimo de una visita propia para iniciar una reseña verificada (RN-10 a RN-12).',
+  security: [{ bearerToken: [] }],
+  request: { params: reviewVisitContextParamsSchema },
+  responses: {
+    200: {
+      description: 'Contexto de la visita',
+      content: { 'application/json': { schema: reviewVisitContextResponseSchema } },
+    },
+    401: profileUnauthorized,
+    404: { description: 'No encontramos esta visita' },
+    409: { description: 'La visita está anulada, venció o ya tiene reseña' },
   },
 });
 
@@ -331,7 +372,6 @@ const profileSuccess = {
   description: 'Perfil del usuario con sesión; photoUrl es la URL pública de la foto o null',
   content: { 'application/json': { schema: profileResponseSchema } },
 };
-const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
 const sessionsUnavailable = { description: 'El servicio de sesión no está disponible' };
 
 registry.registerPath({
@@ -1903,7 +1943,7 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Reseña propia con su estado de moderación',
-      content: { 'application/json': { schema: reviewResponseSchema } },
+      content: { 'application/json': { schema: ownReviewResponseSchema } },
     },
     401: profileUnauthorized,
     403: { description: 'Se requiere un cliente verificado' },
