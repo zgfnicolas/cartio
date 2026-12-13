@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,13 +31,10 @@ describe('inicio', () => {
     await flushSession();
   });
 
-  it('el pie enlaza a los términos y la privacidad', async () => {
+  it('no tiene pie propio: el footer lo pone AppShell', async () => {
     renderWithSession(<HomePage />);
 
-    const footer = screen.getByRole('contentinfo');
-    expect(
-      within(footer).getByRole('link', { name: 'Términos y privacidad' }).getAttribute('href'),
-    ).toBe('/terminos-y-privacidad');
+    expect(screen.queryByRole('contentinfo')).toBeNull();
     await screen.findByText('Todavía no hay comercios publicados');
     await flushSession();
   });
