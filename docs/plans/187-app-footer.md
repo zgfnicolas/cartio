@@ -28,13 +28,13 @@ Reglas de negocio: ninguna.
 1. **Va dentro de `AppShell`, no en `app/layout.tsx`.** `AppShell` ya sabe qué ruta es de navegación, cuál es un flujo y cuánto alto reserva la barra inferior. Ponerlo ahí resuelve tres criterios con la lógica que existe, sin duplicar listas de rutas.
 2. **Dónde se muestra:** en todas las pantallas que llevan navegación. No se muestra en:
    - **el ingreso y los pasos de la cuenta** (`routesWithoutNavigation`): son pantallas de corrido, sin barras, con su propio pie (`AuthFooter`, "Ver el menú sin cuenta") y con el enlace a los términos en el registro. Así, el footer va con la navegación: donde no hay barras, tampoco hay footer;
-   - **los flujos a pantalla completa** (`flowRoutes`: `/mi-qr` y `/escanear`), **en todos los tamaños**. En escritorio esas pantallas sí llevan la barra superior, pero siguen siendo un trámite de un solo paso; mostrar el footer solo desde `md` agrega un caso más sin ganar nada. El Modo caja todavía no existe: cuando #87 cree su ruta, la suma a esa lista (o a la que corresponda) y queda sin footer. Se deja anotado en `docs/design.md`.
+   - **los flujos a pantalla completa** (`flowRoutes`: `/mi-qr` y `/escanear`), **en todos los tamaños**. En escritorio esas pantallas sí llevan la barra superior, pero siguen siendo un trámite de un solo paso; mostrar el footer solo desde `md` agrega un caso más sin ganar nada. El Modo caja (`/caja`, #85) entró con `develop` durante el ticket: está en `routesWithoutNavigation`, no en `flowRoutes`, así que queda sin footer. Se anota en `docs/design.md`.
 3. **Arriba de la barra inferior, sin trucos de posición.** El footer va dentro del contenedor que ya reserva el alto de la barra (`bottomNavOffsetClass`), después de `children`. Así el `padding-bottom` queda debajo del footer, y el footer nunca queda tapado. El contenido pasa a un `div` con `flex-1` para que, en las pantallas cortas, el footer quede al pie de la ventana y no a la mitad.
 4. **Aspecto (diseño provisorio, dentro de `design.md`):**
    - Fondo `paper` con borde superior `stroke` (`border-t-2 border-ink`), como la barra superior pero al revés. Sin sombra: es una banda, no una pieza que se levanta. Sin colores nuevos.
    - Contenido en el mismo ancho que el resto (`max-w-5xl`, `px-4`), `py-6`.
    - En el celular, una columna: logo, enlaces y la aclaración. Desde `md`, dos zonas: el logo a la izquierda y los enlaces a la derecha, con la aclaración debajo, a todo el ancho.
-   - **Logo:** se reusa `BrandLink` (ícono y "cartio", enlace a `/`, nombre "Cartio, inicio"). Repite el enlace de la barra superior, que es lo común en un pie y no rompe axe. Si en la revisión se ve pesado, se le pasa un tamaño más chico por `className` (ícono de 32 px, como dice `design.md` › Logo).
+   - **Logo:** se reusa `BrandLink` (ícono y "cartio", enlace a `/`, nombre "Cartio, inicio"). Repite el enlace de la barra superior, que es lo común en un pie y no rompe axe. En el pie va más chico, con la prop `size="sm"` (ícono de 32 px), en lugar de pisar sus clases desde afuera.
    - **Enlaces:** "Términos y privacidad" (`routes.terms`) y el email de contacto como `mailto:`, los dos en `label` (`text-sm font-semibold`), `text-blue underline underline-offset-4`, con `inline-flex min-h-11 items-center` para llegar a los 44 px. El email lleva delante "Contacto:" en `ink-muted` (fuera del enlace) y `break-all`, como en los términos.
    - **Aclaración del bootcamp:** `caption` en `ink-muted` (6,8:1 sobre `cream`; sobre `paper` es mayor). Texto (decidido con el usuario el 2026-12-13): "Cartio es un proyecto final del Bootcamp 5.0 by Devlights, sin fines comerciales." Texto plano, sin enlace.
 5. **En la propia página de términos** el enlace lleva `aria-current="page"`, como la navegación, para que el lector de pantalla diga que ya está ahí. No se oculta: el footer tiene que ser el mismo en todas las pantallas.
@@ -56,6 +56,8 @@ Reglas de negocio: ninguna.
 
 - `src/components/navigation/app-shell.tsx`: monta `AppFooter` después de `children`, dentro del contenedor con `bottomNavOffsetClass`, salvo en los flujos. El contenido queda en un `div` con `flex flex-1 flex-col`.
 - `src/components/navigation/app-shell.test.tsx`: tests nuevos (abajo).
+- `src/components/navigation/brand-link.tsx`: suma la prop `size` (`md` o `sm`).
+- `apps/web/README.md`: menciona el pie en `components/navigation/`.
 - `app/page.tsx`: se borra el `<footer>` y el `import` de `Link` y de `routes` si quedan sin uso.
 - `app/page.test.tsx`: el test "el pie enlaza a los términos y la privacidad" se borra; la página ya no tiene pie propio y lo cubre el test del `AppShell` (con permiso, por ser borrar un test).
 - `src/lib/contact.ts`: el comentario suma que el footer también muestra el email.
