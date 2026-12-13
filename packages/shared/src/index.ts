@@ -228,6 +228,12 @@ export {
 } from './checkout.ts';
 export { voidVisitRequestSchema, voidVisitResponseSchema } from './visit-void.ts';
 export {
+  merchantMembershipSchema,
+  merchantMembershipsQuerySchema,
+  merchantMembershipsResponseSchema,
+  type MerchantMembership,
+} from './merchant-memberships.ts';
+export {
   stampCardsQuerySchema,
   stampCardsResponseSchema,
   type StampCardsResponse,

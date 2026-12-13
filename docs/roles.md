@@ -71,6 +71,7 @@
 - En el **Modo caja**, el comercio sale de la ruta y se valida contra la membresía del usuario en cada pedido, nunca contra el cuerpo del pedido. Cada miembro entra con su propia sesión, y sus acciones quedan a su nombre.
 - Un miembro del comercio no suma sellos, no canjea ni reseña en su propio comercio (RN-08).
 - Un comercio desactivado no deja operar a sus miembros (RN-24).
+- La lista de membresías del Modo caja está disponible para clientes verificados y muestra únicamente sus propios comercios. Si un comercio está desactivado, el selector lo indica y bloquea el acceso a su caja.
 - Códigos de respuesta de los permisos:
   - **401:** sin sesión, o con una sesión vencida o de un usuario dado de baja.
   - **403:** rol equivocado en una ruta global, email sin verificar (RN-22) o un miembro que opera como cliente en su propio comercio (RN-08).

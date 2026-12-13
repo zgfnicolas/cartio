@@ -12,10 +12,16 @@ export type CameraViewportProps = {
   children?: ReactNode;
   /** El marco de apuntado. Apagado el visor no lo lleva: ahí va el botón. */
   frame?: boolean;
+  frameClassName?: string;
   className?: string;
 };
 
-export function CameraViewport({ children, frame = true, className }: CameraViewportProps) {
+export function CameraViewport({
+  children,
+  frame = true,
+  frameClassName,
+  className,
+}: CameraViewportProps) {
   return (
     <div
       data-slot="camera-viewport"
@@ -28,7 +34,10 @@ export function CameraViewport({ children, frame = true, className }: CameraView
       {frame && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 size-45 -translate-x-1/2 -translate-y-1/2 rounded-md border-4 border-cream ring-2 ring-ink"
+          className={cn(
+            'pointer-events-none absolute top-1/2 left-1/2 size-45 -translate-x-1/2 -translate-y-1/2 rounded-md border-4 border-cream ring-2 ring-ink',
+            frameClassName,
+          )}
         />
       )}
     </div>

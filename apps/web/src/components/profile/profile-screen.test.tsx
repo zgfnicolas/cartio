@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 
 beforeEach(() => {
   history.replaceState(null, '', '/perfil');
+  server.use(http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })));
 });
 
 afterEach(() => {
