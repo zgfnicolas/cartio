@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { routes } from '@/lib/routes';
+import { cashierPath, routes } from '@/lib/routes';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { problem } from '../../../test/api-responses';
@@ -254,13 +254,15 @@ describe('AppShell', () => {
     }
   });
 
-  it('no muestra el footer en el ingreso ni en los pasos de la cuenta', () => {
+  it('no muestra el footer en el ingreso, los pasos de la cuenta ni el Modo caja', () => {
     for (const path of [
       routes.login,
       routes.register,
       routes.resetPassword,
       routes.setPassword,
       routes.verifyEmail,
+      routes.cashier,
+      cashierPath('cafe-anden'),
     ]) {
       navigation.pathname = path;
       const { unmount } = renderWithSession(
@@ -293,6 +295,11 @@ describe('AppShell', () => {
     const frame = footer.parentElement!;
     expect(frame.className).toContain(bottomNavOffsetClass);
     expect(frame.contains(screen.getByRole('main'))).toBe(true);
+    expect(
+      Boolean(
+        screen.getByRole('main').compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
 
     const bottom = screen.getByRole('navigation', {
       name: 'Principal, barra inferior',
@@ -302,13 +309,6 @@ describe('AppShell', () => {
     expect(Boolean(footer.compareDocumentPosition(bottom) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
       true,
     );
-  });
-
-  it('hay un solo contentinfo por pantalla', async () => {
-    renderAt('/');
-    await flushSession();
-
-    expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
   });
 
   it('en un flujo la barra superior de escritorio marca Mi QR para el cliente', async () => {

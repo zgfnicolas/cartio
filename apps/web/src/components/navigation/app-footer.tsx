@@ -24,8 +24,7 @@ export function AppFooter({ pathname }: AppFooterProps) {
     <footer className="border-t-2 border-ink bg-paper">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
         <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
-          {/* En el pie el logo va más liviano (ícono de 32 px, docs/design.md › Logo) que en el header. */}
-          <BrandLink className="[&_img]:size-8 [&_span]:text-xl" />
+          <BrandLink size="sm" />
           <ul
             // Tailwind quita los marcadores con `list-style: none` y Safari elimina el rol de lista
             // fuera de `<nav>` si no se declara explícitamente.

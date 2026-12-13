@@ -1,6 +1,6 @@
 # Plan: 8.10 · Footer de la app (#187)
 
-Fecha: 2026-12-13 · Issue: #187 (spec #21) · Rama: `feat/187-footer` (desde `develop`, `8fd1a2a`) · PR hacia `develop` con `Closes #187` · Estado: aprobado el 2026-12-13 con las decisiones como están; fase 0 hecha, sigue la fase 1
+Fecha: 2026-12-13 · Issue: #187 (spec #21) · Rama: `feat/187-footer` (desde `develop`, `8fd1a2a`) · PR hacia `develop` con `Closes #187` · Estado: aprobado el 2026-12-13 con las decisiones como están; fases 0 y 1 hechas; en la fase 2 falta el PR
 
 ## Contexto
 
@@ -89,7 +89,9 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 
 - Rama `feat/187-footer` desde `develop` (`8fd1a2a`), sin upstream hasta el primer push. Este plan va en su propio commit.
 
-### Fase 1 — Componente y montaje
+### Fase 1 — Componente y montaje · Estado: hecha
+
+- En el navegador se revisó el footer en celular y escritorio. Quedaron sin probar a mano el recorrido con teclado, y Mi QR y Escanear (piden sesión; los cubren los tests).
 
 - `footer-links.ts`, `app-footer.tsx` y sus tests.
 - `AppShell` lo monta según la decisión 2; tests del `AppShell`.
@@ -100,7 +102,9 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
   - escritorio: las dos zonas del footer, términos con el enlace marcado;
   - teclado: el footer es lo último antes de la barra inferior en el orden de tabulación y el foco se ve.
 
-### Fase 2 — Documentación, `/evaluate` y PR
+### Fase 2 — Documentación, `/evaluate` y PR · Estado: falta el PR
+
+- Al traer `develop` entró el Modo caja (#227): `/caja` está en `routesWithoutNavigation`, así que no lleva footer (lo prueba `app-shell.test.tsx`).
 
 - `docs/design.md`, `docs/screens.md` (fila 15) y `CHANGELOG.md`.
 - `/evaluate`, y PR a `develop` con `Closes #187`, con capturas del footer en celular y escritorio.
@@ -117,4 +121,4 @@ Cada fase termina con `npm test`, `npm run lint` y `npm run typecheck` en verde,
 - El diseño definitivo del footer en el artefacto: cuando esté, se actualiza el issue y se ajusta.
 - Cambiar el email de `src/lib/contact.ts` por el real.
 - Separar "Términos" y "Privacidad" en dos páginas.
-- El Modo caja y el panel del dueño: el ticket que monte cada uno decide si su ruta lleva footer (decisión 2).
+- El panel del dueño: el ticket que lo monte decide si su ruta lleva footer (decisión 2). El Modo caja (#85) ya entró sin footer.

@@ -4,7 +4,7 @@ import { routes } from '@/lib/routes';
 import { isCurrent } from './destinations';
 
 /** Enlace del pie común de la app (plan #187, decisión 7). */
-export type FooterLinkDefinition = {
+type FooterLinkDefinition = {
   id: string;
   label: string;
   href: string;
@@ -19,7 +19,7 @@ export type FooterLink = FooterLinkDefinition & {
 };
 
 /** Enlaces visibles en el footer de todas las pantallas con navegación. */
-export const footerLinks = [
+const footerLinks = [
   {
     id: 'terms',
     label: 'Términos y privacidad',
@@ -36,11 +36,8 @@ export const footerLinks = [
 ] as const satisfies readonly FooterLinkDefinition[];
 
 /** Devuelve los enlaces del footer con el actual calculado según `pathname`. */
-export function footerLinksFor(
-  pathname: string,
-  links: readonly FooterLinkDefinition[] = footerLinks,
-): FooterLink[] {
-  return links.map((link) => ({
+export function footerLinksFor(pathname: string): FooterLink[] {
+  return footerLinks.map((link: FooterLinkDefinition) => ({
     ...link,
     current: !link.mailto && isCurrent(pathname, link),
   }));

@@ -299,7 +299,7 @@ Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/
 
 Provisorio hasta que esté en el artefacto (#187). `AppShell` monta `AppFooter` (`app-footer.tsx`) debajo del contenido; los enlaces salen de [`footer-links.ts`](../apps/web/src/lib/navigation/footer-links.ts), así que sumar uno es agregar una entrada.
 
-- **Dónde va:** en las pantallas que llevan navegación. No va en el ingreso ni en los pasos de la cuenta, que tienen su propio pie, ni en los flujos a pantalla completa (`/mi-qr` y `/escanear`) en ningún tamaño. El ticket que monte el Modo caja o los paneles decide si su ruta lo lleva.
+- **Dónde va:** en las pantallas que llevan navegación. No va en el ingreso ni en los pasos de la cuenta (el ingreso y el registro tienen su propio pie), ni en el Modo caja (`/caja`), ni en los flujos a pantalla completa (`/mi-qr` y `/escanear`) en ningún tamaño. El ticket que monte los paneles decide si sus rutas lo llevan.
 - **Con la barra inferior:** queda arriba de ella, dentro del alto que reserva el contenido. En las pantallas cortas queda al pie de la ventana.
 - **Aspecto:** `paper` con borde superior `stroke`, sin sombra; ancho `max-w-5xl`, márgenes `space-4` y `space-6` arriba y abajo. En el celular, una columna; desde `md`, el logo a la izquierda y los enlaces a la derecha, con la aclaración debajo.
 - **Contenido:** el logo (ícono de 32 px y "cartio", un solo enlace "Cartio, inicio"), "Términos y privacidad", "Contacto:" con el email de [`contact.ts`](../apps/web/src/lib/contact.ts) como `mailto:` y "Cartio es un proyecto final del Bootcamp 5.0 by Devlights, sin fines comerciales." en `caption` `ink-muted`.
