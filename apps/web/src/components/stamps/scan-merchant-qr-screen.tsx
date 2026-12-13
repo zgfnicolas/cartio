@@ -25,6 +25,7 @@ import { parseMerchantQrToken } from '@/lib/stamps/parse-merchant-qr';
 import { requestPreciseLocation } from '@/lib/stamps/request-precise-location';
 import { useScanMerchantQr } from '@/lib/stamps/use-scan-merchant-qr';
 
+import { AddStampMethodNav } from './add-stamp-method-nav';
 import { CameraViewport } from './camera-viewport';
 import type { CameraErrorReason, QrCameraScannerProps } from './qr-camera-scanner';
 import { UnverifiedEmailResult } from './unverified-email-result';
@@ -92,7 +93,12 @@ function ScanLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <FlowHeader title="Sumar sello" closeHref={routes.home} />
-      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col">{children}</div>
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col">
+        <div className="px-4 pt-5">
+          <AddStampMethodNav current="scan" />
+        </div>
+        {children}
+      </div>
     </>
   );
 }

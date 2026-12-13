@@ -106,7 +106,7 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(metadata.robots).toEqual({ index: false });
   });
 
-  it('arriba lleva la barra "✕ Mi QR" y "Cerrar" vuelve al inicio, en todos los estados', async () => {
+  it('arriba lleva la barra "✕ Sumar sello" y "Cerrar" vuelve al inicio, en todos los estados', async () => {
     server.use(http.post(apiUrl('/me/qr'), () => qrResponse('qr-inicial')));
     serveProfile(buildProfile({ emailVerified: true, role: 'customer' }));
 
@@ -116,7 +116,7 @@ describe('MyQrScreen y /mi-qr', screenTimeout, () => {
     expect(screen.getByRole('link', { name: 'Cerrar' }).getAttribute('href')).toBe('/');
     await screen.findByRole('heading', { level: 1, name: 'Mostrale este QR a la caja' });
     const header = screen.getByRole('link', { name: 'Cerrar' }).closest('header');
-    expect(header?.textContent).toBe('Mi QR');
+    expect(header?.textContent).toBe('Sumar sello');
     // Solo se ve en el celular: desde `md` manda la barra superior de la app.
     expect(header?.classList).toContain('md:hidden');
     await expectNoAxeViolations(container);

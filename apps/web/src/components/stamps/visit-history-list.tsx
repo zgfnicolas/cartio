@@ -1,14 +1,12 @@
 'use client';
 
 import { CalendarCheck } from 'lucide-react';
-import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { routes } from '@/lib/routes';
 import { formatVisitDateTime } from '@/lib/stamps/format-stamp-dates';
 import type { CustomerVisitHistoryItem } from '@/lib/stamps/use-visit-history';
 import { cn } from '@/lib/utils';
@@ -34,23 +32,7 @@ export function VisitHistoryList({
 }: VisitHistoryListProps) {
   if (items.length === 0) {
     return (
-      <EmptyState
-        icon={<CalendarCheck />}
-        title="Todavía no tenés visitas"
-        action={
-          <div className="flex flex-col items-center gap-2">
-            <Button asChild>
-              <Link href={routes.scan}>Escanear QR del comercio</Link>
-            </Button>
-            <Link
-              href={routes.myQr}
-              className="inline-flex min-h-11 items-center justify-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
-            >
-              O mostrá tu QR en la caja
-            </Link>
-          </div>
-        }
-      >
+      <EmptyState icon={<CalendarCheck />} title="Todavía no tenés visitas">
         Cada visita confirmada en un comercio de Cartio aparece acá con su fecha y hora.
       </EmptyState>
     );

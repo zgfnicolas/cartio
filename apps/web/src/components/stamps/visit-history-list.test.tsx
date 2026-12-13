@@ -91,7 +91,7 @@ describe('VisitHistoryList', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rnf05 muestra estado vacío con accesos a /escanear y /mi-qr de al menos 44 px y pasa axe', async () => {
+  it('rnf05 muestra el estado vacío sin accesos propios (el botón está arriba) y pasa axe', async () => {
     const { container } = render(
       <VisitHistoryList
         items={[]}
@@ -103,12 +103,7 @@ describe('VisitHistoryList', () => {
     );
 
     screen.getByRole('heading', { level: 2, name: 'Todavía no tenés visitas' });
-    expect(
-      screen.getByRole('link', { name: 'Escanear QR del comercio' }).getAttribute('href'),
-    ).toBe('/escanear');
-    const qrLink = screen.getByRole('link', { name: 'O mostrá tu QR en la caja' });
-    expect(qrLink.getAttribute('href')).toBe('/mi-qr');
-    expect(qrLink.className).toContain('min-h-11');
+    expect(screen.queryByRole('link')).toBeNull();
 
     await expectNoAxeViolations(container);
   });

@@ -130,7 +130,7 @@ export function CustomerQrFlow({ name }: { name: string }) {
       : 'Esperando renovación';
 
   return (
-    <MyQrLayout title={confirmation.visit || view === 'waiting' ? 'Sumar sello' : 'Mi QR'}>
+    <MyQrLayout>
       {/*
         Una sola región `status`, montada desde el principio: muchos lectores de pantalla no anuncian
         una región que aparece ya con el texto adentro.
