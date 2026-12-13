@@ -1,9 +1,13 @@
 'use client';
 
+import type { RedemptionResponse } from '@cartio/shared';
 import { Check, Gift } from 'lucide-react';
+import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { redemptionPath } from '@/lib/routes';
 import {
   formatStampExpirationDate,
   hasReadyReward,
@@ -13,6 +17,22 @@ import { cn } from '@/lib/utils';
 
 export type StampCardProps = {
   card: StampCardItem;
+  /** Título opcional del cartón (por ejemplo, "Cartón nuevo" en `04e-canjeado-mobile`). */
+  heading?: string | undefined;
+  /** Canje pendiente vigente del cliente en este comercio, si existe (RN-07). */
+  pendingRedemption?: RedemptionResponse | undefined;
+  /** Si el cliente tiene el email verificado y puede iniciar canjes (RN-22). */
+  canRedeem?: boolean | undefined;
+  /** ID de la recompensa cuyo pedido de canje está en curso en este comercio. */
+  requestingRewardId?: string | null | undefined;
+  /** Bloquea nuevos pedidos de canje cuando ya hay uno en vuelo en cualquier comercio. */
+  redemptionDisabled?: boolean | undefined;
+  /** Variante del botón principal "Canjear" (para sostener un único botón naranja a la vista). */
+  primaryActionVariant?: 'default' | 'secondary' | undefined;
+  /** Mensaje de error al intentar pedir un canje en este comercio. */
+  redemptionError?: string | null | undefined;
+  /** Dispara el pedido de canje para una recompensa alcanzable. */
+  onRedeem?: ((rewardId: string) => void) | undefined;
 };
 
 const MAX_VISUAL_SLOTS = 12;
@@ -37,7 +57,17 @@ function formatStampCount(count: number): string {
  * Muestra saldo, progreso visual, próximo vencimiento (RN-06), faltante por recompensa (RN-26)
  * y estado desactivado si corresponde (RN-24).
  */
-export function StampCard({ card }: StampCardProps) {
+export function StampCard({
+  card,
+  heading,
+  pendingRedemption,
+  canRedeem,
+  requestingRewardId = null,
+  redemptionDisabled = false,
+  primaryActionVariant = 'default',
+  redemptionError = null,
+  onRedeem,
+}: StampCardProps) {
   const orderedRewards = card.rewards.toSorted((left, right) => left.stampCost - right.stampCost);
   // Prioriza la primera recompensa pendiente; si ya completó todas, toma la de menor costo alcanzable.
   const primaryReward =
@@ -45,6 +75,11 @@ export function StampCard({ card }: StampCardProps) {
   const otherRewards = orderedRewards.filter((reward) => reward.id !== primaryReward?.id);
   const ready = hasReadyReward(card);
   const inactive = !card.merchant.active;
+  const hasPending = !inactive && pendingRedemption !== undefined;
+  const primaryCanRedeem =
+    !inactive && !hasPending && primaryReward?.stampsNeeded === 0 && Boolean(onRedeem);
+  const anyOtherReady = otherRewards.some((reward) => reward.stampsNeeded === 0);
+  const isBusy = redemptionDisabled || requestingRewardId !== null;
 
   const cardAriaLabel = primaryReward
     ? `Cartón de sellos de ${card.merchant.name}: ${card.balance} de ${primaryReward.stampCost}`
@@ -62,7 +97,9 @@ export function StampCard({ card }: StampCardProps) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-xl font-bold text-balance">{card.merchant.name}</h2>
+          <h2 className="font-display text-xl font-bold text-balance">
+            {heading ?? card.merchant.name}
+          </h2>
           {primaryReward ? (
             <p className="mt-0.5 text-sm text-ink-muted">
               Recompensa: {primaryReward.name} por {formatStampCount(primaryReward.stampCost)}
@@ -208,33 +245,105 @@ export function StampCard({ card }: StampCardProps) {
         </Banner>
       )}
 
+      {/* RN-07: si ya hay un canje pendiente en este comercio, permite volver directo al código. */}
+      {hasPending && (
+        <div className="flex flex-col gap-2">
+          <Button asChild variant="secondary" className="w-full">
+            <Link
+              href={redemptionPath(pendingRedemption.id)}
+              aria-label={`Ver código de canje en ${card.merchant.name}`}
+            >
+              Ver código de canje
+            </Link>
+          </Button>
+          <p className="text-xs text-ink-muted">
+            Tenés un canje pendiente por {pendingRedemption.reward.name}.
+          </p>
+        </div>
+      )}
+
+      {/* HU-09 (04c-carton-completo-mobile): acción primaria "Canjear" debajo del cartón completo. */}
+      {primaryCanRedeem && canRedeem && primaryReward && (
+        <div className="flex flex-col gap-2">
+          <Button
+            variant={primaryActionVariant}
+            className="w-full"
+            loading={requestingRewardId === primaryReward.id}
+            disabled={isBusy && requestingRewardId !== primaryReward.id}
+            aria-label={`Canjear ${primaryReward.name} en ${card.merchant.name}`}
+            onClick={() => onRedeem?.(primaryReward.id)}
+          >
+            <Gift aria-hidden="true" />
+            Canjear
+          </Button>
+          <p className="text-xs text-ink-muted">
+            Pedí el canje cuando estés en el comercio: el código dura 15 minutos. Los sellos se
+            descuentan recién cuando la caja lo entrega.
+          </p>
+        </div>
+      )}
+
+      {/* RN-22: sin email verificado, informa por qué no se puede iniciar el canje todavía. */}
+      {!inactive && !hasPending && ready && canRedeem === false && (
+        <p className="text-xs font-medium text-ink-muted">
+          Verificá tu email para canjear recompensas.
+        </p>
+      )}
+
+      {redemptionError && <Banner tone="error">{redemptionError}</Banner>}
+
       {/* RN-26: un comercio puede tener varias recompensas activas. */}
       {otherRewards.length > 0 && (
         <div className="border-t border-line-muted pt-3">
           <h3 className="font-display text-sm font-bold text-ink">Otras recompensas</h3>
           <ul className="mt-2 divide-y divide-line-muted text-sm">
-            {otherRewards.map((reward) => (
-              <li key={reward.id} className="flex items-center justify-between gap-3 py-2">
-                <div className="min-w-0">
-                  <p className="font-medium text-ink">{reward.name}</p>
-                  <p className="font-mono text-xs text-ink-muted">
-                    {formatStampCount(reward.stampCost)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  {reward.stampsNeeded === 0 && !inactive ? (
-                    <Badge variant="reward">Recompensa lista</Badge>
-                  ) : reward.stampsNeeded === 0 ? (
-                    <span className="text-xs font-medium text-ink-muted">Saldo suficiente</span>
-                  ) : (
-                    <span className="text-xs font-medium text-ink-muted">
-                      {formatMissingStamps(reward.stampsNeeded)}
-                    </span>
-                  )}
-                </div>
-              </li>
-            ))}
+            {otherRewards.map((reward) => {
+              const rewardCanRedeem =
+                !inactive && !hasPending && reward.stampsNeeded === 0 && Boolean(onRedeem);
+              return (
+                <li key={reward.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{reward.name}</p>
+                    <p className="font-mono text-xs text-ink-muted">
+                      {formatStampCount(reward.stampCost)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 text-right">
+                    {rewardCanRedeem && canRedeem ? (
+                      <Button
+                        variant="secondary"
+                        loading={requestingRewardId === reward.id}
+                        disabled={isBusy && requestingRewardId !== reward.id}
+                        aria-label={`Canjear ${reward.name} en ${card.merchant.name}`}
+                        onClick={() => onRedeem?.(reward.id)}
+                      >
+                        Canjear
+                      </Button>
+                    ) : reward.stampsNeeded === 0 && !inactive ? (
+                      <Badge variant="reward">Recompensa lista</Badge>
+                    ) : reward.stampsNeeded === 0 ? (
+                      <span className="text-xs font-medium text-ink-muted">Saldo suficiente</span>
+                    ) : (
+                      <span className="text-xs font-medium text-ink-muted">
+                        {formatMissingStamps(reward.stampsNeeded)}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
+          {!primaryCanRedeem &&
+            anyOtherReady &&
+            !inactive &&
+            !hasPending &&
+            canRedeem &&
+            onRedeem && (
+              <p className="mt-2 text-xs text-ink-muted">
+                Pedí el canje cuando estés en el comercio: el código dura 15 minutos. Los sellos se
+                descuentan recién cuando la caja lo entrega.
+              </p>
+            )}
         </div>
       )}
     </article>

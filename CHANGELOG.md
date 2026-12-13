@@ -5,6 +5,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Canje en la web (#82):
+  - botón `"Canjear"` (y `"Ver código de canje"` si ya existe un pendiente) en los cartones de `/mis-sellos`, con `Idempotency-Key`, desambiguación accesible para múltiples recompensas (`RN-26`) y respeto de `RN-22` y `RN-24`;
+  - ruta privada `/canjes/[redemptionId]` (`noindex`, `<RequireSession>`, `RN-27`) con código grande de 6 dígitos (`"482 913"`, lectura dígito por dígito), cuenta regresiva `MM:SS`, actualización automática por polling y al vencer (`RN-07`), vista de canje entregado con cartón actualizado e historial `"Canjes"` (`RN-40`), cancelación con diálogo de confirmación y anuncios accesibles (`role="status"`).
 - Cancelaciones automáticas de canjes por otras reglas (#59):
   - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
   - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;
