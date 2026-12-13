@@ -1,5 +1,5 @@
 import type { MenuResponse } from '@cartio/shared';
-import { Star, UtensilsCrossed } from 'lucide-react';
+import { BadgePlus, Star, UtensilsCrossed } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -72,7 +72,10 @@ function MenuItemCard({ item }: { item: MenuItem }) {
               </span>
             </span>
           ) : (
-            <Badge variant="tag">Nuevo</Badge>
+            <Badge variant="tag">
+              <BadgePlus aria-hidden="true" />
+              Nuevo
+            </Badge>
           )}
           {item.tags.map((tag) => (
             <Badge key={tag} variant="tag">

@@ -7,6 +7,7 @@ import { Chip, chipVariants, RemovableChip } from '@/components/ui/chip';
 import {
   MENU_ITEM_TAG_LABELS,
   MERCHANT_TYPES,
+  MERCHANT_TYPE_ICONS,
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
   formatPriceRangeLabel,
@@ -158,6 +159,7 @@ export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFilter
 
         {typesActiveFirst.map((type) => {
           const active = filters.type === type;
+          const TypeIcon = MERCHANT_TYPE_ICONS[type];
           return (
             <Chip
               key={type}
@@ -165,6 +167,7 @@ export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFilter
               onClick={() => toggleType(type)}
               className="snap-start"
             >
+              <TypeIcon aria-hidden="true" />
               {MERCHANT_TYPE_LABELS[type]}
               {active && <X aria-hidden="true" />}
             </Chip>

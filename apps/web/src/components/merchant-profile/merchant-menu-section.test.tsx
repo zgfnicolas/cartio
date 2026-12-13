@@ -58,7 +58,11 @@ describe('MerchantMenuSection', () => {
     const chaiHeading = screen.getByRole('heading', { level: 3, name: 'Chai Latte' });
     expect(chaiHeading.className).toContain('line-through');
     const chai = chaiHeading.closest('li')!;
-    within(chai).getByText('Nuevo');
+    const nuevoBadge = within(chai).getByText('Nuevo');
+    // El "Nuevo" del producto lleva el mismo ícono decorativo que el del comercio.
+    expect(nuevoBadge.querySelector('svg.lucide-badge-plus')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     // Agotado: fondo `sunken`, sin sombra, precio tachado y "Agotado hoy".
     within(chai).getByText('Agotado hoy');
     expect(within(chai).getByText('$ 4.100').className).toContain('line-through');
