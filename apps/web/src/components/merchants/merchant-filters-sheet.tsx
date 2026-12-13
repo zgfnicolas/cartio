@@ -19,6 +19,7 @@ import {
   MENU_ITEM_TAG_LABELS,
   MERCHANT_PRICE_RANGES,
   MERCHANT_TYPES,
+  MERCHANT_TYPE_ICONS,
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
   formatPriceRangeLabel,
@@ -139,15 +140,19 @@ function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: Filte
         </Section>
 
         <Section legend="Tipo">
-          {MERCHANT_TYPES.map((type) => (
-            <Chip
-              key={type}
-              selected={draft.type === type}
-              onClick={() => update({ type: draft.type === type ? undefined : type })}
-            >
-              {MERCHANT_TYPE_LABELS[type]}
-            </Chip>
-          ))}
+          {MERCHANT_TYPES.map((type) => {
+            const TypeIcon = MERCHANT_TYPE_ICONS[type];
+            return (
+              <Chip
+                key={type}
+                selected={draft.type === type}
+                onClick={() => update({ type: draft.type === type ? undefined : type })}
+              >
+                <TypeIcon aria-hidden="true" />
+                {MERCHANT_TYPE_LABELS[type]}
+              </Chip>
+            );
+          })}
         </Section>
 
         <Section legend="Cuándo">

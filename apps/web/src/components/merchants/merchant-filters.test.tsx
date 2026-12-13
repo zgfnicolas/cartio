@@ -21,7 +21,22 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     rerender(<MerchantFiltersBar filters={{ type: 'cafe' }} onChange={onChange} />);
     const chip = screen.getByRole('button', { name: 'Cafetería', pressed: true });
     expect(chip.querySelector('svg.lucide-x')?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Heladería', pressed: false })).toBeTruthy();
+    // Cada chip de tipo lleva el ícono del mapa MERCHANT_TYPE_ICONS, decorativo.
+    expect(chip.querySelector('svg.lucide-coffee')?.getAttribute('aria-hidden')).toBe('true');
+    const heladeria = screen.getByRole('button', { name: 'Heladería', pressed: false });
+    expect(heladeria).toBeTruthy();
+    expect(heladeria.querySelector('svg.lucide-ice-cream-cone')).not.toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Restaurante' })
+        .querySelector('svg.lucide-utensils-crossed'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Comida rápida' }).querySelector('svg.lucide-hamburger'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Panadería' }).querySelector('svg.lucide-croissant'),
+    ).not.toBeNull();
 
     rerender(<MerchantFiltersBar filters={{ type: 'bakery' }} onChange={onChange} />);
     const typeNames = screen
@@ -89,6 +104,13 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
       within(sheet).getByRole('group', { name: legend });
     }
     within(sheet).getByText('Deja afuera a los comercios "Nuevo" (menos de 3 reseñas).');
+
+    // Los chips de tipo de la hoja llevan el mismo ícono decorativo que los de la barra.
+    expect(
+      within(sheet)
+        .getByRole('button', { name: 'Heladería' })
+        .querySelector('svg.lucide-ice-cream-cone'),
+    ).not.toBeNull();
 
     await user.click(within(sheet).getByRole('button', { name: 'Heladería' }));
     await user.click(within(sheet).getByRole('button', { name: 'Abierto ahora' }));

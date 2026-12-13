@@ -1,4 +1,12 @@
 import { menuItemTagSchema, merchantCardSchema } from '@cartio/shared';
+import {
+  Coffee,
+  Croissant,
+  Hamburger,
+  IceCreamCone,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react';
 import type { z } from 'zod';
 
 export const merchantTypeSchema = merchantCardSchema.shape.typeSlug;
@@ -19,6 +27,15 @@ export const MERCHANT_TYPE_LABELS = {
   fast_food: 'Comida rápida',
   bakery: 'Panadería',
 } as const satisfies Record<MerchantType, string>;
+
+// Íconos de los tipos (docs/design.md › Badges y chips): un tipo nuevo sin ícono no compila.
+export const MERCHANT_TYPE_ICONS = {
+  restaurant: UtensilsCrossed,
+  cafe: Coffee,
+  ice_cream_shop: IceCreamCone,
+  fast_food: Hamburger,
+  bakery: Croissant,
+} as const satisfies Record<MerchantType, LucideIcon>;
 
 export const MENU_ITEM_TAG_LABELS = {
   gluten_free: 'Sin TACC',

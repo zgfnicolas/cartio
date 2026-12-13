@@ -80,6 +80,12 @@ describe('MerchantCard', () => {
 
     screen.getByText('Nuevo');
     screen.getByText('Cerrado');
+    // RN-14: "Nuevo" y "Cerrado" llevan sus íconos decorativos.
+    expect(screen.getByText('Nuevo').querySelector('svg.lucide-badge-plus')).not.toBeNull();
+    expect(screen.getByText('Cerrado').querySelector('svg.lucide-lock')).not.toBeNull();
+    expect(screen.getByText('Cerrado').querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     screen.getByText('Panadería');
     // Sin logo: las iniciales de las dos primeras palabras.
     screen.getByText('PD');

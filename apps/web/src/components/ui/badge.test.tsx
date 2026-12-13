@@ -58,9 +58,24 @@ describe('Badge', () => {
     expect(badge.textContent).toBe('Abierto');
   });
 
-  it.each(['default', 'tag', 'closed', 'reward'] as const)('%s no lleva punto', (variant) => {
+  it('closed lleva el candado decorativo y el texto visible', () => {
+    render(<Badge variant="closed">Cerrado</Badge>);
+    const badge = screen.getByText('Cerrado');
+    const lock = badge.querySelector('svg.lucide-lock');
+    expect(lock).not.toBeNull();
+    expect(lock?.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.textContent).toBe('Cerrado');
+  });
+
+  it.each(['default', 'tag', 'reward'] as const)('%s no lleva punto ni ícono', (variant) => {
     render(<Badge variant={variant}>Texto</Badge>);
     expect(screen.getByText('Texto').querySelector('span')).toBeNull();
+    expect(screen.getByText('Texto').querySelector('svg')).toBeNull();
+  });
+
+  it('closed no lleva el punto success', () => {
+    render(<Badge variant="closed">Cerrado</Badge>);
+    expect(screen.getByText('Cerrado').querySelector('span')).toBeNull();
   });
 
   it('no tiene violaciones de axe en ninguna variante', async () => {
