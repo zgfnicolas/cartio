@@ -32,7 +32,7 @@ Todos con la PWA instalada desde la URL de producción.
 1. **El día anterior:** revisar en el panel de Supabase que el proyecto no esté pausado.
 2. **15 minutos antes:** abrir `/api/health/ready` en la URL de producción y esperar el 200. Así se despierta la API, que puede tardar un minuto. **No correr el seed.**
 3. Iniciar sesión en los tres dispositivos: Ana en los dos celulares y Bruno en la tablet.
-4. Activar la ubicación en el iPhone y estar a menos de 150 m de la ubicación cargada del comercio B. Si la demo es en un aula, el seed ubica el comercio B en el lugar de la presentación.
+4. Activar la ubicación en el iPhone y estar a menos de 150 m de la ubicación cargada del comercio B. En el seed, el comercio B queda a 43 m de Devlights (Junín 1250) y el comercio A, a 87 m. Si la demo es en otro lugar, se cambian las coordenadas de `DEMO_VENUE` y de los dos comercios en `apps/api/src/db/seed/catalog/merchants.ts` y se recarga el seed (`docs/deployment.md` › Seed).
 5. Probar una pregunta al asistente desde otro dispositivo y esperar un minuto (límite de Groq).
 
 ## Recorrido (5 minutos)
