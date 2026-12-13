@@ -125,7 +125,7 @@ Tarjeta `paper` con `stroke` y `shadow-md`: foto cuadrada de 80 px a la izquierd
 
 ### Código de canje y QR rotativo
 
-- **QR:** cuadrado `paper` con borde `stroke-thick`, radio `radius-md` y `shadow-lg`. Debajo, "Se renueva en **0:18**" con ícono de recarga y el contador en `mono`.
+- **QR:** cuadrado `paper` con borde `stroke-thick`, radio `radius-md` y `shadow-lg` (el QR del cliente en `05b` usa `radius-lg`, fila 38). Debajo, "Se renueva en **0:18**" con ícono de recarga y el contador en `mono`.
 - **Código de canje:** seis dígitos en dos grupos de tres ("482 913"), en `mono` bold de 40 px, dentro de una caja `paper` con `stroke-thick` y `shadow-lg`. Debajo, "Vence en **14:32**" con ícono de reloj. El glosario lo llama Código de canje: nunca "PIN".
 
 ### Barra de pasos
@@ -139,7 +139,7 @@ Es la que implementa [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.
 | Rol | Celular | Escritorio |
 | --- | --- | --- |
 | Visitante | Sin barra de navegación en el ingreso. En el menú público, encabezado con "←", el logo y "Ingresar" como enlace a la derecha (`03-menu-mobile`). Qué barra ve en Comercios: **sin diseño** (los tableros `09a` y `09e` muestran la barra del cliente y no dicen si hay sesión) | En el ingreso, solo el logo y "Ver el menú sin cuenta" a la derecha (`01-login-desktop`). En el resto: **sin diseño** |
-| Cliente | **Barra inferior:** Inicio · Comercios · Asistente · Mis sellos · Perfil (más el destino provisorio "Escanear", ver "Cómo quedó"). "Escanear QR del comercio" y "Mostrar mi QR en la caja" se abren desde el inicio; Favoritos, Mi QR y Mis reseñas, desde el perfil | **Barra superior:** logo · Inicio · Comercios · Asistente · Mis sellos · Mi QR · avatar (enlace al perfil) |
+| Cliente | **Barra inferior:** Inicio · Comercios · Asistente · Mis sellos · Perfil. Sumar un sello (escanear o mostrar el QR) se abre desde "Mis sellos" (#220) y desde el inicio; Favoritos, Mi QR y Mis reseñas, desde el perfil | **Barra superior:** logo · Inicio · Comercios · Asistente · Mis sellos · Mi QR · avatar (enlace al perfil) |
 | Dueño | **Barra inferior del panel:** Menú · Sellos · Caja · Empleados · Más (`07-menu-editor-mobile`). "Más" lleva al resto del panel: **sin diseño** | **Panel lateral:** logo, nombre del comercio, "Panel del dueño" y los destinos Perfil y horarios · Menú · Programa de sellos · Empleados · Reseñas · Métricas y visitas. Al pie, el botón Secundario "Abrir Modo caja" |
 | Empleado | Solo el Modo caja, con su encabezado `ink` y "Salir" | Sin diseño (el Modo caja se diseñó para el celular y la tablet) |
 | Administrador | Sin diseño | **Panel lateral:** logo, "Administración", "<nombre> · admin" y los destinos Comercios · Nuevo comercio · Denuncias. Al pie, en `caption` `ink-muted`: "El administrador no puede ser dueño ni empleado de un comercio." |
@@ -150,13 +150,13 @@ Detalles de cada barra:
 - **Barra superior del cliente:** `paper`, borde inferior `stroke`, 72 px de alto. Logo a la izquierda, destinos centrados en Inter 500 de 15 px y el avatar a la derecha. El destino actual es una píldora `blue-soft` con borde `stroke` (`02-home-desktop`, `04-carton-desktop`, `05-sello-desktop`).
 - **Panel lateral:** columna `paper` de unos 250 px con borde derecho `stroke`. Destinos en `body`, con el actual en una caja con fondo de color, borde `stroke` y `shadow-sm`. El color del actual no es igual en todos los tableros (ver [Inconsistencias](#inconsistencias-dentro-del-artefacto)).
 - **Cómo quedó (#186):** ver [`design.md`](design.md) › Navegación. Diferencias con los tableros:
-  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. La barra muestra Comercios y, para clientes con sesión, Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)) y Mi QR en escritorio; Asistente espera a su pantalla.
-  - **Escanear y Mi QR (#208):** en el celular van sin barra superior ni inferior, como en los tableros: el encabezado "✕ Sumar sello" o "✕ Mi QR" (`FlowHeader`) las reemplaza. En escritorio queda la barra superior, como en `05-sello-desktop`, y el "✕" se oculta.
-  - **Destino provisorio "Escanear" (#208):** `/escanear` se abre desde "Sumar sello" de Mis sellos ([#81](https://github.com/zgfnicolas/cartio/issues/81)), pero según el artefacto también desde el Inicio y la ficha, que todavía no existen. Hasta entonces la barra inferior del celular lleva "Escanear" (ícono de escáner) entre Comercios y Mis sellos, solo para el cliente con sesión; no va en la barra superior. Se saca cuando #81 encienda esos accesos, porque si no la barra tendría seis destinos.
+  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. Las dos barras muestran Comercios y, para clientes con sesión, Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)); Asistente espera a su pantalla. Mi QR va además en la barra superior, como en `05-sello-desktop`; la barra inferior no lo lleva ([#220](https://github.com/zgfnicolas/cartio/issues/220), fila 46).
+  - **Escanear y Mi QR (#208):** en el celular van sin barra superior ni inferior, como en los tableros: el encabezado "✕ Sumar sello" (`FlowHeader`, el mismo en las dos pantallas desde #220) las reemplaza. En escritorio queda la barra superior, como en `05-sello-desktop`, y el "✕" se oculta.
+  - **Un solo flujo "Sumar sello" ([#220](https://github.com/zgfnicolas/cartio/issues/220)):** "Mis sellos" tiene un solo botón "Sumar sello" (en el celular abre `/escanear` y desde `md`, `/mi-qr`), y las dos pantallas llevan debajo del encabezado el selector "Escanear \| Mi QR" (filas 48 a 51).
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen.
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
   - **Panel del dueño y del administrador:** el componente existe, pero ninguna ruta lo monta; el administrador ve la barra pública sin destinos de cliente (RN-27).
-- **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen.
+- **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen. No está en la barra inferior (#220).
 
 ## Decisiones de diseño
 
@@ -317,15 +317,16 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 - **Tableros:** `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`; en escritorio, `05-sello-desktop`.
 - **Reglas:** RN-01 (solo el servidor suma), RN-02 (un sello por día), RN-03 (QR de un solo uso, 60 s, se renueva cada 30 s), RN-22 (email verificado).
-- **Ticket:** [#79](https://github.com/zgfnicolas/cartio/issues/79) (10.1).
+- **Ticket:** [#79](https://github.com/zgfnicolas/cartio/issues/79) (10.1) y [#207](https://github.com/zgfnicolas/cartio/issues/207) (10.7, alinea la pantalla con los tableros).
+- **Versión del artefacto:** `1797079953-b025`, leída el 12/12/2026 (las otras pantallas siguen en la versión de arriba).
 
 **`05b-mi-qr-mobile` — Mostrar mi QR a la caja.** Encabezado con "✕" y "Mi QR".
 1. `h1` centrado "Mostrale este QR a la caja" y "La persona de la caja lo escanea y confirma tu visita."
 2. [QR rotativo](#código-de-canje-y-qr-rotativo) grande, centrado, con `aria-label` "Tu QR para sumar un sello", y debajo "Se renueva en **0:18**".
 3. Banner info `orange-soft`: "Es de un solo uso y cambia cada 30 segundos, así una captura no sirve."
-4. Al pie, en `caption`: "Lucía · subí el brillo si la caja no lo lee".
+4. Al pie, en `body-sm`: "Lucía · subí el brillo si la caja no lo lee".
 
-**`05c-esperando-mobile` — Esperando la confirmación.** Encabezado "✕ Sumar sello". Centrado: círculo de 72 px con un indicador giratorio, `h1` "Estamos confirmando tu visita", el nombre del comercio, "Tarda unos segundos. No cierres la app.", un banner info `paper` ("Si mostraste tu QR, la caja tiene que tocar "Confirmar". Si ya lo hizo y no ves el sello, actualizá.") y el Secundario "Actualizar".
+**`05c-esperando-mobile` — Esperando la confirmación.** Encabezado "✕ Sumar sello". Centrado: círculo de 120 px con un indicador giratorio, `h1` "Estamos confirmando tu visita", el nombre del comercio, "Tarda unos segundos. No cierres la app.", un banner info `paper` ("Si mostraste tu QR, la caja tiene que tocar "Confirmar". Si ya lo hizo y no ves el sello, actualizá.") y el Secundario "Actualizar".
 
 **`05d-exito-mobile` — Sumaste un sello.** Encabezado "✕ Sumar sello".
 1. "✓ Visita confirmada" en `label` `success`.
@@ -337,7 +338,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 **`05-sello-desktop` — Sumar un sello (escritorio).** Con la barra superior y "Mi QR" activa. En la columna de 480 px: `h1` "Mostrale este QR a la caja", "La persona de la caja lo escanea y confirma tu visita. Cada visita suma un sello, una vez por día en cada comercio.", el QR con "Se renueva en 0:18", el banner "Es de un solo uso y cambia cada 30 segundos. Cuando la caja confirme, vas a ver el sello en tu cartón.", un banner `paper` con ícono de celular "Para **escanear el QR del comercio** abrí Cartio en tu celular: necesitamos la cámara y tu ubicación." y el Secundario "Ya me confirmaron: ver mi cartón". En escritorio no se escanea: solo se muestra el QR.
 
-**Estados:** email sin verificar: `05-error-sin-verificar-mobile` (HU-07). El rechazo de la caja (ya sumó hoy, miembro del comercio) se muestra en la caja (HU-12); qué ve el cliente en ese caso: **sin diseño**.
+**Estados:** email sin verificar: `05-error-sin-verificar-mobile` (HU-07). La caja confirmó: en el celular y en escritorio la pantalla pasa sola al éxito. En el celular, "Ya me escanearon" lleva a `05c`. El rechazo de la caja (ya sumó hoy, miembro del comercio) se muestra en la caja (HU-12) y el cliente no lo ve: a los 60 s, "Todavía no vemos tu visita" con "Volver a mostrar mi QR" (sin diseño). Si la consulta falla o no hay conexión, `05c` lo avisa.
 
 ### HU-07 — Escanear el QR del comercio al pagar
 
@@ -362,7 +363,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 | `05-sello-errores-mobile` (RN-03) | Reloj, "Error · QR vencido" | "Ese QR ya no sirve" | "Cada QR dura un minuto y se usa una sola vez. Pedile a la caja que toque "Cobrar con sello" de nuevo y escaneá el QR nuevo." | Primario "Escanear otra vez"; enlace "Mostrar mi QR" |
 | `05-error-sin-verificar-mobile` (RN-22) | Sobre en `blue-soft`, "Aviso · falta un paso" | "Verificá tu email para continuar" | "Te mandamos un enlace a lucia@ejemplo.com. Cuando lo toques, vas a poder sumar sellos, canjear y reseñar." | Primario "Reenviar el enlace"; enlace "Seguir viendo el menú" |
 
-**`05d-exito-mobile` — Visita confirmada.** Sin tarjeta, alineado a la izquierda, con el encabezado "✕ Sumar sello". "✓ Visita confirmada" en `label` `success`; `display` de 40 px "Sumaste un sello"; el cartón con el contador y "Te faltan 2…"; la variante "Recompensa lista" cuando se completa; Primario "Seguir" (lleva a la invitación a reseñar, `13a`, HU-10).
+**`05d-exito-mobile` — Visita confirmada.** Sin tarjeta, alineado a la izquierda, con el encabezado "✕ Sumar sello". "✓ Visita confirmada" en `label` `success`; `display` de 40 px "Sumaste un sello"; el cartón con el contador y "Te faltan 2…"; la variante "Recompensa lista" cuando se completa; Secundario "Escribir una reseña" (lleva a `/resenas/nueva?visitId=…`, HU-10) y Primario "Seguir" (lleva al inicio).
 
 **Estados sin diseño** (se resuelven con la [pantalla de resultado](#pantalla-de-resultado) y sus textos actuales, en [#208](https://github.com/zgfnicolas/cartio/issues/208)): enviando ("Confirmando tu visita"); cámara denegada o no disponible; QR que no es de Cartio; miembro del comercio que escanea (RN-08, del lado del cliente); comercio no encontrado o desactivado; error genérico.
 
@@ -403,7 +404,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 - **Tableros:** `04c-carton-completo-mobile` (inicio), `04d-canje-mobile`, `04e-canjeado-mobile`.
 - **Reglas:** RN-07 (canje en dos pasos, código de un solo uso que vence a los 15 min), RN-09 (se descuentan los sellos que vencen antes).
-- **Ticket:** [#82](https://github.com/zgfnicolas/cartio/issues/82) (10.4). API: [#57](https://github.com/zgfnicolas/cartio/issues/57), [#58](https://github.com/zgfnicolas/cartio/issues/58) y [#59](https://github.com/zgfnicolas/cartio/issues/59), abiertos.
+- **Ticket:** [#82](https://github.com/zgfnicolas/cartio/issues/82) (10.4). API: [#57](https://github.com/zgfnicolas/cartio/issues/57), [#58](https://github.com/zgfnicolas/cartio/issues/58) y [#59](https://github.com/zgfnicolas/cartio/issues/59).
 
 **`04d-canje-mobile` — Código para la caja.** Encabezado "← Canje".
 1. El comercio en `caption` `ink-muted`, centrado.
@@ -414,7 +415,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 **`04e-canjeado-mobile` — Recompensa entregada.** Encabezado "← Mis sellos". Banner de éxito "**Canje entregado.** Disfrutá tu pizza muzzarella chica."; el comercio y la recompensa; el cartón con el título "Cartón nuevo" y "0/8"; "Empezás de nuevo con tu próxima visita."; `h2` "Canjes" con filas "Jue 3/12 · Pizza muzzarella chica" y el badge "Entregado".
 
-**Estados sin diseño:** canje vencido del lado del cliente, canje cancelado por otra regla (RN-07, RN-24) y confirmación antes de cancelar.
+**Estados sin diseño (resueltos en [#82](https://github.com/zgfnicolas/cartio/issues/82)):** canje vencido del lado del cliente y canje cancelado (por el cliente o por otra regla `RN-08`/`RN-24`) usan la [pantalla de resultado](#pantalla-de-resultado) con anuncio accesible (`role="status"`); la confirmación antes de cancelar usa el [diálogo de confirmación](#diálogo-de-confirmación) con la acción segura `"Seguir con el código"` enfocada por defecto. En `04e-canjeado-mobile` se reutiliza `StampCard` con el título `"Cartón nuevo"` cuando el saldo queda en `0` (`"Tu cartón"` si conserva saldo).
 
 ### HU-10 — Dejar una reseña detallada, con fotos
 
@@ -431,6 +432,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 4. Primario "Siguiente" al pie.
 
 **`13b-resena-paso2-mobile` — Paso 2 de 3: detalles (todo opcional).**
+- Los detalles opcionales se muestran abiertos, como en este tablero; no se pliegan.
 - "Aspectos": filas con estrellas para Comida, Atención, Ambiente, Limpieza y Relación precio-calidad.
 - "Momento": Desayuno, Almuerzo, Merienda, Cena, Trasnoche.
 - "Modalidad": En el local, Para llevar, Delivery.
@@ -458,9 +460,9 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 - **Oculta por moderación:** tarjeta `sunken` con borde punteado, badge "Oculta por moderación" en `error`, "Solo vos la ves. No cuenta para la Puntuación y no se puede editar." y "Borrar".
 - Diálogo al borrar: "¿Borrar tu reseña de Cafetería Andén?", "Deja de verse y de contar para la Puntuación. Esa visita no habilita otra reseña." con "Cancelar" y "Borrar" (Destructivo).
 
-**`13f-denunciar-mobile` — Denunciar una reseña.** Hoja inferior sobre la ficha: "Denunciar reseña", "Reseña de Martín G. · Una denuncia por persona y reseña. La revisa el administrador.", "Motivo \*" como texto libre (ejemplo: "Contanos qué tiene de malo esta reseña"), "Las respuestas del comercio no se pueden denunciar.", y "Cancelar" con "Enviar denuncia" (Primario). Después de enviar: banner de éxito "**Recibimos tu denuncia** No te vamos a mandar un mail con el resultado."
+**`13f-denunciar-mobile` — Denunciar una reseña.** Hoja inferior sobre la ficha: "Denunciar reseña", "Reseña de Martín G. · Una denuncia por persona y reseña. La revisa el administrador.", "Motivo \*" como texto libre (ejemplo: "Contanos qué tiene de malo esta reseña"), contador de hasta 500 caracteres, "Las respuestas del comercio no se pueden denunciar.", y "Cancelar" con "Enviar denuncia" (Primario). Después de enviar: estado de éxito "**Recibimos tu denuncia** No te vamos a mandar un mail con el resultado." Si ya la denunció, se muestra "Ya denunciaste esta reseña"; al superar el límite, "Llegaste al límite de 10 denuncias por día, probá más tarde". En ambos errores el motivo queda escrito.
 
-**Cómo se llega a reseñar:** después de sumar un sello (`05d-exito-mobile`) y desde la visita. El punto de entrada exacto (botón, aviso o lista de visitas para reseñar): **sin diseño** en los tableros `13x`; `05e` lo mostraba como invitación con "Ahora no".
+**Cómo se llega a reseñar:** después de sumar un sello (`05d-exito-mobile`), el botón "Escribir una reseña" lleva a `/resenas/nueva?visitId=…`. El formulario usa los datos de esa visita; no se agrega un historial de visitas.
 
 **Estados sin diseño:** editar una reseña (formulario de edición), lista de "Mis reseñas" vacía, y denuncia repetida.
 
@@ -787,7 +789,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 
 Las diferencias 1, 2, 6, 7, 8, 10, 13 y 14 las resuelve [#198](https://github.com/zgfnicolas/cartio/issues/198). De la 12 queda pendiente "Sumá sellos acá" ([#81](https://github.com/zgfnicolas/cartio/issues/81) y [#80](https://github.com/zgfnicolas/cartio/issues/80)) y las otras sucursales (v1.0). Las filas 16 y 17 las decidió la web y hay que pasarlas al artefacto.
 
-Las diferencias 18 a 25, 27, 29, 30 y 32 a 33 las resuelve [#208](https://github.com/zgfnicolas/cartio/issues/208) (la 27 queda sin "Cómo activar la ubicación", por decisión). La 28 y la 31 están resueltas sin el cartón ni la invitación a reseñar, que esperan a [#81](https://github.com/zgfnicolas/cartio/issues/81) y [#83](https://github.com/zgfnicolas/cartio/issues/83); la 34 la decide [#207](https://github.com/zgfnicolas/cartio/issues/207); la 35 es provisoria hasta #81. Las filas 21 (permisos juntos) y 26 (sin el nombre del comercio) las decidió la web y hay que pasarlas al artefacto.
+Las diferencias 18 a 25, 27, 29, 30 y 32 a 33 las resuelve [#208](https://github.com/zgfnicolas/cartio/issues/208) (la 27 queda sin "Cómo activar la ubicación", por decisión). La 28 y la 31 están resueltas sin el cartón ni la invitación a reseñar, que esperan a [#81](https://github.com/zgfnicolas/cartio/issues/81) y [#83](https://github.com/zgfnicolas/cartio/issues/83); la 34 la decide [#207](https://github.com/zgfnicolas/cartio/issues/207); la 35 la cierra [#220](https://github.com/zgfnicolas/cartio/issues/220). Las filas 21 (permisos juntos) y 26 (sin el nombre del comercio) las decidió la web y hay que pasarlas al artefacto.
 
 ### Escanear y sus resultados (HU-07)
 
@@ -808,11 +810,43 @@ Comparación de `/escanear` contra `05-sello-mobile`, los cinco `05-error-*` y `
 | 28 | Ya sumaste | Secundario "Ver mi cartón" y enlace "Volver al inicio" | Secundario "Volver al inicio" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5) salvo "Ver mi cartón": hasta que exista el cartón, Secundario "Volver al inicio" y sin enlace. "Ver mi cartón": [#81](https://github.com/zgfnicolas/cartio/issues/81) |
 | 29 | QR vencido | "…Pedile a la caja que toque "Cobrar con sello" de nuevo y escaneá el QR nuevo." | "…Pedile a la caja uno nuevo y escanealo otra vez." | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): se toma el tablero |
 | 30 | Sin verificar | Pantalla de resultado: sobre en `blue-soft`, "Aviso · falta un paso", "Verificá tu email para continuar" | `h1` "Sumar sello" y el banner de verificación | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): pantalla de resultado con el email real, Primario "Reenviar el enlace" (mismo reenvío, cupo y mensajes que el aviso de verificación) y el enlace "Seguir viendo el menú" a Comercios |
-| 31 | Éxito | Sin tarjeta, alineado a la izquierda: "✓ Visita confirmada" en `label` `success`, `display` de 40 px "Sumaste un sello", cartón, "Te faltan 2…", variante "Recompensa lista", Primario "Seguir" | Tarjeta centrada con círculo `lime`, "Sello sumado" y "Vence el …" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): mismo diseño sin el cartón, con la línea "Vence el …" (RN-40) en su lugar; "Seguir" va al inicio. El cartón: [#81](https://github.com/zgfnicolas/cartio/issues/81); la invitación a reseñar: [#83](https://github.com/zgfnicolas/cartio/issues/83) |
+| 31 | Éxito | Sin tarjeta, alineado a la izquierda: "✓ Visita confirmada" en `label` `success`, `display` de 40 px "Sumaste un sello", cartón, "Te faltan 2…", variante "Recompensa lista", Primario "Seguir" | Tarjeta centrada con círculo `lime`, "Sello sumado" y "Vence el …" | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): mismo diseño sin el cartón, con la línea "Vence el …" (RN-40) en su lugar. #83 agrega el Secundario "Escribir una reseña" a `/resenas/nueva?visitId=…`; el Primario "Seguir" vuelve al inicio. El cartón: [#81](https://github.com/zgfnicolas/cartio/issues/81) |
 | 32 | Enviando | Sin diseño en HU-07 (`05c` es de HU-06) | Tarjeta con esqueleto | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): `ResultScreen` con indicador giratorio, como `05c`, con su texto actual |
 | 33 | Resultados sin tablero | Sin diseño (cámara denegada o no disponible, QR que no es de Cartio, miembro del comercio, comercio no encontrado, error genérico) | Mismo `Card` que los demás | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 5): `ResultScreen` con sus textos actuales |
-| 34 | `/escanear` en escritorio | `05-sello-desktop` dice que en escritorio no se escanea | Se puede escanear con la cámara de la compu | Sin cambio en [#208](https://github.com/zgfnicolas/cartio/issues/208): lo decide [#207](https://github.com/zgfnicolas/cartio/issues/207) junto con `05-sello-desktop` |
-| 35 | Acceso a `/escanear` | Primario "Escanear QR del comercio" en el Inicio y "Sumar sello" en la ficha y el cartón | Solo Mis sellos enlaza a `/escanear` (#81); el Inicio y la ficha no existen todavía | Provisorio, resuelto en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fase 3): destino "Escanear" en la barra inferior del celular; se saca cuando [#81](https://github.com/zgfnicolas/cartio/issues/81) encienda el Inicio con sus botones |
+| 34 | `/escanear` en escritorio | `05-sello-desktop` dice que en escritorio no se escanea | Se puede escanear con la cámara de la compu | Sin cambio en [#208](https://github.com/zgfnicolas/cartio/issues/208) ni en [#207](https://github.com/zgfnicolas/cartio/issues/207): sigue sin decidirse qué muestra `/escanear` en escritorio |
+| 35 | Acceso a `/escanear` | Primario "Escanear QR del comercio" en el Inicio y "Sumar sello" en la ficha y el cartón | Botón "Sumar sello" en "Mis sellos"; el Inicio y la ficha todavía no lo tienen | Resuelta en [#220](https://github.com/zgfnicolas/cartio/issues/220): se sacó el destino provisorio "Escanear" de la barra inferior que había puesto [#208](https://github.com/zgfnicolas/cartio/issues/208) |
+
+### Mi QR, la espera y el éxito (HU-06)
+
+Comparación de `/mi-qr` contra `05b-mi-qr-mobile`, `05c-esperando-mobile` y `05-sello-desktop`, hecha para [#207](https://github.com/zgfnicolas/cartio/issues/207). Las filas siguen la numeración de la tabla anterior.
+
+| # | Diferencia | Artefacto | Web hoy | Resolución |
+| --- | --- | --- | --- | --- |
+| 36 | Navegación de Mi QR en el celular | Flujo a pantalla completa: solo la barra "✕ Mi QR", sin logo ni barra inferior (`05b`, `05c`) | Barra con el logo arriba, "✕ Mi QR" debajo y barra inferior | Resuelta en [#208](https://github.com/zgfnicolas/cartio/issues/208) (fila 19), que entró antes: `AppShell` saca las barras de `/mi-qr` y `/escanear` en el celular y deja la superior desde `md` |
+| 37 | Encabezado del flujo | Barra `paper` con borde inferior `stroke`; "✕" de 24 px sin caja, en un área de 44 px; título en `label` | "✕" dentro de un botón con borde y sombra; sin barra | Resuelta con el `FlowHeader` de `flow-header.tsx`, de [#208](https://github.com/zgfnicolas/cartio/issues/208) (fila 18); [#207](https://github.com/zgfnicolas/cartio/issues/207) lo usa en `/mi-qr`. El título va en `label` (14 px semibold, `design.md`), no en los 16 px negrita del tablero. Desde `md` el encabezado no se ve |
+| 38 | Tarjeta del QR | Solo el QR: borde `stroke-thick`, radio `radius-lg`, `shadow-lg`, 18 px de padding y QR de 232 px | `Card` con el QR, la cuenta regresiva, la barra de progreso y "Renovar ahora" adentro | Resuelta en #207 (fase 3): tarjeta solo con el QR de 232 px |
+| 39 | Cuenta regresiva | Debajo de la tarjeta: ícono de renovar y "Se renueva en **0:18**" en mono, con `role="timer"`; sin barra de progreso | Texto y número a los lados y una barra de progreso con `role="progressbar"` | Resuelta en #207 (fase 3): temporizador con `role="timer"` debajo de la tarjeta, sin barra de progreso |
+| 40 | "Renovar ahora" | No está | Botón Secundario dentro de la tarjeta | Resuelta en #207 (fase 3): se sacó; "Generar QR nuevo" queda en el estado vencido, que el artefacto no dibuja |
+| 41 | Banner del celular | Banner info `orange-soft` con ícono, alineado a la izquierda | `div` centrado y sin ícono | Resuelta en #207 (fase 3): `<Banner tone="info">` de `ui/` |
+| 42 | Mi QR en escritorio (`05-sello-desktop`) | Barra superior con "Mi QR" activa y sin "✕"; columna de 480 px; `h1` de 40 px; bajada de 18 px con "Cada visita suma un sello, una vez por día en cada comercio."; QR de 280 px con 22 px de padding; cuenta regresiva de 17 px sin ícono; banner `orange-soft` con otro texto ("Cuando la caja confirme, vas a ver el sello en tu cartón."); banner `paper` con ícono de celular; Secundario "Ya me confirmaron: ver mi cartón" | La misma columna del celular, con la barra superior | Resuelta en #207 (fase 4), con textos y medidas del tablero, salvo la cuenta regresiva, que va en 18 px (`body-lg`, el token más cercano a los 17). El Secundario "Ya me confirmaron: ver mi cartón" lleva a `/mis-sellos` (#81 ya llegó); en escritorio no hay `05c` |
+| 43 | Esperando la confirmación (`05c-esperando-mobile`) | "✕ Sumar sello"; círculo de 120 px con indicador; `h1` "Estamos confirmando tu visita" con `role="status"`; nombre del comercio; "Tarda unos segundos. No cierres la app."; banner `paper`; Secundario "Actualizar" | No existe | Resuelta en #207 (fase 5). La API no avisa que la caja escaneó: la pantalla consulta `GET /me/visits?limit=1` cada 4 s, y una visita no anulada creada después de que se emitió el QR es la confirmación (las dos horas son del servidor). Si la consulta falla, `05c` lo avisa. Se llega con "Ya me escanearon" (solo en el celular). El nombre del comercio no se conoce hasta que existe la visita, así que el `h1` va sin él. Si a los 60 s no aparece la visita, "Todavía no vemos tu visita" (sin diseño). El cambio lo anuncia una región `status` propia de la pantalla, montada desde el principio, y el `h1` sigue siendo un encabezado. El éxito es el `05d` sin el cartón que armó #208 (`visit-confirmed-view.tsx`, compartido con el escaneo), con el nombre del comercio |
+| 44 | `screens.md` desactualizado | El círculo de `05c` mide 120 px | `screens.md` decía 72 px | Resuelta en #207, fase 1: HU-06 corregida; manda el artefacto |
+| 45 | Banner `paper` de `05c` y de escritorio | Fondo `paper` con borde `ink` e ícono | `Banner` `neutral` de `ui/`: fondo `sunken` | Resuelta en #207 (fases 4 y 5): el tono `plain` de `Banner`, que agregó [#208](https://github.com/zgfnicolas/cartio/issues/208) |
+| 46 | Acceso a Mi QR en el celular | Se abre desde el inicio y el perfil; no está en la barra inferior | Desde "Sumar sello" de "Mis sellos" y desde el perfil; el Inicio todavía no existe (fila 3) | Resuelta en [#220](https://github.com/zgfnicolas/cartio/issues/220): se sacó el destino provisorio de la barra inferior que había puesto #207 |
+| 47 | Posición del contenido en `05b` | Arranca debajo de la barra (padding de 20 px) y sigue desde arriba; solo `05c` se centra en vertical | El contenido se centra en vertical en todos los estados | Resuelta en #207 (fase 3): el contenido arranca debajo de la barra, con 18 px entre bloques |
+
+Las diferencias 36 a 47 son de HU-06 y las resuelve [#207](https://github.com/zgfnicolas/cartio/issues/207); la 46 la cierra [#220](https://github.com/zgfnicolas/cartio/issues/220). Se compararon con la versión `1797079953-b025` del artefacto. Dos medidas del tablero no se siguen y quedan así, aceptadas el 12/12/2026 porque mandan los tokens de [`design.md`](design.md): el `h1` del celular mide 32 px (`h1`) y el tablero usa 28; el título del encabezado va en `label` (14 px) y el tablero lo dibuja en 16 px negrita.
+
+### Un solo flujo "Sumar sello" (HU-06 y HU-07)
+
+Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220). Hay que pasarlo al artefacto.
+
+| # | Diferencia | Artefacto | Web hoy | Resolución |
+| --- | --- | --- | --- | --- |
+| 48 | Título del encabezado de Mi QR | `05b-mi-qr-mobile` dice "Mi QR" | "✕ Sumar sello" | Resuelta a favor de la web: "✕ Sumar sello" en las dos pantallas; el método lo marca el selector |
+| 49 | Cambiar de método | Sin selector: cada pantalla es un tablero aparte | Selector "Escanear \| Mi QR" debajo del encabezado, en celular y escritorio | Resuelta a favor de la web: barra segmentada de enlaces con `aria-current="page"`. Al cambiar, la pantalla anterior se desmonta (cámara apagada, QR sin renovar) y el foco pasa al `h1` de la nueva |
+| 50 | Entrada desde "Mis sellos" | Primario "Escanear QR del comercio" con "Mostrar mi QR en la caja" como botón Secundario o enlace, en el Inicio y los estados vacíos | Un solo botón "Sumar sello", visible con y sin cartones; los estados vacíos no llevan botones propios | Resuelta a favor de la web: en el celular abre `/escanear` y desde `md`, `/mi-qr`. Es Secundario cuando un cartón ya muestra "Canjear" como Primario (con el email verificado, RN-22) (`design.md`: un solo Primario a la vista) |
+| 51 | Administrador y confirmación en curso | — | Sin selector para el administrador (RN-27) ni mientras se confirma la visita | Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220): salir mientras se confirma ocultaría que el sello quizá ya se sumó |
 
 ## Tableros por historia
 
@@ -825,10 +859,10 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-03 | visitante o cliente | `09c-mapa-mobile`, `09-descubrir-desktop` | #97 |
 | HU-04 | visitante o cliente | `09d-ficha-mobile`, `03-menu-mobile`, `03b-menu-sesion-mobile`, `03-menu-desktop` | #76, #77 |
 | HU-05 | visitante o cliente | `09d-ficha-mobile` ("Cómo llegar") | #97 |
-| HU-06 | cliente | `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`, `05-sello-desktop` | #79 |
+| HU-06 | cliente | `05b-mi-qr-mobile`, `05c-esperando-mobile`, `05d-exito-mobile`, `05-sello-desktop` | #79, #207 |
 | HU-07 | cliente | `05-sello-mobile`, `05-sello-desktop`, `05-sello-errores-mobile`, `05-error-fuera-mobile`, `05-error-ubicacion-mobile`, `05-error-ya-sumaste-mobile`, `05-error-sin-verificar-mobile` | #80 |
 | HU-08 | cliente | `04-carton-mobile`, `04b-carton-progreso-mobile`, `04c-carton-completo-mobile`, `04-carton-desktop`, `02-home-mobile`, `02b-home-vacio-mobile` | #81 |
-| HU-09 | cliente | `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |
+| HU-09 | cliente | `04c-carton-completo-mobile`, `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |
 | HU-10 | cliente | `13a-resena-paso1-mobile`, `13b-resena-paso2-mobile`, `13c-resena-paso3-mobile`, `13d-resena-errores-mobile`, `05f-resena-enviada-mobile`, `13e-mis-resenas-mobile`, `13f-denunciar-mobile` | #83, #84 |
 | HU-11 | cliente | `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop` | #102 |
 | HU-12 | empleado | `06-caja-mobile`, `06d-qr-cliente-mobile`, `06c-sello-sumado-mobile`, `06-error-ya-sumo-mobile`, `06-error-miembro-mobile` | #85 |

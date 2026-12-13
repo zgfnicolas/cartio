@@ -18,10 +18,14 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── recuperar-contrasena/ # pedir el enlace y, con #token=, la contraseña nueva (#73)
 ├── definir-contrasena/  # bienvenida del dueño: contraseña nueva con el enlace del mail (#73)
 ├── perfil/              # perfil del usuario: nombre, foto y accesos (#74, #198)
-│   └── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
-├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s (#79)
+│   ├── baja/            # baja del Usuario, en su propia pantalla (#74, #198)
+│   └── resenas/         # Mis reseñas y edición durante 48 h (#83)
+│       └── [reviewId]/editar/ # edición de una reseña propia (#83)
+├── resenas/nueva/       # formulario guiado desde una visita confirmada (#83)
+├── mi-qr/               # Mi QR del cliente verificado, renovado cada 30 s, con la espera y el éxito de la visita (#79, #207)
 ├── escanear/            # escanear el QR del comercio con cámara, ubicación precisa y zxing-wasm (#80)
-├── mis-sellos/          # cartones por comercio e historial paginado de visitas del cliente (#81)
+├── mis-sellos/          # cartones por comercio e historial paginado de visitas del cliente (#81, #82)
+├── canjes/[redemptionId]/ # código de canje, cuenta regresiva, entrega y cancelación del cliente (#82)
 ├── not-found.tsx        # 404 con el estilo de Cartio
 ├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
 └── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
@@ -36,16 +40,19 @@ src/
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
 ├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
-├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas y 404 (#76, #77)
+├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas, denuncia de reseñas y 404 (#76, #77, #84)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
-├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
+├── components/reviews/ # creación, edición y gestión de reseñas verificadas (#83); sus contratos y subidas, en lib/reviews/
+├── components/stamps/  # Mi QR del cliente (#79), lector del QR del comercio (#80) y Mis sellos: cartones e historial con inicio de canje (#81, #82); su lógica, en lib/stamps/
+├── components/redemptions/ # código de canje grande, vista entregada (04e) y pantalla /canjes/[redemptionId] (#82); su lógica, en lib/redemptions/
+├── components/stamps/  # Mi QR del cliente: QR, espera y éxito (#79, #207), lector del QR del comercio (#80) y Mis sellos: cartones e historial (#81); su lógica, en lib/stamps/
 ├── components/error-screen.tsx # la pantalla "Algo salió mal" de error.tsx y global-error.tsx (#185)
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
-│                    # merchantPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
+│                    # merchantPath, redemptionPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), merchant-profile/
+│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
-│                    # foto y subirla a Storage), profile/ (nombre, foto y baja) y stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts); después, el lector del SSE
+│                    # foto y subirla a Storage), profile/ (nombre, foto y baja), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)

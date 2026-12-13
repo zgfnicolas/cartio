@@ -35,11 +35,11 @@ describe('navigationFor', () => {
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'scan', 'stamp-cards']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
-  it('Mi QR y Mis sellos ya existen: los ve el cliente y el visitante no', () => {
+  it('#220 el cliente llega a sumar sello por Mis sellos: la barra inferior no lleva Escanear ni Mi QR', () => {
     const customer = navigationFor({
       status: 'authenticated',
       role: 'customer',
@@ -54,38 +54,11 @@ describe('navigationFor', () => {
 
     expect(ids(customer.top)).toEqual(['merchants', 'stamp-cards', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants', 'scan', 'stamp-cards']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(stamps.bottom.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(stamps.top.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(ids(visitor.top)).toEqual(['merchants']);
     expect(ids(visitor.bottom)).toEqual(['merchants']);
-  });
-
-  // Destino provisorio de #208: se saca cuando #81 encienda el Inicio con sus botones.
-  it('rn27 Escanear es solo del cliente con sesión y solo del celular', () => {
-    const customer = navigationFor({
-      status: 'authenticated',
-      role: 'customer',
-      pathname: '/escanear',
-    });
-    const visitor = navigationFor({ status: 'visitor', role: undefined, pathname: '/escanear' });
-    const admin = navigationFor({ status: 'authenticated', role: 'admin', pathname: '/escanear' });
-    const checking = navigationFor({ status: 'checking', role: undefined, pathname: '/escanear' });
-
-    expect(customer.bottom.map((item) => item.label)).toEqual([
-      'Comercios',
-      'Escanear',
-      'Mis sellos',
-    ]);
-    expect(customer.bottom.find((item) => item.id === 'scan')).toMatchObject({
-      href: '/escanear',
-      current: true,
-    });
-    expect(ids(customer.top)).not.toContain('scan');
-    for (const navigation of [visitor, admin, checking]) {
-      expect(ids(navigation.bottom)).not.toContain('scan');
-      expect(ids(navigation.top)).not.toContain('scan');
-    }
   });
 
   it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
@@ -93,14 +66,7 @@ describe('navigationFor', () => {
       { status: 'authenticated', role: 'customer', pathname: '/' },
       allReady,
     );
-
-    expect(ids(navigation.bottom)).toEqual([
-      'home',
-      'merchants',
-      'scan',
-      'assistant',
-      'stamp-cards',
-    ]);
+    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
     expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
   });
 

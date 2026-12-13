@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   acceptReviewFlagResponseSchema,
   adminReviewFlagListResponseSchema,
+  ownReviewResponseSchema,
   reviewFlagResponseSchema,
   reviewResponseSchema,
 } from '@cartio/shared';
@@ -437,7 +438,7 @@ describe('cola y moderación (RN-16)', () => {
     // El autor sigue viendo su reseña, marcada como oculta; otro usuario no la encuentra.
     const own = await context.getOwn(await context.tokenFor(author), review.id);
     expect(own.status).toBe(200);
-    expect(reviewResponseSchema.parse(own.body).status).toBe('hidden');
+    expect(ownReviewResponseSchema.parse(own.body).status).toBe('hidden');
     expect((await context.getOwn(await context.tokenFor(flagger), review.id)).status).toBe(404);
     expect((await context.getOwn(await context.tokenFor(admin), review.id)).status).toBe(403);
 

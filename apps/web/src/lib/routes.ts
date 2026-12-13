@@ -10,11 +10,17 @@ export const routes = {
   terms: '/terminos-y-privacidad',
   profile: '/perfil',
   deactivation: '/perfil/baja',
+  myReviews: '/perfil/resenas',
+  newReview: '/resenas/nueva',
   myQr: '/mi-qr',
   scan: '/escanear',
   stamps: '/mis-sellos',
   ...webPaths,
 } as const;
+
+export function reviewEditPath(reviewId: string): string {
+  return `${routes.myReviews}/${encodeURIComponent(reviewId)}/editar`;
+}
 
 /** Login que, al terminar, vuelve a `next`: `/ingresar?next=%2Fperfil`. */
 export function loginPath(next: string): string {
@@ -24,6 +30,11 @@ export function loginPath(next: string): string {
 /** Ficha pública de un comercio: `/comercios/<slug>`. */
 export function merchantPath(slug: string): string {
   return `/comercios/${encodeURIComponent(slug)}`;
+}
+
+/** Pantalla privada de un canje del cliente: `/canjes/<redemptionId>`. */
+export function redemptionPath(redemptionId: string): string {
+  return `/canjes/${encodeURIComponent(redemptionId)}`;
 }
 
 /**

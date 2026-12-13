@@ -25,6 +25,7 @@ import { parseMerchantQrToken } from '@/lib/stamps/parse-merchant-qr';
 import { requestPreciseLocation } from '@/lib/stamps/request-precise-location';
 import { useScanMerchantQr } from '@/lib/stamps/use-scan-merchant-qr';
 
+import { AddStampMethodNav } from './add-stamp-method-nav';
 import { CameraViewport } from './camera-viewport';
 import type { CameraErrorReason, QrCameraScannerProps } from './qr-camera-scanner';
 import { UnverifiedEmailResult } from './unverified-email-result';
@@ -88,11 +89,24 @@ function needsPermissions(reason: ScanFailureKind): boolean {
 }
 
 /** Encabezado "✕ Sumar sello" y la columna del celular, que en escritorio queda a 480 px. */
-function ScanLayout({ children }: { children: ReactNode }) {
+function ScanLayout({
+  showMethodNav = true,
+  children,
+}: {
+  showMethodNav?: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
       <FlowHeader title="Sumar sello" closeHref={routes.home} />
-      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col">{children}</div>
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col">
+        {showMethodNav && (
+          <div className="px-4 pt-5 md:px-0 md:pt-10">
+            <AddStampMethodNav current="scan" />
+          </div>
+        )}
+        {children}
+      </div>
     </>
   );
 }
@@ -300,7 +314,7 @@ export function ScanMerchantQrScreen({
   // RN-27: un administrador no opera como cliente.
   if (profile.role !== 'customer') {
     return (
-      <ScanLayout>
+      <ScanLayout showMethodNav={false}>
         <ResultScreen
           tone="notice"
           eyebrow="Aviso · solo para clientes"
@@ -329,7 +343,8 @@ export function ScanMerchantQrScreen({
   const showsCamera = step.kind === 'intro' || step.kind === 'scanning';
 
   return (
-    <ScanLayout>
+    // Sin selector mientras se confirma: salir ahí ocultaría que el sello quizá ya se sumó (RN-01).
+    <ScanLayout showMethodNav={step.kind !== 'submitting'}>
       {/* Región viva montada desde el principio: anuncia el paso de "validando" al resultado. */}
       <p role="status" className="sr-only">
         {statusMessage}

@@ -13,6 +13,25 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - 102 fotos de Unsplash (créditos en `assets/CREDITS.md`), 30 logos generados y 31 avatares ilustrados de DiceBear (CC0), que el seed sube al bucket `images` con `SEED_ALLOW_REMOTE=1`; antes de subir prueba la conexión y valida los archivos;
   - `ADMIN_SEED_PASSWORD` obligatoria y distinta de `DEMO_SEED_PASSWORD` en una base remota;
   - contra una base remota, además de `SEED_ALLOW_REMOTE=1` exige `SEED_CONFIRM_TARGET` con el destino, rechaza `NODE_ENV=production` y `?host=` en la URL, y solo sube fotos si el proyecto de Storage es el de la base (`seed-config.ts`, con test).
+- Un solo flujo "Sumar sello" (#220): "Mis sellos" tiene un botón "Sumar sello" visible con y sin cartones (abre `/escanear` en el celular y `/mi-qr` en escritorio), y las dos pantallas comparten el título y el selector "Escanear | Mi QR". La barra inferior del celular deja de tener "Escanear" y "Mi QR". Sin cambios en las reglas ni en la API.
+- Referencias del rango de precio (#190, Spec #22):
+  - mapa `PRICE_RANGE_REFERENCES` en `apps/web/src/lib/merchant-labels.ts` con el gasto por persona de cada rango, tomado de `docs/data_model.md` (que sigue siendo la fuente): `$` hasta $8.000, `$$` hasta $15.000, `$$$` hasta $25.000 y `$$$$` más de $25.000;
+  - los chips de "Rango de precio" de la hoja de filtros muestran el símbolo y la referencia ("`$$` · hasta $15.000") con la leyenda "Gasto por persona.", y su nombre accesible vuelve a ser el texto visible (WCAG 2.5.3);
+  - el lector de pantalla lee "Rango de precio: hasta $15.000 por persona" en la tarjeta, en la ficha y en los chips removibles de la barra, en lugar de "2 de 4".
+- Íconos de tipo de comercio, "Cerrado" y "Nuevo" (#189, Spec #22):
+  - mapa único `MERCHANT_TYPE_ICONS` en `apps/web/src/lib/merchant-labels.ts` (`satisfies Record<MerchantType, LucideIcon>`): `restaurant` → `UtensilsCrossed`, `cafe` → `Coffee`, `ice_cream_shop` → `IceCreamCone`, `fast_food` → `Hamburger`, `bakery` → `Croissant`;
+  - los chips de tipo de la barra y de la hoja de filtros llevan el ícono a la izquierda del texto, decorativo (`aria-hidden`), a 16 px; los badges lo llevan a 14 px, decisión documentada en `docs/design.md`;
+  - la variante `closed` del `Badge` rinde el candado `Lock` automáticamente, en simetría con el punto `success` de la variante `open`;
+  - "Nuevo" lleva `BadgePlus` en la tarjeta del comercio, en la ficha y en los productos del menú (`RN-14`); en la ficha, el estado cerrado de la línea de horarios muestra el candado en lugar del punto gris, conservando el punto verde para "Abierto".
+- Canje en la web (#82):
+  - botón `"Canjear"` (y `"Ver código de canje"` si ya existe un pendiente) en los cartones de `/mis-sellos`, con `Idempotency-Key`, desambiguación accesible para múltiples recompensas (`RN-26`) y respeto de `RN-22` y `RN-24`;
+  - ruta privada `/canjes/[redemptionId]` (`noindex`, `<RequireSession>`, `RN-27`) con código grande de 6 dígitos (`"482 913"`, lectura dígito por dígito), cuenta regresiva `MM:SS`, actualización automática por polling y al vencer (`RN-07`), vista de canje entregado con cartón actualizado e historial `"Canjes"` (`RN-40`), cancelación con diálogo de confirmación y anuncios accesibles (`role="status"`).
+- Mi QR según el artefacto (#207, Spec #23):
+  - `/mi-qr` es un flujo a pantalla completa en el celular, con la barra "✕ Título" (`FlowHeader` y las barras de `AppShell`, que entraron con #208);
+  - `/mi-qr` como `05b-mi-qr-mobile` y `05-sello-desktop`: tarjeta solo con el QR (232 px en el celular y 280 px en escritorio), temporizador `role="timer"` debajo y `Banner` info, con los textos de escritorio desde `md`; sin barra de progreso ni "Renovar ahora" (el QR se renueva solo, `RN-03`);
+  - espera `05c-esperando-mobile` ("Ya me escanearon") y detección de la visita confirmada: `useVisitConfirmation` consulta `GET /me/visits?limit=1` cada 4 s y una visita creada después de emitido el QR pasa al éxito; el cliente solo lee, el sello lo suma el servidor (`RN-01`);
+  - el éxito es el `05d` de #208, ahora en `VisitConfirmedView` y compartido por `/escanear` y `/mi-qr`, con el foco en el título.
+- Denunciar reseñas en la ficha pública del comercio (#84): acción para clientes con email verificado, motivo validado de 5 a 500 caracteres, confirmación y mensajes específicos para denuncia repetida y límite diario de 10 denuncias.
 - Cancelaciones automáticas de canjes por otras reglas (#59):
   - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
   - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;
@@ -30,6 +49,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - ruta privada `/mis-sellos` (`robots: { index: false }`, envuelta en `RequireSession`) encendida en la navegación del cliente (`destinations.ts`, solo clientes autenticados por `RN-27`) con pestañas segmentadas `"Cartones"` e `"Historial"` (`HU-08`);
   - componente `StampCard` (`GET /api/v1/me/stamp-cards`) con saldo, grilla de sellos (`4/5/6` columnas hasta 12 y barra de progreso accesible hasta 50), próximo vencimiento en zona horaria de Argentina (`RN-06`, `RN-40`), faltante para cada recompensa activa con badge `lime` `"Recompensa lista"` (`RN-26`) y estado visible de comercios desactivados (`RN-24`);
   - componente `VisitHistoryList` (`GET /api/v1/me/visits`) paginado por cursor con `"Cargar más visitas"`, fecha y hora en Argentina (`RN-40`) y visitas anuladas marcadas con tachado, badge `"Anulada"` y aclaración `"Anulada por el comercio"` (`RN-25`).
+- Reseñas verificadas con fotos, edición y borrado (#83): formulario guiado en tres pasos, preparación de imágenes hasta 1280 px y 2 MB, reintento de fotos sin duplicar la reseña, lista propia y edición durante 48 h; lecturas de contexto y reseñas propias protegidas por sesión (`RN-10` a `RN-17`).
 - Entorno de prueba (#205, Spec 16 #204):
   - `develop` se despliega en `https://cartio-dev.vercel.app` con su propia API (Render `cartio-api-dev`) y su propia base (Supabase `cartio-dev`);
   - las vistas previas de los PR usan ese entorno y se ven sin login de Vercel;
@@ -42,12 +62,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
   - pantallas de éxito ("Sumaste un sello", `role="status"`; antes "Sello sumado") y de cada rechazo (`RN-02`, `RN-03`, `RN-04`, `RN-08`, `RN-22`, `RN-27`, cámara/GPS denegados) con la alternativa `"Mostrar mi QR a la caja"` (`/mi-qr`).
 - Mi QR del cliente en la web (#79):
   - ruta privada `/mi-qr` (`robots: { index: false }`, envuelta en `RequireSession`) con `qrcode.react@4.2.0`;
-  - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva con barra de progreso accesible, botón `"Renovar ahora"` y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
+  - emisión y renovación automática cada 30 s (`POST /api/v1/me/qr`, sin caché `gcTime: 0`) con QR SVG de alto contraste, nombre de pila, cuenta regresiva y anuncio `role="status"` al renovarse (`RN-03`, ADR 0007);
   - reutiliza `EmailVerificationNotice` para clientes sin verificar (`RN-22`) y bloquea la emisión para administradores (`RN-27`) sin llamar a la API.
 - Navegación de la app e ícono de Cartio (#186):
   - barra inferior en el celular y barra superior en escritorio en todas las pantallas, salvo el ingreso y los pasos de la cuenta, con `aria-current="page"`, íconos de 24 px, la zona segura de la PWA (`viewportFit: 'cover'`) y el alto reservado para que no tape el contenido; el visitante ve "Ingresar" en lugar de la cuenta (RN-27);
   - destinos por rol en `src/lib/navigation/destinations.ts`, ocultos hasta que existe su pantalla; el administrador no ve destinos de cliente (RN-27); panel lateral del dueño y del administrador listo y probado, sin montar;
-  - el inicio ya no lleva el acceso provisorio (`UserNav`): la cuenta vive en la barra, y "Cerrar sesión" y "Favoritos" en el perfil; se sacaron los "Volver" que sobraban (perfil y términos y privacidad) y Mi QR se enciende en la barra superior del cliente con sesión;
+  - el inicio ya no lleva el acceso provisorio (`UserNav`): la cuenta vive en la barra, y "Cerrar sesión" y "Favoritos" en el perfil; se sacaron los "Volver" que sobraban (perfil y términos y privacidad) y Mi QR se enciende en la navegación del cliente con sesión;
   - el aviso de verificación del email (RN-22) se ve debajo del encabezado en todas las pantallas con sesión, salvo Mi QR y Escanear, que ya lo explican; si `GET /me` falla, la cuenta de la barra superior queda como un enlace "Perfil";
   - ícono definitivo (sombrero de cocinero sobre un pin) en `icon.svg`, el maskable, los PNG de 192, 512 y 180 px y el favicon, con el borde y la sombra dura de los botones.
 - API de cercanía (#94): `POST /api/v1/merchants/nearby` ordena los comercios activos por distancia en metros usando KNN `<->` y `ST_DWithin` sobre `location::geography` con el índice `ix_merchants_location_geography`, con radio configurable hasta 20 km (10 km por defecto) y los mismos filtros combinables que el listado público (HU-02, RN-14, RN-24, RN-40, RN-41). Redondea la ubicación a ~100 m en `@cartio/shared` y en la API, responde siempre con `Cache-Control: no-store`, pagina por cursor y no escribe coordenadas en los logs.
@@ -163,7 +183,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Cambiado
 - Escanear y sus resultados según el artefacto de diseño (#208, solo la web):
-  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior. Destino provisorio "Escanear" en la barra inferior del cliente con sesión (RN-27), hasta que #81 encienda el Inicio;
+  - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior;
   - los permisos de ubicación y cámara se piden juntos al tocar "Activar cámara y ubicación", primero la ubicación: si se niega, no se abre la cámara (RN-04). Al leer el QR se toma una lectura nueva, que es la que viaja a la API (RNF-09);
   - componentes nuevos: `FlowHeader`, `ResultScreen` (círculo de 96 px, foco en el título, acciones al pie), `CameraViewport` (visor de 300 px, cargado sin zxing-wasm), tono `plain` de `Banner` y el hook `useResendVerification`, que comparten el aviso de verificación y la pantalla de "sin verificar" (RN-22);
   - cada resultado (RN-02, RN-03, RN-04, RN-08, RN-22, cámara y comercio no encontrado) es una pantalla de resultado con su antetítulo, título, texto y acciones; el éxito va sin tarjeta ("Sumaste un sello", con la fecha de vencimiento en hora de Argentina, RN-40). Los textos van sin el nombre del comercio, que la web no tiene;

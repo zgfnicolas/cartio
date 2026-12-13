@@ -1,5 +1,7 @@
+import { redemptionResponseSchema } from '@cartio/shared';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { StampCardItem } from '@/lib/stamps/format-stamp-dates';
 
@@ -185,7 +187,7 @@ describe('StampCard', () => {
     await expectNoAxeViolations(allReady.container);
   });
 
-  it('rn24 muestra el cartón de un comercio desactivado con saldo visible, aviso y sin badge Recompensa lista', async () => {
+  it('rn24 muestra el cartón de un comercio desactivado con saldo visible, aviso y oculta Canjear y Ver código', async () => {
     const inactiveCard = makeCard({
       merchant: {
         id: '00000000-0000-4000-8000-000000000001',
@@ -208,8 +210,27 @@ describe('StampCard', () => {
         },
       ],
     });
+    const stalePending = redemptionResponseSchema.parse({
+      id: '00000000-0000-4000-8000-000000000088',
+      merchant: { id: inactiveCard.merchant.id, name: 'Pizzería Cerrada' },
+      reward: { id: '00000000-0000-4000-8000-000000000011', name: 'Pizza muzzarella' },
+      stampCost: 8,
+      code: '482913',
+      status: 'pending',
+      createdAt: '2026-12-12T15:00:00.000Z',
+      expiresAt: '2026-12-12T15:15:00.000Z',
+      deliveredAt: null,
+      cancelledAt: null,
+    });
 
-    const { container } = render(<StampCard card={inactiveCard} />);
+    const { container } = render(
+      <StampCard
+        card={inactiveCard}
+        canRedeem
+        pendingRedemption={stalePending}
+        onRedeem={vi.fn()}
+      />,
+    );
 
     screen.getByText('Desactivado');
     screen.getByText('8/4');
@@ -217,6 +238,8 @@ describe('StampCard', () => {
     screen.getByText('Saldo suficiente');
     screen.getByText('Comercio desactivado.');
     expect(screen.queryByText('Recompensa lista')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Canjear/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Ver código de canje/i })).toBeNull();
 
     await expectNoAxeViolations(container);
   });
@@ -258,5 +281,153 @@ describe('StampCard', () => {
     screen.getByText('Este comercio todavía no tiene recompensas activas.');
     screen.getByText('No tenés sellos vigentes en este comercio.');
     await expectNoAxeViolations(zeroNoRewards.container);
+  });
+
+  it('rn07 rn22 rn26 muestra botón Canjear desambiguado, retoma pendiente, avisa sin verificar y muestra errores con axe', async () => {
+    const onRedeem = vi.fn();
+    const user = userEvent.setup({ delay: null });
+
+    const multiReady = render(
+      <StampCard
+        card={makeCard({
+          balance: 10,
+          rewards: [
+            {
+              id: '00000000-0000-4000-8000-000000000011',
+              name: 'Café con leche',
+              stampCost: 8,
+              stampsNeeded: 0,
+            },
+            {
+              id: '00000000-0000-4000-8000-000000000012',
+              name: 'Medialunas x3',
+              stampCost: 10,
+              stampsNeeded: 0,
+            },
+          ],
+        })}
+        canRedeem
+        onRedeem={onRedeem}
+      />,
+    );
+
+    const primaryBtn = screen.getByRole('button', {
+      name: 'Canjear Café con leche en Cafetería Andén',
+    });
+    const secondaryBtn = screen.getByRole('button', {
+      name: 'Canjear Medialunas x3 en Cafetería Andén',
+    });
+    screen.getByText(/el código dura 15 minutos/i);
+    await user.click(primaryBtn);
+    await user.click(secondaryBtn);
+    expect(onRedeem).toHaveBeenNthCalledWith(1, '00000000-0000-4000-8000-000000000011');
+    expect(onRedeem).toHaveBeenNthCalledWith(2, '00000000-0000-4000-8000-000000000012');
+    await expectNoAxeViolations(multiReady.container);
+    multiReady.unmount();
+
+    // Con canje pendiente en el comercio, ofrece volver directo al código y oculta Canjear en todas las recompensas.
+    const pending = redemptionResponseSchema.parse({
+      id: '00000000-0000-4000-8000-000000000099',
+      merchant: { id: '00000000-0000-4000-8000-000000000001', name: 'Cafetería Andén' },
+      reward: { id: '00000000-0000-4000-8000-000000000011', name: 'Café con leche' },
+      stampCost: 8,
+      code: '482913',
+      status: 'pending',
+      createdAt: '2026-12-12T15:00:00.000Z',
+      expiresAt: '2026-12-12T15:15:00.000Z',
+      deliveredAt: null,
+      cancelledAt: null,
+    });
+    const withPending = render(
+      <StampCard
+        card={makeCard({
+          balance: 10,
+          rewards: [
+            {
+              id: '00000000-0000-4000-8000-000000000011',
+              name: 'Café con leche',
+              stampCost: 8,
+              stampsNeeded: 0,
+            },
+            {
+              id: '00000000-0000-4000-8000-000000000012',
+              name: 'Medialunas x3',
+              stampCost: 10,
+              stampsNeeded: 0,
+            },
+          ],
+        })}
+        pendingRedemption={pending}
+        canRedeem
+        onRedeem={onRedeem}
+      />,
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Ver código de canje en Cafetería Andén' })
+        .getAttribute('href'),
+    ).toBe('/canjes/00000000-0000-4000-8000-000000000099');
+    expect(screen.queryByRole('button', { name: /Canjear/i })).toBeNull();
+    await expectNoAxeViolations(withPending.container);
+    withPending.unmount();
+
+    // RN-26: recompensa primaria aún pendiente, secundaria ya lista → botón Canjear en Otras recompensas y nota de 15 min.
+    const partialReady = render(
+      <StampCard
+        card={makeCard({
+          balance: 6,
+          rewards: [
+            {
+              id: '00000000-0000-4000-8000-000000000011',
+              name: 'Café espresso',
+              stampCost: 5,
+              stampsNeeded: 0,
+            },
+            {
+              id: '00000000-0000-4000-8000-000000000012',
+              name: 'Desayuno',
+              stampCost: 10,
+              stampsNeeded: 4,
+            },
+          ],
+        })}
+        canRedeem
+        requestingRewardId="00000000-0000-4000-8000-000000000011"
+        onRedeem={onRedeem}
+      />,
+    );
+    const espressoButton = screen.getByRole('button', {
+      name: 'Canjear Café espresso en Cafetería Andén',
+    });
+    expect(espressoButton.getAttribute('aria-busy')).toBe('true');
+    screen.getByText(/el código dura 15 minutos/i);
+    await expectNoAxeViolations(partialReady.container);
+    partialReady.unmount();
+
+    // Sin email verificado (RN-22) y con error inline.
+    const unverified = render(
+      <StampCard
+        card={makeCard({
+          balance: 8,
+          rewards: [
+            {
+              id: '00000000-0000-4000-8000-000000000011',
+              name: 'Café con leche',
+              stampCost: 8,
+              stampsNeeded: 0,
+            },
+          ],
+        })}
+        canRedeem={false}
+        redemptionError="Ya tenés un canje pendiente en este comercio"
+        onRedeem={onRedeem}
+      />,
+    );
+    screen.getByText('Verificá tu email para canjear recompensas.');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Ya tenés un canje pendiente en este comercio',
+    );
+    expect(screen.queryByRole('button', { name: /Canjear/i })).toBeNull();
+    await expectNoAxeViolations(unverified.container);
   });
 });

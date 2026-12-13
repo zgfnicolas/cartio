@@ -34,7 +34,15 @@ type ServerErrorCode =
   | 'outside_geofence'
   | 'already_visited_today'
   | 'member_cannot_earn'
-  | 'idempotency_conflict';
+  | 'idempotency_conflict'
+  | 'merchant_inactive'
+  | 'reward_inactive'
+  | 'member_cannot_redeem'
+  | 'pending_redemption_exists'
+  | 'insufficient_stamps'
+  | 'redemption_expired'
+  | 'redemption_already_delivered'
+  | 'redemption_already_cancelled';
 
 /** Códigos que arma la web cuando la API no llegó a contestar algo que se entienda. */
 type ClientErrorCode = 'network_error' | 'invalid_response' | 'server_waking';
@@ -80,7 +88,15 @@ const messagesByCode = {
   outside_geofence: 'Tenés que estar a 150 metros o menos del comercio para sumar el sello',
   already_visited_today: 'Ya sumaste el sello de hoy en este comercio',
   member_cannot_earn: 'Un miembro del comercio no puede sumar sellos en su propio comercio',
-  idempotency_conflict: 'No pudimos procesar ese escaneo. Probá de nuevo',
+  idempotency_conflict: 'No pudimos procesar este pedido. Probá de nuevo',
+  merchant_inactive: 'Este comercio está desactivado',
+  reward_inactive: 'Esta recompensa no está disponible',
+  member_cannot_redeem: 'Un miembro del comercio no puede canjear en su propio comercio',
+  pending_redemption_exists: 'Ya tenés un canje pendiente en este comercio',
+  insufficient_stamps: 'No te alcanzan los sellos para esta recompensa',
+  redemption_expired: 'Este canje ya venció',
+  redemption_already_delivered: 'Este canje ya fue entregado',
+  redemption_already_cancelled: 'Este canje ya fue cancelado',
   network_error: 'Sin conexión. Revisá tu conexión y probá de nuevo',
   invalid_response: 'Recibimos una respuesta que no pudimos entender. Probá de nuevo',
   server_waking: 'El servidor todavía se está despertando. Probá de nuevo en un momento',

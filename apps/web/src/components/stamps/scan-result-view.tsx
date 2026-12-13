@@ -4,7 +4,6 @@ import type { CheckoutVisitResponse } from '@cartio/shared';
 import {
   CalendarCheck,
   CameraOff,
-  Check,
   CircleAlert,
   Clock,
   MapPin,
@@ -12,11 +11,13 @@ import {
   QrCode,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { ResultScreen, resultLinkClassName } from '@/components/result-screen';
 import { Button } from '@/components/ui/button';
 import { routes } from '@/lib/routes';
+
+import { VisitConfirmedView } from './visit-confirmed-view';
 
 export type ScanFailureKind =
   | 'camera_denied'
@@ -51,45 +52,31 @@ function formatStampExpiry(iso: string): string {
 }
 
 /**
- * `05d-exito-mobile` sin el cartón (decisión 7 de #208): sin tarjeta y alineado a la izquierda. En
- * el lugar del cartón va la línea de cuándo vence el sello (RN-40), que el tablero no tiene pero
- * ya funciona. "Seguir" va al inicio hasta que exista la invitación a reseñar (#83).
+ * `05d` del escaneo: sin el cartón, en su lugar va cuándo vence el sello (RN-40). Desde acá también
+ * se puede iniciar la reseña verificada de esta visita (#83).
  */
 function SuccessView({ visit }: { visit: CheckoutVisitResponse }) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  // El resultado llega sin navegar: el foco va al título para que el lector diga dónde quedó.
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-
   return (
-    <div
-      data-slot="scan-success"
-      className="flex flex-1 flex-col gap-3 px-4 pt-8 pb-[max(1.75rem,env(safe-area-inset-bottom))] text-ink"
-    >
-      <p className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-success">
-        <Check aria-hidden="true" className="size-5" />
-        Visita confirmada
-      </p>
-      <h1
-        ref={headingRef}
-        tabIndex={-1}
-        className="font-display text-display font-extrabold tracking-tight text-balance"
-      >
-        Sumaste un sello
-      </h1>
-      <p className="font-sans text-sm text-ink-muted">
-        Vence el{' '}
-        <strong className="font-semibold text-ink">
-          {formatStampExpiry(visit.stampExpiresAt)}
-        </strong>
-        .
-      </p>
-      <Button asChild className="mt-auto">
-        <Link href={routes.home}>Seguir</Link>
-      </Button>
-    </div>
+    <VisitConfirmedView
+      className="px-4 pt-8 pb-[max(1.75rem,env(safe-area-inset-bottom))]"
+      continueHref={routes.home}
+      detail={
+        <>
+          Vence el{' '}
+          <strong className="font-semibold text-ink">
+            {formatStampExpiry(visit.stampExpiresAt)}
+          </strong>
+          .
+        </>
+      }
+      action={
+        <Button asChild variant="secondary">
+          <Link href={`${routes.newReview}?${new URLSearchParams({ visitId: visit.visitId })}`}>
+            Escribir una reseña
+          </Link>
+        </Button>
+      }
+    />
   );
 }
 

@@ -1,4 +1,4 @@
-import type { CreateReviewRequest, UpdateReviewRequest } from '@cartio/shared';
+import type { CreateReviewRequest, OwnReviewListQuery, UpdateReviewRequest } from '@cartio/shared';
 import type { ImageStorage } from '../../lib/storage/storage.ts';
 import { removeReviewPhotoFiles } from './reviews-photos.cleanup.ts';
 import { DuplicateVisitReviewError, type ReviewsRepository } from './reviews.repository.ts';
@@ -14,7 +14,8 @@ export type ReviewErrorCode =
   | 'review_already_exists'
   | 'invalid_menu_item'
   | 'review_not_found'
-  | 'review_not_editable';
+  | 'review_not_editable'
+  | 'invalid_review_cursor';
 
 export class ReviewError extends Error {
   readonly code: ReviewErrorCode;
@@ -38,7 +39,7 @@ export type ReviewsServiceDeps = {
   // Lo mismo después de una edición confirmada, para recalcular los embeddings (#99).
   onReviewEdited?: (reviewId: string) => void | Promise<void>;
   // RN-17: borra del bucket las fotos de una reseña borrada, después del commit.
-  storage?: Pick<ImageStorage, 'remove'>;
+  storage?: Pick<ImageStorage, 'remove' | 'publicUrl'>;
   logger?: {
     warn(
       fields: { event: ReviewWarnEvent; reviewId: string; errorName: string },
@@ -64,10 +65,37 @@ function normalizeItems(items: readonly ReviewItemInput[]) {
   }));
 }
 
-const noStorage: Pick<ImageStorage, 'remove'> = {
+const noStorage: Pick<ImageStorage, 'remove' | 'publicUrl'> = {
   remove: () => Promise.reject(new Error('Storage no configurado')),
+  publicUrl: () => {
+    throw new Error('Storage no configurado');
+  },
 };
 const noLogger = { warn: () => {} };
+
+function decodeOwnReviewCursor(cursor: string | undefined) {
+  if (!cursor) return undefined;
+  try {
+    const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+    const separator = decoded.indexOf('|');
+    if (separator < 1) throw new Error('invalid cursor');
+    const createdAt = new Date(decoded.slice(0, separator));
+    const id = decoded.slice(separator + 1);
+    if (
+      Number.isNaN(createdAt.getTime()) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ) {
+      throw new Error('invalid cursor');
+    }
+    return { createdAt, id };
+  } catch {
+    throw new ReviewError('invalid_review_cursor');
+  }
+}
+
+function encodeOwnReviewCursor(createdAt: Date, id: string) {
+  return Buffer.from(`${createdAt.toISOString()}|${id}`).toString('base64url');
+}
 
 export function createReviewsService({
   repository,
@@ -234,8 +262,80 @@ export function createReviewsService({
         return {
           ...content,
           items: await tx.listReviewMenuItems(review.id),
+          photos:
+            review.status === 'published'
+              ? (await tx.listReviewPhotos(review.id)).map((photo) => ({
+                  id: photo.id,
+                  url: storage.publicUrl(photo.path),
+                  sortOrder: photo.sortOrder,
+                }))
+              : [],
           createdAt: review.createdAt.toISOString(),
           editedAt: review.editedAt ? review.editedAt.toISOString() : null,
+        };
+      });
+    },
+
+    async getVisitContext(customerId: string, visitId: string) {
+      return repository.transaction(async (tx) => {
+        if (!(await tx.hasActiveVerifiedCustomer(customerId))) {
+          throw new ReviewError('unauthenticated');
+        }
+        const visit = await tx.findReviewVisitContext(visitId, customerId);
+        if (!visit) throw new ReviewError('visit_not_found');
+        if (visit.voided) throw new ReviewError('visit_voided');
+        if (!visit.active) throw new ReviewError('merchant_inactive');
+        if (!isWithinReviewWindow(visit.createdAt, now()))
+          throw new ReviewError('review_window_expired');
+        if (await tx.hasReviewForVisit(visit.id)) throw new ReviewError('review_already_exists');
+        if (await tx.isMerchantMember(customerId, visit.merchantId)) {
+          throw new ReviewError('forbidden_own_merchant');
+        }
+        return {
+          visitId: visit.id,
+          merchantId: visit.merchantId,
+          merchantName: visit.merchantName,
+          businessDate: visit.businessDate,
+          daysRemaining: Math.max(
+            0,
+            Math.ceil(
+              (visit.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000 - now().getTime()) /
+                (24 * 60 * 60 * 1000),
+            ),
+          ),
+          menuItems: visit.menuItems,
+        };
+      });
+    },
+
+    async listOwnReviews(customerId: string, query: OwnReviewListQuery) {
+      const cursor = decodeOwnReviewCursor(query.cursor);
+      return repository.transaction(async (tx) => {
+        if (!(await tx.hasActiveVerifiedCustomer(customerId))) {
+          throw new ReviewError('unauthenticated');
+        }
+        const rows = await tx.listOwnReviews(customerId, {
+          ...(cursor && { cursor }),
+          limit: query.limit,
+        });
+        const hasMore = rows.length > query.limit;
+        const page = hasMore ? rows.slice(0, query.limit) : rows;
+        const last = page.at(-1);
+        return {
+          items: page.map(({ photos, createdAt, editedAt, ...review }) => ({
+            ...review,
+            photos:
+              review.status === 'published'
+                ? photos.map((photo) => ({
+                    id: photo.id,
+                    url: storage.publicUrl(photo.path),
+                    sortOrder: photo.sortOrder,
+                  }))
+                : [],
+            createdAt: createdAt.toISOString(),
+            editedAt: editedAt?.toISOString() ?? null,
+          })),
+          nextCursor: hasMore && last ? encodeOwnReviewCursor(last.createdAt, last.id) : null,
         };
       });
     },

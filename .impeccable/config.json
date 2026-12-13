@@ -8,6 +8,15 @@
         "value": "arial",
         "createdAt": "2026-12-04T04:25:33.258Z",
         "reason": "Email HTML template uses Arial as an email-safe system font for client compatibility; web-font distinctiveness guidance does not apply to this email surface."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "apps/web/src/components/merchant-profile/merchant-review-card.tsx"
+        ],
+        "createdAt": "2026-12-13T06:15:25.318Z",
+        "reason": "Diseño intencional según docs/screens.md:613: las respuestas del comercio se muestran en una caja sunken con borde izquierdo ink para distinguirlas de la reseña."
       }
     ]
   }

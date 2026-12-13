@@ -21,7 +21,22 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     rerender(<MerchantFiltersBar filters={{ type: 'cafe' }} onChange={onChange} />);
     const chip = screen.getByRole('button', { name: 'Cafetería', pressed: true });
     expect(chip.querySelector('svg.lucide-x')?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Heladería', pressed: false })).toBeTruthy();
+    // Cada chip de tipo lleva el ícono del mapa MERCHANT_TYPE_ICONS, decorativo.
+    expect(chip.querySelector('svg.lucide-coffee')?.getAttribute('aria-hidden')).toBe('true');
+    const heladeria = screen.getByRole('button', { name: 'Heladería', pressed: false });
+    expect(heladeria).toBeTruthy();
+    expect(heladeria.querySelector('svg.lucide-ice-cream-cone')).not.toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Restaurante' })
+        .querySelector('svg.lucide-utensils-crossed'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Comida rápida' }).querySelector('svg.lucide-hamburger'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Panadería' }).querySelector('svg.lucide-croissant'),
+    ).not.toBeNull();
 
     rerender(<MerchantFiltersBar filters={{ type: 'bakery' }} onChange={onChange} />);
     const typeNames = screen
@@ -52,7 +67,9 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     });
 
     await user.click(
-      screen.getByRole('button', { name: 'Quitar filtro: Rango de precio: 1 de 4' }),
+      screen.getByRole('button', {
+        name: 'Quitar filtro: Rango de precio: hasta $8.000 por persona',
+      }),
     );
     expect(onChange).toHaveBeenLastCalledWith({
       type: 'ice_cream_shop',
@@ -90,10 +107,23 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     }
     within(sheet).getByText('Deja afuera a los comercios "Nuevo" (menos de 3 reseñas).');
 
+    // Los chips de precio muestran el símbolo y la referencia, y la leyenda dice "por persona".
+    within(sheet).getByText('Gasto por persona.');
+    within(sheet).getByRole('button', { name: '$ · hasta $8.000' });
+    within(sheet).getByRole('button', { name: '$$$ · hasta $25.000' });
+    within(sheet).getByRole('button', { name: '$$$$ · más de $25.000' });
+
+    // Los chips de tipo de la hoja llevan el mismo ícono decorativo que los de la barra.
+    expect(
+      within(sheet)
+        .getByRole('button', { name: 'Heladería' })
+        .querySelector('svg.lucide-ice-cream-cone'),
+    ).not.toBeNull();
+
     await user.click(within(sheet).getByRole('button', { name: 'Heladería' }));
     await user.click(within(sheet).getByRole('button', { name: 'Abierto ahora' }));
     await user.click(within(sheet).getByRole('button', { name: '4 o más' }));
-    await user.click(within(sheet).getByRole('button', { name: 'Rango de precio: 2 de 4' }));
+    await user.click(within(sheet).getByRole('button', { name: '$$ · hasta $15.000' }));
     await user.click(within(sheet).getByRole('button', { name: 'Sin TACC' }));
     expect(onChange).not.toHaveBeenCalled();
 

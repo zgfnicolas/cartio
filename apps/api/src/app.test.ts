@@ -69,6 +69,10 @@ describe('app', () => {
     );
     assert.deepEqual(Object.keys(profile['/api/v1/merchants/{slug}/reviews'] ?? {}), ['get']);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews'] ?? {}), ['post']);
+    assert.deepEqual(Object.keys(profile['/api/v1/reviews/mine'] ?? {}), ['get']);
+    assert.deepEqual(Object.keys(profile['/api/v1/reviews/visits/{visitId}/context'] ?? {}), [
+      'get',
+    ]);
     assert.deepEqual(Object.keys(profile['/api/v1/reviews/{reviewId}'] ?? {}).sort(), [
       'delete',
       'get',

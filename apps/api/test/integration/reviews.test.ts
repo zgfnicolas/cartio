@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { reviewResponseSchema } from '@cartio/shared';
+import {
+  ownReviewListResponseSchema,
+  ownReviewResponseSchema,
+  reviewResponseSchema,
+} from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -784,5 +788,81 @@ describe('creación de reseñas', () => {
       .expect('Content-Type', problem);
     expect(res.body).toMatchObject({ status: 401, code: 'unauthenticated' });
     expect(await db.select().from(reviews)).toEqual([]);
+  });
+});
+
+describe('lecturas propias de reseñas', () => {
+  it('rn10 y rn16 limitan contexto, listado y detalle a la persona verificada autora', async () => {
+    const { http, clock, tokenFor, postReview } = setup();
+    const merchant = await createTestMerchant();
+    const item = await createMenuItem(db, merchant.id, { name: 'Empanada' });
+    const staff = await createUser(db, { emailVerifiedAt: clock.now() });
+    const author = await createUser(db, { emailVerifiedAt: clock.now() });
+    const other = await createUser(db, { emailVerifiedAt: clock.now() });
+    const visit = await createVisitAt({
+      customerId: author.id,
+      merchantId: merchant.id,
+      staffId: staff.id,
+      businessDate: '2026-12-06',
+      createdAt: clock.now(),
+    });
+    const authorToken = await tokenFor(author);
+
+    await http
+      .get(`${root}/visits/${visit.id}/context`)
+      .auth(authorToken, { type: 'bearer' })
+      .expect(200)
+      .then(({ body }) => {
+        expect(body).toMatchObject({
+          visitId: visit.id,
+          merchantId: merchant.id,
+          merchantName: merchant.name,
+          businessDate: '2026-12-06',
+          daysRemaining: 7,
+          menuItems: [{ id: item.id, name: 'Empanada' }],
+        });
+      });
+    await http
+      .get(`${root}/visits/${visit.id}/context`)
+      .auth(await tokenFor(other), { type: 'bearer' })
+      .expect(404);
+
+    const created = await postReview(authorToken, {
+      visitId: visit.id,
+      overall: 5,
+      body: VALID_BODY,
+      items: [{ menuItemId: item.id, score: 5, recommends: true }],
+    }).expect(201);
+    const createdReview = reviewResponseSchema.parse(created.body);
+    const ownList = await http
+      .get(`${root}/mine`)
+      .auth(authorToken, { type: 'bearer' })
+      .expect(200);
+    const ownListBody = ownReviewListResponseSchema.parse(ownList.body);
+    expect(ownList.body).toMatchObject({
+      items: [{ id: createdReview.id, merchantName: merchant.name }],
+    });
+    expect(ownListBody.items[0]).not.toHaveProperty('customerId');
+
+    const detail = await http
+      .get(`${root}/${createdReview.id}`)
+      .auth(authorToken, { type: 'bearer' })
+      .expect(200);
+    expect(ownReviewResponseSchema.parse(detail.body)).toMatchObject({
+      id: createdReview.id,
+      status: 'published',
+      photos: [],
+    });
+    await http
+      .get(`${root}/mine`)
+      .auth(await tokenFor(other), { type: 'bearer' })
+      .expect(200)
+      .then(({ body }) => {
+        expect(ownReviewListResponseSchema.parse(body).items).toEqual([]);
+      });
+    await http
+      .get(`${root}/${createdReview.id}`)
+      .auth(await tokenFor(other), { type: 'bearer' })
+      .expect(404);
   });
 });

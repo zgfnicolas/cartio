@@ -50,6 +50,20 @@ describe('BottomNav', () => {
     expect(screen.getByRole('navigation').className).toContain('pb-[env(safe-area-inset-bottom)]');
   });
 
+  it('#220 el cliente ve Comercios, Mis sellos y Perfil, sin Escanear ni Mi QR', () => {
+    const { bottom, account } = customerAt('/mis-sellos');
+    render(<BottomNav items={bottom} account={account} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Principal, barra inferior' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
+    const stamps = within(nav).getByRole('link', { name: 'Mis sellos' });
+    expect(stamps.getAttribute('aria-current')).toBe('page');
+  });
+
   it('los íconos miden 24 px y no se leen', () => {
     const { bottom, account } = customerAt('/');
     render(<BottomNav items={bottom} account={account} />);

@@ -258,7 +258,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
         .getAllByText('Cafetería')
         .some((element) => element.closest('[data-slot="badge"]')),
     ).toBe(true);
-    within(article).getByText('Rango de precio: 2 de 4');
+    within(article).getByText('Rango de precio: hasta $15.000 por persona');
     expect(article.textContent).toContain('Puntuación 4,7');
     within(article).getByText('(18 reseñas)');
     within(article).getByText('Café de especialidad y pastelería casera.');
@@ -422,9 +422,17 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     const article = (
       await screen.findByRole('heading', { level: 1, name: 'Panadería Sol' })
     ).closest<HTMLElement>('article')!;
-    within(article).getByText('Panadería');
-    within(article).getByText('Nuevo');
-    within(article).getByText('Cerrado');
+    // El badge de tipo lleva el ícono del mapa MERCHANT_TYPE_ICONS, decorativo.
+    const typeBadge = within(article).getByText('Panadería');
+    expect(typeBadge.querySelector('svg.lucide-croissant')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(
+      within(article).getByText('Nuevo').querySelector('svg.lucide-badge-plus'),
+    ).not.toBeNull();
+    // "Cerrado" en la línea de horarios lleva el candado en lugar del punto gris.
+    const closedStrong = within(article).getByText('Cerrado');
+    expect(closedStrong.parentElement?.querySelector('svg.lucide-lock')).not.toBeNull();
     within(article).getByText('Este comercio todavía no cargó sus horarios.');
     expect(screen.queryByRole('link', { name: /Llamar/ })).toBeNull();
     // Sin portada ni logo: iniciales en el bloque de la portada y en el círculo.
