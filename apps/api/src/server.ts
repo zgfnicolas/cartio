@@ -17,7 +17,10 @@ import {
 } from './modules/admin/admin-merchants.repository.ts';
 import { createAdminMerchantRouter } from './modules/admin/admin-merchants.routes.ts';
 import { createAdminMerchantService } from './modules/admin/admin-merchants.service.ts';
-import { createDeactivationRepository } from './modules/auth/auth-deactivation.repository.ts';
+import {
+  createDeactivationRepository,
+  createDeactivationTransaction,
+} from './modules/auth/auth-deactivation.repository.ts';
 import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
 import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
 import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
@@ -49,7 +52,7 @@ import { createMerchantMetricsService } from './modules/merchants/merchants-metr
 import { createMerchantNearbyRepository } from './modules/merchants/merchants-nearby.repository.ts';
 import { createMerchantNearbyRouter } from './modules/merchants/merchants-nearby.routes.ts';
 import { createMerchantNearbyService } from './modules/merchants/merchants-nearby.service.ts';
-import { createMerchantStaffRepository } from './modules/merchants/merchants-staff.repository.ts';
+import { createMerchantStaffTransaction } from './modules/merchants/merchants-staff.repository.ts';
 import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
 import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
 import {
@@ -62,6 +65,8 @@ import { createRewardService } from './modules/redemptions/redemptions-rewards.s
 import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
 import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
 import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
+import { createRedemptionCancellationRepository } from './modules/redemptions/redemptions-cancellation.repository.ts';
+import { createRedemptionCancellationService } from './modules/redemptions/redemptions-cancellation.service.ts';
 import { createCashierRedemptionRepository } from './modules/redemptions/redemptions-cashier.repository.ts';
 import { createCashierRedemptionsRouter } from './modules/redemptions/redemptions-cashier.routes.ts';
 import { createCashierRedemptionService } from './modules/redemptions/redemptions-cashier.service.ts';
@@ -218,7 +223,20 @@ const profile = createProfileRouter({
 });
 profile.use(
   createDeactivationRouter(
-    createDeactivationService({ repository: deactivationRepository, storage, logger }),
+    createDeactivationService({
+      findCredentials: (userId) => deactivationRepository.findCredentials(userId),
+      transaction: (operation) =>
+        db.transaction((tx) =>
+          operation({
+            deactivation: createDeactivationTransaction(tx),
+            redemptions: createRedemptionCancellationService(
+              createRedemptionCancellationRepository(tx),
+            ),
+          }),
+        ),
+      storage,
+      logger,
+    }),
     authenticate,
   ),
 );
@@ -247,6 +265,9 @@ const admin = createAdminMerchantRouter({
         operation({
           merchants: createAdminMerchantTransaction(transaction),
           owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
+          redemptions: createRedemptionCancellationService(
+            createRedemptionCancellationRepository(transaction),
+          ),
         }),
       ),
     {
@@ -301,7 +322,15 @@ const app = createApp({
   ).use(
     createMerchantStaffRouter(
       createMerchantStaffService({
-        repository: createMerchantStaffRepository(db),
+        transaction: (operation) =>
+          db.transaction((tx) =>
+            operation({
+              staff: createMerchantStaffTransaction(tx),
+              redemptions: createRedemptionCancellationService(
+                createRedemptionCancellationRepository(tx),
+              ),
+            }),
+          ),
         consumeLookupQuota: (ownerId) => rateLimits.consumeStaffLookup(ownerId),
         logger,
       }),
