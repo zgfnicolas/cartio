@@ -52,16 +52,18 @@ function ProfileSkeleton() {
 // U4: los accesos que ya existen. "Mi QR" (#79) y "Mis reseñas" (#83) se suman cuando estén.
 // Mi QR · Favoritos (`12d`). "Mis reseñas" se suma cuando exista su pantalla.
 const accesses = [
-  { href: routes.myQr, label: 'Mi QR' },
-  { href: routes.favorites, label: 'Favoritos' },
+  { href: routes.myQr, label: 'Mi QR', verifiedOnly: false },
+  { href: routes.myReviews, label: 'Mis reseñas', verifiedOnly: true },
+  { href: routes.favorites, label: 'Favoritos', verifiedOnly: false },
 ] as const;
 
-function AccessList() {
+function AccessList({ emailVerified }: { emailVerified: boolean }) {
+  const visibleAccesses = accesses.filter(({ verifiedOnly }) => !verifiedOnly || emailVerified);
   return (
     <nav aria-label="Tus accesos">
       <Card className="gap-0 p-0">
         <ul className="divide-y-2 divide-line-muted">
-          {accesses.map(({ href, label }) => (
+          {visibleAccesses.map(({ href, label }) => (
             <li key={href}>
               <Link
                 href={href}
@@ -114,7 +116,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
           <div className="flex flex-col gap-6 lg:max-w-2xl">
             <ProfileNameForm profile={profile} />
             {/* RN-27: el admin no usa favoritos. */}
-            {profile.role === 'customer' && <AccessList />}
+            {profile.role === 'customer' && <AccessList emailVerified={profile.emailVerified} />}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <LogoutButton />
               {profile.role === 'customer' ? (

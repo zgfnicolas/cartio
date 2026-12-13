@@ -12,6 +12,8 @@ export type VisitConfirmedViewProps = {
   detail: ReactNode;
   /** A dónde lleva "Seguir". */
   continueHref: string;
+  /** Una acción secundaria antes de "Seguir" ("Escribir una reseña"). */
+  action?: ReactNode;
   /** El margen de la pantalla, si quien la usa no lo pone. */
   className?: string;
 };
@@ -21,7 +23,12 @@ export type VisitConfirmedViewProps = {
  * usan los dos caminos que suman un sello: escanear el QR del comercio (`/escanear`) y mostrar el
  * QR propio (`/mi-qr`). No suma nada: el sello ya lo sumó el servidor al validar la visita (RN-01).
  */
-export function VisitConfirmedView({ detail, continueHref, className }: VisitConfirmedViewProps) {
+export function VisitConfirmedView({
+  detail,
+  continueHref,
+  action,
+  className,
+}: VisitConfirmedViewProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // El resultado llega sin navegar: el foco va al título para que el lector diga dónde quedó.
@@ -43,6 +50,7 @@ export function VisitConfirmedView({ detail, continueHref, className }: VisitCon
         Sumaste un sello
       </h1>
       <p className="font-sans text-sm text-ink-muted">{detail}</p>
+      {action}
       <Button asChild className="mt-auto">
         <Link href={continueHref}>Seguir</Link>
       </Button>

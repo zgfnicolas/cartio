@@ -1,6 +1,8 @@
 import {
   createReviewRequestSchema,
+  ownReviewListQuerySchema,
   reviewParamsSchema,
+  reviewVisitContextParamsSchema,
   updateReviewRequestSchema,
 } from '@cartio/shared';
 import { Router, type RequestHandler } from 'express';
@@ -11,6 +13,8 @@ import type { ReviewsService } from './reviews.service.ts';
 export const reviewPaths = {
   base: '/api/v1/reviews',
   create: '/',
+  mine: '/mine',
+  visitContext: '/visits/:visitId/context',
   review: '/:reviewId',
 } as const;
 
@@ -23,6 +27,16 @@ export function createReviewsRouter(service: ReviewsService, authenticate: Reque
     res.setHeader('Cache-Control', 'no-store');
     next();
   };
+
+  router.get(reviewPaths.mine, noStore, ...verifiedCustomer, async (req, res) => {
+    const query = ownReviewListQuerySchema.parse(req.query);
+    await controller.listOwn(req.user?.id, query, res);
+  });
+
+  router.get(reviewPaths.visitContext, noStore, ...verifiedCustomer, async (req, res) => {
+    const { visitId } = reviewVisitContextParamsSchema.parse(req.params);
+    await controller.getVisitContext(req.user?.id, visitId.toLowerCase(), res);
+  });
 
   router.post(reviewPaths.create, noStore, ...verifiedCustomer, async (req, res) => {
     const input = createReviewRequestSchema.parse(req.body);

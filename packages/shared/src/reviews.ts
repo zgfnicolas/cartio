@@ -184,6 +184,43 @@ export const reviewPhotoItemParamsSchema = z.strictObject({
 });
 export const reviewPhotoResponseSchema = publicReviewPhotoSchema;
 
+export const ownReviewResponseSchema = reviewResponseSchema.extend({
+  photos: z.array(publicReviewPhotoSchema).max(3),
+});
+
+export const ownReviewListQuerySchema = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const ownReviewListItemSchema = z.strictObject({
+  id: z.uuid(),
+  merchantId: z.uuid(),
+  merchantName: z.string().min(1),
+  overall: scoreSchema,
+  title: z.string().nullable(),
+  body: z.string(),
+  status: reviewStatusSchema,
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+  photos: z.array(publicReviewPhotoSchema).max(3),
+});
+
+export const ownReviewListResponseSchema = z.strictObject({
+  items: z.array(ownReviewListItemSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export const reviewVisitContextParamsSchema = z.strictObject({ visitId: z.uuid() });
+export const reviewVisitContextResponseSchema = z.strictObject({
+  visitId: z.uuid(),
+  merchantId: z.uuid(),
+  merchantName: z.string().min(1),
+  businessDate: z.iso.date(),
+  daysRemaining: z.int().min(0).max(7),
+  menuItems: z.array(z.strictObject({ id: z.uuid(), name: z.string().min(1) })),
+});
+
 export const publicReviewReplySchema = z.strictObject({
   body: z.string().min(1),
   createdAt: z.iso.datetime(),
@@ -264,6 +301,10 @@ export type ReviewMenuItemResponse = z.infer<typeof reviewMenuItemResponseSchema
 export type ReviewResponse = z.infer<typeof reviewResponseSchema>;
 export type PublicReviewPhoto = z.infer<typeof publicReviewPhotoSchema>;
 export type ReviewPhotoResponse = z.infer<typeof reviewPhotoResponseSchema>;
+export type OwnReviewResponse = z.infer<typeof ownReviewResponseSchema>;
+export type OwnReviewListQuery = z.infer<typeof ownReviewListQuerySchema>;
+export type OwnReviewListResponse = z.infer<typeof ownReviewListResponseSchema>;
+export type ReviewVisitContextResponse = z.infer<typeof reviewVisitContextResponseSchema>;
 export type PublicReviewReply = z.infer<typeof publicReviewReplySchema>;
 export type ReviewReplyRequest = z.infer<typeof reviewReplyRequestSchema>;
 export type ReviewReplyResponse = z.infer<typeof reviewReplyResponseSchema>;

@@ -46,6 +46,18 @@ function setup(
     lockCustomerVisit: vi
       .fn<ReviewsTransaction['lockCustomerVisit']>()
       .mockResolvedValue('visit' in options ? options.visit : defaultVisit),
+    findReviewVisitContext: vi
+      .fn<ReviewsTransaction['findReviewVisitContext']>()
+      .mockResolvedValue({
+        id: visitId,
+        merchantId,
+        merchantName: 'El buen sabor',
+        businessDate: '2026-12-01',
+        createdAt: visitCreatedAt,
+        voided: false,
+        active: true,
+        menuItems: [{ id: itemA, name: 'Empanada' }],
+      }),
     isMerchantMember: vi
       .fn<ReviewsTransaction['isMerchantMember']>()
       .mockResolvedValue(options.isMerchantMember ?? false),
@@ -55,6 +67,10 @@ function setup(
     hasReviewForVisit: vi
       .fn<ReviewsTransaction['hasReviewForVisit']>()
       .mockResolvedValue(options.hasReviewForVisit ?? false),
+    listOwnReviews: vi.fn<ReviewsTransaction['listOwnReviews']>().mockResolvedValue([]),
+    listReviewPhotos: vi.fn<ReviewsTransaction['listReviewPhotos']>().mockResolvedValue([]),
+    lockAuthorReview: vi.fn<ReviewsTransaction['lockAuthorReview']>().mockResolvedValue(undefined),
+    listReviewMenuItems: vi.fn<ReviewsTransaction['listReviewMenuItems']>().mockResolvedValue([]),
     lockActiveMenuItems: vi
       .fn<ReviewsTransaction['lockActiveMenuItems']>()
       .mockResolvedValue(options.activeMenuItemIds ?? [itemA, itemB]),
@@ -287,5 +303,98 @@ describe('creación de reseñas', () => {
       code: 'invalid_menu_item',
     });
     expect(tx.insertReview).not.toHaveBeenCalled();
+  });
+});
+
+describe('lecturas propias de reseñas', () => {
+  it('rn10 devuelve el contexto solo para una visita propia habilitada para reseñar', async () => {
+    const { service, tx } = setup();
+    await expect(service.getVisitContext(customerId, visitId)).resolves.toMatchObject({
+      visitId,
+      merchantId,
+      merchantName: 'El buen sabor',
+      menuItems: [{ id: itemA, name: 'Empanada' }],
+    });
+    expect(tx.findReviewVisitContext).toHaveBeenCalledExactlyOnceWith(visitId, customerId);
+  });
+
+  it('rn16 no expone fotos de una reseña oculta por moderación', async () => {
+    const { service, tx } = setup();
+    tx.lockAuthorReview.mockResolvedValue({
+      id: reviewId,
+      visitId,
+      merchantId,
+      overall: 4,
+      food: null,
+      service: null,
+      ambience: null,
+      cleanliness: null,
+      valueForMoney: null,
+      mealTime: null,
+      serviceMode: null,
+      occasion: null,
+      spendPerPersonCents: null,
+      waitTime: null,
+      tags: [],
+      title: null,
+      body: 'b'.repeat(80),
+      wouldReturn: null,
+      status: 'hidden',
+      createdAt: now,
+      editedAt: null,
+      deletedAt: null,
+    });
+    tx.listReviewPhotos.mockResolvedValue([{ id: itemA, path: 'private/photo.jpg', sortOrder: 0 }]);
+    await expect(service.getOwnReview(customerId, reviewId)).resolves.toMatchObject({ photos: [] });
+    expect(tx.listReviewPhotos).not.toHaveBeenCalled();
+  });
+
+  it('pagina la lista propia con cursor estable y rechaza cursores alterados', async () => {
+    const { service, tx } = setup();
+    tx.listOwnReviews.mockResolvedValue([
+      {
+        id: reviewId,
+        merchantId,
+        merchantName: 'El buen sabor',
+        overall: 5,
+        title: null,
+        body: 'b'.repeat(80),
+        status: 'published',
+        createdAt: now,
+        editedAt: null,
+        photos: [],
+      },
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        merchantId,
+        merchantName: 'El buen sabor',
+        overall: 4,
+        title: null,
+        body: 'c'.repeat(80),
+        status: 'published',
+        createdAt: new Date(now.getTime() - 60_000),
+        editedAt: null,
+        photos: [],
+      },
+    ]);
+    const firstPage = await service.listOwnReviews(customerId, { limit: 1 });
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.nextCursor).toBeTruthy();
+    expect(tx.listOwnReviews).toHaveBeenCalledWith(customerId, { limit: 1 });
+
+    await expect(
+      service.listOwnReviews(customerId, { cursor: firstPage.nextCursor!, limit: 1 }),
+    ).resolves.toMatchObject({
+      items: [{ id: reviewId }],
+    });
+    expect(tx.listOwnReviews).toHaveBeenLastCalledWith(customerId, {
+      cursor: { createdAt: now, id: reviewId },
+      limit: 1,
+    });
+    await expect(
+      service.listOwnReviews(customerId, { cursor: 'alterado', limit: 1 }),
+    ).rejects.toMatchObject({
+      code: 'invalid_review_cursor',
+    });
   });
 });

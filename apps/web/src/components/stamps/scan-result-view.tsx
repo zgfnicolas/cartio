@@ -51,12 +51,14 @@ function formatStampExpiry(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : stampDateFormatter.format(date);
 }
 
-/** `05d` del escaneo: sin el cartón, en su lugar va cuándo vence el sello (RN-40). */
+/**
+ * `05d` del escaneo: sin el cartón, en su lugar va cuándo vence el sello (RN-40). Desde acá también
+ * se puede iniciar la reseña verificada de esta visita (#83).
+ */
 function SuccessView({ visit }: { visit: CheckoutVisitResponse }) {
   return (
     <VisitConfirmedView
       className="px-4 pt-8 pb-[max(1.75rem,env(safe-area-inset-bottom))]"
-      // "Seguir" va al inicio hasta que exista la invitación a reseñar (#83).
       continueHref={routes.home}
       detail={
         <>
@@ -66,6 +68,13 @@ function SuccessView({ visit }: { visit: CheckoutVisitResponse }) {
           </strong>
           .
         </>
+      }
+      action={
+        <Button asChild variant="secondary">
+          <Link href={`${routes.newReview}?${new URLSearchParams({ visitId: visit.visitId })}`}>
+            Escribir una reseña
+          </Link>
+        </Button>
       }
     />
   );

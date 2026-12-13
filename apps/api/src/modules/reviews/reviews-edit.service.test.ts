@@ -103,6 +103,7 @@ function setup(
     deleteReviewPhotos: vi.fn().mockResolvedValue(options.photos ?? []),
   };
   const storage = {
+    publicUrl: vi.fn((path: string) => `https://storage.example/${path}`),
     remove: vi
       .fn()
       .mockImplementation(() =>

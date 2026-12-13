@@ -196,7 +196,7 @@ describe('ScanResultView', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('rn40 el éxito dice cuándo vence el sello en hora de Argentina y sigue al inicio', async () => {
+  it('rn40 confirma la visita y permite reseñarla o seguir al inicio', async () => {
     const { container } = render(
       <main>
         <ScanResultView result={successResult} onRetry={vi.fn()} />
@@ -208,7 +208,11 @@ describe('ScanResultView', () => {
     expect(document.activeElement).toBe(heading);
     expect(container.textContent).toContain('Vence el');
     expect(container.textContent).toContain('Vence el 11 mar 2027.');
+    expect(screen.getByRole('link', { name: 'Escribir una reseña' }).getAttribute('href')).toBe(
+      '/resenas/nueva?visitId=00000000-0000-4000-8000-000000000010',
+    );
     expect(screen.getByRole('link', { name: 'Seguir' }).getAttribute('href')).toBe('/');
+    expect(container.querySelectorAll('a, button')).toHaveLength(2);
     await expectNoAxeViolations(container);
   });
 });
