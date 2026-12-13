@@ -45,6 +45,8 @@ import { createMerchantImagesService } from '../../src/modules/merchants/merchan
 import { createMerchantRepository } from '../../src/modules/merchants/merchants.repository.ts';
 import { createMerchantRouter } from '../../src/modules/merchants/merchants.routes.ts';
 import { createMerchantService } from '../../src/modules/merchants/merchants.service.ts';
+import { createRedemptionCancellationRepository } from '../../src/modules/redemptions/redemptions-cancellation.repository.ts';
+import { createRedemptionCancellationService } from '../../src/modules/redemptions/redemptions-cancellation.service.ts';
 import { createMenuItem, createUser } from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
@@ -98,6 +100,9 @@ function setup(options: { failBeforeCommit?: boolean; failMail?: boolean } = {})
         const result = await operation({
           merchants: createAdminMerchantTransaction(transaction),
           owners: createOwnerAccountService(createOwnerAccountTransaction(transaction), now),
+          redemptions: createRedemptionCancellationService(
+            createRedemptionCancellationRepository(transaction),
+          ),
         });
         if (options.failBeforeCommit) throw new Error('Fallo simulado antes del commit');
         return result;

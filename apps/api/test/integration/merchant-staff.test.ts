@@ -11,10 +11,12 @@ import { requireAuth } from '../../src/middlewares/authentication.ts';
 import { requireMembership } from '../../src/middlewares/authorization.ts';
 import { createAccountRateLimits } from '../../src/modules/auth/auth-rate-limits.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
-import { createMerchantStaffRepository } from '../../src/modules/merchants/merchants-staff.repository.ts';
+import { createMerchantStaffTransaction } from '../../src/modules/merchants/merchants-staff.repository.ts';
 import { createMerchantStaffRouter } from '../../src/modules/merchants/merchants-staff.routes.ts';
 import { createMerchantStaffService } from '../../src/modules/merchants/merchants-staff.service.ts';
 import { createMerchantRepository } from '../../src/modules/merchants/merchants.repository.ts';
+import { createRedemptionCancellationRepository } from '../../src/modules/redemptions/redemptions-cancellation.repository.ts';
+import { createRedemptionCancellationService } from '../../src/modules/redemptions/redemptions-cancellation.service.ts';
 import { createMerchant, createMerchantMember, createUser } from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
@@ -45,9 +47,18 @@ function setup() {
   const quota = createAccountRateLimits({ now: () => now().getTime() });
   const router = createMerchantStaffRouter(
     createMerchantStaffService({
-      repository: createMerchantStaffRepository(db),
+      transaction: (operation) =>
+        db.transaction((tx) =>
+          operation({
+            staff: createMerchantStaffTransaction(tx),
+            redemptions: createRedemptionCancellationService(
+              createRedemptionCancellationRepository(tx),
+            ),
+          }),
+        ),
       consumeLookupQuota: (ownerId) => quota.consumeStaffLookup(ownerId),
       logger,
+      now,
     }),
     authenticate,
     findMembership,

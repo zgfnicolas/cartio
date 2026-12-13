@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnerAccountError, type OwnerAccountService } from '../auth/auth.service.ts';
+import type { RedemptionCancellationService } from '../redemptions/redemptions-cancellation.service.ts';
 import type {
   AdminMerchantReadRepository,
   AdminMerchantTransaction,
@@ -69,13 +70,22 @@ function setup() {
     setMerchantActive: vi
       .fn<AdminMerchantTransaction['setMerchantActive']>()
       .mockResolvedValue(undefined),
-    cancelPendingRedemptions: vi
-      .fn<AdminMerchantTransaction['cancelPendingRedemptions']>()
-      .mockResolvedValue(2),
     findDetailById: vi
       .fn<AdminMerchantTransaction['findDetailById']>()
       .mockResolvedValue(baseDetail),
   } satisfies AdminMerchantTransaction;
+
+  const redemptions = {
+    cancelForNewMember: vi
+      .fn<RedemptionCancellationService['cancelForNewMember']>()
+      .mockResolvedValue([]),
+    cancelForDeactivatedMerchant: vi
+      .fn<RedemptionCancellationService['cancelForDeactivatedMerchant']>()
+      .mockResolvedValue([
+        { id: 'r-1', merchantId, customerId: 'c-1' },
+        { id: 'r-2', merchantId, customerId: 'c-2' },
+      ]),
+  };
 
   const repository = {
     list: vi.fn<AdminMerchantReadRepository['list']>().mockResolvedValue([]),
@@ -85,14 +95,17 @@ function setup() {
   const logger = { info: vi.fn() };
   const owners = { prepareOwner: vi.fn() } as unknown as OwnerAccountService;
 
-  const service = createAdminMerchantService((operation) => operation({ merchants, owners }), {
-    repository,
-    storage: { publicUrl: (path) => `https://storage.test/${path}` },
-    logger,
-    now: () => now,
-  });
+  const service = createAdminMerchantService(
+    (operation) => operation({ merchants, owners, redemptions }),
+    {
+      repository,
+      storage: { publicUrl: (path) => `https://storage.test/${path}` },
+      logger,
+      now: () => now,
+    },
+  );
 
-  return { service, merchants, repository, logger };
+  return { service, merchants, redemptions, repository, logger };
 }
 
 describe('administración de comercios', () => {
@@ -136,7 +149,7 @@ describe('administración de comercios', () => {
   });
 
   it('rn27 y rn20 rechazan transferir a un admin, a una cuenta no disponible o al mismo dueño', async () => {
-    const { service, merchants } = setup();
+    const { service, merchants, redemptions, logger } = setup();
 
     merchants.lockTargetOwnerByEmail.mockResolvedValueOnce({
       id: newOwnerId,
@@ -167,14 +180,25 @@ describe('administración de comercios', () => {
     await expect(
       service.transfer(adminId, merchantId, { ownerEmail: 'duena@example.test' }),
     ).rejects.toMatchObject({ code: 'already_merchant_owner' });
+
+    expect(redemptions.cancelForNewMember).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('rn20 transfiere el comercio, quita al dueño anterior y registra auditoría sin emails', async () => {
-    const { service, merchants, logger } = setup();
+  it('rn08 y rn20 transfieren el comercio, quitan al dueño anterior, cancelan canjes pendientes del nuevo dueño y auditan sin emails', async () => {
+    const { service, merchants, redemptions, logger } = setup();
+    redemptions.cancelForNewMember.mockResolvedValueOnce([
+      { id: 'r-transfer', merchantId, customerId: newOwnerId },
+    ]);
     await service.transfer(adminId, merchantId, { ownerEmail: 'nueva@example.test' });
 
     expect(merchants.removeOwnerMembership).toHaveBeenCalledExactlyOnceWith(merchantId, oldOwnerId);
     expect(merchants.promoteOrAssignOwner).toHaveBeenCalledExactlyOnceWith(merchantId, newOwnerId);
+    expect(redemptions.cancelForNewMember).toHaveBeenCalledExactlyOnceWith(
+      newOwnerId,
+      merchantId,
+      now,
+    );
     expect(logger.info).toHaveBeenCalledWith(
       {
         event: 'admin.merchant_transferred',
@@ -185,14 +209,28 @@ describe('administración de comercios', () => {
       },
       expect.any(String),
     );
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        event: 'redemption.cancelled',
+        redemptionId: 'r-transfer',
+        merchantId,
+        customerId: newOwnerId,
+        reason: 'member_added',
+      },
+      expect.any(String),
+    );
   });
 
   it('rn24 desactiva el comercio, cancela canjes pendientes y rechaza repetir el estado', async () => {
-    const { service, merchants, logger } = setup();
+    const { service, merchants, redemptions, logger } = setup();
     await service.deactivate(adminId, merchantId);
 
     expect(merchants.setMerchantActive).toHaveBeenCalledExactlyOnceWith(merchantId, false, now);
-    expect(merchants.cancelPendingRedemptions).toHaveBeenCalledExactlyOnceWith(merchantId, now);
+    expect(redemptions.cancelForDeactivatedMerchant).toHaveBeenCalledExactlyOnceWith(
+      merchantId,
+      now,
+    );
+    expect(logger.info).toHaveBeenCalledTimes(3);
     expect(logger.info).toHaveBeenCalledWith(
       {
         event: 'admin.merchant_deactivated',
@@ -202,11 +240,39 @@ describe('administración de comercios', () => {
       },
       expect.any(String),
     );
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        event: 'redemption.cancelled',
+        redemptionId: 'r-1',
+        merchantId,
+        customerId: 'c-1',
+        reason: 'merchant_deactivated',
+      },
+      expect.any(String),
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        event: 'redemption.cancelled',
+        redemptionId: 'r-2',
+        merchantId,
+        customerId: 'c-2',
+        reason: 'merchant_deactivated',
+      },
+      expect.any(String),
+    );
 
+    redemptions.cancelForDeactivatedMerchant.mockClear();
+    logger.info.mockClear();
     merchants.lockMerchant.mockResolvedValueOnce({ id: merchantId, active: false });
     await expect(service.deactivate(adminId, merchantId)).rejects.toBeInstanceOf(
       AdminMerchantError,
     );
+    expect(redemptions.cancelForDeactivatedMerchant).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+
+    merchants.findDetailById.mockRejectedValueOnce(new Error('fallo en transacción'));
+    await expect(service.deactivate(adminId, merchantId)).rejects.toThrow('fallo en transacción');
+    expect(logger.info).not.toHaveBeenCalled();
 
     merchants.lockMerchant.mockResolvedValueOnce({ id: merchantId, active: true });
     await expect(service.reactivate(adminId, merchantId)).rejects.toMatchObject({

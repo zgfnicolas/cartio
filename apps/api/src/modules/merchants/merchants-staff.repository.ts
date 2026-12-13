@@ -7,7 +7,7 @@ const staffColumns = { userId: users.id, name: users.name, email: users.email };
 const staffOf = (merchantId: string) =>
   and(eq(merchantMembers.merchantId, merchantId), eq(merchantMembers.role, 'staff'));
 
-function createStaffTransaction(db: Pick<Db, 'select' | 'insert' | 'delete'>) {
+export function createMerchantStaffTransaction(db: Pick<Db, 'select' | 'insert' | 'delete'>) {
   return {
     lockOwnedMerchant: (ownerId: string, merchantId: string) =>
       lockOwnedMerchant(db, ownerId, merchantId),
@@ -66,14 +66,4 @@ function createStaffTransaction(db: Pick<Db, 'select' | 'insert' | 'delete'>) {
   };
 }
 
-export type MerchantStaffTransaction = ReturnType<typeof createStaffTransaction>;
-
-export function createMerchantStaffRepository(db: Db) {
-  return {
-    transaction<T>(operation: (tx: MerchantStaffTransaction) => Promise<T>) {
-      return db.transaction((tx) => operation(createStaffTransaction(tx)));
-    },
-  };
-}
-
-export type MerchantStaffRepository = ReturnType<typeof createMerchantStaffRepository>;
+export type MerchantStaffTransaction = ReturnType<typeof createMerchantStaffTransaction>;

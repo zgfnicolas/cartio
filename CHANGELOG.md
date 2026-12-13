@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Cancelaciones automáticas de canjes por otras reglas (#59):
+  - servicio transaccional `redemptions-cancellation` en el módulo `redemptions` (ADR 0008), eliminando accesos directos a `redemptions` desde `auth-deactivation` y `admin-merchants`;
+  - `RN-08`: agregar un empleado (`POST /api/v1/merchants/:merchantId/staff`) o transferir la titularidad (`POST /api/v1/admin/merchants/:merchantId/transfer`) cancela los canjes pendientes del nuevo miembro en ese comercio conservando sus sellos, reseñas y canjes en otros comercios;
+  - `RN-23` y `RN-24`: la baja del cliente y la desactivación del comercio delegan en `redemptions-cancellation` (con orden global `redemptions → stamps`);
+  - en los tres casos (`RN-08`, `RN-23` y `RN-24`) se marcan primero los pendientes vencidos sin actualizar (`RN-07`) y se registran eventos `redemption.cancelled` post-commit con motivo (`member_added`, `customer_deactivated`, `merchant_deactivated`) sin exponer el código.
 - Entrega de canjes en Modo caja en la API (#58):
   - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para consulta de pendientes (sin exponer el código de 6 dígitos), vista previa por código y entrega en caja;
   - `GET /api/v1/merchants/:merchantId/redemptions/pending` y `POST /api/v1/merchants/:merchantId/redemptions/preview` para dueños y empleados verificados, con vencimiento al leer, nombre de pila del cliente y rechazo `"Código inválido o vencido"` (`RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-27`, `HU-14`);

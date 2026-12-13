@@ -90,7 +90,7 @@ Al entregar un canje se marcan como usados los N sellos válidos del cliente en 
 Visita:  registrada → anulada                     (RN-25)
 Canje:   pendiente → entregado                     (RN-07)
          pendiente → vencido                       (a los 15 min, o al entregar sin saldo)
-         pendiente → cancelado                     (por el cliente, por la baja del cliente o por la desactivación del comercio)
+         pendiente → cancelado                     (por el cliente, al pasar a ser miembro del comercio [RN-08], por la baja del cliente [RN-23] o por la desactivación del comercio [RN-24])
 Reseña:  publicada → oculta                        (moderación, RN-16)
          oculta    → publicada                     (el admin la restaura, salvo que su visita esté anulada, RN-16)
          publicada | oculta → borrada              (por su autor, RN-13, o por su baja, RN-23; no se restaura)

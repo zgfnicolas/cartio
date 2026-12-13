@@ -5,7 +5,6 @@ import {
   favorites,
   idempotencyKeys,
   merchantMembers,
-  redemptions,
   reviewPhotos,
   reviews,
   sessions,
@@ -31,7 +30,7 @@ function selectCredentials(db: Pick<Db, 'select'>, userId: string) {
     .where(activeCustomer(userId));
 }
 
-function createDeactivationTransaction(db: TransactionDb) {
+export function createDeactivationTransaction(db: TransactionDb) {
   return {
     async lockCustomer(userId: string) {
       const [user] = await selectCredentials(db, userId).for('update');
@@ -69,10 +68,6 @@ function createDeactivationTransaction(db: TransactionDb) {
     },
 
     async clearCustomerData(userId: string, now: Date) {
-      await db
-        .update(redemptions)
-        .set({ status: 'cancelled', cancelledAt: now })
-        .where(and(eq(redemptions.customerId, userId), eq(redemptions.status, 'pending')));
       // RN-23: se vence el saldo disponible sin modificar el historial. El esquema exige vencimiento posterior al alta.
       await db
         .update(stamps)
@@ -122,10 +117,6 @@ export function createDeactivationRepository(db: Db) {
     async findCredentials(userId: string) {
       const [user] = await selectCredentials(db, userId);
       return user;
-    },
-
-    transaction<T>(operation: (transaction: DeactivationTransaction) => Promise<T>) {
-      return db.transaction((transaction) => operation(createDeactivationTransaction(transaction)));
     },
   };
 }
