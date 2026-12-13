@@ -2,7 +2,7 @@
 
 import { checkoutQrRequestSchema } from '@cartio/shared';
 import { onlineManager } from '@tanstack/react-query';
-import { Check, ScanLine } from 'lucide-react';
+import { Check, QrCode, ScanLine } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { UserAvatar } from '@/components/profile/user-avatar';
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ApiError } from '@/lib/api/api-error';
 import { useCashierCheckout } from '@/lib/cashier/use-cashier-checkout';
+import { MerchantQrCharge } from './merchant-qr-charge';
 
 const CameraScanner = dynamic(() => import('@/components/stamps/qr-camera-scanner'), {
   ssr: false,
@@ -26,11 +27,12 @@ const CameraScanner = dynamic(() => import('@/components/stamps/qr-camera-scanne
 type Intent = { token: string; firstName: string; idempotencyKey: string };
 type Step =
   | { kind: 'start' }
+  | { kind: 'charge' }
   | { kind: 'scan' }
   | { kind: 'previewing' }
   | { kind: 'review'; intent: Intent; retryMessage?: string }
   | { kind: 'confirming'; intent: Intent }
-  | { kind: 'registered'; firstName: string; businessDate: string }
+  | { kind: 'registered'; firstName: string; businessDate?: string }
   | { kind: 'failed'; title: string; detail: string; accessLost?: boolean };
 
 const invalidQr = {
@@ -48,6 +50,11 @@ const businessDateFormatter = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium',
   timeZone: 'UTC',
 });
+
+const accessLostMessage = {
+  title: 'La caja ya no está disponible',
+  detail: 'Comprobá el estado del comercio y los permisos de tu cuenta.',
+};
 
 function checkoutMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -67,10 +74,7 @@ function checkoutMessage(error: unknown) {
         };
       case 'not_found':
       case 'forbidden':
-        return {
-          title: 'La caja ya no está disponible',
-          detail: 'Comprobá el estado del comercio y los permisos de tu cuenta.',
-        };
+        return accessLostMessage;
       default:
         return { title: 'No pudimos completar la operación', detail: error.message };
     }
@@ -210,12 +214,28 @@ export function CashierCheckout({
             ¿Qué querés hacer?
           </h1>
           <p className="text-sm text-ink-muted">Cada acción queda registrada a tu nombre.</p>
-          <p>Usá la cámara para leer el QR que te muestra el cliente.</p>
-          <Button size="cashier" onClick={openCamera}>
+          <Button size="cashier" onClick={() => setStep({ kind: 'charge' })}>
+            <QrCode aria-hidden="true" />
+            Cobrar con sello
+          </Button>
+          <Button size="cashier" variant="secondary" onClick={openCamera}>
             <ScanLine aria-hidden="true" />
             Escanear QR del cliente
           </Button>
         </div>
+      );
+    case 'charge':
+      return (
+        <MerchantQrCharge
+          merchantId={merchantId}
+          onUsed={(firstName) => setStep({ kind: 'registered', firstName })}
+          onCancel={reset}
+          onAccessLost={() => {
+            // RN-21, RN-24: bloquea la caja y revalida membresías si el comercio o permiso cambió.
+            setStep({ kind: 'failed', ...accessLostMessage, accessLost: true });
+            onAccessLost();
+          }}
+        />
       );
     case 'scan':
       return (
@@ -295,11 +315,15 @@ export function CashierCheckout({
               Sello sumado a {step.firstName}
             </h1>
             <p className="text-sm text-ink-muted">
-              <time dateTime={step.businessDate}>
-                {businessDateFormatter.format(new Date(step.businessDate))}
-              </time>
-              {' · Registrado por '}
-              {operatorName}
+              {step.businessDate && (
+                <>
+                  <time dateTime={step.businessDate}>
+                    {businessDateFormatter.format(new Date(step.businessDate))}
+                  </time>
+                  {' · '}
+                </>
+              )}
+              Registrado por {operatorName}
             </p>
           </div>
           <Button size="cashier" onClick={reset}>
