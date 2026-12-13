@@ -5,6 +5,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Entrega de canjes en Modo caja en la API (#58):
+  - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para consulta de pendientes (sin exponer el código de 6 dígitos), vista previa por código y entrega en caja;
+  - `GET /api/v1/merchants/:merchantId/redemptions/pending` y `POST /api/v1/merchants/:merchantId/redemptions/preview` para dueños y empleados verificados, con vencimiento al leer, nombre de pila del cliente y rechazo `"Código inválido o vencido"` (`RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-27`, `HU-14`);
+  - `POST /api/v1/merchants/:merchantId/redemptions/deliver` con transición atómica `pending → delivered`, bloqueo `FOR UPDATE` sobre los `N` sellos vigentes que vencen antes (`RN-09`), vencimiento confirmado en base ante falta de saldo o expiración (`409`), rechazo de autoentrega/miembro (`403`, `RN-08`), soporte de `Idempotency-Key` (`200`/`422`) y auditoría `redemption.delivered` sin exponer el código.
 - Pedido, cancelación y vencimiento de canjes en la API (#57):
   - contratos Zod compartidos en `packages/shared/src/redemptions.ts` para pedido, listado, detalle y cancelación de canjes del cliente;
   - `POST /api/v1/me/redemptions` con código criptográfico de 6 dígitos válido 15 min, `stampCost` congelado, vencimiento en la misma transacción de pendientes expirados sin marcar, límite de un pendiente por comercio, cuota de 5 pedidos por hora (`RNF-08`), `Idempotency-Key` (`201`/`422`) y auditoría `redemption.requested` sin exponer el código (`RN-06`, `RN-07`, `RN-08`, `RN-22`, `RN-24`, `RN-25`, `RN-26`, `RN-27`);

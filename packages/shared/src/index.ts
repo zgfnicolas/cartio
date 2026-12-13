@@ -252,6 +252,11 @@ export {
   type VisitHistoryQuery,
 } from './visit-history.ts';
 export {
+  cashierPendingRedemptionItemSchema,
+  cashierPendingRedemptionsResponseSchema,
+  cashierRedemptionCodeRequestSchema,
+  cashierRedemptionDeliverResponseSchema,
+  cashierRedemptionPreviewResponseSchema,
   createRedemptionRequestSchema,
   customerRedemptionsListResponseSchema,
   customerRedemptionsQuerySchema,
@@ -260,6 +265,11 @@ export {
   redemptionItemParamsSchema,
   redemptionResponseSchema,
   redemptionStatusSchema,
+  type CashierPendingRedemptionItem,
+  type CashierPendingRedemptionsResponse,
+  type CashierRedemptionCodeRequest,
+  type CashierRedemptionDeliverResponse,
+  type CashierRedemptionPreviewResponse,
   type CreateRedemptionRequest,
   type CustomerRedemptionsListResponse,
   type CustomerRedemptionsQuery,

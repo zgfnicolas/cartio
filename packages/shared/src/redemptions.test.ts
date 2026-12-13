@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  cashierPendingRedemptionItemSchema,
+  cashierPendingRedemptionsResponseSchema,
+  cashierRedemptionCodeRequestSchema,
+  cashierRedemptionDeliverResponseSchema,
+  cashierRedemptionPreviewResponseSchema,
   createRedemptionRequestSchema,
   customerRedemptionsListResponseSchema,
   customerRedemptionsQuerySchema,
@@ -73,4 +78,62 @@ test('valida filtros y límites de consulta del listado de canjes del cliente', 
   assert.equal(customerRedemptionsQuerySchema.safeParse({ limit: 51 }).success, false);
   assert.equal(customerRedemptionsQuerySchema.safeParse({ cursor: '' }).success, false);
   assert.equal(customerRedemptionsQuerySchema.safeParse({ status: 'otro' }).success, false);
+});
+
+test('rn07 y rn09 validan contratos de caja y prohíben exponer el código en la lista de pendientes', () => {
+  assert.deepEqual(cashierRedemptionCodeRequestSchema.parse({ code: '042913' }), {
+    code: '042913',
+  });
+  assert.equal(cashierRedemptionCodeRequestSchema.safeParse({ code: '12345' }).success, false);
+  assert.equal(
+    cashierRedemptionCodeRequestSchema.safeParse({ code: '042913', extra: true }).success,
+    false,
+  );
+
+  const pendingItem = {
+    id: uuid,
+    reward: { id: uuid, name: 'Café con leche' },
+    stampCost: 8,
+    customerFirstName: 'Ana',
+    createdAt: '2026-12-12T15:00:00.000Z',
+    expiresAt: '2026-12-12T15:15:00.000Z',
+  };
+  assert.equal(cashierPendingRedemptionItemSchema.parse(pendingItem).customerFirstName, 'Ana');
+  assert.equal(
+    cashierPendingRedemptionItemSchema.safeParse({ ...pendingItem, code: '042913' }).success,
+    false,
+  );
+  assert.equal(
+    cashierPendingRedemptionsResponseSchema.parse({ items: [pendingItem] }).items.length,
+    1,
+  );
+
+  assert.equal(
+    cashierRedemptionPreviewResponseSchema.parse({
+      id: uuid,
+      code: '042913',
+      reward: { id: uuid, name: 'Café con leche' },
+      stampCost: 8,
+      customerFirstName: 'Ana',
+      expiresAt: '2026-12-12T15:15:00.000Z',
+    }).code,
+    '042913',
+  );
+
+  const delivered = cashierRedemptionDeliverResponseSchema.parse({
+    id: uuid,
+    merchantId: uuid,
+    reward: { id: uuid, name: 'Café con leche' },
+    stampCost: 8,
+    customerFirstName: 'Ana',
+    status: 'delivered',
+    deliveredAt: '2026-12-12T15:04:00.000Z',
+    deliveredBy: uuid,
+    consumedStamps: 8,
+  });
+  assert.equal(delivered.consumedStamps, 8);
+  assert.equal(
+    cashierRedemptionDeliverResponseSchema.safeParse({ ...delivered, status: 'pending' }).success,
+    false,
+  );
 });

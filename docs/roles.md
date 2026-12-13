@@ -42,7 +42,7 @@
 | Usar el **Modo caja** | | | ✓ | ✓ | |
 | Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
 | Emitir y consultar el estado del propio QR del comercio (verificado) | | | ✓ | ✓ | |
-| Ver los canjes pendientes y entregarlos con el código | | | ✓ | ✓ | |
+| Ver los canjes pendientes y entregarlos con el código (verificado) | | | ✓ | ✓ | |
 | Anular una visita (verificado, 24 h, RN-25) | | | | ✓ | |
 | Ver el historial de visitas y canjes del comercio | | | | ✓ | |
 | Editar perfil, horarios, ubicación y rango de precio del comercio, y pedir URLs firmadas para sus imágenes | | | | ✓ | |

@@ -62,6 +62,9 @@ import { createRewardService } from './modules/redemptions/redemptions-rewards.s
 import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
 import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
 import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
+import { createCashierRedemptionRepository } from './modules/redemptions/redemptions-cashier.repository.ts';
+import { createCashierRedemptionsRouter } from './modules/redemptions/redemptions-cashier.routes.ts';
+import { createCashierRedemptionService } from './modules/redemptions/redemptions-cashier.service.ts';
 import { createRedemptionRepository } from './modules/redemptions/redemptions.repository.ts';
 import { createCustomerRedemptionsRouter } from './modules/redemptions/redemptions.routes.ts';
 import { createRedemptionService } from './modules/redemptions/redemptions.service.ts';
@@ -329,6 +332,14 @@ const app = createApp({
     ),
     createMerchantVisitHistoryRouter(
       visitHistoryService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createCashierRedemptionsRouter(
+      createCashierRedemptionService({
+        repository: createCashierRedemptionRepository(db),
+        logger,
+      }),
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
     ),
