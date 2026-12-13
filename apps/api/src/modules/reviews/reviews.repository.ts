@@ -6,7 +6,7 @@ import type {
   UpdateReviewRequest,
   WaitTime,
 } from '@cartio/shared';
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   menuItems,
@@ -135,6 +135,89 @@ export function createReviewsTransaction(tx: TransactionDb) {
         .where(and(eq(visits.id, visitId), eq(visits.customerId, customerId)))
         .for('update');
       return visit;
+    },
+
+    async findReviewVisitContext(visitId: string, customerId: string) {
+      const [visit] = await tx
+        .select({
+          id: visits.id,
+          merchantId: merchants.id,
+          merchantName: merchants.name,
+          businessDate: visits.businessDate,
+          createdAt: visits.createdAt,
+          voided: visits.voided,
+          active: merchants.active,
+        })
+        .from(visits)
+        .innerJoin(merchants, eq(merchants.id, visits.merchantId))
+        .where(and(eq(visits.id, visitId), eq(visits.customerId, customerId)));
+      if (!visit) return undefined;
+      const items = await tx
+        .select({ id: menuItems.id, name: menuItems.name })
+        .from(menuItems)
+        .where(and(eq(menuItems.merchantId, visit.merchantId), isNull(menuItems.archivedAt)))
+        .orderBy(asc(menuItems.sortOrder), asc(menuItems.name));
+      return { ...visit, menuItems: items };
+    },
+
+    async listOwnReviews(
+      customerId: string,
+      options: { cursor?: { createdAt: Date; id: string }; limit: number },
+    ) {
+      const conditions = [eq(reviews.customerId, customerId), isNull(reviews.deletedAt)];
+      if (options.cursor) {
+        conditions.push(
+          sql`(${reviews.createdAt} < ${options.cursor.createdAt.toISOString()}::timestamptz OR (${reviews.createdAt} = ${options.cursor.createdAt.toISOString()}::timestamptz AND ${reviews.id} < ${options.cursor.id}::uuid))`,
+        );
+      }
+      const rows = await tx
+        .select({
+          id: reviews.id,
+          merchantId: reviews.merchantId,
+          merchantName: merchants.name,
+          overall: reviews.overall,
+          title: reviews.title,
+          body: reviews.body,
+          status: reviews.status,
+          createdAt: reviews.createdAt,
+          editedAt: reviews.editedAt,
+        })
+        .from(reviews)
+        .innerJoin(merchants, eq(merchants.id, reviews.merchantId))
+        .where(and(...conditions))
+        .orderBy(desc(reviews.createdAt), desc(reviews.id))
+        .limit(options.limit + 1);
+      if (rows.length === 0) return [];
+      const photos = await tx
+        .select({
+          id: reviewPhotos.id,
+          reviewId: reviewPhotos.reviewId,
+          path: reviewPhotos.url,
+          sortOrder: reviewPhotos.sortOrder,
+        })
+        .from(reviewPhotos)
+        .where(
+          inArray(
+            reviewPhotos.reviewId,
+            rows.map((row) => row.id),
+          ),
+        )
+        .orderBy(asc(reviewPhotos.sortOrder));
+      const photosByReview = new Map<string, typeof photos>();
+      for (const photo of photos) {
+        const existing = photosByReview.get(photo.reviewId);
+        if (existing) existing.push(photo);
+        else photosByReview.set(photo.reviewId, [photo]);
+      }
+      return rows.map((row) => ({ ...row, photos: photosByReview.get(row.id) ?? [] }));
+    },
+
+    async listReviewPhotos(reviewId: string) {
+      return tx
+        .select({ id: reviewPhotos.id, path: reviewPhotos.url, sortOrder: reviewPhotos.sortOrder })
+        .from(reviewPhotos)
+        .where(eq(reviewPhotos.reviewId, reviewId))
+        .orderBy(asc(reviewPhotos.sortOrder));
     },
 
     async isMerchantMember(userId: string, merchantId: string): Promise<boolean> {

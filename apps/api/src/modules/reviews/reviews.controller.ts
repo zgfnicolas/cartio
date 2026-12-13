@@ -1,4 +1,6 @@
 import {
+  ownReviewListResponseSchema,
+  ownReviewResponseSchema,
   reviewResponseSchema,
   type CreateReviewRequest,
   type UpdateReviewRequest,
@@ -43,6 +45,8 @@ function mapReviewError(code: ReviewErrorCode): ApiError {
         'review_not_editable',
         'Solo podés editar tu reseña durante las 48 h siguientes a publicarla, si no está oculta',
       );
+    case 'invalid_review_cursor':
+      return new ApiError(400, 'invalid_cursor', 'El cursor de reseñas no es válido');
     default: {
       const exhaustive: never = code;
       throw new Error(`Código de error de reseña inesperado: ${String(exhaustive)}`);
@@ -67,7 +71,23 @@ export function createReviewsController(service: ReviewsService, basePath: strin
     async get(userId: string | undefined, reviewId: string, res: Response) {
       if (!userId) throw unauthenticated();
       const review = await service.getOwnReview(userId, reviewId).catch(toApiError);
-      res.status(200).json(reviewResponseSchema.parse(review));
+      res.status(200).json(ownReviewResponseSchema.parse(review));
+    },
+
+    async getVisitContext(userId: string | undefined, visitId: string, res: Response) {
+      if (!userId) throw unauthenticated();
+      const context = await service.getVisitContext(userId, visitId).catch(toApiError);
+      res.status(200).json(context);
+    },
+
+    async listOwn(
+      userId: string | undefined,
+      query: Parameters<ReviewsService['listOwnReviews']>[1],
+      res: Response,
+    ) {
+      if (!userId) throw unauthenticated();
+      const result = await service.listOwnReviews(userId, query).catch(toApiError);
+      res.status(200).json(ownReviewListResponseSchema.parse(result));
     },
 
     async update(

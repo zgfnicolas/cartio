@@ -159,18 +159,21 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
 });
 
 describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
-  it('rn27 el cliente ve Mi QR y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
+  it('rn27 el cliente ve Mi QR, Mis reseñas y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
     serveMe();
     const { container } = renderProfile();
 
     const access = await screen.findByRole('navigation', { name: 'Tus accesos' });
-    // 12d: Mi QR primero, después Favoritos.
+    // Mi QR primero, Mis reseñas y después Favoritos.
     expect(
       within(access)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Mi QR', 'Favoritos']);
+    ).toEqual(['Mi QR', 'Mis reseñas', 'Favoritos']);
     expect(within(access).getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
+    expect(within(access).getByRole('link', { name: 'Mis reseñas' }).getAttribute('href')).toBe(
+      '/perfil/resenas',
+    );
     expect(within(access).getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe(
       '/favoritos',
     );
@@ -233,6 +236,7 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     expect(screen.queryByText('Email verificado')).toBeNull();
     // Mi QR sigue en la lista: su pantalla explica que falta verificar el email.
     screen.getByRole('link', { name: 'Mi QR' });
+    expect(screen.queryByRole('link', { name: 'Mis reseñas' })).toBeNull();
   });
 });
 
