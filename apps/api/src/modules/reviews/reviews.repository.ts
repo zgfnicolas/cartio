@@ -91,6 +91,11 @@ const reviewMenuItemColumns = {
 
 // Lo editable de una reseña (RN-13): todo menos la visita; los productos van aparte.
 export type ReviewContentUpdate = Omit<UpdateReviewRequest, 'items'>;
+export type ReviewEmbeddingSource = {
+  id: string;
+  title: string | null;
+  body: string;
+};
 
 function pgError(error: unknown): { code?: string; constraint?: string } | undefined {
   if (!error || typeof error !== 'object') return undefined;
@@ -422,11 +427,21 @@ export function createReviewsTransaction(tx: TransactionDb) {
       return rows.map(({ id, archivedAt }) => ({ id, archived: archivedAt !== null }));
     },
 
-    async updateReviewContent(reviewId: string, content: ReviewContentUpdate, editedAt: Date) {
+    async updateReviewContent(
+      reviewId: string,
+      content: ReviewContentUpdate,
+      editedAt: Date,
+      embeddingTextChanged = false,
+    ) {
       const { tags, ...fields } = content;
       const [updated] = await tx
         .update(reviews)
-        .set({ ...fields, ...(tags !== undefined && { tags: [...tags] }), editedAt })
+        .set({
+          ...fields,
+          ...(tags !== undefined && { tags: [...tags] }),
+          ...(embeddingTextChanged && { embedding: null }),
+          editedAt,
+        })
         .where(eq(reviews.id, reviewId))
         .returning(reviewColumns);
       if (!updated) throw new Error('No se pudo actualizar la reseña');
@@ -461,6 +476,49 @@ export type ReviewsTransaction = ReturnType<typeof createReviewsTransaction>;
 
 export function createReviewsRepository(db: Db) {
   return {
+    async findReviewEmbeddingSource(reviewId: string): Promise<ReviewEmbeddingSource | undefined> {
+      const [review] = await db
+        .select({ id: reviews.id, title: reviews.title, body: reviews.body })
+        .from(reviews)
+        .where(
+          and(eq(reviews.id, reviewId), eq(reviews.status, 'published'), isNull(reviews.deletedAt)),
+        );
+      return review;
+    },
+
+    async listReviewsMissingEmbeddings(limit: number): Promise<ReviewEmbeddingSource[]> {
+      return db
+        .select({ id: reviews.id, title: reviews.title, body: reviews.body })
+        .from(reviews)
+        .where(
+          and(
+            isNull(reviews.embedding),
+            eq(reviews.status, 'published'),
+            isNull(reviews.deletedAt),
+          ),
+        )
+        .orderBy(asc(reviews.id))
+        .limit(limit);
+    },
+
+    async saveReviewEmbeddingIfCurrent(source: ReviewEmbeddingSource, embedding: number[]) {
+      const [updated] = await db
+        .update(reviews)
+        .set({ embedding })
+        .where(
+          and(
+            eq(reviews.id, source.id),
+            sql`${reviews.title} IS NOT DISTINCT FROM ${source.title}`,
+            eq(reviews.body, source.body),
+            eq(reviews.status, 'published'),
+            isNull(reviews.deletedAt),
+            isNull(reviews.embedding),
+          ),
+        )
+        .returning({ id: reviews.id });
+      return updated !== undefined;
+    },
+
     transaction<T>(operation: (transaction: ReviewsTransaction) => Promise<T>): Promise<T> {
       return db.transaction((tx) => operation(createReviewsTransaction(tx)));
     },
