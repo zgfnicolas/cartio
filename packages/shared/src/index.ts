@@ -84,6 +84,7 @@ export {
   merchantProfileResponseSchema,
   merchantServiceSchema,
   merchantSlugSchema,
+  merchantTypeSchema,
   openingHoursListSchema,
   openingHoursSchema,
   replaceOpeningHoursRequestSchema,

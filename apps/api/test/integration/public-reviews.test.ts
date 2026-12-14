@@ -85,7 +85,10 @@ async function createMenuWithItems(
   return created;
 }
 
-function setup(clockStart = new Date('2026-12-06T15:00:00.000Z')) {
+function setup(
+  clockStart = new Date('2026-12-06T15:00:00.000Z'),
+  hooks: { onReviewPublished?: (id: string) => void; onReviewEdited?: (id: string) => void } = {},
+) {
   const clock = new TestClock(clockStart);
   const now = () => clock.now();
   const tokens = createAccessTokenService({ secret: TEST_JWT_SECRET, now });
@@ -138,7 +141,11 @@ function setup(clockStart = new Date('2026-12-06T15:00:00.000Z')) {
         }),
       ),
       reviews: createReviewsRouter(
-        createReviewsService({ repository: createReviewsRepository(db), now }),
+        createReviewsService({
+          repository: createReviewsRepository(db),
+          now,
+          ...hooks,
+        }),
         authenticate,
       ),
     }),
@@ -644,5 +651,45 @@ describe('reseñas públicas y Puntuación', () => {
       brandNew.slug,
       lowScored.slug,
     ]);
+  });
+
+  it('invalida el embedding al cambiar texto y lo conserva en ediciones solo de puntaje', async () => {
+    const onReviewPublished = vi.fn();
+    const onReviewEdited = vi.fn();
+    const context = setup(undefined, { onReviewPublished, onReviewEdited });
+    const merchant = await createTestMerchant();
+    const customer = await createUser(db, { emailVerifiedAt: context.clock.now() });
+    const staff = await createUser(db, { emailVerifiedAt: context.clock.now() });
+    const created = await context.publishReview({
+      customer,
+      merchantId: merchant.id,
+      staffId: staff.id,
+      businessDate: '2026-12-06',
+      overall: 4,
+      items: [{ customName: 'Plato del día', score: 4, recommends: true }],
+    });
+    const token = await context.tokenFor(customer);
+    const vector = Array.from({ length: 384 }, () => 0.1);
+    await db.update(reviews).set({ embedding: vector }).where(eq(reviews.id, created.id));
+
+    await context.http
+      .patch(`/api/v1/reviews/${created.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Una reseña con título' })
+      .expect(200);
+    let [stored] = await db.select().from(reviews).where(eq(reviews.id, created.id));
+    expect(stored?.embedding).toBeNull();
+    expect(onReviewPublished).toHaveBeenCalledExactlyOnceWith(created.id);
+    expect(onReviewEdited).toHaveBeenCalledExactlyOnceWith(created.id);
+
+    await db.update(reviews).set({ embedding: vector }).where(eq(reviews.id, created.id));
+    await context.http
+      .patch(`/api/v1/reviews/${created.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ overall: 5 })
+      .expect(200);
+    [stored] = await db.select().from(reviews).where(eq(reviews.id, created.id));
+    expect(stored?.embedding).toEqual(vector);
+    expect(onReviewEdited).toHaveBeenCalledOnce();
   });
 });

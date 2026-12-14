@@ -295,6 +295,16 @@ Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/
 - **Un rol solo ve lo suyo (RN-27):** el administrador no ve destinos de cliente. Mientras se recupera la sesión, o si falta el rol de `GET /me`, solo se muestran los destinos que ven todos los roles posibles, así ninguno aparece y desaparece. La que autoriza es la API (`docs/roles.md`); la barra solo ordena lo que se ofrece.
 - **Accesibilidad:** `nav` con nombre, `aria-current="page"`, áreas táctiles de 44 px o más, íconos decorativos (`aria-hidden`) con la etiqueta visible al lado, y un esqueleto de la cuenta con texto para lectores de pantalla mientras carga.
 
+### Pie de la app
+
+Provisorio hasta que esté en el artefacto (#187). `AppShell` monta `AppFooter` (`app-footer.tsx`) debajo del contenido; los enlaces salen de [`footer-links.ts`](../apps/web/src/lib/navigation/footer-links.ts), así que sumar uno es agregar una entrada.
+
+- **Dónde va:** en las pantallas que llevan navegación. No va en el ingreso ni en los pasos de la cuenta (el ingreso y el registro tienen su propio pie), ni en el Modo caja (`/caja`), ni en los flujos a pantalla completa (`/mi-qr` y `/escanear`) en ningún tamaño. El ticket que monte los paneles decide si sus rutas lo llevan.
+- **Con la barra inferior:** queda arriba de ella, dentro del alto que reserva el contenido. En las pantallas cortas queda al pie de la ventana.
+- **Aspecto:** `paper` con borde superior `stroke`, sin sombra; ancho `max-w-5xl`, márgenes `space-4` y `space-6` arriba y abajo. En el celular, una columna; desde `md`, el logo a la izquierda y los enlaces a la derecha, con la aclaración debajo.
+- **Contenido:** el logo (ícono de 32 px y "cartio", un solo enlace "Cartio, inicio"), "Términos y privacidad", "Contacto:" con el email de [`contact.ts`](../apps/web/src/lib/contact.ts) como `mailto:` y "Cartio es un proyecto final del Bootcamp 5.0 by Devlights, sin fines comerciales." en `caption` `ink-muted`.
+- **Accesibilidad:** `<footer>` (`contentinfo`), uno solo por pantalla; enlaces en `blue` subrayados de 44 px o más, y `aria-current="page"` en el de la pantalla actual.
+
 ## Implementación con Tailwind CSS 4 y shadcn/ui
 
 Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera las clases `bg-orange`, `text-ink`, `shadow-md`, `rounded-md`, etc.) y se mapean a las variables que usan los componentes de shadcn/ui:

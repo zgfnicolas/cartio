@@ -6,9 +6,20 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Mapa interactivo de comercios y "Cómo llegar" (#97, spec #25): vista de mapa con Leaflet, OpenStreetMap y agrupación de marcadores (`react-leaflet` + `react-leaflet-cluster`, cargado de forma diferida con `ssr: false` y CSS en `@layer vendor`), CSP actualizada para teselas OSM, barra "Lista | Mapa" (`?view=map`) en celular y vista dividida en escritorio, recarga del viewport al moverse respetando filtros, tarjeta flotante con "Ver ficha" y "Cómo llegar" (HU-03, HU-05).
+- Entrega de canjes en Modo caja (#87): ingreso de código, vista previa, consulta de pendientes y confirmación de entrega con mensajes de error.
+- Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear, el Modo caja ni el ingreso, y reemplaza el pie suelto del inicio.
+- Herramientas del asistente (#100, Spec #26):
+  - catálogo cerrado con cuatro herramientas internas (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`), argumentos estrictos con Zod y errores seguros;
+  - búsquedas de productos y reseñas por pgvector usando `query: `, filtros de visibilidad en SQL y Puntaje ajustado de productos (RN-15);
+  - búsqueda estructurada de comercios activos por nombre, tipo, horario y cercanía con PostGIS; la ficha devuelve hasta 50 productos disponibles;
+  - los extractos de reseñas no incluyen datos del autor; no se agregan Groq, ruta HTTP, migraciones ni dependencias.
 - Viewport del mapa en la API (#96, spec #25):
   - `GET /api/v1/merchants/map` con validación del rectángulo (`west`, `south`, `east`, `north`, tope `1°` por lado), operador espacial `&&` con `ST_MakeEnvelope` sobre el índice `ix_merchants_location`, filtros compartidos con el listado (`type`, `openNow`, `minScore`, `priceRange`, `tags`), orden por Puntaje ajustado (RN-15), `limit` (`1..200`, `100` por defecto), indicador `truncated` y `Cache-Control: public, max-age=60` sin sesión;
   - esquemas Zod `merchantMapQuerySchema`, `merchantMapPinSchema` y `merchantMapResponseSchema` en `packages/shared`, OpenAPI actualizado y tests de integración contra PostGIS real con verificación de `EXPLAIN`.
+- Embeddings de productos y reseñas (#99, Spec #26):
+  - `Xenova/multilingual-e5-small` `q8` se prepara en el `prebuild` de la API y se carga una sola vez bajo demanda; en runtime solo se permite leer la caché local ignorada por Git;
+  - productos (`nombre + descripción + etiquetas`) y reseñas (`título + cuerpo`) se embeben después del commit con `passage: `, mean pooling y normalización; los cambios textuales invalidan el vector en la misma transacción y las tareas obsoletas no pueden escribirlo;
+  - cola en memoria acotada y serial, con fallos recuperables mediante `NULL` y el comando `npm run backfill:embeddings -w apps/api -- --apply` (no ejecutado).
 - Verificaciones locales rápidas (#230): separa los tests de `apps/web` en proyectos `node` (`vmThreads`, 22 archivos sin navegador en ~1,5 s) y `jsdom` (`forks` aislados), agrega `scripts/run-changed.mjs` (`lint:changed` y `format:changed`), suma `test:web:changed` y `test:api:unit` en `package.json`, y documenta la verificación en dos niveles en `AGENTS.md`, `CONTRIBUTING.md` y la plantilla de PR.
 - Modo caja con el QR del comercio (#86): agrega "Cobrar con sello" en `/caja/[merchantId]` con QR rotativo cada 30 s, cuenta regresiva, polling cada 2 s con solapamiento de token anterior, confirmación "Sello sumado" con el nombre de pila del cliente y bloqueo ante pérdida de acceso.
 - Selector de comercio y Modo caja con el QR del cliente (#85): los dueños y empleados verificados pueden elegir uno de sus comercios activos, escanear el QR y confirmar el sello después de ver el nombre de pila del cliente. Los comercios desactivados aparecen sin acceso a caja.
