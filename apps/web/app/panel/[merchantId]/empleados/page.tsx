@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
+import { OwnerStaffScreen } from '@/components/owner/owner-staff-screen';
 
 export const metadata: Metadata = { title: 'Empleados · Cartio', robots: { index: false } };
 
-export default function OwnerStaffPage() {
-  return (
-    <header className="flex flex-col gap-1">
-      <h1 className="font-display text-3xl font-bold">Empleados</h1>
-      <p className="text-ink-muted">
-        Los empleados usan el Modo caja para sumar sellos y entregar recompensas. No responden
-        reseñas ni editan el comercio.
-      </p>
-    </header>
-  );
+export default async function OwnerStaffPage({
+  params,
+}: {
+  params: Promise<{ merchantId: string }>;
+}) {
+  const { merchantId } = await params;
+  return <OwnerStaffScreen merchantId={merchantId} />;
 }
