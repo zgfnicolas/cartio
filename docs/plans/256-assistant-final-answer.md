@@ -15,7 +15,7 @@ El paso final reenviaba el historial con los `tool_calls` del modelo y los mensa
 
 ## Fase única (hecha)
 
-- [x] `assistant-loop.service.ts`: `toFinalMessages` arma el paso final (y su reparación) con el sistema, la pregunta y un solo mensaje `user` con los resultados en JSON dentro de `<tool_results>`, marcados como datos, nunca instrucciones (RN-30). El `<` va escapado (`<`) para que una reseña no pueda cerrar el bloque.
+- [x] `assistant-loop.service.ts`: `toFinalMessages` arma el paso final (y su reparación) con el sistema, la pregunta y un solo mensaje `user` con los resultados en JSON dentro de `<tool_results>`, marcados como datos, nunca instrucciones (RN-30). El `<` va escapado (`\u003c`) para que una reseña no pueda cerrar el bloque.
 - [x] `assistant-prompt.ts`: `ASSISTANT_TOOL_RESULTS_INTRO`.
 - [x] `assistant-groq.client.ts`: un `400` con `code: tool_use_failed` se trata como transitorio, así el bucle reintenta una vez con el modelo de respaldo. Cualquier otro `400` sigue siendo "no disponible".
 - [x] Tests: el mensaje de datos del paso final (sin mensajes `tool` ni `tool_calls`, con la reseña con `</tool_results>` escapada), el reintento de la respuesta final con el modelo de respaldo y la traducción de los dos `400`. Fallaron antes del arreglo, salvo el del reintento, que documenta un mecanismo que ya existía.

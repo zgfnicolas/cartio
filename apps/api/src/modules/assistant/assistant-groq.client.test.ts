@@ -125,7 +125,7 @@ describe('createGroqCompletionClient', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('trata un 400 tool_use_failed como transitorio y cualquier otro 400 como no disponible', async () => {
+  it('rnf08 trata un 400 tool_use_failed como transitorio y cualquier otro 400 como no disponible', async () => {
     // #256: Groq rechaza con 400 tool_use_failed una llamada a herramienta mal generada por el
     // modelo; otra generación (o el modelo de respaldo) puede salir bien.
     const respond = (error: Record<string, string>) =>

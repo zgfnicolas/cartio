@@ -152,6 +152,7 @@ function toFinalMessages(
       for (const call of message.tool_calls) toolNames.set(call.id, call.function.name);
     } else if (message.role === 'tool') {
       results.push({
+        // Defensa: el bucle solo agrega un mensaje tool después de su tool_call.
         tool: toolNames.get(message.tool_call_id) ?? 'unknown',
         result: parseToolContent(message.content),
       });
