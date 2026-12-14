@@ -54,10 +54,12 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `ONNXRUNTIME_NODE_INSTALL` (Render) | — | `skip` | `skip` (evita bajar binarios CUDA en Linux x64 durante `npm ci`) |
 | `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
 | `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app) |
+| `LLM_API_KEY` | opcional: sin ella, el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`): si falta, la API no arranca | key de Groq propia de producción, distinta de la de prueba. **Obligatoria**, igual que en prueba |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` | opcionales | opcionales | opcionales, con los valores por defecto de Groq (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` y `openai/gpt-oss-20b`). `LLM_BASE_URL` tiene que ser https y `LLM_FALLBACK_MODEL`, distinto de `LLM_MODEL` |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción, no las de prueba; la del admin, larga y distinta de la de los clientes. La demo queda online y no hay cuentas reales, así que no se rotan por la presentación: se rotan si se filtran |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36) y `LLM_API_KEY` (la clave de Groq del asistente, desde #101), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
 
 ## Render (API)
 
