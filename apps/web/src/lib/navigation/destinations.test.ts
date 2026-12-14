@@ -158,6 +158,8 @@ describe('panelItems', () => {
 
     expect(items.map(({ label, href, current }) => [label, href, current])).toEqual([
       ['Perfil y horarios', '/panel/abc', false],
+      ['Menú', '/panel/abc/menu', false],
+      ['Programa de sellos', '/panel/abc/programa', false],
       ['Empleados', '/panel/abc/empleados', true],
       ['Métricas y visitas', '/panel/abc/metricas', false],
     ]);

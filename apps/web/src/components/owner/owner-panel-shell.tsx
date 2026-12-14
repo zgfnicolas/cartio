@@ -4,15 +4,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { bottomNavOffsetClass } from '@/components/navigation/bottom-nav';
 import { SideNav } from '@/components/navigation/side-nav';
 import { Button } from '@/components/ui/button';
 import { ownerPanelDestinations, panelItems } from '@/lib/navigation/destinations';
 import { cashierPath, routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 
 import { OwnerAccess } from './owner-access';
+import { OwnerBottomNav } from './owner-bottom-nav';
 
 /**
- * Panel del dueño de un comercio (docs/screens.md › Navegación): el panel lateral y la pantalla.
+ * Panel del dueño de un comercio (docs/screens.md › Navegación): el panel lateral (en el celular, la
+ * barra inferior) y la pantalla.
  * Quien no es dueño del comercio de la URL, o si está desactivado (RN-24), no ve ninguno de los dos.
  */
 export function OwnerPanelShell({
@@ -38,29 +42,38 @@ export function OwnerPanelShell({
             </main>
           );
 
+        const items = panelItems(ownerPanelDestinations(merchantId), pathname);
+
         return (
-          <div className="flex min-h-dvh flex-col lg:flex-row">
-            <SideNav
-              title="Panel del dueño"
-              subtitle={merchant.name}
-              items={panelItems(ownerPanelDestinations(merchantId), pathname)}
-              footer={
-                <>
-                  <Button asChild variant="secondary">
-                    <Link href={cashierPath(merchantId)}>Abrir Modo caja</Link>
-                  </Button>
-                  <Link href={routes.ownerPanel} className="flex min-h-11 items-center">
-                    Cambiar de comercio
-                  </Link>
-                  <Link href={routes.profile} className="flex min-h-11 items-center">
-                    Volver a mi perfil
-                  </Link>
-                </>
-              }
-            />
+          <div className={cn('flex min-h-dvh flex-col md:flex-row', bottomNavOffsetClass)}>
+            <div className="hidden md:flex">
+              <SideNav
+                title="Panel del dueño"
+                subtitle={merchant.name}
+                items={items}
+                footer={
+                  <>
+                    <Button asChild variant="secondary">
+                      <Link href={cashierPath(merchantId)}>Abrir Modo caja</Link>
+                    </Button>
+                    <Link href={routes.ownerPanel} className="flex min-h-11 items-center">
+                      Cambiar de comercio
+                    </Link>
+                    <Link href={routes.profile} className="flex min-h-11 items-center">
+                      Volver a mi perfil
+                    </Link>
+                  </>
+                }
+              />
+            </div>
+            <header className="border-b-2 border-ink bg-paper px-4 py-3 md:hidden">
+              <p className="font-display text-xl font-bold">{merchant.name}</p>
+              <p className="text-sm text-ink-muted">Panel del dueño</p>
+            </header>
             <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 lg:px-8 lg:py-7">
               {children}
             </main>
+            <OwnerBottomNav merchantId={merchantId} items={items} />
           </div>
         );
       }}

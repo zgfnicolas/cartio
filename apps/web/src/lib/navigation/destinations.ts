@@ -200,7 +200,7 @@ export type PanelDestination = Omit<Destination, 'placement' | 'audience'>;
 
 /**
  * Panel del dueño del comercio de la URL. Los destinos sin pantalla quedan apagados hasta que su
- * ticket la crea (#89 menú y programa, #91 reseñas). Al pie va "Abrir Modo caja" (#85).
+ * ticket la crea (#91 reseñas). Al pie va "Abrir Modo caja" (#85).
  */
 export function ownerPanelDestinations(merchantId: string): PanelDestination[] {
   return [
@@ -216,14 +216,14 @@ export function ownerPanelDestinations(merchantId: string): PanelDestination[] {
       label: 'Menú',
       href: ownerPanelPath(merchantId, 'menu'),
       icon: FileText,
-      ready: false,
+      ready: true,
     },
     {
       id: 'owner-program',
       label: 'Programa de sellos',
       href: ownerPanelPath(merchantId, 'programa'),
       icon: Stamp,
-      ready: false,
+      ready: true,
     },
     {
       id: 'owner-staff',

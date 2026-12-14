@@ -85,7 +85,7 @@ describe('uploadSeedImages', () => {
         sleep: noSleep(waits),
       }),
     ).resolves.toEqual({ uploaded: 1, bytes: 1 });
-    expect(waits).toEqual([250, 500]); // espera creciente entre intentos
+    expect(waits).toEqual([1000, 2000]); // espera creciente entre intentos
 
     const broken = fakeUploader(10);
     await expect(
@@ -96,6 +96,46 @@ describe('uploadSeedImages', () => {
         sleep: noSleep([]),
       }),
     ).rejects.toThrow('red caída');
+  });
+
+  it('por defecto reintenta 5 veces y falla a la sexta', async () => {
+    const waits: number[] = [];
+    const flaky = fakeUploader(5);
+    await expect(
+      uploadSeedImages([image('a/1.webp', 'menu/x.webp')], {
+        uploader: flaky.uploader,
+        readAsset: bytesOf(1),
+        sleep: noSleep(waits),
+      }),
+    ).resolves.toEqual({ uploaded: 1, bytes: 1 });
+    expect(waits).toEqual([1000, 2000, 3000, 4000, 5000]);
+
+    const broken = fakeUploader(6);
+    await expect(
+      uploadSeedImages([image('a/1.webp', 'menu/x.webp')], {
+        uploader: broken.uploader,
+        readAsset: bytesOf(1),
+        sleep: noSleep([]),
+      }),
+    ).rejects.toThrow('red caída');
+  });
+
+  it('por defecto sube de a 2 como máximo a la vez', async () => {
+    let active = 0;
+    let peak = 0;
+    const uploader: ImageUploader = {
+      async upload() {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise<void>((done) => setTimeout(done, 1));
+        active -= 1;
+      },
+    };
+    const images = Array.from({ length: 10 }, (_, index) =>
+      image(`reviews/${index}.webp`, 'menu/a.webp'),
+    );
+    await uploadSeedImages(images, { uploader, readAsset: bytesOf(1) });
+    expect(peak).toBe(2);
   });
 
   it('con concurrencia mayor que 1 sube cada ruta una sola vez', async () => {

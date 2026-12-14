@@ -1,4 +1,5 @@
 import {
+  managedRewardsResponseSchema,
   rewardResponseSchema,
   type CreateRewardRequest,
   type UpdateRewardRequest,
@@ -41,6 +42,13 @@ function ownerFor(userId: string | undefined, merchantId: string | undefined) {
 
 export function createRewardController(service: RewardService) {
   return {
+    async list(userId: string | undefined, merchantId: string | undefined, res: Response) {
+      const items = await service.list(ownerFor(userId, merchantId)).catch(toApiError);
+      res
+        .set('Cache-Control', 'no-store')
+        .status(200)
+        .json(managedRewardsResponseSchema.parse({ items }));
+    },
     async create(
       userId: string | undefined,
       merchantId: string | undefined,

@@ -278,6 +278,7 @@ export {
   createRewardRequestSchema,
   rewardNameSchema,
   rewardResponseSchema,
+  managedRewardsResponseSchema,
   updateRewardRequestSchema,
   type CreateRewardRequest,
   type UpdateRewardRequest,

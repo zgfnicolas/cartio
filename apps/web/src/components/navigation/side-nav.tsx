@@ -18,19 +18,19 @@ export type SideNavProps = {
 
 /**
  * Panel lateral del dueño y del administrador (docs/screens.md › Navegación): columna `paper` de
- * 250 px con el actual en `orange-soft`, borde y sombra. Por debajo de `lg` no hay diseño: la misma
- * navegación pasa arriba, en filas (plan #90).
+ * 250 px con el actual en `orange-soft`, borde y sombra. En el celular lo reemplaza la barra inferior del
+ * panel.
  */
 export function SideNav({ title, subtitle, items, footer }: SideNavProps) {
   return (
-    <aside className="flex w-full shrink-0 flex-col gap-4 border-b-2 border-ink bg-paper p-4 lg:w-62.5 lg:gap-6 lg:border-r-2 lg:border-b-0">
+    <aside className="flex w-62.5 shrink-0 flex-col gap-6 border-r-2 border-ink bg-paper p-4">
       <BrandLink />
       <div className="flex flex-col gap-1 border-b-2 border-line-muted pb-3">
         {subtitle !== undefined && <p className="font-sans font-semibold">{subtitle}</p>}
         <p className="text-sm text-ink-muted">{title}</p>
       </div>
       <nav aria-label={title}>
-        <ul className="flex flex-row flex-wrap gap-2 lg:flex-col lg:flex-nowrap">
+        <ul className="flex flex-col gap-2">
           {items.map(({ id, href, label, icon: Icon, current }) => (
             <li key={id}>
               <Link
@@ -48,7 +48,7 @@ export function SideNav({ title, subtitle, items, footer }: SideNavProps) {
           ))}
         </ul>
       </nav>
-      {footer !== undefined && <div className="flex flex-col gap-2 lg:mt-auto">{footer}</div>}
+      {footer !== undefined && <div className="mt-auto flex flex-col gap-2">{footer}</div>}
     </aside>
   );
 }

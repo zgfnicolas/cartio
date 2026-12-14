@@ -103,6 +103,7 @@ import {
   reviewFlagResponseSchema,
   reviewResponseSchema,
   rewardResponseSchema,
+  managedRewardsResponseSchema,
   updateReviewRequestSchema,
   sessionResponseSchema,
   setMenuItemAvailabilityRequestSchema,
@@ -1052,6 +1053,21 @@ const rewardOwnerErrors = {
 };
 
 registry.registerPath({
+  method: 'get',
+  path: rewardCollectionPath,
+  description: 'Lista las recompensas activas y desactivadas del comercio para su dueño.',
+  security: [{ bearerToken: [] }],
+  request: { params: rewardItemParamsSchema.pick({ merchantId: true }), query: rewardQuerySchema },
+  responses: {
+    200: {
+      description: 'Recompensas del comercio',
+      content: { 'application/json': { schema: managedRewardsResponseSchema } },
+    },
+    ...rewardOwnerErrors,
+  },
+});
+
+registry.registerPath({
   method: 'post',
   path: rewardCollectionPath,
   description:
@@ -1078,7 +1094,8 @@ registry.registerPath({
 registry.registerPath({
   method: 'patch',
   path: rewardItemPath,
-  description: 'Edita el nombre, la descripción o el costo de una recompensa.',
+  description:
+    'Edita los datos o el estado de una recompensa. Solo se activa si el producto no está archivado.',
   security: [{ bearerToken: [] }],
   request: {
     params: rewardItemParamsSchema,

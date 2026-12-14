@@ -36,7 +36,9 @@ export function merchantPath(slug: string): string {
 }
 
 /** Panel del dueño de un comercio; sin sección, "Perfil y horarios". */
-export function ownerPanelPath(merchantId: string, section?: string): string {
+export type OwnerPanelSection = 'menu' | 'programa' | 'empleados' | 'resenas' | 'metricas';
+
+export function ownerPanelPath(merchantId: string, section?: OwnerPanelSection): string {
   const base = `${routes.ownerPanel}/${encodeURIComponent(merchantId)}`;
   return section ? `${base}/${section}` : base;
 }
