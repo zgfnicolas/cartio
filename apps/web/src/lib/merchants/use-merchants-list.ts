@@ -9,6 +9,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
 import { apiClient } from '../api/client';
 import { toMerchantListApiQuery, type MerchantFilters } from './filters';
+import type { MapViewport } from './map';
 
 export const merchantKeys = {
   all: ['merchants'] as const,
@@ -17,6 +18,9 @@ export const merchantKeys = {
   nearbyLists: () => [...merchantKeys.all, 'nearby'] as const,
   nearby: (filters: MerchantFilters, location: MerchantLocation | null) =>
     [...merchantKeys.nearbyLists(), filters, location] as const,
+  mapAreas: () => [...merchantKeys.all, 'map'] as const,
+  map: (filters: MerchantFilters, viewport: MapViewport | null) =>
+    [...merchantKeys.mapAreas(), filters, viewport] as const,
 };
 
 export type UseMerchantsListOptions = {

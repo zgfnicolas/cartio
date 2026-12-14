@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Mapa interactivo de comercios y "Cómo llegar" (#97, spec #25): vista de mapa con Leaflet, OpenStreetMap y agrupación de marcadores (`react-leaflet` + `react-leaflet-cluster`, cargado de forma diferida con `ssr: false` y CSS en `@layer vendor`), CSP actualizada para teselas OSM, barra "Lista | Mapa" (`?view=map`) en celular y vista dividida en escritorio, recarga del viewport al moverse respetando filtros, tarjeta flotante con "Ver ficha" y "Cómo llegar" (HU-03, HU-05).
 - Viewport del mapa en la API (#96, spec #25):
   - `GET /api/v1/merchants/map` con validación del rectángulo (`west`, `south`, `east`, `north`, tope `1°` por lado), operador espacial `&&` con `ST_MakeEnvelope` sobre el índice `ix_merchants_location`, filtros compartidos con el listado (`type`, `openNow`, `minScore`, `priceRange`, `tags`), orden por Puntaje ajustado (RN-15), `limit` (`1..200`, `100` por defecto), indicador `truncated` y `Cache-Control: public, max-age=60` sin sesión;
   - esquemas Zod `merchantMapQuerySchema`, `merchantMapPinSchema` y `merchantMapResponseSchema` en `packages/shared`, OpenAPI actualizado y tests de integración contra PostGIS real con verificación de `EXPLAIN`.

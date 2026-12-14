@@ -139,4 +139,11 @@ describe('MerchantCard', () => {
     expect(screen.queryByText('1,2 km')).toBeNull();
     expect(screen.queryByText('A 1,2 kilómetros')).toBeNull();
   });
+
+  it('resalta el borde en azul cuando selected es true', () => {
+    const { container } = render(<MerchantCard merchant={baseMerchant} selected />);
+    const card = container.firstElementChild;
+    expect(card?.className).toContain('border-blue');
+    expect(card?.className).toContain('ring-blue');
+  });
 });

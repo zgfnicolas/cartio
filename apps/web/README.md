@@ -9,7 +9,7 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 ```
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
-├── page.tsx             # listado de comercios con filtros en la URL y orden "Cerca tuyo" (#75, #95)
+├── page.tsx             # listado y mapa de comercios con filtros en URL, orden "Cerca tuyo" y ?view=map (#75, #95, #97)
 ├── comercios/[slug]/    # ficha pública con menú, horarios, reseñas y generateMetadata (#76, #77)
 ├── ingresar/            # login con la barra "Iniciar sesión | Crear cuenta" (#73, #198)
 ├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72, #198)
@@ -40,7 +40,7 @@ src/
 ├── components/auth/ # marco y pantallas de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
-├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación y hoja de filtros (#75, #95, #198)
+├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación, hoja de filtros y mapa Leaflet (#75, #95, #97, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas, denuncia de reseñas y 404 (#76, #77, #84)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── components/reviews/ # creación, edición y gestión de reseñas verificadas (#83); sus contratos y subidas, en lib/reviews/
@@ -51,7 +51,7 @@ src/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath, redemptionPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, useUserLocation, useMerchantsList y useNearbyMerchantsList), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
+│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, utilidades/viewport del mapa, useUserLocation, useMerchantsList, useNearbyMerchantsList y useMerchantMap), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
 │                    # foto y subirla a Storage), profile/ (nombre, foto y baja), cashier/ (useMerchantMemberships, useCashierCheckout, useMerchantQr), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
@@ -164,4 +164,4 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 ## Service worker y headers
 
 - **Service worker** (`public/sw.js`): se registra solo en producción. Guarda `/_next/static/*` al usarlos y precarga `offline.html`; nunca guarda páginas ni intercepta `/api`. Para publicar un cambio de lógica del SW, subí `VERSION` en `sw.js`: la caché vieja se borra al activarse.
-- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). En desarrollo `style-src` lleva `'unsafe-inline'` sin nonce, para las herramientas de Next (#185, ADR 0013): un estilo sin nonce pasa en `next dev` y la CSP recién lo bloquea en producción, así que probalo con `next build && next start`. Un origen nuevo (tiles del mapa) se suma en `src/lib/security-headers.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).
+- **CSP:** la arma `proxy.ts` con un nonce nuevo por pedido, y Next lo pone en sus scripts. Por eso todas las páginas se renderizan por pedido (`connection()` en el layout raíz). Un script o estilo inline propio necesita el nonce (`(await headers()).get('x-nonce')`). En desarrollo `style-src` lleva `'unsafe-inline'` sin nonce, para las herramientas de Next (#185, ADR 0013): un estilo sin nonce pasa en `next dev` y la CSP recién lo bloquea en producción, así que probalo con `next build && next start`. Un origen nuevo (teselas del mapa con `NEXT_PUBLIC_MAP_TILES_URL`, respaldo OpenStreetMap) se suma en `src/lib/security-headers.ts` y `proxy.ts`, con su test; el de Supabase Storage entra por `STORAGE_ORIGIN` (ver Imágenes).
