@@ -39,6 +39,15 @@ export function cashierPath(merchantId: string): string {
   return `${routes.cashier}/${encodeURIComponent(merchantId)}`;
 }
 
+export function ownerPanelPath(
+  merchantId: string,
+  section: 'profile' | 'menu' | 'program' = 'profile',
+) {
+  const base = `${routes.ownerPanel}/${encodeURIComponent(merchantId)}`;
+  if (section === 'profile') return base;
+  return `${base}/${section === 'menu' ? 'menu' : 'programa'}`;
+}
+
 /** Pantalla privada de un canje del cliente: `/canjes/<redemptionId>`. */
 export function redemptionPath(redemptionId: string): string {
   return `/canjes/${encodeURIComponent(redemptionId)}`;

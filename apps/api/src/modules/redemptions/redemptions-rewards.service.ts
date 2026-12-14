@@ -20,15 +20,18 @@ type RewardTransaction = {
 export function createRewardService(
   transaction: <T>(run: (context: RewardTransaction) => Promise<T>) => Promise<T>,
 ) {
-  function asOwner<T>(owner: RewardOwner, write: (rewards: RewardRepository) => Promise<T>) {
+  function asOwner<T>(owner: RewardOwner, run: (rewards: RewardRepository) => Promise<T>) {
     return transaction(async ({ lockVerifiedOwner, rewards }) => {
       // RN-22 y RN-24: el permiso debe seguir vigente hasta confirmar la escritura.
       if (!(await lockVerifiedOwner(owner))) throw new RewardMerchantNotFoundError();
-      return write(rewards);
+      return run(rewards);
     });
   }
 
   return {
+    list(owner: RewardOwner) {
+      return asOwner(owner, (rewards) => rewards.list(owner.merchantId));
+    },
     create(owner: RewardOwner, input: CreateRewardRequest) {
       return asOwner(owner, async (rewards) => {
         // RN-26: el archivado usa un bloqueo incompatible sobre el mismo producto.
@@ -42,11 +45,20 @@ export function createRewardService(
           name: name.data,
           description: input.description ?? null,
           stampCost: input.stampCost,
+          active: input.active ?? true,
         });
       });
     },
     update(owner: RewardOwner, rewardId: string, input: UpdateRewardRequest) {
       return asOwner(owner, async (rewards) => {
+        if (input.active) {
+          const menuItemId = await rewards.findMenuItemId(owner.merchantId, rewardId);
+          if (!menuItemId) throw new RewardNotFoundError();
+          // RN-26: bloqueamos el producto antes de modificar la recompensa, igual que al archivar.
+          if (!(await rewards.lockMenuItem(owner.merchantId, menuItemId))) {
+            throw new RewardMenuItemNotFoundError();
+          }
+        }
         // RN-07 y RN-26: cada canje conserva su costo y su estado.
         const updated = await rewards.update(owner.merchantId, rewardId, input);
         if (!updated) throw new RewardNotFoundError();

@@ -15,6 +15,20 @@ const fields = {
 
 export function createRewardRepository(db: Pick<Db, 'select' | 'insert' | 'update'>) {
   return {
+    async list(merchantId: string) {
+      return db
+        .select(fields)
+        .from(rewards)
+        .where(eq(rewards.merchantId, merchantId))
+        .orderBy(rewards.name, rewards.id);
+    },
+    async findMenuItemId(merchantId: string, rewardId: string) {
+      const [reward] = await db
+        .select({ menuItemId: rewards.menuItemId })
+        .from(rewards)
+        .where(and(eq(rewards.merchantId, merchantId), eq(rewards.id, rewardId)));
+      return reward?.menuItemId;
+    },
     async lockMenuItem(merchantId: string, menuItemId: string) {
       const [item] = await db
         .select({ name: menuItems.name })
@@ -35,6 +49,7 @@ export function createRewardRepository(db: Pick<Db, 'select' | 'insert' | 'updat
       name: string;
       description: string | null;
       stampCost: number;
+      active: boolean;
     }) {
       const [reward] = await db
         .insert(rewards)
@@ -44,16 +59,13 @@ export function createRewardRepository(db: Pick<Db, 'select' | 'insert' | 'updat
           name: input.name,
           description: input.description,
           stampCost: input.stampCost,
+          active: input.active,
         })
         .returning(fields);
       if (!reward) throw new Error('No se guardó la recompensa');
       return reward;
     },
-    async update(
-      merchantId: string,
-      rewardId: string,
-      values: UpdateRewardRequest & { active?: false },
-    ) {
+    async update(merchantId: string, rewardId: string, values: UpdateRewardRequest) {
       const [reward] = await db
         .update(rewards)
         .set({
