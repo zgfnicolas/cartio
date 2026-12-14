@@ -128,6 +128,37 @@ const ANSWER = JSON.stringify({
 });
 
 describe('createAssistantLoopService', () => {
+  it('manda al proveedor un esquema que no exige los campos con valor por defecto', async () => {
+    // Groq valida los argumentos contra este esquema y responde 400 tool_use_failed si falta
+    // un campo `required`; esta es la llamada que rechazó en producción (#254).
+    const { service, requests, calls } = setup([
+      assistantMessage([
+        toolCall('call-1', 'search_merchants', '{"limit":5,"query":"asado","type":"restaurant"}'),
+      ]),
+      assistantMessage([]),
+      finalMessage(ANSWER),
+    ]);
+
+    await service.run({ question: 'Donde se come asado?' }, new AbortController().signal);
+
+    const required = Object.fromEntries(
+      (requests[0]?.tools ?? []).map(({ function: definition }) => [
+        definition.name,
+        (definition.parameters as { required?: string[] }).required ?? [],
+      ]),
+    );
+    expect(required).toEqual({
+      search_menu_items: ['query'],
+      search_merchants: [],
+      search_reviews: ['query'],
+      get_merchant: ['merchantId'],
+    });
+    expect(calls.searchMerchants).toHaveBeenCalledWith(
+      { query: 'asado', type: 'restaurant', openNow: false, near: false, limit: 5 },
+      undefined,
+    );
+  });
+
   it('rn30 limita a dos rondas y cuatro herramientas, sin mandar ubicación al modelo', async () => {
     const { service, requests, calls } = setup([
       assistantMessage([
