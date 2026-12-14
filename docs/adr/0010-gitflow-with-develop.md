@@ -67,4 +67,4 @@ El entorno de prueba de la nota del 2026-11-30 quedó armado (#205, Spec 16 #204
 - **Cupo:** dos Web Services gratuitos entran en el cupo de Render, porque comparten 750 horas por mes y se duermen.
 - **Sin login:** las vistas previas se ven sin login. Vercel Hobby no permite sumar miembros, así que se desactivó la protección y se compensa con `noindex` y con secretos distintos de producción.
 
-Producción pasa a `main`, con el dominio `cartio-ar.vercel.app`, en #206.
+Producción pasó a `main`, con el dominio `cartio-ar.vercel.app`, en #206 (2026-12-14).
