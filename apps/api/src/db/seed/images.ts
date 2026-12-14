@@ -94,7 +94,9 @@ export async function uploadSeedImages(
     );
   }
 
-  const retries = deps.retries ?? 2;
+  // El pool de Storage del plan gratuito se satura ("Too many connections issued to the
+  // database", visto al cargar `cartio-prod`): pocas subidas a la vez y esperas largas.
+  const retries = deps.retries ?? 5;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   // Cada tarea lleva sus bytes y su tipo, ya validados arriba: nada que buscar ni castear.
   const queue = images.map((image) => {
@@ -113,7 +115,7 @@ export async function uploadSeedImages(
         return;
       } catch (error) {
         if (attempt >= retries) throw error;
-        await sleep(250 * (attempt + 1));
+        await sleep(1000 * (attempt + 1));
       }
     }
   };
@@ -126,6 +128,6 @@ export async function uploadSeedImages(
       deps.onProgress?.(done, total);
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, deps.concurrency ?? 5) }, worker));
+  await Promise.all(Array.from({ length: Math.max(1, deps.concurrency ?? 2) }, worker));
   return { uploaded: done, bytes };
 }

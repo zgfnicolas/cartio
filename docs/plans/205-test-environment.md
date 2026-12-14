@@ -13,7 +13,7 @@ Al terminar:
 - Las dos se ven **sin login** y usan una API (`cartio-api-dev`) y una base (`cartio-dev`) propias.
 - Lo que no es producción lleva `X-Robots-Tag: noindex`.
 
-Producción (`cartio-arg.vercel.app`, `main`) queda para #206.
+Producción (`cartio-ar.vercel.app`, `main`) queda para #206.
 
 **Quién hace qué.** Los paneles de Supabase, Render y Vercel los maneja el dueño de las cuentas (Fase 2). El código, la verificación y la documentación van en este ticket. Ningún secreto se escribe en el repo, en un issue ni en el chat del equipo.
 
@@ -30,7 +30,7 @@ Producción (`cartio-arg.vercel.app`, `main`) queda para #206.
 
 1. **Un solo proyecto de Vercel**, `cartio-web`:
    - `develop` tiene asignado el dominio `cartio-dev.vercel.app`;
-   - producción usará `cartio-arg.vercel.app` (#206);
+   - producción usará `cartio-ar.vercel.app` (#206);
    - las variables de Preview apuntan al entorno de prueba, así que las vistas previas de los PR también lo usan.
 2. **Recursos nuevos para el entorno de prueba.** Los actuales (`cartio-api`, `cartio-prod`) quedan para producción y pasan a `main` en #206.
 3. **Deployment Protection desactivada.** Hobby no permite sumar miembros, y la protección por contraseña es paga. La compensación es que las vistas previas solo llegan a la base de prueba, con datos de demo y emails `.invalid`, y que el `noindex` las saca de los buscadores. *Git Fork Protection* queda activada.
