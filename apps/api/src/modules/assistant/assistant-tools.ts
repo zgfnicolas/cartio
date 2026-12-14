@@ -98,16 +98,21 @@ export type AssistantMerchantMenu = {
 
 export type AssistantToolServices = {
   searchMenuItems(
+    this: void,
     input: SearchMenuItemsToolInput,
     location: MerchantLocation | undefined,
   ): Promise<{ results: AssistantMenuItemResult[] }>;
   searchMerchants(
+    this: void,
     input: SearchMerchantsToolInput,
     location: MerchantLocation | undefined,
   ): Promise<{ results: AssistantMerchantResult[] }>;
-  searchReviews(input: SearchReviewsToolInput): Promise<{ results: AssistantReviewResult[] }>;
-  getMerchantProfile(merchantId: string): Promise<AssistantMerchantProfile | null>;
-  getMerchantMenu(merchantId: string): Promise<AssistantMerchantMenu>;
+  searchReviews(
+    this: void,
+    input: SearchReviewsToolInput,
+  ): Promise<{ results: AssistantReviewResult[] }>;
+  getMerchantProfile(this: void, merchantId: string): Promise<AssistantMerchantProfile | null>;
+  getMerchantMenu(this: void, merchantId: string): Promise<AssistantMerchantMenu>;
 };
 
 export type AssistantToolName =
@@ -159,7 +164,14 @@ export type AssistantToolExecution =
     }
   | {
       ok: false;
-      error: 'unknown_tool' | 'invalid_arguments' | 'location_unavailable' | 'tool_unavailable';
+      error:
+        | 'unknown_tool'
+        | 'invalid_arguments'
+        | 'location_unavailable'
+        | 'tool_unavailable'
+        | 'tool_limit'
+        | 'result_too_large'
+        | 'context_limit';
     };
 
 export type AssistantToolContext = {
@@ -255,3 +267,5 @@ export function createAssistantTools(
     },
   };
 }
+
+export type AssistantToolExecutor = ReturnType<typeof createAssistantTools>;

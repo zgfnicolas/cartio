@@ -27,6 +27,7 @@ import { reviewModerationPaths } from './modules/reviews/reviews-moderation.rout
 import { reviewReplyPaths } from './modules/reviews/reviews-replies.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
+import { assistantPaths } from './modules/assistant/assistant.paths.ts';
 
 export type AppDeps = {
   requestLogger?: typeof logger;
@@ -50,6 +51,7 @@ export type AppDeps = {
   reviewModeration?: Router;
   reviewPhotos?: Router;
   reviewReplies?: Router;
+  assistant?: Router;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -158,6 +160,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.reviewModeration) app.use(reviewModerationPaths.base, deps.reviewModeration);
   if (deps.reviewPhotos) app.use(reviewPhotoPaths.base, deps.reviewPhotos);
   if (deps.reviewReplies) app.use(reviewReplyPaths.base, deps.reviewReplies);
+  if (deps.assistant) app.use(assistantPaths.base, deps.assistant);
   app.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'No encontramos esta ruta')));
   app.use(errorHandler);
 

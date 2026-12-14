@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  assistantQueryRequestSchema,
   checkoutPreviewResponseSchema,
   checkoutQrRequestSchema,
   checkoutVisitResponseSchema,
@@ -145,6 +146,7 @@ import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
 import { reviewReplyPaths } from './modules/reviews/reviews-replies.routes.ts';
 import { reviewPaths } from './modules/reviews/reviews.routes.ts';
+import { assistantPaths } from './modules/assistant/assistant.paths.ts';
 
 const registry = new OpenAPIRegistry();
 const profileUnauthorized = { description: 'Iniciá sesión para continuar' };
@@ -161,15 +163,65 @@ registry.registerComponent('securitySchemes', 'bearerToken', {
   bearerFormat: 'JWT',
 });
 
+const retryAfterHeader = {
+  description: 'Segundos hasta poder volver a intentar',
+  schema: { type: 'integer' as const },
+};
+
 const rateLimitResponse = {
   description: 'Se alcanzó el límite de pedidos',
-  headers: {
-    'Retry-After': {
-      description: 'Segundos hasta poder volver a intentar',
-      schema: { type: 'integer' as const },
+  headers: { 'Retry-After': retryAfterHeader },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: `${assistantPaths.base}${assistantPaths.queries}`,
+  description:
+    'Consulta el asistente sin historial. El resultado validado se transmite como eventos SSE (RN-30, RN-31).',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: assistantQueryRequestSchema } },
     },
   },
-};
+  responses: {
+    200: {
+      description: 'Eventos del asistente como Server-Sent Events',
+      headers: {
+        'Cache-Control': {
+          description: 'El stream no se almacena ni transforma',
+          schema: { type: 'string' as const },
+        },
+        'X-Accel-Buffering': {
+          description: 'Desactiva el buffering del proxy',
+          schema: { type: 'string' as const, enum: ['no'] },
+        },
+      },
+      content: {
+        'text/event-stream': {
+          schema: z.string(),
+          example:
+            'id: d4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4\nevent: status\ndata: {"phase":"searching"}\n\n',
+        },
+      },
+    },
+    400: { description: 'La pregunta o la ubicación no son válidas' },
+    401: profileUnauthorized,
+    403: { description: 'Se requiere un Cliente con email verificado' },
+    409: {
+      description: 'Ya hay una consulta del asistente en curso',
+      headers: { 'Retry-After': retryAfterHeader },
+    },
+    429: rateLimitResponse,
+    502: { description: 'El proveedor devolvió una respuesta inválida' },
+    503: {
+      description: 'El proveedor de IA no está disponible o la API se está reiniciando',
+      headers: { 'Retry-After': retryAfterHeader },
+    },
+    504: { description: 'Se agotó el tiempo de la consulta' },
+  },
+});
 
 registry.registerPath({
   method: 'get',

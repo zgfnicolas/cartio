@@ -7,22 +7,21 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly title: string;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(status: number, code: string, title: string) {
+  constructor(status: number, code: string, title: string, retryAfterSeconds?: number) {
     super(title);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.title = title;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
 export class RateLimitError extends ApiError {
-  readonly retryAfterSeconds: number;
-
   constructor(retryAfterSeconds: number) {
-    super(429, 'rate_limited', 'Demasiados pedidos, probá más tarde');
-    this.retryAfterSeconds = retryAfterSeconds;
+    super(429, 'rate_limited', 'Demasiados pedidos, probá más tarde', retryAfterSeconds);
   }
 }
 
@@ -63,15 +62,23 @@ function hasBodyParserErrorType(error: unknown, type: string): boolean {
 
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   const problem = problemFor(error);
-  req.log?.error(
-    { errorName: error instanceof Error ? error.name : 'UnknownError', code: problem.code },
-    'Falló el pedido',
-  );
+  const logFields = {
+    errorName: error instanceof Error ? error.name : 'UnknownError',
+    code: problem.code,
+  };
+  if (problem.status >= 500 && problem.status < 600) {
+    if (problem.status === 500) req.log?.error(logFields, 'Falló el pedido');
+    else req.log?.warn(logFields, 'Falló una dependencia del pedido');
+  } else {
+    req.log?.info(logFields, 'El pedido no pudo completarse');
+  }
   if (res.headersSent) {
     next(error);
     return;
   }
-  if (error instanceof RateLimitError) res.setHeader('Retry-After', error.retryAfterSeconds);
+  if (error instanceof ApiError && error.retryAfterSeconds !== undefined) {
+    res.setHeader('Retry-After', error.retryAfterSeconds);
+  }
   const requestId =
     typeof req.id === 'string'
       ? req.id

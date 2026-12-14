@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Bucle del asistente, cuota y SSE (#101, Spec #26):
+  - `POST /api/v1/assistant/queries` para Clientes autenticados y verificados, con cuota persistente de 20 respuestas por día argentino, 3 por minuto y una consulta activa;
+  - adaptador Groq con bucle acotado, validación Zod de argumentos y salida, fallback ante fallos transitorios no-429 y cancelación por deadline, desconexión y `SIGTERM`;
+  - citas verificadas contra los resultados de las herramientas y tarjetas construidas por el servidor; salida inválida o sin evidencia produce abstención;
+  - stream SSE con estados, heartbeat, backpressure y un único evento terminal; los errores anteriores al stream conservan su status HTTP y los posteriores se expresan como evento `error`.
 - Herramientas del asistente (#100, Spec #26):
   - catálogo cerrado con cuatro herramientas internas (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`), argumentos estrictos con Zod y errores seguros;
   - búsquedas de productos y reseñas por pgvector usando `query: `, filtros de visibilidad en SQL y Puntaje ajustado de productos (RN-15);

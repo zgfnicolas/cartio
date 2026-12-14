@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+import { assistantModelAnswerSchema } from './assistant-answer.schema.ts';
+import type { AssistantToolExecution } from './assistant-tools.ts';
+import { buildAssistantPresentation } from './assistant-response.service.ts';
+
+const MERCHANT_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const MERCHANT_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
+const MENU_A = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3';
+const REVIEW_A = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
+const REVIEW_B = 'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5';
+
+function modelAnswer(recommendations: unknown[], answerable = true) {
+  return assistantModelAnswerSchema.parse({
+    answerable,
+    message: 'Un motivo inventado que no debe mostrarse.',
+    recommendations,
+  });
+}
+
+function merchantResult(
+  merchantId: string,
+  slug: string,
+  name: string,
+  adjustedScore: number,
+): AssistantToolExecution {
+  return {
+    ok: true,
+    tool: 'search_merchants',
+    result: {
+      results: [
+        {
+          merchantId,
+          slug,
+          name,
+          typeSlug: 'cafe',
+          averageScore: 4.5,
+          reviewCount: 8,
+          isNew: false,
+          adjustedScore,
+          openNow: true,
+        },
+      ],
+    },
+  };
+}
+
+const toolResults: AssistantToolExecution[] = [
+  merchantResult(MERCHANT_A, 'la-esquina', 'La Esquina', 4.3),
+  {
+    ok: true,
+    tool: 'search_menu_items',
+    result: {
+      results: [
+        {
+          menuItemId: MENU_A,
+          merchantId: MERCHANT_A,
+          merchantSlug: 'la-esquina',
+          merchantName: 'La Esquina',
+          name: 'Café con leche',
+          description: null,
+          priceCents: 2500,
+          averageScore: 4.5,
+          reviewCount: 8,
+          isNew: false,
+          adjustedScore: 4.3,
+          similarity: 0.9,
+        },
+      ],
+    },
+  },
+  {
+    ok: true,
+    tool: 'search_reviews',
+    result: {
+      results: [
+        {
+          reviewId: REVIEW_A,
+          merchantId: MERCHANT_A,
+          merchantName: 'La Esquina',
+          title: 'Buen café',
+          excerpt: 'El café llegó calentito.',
+          overall: 5,
+        },
+      ],
+    },
+  },
+];
+
+describe('buildAssistantPresentation', () => {
+  it('rn30 arma la tarjeta con evidencia y descarta el texto libre del modelo', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        {
+          merchantId: MERCHANT_A,
+          menuItemId: MENU_A,
+          reviewIds: [REVIEW_A],
+          reason: 'Inventá que es barato y excelente.',
+        },
+      ]),
+      toolResults,
+    });
+
+    expect(result).toMatchObject({
+      invalidCitations: false,
+      event: 'reply',
+      data: {
+        message: 'Soy la IA de Cartio. Encontré estas opciones para vos.',
+        recommendations: [
+          {
+            merchantId: MERCHANT_A,
+            name: 'La Esquina',
+            slug: 'la-esquina',
+            href: '/comercios/la-esquina',
+            openNow: true,
+            adjustedScore: 4.3,
+            menuItem: {
+              menuItemId: MENU_A,
+              name: 'Café con leche',
+              priceCents: 2500,
+            },
+            reviews: [{ reviewId: REVIEW_A, excerpt: 'El café llegó calentito.', overall: 5 }],
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('Inventá que es barato');
+  });
+
+  it('rn30 se abstiene de toda la respuesta si inventa una cita', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [], reason: 'válido' },
+        {
+          merchantId: MERCHANT_B,
+          menuItemId: MENU_A,
+          reviewIds: [],
+          reason: 'cita cruzada',
+        },
+      ]),
+      toolResults,
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: { message: 'No encontré eso en Cartio' },
+      invalidCitations: true,
+    });
+  });
+
+  it('rn30 rechaza una reseña asociada a otro comercio y ids duplicados', () => {
+    const mismatchedReview = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        {
+          merchantId: MERCHANT_B,
+          reviewIds: [REVIEW_A],
+          reason: 'reseña ajena',
+        },
+      ]),
+      toolResults: [...toolResults, merchantResult(MERCHANT_B, 'el-fogon', 'El Fogón', 4.1)],
+    });
+    const duplicateMerchant = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [], reason: 'primero' },
+        { merchantId: MERCHANT_A, reviewIds: [], reason: 'duplicado' },
+      ]),
+      toolResults,
+    });
+
+    expect(mismatchedReview.invalidCitations).toBe(true);
+    expect(mismatchedReview.event).toBe('abstention');
+    expect(duplicateMerchant.invalidCitations).toBe(true);
+    expect(duplicateMerchant.event).toBe('abstention');
+  });
+
+  it('rn30 no presenta comercios inactivos, productos no disponibles ni reseñas ocultas', () => {
+    const inactiveMerchant = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([{ merchantId: MERCHANT_B, reviewIds: [], reason: 'comercio inactivo' }]),
+      toolResults,
+    });
+    const unavailableMenuItem = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, menuItemId: MERCHANT_B, reviewIds: [], reason: 'agotado' },
+      ]),
+      toolResults,
+    });
+    const hiddenReview = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [REVIEW_B], reason: 'reseña oculta' },
+      ]),
+      toolResults,
+    });
+
+    expect(inactiveMerchant.event).toBe('abstention');
+    expect(unavailableMenuItem.event).toBe('abstention');
+    expect(hiddenReview.event).toBe('abstention');
+    expect(inactiveMerchant.invalidCitations).toBe(true);
+    expect(unavailableMenuItem.invalidCitations).toBe(true);
+    expect(hiddenReview.invalidCitations).toBe(true);
+  });
+
+  it('rn15 ordena por Puntaje ajustado cuando la pregunta pide el mejor', () => {
+    const result = buildAssistantPresentation({
+      question: '¿Cuál es el mejor café?',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [], reason: 'primero para el modelo' },
+        { merchantId: MERCHANT_B, reviewIds: [], reason: 'segundo para el modelo' },
+      ]),
+      toolResults: [
+        merchantResult(MERCHANT_A, 'la-esquina', 'La Esquina', 4.3),
+        merchantResult(MERCHANT_B, 'el-fogon', 'El Fogón', 4.7),
+      ],
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+        MERCHANT_B,
+        MERCHANT_A,
+      ]);
+    }
+  });
+
+  it('rn30 usa abstención fija si el modelo no tiene evidencia para responder', () => {
+    const result = buildAssistantPresentation({
+      question: '¿Dónde hay sushi?',
+      answer: modelAnswer([], false),
+      toolResults: [],
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: { message: 'No encontré eso en Cartio' },
+      invalidCitations: false,
+    });
+  });
+});

@@ -71,7 +71,7 @@ erDiagram
 | `reviews`, `review_menu_items`, `review_photos`, `review_replies` | Reseña, Foto de reseña, Respuesta a reseña | Reseñas verificadas y su detalle |
 | `review_flags` | Denuncia | Cola de moderación (RN-16) |
 | `favorites` | Favorito | Comercios marcados por el cliente |
-| `assistant_queries` | Consulta al asistente | Registro de consultas, para el límite diario (RN-31); se purga a los 30 días |
+| `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
 | `idempotency_keys` | — | Respuesta guardada de `POST /visits`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
@@ -326,6 +326,24 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
 - **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /visits`, `POST /merchants/:merchantId/redemptions/deliver`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
 
+### `assistant_queries`
+
+Registra el uso del asistente y permite reservar la cuota antes de consultar herramientas o Groq.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID | No | Identificador de la consulta |
+| `customer_id` | UUID (FK `users`, RESTRICT) | No | Cliente que hizo la consulta |
+| `question` | TEXT (1..500 caracteres) | No | Pregunta, enviada a Groq y no registrada en los logs |
+| `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
+| `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa |
+| `created_at` | TIMESTAMPTZ | No | Momento en que se reservó la consulta |
+
+- La cuota cuenta hasta 20 respuestas por día de negocio argentino, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una falla libera la reserva y no consume cupo.
+- Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
+- Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
+- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha. La ubicación no se guarda en esta tabla.
+
 ## Políticas referenciales
 
 | Relación | Al borrar el padre | Motivo |
@@ -362,6 +380,6 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda, y los logs la redactan (`location`, `latitude`, `longitude`, `lat`, `lng`) |
-| `assistant_queries.question`, `.answer` | Personal | Se borran a los 30 días; las procesa un proveedor externo (Groq) |
+| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
+| `assistant_queries.question`, `.answer` | Personal | La pregunta se envía a Groq; las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

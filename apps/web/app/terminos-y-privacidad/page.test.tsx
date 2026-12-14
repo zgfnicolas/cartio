@@ -55,12 +55,17 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(rights).getByText(privacyContactEmail);
   });
 
-  it('rnf09 dice que la ubicación no se guarda y que las consultas al asistente se borran a los 30 días', () => {
+  it('rnf09 explica el uso de ubicación, las consultas al asistente y su purga', () => {
     render(<TermsPage />);
 
     const data = screen.getByRole('region', { name: 'Qué datos tratamos y para qué' });
     within(data).getByText(/No la guardamos y nunca viaja en las direcciones \(URL\)/);
-    within(data).getByText(/Se borran a los 30 días/);
+    within(data).getByText(/Se purgan al iniciar otra consulta cuando superan los 30 días/);
+    within(data).getByText(
+      /El texto de tu pregunta y los datos públicos necesarios para responder se envían a/,
+    );
+    within(data).getByText(/No enviamos tu nombre, email ni tus coordenadas/);
+    within(data).getByText(/Groq puede recibir la distancia calculada hasta los Comercios/);
   });
 
   it('rn23 explica la baja, la elección sobre las reseñas, lo que se conserva y el caso del dueño', () => {
@@ -89,7 +94,7 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
   it('muestra la fecha de actualización y tiene su metadata, indexable', () => {
     render(<TermsPage />);
 
-    expect(screen.getByText('8 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-08');
+    expect(screen.getByText('13 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-13');
     expect(metadata.title).toBe('Términos y privacidad · Cartio');
     // Decisión 11 del plan: a diferencia de /verificar-email, esta página se indexa.
     expect(metadata.robots).toBeUndefined();

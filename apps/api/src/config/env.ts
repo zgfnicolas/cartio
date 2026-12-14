@@ -11,11 +11,19 @@ export type Env = {
   PROXY_SECRET: string | undefined;
   TRUST_PROXY_HOPS: number;
   BUSINESS_TZ: string;
+  LLM_BASE_URL: string;
+  LLM_API_KEY: string | undefined;
+  LLM_MODEL: string;
+  LLM_FALLBACK_MODEL: string;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
 const PROXY_SECRET_MIN_LENGTH = 32;
 const JWT_SECRET_MIN_BYTES = 32;
+const DEFAULT_LLM_BASE_URL = 'https://api.groq.com/openai/v1';
+const DEFAULT_LLM_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_LLM_FALLBACK_MODEL = 'openai/gpt-oss-20b';
+const LLM_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/;
 
 const isDigits = (value: string): boolean => /^\d+$/.test(value);
 
@@ -39,6 +47,37 @@ function checkTrustProxyHops(raw: string | undefined): { value: number; problem?
     return { value: 0, problem: 'tiene que ser un número entre 0 y 10' };
   }
   return { value: hops };
+}
+
+function checkLlmBaseUrl(raw: string | undefined): { value: string; problem?: string } {
+  const value = raw?.trim() || DEFAULT_LLM_BASE_URL;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname === '' ||
+      url.username !== '' ||
+      url.password !== '' ||
+      url.search !== '' ||
+      url.hash !== ''
+    ) {
+      return { value: DEFAULT_LLM_BASE_URL, problem: 'tiene que ser una URL HTTPS válida' };
+    }
+    return { value: url.toString().replace(/\/$/, '') };
+  } catch {
+    return { value: DEFAULT_LLM_BASE_URL, problem: 'tiene que ser una URL HTTPS válida' };
+  }
+}
+
+function checkLlmModel(
+  raw: string | undefined,
+  fallback: string,
+): { value: string; problem?: string } {
+  const value = raw?.trim() || fallback;
+  if (!LLM_MODEL_PATTERN.test(value)) {
+    return { value: fallback, problem: 'tiene que ser un identificador de modelo válido' };
+  }
+  return { value };
 }
 
 /**
@@ -66,6 +105,31 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
 
   const hops = checkTrustProxyHops(source.TRUST_PROXY_HOPS);
   if (hops.problem) problems.push(`- TRUST_PROXY_HOPS: ${hops.problem}`);
+
+  const llmBaseUrl = checkLlmBaseUrl(source.LLM_BASE_URL);
+  if (llmBaseUrl.problem) problems.push(`- LLM_BASE_URL: ${llmBaseUrl.problem}`);
+
+  const llmApiKeyRaw = source.LLM_API_KEY?.trim();
+  const llmApiKey =
+    llmApiKeyRaw && llmApiKeyRaw.length <= 512 && !/\s/.test(llmApiKeyRaw)
+      ? llmApiKeyRaw
+      : undefined;
+  if (llmApiKeyRaw && llmApiKey === undefined) {
+    problems.push('- LLM_API_KEY: tiene que ser una clave no vacía y de hasta 512 caracteres');
+  } else if (nodeEnv === 'production' && llmApiKey === undefined) {
+    problems.push('- LLM_API_KEY: falta; en producción es obligatoria');
+  }
+
+  const llmModel = checkLlmModel(source.LLM_MODEL, DEFAULT_LLM_MODEL);
+  if (llmModel.problem) problems.push(`- LLM_MODEL: ${llmModel.problem}`);
+
+  const llmFallbackModel = checkLlmModel(source.LLM_FALLBACK_MODEL, DEFAULT_LLM_FALLBACK_MODEL);
+  if (llmFallbackModel.problem) {
+    problems.push(`- LLM_FALLBACK_MODEL: ${llmFallbackModel.problem}`);
+  }
+  if (llmModel.value === llmFallbackModel.value) {
+    problems.push('- LLM_FALLBACK_MODEL: tiene que ser distinto de LLM_MODEL');
+  }
 
   // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
   const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
@@ -143,5 +207,9 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     PROXY_SECRET: proxySecret,
     TRUST_PROXY_HOPS: hops.value,
     BUSINESS_TZ: businessTz,
+    LLM_BASE_URL: llmBaseUrl.value,
+    LLM_API_KEY: llmApiKey,
+    LLM_MODEL: llmModel.value,
+    LLM_FALLBACK_MODEL: llmFallbackModel.value,
   };
 }

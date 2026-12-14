@@ -42,6 +42,14 @@ export {
   type FavoriteMerchant,
   type FavoriteMerchantParams,
 } from './favorites.ts';
+export {
+  assistantQueryRequestSchema,
+  assistantRecommendationCardSchema,
+  assistantStreamEventSchema,
+  type AssistantQueryRequest,
+  type AssistantRecommendationCard,
+  type AssistantStreamEvent,
+} from './assistant.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
 export {
