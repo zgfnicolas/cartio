@@ -24,7 +24,7 @@
 ### Fase 2 — Geolocalización resiliente, radio visual en el mapa y cierre
 
 - **`apps/web/src/lib/merchants/use-user-location.ts`:** fallback automático a `enableHighAccuracy: true` cuando `enableHighAccuracy: false` falla por `unavailable` o `timeout`, más detección de contexto no seguro (`!window.isSecureContext`).
-- **`apps/web/src/components/merchants/merchants-directory.tsx` y `merchant-map.tsx`:** mostrar un `Banner` claro en lista y mapa ante permiso denegado, error o contexto HTTP no seguro; recentrar automáticamente el mapa al activarse `userLocation`; mostrar botón `"Ver comercios en Corrientes"` cuando no haya resultados en la zona actual.
+- **`apps/web/src/components/merchants/merchants-directory.tsx` y `merchant-map.tsx`:** mostrar un `Banner` claro en lista y mapa ante permiso denegado, error o contexto HTTP no seguro; recentrar automáticamente el mapa al activarse `userLocation`; mostrar botón `"Ver la zona con comercios"` cuando no haya resultados en la zona actual.
 - **`apps/web/src/components/merchants/merchant-map-canvas.tsx`:** dibujar el círculo del radio cercano (`Circle` de `react-leaflet`) alrededor de `userLocation` junto con los marcadores de cada comercio.
 - **Cierre:** actualizar tests (`use-user-location.test.ts`, `merchants-directory.test.tsx`, `merchant-map.test.tsx`), `CHANGELOG.md` y `docs/screens.md`; correr `lint:changed`, `typecheck`, `build -w apps/web` y `/evaluate`.
 
@@ -37,6 +37,11 @@
   - `CHANGELOG.md` en "Sin publicar › Corregido".
 - [x] `format:changed`, `lint:changed` y `typecheck -w apps/web` en verde; 105 tests de listado, mapa y ubicación en verde.
 - [x] `build -w apps/web` en verde.
-- [ ] `/evaluate` (lo corre el usuario) y PR hacia `develop` con `Closes #239`.
+- [x] `/evaluate` (2026-12-13): sin hallazgos altos y 6 medios, resueltos en este PR:
+  - tests nuevos del `ResizeObserver` y `invalidateSize`, del círculo y el atajo, del aviso sin HTTPS en lista y mapa, y del reintento con GPS (timeout con éxito, permiso denegado y resultado obsoleto descartado): 112 tests en verde;
+  - el botón dice "Ver la zona con comercios" y vuelve al centro configurado (`NEXT_PUBLIC_MAP_CENTER`), en vez de nombrar la ciudad;
+  - `docs/screens.md` remite a las diferencias 52, 54 y 55 en HU-02 y HU-03.
+  - Quedan como opcionales los chequeos `typeof` defensivos del `ResizeObserver` y la serialización del valor en `assertNever`.
+- [ ] PR #240 hacia `develop` con `Closes #239`: falta la aprobación y el CI en verde.
 - [ ] **Render `cartio-api-dev`:** *Manual Deploy → Deploy latest commit*. Sin eso `GET /api/v1/merchants/map` da 404 y el mapa no muestra pines.
 - [ ] Verificación visual a 375 px y 1280 px con la API ya redesplegada.

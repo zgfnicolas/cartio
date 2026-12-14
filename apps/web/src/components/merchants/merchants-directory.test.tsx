@@ -642,6 +642,48 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('rnf09 avisa en la lista y en el mapa que la ubicación solo anda con HTTPS, sin pedírsela al navegador', async () => {
+    const getCurrentPosition = vi.fn();
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)));
+
+    const secureContext = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
+
+    try {
+      const user = userEvent.setup({ delay: null });
+      const list = renderDirectory();
+
+      await screen.findByText('Café Sur');
+      await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+      await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+      const listAlert = await screen.findByRole('alert');
+      expect(listAlert.textContent).toContain('No pudimos ubicarte');
+      expect(listAlert.textContent).toContain('HTTPS');
+      screen.getByText('Café Sur');
+      list.unmount();
+
+      currentSearch = 'view=map';
+      renderDirectory();
+
+      await screen.findByRole('region', { name: 'Mapa de comercios' });
+      await user.click(screen.getByRole('button', { name: 'Centrar desde mapa' }));
+      await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+      const mapAlert = await screen.findByRole('alert');
+      expect(mapAlert.textContent).toContain('HTTPS');
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    } finally {
+      if (secureContext) {
+        Object.defineProperty(window, 'isSecureContext', secureContext);
+      } else {
+        Reflect.deleteProperty(window, 'isSecureContext');
+      }
+    }
+  });
+
   it('maneja error de API y estado vacío en modo cercanía con salida a todos los comercios', async () => {
     currentSearch = 'type=cafe';
     const getCurrentPosition = vi.fn((success: PositionCallback) => {

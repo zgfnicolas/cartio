@@ -49,9 +49,9 @@ export function MerchantMap({
   onSelectMerchant,
   className,
 }: MerchantMapProps) {
-  const [initialCenter] = useState<MerchantLocation>(
-    () => userLocation ?? parseMapCenter(process.env.NEXT_PUBLIC_MAP_CENTER),
-  );
+  // Centro por defecto del mapa (`NEXT_PUBLIC_MAP_CENTER`): se lee una sola vez.
+  const defaultCenter = useMemo(() => parseMapCenter(process.env.NEXT_PUBLIC_MAP_CENTER), []);
+  const [initialCenter] = useState<MerchantLocation>(() => userLocation ?? defaultCenter);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [recenterTarget, setRecenterTarget] = useState<RecenterTarget | null>(null);
   const recenterSeqRef = useRef(0);
@@ -169,9 +169,9 @@ export function MerchantMap({
               <Button
                 variant="secondary"
                 className="min-h-11"
-                onClick={() => triggerRecenter(parseMapCenter(process.env.NEXT_PUBLIC_MAP_CENTER))}
+                onClick={() => triggerRecenter(defaultCenter)}
               >
-                Ver comercios en Corrientes
+                Ver la zona con comercios
               </Button>
               {hasActiveFilters && (
                 <Button variant="secondary" className="min-h-11" onClick={onClearFilters}>

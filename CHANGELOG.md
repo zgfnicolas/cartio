@@ -325,7 +325,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Listado y mapa de comercios (#239):
   - una sola vista a la vez en todos los tamaños, con "Lista | Mapa" junto al título, en vez de la pantalla partida en escritorio y el mapa escondido en el celular; el mapa vuelve a medir su contenedor al montarse y ya no queda cortado ni en gris;
   - la ubicación se reintenta una vez con GPS cuando la aproximada falla, y los avisos (permiso denegado, tiempo agotado, ubicación no disponible o conexión sin HTTPS) se ven en la lista y en el mapa en vez de ocultar "Cerca tuyo" en silencio;
-  - con "Cerca tuyo" el mapa se centra en el cliente, dibuja el círculo del radio y ofrece "Ver comercios en Corrientes" si la zona no tiene comercios;
+  - con "Cerca tuyo" el mapa se centra en el cliente, dibuja el círculo del radio y ofrece "Ver la zona con comercios" si la zona no tiene comercios;
   - los pines siguen sin verse en `cartio-dev` hasta que se redespliegue `cartio-api-dev`, que corre una versión anterior a `GET /api/v1/merchants/map` (#233): es un paso del panel de Render, no del código.
 - En desarrollo, el botón de Next y los overlays de error se ven con sus estilos (#185): la CSP de desarrollo usa `style-src 'self' 'unsafe-inline'`, sin nonce. La de producción no cambia.
 - Un error de código en la web muestra la pantalla de Cartio, "Algo salió mal" con "Reintentar", en vez del "Application error" de Next sin estilos (#185): `app/error.tsx` para las páginas y `app/global-error.tsx` para el layout raíz. No muestran el mensaje técnico.
