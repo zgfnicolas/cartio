@@ -151,15 +151,16 @@ La actividad es cuántas visitas tienen y en cuántos comercios: **Alta** (mucha
 
 ## Qué probar y con quién
 
-**Estado de las pantallas (2026-12-13):** la web tiene el listado y la ficha de comercios, "Sumar sello" (`/escanear` y `/mi-qr`), "Mis sellos", los canjes, las reseñas, los favoritos y el perfil. **Todavía no tiene pantalla** el modo caja, el panel del dueño (métricas, menú, equipo), el panel de administración ni el asistente: esas funciones existen en la API y las cuentas ya están cargadas para cuando lleguen. Mientras tanto se prueban por la API, en `/api/docs` con la API corriendo.
+**Estado de las pantallas (2026-12-14):** la web tiene el listado y la ficha de comercios, "Sumar sello" (`/escanear` y `/mi-qr`), "Mis sellos", los canjes, las reseñas, los favoritos, el perfil, el Modo caja (`/caja`), el asistente (`/asistente`) y el panel del dueño (`/panel`: perfil y horarios, menú, programa de sellos, empleados y anulación de visitas). **Todavía no tiene pantalla** el panel de administración, ni las métricas y las respuestas a reseñas del dueño: se prueban por la API, en `/api/docs` con la API corriendo.
 
 | Quiero probar… | Entrar como | Dónde | En la web hoy |
 |---|---|---|---|
 | Sumar sellos y ver el cartón | Ana | `/mis-sellos`, `/mi-qr` y `/escanear` | Sí |
 | Pedir un canje del café (le falta 1 sello: suma 1 y completa los 10) | Ana | `/mis-sellos` y `/canjes/…` | Sí |
-| Entregar ese canje y validar visitas | Bruno | Modo caja de Café Aurora o Parrilla El Fogón | Solo API |
-| Que no se pueda sumar dos veces el mismo día (RN-02) | Bruno confirma dos veces la visita de Ana | Modo caja | Solo API |
-| Métricas, menú y equipo de un comercio | Carla | Panel de Café Aurora | Solo API |
+| Entregar ese canje y validar visitas | Bruno | Modo caja de Café Aurora o Parrilla El Fogón | Sí |
+| Que no se pueda sumar dos veces el mismo día (RN-02) | Bruno confirma dos veces la visita de Ana | Modo caja | Sí |
+| Menú, equipo y anulación de visitas de un comercio | Carla | Panel de Café Aurora | Sí |
+| Métricas de un comercio | Carla | Panel de Café Aurora | Solo API |
 | Reseñas con fotos, y escribir o editar la propia | Cualquier cliente | Ficha de Café Aurora, `/resenas/nueva` y `/perfil/resenas` | Sí |
 | Responder reseñas | Carla | Café Aurora | Solo API |
 | Moderar denuncias de reseñas (hay 14: abiertas, aceptadas y rechazadas) | Laura (admin) | Panel de administración | Solo API |

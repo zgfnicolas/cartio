@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
@@ -61,6 +62,15 @@ it('en el celular lleva Menú, Sellos, Caja y Empleados, y el resto en "Más"', 
     'Volver a mi perfil',
   ]);
 });
+
+it('no tiene violaciones de accesibilidad, tampoco con "Más" abierto', async () => {
+  setup('owner');
+  const more = await screen.findByRole('button', { name: 'Más' });
+  await expectNoAxeViolations(document.body);
+  await userEvent.click(more);
+  await screen.findByRole('dialog', { name: 'Más del panel' });
+  await expectNoAxeViolations(document.body);
+}, 15_000);
 
 it('rn21 no muestra al empleado el panel ni las pantallas del dueño', async () => {
   setup('staff');

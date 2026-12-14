@@ -9,7 +9,15 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDb } from '../../src/db/client.ts';
-import { merchants, reviews, visits, type users } from '../../src/db/schema/index.ts';
+import {
+  merchants,
+  redemptions,
+  reviews,
+  rewards,
+  stamps,
+  visits,
+  type users,
+} from '../../src/db/schema/index.ts';
 import { createAccessTokenService } from '../../src/lib/access-token.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
@@ -21,8 +29,10 @@ import {
 } from '../../src/modules/stamps/stamps-history.routes.ts';
 import { createVisitHistoryService } from '../../src/modules/stamps/stamps-history.service.ts';
 import {
+  createMenuItem,
   createMerchant,
   createMerchantMember,
+  createStamp,
   createUser,
   createVisit,
 } from '../support/fixtures.ts';
@@ -48,6 +58,8 @@ const http = request(
   }),
 );
 
+const reviewBody =
+  'Excelente atención y muy rica la comida, volvería sin dudarlo el próximo fin de semana.';
 const customerPath = '/api/v1/me/visits';
 const merchantPath = (id: string) => `/api/v1/merchants/${id}/visits`;
 const problem = /application\/problem\+json/;
@@ -278,7 +290,7 @@ describe('historial de visitas', () => {
       merchantId: merchant.id,
       customerId: sofia.id,
       overall: 5,
-      body: 'Excelente atención y muy rica la comida, volvería sin dudarlo el próximo fin de semana.',
+      body: reviewBody,
     });
 
     const token = await tokenFor(owner);
@@ -305,6 +317,67 @@ describe('historial de visitas', () => {
       .auth(await tokenFor(sofia), { type: 'bearer' })
       .query({ window: '24h' })
       .expect(400);
+  });
+
+  it('rn25 informa el sello canjeado y rn16 ignora las reseñas ocultas o borradas', async () => {
+    const { owner, staff, merchant } = await setup();
+    const redeemed = await createUser(db);
+    const hidden = await createUser(db);
+    const at = new Date(Date.now() - 60 * 60_000);
+    const redeemedVisit = await recordVisit(merchant.id, redeemed.id, staff.id, at.toISOString());
+    const hiddenVisit = await recordVisit(
+      merchant.id,
+      hidden.id,
+      staff.id,
+      new Date(at.getTime() - 60_000).toISOString(),
+    );
+
+    const item = await createMenuItem(db, merchant.id);
+    const [reward] = await db
+      .insert(rewards)
+      .values({ merchantId: merchant.id, menuItemId: item.id, name: 'Café gratis', stampCost: 1 })
+      .returning();
+    const [redemption] = await db
+      .insert(redemptions)
+      .values({
+        merchantId: merchant.id,
+        customerId: redeemed.id,
+        rewardId: reward!.id,
+        stampCost: 1,
+        code: '123456',
+        status: 'delivered',
+        deliveredBy: staff.id,
+        deliveredAt: at,
+      })
+      .returning();
+    const stamp = await createStamp(db, redeemedVisit);
+    await db.update(stamps).set({ redemptionId: redemption!.id }).where(eq(stamps.id, stamp.id));
+
+    const review = { merchantId: merchant.id, overall: 5, body: reviewBody };
+    await db
+      .insert(reviews)
+      .values({ ...review, visitId: redeemedVisit.id, customerId: redeemed.id, deletedAt: at });
+    await db.insert(reviews).values({
+      ...review,
+      visitId: hiddenVisit.id,
+      customerId: hidden.id,
+      status: 'hidden',
+      hiddenAt: at,
+      hiddenBy: owner.id,
+    });
+
+    const response = await http
+      .get(merchantPath(merchant.id))
+      .auth(await tokenFor(owner), { type: 'bearer' })
+      .expect(200);
+    expect(merchantVisitHistoryResponseSchema.parse(response.body).items).toEqual([
+      expect.objectContaining({
+        visitId: redeemedVisit.id,
+        stampRedeemed: true,
+        hasReview: false,
+      }),
+      expect.objectContaining({ visitId: hiddenVisit.id, stampRedeemed: false, hasReview: false }),
+    ]);
   });
 
   it('devuelve listas vacías y rechaza límites, identificadores y cursores inválidos', async () => {

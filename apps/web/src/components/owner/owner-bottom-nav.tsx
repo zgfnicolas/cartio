@@ -29,9 +29,11 @@ export function OwnerBottomNav({
   items: NavigationItem[];
 }) {
   const [open, setOpen] = useState(false);
-  const inBar = ['owner-menu', 'owner-program', 'owner-staff'];
-  const [menu, program, staff] = inBar.flatMap((id) => items.filter((item) => item.id === id));
-  const rest = items.filter((item) => !inBar.includes(item.id));
+  const find = (id: string) => items.find((item) => item.id === id);
+  const menu = find('owner-menu');
+  const program = find('owner-program');
+  const staff = find('owner-staff');
+  const rest = items.filter((item) => ![menu, program, staff].includes(item));
   const bar = [
     menu,
     program && { ...program, label: 'Sellos' },

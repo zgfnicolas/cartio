@@ -93,6 +93,16 @@ it('rn25 anula con un motivo, avisando que la reseña queda denunciada', async (
   expect(post).toHaveBeenCalledOnce();
 });
 
+it('rn02 y rn40 no dice que una visita de ayer ocupa el día de hoy', async () => {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { user } = setup([visit(1, { createdAt: dayAgo })]);
+  expect(await screen.findByText(/^Ayer /)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /^Anular la visita/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('heading', { name: /de ayer a las/ })).toBeTruthy();
+  expect(dialog.getByText(/no se puede volver a sumar por ese día\./)).toBeTruthy();
+});
+
 it('rn25 muestra en el diálogo el rechazo de la API', async () => {
   const { user } = setup([visit(1)]);
   server.use(

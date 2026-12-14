@@ -27,7 +27,7 @@ No hace falta migración: todo sale de columnas que ya existen (`visits.method`,
 
 - Rutas con el comercio en la URL (Implementation Decisions del spec 11): `/panel/[merchantId]/empleados` y `/panel/[merchantId]/metricas`. En `/metricas` va por ahora solo la sección de visitas; #91 suma las métricas arriba.
 - `app/panel/[merchantId]/layout.tsx` con el **panel lateral del dueño** en escritorio (`SideNav`: logo, nombre del comercio, "Panel del dueño", destinos y "Abrir Modo caja" al pie). `ownerPanelDestinations` pasa a armar los `href` con el `merchantId`; se encienden Perfil y horarios, Empleados y Métricas y visitas.
-- Guardia común del panel: sesión verificada, membresía de dueño en ese comercio. Un empleado ve "Ya no tenés acceso a este comercio." y no ve los destinos del dueño; un comercio desactivado muestra el aviso. La seguridad la sigue decidiendo la API.
+- Guardia común del panel: sesión verificada, membresía de dueño en ese comercio. Un empleado ve "No tenés acceso a este comercio." y no ve los destinos del dueño; un comercio desactivado muestra el aviso. La seguridad la sigue decidiendo la API.
 
 ## Fase 3 · Empleados (`14b`)
 
@@ -57,4 +57,8 @@ No hace falta migración: todo sale de columnas que ya existen (`visits.method`,
 
 ## Fuera de alcance
 
-Métricas (#91), menú y programa (#89), reseñas del panel (#91) y la barra inferior del panel en el celular (sus destinos Menú y Sellos no existen todavía).
+Métricas y reseñas del panel (#91).
+
+## Cambios al integrar #89
+
+#89 entró en `develop` con su propio panel (`OwnerPanelLayout`). Quedó uno solo, `OwnerPanelShell`, en el layout de `/panel/[merchantId]`: monta también Menú y Programa de sellos y, en el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más.

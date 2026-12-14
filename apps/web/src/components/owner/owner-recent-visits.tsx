@@ -255,7 +255,7 @@ function VoidDialog({
       )}
       <DialogDescription className="text-ink">
         El sello sale de su cartón. La visita queda en el historial y sigue ocupando el día: no se
-        puede volver a sumar hoy.
+        puede volver a sumar {yesterday ? 'por ese día' : 'hoy'}.
       </DialogDescription>
       <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
         <FormAlert error={error} />

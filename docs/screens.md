@@ -729,7 +729,7 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 3. "Motivo" (área de texto).
 4. "Cancelar" y "Anular visita" (Destructivo).
 
-**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas` sin las métricas, que suma [#91](https://github.com/zgfnicolas/cartio/issues/91); hasta entonces la bajada del `h1` es "Visitas de tu comercio.".
+**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas` sin las métricas, que suma [#91](https://github.com/zgfnicolas/cartio/issues/91); hasta entonces la bajada del `h1` es "Visitas de tu comercio.".
 
 ### HU-26 — Desactivar o reactivar un comercio y transferir su dueño (administrador)
 
