@@ -31,6 +31,33 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
+vi.mock('./merchant-map', () => ({
+  MerchantMap: ({
+    filters,
+    selectedMerchantId,
+    onSelectMerchant,
+    onRequestCenterOnUser,
+  }: {
+    filters: Record<string, unknown>;
+    selectedMerchantId: string | null;
+    onSelectMerchant: (id: string | null) => void;
+    onRequestCenterOnUser: () => void;
+  }) => (
+    <section
+      aria-label="Mapa de comercios"
+      data-filters={JSON.stringify(filters)}
+      data-selected={selectedMerchantId ?? ''}
+    >
+      <button type="button" onClick={() => onSelectMerchant(merchantA.id)}>
+        Seleccionar Café Sur en mapa
+      </button>
+      <button type="button" onClick={onRequestCenterOnUser}>
+        Centrar desde mapa
+      </button>
+    </section>
+  ),
+}));
+
 const merchantA = {
   id: '00000000-0000-4000-8000-000000000001',
   slug: 'cafe-sur',
@@ -673,5 +700,100 @@ describe('MerchantsDirectory', screenTimeout, () => {
 
     await user.click(screen.getByRole('button', { name: 'Ver todos los comercios' }));
     await screen.findByText('Café Sur');
+  });
+
+  it('hu03 permite alternar entre Lista y Mapa conservando filtros en la URL y pasa axe', async () => {
+    currentSearch = 'type=cafe';
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)));
+
+    const user = userEvent.setup({ delay: null });
+    const { container, rerenderDirectory } = renderDirectory();
+
+    await screen.findByText('Café Sur');
+    const listTab = screen.getByRole('tab', { name: 'Lista' });
+    const mapTab = screen.getByRole('tab', { name: 'Mapa' });
+    expect(listTab.getAttribute('aria-selected')).toBe('true');
+
+    await user.click(mapTab);
+    expect(pushMock).toHaveBeenCalledWith('/?type=cafe&view=map', { scroll: false });
+    rerenderDirectory();
+
+    const mapSection = await screen.findByRole('region', { name: 'Mapa de comercios' });
+    expect(mapSection.dataset.filters).toBe(JSON.stringify({ type: 'cafe' }));
+    await expectNoAxeViolations(container);
+
+    await user.click(screen.getByRole('tab', { name: 'Lista' }));
+    expect(pushMock).toHaveBeenCalledWith('/?type=cafe', { scroll: false });
+    rerenderDirectory();
+    await screen.findByText('Café Sur');
+  });
+
+  it('hu03 rnf09 al entrar directo con ?view=map no pide el listado y conserva ubicación solo en memoria', async () => {
+    currentSearch = 'type=cafe&view=map';
+    let listCalls = 0;
+    server.use(
+      http.get(apiUrl('/merchants'), () => {
+        listCalls += 1;
+        return listResponse([merchantA], null);
+      }),
+    );
+
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success(createPosition(-58.834, -27.469));
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const user = userEvent.setup({ delay: null });
+    renderDirectory();
+
+    await screen.findByRole('region', { name: 'Mapa de comercios' });
+    expect(listCalls).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Centrar desde mapa' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+    await user.click(screen.getByRole('tab', { name: 'Lista' }));
+    expect(pushMock).toHaveBeenLastCalledWith('/?type=cafe', { scroll: false });
+  });
+
+  it('hu03 en escritorio muestra lista y mapa en paralelo sin pestañas y resalta la tarjeta seleccionada', async () => {
+    const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === '(min-width: 64rem)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    });
+
+    try {
+      server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA, merchantB], null)));
+
+      const user = userEvent.setup({ delay: null });
+      const { container } = renderDirectory();
+
+      await screen.findByText('Café Sur');
+      expect(screen.queryByRole('tab', { name: 'Mapa' })).toBeNull();
+      const mapSection = screen.getByRole('region', { name: 'Mapa de comercios' });
+
+      await user.click(screen.getByRole('button', { name: 'Seleccionar Café Sur en mapa' }));
+      expect(mapSection.getAttribute('data-selected')).toBe(merchantA.id);
+
+      const selectedCard = screen.getByRole('link', { name: /Café Sur/ }).closest('.border-blue');
+      expect(selectedCard).not.toBeNull();
+      await expectNoAxeViolations(container);
+    } finally {
+      if (originalMatchMedia) {
+        Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+      } else {
+        Reflect.deleteProperty(window, 'matchMedia');
+      }
+    }
   });
 });

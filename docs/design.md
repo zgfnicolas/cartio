@@ -273,13 +273,13 @@ El cartón de sellos es la pieza más importante de Cartio: muestra de un vistaz
 
 ### Marcador del mapa
 
-Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta, el logo del comercio adentro y una punta que marca el lugar exacto.
+Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta y el logo o iniciales del comercio adentro.
 
-- Normal: círculo `paper` de 40px, borde `stroke`, `shadow-sm`, logo o iniciales del comercio.
-- Seleccionado: círculo `orange` de 52px con `stroke-thick` y `shadow-md`; abre una tarjeta flotante con nombre, tipo, distancia, puntaje y el enlace "Ver ficha" en `blue`.
-- Grupo (al alejar el zoom): círculo `blue` con la cantidad de comercios en `mono-sm` blanco.
+- Normal: círculo de 40 px, borde `stroke`, `shadow-sm`, logo sobre `paper` o iniciales sobre el tinte por comercio (`orange-soft` o `blue-soft`).
+- Seleccionado: círculo `orange` de 52 px con `stroke-thick` (`p-1` cuando tiene logo para dejar visible el aro naranja) y `shadow-md`; abre una tarjeta flotante abajo del mapa con nombre, tipo, distancia, puntaje o "Nuevo", estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+- Grupo (al alejar el zoom): círculo `blue` de 44 px con la cantidad de comercios en `mono` negrita blanco.
 - Ubicación del cliente: punto `blue` con aro `paper` y contorno de tinta.
-- Implementación: `L.divIcon` de Leaflet con este HTML y las mismas clases; los grupos con `leaflet.markercluster` y su `iconCreateFunction`.
+- Implementación: `L.divIcon` de Leaflet con HTML propio y las mismas clases de Tailwind (sin `style` inline, respetando la CSP); los grupos con `react-leaflet-cluster` y su `iconCreateFunction`.
 - El mapa base de OpenStreetMap va con su estilo por defecto: no se recolorea, para que la atribución y la legibilidad queden intactas.
 
 ### Navegación
@@ -378,5 +378,5 @@ Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su vari
 ## Pendiente
 
 - **Tema oscuro:** no está definido todavía; se define primero en el artefacto y va en su propio ticket. Para que sea redefinir los tokens y no tocar cada componente, los componentes usan solo las clases de los tokens (`bg-paper`, `text-ink`, `border-ink`), nunca hexadecimales ni `white` o `black` sueltos. Las sombras de `@theme` llevan `#111111` escrito: el tema oscuro las tiene que pasar a `var(--color-ink)` o a un token propio.
-- Componentes que faltan: chat del asistente, formulario de reseña en 3 pasos y marcador del mapa. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198), y en `apps/web/src/components/stamps/`: cartón de sellos (#81). Fuera de `ui/`, de #208: `FlowHeader` (`components/navigation/`), `ResultScreen` (`components/`) y `CameraViewport` (`components/stamps/`); ver [Flujos y resultados](#flujos-y-resultados).
+- Componentes que faltan: chat del asistente y formulario de reseña en 3 pasos. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198); en `apps/web/src/components/stamps/`: cartón de sellos (#81); y en `apps/web/src/components/merchants/`: mapa, tarjeta flotante y esqueleto del mapa (#97), y selector de ubicación (#98). Fuera de `ui/`, de #208: `FlowHeader` (`components/navigation/`), `ResultScreen` (`components/`) y `CameraViewport` (`components/stamps/`); ver [Flujos y resultados](#flujos-y-resultados).
 - **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.

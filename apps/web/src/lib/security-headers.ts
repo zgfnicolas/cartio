@@ -49,11 +49,36 @@ export function parseStorageOrigin(value: string | undefined, isDev: boolean): s
   return url.origin;
 }
 
+/** Origen por defecto de las teselas del mapa (OpenStreetMap). */
+export const DEFAULT_MAP_TILE_ORIGIN = 'https://tile.openstreetmap.org';
+
+/**
+ * Origen de las teselas del mapa para `img-src` a partir de `NEXT_PUBLIC_MAP_TILES_URL`.
+ * A diferencia de `STORAGE_ORIGIN`, la URL suele incluir la plantilla `/{z}/{x}/{y}.png`.
+ * Solo acepta `https:` (o `http:` en desarrollo), sin credenciales ni comodines; si falta o es
+ * inválida, vuelve al origen oficial de OpenStreetMap.
+ */
+export function parseTileOrigin(value: string | undefined, isDev: boolean): string {
+  if (!value) return DEFAULT_MAP_TILE_ORIGIN;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return DEFAULT_MAP_TILE_ORIGIN;
+  }
+  const allowedProtocol = url.protocol === 'https:' || (isDev && url.protocol === 'http:');
+  const plainHost = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(url.hostname);
+  if (!allowedProtocol || !plainHost || url.username !== '' || url.password !== '') {
+    return DEFAULT_MAP_TILE_ORIGIN;
+  }
+  return url.origin;
+}
+
 /**
  * CSP de las páginas de Next, con el nonce del pedido. En desarrollo React necesita `eval`.
- * `img-src` deja las fotos públicas de Supabase (`https://*.supabase.co`, desde el listado de #75).
- * El origen de Storage, si lo hay, solo se suma a `img-src` (la foto, también en un Storage local)
- * y a `connect-src` (la subida con la URL firmada).
+ * `img-src` deja las fotos públicas de Supabase (`https://*.supabase.co`, desde el listado de #75)
+ * y las teselas de OpenStreetMap (`tileOrigin`). El origen de Storage, si lo hay, solo se suma a
+ * `img-src` (la foto, también en un Storage local) y a `connect-src` (la subida con la URL firmada).
  *
  * `style-src` difiere por entorno (#185). En producción va con el nonce, sin `'unsafe-inline'`. En
  * desarrollo va `'unsafe-inline'` sin nonce: el botón y los overlays de error de Next insertan
@@ -65,14 +90,16 @@ export function buildContentSecurityPolicy(
   nonce: string,
   isDev: boolean,
   storageOrigin?: string,
+  tileOrigin: string = DEFAULT_MAP_TILE_ORIGIN,
 ): string {
   const storage = storageOrigin ? ` ${storageOrigin}` : '';
+  const extraStorageImg = storageOrigin && storageOrigin !== tileOrigin ? ` ${storageOrigin}` : '';
   return [
     "default-src 'self'",
     // `'wasm-unsafe-eval'` habilita WebAssembly (`zxing_reader.wasm` de `'self'`) sin abrir `unsafe-eval` de JS.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ''}`,
     isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
-    `img-src 'self' data: blob: https://*.supabase.co${storage}`,
+    `img-src 'self' data: blob: https://*.supabase.co ${tileOrigin}${extraStorageImg}`,
     "font-src 'self'",
     `connect-src 'self'${storage}`,
     "worker-src 'self'",
