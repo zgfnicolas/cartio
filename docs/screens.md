@@ -637,7 +637,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 
 - **Tableros:** `15b-admin-alta-desktop`; el éxito se ve en `15a-admin-comercios-desktop`.
 - **Reglas:** RN-20 (alta por el administrador, programa de 180 días, dueño sin cuenta recibe un enlace de 24 h), RN-27.
-- **Ticket:** [#92](https://github.com/zgfnicolas/cartio/issues/92) (11.8). Selector de ubicación: [#98](https://github.com/zgfnicolas/cartio/issues/98) (12.5).
+- **Ticket:** [#92](https://github.com/zgfnicolas/cartio/issues/92) (11.8). Selector de ubicación: [#98](https://github.com/zgfnicolas/cartio/issues/98) (12.5, componente reutilizable `LocationPicker` listo para integrar).
 
 **`15b-admin-alta-desktop`.** Panel lateral del administrador con "Nuevo comercio" activo. `h1` "Nuevo comercio" y "Queda publicado al guardar, con su programa de sellos de 180 días de vencimiento. Cada sucursal es un comercio aparte."
 1. Resumen de errores "Revisá 2 datos" con enlaces.
@@ -746,7 +746,7 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 
 - **Tableros:** `14a-panel-perfil-desktop`.
 - **Reglas:** RN-41 (horarios: una franja puede pasar la medianoche; 24 h se carga 00:00 a 00:00).
-- **Ticket:** [#88](https://github.com/zgfnicolas/cartio/issues/88) (11.4). Ubicación en el mapa: [#98](https://github.com/zgfnicolas/cartio/issues/98) (12.5).
+- **Ticket:** [#88](https://github.com/zgfnicolas/cartio/issues/88) (11.4). Ubicación en el mapa: [#98](https://github.com/zgfnicolas/cartio/issues/98) (12.5, componente reutilizable `LocationPicker` listo para integrar).
 
 **`14a-panel-perfil-desktop`.** Panel lateral con "Perfil y horarios" activo. `h1` "Perfil y horarios", "Lo que ven tus clientes en la ficha del comercio." y, arriba a la derecha, Secundario "Ver ficha" y Primario "Guardar cambios".
 1. **Columna izquierda:** "Logo" (cuadrado con iniciales) y "Portada" (con el Secundario "Cambiar"), con "JPG, PNG o WebP de hasta 2 MB."; "Descripción"; "Dirección" y "Rango de precio" en fila; "Ubicación" con un mapa y el marcador `orange` ("Arrastrá el marcador hasta la puerta del comercio."); "Teléfono" e "Instagram" en fila; "Servicios" (Para llevar, Delivery, Wi-Fi, Mesas afuera, Accesible, Estacionamiento) y "Medios de pago" (Efectivo, Débito, Crédito, Transferencia o QR) como chips con casilla.
