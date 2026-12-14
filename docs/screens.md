@@ -853,6 +853,17 @@ Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220). Hay que pas
 | 50 | Entrada desde "Mis sellos" | Primario "Escanear QR del comercio" con "Mostrar mi QR en la caja" como botón Secundario o enlace, en el Inicio y los estados vacíos | Un solo botón "Sumar sello", visible con y sin cartones; los estados vacíos no llevan botones propios | Resuelta a favor de la web: en el celular abre `/escanear` y desde `md`, `/mi-qr`. Es Secundario cuando un cartón ya muestra "Canjear" como Primario (con el email verificado, RN-22) (`design.md`: un solo Primario a la vista) |
 | 51 | Administrador y confirmación en curso | — | Sin selector para el administrador (RN-27) ni mientras se confirma la visita | Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220): salir mientras se confirma ocultaría que el sello quizá ya se sumó |
 
+### Listado y mapa (HU-02 y HU-03)
+
+Decidido en [#239](https://github.com/zgfnicolas/cartio/issues/239). Hay que pasarlo al artefacto.
+
+| # | Diferencia | Artefacto | Web hoy | Resolución |
+| --- | --- | --- | --- | --- |
+| 52 | Lista y mapa en escritorio (`09-descubrir-desktop`) | Tres columnas a la vez: filtros, lista y mapa | Una sola vista a la vez en todos los tamaños, con "Lista \| Mapa" a la derecha del `h1`: la lista en una grilla de 1, 2 o 3 columnas y el mapa a todo el ancho | Resuelta a favor de la web: con la vista partida, las tarjetas quedaban apretadas en la mitad izquierda y el mapa en la derecha. La vista se guarda en `?view=map` |
+| 53 | Mapa en el celular | Pantalla propia con el selector "Lista \| Mapa" (`09c-mapa-mobile`) | Igual, pero el mapa vuelve a medir su contenedor al montarse (`ResizeObserver` e `invalidateSize`), para que no quede cortado ni en gris | Resuelta en #239 |
+| 54 | Ubicación denegada, no disponible o sin HTTPS | Solo el banner "No tenemos tu ubicación" de `09e` | Un banner visible en la lista y en el mapa, con su motivo: permiso denegado, tiempo agotado, ubicación no disponible o conexión sin HTTPS (el navegador solo da la ubicación en HTTPS). Antes "Cerca tuyo" y "Centrar en mi ubicación" desaparecían en silencio | Resuelta en #239. Si la ubicación aproximada falla, se reintenta una vez con GPS antes de mostrar el error. La ubicación sigue solo en memoria (RNF-09) |
+| 55 | "Cerca tuyo" en el mapa | El punto `blue` con aro del cliente | Además, el mapa se recentra en el cliente, dibuja el círculo del radio cercano y, si en esa zona no hay comercios, ofrece "Ver comercios en Corrientes" | Resuelta en #239 |
+
 ## Tableros por historia
 
 Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).

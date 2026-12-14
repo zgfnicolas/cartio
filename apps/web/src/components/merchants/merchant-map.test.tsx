@@ -58,6 +58,9 @@ vi.mock('leaflet', () => ({
 }));
 
 vi.mock('react-leaflet', () => ({
+  Circle: ({ radius, className }: { radius: number; className?: string }) => (
+    <div data-testid="radius-circle" data-radius={String(radius)} className={className} />
+  ),
   MapContainer: ({
     children,
     center,
@@ -501,6 +504,7 @@ describe('MerchantMap', () => {
         expect(setViewMock).toHaveBeenCalledWith([-27.47, -58.832], 16, { animate: false });
       });
       screen.getByTestId('user-location-marker');
+      expect(screen.getByTestId('radius-circle').getAttribute('data-radius')).toBe('10000');
 
       await user.click(screen.getByRole('button', { name: 'Centrar en mi ubicación' }));
       expect(onRequestCenterOnUser).toHaveBeenCalledTimes(1);
@@ -560,6 +564,11 @@ describe('MerchantMap', () => {
 
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
     await screen.findByText('No encontramos comercios en esta zona.');
+
+    await user.click(screen.getByRole('button', { name: 'Ver comercios en Corrientes' }));
+    const lastCall = setViewMock.mock.calls.at(-1);
+    expect(lastCall?.[0]).toEqual([-27.4692, -58.8306]);
+    expect(lastCall?.[1]).toBe(14);
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
