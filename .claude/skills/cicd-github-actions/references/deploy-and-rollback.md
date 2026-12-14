@@ -3,7 +3,7 @@
 Todo lo de esta página es configuración de despliegue: se propone y se espera confirmación. Los paneles de Render, Vercel y Supabase cambian seguido, así que verificá cada opción en su documentación antes de darla por cierta.
 
 ## Entornos (estrategia B, ADR 0010)
-Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `develop` y **producción** desde `main`. Cada uno tiene su Web Service de Render, su proyecto de Supabase y sus propias variables y secretos, que nunca se comparten. Prueba quedó armado en #205: `cartio-dev.vercel.app`, `cartio-api-dev` y `cartio-dev`. Producción usa `cartio-api` y `cartio-prod`, y pasa a `main` con `cartio-arg.vercel.app` en #206. El detalle está en `docs/deployment.md`.
+Dos entornos desplegados, sin rama de staging: **prueba** despliega desde `develop` y **producción** desde `main`. Cada uno tiene su Web Service de Render, su proyecto de Supabase y sus propias variables y secretos, que nunca se comparten. Prueba quedó armado en #205: `cartio-dev.vercel.app`, `cartio-api-dev` y `cartio-dev`. Producción usa `cartio-api` y `cartio-prod`, y pasa a `main` con `cartio-ar.vercel.app` en #206. El detalle está en `docs/deployment.md`.
 
 ## Render (API)
 - Integración de Git: el servicio de producción hace auto-deploy en cada push a `main`, y el de prueba en cada push a `develop`. Si se quiere desplegar solo con el CI en verde, hay dos caminos: la opción de Render que espera los checks, si está disponible, o desactivar el auto-deploy y llamar a un deploy hook desde un job de `main` (el hook es un secreto).

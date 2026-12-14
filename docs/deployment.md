@@ -2,18 +2,18 @@
 
 Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones están en los ADR 0005, 0010 y 0012. Los límites de cada servicio gratuito, en [stack.md](stack.md) › Servicios externos.
 
-> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. El entorno de prueba quedó armado y verificado el 2026-12-12 (#205, Spec 16 #204). Quedan pendientes el paso de producción a `main` con `cartio-arg.vercel.app` (#206) y el CI (#105).
+> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. El entorno de prueba quedó armado y verificado el 2026-12-12 (#205, Spec 16 #204). Quedan pendientes el paso de producción a `main` con `cartio-ar.vercel.app` (#206) y el CI (#105).
 
 ## Entornos
 
 | | Local | Prueba | Producción |
 |---|---|---|---|
 | Rama | la del ticket | `develop` (cada merge) | `main` (cada release o hotfix) |
-| Web | Next.js en `:5173` (`next dev -p 5173`) | `https://cartio-dev.vercel.app` (rama `develop`) y las vistas previas de cada PR, **sin login** y con `noindex` | producción de Vercel: hoy `cartio-web-six.vercel.app`; `cartio-arg.vercel.app` desde #206 |
+| Web | Next.js en `:5173` (`next dev -p 5173`) | `https://cartio-dev.vercel.app` (rama `develop`) y las vistas previas de cada PR, **sin login** y con `noindex` | producción de Vercel: `cartio-ar.vercel.app` desde #206 (antes, `cartio-web-six.vercel.app`) |
 | API | Node en `:3000` | Render `cartio-api-dev` | Render `cartio-api` |
 | Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | Supabase `cartio-dev` | Supabase `cartio-prod` |
 | Mails | Mailpit (SMTP) | Mailjet (API HTTPS) | Mailjet (API HTTPS) |
-| Datos | seed de demo | seed de demo | seed de demo, para la presentación |
+| Datos | seed de demo | seed de demo | el mismo seed de demo: Cartio es una app demo sin usuarios reales, así que producción también lleva datos ficticios |
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
 - **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
@@ -54,7 +54,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `ONNXRUNTIME_NODE_INSTALL` (Render) | — | `skip` | `skip` (evita bajar binarios CUDA en Linux x64 durante `npm ci`) |
 | `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
 | `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app) |
-| `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción; la del admin, larga y distinta de la de los clientes; se rotan después de la demo |
+| `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción, no las de prueba; la del admin, larga y distinta de la de los clientes. La demo queda online y no hay cuentas reales, así que no se rotan por la presentación: se rotan si se filtran |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
 - **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
@@ -84,7 +84,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 - **Entorno público:** el entorno de prueba se trata como **público**. Va sin datos reales, sin emails de personas reales en el seed (`.test` o `.invalid`) y con contraseñas de demo propias de prueba. `noindex` no es un control de acceso. **Git Fork Protection** tiene que seguir activada. Si se sospecha una filtración (por ejemplo, alguien con push despliega código que lee `process.env.PROXY_SECRET`), se rota el `PROXY_SECRET` de Preview en Vercel y en `cartio-api-dev`. Las keys de Groq y Mailjet de prueba se rotan sin tocar las de producción.
 - **Dominios** (#205):
   - `cartio-dev.vercel.app`, asignado a la rama `develop` (entorno Preview);
-  - `cartio-web-six.vercel.app`, de producción hasta #206, que lo reemplaza por `cartio-arg.vercel.app`.
+  - `cartio-web-six.vercel.app`, de producción hasta #206, que lo reemplaza por `cartio-ar.vercel.app`.
 - **Variables por entorno:** `API_ORIGIN` y `PROXY_SECRET` tienen dos valores, uno en **Production** y otro en **Preview**, que apuntan a `cartio-api` y a `cartio-api-dev`. `STORAGE_ORIGIN` está solo en Preview, con `cartio-dev`: la de Production queda para #206. Las `NEXT_PUBLIC_MAP_*` van en todos los entornos.
 - **Deployment Protection desactivada** (2026-12-12, #205): Hobby no permite sumar miembros y la protección por contraseña es paga. Las vistas previas solo llegan a la API y la base de prueba, con secretos distintos de producción. **Git Fork Protection** sigue activada.
 - **`noindex` fuera de producción:** `proxy.ts` agrega `X-Robots-Tag: noindex` a las páginas cuando `VERCEL_ENV !== 'production'`. Necesita **Enable access to System Environment Variables**, que ya está activado en Settings → Environment Variables.
@@ -203,7 +203,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
   - los de los guiones son `ana@` (clienta), `bruno@` (empleado de dos comercios), `carla@` (dueña de Café Aurora) y `admin@`, todos con `@cartio-demo.invalid`;
   - los clientes, empleados y dueños usan `DEMO_SEED_PASSWORD`;
   - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno y distinta de la anterior en una base remota;
-  - después de la presentación se rotan las dos contraseñas en producción.
+  - producción lleva este mismo seed (no hay uno aparte): las cuentas son ficticias y las contraseñas, propias de ese entorno. Si se filtran, se rotan recargando el seed.
 
 ## Release
 
