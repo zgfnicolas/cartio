@@ -125,6 +125,45 @@ describe('createGroqCompletionClient', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('rnf08 trata un 400 tool_use_failed como transitorio y cualquier otro 400 como no disponible', async () => {
+    // #256: Groq rechaza con 400 tool_use_failed una llamada a herramienta mal generada por el
+    // modelo; otra generación (o el modelo de respaldo) puede salir bien.
+    const respond = (error: Record<string, string>) =>
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          }),
+        ),
+      );
+    // El SDK toma el fetch global al construirse: un cliente nuevo por cada respuesta simulada.
+    const call = () =>
+      createGroqCompletionClient({
+        LLM_API_KEY: 'fake-test-token',
+        LLM_BASE_URL: 'https://api.groq.com/openai/v1',
+      })?.createChatCompletion(
+        { model: request.model, messages: request.messages, maxCompletionTokens: 100 },
+        { signal: new AbortController().signal, timeout: 1_000, maxRetries: 0 },
+      );
+
+    vi.stubGlobal(
+      'fetch',
+      respond({
+        message: 'Tool choice is none, but model called a tool',
+        type: 'invalid_request_error',
+        code: 'tool_use_failed',
+      }),
+    );
+    await expect(call()).rejects.toMatchObject({ reason: 'transient', cause: { status: 400 } });
+
+    vi.stubGlobal(
+      'fetch',
+      respond({ message: 'invalid model', type: 'invalid_request_error', code: 'model_not_found' }),
+    );
+    await expect(call()).rejects.toMatchObject({ reason: 'unavailable', cause: { status: 400 } });
+  });
+
   it('traduce un 429 del proveedor y conserva Retry-After sin reintentar', async () => {
     const fetchMock = vi.fn(() =>
       Promise.resolve(

@@ -15,7 +15,12 @@ function mapOpenAiError(error: unknown): AssistantProviderError {
   if (
     error instanceof APIConnectionError ||
     (error instanceof APIError &&
-      (error.status === 408 || error.status === 409 || error.status >= 500))
+      (error.status === 408 ||
+        error.status === 409 ||
+        error.status >= 500 ||
+        // Groq rechaza con 400 una llamada a herramienta mal generada por el modelo; otra
+        // generación, con el modelo de respaldo, puede salir bien (#256).
+        (error.status === 400 && error.code === 'tool_use_failed')))
   ) {
     return new AssistantProviderError('transient', { cause: error });
   }

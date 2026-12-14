@@ -11,6 +11,7 @@ import {
   ASSISTANT_FINAL_INSTRUCTIONS,
   ASSISTANT_REPAIR_INSTRUCTIONS,
   ASSISTANT_SYSTEM_PROMPT,
+  ASSISTANT_TOOL_RESULTS_INTRO,
 } from './assistant-prompt.ts';
 import {
   createAssistantDeadline,
@@ -128,6 +129,46 @@ const modelTools = ASSISTANT_TOOL_DEFINITIONS.map((definition) => ({
     parameters: z.toJSONSchema(definition.parameters, { io: 'input' }),
   },
 }));
+
+function parseToolContent(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    return content;
+  }
+}
+
+// El paso final no lleva el historial de tool_calls: con él, gpt-oss intenta otra llamada y Groq
+// la rechaza con 400 porque el pedido ya no trae herramientas (#256). Los resultados van en un
+// solo mensaje de datos (RN-30); el `<` se escapa para que una reseña no cierre el bloque.
+function toFinalMessages(
+  messages: AssistantCompletionRequest['messages'],
+): AssistantCompletionRequest['messages'] {
+  const toolNames = new Map<string, string>();
+  const results: Array<{ tool: string; result: unknown }> = [];
+  const conversation: AssistantCompletionRequest['messages'] = [];
+  for (const message of messages) {
+    if (message.role === 'assistant' && message.tool_calls) {
+      for (const call of message.tool_calls) toolNames.set(call.id, call.function.name);
+    } else if (message.role === 'tool') {
+      results.push({
+        // Defensa: el bucle solo agrega un mensaje tool después de su tool_call.
+        tool: toolNames.get(message.tool_call_id) ?? 'unknown',
+        result: parseToolContent(message.content),
+      });
+    } else {
+      conversation.push(message);
+    }
+  }
+  if (results.length > 0) {
+    const data = JSON.stringify(results).replaceAll('<', '\\u003c');
+    conversation.push({
+      role: 'user',
+      content: `${ASSISTANT_TOOL_RESULTS_INTRO}\n<tool_results>\n${data}\n</tool_results>`,
+    });
+  }
+  return conversation;
+}
 
 function getToolName(name: string): AssistantToolName | undefined {
   return ASSISTANT_TOOL_DEFINITIONS.find((definition) => definition.name === name)?.name;
@@ -368,9 +409,12 @@ export function createAssistantLoopService({
           }
         }
 
-        if (!fitsContext({ messages })) throw new AssistantLoopError('context_too_large');
+        const finalMessages = toFinalMessages(messages);
+        if (!fitsContext({ messages: finalMessages })) {
+          throw new AssistantLoopError('context_too_large');
+        }
         await onProgress?.('generating');
-        result.answer = await generateAnswer(messages, state, deadline, result.usage);
+        result.answer = await generateAnswer(finalMessages, state, deadline, result.usage);
         await onProgress?.('validating');
         return result;
       } catch (error) {
