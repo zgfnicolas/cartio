@@ -510,14 +510,16 @@ const app = createApp({
       merchantService.findMembership(userId, merchantId),
     ),
     createRewardRouter(
-      createRewardService((run) =>
-        db.transaction((tx) =>
-          run({
-            rewards: createRewardRepository(tx),
-            lockVerifiedOwner: async ({ userId, merchantId }) =>
-              Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
-          }),
-        ),
+      createRewardService(
+        (run) =>
+          db.transaction((tx) =>
+            run({
+              rewards: createRewardRepository(tx),
+              lockVerifiedOwner: async ({ userId, merchantId }) =>
+                Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
+            }),
+          ),
+        createRewardRepository(db).listForOwner,
       ),
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),

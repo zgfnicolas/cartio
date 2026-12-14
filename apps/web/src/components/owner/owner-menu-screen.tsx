@@ -126,6 +126,8 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
   const api = useOwnerMenu(merchantId);
   const [editCategory, setEditCategory] = useState<Category | null>();
   const [editItem, setEditItem] = useState<MenuItem | null>();
+  const [newItem, setNewItem] = useState<{ id: string; categoryId: string }>();
+  const editorTrigger = useRef<HTMLButtonElement>(null);
   const [archiving, setArchiving] = useState<MenuItem>();
   const [orderCategories, setOrderCategories] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -133,6 +135,13 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
   const dragged = useRef<{ categoryId: string; itemId: string } | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+
+  function openEditor(item: MenuItem | null, trigger: HTMLButtonElement) {
+    editorTrigger.current = trigger;
+    setError('');
+    setNotice('');
+    setEditItem(item);
+  }
 
   async function run(action: () => Promise<void>) {
     if (lock.current) return;
@@ -186,7 +195,10 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
         <Button disabled={busy} variant="secondary" onClick={() => setEditCategory(null)}>
           Nueva categoría
         </Button>
-        <Button disabled={busy || categories.length === 0} onClick={() => setEditItem(null)}>
+        <Button
+          disabled={busy || categories.length === 0}
+          onClick={(event) => openEditor(null, event.currentTarget)}
+        >
           Agregar producto
         </Button>
         <Button
@@ -206,7 +218,7 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
           {notice}
         </p>
       )}
-      {error && (
+      {error && editItem === undefined && (
         <p role="alert" className="rounded-md border-2 border-error bg-paper p-3">
           {error}
         </p>
@@ -272,9 +284,17 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
             api={api}
             busy={busy}
             run={run}
-            close={() => setEditItem(undefined)}
-            onSaved={(name, available) => {
-              setNotice(`Guardaste «${name}».${available ? '' : ' Figura como agotado.'}`);
+            saveError={error}
+            close={() => {
+              setEditItem(undefined);
+              setError('');
+              editorTrigger.current?.focus();
+            }}
+            onSaved={(saved, created) => {
+              setNotice(
+                `Guardaste «${saved.name}».${saved.available ? '' : ' Figura como agotado.'}`,
+              );
+              if (created) setNewItem({ id: saved.id, categoryId: saved.categoryId });
               setEditItem(undefined);
             }}
           />
@@ -285,7 +305,10 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
             const ids = items.map((item) => item.id);
             const archived = category.items.filter((item) => item.archivedAt);
             return (
-              <Card key={category.id}>
+              <Card
+                key={category.id}
+                className={newItem?.categoryId === category.id ? 'border-success' : undefined}
+              >
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="mr-auto font-display text-xl font-bold">
                     {category.name} · {items.length}
@@ -324,7 +347,7 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                   {items.map((item, index) => (
                     <li
                       key={item.id}
-                      className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${item.available ? 'bg-paper' : 'bg-sunken'} ${editItem?.id === item.id ? 'border-blue' : 'border-ink'}`}
+                      className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${item.available ? 'bg-paper' : 'bg-sunken'} ${editItem?.id === item.id ? 'border-blue' : newItem?.id === item.id ? 'border-success' : 'border-ink'}`}
                       onDragOver={(event) => {
                         if (!busy && dragged.current?.categoryId === category.id)
                           event.preventDefault();
@@ -371,6 +394,11 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                           {item.name}
                         </p>
                         <p className="font-mono text-sm">{money.format(item.priceCents / 100)}</p>
+                        {newItem?.id === item.id && (
+                          <span className="rounded border border-ink bg-paper px-1 text-sm">
+                            Nuevo
+                          </span>
+                        )}
                         {!item.available && (
                           <span className="rounded border border-ink px-1 text-sm">Agotado</span>
                         )}
@@ -386,7 +414,7 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                         variant="secondary"
                         disabled={busy}
                         aria-label={`Editar ${item.name}`}
-                        onClick={() => setEditItem(item)}
+                        onClick={(event) => openEditor(item, event.currentTarget)}
                       >
                         Editar
                       </Button>

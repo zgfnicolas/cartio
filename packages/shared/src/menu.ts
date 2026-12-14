@@ -47,6 +47,7 @@ const itemFields = {
     .refine((value) => !value.includes('\0'))
     .nullable(),
   priceCents: z.int().min(0).max(2_147_483_647),
+  available: z.boolean(),
   tags: z
     .array(menuItemTagSchema)
     .max(5)
@@ -59,6 +60,7 @@ export const createMenuItemRequestSchema = z.strictObject({
   description: itemFields.description.optional(),
   tags: itemFields.tags.optional().default([]),
   sortOrder: itemFields.sortOrder.optional(),
+  available: itemFields.available.optional(),
 });
 
 export const updateMenuItemRequestSchema = z
@@ -67,6 +69,7 @@ export const updateMenuItemRequestSchema = z
     name: itemFields.name.optional(),
     description: itemFields.description.optional(),
     priceCents: itemFields.priceCents.optional(),
+    available: itemFields.available.optional(),
     tags: itemFields.tags.optional(),
     sortOrder: itemFields.sortOrder.optional(),
   })

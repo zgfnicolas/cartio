@@ -36,16 +36,18 @@ const merchants = createMerchantRepository(db);
 const problem = /application\/problem\+json/;
 
 function makeHttp(hooks: { afterMembership?: () => Promise<void>; beforeLock?: () => void } = {}) {
-  const service = createRewardService((run) =>
-    db.transaction((tx) =>
-      run({
-        rewards: createRewardRepository(tx),
-        async lockVerifiedOwner({ userId, merchantId }) {
-          hooks.beforeLock?.();
-          return Boolean(await lockOwnedMerchant(tx, userId, merchantId));
-        },
-      }),
-    ),
+  const service = createRewardService(
+    (run) =>
+      db.transaction((tx) =>
+        run({
+          rewards: createRewardRepository(tx),
+          async lockVerifiedOwner({ userId, merchantId }) {
+            hooks.beforeLock?.();
+            return Boolean(await lockOwnedMerchant(tx, userId, merchantId));
+          },
+        }),
+      ),
+    createRewardRepository(db).listForOwner,
   );
   return request(
     createApp({
@@ -174,6 +176,8 @@ it('rn26 valida costos, consulta y nombre por defecto y rechaza productos de otr
 it('rn22, rn24 y rn26 lista recompensas privadas y reactiva solo las de productos no archivados', async () => {
   const { item, token, path } = await setup();
   const other = await setup();
+  const empty = await http.get(path).auth(token, { type: 'bearer' }).expect(200);
+  expect(managedRewardsResponseSchema.parse(empty.body).items).toEqual([]);
   const created = await http
     .post(path)
     .auth(token, { type: 'bearer' })
@@ -186,8 +190,18 @@ it('rn22, rn24 y rn26 lista recompensas privadas y reactiva solo las de producto
     .auth(other.token, { type: 'bearer' })
     .send({ menuItemId: other.item.id, stampCost: 10 })
     .expect(201);
-  await http.get(path).expect(401);
-  await http.get(path).auth(other.token, { type: 'bearer' }).expect(404);
+  await http.get(path).expect(401).expect('Content-Type', problem);
+  await http
+    .get(path)
+    .auth(other.token, { type: 'bearer' })
+    .expect(404)
+    .expect('Content-Type', problem);
+  await http
+    .get(path)
+    .query({ extra: 'inesperado' })
+    .auth(token, { type: 'bearer' })
+    .expect(400)
+    .expect('Content-Type', problem);
   const listed = await http
     .get(path)
     .auth(token, { type: 'bearer' })
@@ -303,35 +317,49 @@ it.each(['transfer', 'deactivate'] as const)(
   },
 );
 
-it('rn26 archivar durante una creación deja la recompensa previa desactivada y rechaza la nueva', async () => {
-  const { owner, merchant, item, token, path } = await setup();
-  const input = { menuItemId: item.id, stampCost: 10 };
-  const created = await http.post(path).auth(token, { type: 'bearer' }).send(input).expect(201);
-  const { id } = rewardResponseSchema.parse(created.body);
-  const archived = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const attempting = Promise.withResolvers<void>();
-  const archive = db.transaction(async (tx) => {
-    const menu = createMenuRepository(tx);
-    expect(await menu.lockOwnedMenu(owner.id, merchant.id)).toBe(true);
-    expect(await menu.archiveMenuItem(merchant.id, item.id, new Date())).toBe(true);
-    archived.resolve();
-    await release.promise;
-  });
-  await Promise.race([archived.promise, archive]);
-  const pendingCreate = makeHttp({ beforeLock: attempting.resolve })
-    .post(path)
-    .auth(token, { type: 'bearer' })
-    .send(input)
-    .expect(404)
-    .expect('Content-Type', problem)
-    .then((response) => response)
-    .finally(release.resolve);
-  try {
-    await Promise.race([attempting.promise, pendingCreate]);
-  } finally {
-    release.resolve();
-  }
-  await Promise.all([archive, pendingCreate]);
-  expect(await db.select().from(rewards)).toEqual([expect.objectContaining({ id, active: false })]);
-});
+it.each(['creación', 'reactivación'] as const)(
+  'rn26 el archivado concurrente rechaza la %s y deja la recompensa desactivada',
+  async (operation) => {
+    const { owner, merchant, item, token, path } = await setup();
+    const input = { menuItemId: item.id, stampCost: 10 };
+    const created = await http.post(path).auth(token, { type: 'bearer' }).send(input).expect(201);
+    const { id } = rewardResponseSchema.parse(created.body);
+    if (operation === 'reactivación') {
+      await http
+        .patch(`${path}/${id}`)
+        .auth(token, { type: 'bearer' })
+        .send({ active: false })
+        .expect(200);
+    }
+    const archived = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const attempting = Promise.withResolvers<void>();
+    const archive = db.transaction(async (tx) => {
+      const menu = createMenuRepository(tx);
+      expect(await menu.lockOwnedMenu(owner.id, merchant.id)).toBe(true);
+      expect(await menu.archiveMenuItem(merchant.id, item.id, new Date())).toBe(true);
+      archived.resolve();
+      await release.promise;
+    });
+    await Promise.race([archived.promise, archive]);
+    const concurrent = makeHttp({ beforeLock: attempting.resolve });
+    const request =
+      operation === 'creación' ? concurrent.post(path) : concurrent.patch(`${path}/${id}`);
+    const pendingWrite = request
+      .auth(token, { type: 'bearer' })
+      .send(operation === 'creación' ? input : { active: true })
+      .expect(404)
+      .expect('Content-Type', problem)
+      .then((response) => response)
+      .finally(release.resolve);
+    try {
+      await Promise.race([attempting.promise, pendingWrite]);
+    } finally {
+      release.resolve();
+    }
+    await Promise.all([archive, pendingWrite]);
+    expect(await db.select().from(rewards)).toEqual([
+      expect.objectContaining({ id, active: false }),
+    ]);
+  },
+);

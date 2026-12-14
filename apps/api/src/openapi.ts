@@ -1062,6 +1062,7 @@ registry.registerPath({
     200: {
       description: 'Recompensas del comercio',
       content: { 'application/json': { schema: managedRewardsResponseSchema } },
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
     },
     ...rewardOwnerErrors,
   },
