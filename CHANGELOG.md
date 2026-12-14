@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Mapa interactivo de comercios y "Cómo llegar" (#97, spec #25): vista de mapa con Leaflet, OpenStreetMap y agrupación de marcadores (`react-leaflet` + `react-leaflet-cluster`, cargado de forma diferida con `ssr: false` y CSS en `@layer vendor`), CSP actualizada para teselas OSM, barra "Lista | Mapa" (`?view=map`) en celular y vista dividida en escritorio, recarga del viewport al moverse respetando filtros, tarjeta flotante con "Ver ficha" y "Cómo llegar" (HU-03, HU-05).
 - Entrega de canjes en Modo caja (#87): ingreso de código, vista previa, consulta de pendientes y confirmación de entrega con mensajes de error.
 - Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear, el Modo caja ni el ingreso, y reemplaza el pie suelto del inicio.
 - Herramientas del asistente (#100, Spec #26):

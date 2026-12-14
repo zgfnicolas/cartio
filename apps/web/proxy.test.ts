@@ -28,7 +28,9 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self'");
-    expect(csp).toContain("img-src 'self' data: blob: https://*.supabase.co");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org",
+    );
     expect(csp).not.toContain('unsafe-inline');
   });
 
@@ -75,7 +77,7 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     vi.stubEnv('STORAGE_ORIGIN', 'https://proyecto.supabase.co');
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
     expect(csp).toContain(
-      "img-src 'self' data: blob: https://*.supabase.co https://proyecto.supabase.co;",
+      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://proyecto.supabase.co;",
     );
     expect(csp).toContain("connect-src 'self' https://proyecto.supabase.co;");
   });
@@ -88,9 +90,26 @@ describe('proxy: CSP con nonce (ADR 0013)', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('STORAGE_ORIGIN', value);
     const csp = cspOf(proxy(new NextRequest('https://cartio.test/perfil')));
-    expect(csp).toContain("img-src 'self' data: blob: https://*.supabase.co;");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org;",
+    );
     expect(csp).toContain("connect-src 'self';");
     expect(csp).not.toContain('proyecto.supabase.co');
+  });
+
+  it('con NEXT_PUBLIC_MAP_TILES_URL suma ese origen a img-src y si es inválido usa OpenStreetMap', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_MAP_TILES_URL', 'https://tiles.ejemplo.com/{z}/{x}/{y}.png');
+    const customCsp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(customCsp).toContain(
+      "img-src 'self' data: blob: https://*.supabase.co https://tiles.ejemplo.com;",
+    );
+
+    vi.stubEnv('NEXT_PUBLIC_MAP_TILES_URL', 'http://inseguro.test/{z}/{x}/{y}.png');
+    const fallbackCsp = cspOf(proxy(new NextRequest('https://cartio.test/')));
+    expect(fallbackCsp).toContain(
+      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org;",
+    );
   });
 });
 

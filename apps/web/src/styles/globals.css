@@ -1,5 +1,9 @@
 /* Tokens del sistema de diseño de Cartio: la fuente es docs/design.md › Implementación. */
+@layer theme, base, vendor, components, utilities;
+
 @import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css' layer(vendor);
+@import 'react-leaflet-cluster/dist/assets/MarkerCluster.css' layer(vendor);
 
 /* Las variables las define next/font en <html> (app/layout.tsx). */
 @theme inline {
@@ -83,5 +87,61 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * Los marcadores del mapa usan L.divIcon con clases propias: sacamos la caja blanca por defecto
+   * de Leaflet para que solo se vea el pin o grupo diseñado.
+   */
+  .cartio-map-pin,
+  .cartio-map-cluster,
+  .cartio-map-user-pin {
+    background: transparent;
+    border: 0;
+  }
+
+  .leaflet-container {
+    isolation: isolate;
+    font-family: var(--font-sans);
+    background-color: var(--color-sunken);
+  }
+
+  .leaflet-bar {
+    border: 2px solid var(--color-ink);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .leaflet-bar a {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    border-bottom: 1px solid var(--color-line-muted);
+    min-width: 44px;
+    min-height: 44px;
+    line-height: 44px;
+  }
+
+  .leaflet-bar a:last-child {
+    border-bottom: 0;
+  }
+
+  .leaflet-bar a:hover,
+  .leaflet-bar a:focus-visible {
+    background-color: var(--color-sunken);
+    color: var(--color-ink);
+  }
+
+  .leaflet-bar a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .leaflet-control-attribution {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 11px;
   }
 }

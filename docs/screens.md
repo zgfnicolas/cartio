@@ -260,14 +260,14 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 2. Mapa de OpenStreetMap a todo el ancho, con su estilo por defecto y "© OpenStreetMap" abajo a la derecha.
 3. [Marcadores de `design.md`](design.md#marcador-del-mapa): comercios como círculos `paper` de 40 px con iniciales; el seleccionado en `orange` de 52 px; un grupo en `blue` con la cantidad ("4"); la ubicación del cliente como punto `blue` con aro.
 4. Botón cuadrado arriba a la derecha con ícono de mira (`aria-label` "Centrar en mi ubicación").
-5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · ★ 4,6 (38)" y el enlace "Ver ficha".
+5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · ★ 4,6 (38)" (o "Nuevo"), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
 6. Barra inferior del cliente.
 
-Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafetería Andén — Centro, seleccionado"; el grupo, "4 comercios").
+Cada marcador es un botón con el nombre del comercio en un texto accesible (`"Cafetería Andén — Centro"` o `", seleccionado"`; el grupo, `"4 comercios"`).
 
-**En escritorio** (`09-descubrir-desktop`), el mapa ocupa la columna derecha, con el botón "Centrar en mi ubicación" con texto y una tarjeta flotante chica junto al marcador ("Cafetería Andén", "★ 4,6 · 350 m · Ver ficha").
+**En escritorio** (`09-descubrir-desktop`), el mapa ocupa la columna derecha fija al hacer scroll, con el botón "Centrar en mi ubicación" con texto y la tarjeta flotante abajo del mapa.
 
-**Estados:** mapa sin comercios en la zona y error de teselas: **sin diseño**. Sin ubicación: el banner de `09e` (dibujado solo en la lista).
+**Estados:** decididos en `#97`: zona sin comercios ("No encontramos comercios en esta zona." y "Limpiar filtros" si hay filtros activos), área mayor a `1°` ("Acercá el mapa para ver comercios en esta zona."), resultados truncados y error de carga ("No pudimos cargar el mapa" con "Reintentar"). Error de teselas: **sin diseño**. Sin ubicación: el banner de `09e` (dibujado solo en la lista).
 
 ### HU-04 — Ver la ficha y el menú de un comercio
 
@@ -307,7 +307,7 @@ Cada marcador es un botón con el nombre del comercio como `aria-label` ("Cafete
 
 ### HU-05 — Abrir la ubicación en Google Maps
 
-- **Tableros:** `09d-ficha-mobile` (botón "Cómo llegar"); también en `03-menu-mobile` y `03-menu-desktop`.
+- **Tableros:** `09d-ficha-mobile` (botón "Cómo llegar"); también en `03-menu-mobile`, `03-menu-desktop` y en la tarjeta flotante del mapa (`09c-mapa-mobile`).
 - **Reglas:** ninguna.
 - **Ticket:** [#97](https://github.com/zgfnicolas/cartio/issues/97) (12.4).
 
@@ -784,7 +784,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 | 8 | Favorito marcado | Corazón relleno `orange` en la tarjeta; Secundario "Favorito" en la ficha | Corazón con un `Check` y fondo `blue-soft` | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198): corazón relleno `orange` en la tarjeta (fase 2) y Secundario "Favorito" en la ficha (fase 3), sin token nuevo |
 | 9 | Íconos de tipo de comercio | El artefacto no muestra íconos en los chips ni en los badges de tipo | Sin íconos | [#189](https://github.com/zgfnicolas/cartio/issues/189) (9.6) agrega algo que el artefacto no tiene: si se hace, se suma al artefacto |
 | 10 | Filtros en el celular | Hoja inferior con todas las secciones y "Ver 6 comercios" | Barra de chips y diálogo "Más filtros" | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198) (fase 2): hoja inferior con las seis secciones y la fila de chips sin recortes. El botón dice "Ver comercios" sin el número: la API no da el total sin pedir la lista |
-| 11 | Lista y mapa | Barra segmentada "Lista \| Mapa" en Comercios; en escritorio, filtros, lista y mapa en tres columnas | Solo lista | [#97](https://github.com/zgfnicolas/cartio/issues/97) (12.4) |
+| 11 | Lista y mapa | Barra segmentada "Lista \| Mapa" en Comercios; en escritorio, filtros, lista y mapa en tres columnas | Solo lista | Resuelta en [#97](https://github.com/zgfnicolas/cartio/issues/97) (12.4): en móvil/tablet lleva la barra "Lista \| Mapa" arriba de los chips (`?view=map`) sin montar Leaflet hasta abrir "Mapa". En escritorio usa dos columnas (lista a la izquierda con tarjeta resaltada en `blue` y mapa fijo a la derecha) conservando la fila horizontal y hoja de filtros, y la tarjeta flotante va abajo del mapa con "Ver ficha" y "Cómo llegar" |
 | 12 | Ficha del comercio | Pestañas "Menú \| Reseñas (38)", "Cómo llegar" y "Llamar", caja "Sumá sellos acá" y aviso de otras sucursales | Menú y reseñas en secciones seguidas, sin pestañas ni "Cómo llegar" | Pestañas "Menú \| Reseñas (N)" con la pestaña en la URL, "Llamar" y "Cómo llegar" (con la ubicación que ya trae la ficha): resueltos en [#198](https://github.com/zgfnicolas/cartio/issues/198) (fase 3). "Sumá sellos acá": [#81](https://github.com/zgfnicolas/cartio/issues/81) y [#80](https://github.com/zgfnicolas/cartio/issues/80). Otras sucursales: v1.0, la API no las relaciona |
 | 13 | Perfil | Tarjeta con iniciales, badge "Email verificado", lista Mi QR · Favoritos · Mis reseñas, "Cerrar sesión" y "Darme de baja" | Con subida de foto (#40, #74) y sin la lista de accesos | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198) (fase 4): tarjeta con avatar, email y "Email verificado", accesos (Mi QR y Favoritos; "Mis reseñas" cuando exista su pantalla), "Cerrar sesión" y "Darme de baja". La foto queda, como acción de la tarjeta (la pide la API, #40) |
 | 14 | Baja | Todo en una pantalla, con el botón Destructivo | Agrega un diálogo final "¿Seguro que querés darte de baja?" | Resuelta: la baja es su propia pantalla (`/perfil/baja`, [#198](https://github.com/zgfnicolas/cartio/issues/198)) y la confirmación extra sigue `design.md` (acción destructiva con confirmación). El dueño ve `12f` cuando la API responde que tiene un comercio |

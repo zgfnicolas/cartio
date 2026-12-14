@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildContentSecurityPolicy, parseStorageOrigin } from './security-headers';
+import {
+  DEFAULT_MAP_TILE_ORIGIN,
+  buildContentSecurityPolicy,
+  parseStorageOrigin,
+  parseTileOrigin,
+} from './security-headers';
 
 const storageOrigin = 'https://proyecto.supabase.co';
 
@@ -42,11 +47,42 @@ describe('parseStorageOrigin', () => {
   });
 });
 
+describe('parseTileOrigin', () => {
+  it('acepta la plantilla de OpenStreetMap y devuelve solo su origen', () => {
+    expect(parseTileOrigin('https://tile.openstreetmap.org/{z}/{x}/{y}.png', false)).toBe(
+      'https://tile.openstreetmap.org',
+    );
+    expect(parseTileOrigin('https://tiles.ejemplo.com/v1/{z}/{x}/{y}.png', false)).toBe(
+      'https://tiles.ejemplo.com',
+    );
+  });
+
+  it.each([
+    ['vacío', ''],
+    ['sin definir', undefined],
+    ['http en producción', 'http://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    ['comodín', 'https://*.openstreetmap.org/{z}/{x}/{y}.png'],
+    ['credenciales', 'https://user@tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    ['texto suelto', 'tile.openstreetmap.org'],
+  ])('%s → respaldo de OpenStreetMap', (_case, value) => {
+    expect(parseTileOrigin(value, false)).toBe(DEFAULT_MAP_TILE_ORIGIN);
+  });
+
+  it('acepta http solo en desarrollo para teselas locales', () => {
+    expect(parseTileOrigin('http://127.0.0.1:8080/{z}/{x}/{y}.png', true)).toBe(
+      'http://127.0.0.1:8080',
+    );
+    expect(parseTileOrigin('http://127.0.0.1:8080/{z}/{x}/{y}.png', false)).toBe(
+      DEFAULT_MAP_TILE_ORIGIN,
+    );
+  });
+});
+
 describe('buildContentSecurityPolicy', () => {
-  it('sin origen de Storage es la CSP de siempre', () => {
+  it('sin origen de Storage es la CSP de siempre con teselas de OpenStreetMap', () => {
     expect(buildContentSecurityPolicy('abc', false)).toBe(
       "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval'; " +
-        "style-src 'self' 'nonce-abc'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; " +
+        "style-src 'self' 'nonce-abc'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; font-src 'self'; " +
         "connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; " +
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
     );
@@ -85,7 +121,7 @@ describe('buildContentSecurityPolicy', () => {
     const withStorage = directivesOf(buildContentSecurityPolicy('abc', false, storageOrigin));
 
     expect(withStorage.get('img-src')).toBe(
-      `'self' data: blob: https://*.supabase.co ${storageOrigin}`,
+      `'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org ${storageOrigin}`,
     );
     expect(withStorage.get('connect-src')).toBe(`'self' ${storageOrigin}`);
     expect([...withStorage.keys()]).toEqual([...without.keys()]);
@@ -94,5 +130,15 @@ describe('buildContentSecurityPolicy', () => {
       expect(sources, name).toBe(without.get(name));
       expect(sources, name).not.toContain(storageOrigin);
     }
+  });
+
+  it('permite un origen de teselas distinto solo en img-src', () => {
+    const custom = directivesOf(
+      buildContentSecurityPolicy('abc', false, undefined, 'https://tiles.ejemplo.com'),
+    );
+    expect(custom.get('img-src')).toBe(
+      "'self' data: blob: https://*.supabase.co https://tiles.ejemplo.com",
+    );
+    expect(custom.get('connect-src')).toBe("'self'");
   });
 });

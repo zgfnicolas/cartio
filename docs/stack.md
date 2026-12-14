@@ -93,9 +93,9 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
 | tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
 | lucide-react | 1.70.0 | — | Íconos | Instalada el 2026-12-05 (#70) con 29 días; cumple el mes desde el 2026-12-06 |
-| leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Solo en el navegador: `next/dynamic` con `ssr: false` |
-| react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141) |
-| react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license") |
+| leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Instalada el 2026-12-13 (#97), sin avisos. Solo en el navegador: `next/dynamic` con `ssr: false` |
+| react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141). Instalada el 2026-12-13 (#97), sin avisos |
+| react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license"). Instalada el 2026-12-13 (#97), sin avisos |
 | barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. Instalada el 2026-12-11 (#80), sin avisos. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
 | qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Instalada el 2026-12-11 (#79), sin avisos. Descartado: `qrcode`, con repo inactivo |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
@@ -106,7 +106,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | vitest | 5.1.0 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |
 | vite | 8.4.0 | 8.3.7 | Peer de Vitest, solo para los tests | Ya no es el bundler. La misma versión que la API |
 | @vitejs/plugin-react | 6.2.1 | — | JSX en Vitest | Peer `vite ^8` |
-| @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | — |
+| @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | `@types/leaflet` instalada el 2026-12-13 (#97), sin avisos |
 
 Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs/design.md`).
 

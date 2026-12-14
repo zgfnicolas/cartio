@@ -277,10 +277,13 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     expect(article.textContent).toContain('Wi-Fi · Mesas afuera');
     expect(article.textContent).toContain('Efectivo · Transferencia o QR');
 
-    // Acciones (P6): "Cómo llegar", "Llamar", WhatsApp y redes.
-    expect(screen.getByRole('link', { name: 'Cómo llegar' }).getAttribute('href')).toBe(
+    // Acciones (P6 / HU-05): "Cómo llegar", "Llamar", WhatsApp y redes.
+    const directionsLink = screen.getByRole('link', { name: 'Cómo llegar' });
+    expect(directionsLink.getAttribute('href')).toBe(
       'https://www.google.com/maps/dir/?api=1&destination=-34.6037%2C-58.3816',
     );
+    expect(directionsLink.getAttribute('target')).toBe('_blank');
+    expect(directionsLink.getAttribute('rel')).toBe('noopener noreferrer');
     expect(
       screen.getByRole('link', { name: 'Llamar al +54 11 4321-0000' }).getAttribute('href'),
     ).toBe('tel:+541143210000');
