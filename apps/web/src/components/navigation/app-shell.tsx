@@ -25,6 +25,7 @@ const routesWithoutNavigation = [
   routes.setPassword,
   routes.verifyEmail,
   routes.cashier,
+  routes.ownerPanel,
 ] as const;
 
 /**

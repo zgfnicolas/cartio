@@ -28,6 +28,7 @@ const userId = '8b8a59a9-3bee-4aed-9dab-de409c83d2ab';
 function setup() {
   const repository = {
     findPublicBySlug: vi.fn<MerchantRepository['findPublicBySlug']>().mockResolvedValue(merchant),
+    findOwnedById: vi.fn<MerchantRepository['findOwnedById']>().mockResolvedValue(merchant),
     findMembership: vi.fn<MerchantRepository['findMembership']>().mockResolvedValue(null),
     updateOwnedProfile: vi
       .fn<MerchantRepository['updateOwnedProfile']>()
@@ -43,6 +44,17 @@ function setup() {
 }
 
 describe('ficha y perfil del comercio', () => {
+  it('hu27 consulta el perfil autorizado del dueño', async () => {
+    const { service, repository } = setup();
+    await expect(service.getOwnedProfile(userId, merchant.id)).resolves.toMatchObject({
+      id: merchant.id,
+    });
+    expect(repository.findOwnedById).toHaveBeenCalledExactlyOnceWith(userId, merchant.id);
+    repository.findOwnedById.mockResolvedValueOnce(undefined);
+    await expect(service.getOwnedProfile(userId, merchant.id)).rejects.toBeInstanceOf(
+      MerchantProfileNotFoundError,
+    );
+  });
   it('rn41 expone coordenadas y conserva una franja nocturna en HH:mm', async () => {
     const { service } = setup();
     await expect(service.getPublicProfile(merchant.slug)).resolves.toMatchObject({

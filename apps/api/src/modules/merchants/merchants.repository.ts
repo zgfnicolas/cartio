@@ -103,6 +103,21 @@ export type MerchantImageTransaction = ReturnType<typeof createMerchantImageTran
 
 export function createMerchantRepository(db: Db) {
   return {
+    async findOwnedById(userId: string, merchantId: string) {
+      const [merchant] = await db
+        .select(publicColumns)
+        .from(merchants)
+        .innerJoin(
+          merchantMembers,
+          and(
+            eq(merchantMembers.merchantId, merchants.id),
+            eq(merchantMembers.userId, userId),
+            eq(merchantMembers.role, 'owner'),
+          ),
+        )
+        .where(and(eq(merchants.id, merchantId), eq(merchants.active, true)));
+      return merchant && { ...merchant, openingHours: await findOpeningHours(db, merchant.id) };
+    },
     async findPublicBySlug(slug: string) {
       const [merchant] = await db
         .select(publicColumns)

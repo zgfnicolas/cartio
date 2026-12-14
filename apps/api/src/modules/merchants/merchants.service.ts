@@ -52,7 +52,11 @@ function toProfile(
 export function createMerchantService(
   repository: Pick<
     MerchantRepository,
-    'findMembership' | 'findPublicBySlug' | 'updateOwnedProfile' | 'replaceOpeningHours'
+    | 'findMembership'
+    | 'findPublicBySlug'
+    | 'findOwnedById'
+    | 'updateOwnedProfile'
+    | 'replaceOpeningHours'
   >,
   storage: Pick<ImageStorage, 'publicUrl'>,
   now: () => Date = () => new Date(),
@@ -73,6 +77,10 @@ export function createMerchantService(
 
     async getPublicProfile(slug: string) {
       return present(await repository.findPublicBySlug(slug));
+    },
+
+    async getOwnedProfile(userId: string, merchantId: string) {
+      return present(await repository.findOwnedById(userId, merchantId));
     },
 
     async updateProfile(userId: string, merchantId: string, patch: UpdateMerchantProfileRequest) {
