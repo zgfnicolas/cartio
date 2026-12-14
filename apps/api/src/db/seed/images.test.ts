@@ -85,7 +85,7 @@ describe('uploadSeedImages', () => {
         sleep: noSleep(waits),
       }),
     ).resolves.toEqual({ uploaded: 1, bytes: 1 });
-    expect(waits).toEqual([250, 500]); // espera creciente entre intentos
+    expect(waits).toEqual([1000, 2000]); // espera creciente entre intentos
 
     const broken = fakeUploader(10);
     await expect(
