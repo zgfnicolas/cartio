@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
 };
 
-const lastUpdated = { iso: '2026-12-08', label: '8 de diciembre de 2026' };
+const lastUpdated = { iso: '2026-12-13', label: '13 de diciembre de 2026' };
 
 const sections = [
   { id: 'responsable', title: 'Quién es responsable de tus datos' },
@@ -109,8 +109,9 @@ export default function TermsPage() {
             <strong>Favoritos</strong>, para que encuentres rápido tus Comercios.
           </li>
           <li>
-            <strong>Consultas al asistente</strong> y sus respuestas, para contestarte y controlar
-            el límite de uso diario. Se borran a los 30 días.
+            <strong>Consultas al asistente</strong> y el mensaje final, para procesar tu pregunta y
+            controlar el límite de uso diario. Se purgan al iniciar otra consulta cuando superan los
+            30 días; si no volvés a usar el asistente, pueden quedar guardadas más tiempo.
           </li>
           <li>
             <strong>Dirección IP</strong>, para limitar los intentos repetidos y proteger el
@@ -118,6 +119,13 @@ export default function TermsPage() {
             datos de tu navegador (como su versión).
           </li>
         </ul>
+        <p>
+          El texto de tu pregunta y los datos públicos necesarios para responder se envían a{' '}
+          <strong>Groq</strong>. No enviamos tu nombre, email ni tus coordenadas. Si usás una
+          búsqueda cercana, Groq puede recibir la distancia calculada hasta los Comercios; la API
+          usa tu ubicación solo para esa búsqueda y no la guarda. No detectamos automáticamente los
+          datos personales que escribas, así que evitá incluir información que no quieras compartir.
+        </p>
         <p>
           <strong>Tu ubicación</strong> se usa solo para ordenar los Comercios por cercanía y para
           validar la visita cuando escaneás el QR del Comercio. No la guardamos y nunca viaja en las

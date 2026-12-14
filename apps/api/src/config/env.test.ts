@@ -19,6 +19,54 @@ describe('loadEnv', () => {
     assert.equal(env.JWT_SECRET, undefined);
     assert.equal(env.REFRESH_TOKEN_TTL_DAYS, 7);
     assert.equal(env.DATABASE_URL, 'postgresql://cartio:cartio@localhost:5432/cartio');
+    assert.equal(env.LLM_BASE_URL, 'https://api.groq.com/openai/v1');
+    assert.equal(env.LLM_API_KEY, undefined);
+    assert.equal(env.LLM_MODEL, 'openai/gpt-oss-120b');
+    assert.equal(env.LLM_FALLBACK_MODEL, 'openai/gpt-oss-20b');
+  });
+
+  it('en producción exige la clave de Groq sin exponerla', () => {
+    assert.throws(
+      () =>
+        loadEnv({
+          ...PRODUCTION_BASE,
+          JWT_SECRET: LONG_SECRET,
+          PROXY_SECRET: LONG_SECRET,
+        }),
+      (error: Error) => {
+        assert.match(error.message, /- LLM_API_KEY: falta/);
+        assert.ok(!error.message.includes(LONG_SECRET));
+        return true;
+      },
+    );
+
+    assert.equal(
+      loadEnv({
+        ...PRODUCTION_BASE,
+        JWT_SECRET: LONG_SECRET,
+        PROXY_SECRET: LONG_SECRET,
+        LLM_API_KEY: 'groq-test-key-not-real',
+      }).LLM_API_KEY,
+      'groq-test-key-not-real',
+    );
+  });
+
+  it('rechaza endpoints LLM sin HTTPS y nombres de modelo malformados', () => {
+    assert.throws(
+      () =>
+        loadEnv({
+          LLM_BASE_URL: 'http://api.groq.com/openai/v1',
+          LLM_MODEL: 'modelo con espacios',
+          LLM_FALLBACK_MODEL: 'otro\nmodelo',
+        }),
+      (error: Error) => {
+        assert.match(error.message, /- LLM_BASE_URL: /);
+        assert.match(error.message, /- LLM_MODEL: /);
+        assert.match(error.message, /- LLM_FALLBACK_MODEL: /);
+        assert.ok(!error.message.includes('modelo con espacios'));
+        return true;
+      },
+    );
   });
 
   it('acepta un vencimiento de refresh configurable en días', () => {
@@ -157,7 +205,12 @@ describe('loadEnv', () => {
   });
 
   it('acepta un PROXY_SECRET de 32 caracteres o más en producción', () => {
-    const env = loadEnv({ ...PRODUCTION_BASE, JWT_SECRET: LONG_SECRET, PROXY_SECRET: LONG_SECRET });
+    const env = loadEnv({
+      ...PRODUCTION_BASE,
+      JWT_SECRET: LONG_SECRET,
+      PROXY_SECRET: LONG_SECRET,
+      LLM_API_KEY: 'groq-test-key-not-real',
+    });
     assert.equal(env.PROXY_SECRET, LONG_SECRET);
   });
 
@@ -166,6 +219,7 @@ describe('loadEnv', () => {
       ...PRODUCTION_BASE,
       PROXY_SECRET: LONG_SECRET,
       JWT_SECRET: LONG_SECRET,
+      LLM_API_KEY: 'groq-test-key-not-real',
     });
     assert.equal(env.JWT_SECRET, LONG_SECRET);
   });

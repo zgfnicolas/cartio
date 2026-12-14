@@ -15,6 +15,21 @@ import {
   createEmbeddingTaskQueue,
   passageEmbedder,
 } from './modules/assistant/assistant-embeddings.ts';
+import { createAssistantController } from './modules/assistant/assistant.controller.ts';
+import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
+import {
+  AssistantLoopError,
+  AssistantProviderError,
+} from './modules/assistant/assistant-loop.errors.ts';
+import {
+  createAssistantLoopService,
+  type AssistantCompletionClient,
+} from './modules/assistant/assistant-loop.service.ts';
+import { createAssistantQuotaRepository } from './modules/assistant/assistant-quota.repository.ts';
+import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
+import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
+import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
 import {
   createAdminMerchantRepository,
   createAdminMerchantTransaction,
@@ -91,6 +106,10 @@ import { createStampProgramService } from './modules/stamps/stamps-program.servi
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createMenuAssistantRepository } from './modules/menu/menu-assistant.repository.ts';
+import { createMenuAssistantService } from './modules/menu/menu-assistant.service.ts';
+import { createMerchantAssistantRepository } from './modules/merchants/merchants-assistant.repository.ts';
+import { createMerchantAssistantService } from './modules/merchants/merchants-assistant.service.ts';
 import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
 import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
@@ -109,6 +128,8 @@ import { createReviewRepliesService } from './modules/reviews/reviews-replies.se
 import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
 import { createReviewsService } from './modules/reviews/reviews.service.ts';
+import { createReviewsAssistantRepository } from './modules/reviews/reviews-assistant.repository.ts';
+import { createReviewsAssistantService } from './modules/reviews/reviews-assistant.service.ts';
 import { createCheckoutRepository } from './modules/stamps/stamps-checkout.repository.ts';
 import {
   createCheckoutRouter,
@@ -260,6 +281,86 @@ const visitVoidService = createVisitVoidService({
   logger,
 });
 const visitHistoryService = createVisitHistoryService(createVisitHistoryRepository(db));
+const menuAssistantService = createMenuAssistantService({
+  repository: createMenuAssistantRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+});
+const merchantAssistantService = createMerchantAssistantService({
+  repository: createMerchantAssistantRepository(db),
+  timeZone: env.BUSINESS_TZ,
+});
+const reviewsAssistantService = createReviewsAssistantService({
+  repository: createReviewsAssistantRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+});
+const assistantTools = createAssistantTools(
+  {
+    searchMenuItems: (input, location) =>
+      menuAssistantService.searchItems(
+        {
+          query: input.query,
+          near: input.near,
+          limit: input.limit,
+          ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
+        },
+        location,
+      ),
+    searchMerchants: (input, location) =>
+      merchantAssistantService.search(
+        {
+          openNow: input.openNow,
+          near: input.near,
+          limit: input.limit,
+          ...(input.query !== undefined && { query: input.query }),
+          ...(input.type !== undefined && { type: input.type }),
+        },
+        location,
+      ),
+    searchReviews: (input) =>
+      reviewsAssistantService.search({
+        query: input.query,
+        limit: input.limit,
+        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
+      }),
+    getMerchantProfile: (merchantId) => merchantAssistantService.getPublicSummary(merchantId),
+    getMerchantMenu: (merchantId) => menuAssistantService.getAvailableByMerchant(merchantId),
+  },
+  {
+    onToolError: (tool, error) =>
+      logger.warn(
+        {
+          event: 'assistant.tool_failed',
+          tool,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Falló una herramienta del asistente',
+      ),
+  },
+);
+const completionClient: AssistantCompletionClient = createGroqCompletionClient(env) ?? {
+  createChatCompletion: () => Promise.reject(new AssistantProviderError('unavailable')),
+};
+const assistantService = createAssistantService({
+  quota: createAssistantQuotaService({
+    repository: createAssistantQuotaRepository(db),
+    timeZone: env.BUSINESS_TZ,
+  }),
+  loop: createAssistantLoopService({
+    client: completionClient,
+    tools: assistantTools,
+    model: env.LLM_MODEL,
+    fallbackModel: env.LLM_FALLBACK_MODEL,
+  }),
+  logger,
+});
+const assistantShutdown = new AbortController();
+const assistant = createAssistantRouter({
+  handleQuery: createAssistantController({
+    service: assistantService,
+    shutdownSignal: assistantShutdown.signal,
+  }),
+  authenticate: authenticate ?? authUnavailable,
+});
 const profile = createProfileRouter({
   service: createProfileService({
     repository: createProfileRepository(db),
@@ -467,6 +568,7 @@ const app = createApp({
     }),
     authenticate ?? authUnavailable,
   ),
+  assistant,
 });
 
 const server = createServer(app);
@@ -482,6 +584,7 @@ process.once('SIGTERM', () => {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info('Apagado ordenado iniciado');
+  assistantShutdown.abort(new AssistantLoopError('shutting_down'));
 
   const forceExit = setTimeout(() => {
     logger.error('Se agotó el tiempo para cerrar el servidor');

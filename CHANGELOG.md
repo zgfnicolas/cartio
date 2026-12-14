@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Bucle del asistente, cuota y SSE (#101, Spec #26):
+  - `POST /api/v1/assistant/queries` para Clientes autenticados y verificados, con cuota persistente de 20 respuestas por día argentino, 3 por minuto y una consulta activa;
+  - adaptador Groq con bucle acotado, validación Zod de argumentos y salida, fallback ante fallos transitorios no-429 y cancelación por deadline, desconexión y `SIGTERM`;
+  - citas verificadas contra los resultados de las herramientas y tarjetas construidas por el servidor; salida inválida o sin evidencia produce abstención;
+  - stream SSE con estados, heartbeat, backpressure y un único evento terminal; los errores anteriores al stream conservan su status HTTP y los posteriores se expresan como evento `error`.
 - Panel del dueño para editar perfil, imágenes y horarios del comercio (#88).
 - Selector de ubicación en el mapa (#98, spec #25): componente reutilizable `LocationPicker` (`next/dynamic` con `ssr: false`) con marcador naranja arrastrable, click en el mapa, campos numéricos Latitud/Longitud sincronizados y validados con `merchantLocationSchema` (6 decimales, RN-04), accesibilidad por teclado (RNF-05) y tests con `axe-core`, listo para integrarse en el alta del administrador (#92) y el perfil del dueño (#88).
 - Mapa interactivo de comercios y "Cómo llegar" (#97, spec #25): vista de mapa con Leaflet, OpenStreetMap y agrupación de marcadores (`react-leaflet` + `react-leaflet-cluster`, cargado de forma diferida con `ssr: false` y CSS en `@layer vendor`), CSP actualizada para teselas OSM, barra "Lista | Mapa" (`?view=map`) en celular y vista dividida en escritorio, recarga del viewport al moverse respetando filtros, tarjeta flotante con "Ver ficha" y "Cómo llegar" (HU-03, HU-05).

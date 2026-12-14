@@ -39,6 +39,12 @@ describe('app', () => {
     assert.ok('/api/v1/auth/login' in document.paths);
     assert.ok('/api/v1/auth/refresh' in document.paths);
     assert.ok('/api/v1/auth/logout' in document.paths);
+    assert.ok('/api/v1/assistant/queries' in document.paths);
+    assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['200']);
+    assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['409']);
+    assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['502']);
+    assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['503']);
+    assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['504']);
     for (const path of [
       '/api/v1/auth/register',
       '/api/v1/auth/login',
