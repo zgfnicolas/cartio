@@ -123,7 +123,9 @@ const modelTools = ASSISTANT_TOOL_DEFINITIONS.map((definition) => ({
   function: {
     name: definition.name,
     description: definition.description,
-    parameters: z.toJSONSchema(definition.parameters),
+    // Esquema de entrada: los campos con `.default()` no van en `required`. Groq valida los
+    // argumentos contra este esquema y rechaza con `tool_use_failed` si falta alguno (#254).
+    parameters: z.toJSONSchema(definition.parameters, { io: 'input' }),
   },
 }));
 

@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Corregido
+- El asistente ya no responde "no disponible" cuando el modelo omite un argumento opcional de una herramienta (#254). El esquema que se manda a Groq ya no exige los campos que tienen un valor por defecto (`near`, `openNow`, `limit`). Groq rechazaba esas llamadas con `400 tool_use_failed`.
+
 ## [0.2.0-beta.1] - 2026-12-14
 
 Primera versión en producción (#206, Spec #204): `cartio-ar.vercel.app` desplegada desde `main`, con el mismo seed de demo que los otros entornos. Es una prerelease: el MVP sigue siendo la `0.2.0` (#108).
