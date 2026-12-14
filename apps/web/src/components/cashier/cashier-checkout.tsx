@@ -93,6 +93,7 @@ type Props = {
   operatorName: string;
   Scanner?: ComponentType<QrCameraScannerProps>;
   onAccessLost: () => void;
+  onOpenRedemptions: () => void;
 };
 
 export function CashierCheckout({
@@ -100,6 +101,7 @@ export function CashierCheckout({
   operatorName,
   Scanner = CameraScanner,
   onAccessLost,
+  onOpenRedemptions,
 }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'start' });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -221,6 +223,9 @@ export function CashierCheckout({
           <Button size="cashier" variant="secondary" onClick={openCamera}>
             <ScanLine aria-hidden="true" />
             Escanear QR del cliente
+          </Button>
+          <Button size="cashier" variant="secondary" onClick={onOpenRedemptions}>
+            Entregar canje con código
           </Button>
         </div>
       );

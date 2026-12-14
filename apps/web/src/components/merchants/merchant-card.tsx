@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import {
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
@@ -21,6 +22,8 @@ export type MerchantCardProps = {
   priority?: boolean;
   favoriteAction?: ReactNode;
   distanceMeters?: number | undefined;
+  /** Resalta la tarjeta cuando el comercio está elegido en el mapa (`09-descubrir-desktop`). */
+  selected?: boolean | undefined;
 };
 
 /** Separador "·" entre datos de una misma línea; decorativo. */
@@ -40,6 +43,7 @@ export function MerchantCard({
   priority = false,
   favoriteAction,
   distanceMeters,
+  selected = false,
 }: MerchantCardProps) {
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
@@ -48,7 +52,10 @@ export function MerchantCard({
       : null;
 
   return (
-    <Card interactive className="relative h-full p-0">
+    <Card
+      interactive
+      className={cn('relative h-full p-0', selected && 'border-blue ring-2 ring-blue')}
+    >
       <Link
         href={merchantPath(merchant.slug)}
         className="flex flex-1 flex-col gap-3 rounded-md p-4 focus-visible:-outline-offset-4"

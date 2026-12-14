@@ -2,7 +2,7 @@
 
 import { merchantMembershipSchema } from '@cartio/shared';
 import Link from 'next/link';
-import { type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { cashierPath, routes } from '@/lib/routes';
 import { CashierCheckout } from './cashier-checkout';
+import { CashierRedemptions } from './cashier-redemptions';
 
 type Props = { merchantId?: string; Scanner?: ComponentType<QrCameraScannerProps> };
 
@@ -20,6 +21,8 @@ function accessDenied(error: unknown) {
 }
 
 export function CashierScreen({ merchantId, Scanner }: Props) {
+  const [redemptionsOpen, setRedemptionsOpen] = useState(false);
+  const [deliveryPending, setDeliveryPending] = useState(false);
   const user = useCurrentUser();
   const profile = user.data;
   const canOperate = profile?.role === 'customer' && profile.emailVerified;
@@ -41,12 +44,14 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
               Modo caja{profile && selected ? ` · ${profile.name}` : ''}
             </p>
           </div>
-          <Link
-            href={routes.profile}
-            className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
-          >
-            Salir
-          </Link>
+          {!deliveryPending && (
+            <Link
+              href={routes.profile}
+              className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
+            >
+              Salir
+            </Link>
+          )}
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
@@ -93,22 +98,38 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
             </>
           ) : (
             <>
-              <Link
-                href={routes.cashier}
-                className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
-              >
-                Cambiar de comercio
-              </Link>
-              <CashierCheckout
-                key={selected.merchantId}
-                merchantId={selected.merchantId}
-                operatorName={profile.name}
-                {...(Scanner ? { Scanner } : {})}
-                onAccessLost={() => {
-                  void user.refetch();
-                  void memberships.refetch();
-                }}
-              />
+              {!deliveryPending && (
+                <Link
+                  href={routes.cashier}
+                  className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
+                >
+                  Cambiar de comercio
+                </Link>
+              )}
+              {redemptionsOpen ? (
+                <CashierRedemptions
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  onExit={() => setRedemptionsOpen(false)}
+                  onDeliveryPendingChange={setDeliveryPending}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              ) : (
+                <CashierCheckout
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  operatorName={profile.name}
+                  onOpenRedemptions={() => setRedemptionsOpen(true)}
+                  {...(Scanner ? { Scanner } : {})}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              )}
             </>
           )
         ) : (

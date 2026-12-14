@@ -7,6 +7,7 @@ import {
   buildContentSecurityPolicy,
   createNonce,
   parseStorageOrigin,
+  parseTileOrigin,
 } from '@/lib/security-headers';
 
 export function proxy(request: NextRequest) {
@@ -14,7 +15,8 @@ export function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === 'development';
   // Solo de servidor: el origen de Supabase Storage para la foto de perfil (plan #74).
   const storageOrigin = parseStorageOrigin(process.env.STORAGE_ORIGIN, isDev);
-  const csp = buildContentSecurityPolicy(nonce, isDev, storageOrigin);
+  const tileOrigin = parseTileOrigin(process.env.NEXT_PUBLIC_MAP_TILES_URL, isDev);
+  const csp = buildContentSecurityPolicy(nonce, isDev, storageOrigin, tileOrigin);
 
   // Next lee el nonce de la CSP del pedido y lo pone en sus scripts al renderizar.
   const requestHeaders = new Headers(request.headers);
