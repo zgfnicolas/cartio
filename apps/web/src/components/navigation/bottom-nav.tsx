@@ -1,5 +1,6 @@
 import { LogIn, User, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import type { NavigationAccount, NavigationItem } from '@/lib/navigation/destinations';
@@ -7,7 +8,10 @@ import { cn } from '@/lib/utils';
 
 export type BottomNavProps = {
   items: NavigationItem[];
-  account: NavigationAccount;
+  /** El lugar de la cuenta al final de la barra; el panel del dueño no lo lleva. */
+  account?: NavigationAccount;
+  /** Un último lugar propio, como "Más" en el panel del dueño. */
+  children?: ReactNode;
 };
 
 /**
@@ -49,7 +53,7 @@ function BottomNavLink({
  * `md` la reemplaza la barra superior. Su nombre difiere del de la barra superior porque en jsdom
  * (sin CSS) conviven las dos, y dos regiones de navegación no pueden llamarse igual.
  */
-export function BottomNav({ items, account }: BottomNavProps) {
+export function BottomNav({ items, account, children }: BottomNavProps) {
   return (
     <nav
       aria-label="Principal, barra inferior"
@@ -64,24 +68,27 @@ export function BottomNav({ items, account }: BottomNavProps) {
             <BottomNavLink {...item} />
           </li>
         ))}
-        <li>
-          {account.kind === 'checking' ? (
-            <div aria-busy="true" className="flex h-full flex-col items-center justify-center">
-              <span className="sr-only">Cargando tu sesión…</span>
-              <Skeleton className="size-6 rounded-full" />
-              <Skeleton className="mt-1 h-2.5 w-10" />
-            </div>
-          ) : account.kind === 'visitor' ? (
-            <BottomNavLink href={account.href} label="Ingresar" icon={LogIn} current={false} />
-          ) : (
-            <BottomNavLink
-              href={account.href}
-              label="Perfil"
-              icon={User}
-              current={account.current}
-            />
-          )}
-        </li>
+        {account && (
+          <li>
+            {account.kind === 'checking' ? (
+              <div aria-busy="true" className="flex h-full flex-col items-center justify-center">
+                <span className="sr-only">Cargando tu sesión…</span>
+                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="mt-1 h-2.5 w-10" />
+              </div>
+            ) : account.kind === 'visitor' ? (
+              <BottomNavLink href={account.href} label="Ingresar" icon={LogIn} current={false} />
+            ) : (
+              <BottomNavLink
+                href={account.href}
+                label="Perfil"
+                icon={User}
+                current={account.current}
+              />
+            )}
+          </li>
+        )}
+        {children !== undefined && <li>{children}</li>}
       </ul>
     </nav>
   );

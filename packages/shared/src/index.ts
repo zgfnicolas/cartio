@@ -231,6 +231,7 @@ export {
   addMerchantStaffRequestSchema,
   merchantStaffListResponseSchema,
   merchantStaffMemberSchema,
+  type MerchantStaffListResponse,
   type MerchantStaffMember,
 } from './merchant-staff.ts';
 export {
@@ -284,8 +285,12 @@ export {
 } from './rewards.ts';
 export {
   customerVisitHistoryResponseSchema,
+  merchantVisitHistoryQuerySchema,
   merchantVisitHistoryResponseSchema,
+  merchantVisitSchema,
   visitHistoryQuerySchema,
+  type MerchantVisit,
+  type MerchantVisitHistoryQuery,
   type VisitHistoryQuery,
 } from './visit-history.ts';
 export {

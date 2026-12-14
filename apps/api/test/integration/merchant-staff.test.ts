@@ -57,6 +57,7 @@ function setup() {
           }),
         ),
       consumeLookupQuota: (ownerId) => quota.consumeStaffLookup(ownerId),
+      remainingLookups: (ownerId) => quota.remainingStaffLookups(ownerId),
       logger,
       now,
     }),
@@ -123,20 +124,28 @@ describe('gestión de empleados del comercio', () => {
     const employeeToken = await tokenFor(employee);
     const access = (id: string) =>
       http.get(`${root}/${id}/test-staff-access`).auth(employeeToken, { type: 'bearer' });
-    const member = { userId: employee.id, name: employee.name, email: employee.email };
+    const member = {
+      userId: employee.id,
+      name: employee.name,
+      email: employee.email,
+      since: expect.any(String) as string,
+    };
 
     await access(merchant.id).expect(404).expect('Content-Type', problem);
     expect(
       merchantStaffMemberSchema.parse((await add(' CAJA@Example.Test ').expect(201)).body),
     ).toEqual(member);
     const response = await list().expect(200).expect('Cache-Control', 'no-store');
-    expect(merchantStaffListResponseSchema.parse(response.body)).toEqual({ staff: [member] });
+    expect(merchantStaffListResponseSchema.parse(response.body)).toEqual({
+      staff: [member],
+      lookupsRemaining: 19,
+    });
     await access(merchant.id).expect(204);
     await remove(owner.id).expect(404).expect('Content-Type', problem);
     await remove(employee.id).expect(204);
     await access(merchant.id).expect(404).expect('Content-Type', problem);
     await access(second.id).expect(204);
-    await list().expect(200, { staff: [] });
+    await list().expect(200, { staff: [], lookupsRemaining: 19 });
     expect(logger.info.mock.calls).toEqual([
       [
         { event: 'staff.added', ownerId: owner.id, merchantId: merchant.id, userId: employee.id },
@@ -172,23 +181,25 @@ describe('gestión de empleados del comercio', () => {
       });
     }
     await add('sin-arroba').expect(400).expect('Content-Type', problem);
-    await list().expect(200, { staff: [] });
+    await list().expect(200, { staff: [], lookupsRemaining: 16 });
     expect(logger.info).not.toHaveBeenCalled();
   });
 
   it('rnf08 limita a 20 búsquedas entre comercios de un mismo dueño y vence con el reloj', async () => {
-    const { add, clock, owner, http, tokenFor } = await setupOwnedMerchant();
+    const { add, list, clock, owner, http, tokenFor } = await setupOwnedMerchant();
     const second = await createMerchant(db);
     await createMerchantMember(db, second.id, { userId: owner.id, role: 'owner' });
     const independent = await createMerchant(db);
     const otherOwner = await createUser(db, { emailVerifiedAt: clock.now() });
     await createMerchantMember(db, independent.id, { userId: otherOwner.id, role: 'owner' });
     const email = 'inexistente@example.test';
+    await list().expect(200, { staff: [], lookupsRemaining: 20 });
     for (let attempt = 0; attempt < 20; attempt += 1) {
       await add(email, attempt % 2 ? second.id : undefined)
         .expect(404)
         .expect('Content-Type', problem);
     }
+    await list().expect(200, { staff: [], lookupsRemaining: 0 });
     await add(email, second.id)
       .expect(429)
       .expect('Retry-After', '3600')

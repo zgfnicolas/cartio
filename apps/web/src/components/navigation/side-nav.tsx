@@ -18,14 +18,14 @@ export type SideNavProps = {
 
 /**
  * Panel lateral del dueño y del administrador (docs/screens.md › Navegación): columna `paper` de
- * 250 px con el actual en `orange-soft`, borde y sombra. Todavía no lo monta ninguna ruta: lo hacen
- * los tickets del panel y de administración (plan #186, decisión 4).
+ * 250 px con el actual en `orange-soft`, borde y sombra. En el celular lo reemplaza la barra inferior del
+ * panel.
  */
 export function SideNav({ title, subtitle, items, footer }: SideNavProps) {
   return (
     <aside className="flex w-62.5 shrink-0 flex-col gap-6 border-r-2 border-ink bg-paper p-4">
       <BrandLink />
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 border-b-2 border-line-muted pb-3">
         {subtitle !== undefined && <p className="font-sans font-semibold">{subtitle}</p>}
         <p className="text-sm text-ink-muted">{title}</p>
       </div>
@@ -48,7 +48,7 @@ export function SideNav({ title, subtitle, items, footer }: SideNavProps) {
           ))}
         </ul>
       </nav>
-      {footer !== undefined && <div className="mt-auto">{footer}</div>}
+      {footer !== undefined && <div className="mt-auto flex flex-col gap-2">{footer}</div>}
     </aside>
   );
 }

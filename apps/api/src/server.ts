@@ -494,6 +494,7 @@ const app = createApp({
             }),
           ),
         consumeLookupQuota: (ownerId) => rateLimits.consumeStaffLookup(ownerId),
+        remainingLookups: (ownerId) => rateLimits.remainingStaffLookups(ownerId),
         logger,
       }),
       authenticate ?? authUnavailable,

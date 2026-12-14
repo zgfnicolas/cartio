@@ -35,17 +35,16 @@ export function merchantPath(slug: string): string {
   return `/comercios/${encodeURIComponent(slug)}`;
 }
 
-export function cashierPath(merchantId: string): string {
-  return `${routes.cashier}/${encodeURIComponent(merchantId)}`;
+/** Panel del dueño de un comercio; sin sección, "Perfil y horarios". */
+export type OwnerPanelSection = 'menu' | 'programa' | 'empleados' | 'resenas' | 'metricas';
+
+export function ownerPanelPath(merchantId: string, section?: OwnerPanelSection): string {
+  const base = `${routes.ownerPanel}/${encodeURIComponent(merchantId)}`;
+  return section ? `${base}/${section}` : base;
 }
 
-export function ownerPanelPath(
-  merchantId: string,
-  section: 'profile' | 'menu' | 'program' = 'profile',
-) {
-  const base = `${routes.ownerPanel}/${encodeURIComponent(merchantId)}`;
-  if (section === 'profile') return base;
-  return `${base}/${section === 'menu' ? 'menu' : 'programa'}`;
+export function cashierPath(merchantId: string): string {
+  return `${routes.cashier}/${encodeURIComponent(merchantId)}`;
 }
 
 /** Pantalla privada de un canje del cliente: `/canjes/<redemptionId>`. */

@@ -26,6 +26,12 @@ type ServerErrorCode =
   | 'merchant_type_unavailable'
   | 'merchant_slug_conflict'
   | 'owner_unavailable'
+  | 'staff_account_unavailable'
+  | 'merchant_membership_exists'
+  | 'visit_already_voided'
+  | 'visit_window_closed'
+  | 'stamp_missing'
+  | 'stamp_already_consumed'
   | 'admin_cannot_own_merchant'
   | 'checkout_unavailable'
   | 'invalid_qr'
@@ -81,6 +87,12 @@ const messagesByCode = {
   merchant_slug_conflict: 'No pudimos asignarle una dirección única al comercio. Probá de nuevo',
   owner_unavailable: 'La cuenta del dueño no está disponible. Usá otro email',
   admin_cannot_own_merchant: 'Una cuenta administradora no puede ser dueña de un comercio',
+  staff_account_unavailable: 'No hay una cuenta verificada con ese email',
+  merchant_membership_exists: 'Esta cuenta ya es miembro del comercio',
+  visit_already_voided: 'Esta visita ya está anulada',
+  visit_window_closed: 'Solo podés anular visitas de las últimas 24 horas',
+  stamp_missing: 'No encontramos el sello de esta visita',
+  stamp_already_consumed: 'El sello de esta visita ya se usó en un canje',
   checkout_unavailable: 'El servicio de QR no está disponible',
   invalid_qr: 'Ese QR ya no sirve. Pedile a la caja uno nuevo',
   qr_used: 'Ese QR ya se usó. Pedile a la caja uno nuevo',

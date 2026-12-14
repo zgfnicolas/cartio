@@ -99,7 +99,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Visitas y Sellos</strong>, para el programa de fidelidad de cada Comercio, y tus{' '}
-            <strong>Canjes</strong> de recompensas.
+            <strong>Canjes</strong> de recompensas. El Comercio ve tu nombre de pila y la inicial de
+            tu apellido en tus visitas.
           </li>
           <li>
             <strong>Reseñas y sus fotos</strong>, que se publican con tu nombre de pila para que

@@ -21,8 +21,10 @@ function setup() {
       .mockResolvedValue({ candidate: member }),
     addStaff: vi
       .fn<MerchantStaffTransaction['addStaff']>()
-      .mockResolvedValue({ userId: member.userId }),
-    listStaff: vi.fn<MerchantStaffTransaction['listStaff']>().mockResolvedValue([member]),
+      .mockResolvedValue({ userId: member.userId, since: now }),
+    listStaff: vi
+      .fn<MerchantStaffTransaction['listStaff']>()
+      .mockResolvedValue([{ ...member, since: now }]),
     removeStaff: vi
       .fn<MerchantStaffTransaction['removeStaff']>()
       .mockResolvedValue({ userId: member.userId }),
@@ -33,14 +35,16 @@ function setup() {
       .mockResolvedValue([]),
   };
   const consumeLookupQuota = vi.fn<(ownerId: string) => void>();
+  const remainingLookups = vi.fn<(ownerId: string) => number>().mockReturnValue(17);
   const logger = { info: vi.fn() };
   const service = createMerchantStaffService({
     transaction: (operation) => operation({ staff, redemptions }),
     consumeLookupQuota,
+    remainingLookups,
     logger,
     now: () => now,
   });
-  return { staff, redemptions, service, consumeLookupQuota, logger };
+  return { staff, redemptions, service, consumeLookupQuota, remainingLookups, logger };
 }
 
 describe('empleados del comercio', () => {
@@ -79,7 +83,7 @@ describe('empleados del comercio', () => {
 
     const added = await service.addStaff('owner', 'merchant', member.email);
 
-    expect(added).toEqual(member);
+    expect(added).toEqual({ ...member, since: now.toISOString() });
     expect(redemptions.cancelForNewMember).toHaveBeenCalledExactlyOnceWith(
       member.userId,
       'merchant',
@@ -104,6 +108,16 @@ describe('empleados del comercio', () => {
       'fallo en transacción',
     );
     expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it('rn21 y rnf08 lista con la fecha de alta y las búsquedas que quedan', async () => {
+    const { service, remainingLookups, consumeLookupQuota } = setup();
+    await expect(service.listStaff('owner', 'merchant')).resolves.toEqual({
+      staff: [{ ...member, since: now.toISOString() }],
+      lookupsRemaining: 17,
+    });
+    expect(remainingLookups).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(consumeLookupQuota).not.toHaveBeenCalled();
   });
 
   it('rn21 vuelve a comprobar la propiedad antes de listar o quitar empleados', async () => {
