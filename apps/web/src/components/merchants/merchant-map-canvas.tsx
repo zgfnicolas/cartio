@@ -1,9 +1,10 @@
 'use client';
 
 import type { MerchantLocation, MerchantMapPin } from '@cartio/shared';
+import { NEARBY_DEFAULT_RADIUS_METERS } from '@cartio/shared';
 import L from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 
 import {
@@ -118,8 +119,32 @@ function MapViewportController({
   const lastRecenterSeqRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const rafId =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(() => {
+            if (typeof map.invalidateSize === 'function') map.invalidateSize();
+            onViewportChange(boundsToMapViewport(map.getBounds()));
+          })
+        : null;
+
     onViewportChange(boundsToMapViewport(map.getBounds()));
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && typeof map.getContainer === 'function') {
+      const container = map.getContainer();
+      if (container) {
+        resizeObserver = new ResizeObserver(() => {
+          if (typeof map.invalidateSize === 'function') map.invalidateSize();
+        });
+        resizeObserver.observe(container);
+      }
+    }
+
     return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      resizeObserver?.disconnect();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [map, onViewportChange]);
@@ -193,13 +218,22 @@ export function MerchantMapCanvas({
       />
 
       {userLocation && (
-        <Marker
-          position={toLeafletLatLng(userLocation)}
-          icon={userIcon}
-          interactive={false}
-          keyboard={false}
-          zIndexOffset={400}
-        />
+        <>
+          {/* Radio de "Cerca tuyo": el mismo que usa el listado ordenado por cercanía. */}
+          <Circle
+            center={toLeafletLatLng(userLocation)}
+            radius={NEARBY_DEFAULT_RADIUS_METERS}
+            interactive={false}
+            className="cartio-map-radius"
+          />
+          <Marker
+            position={toLeafletLatLng(userLocation)}
+            icon={userIcon}
+            interactive={false}
+            keyboard={false}
+            zIndexOffset={400}
+          />
+        </>
       )}
 
       <MarkerClusterGroup chunkedLoading iconCreateFunction={buildClusterIcon}>

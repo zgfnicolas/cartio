@@ -108,6 +108,15 @@
     background-color: var(--color-sunken);
   }
 
+  /* Círculo del radio de "Cerca tuyo": Leaflet le pone solo la clase, los colores salen de acá. */
+  .cartio-map-radius {
+    stroke: var(--color-blue);
+    stroke-width: 2px;
+    stroke-dasharray: 6 6;
+    fill: var(--color-blue);
+    fill-opacity: 0.06;
+  }
+
   .leaflet-bar {
     border: 2px solid var(--color-ink);
     border-radius: var(--radius-sm);

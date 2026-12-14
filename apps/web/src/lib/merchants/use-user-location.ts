@@ -9,10 +9,17 @@ export const GEOLOCATION_OPTIONS: PositionOptions = {
   maximumAge: 60_000,
 };
 
+/** Segundo intento con GPS cuando la ubicación aproximada no está disponible o tarda demasiado. */
+export const GEOLOCATION_FALLBACK_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 15_000,
+  maximumAge: 0,
+};
+
 const GEOLOCATION_PERMISSION_DENIED = 1;
 const GEOLOCATION_TIMEOUT = 3;
 
-export type LocationErrorReason = 'unavailable' | 'timeout';
+export type LocationErrorReason = 'unavailable' | 'timeout' | 'insecure';
 
 export type UserLocationState =
   | { status: 'idle' }
@@ -104,39 +111,60 @@ export function useUserLocation(): UseUserLocationResult {
       return;
     }
 
+    // Los navegadores solo dan la ubicación en HTTPS (o localhost): en HTTP por IP de la red local
+    // fallaría en silencio, así que lo avisamos con su propio motivo.
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setState({ status: 'error', reason: 'insecure' });
+      return;
+    }
+
     const requestId = ++requestIdRef.current;
     setState({ status: 'locating' });
 
+    const handleSuccess: PositionCallback = (position) => {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+
+      const parsed = merchantLocationSchema.safeParse({
+        longitude: position.coords.longitude,
+        latitude: position.coords.latitude,
+      });
+      if (!parsed.success) {
+        setState({ status: 'error', reason: 'unavailable' });
+        return;
+      }
+
+      setPermissionState('granted');
+      setState({ status: 'ready', location: roundLocationTo100m(parsed.data) });
+    };
+
+    const handleError = (error: GeolocationPositionError, canRetry: boolean) => {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+
+      if (error.code === GEOLOCATION_PERMISSION_DENIED) {
+        setPermissionState('denied');
+        setState({ status: 'denied' });
+        return;
+      }
+
+      // Muchas PC sin GPS fallan con la ubicación aproximada: reintentamos una vez con GPS.
+      if (canRetry) {
+        navigator.geolocation.getCurrentPosition(
+          handleSuccess,
+          (retryError) => handleError(retryError, false),
+          GEOLOCATION_FALLBACK_OPTIONS,
+        );
+        return;
+      }
+
+      setState({
+        status: 'error',
+        reason: error.code === GEOLOCATION_TIMEOUT ? 'timeout' : 'unavailable',
+      });
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (!mountedRef.current || requestId !== requestIdRef.current) return;
-
-        const parsed = merchantLocationSchema.safeParse({
-          longitude: position.coords.longitude,
-          latitude: position.coords.latitude,
-        });
-        if (!parsed.success) {
-          setState({ status: 'error', reason: 'unavailable' });
-          return;
-        }
-
-        setPermissionState('granted');
-        setState({ status: 'ready', location: roundLocationTo100m(parsed.data) });
-      },
-      (error) => {
-        if (!mountedRef.current || requestId !== requestIdRef.current) return;
-
-        if (error.code === GEOLOCATION_PERMISSION_DENIED) {
-          setPermissionState('denied');
-          setState({ status: 'denied' });
-          return;
-        }
-
-        setState({
-          status: 'error',
-          reason: error.code === GEOLOCATION_TIMEOUT ? 'timeout' : 'unavailable',
-        });
-      },
+      handleSuccess,
+      (error) => handleError(error, true),
       GEOLOCATION_OPTIONS,
     );
   }, []);

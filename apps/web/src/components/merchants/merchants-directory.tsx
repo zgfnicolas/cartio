@@ -1,9 +1,9 @@
 'use client';
 
 import type { MerchantCard as MerchantCardData, NearbyMerchantCard } from '@cartio/shared';
-import { Store } from 'lucide-react';
+import { List, Map as MapIcon, Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
@@ -37,22 +37,6 @@ import { MerchantMap } from './merchant-map';
 
 type DirectoryView = 'list' | 'map';
 
-// El `lg` de Tailwind (64rem): desde acá mostramos la lista y el mapa en paralelo (`09-descubrir-desktop`).
-const DESKTOP_SPLIT_QUERY = '(min-width: 64rem)';
-
-function useMediaQuery(query: string): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== 'function') return () => {};
-      const list = window.matchMedia(query);
-      list.addEventListener('change', onChange);
-      return () => list.removeEventListener('change', onChange);
-    },
-    () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-    () => false,
-  );
-}
-
 function assertNever(value: never): never {
   throw new Error(`Estado de ubicación inesperado: ${JSON.stringify(value)}`);
 }
@@ -63,6 +47,8 @@ function locationErrorMessage(reason: LocationErrorReason): string {
       return 'Tardamos demasiado en obtener tu ubicación. El listado sigue ordenado por Puntaje ajustado.';
     case 'unavailable':
       return 'No pudimos obtener tu ubicación en este momento. El listado sigue ordenado por Puntaje ajustado.';
+    case 'insecure':
+      return 'Tu navegador solo permite usar la ubicación en conexiones seguras (HTTPS). Abrí Cartio con https para usar "Cerca tuyo".';
     default:
       return assertNever(reason);
   }
@@ -104,7 +90,6 @@ export function MerchantsDirectory() {
   const filters = useMemo(() => parseMerchantFilters(searchParams), [searchParams]);
   const anyActive = hasActiveFilters(filters);
   const view: DirectoryView = searchParams.get('view') === 'map' ? 'map' : 'list';
-  const isDesktop = useMediaQuery(DESKTOP_SPLIT_QUERY);
 
   const location = useUserLocation();
   const [permissionDialogOpen, setPermissionDialogOpen] = useState(false);
@@ -113,7 +98,7 @@ export function MerchantsDirectory() {
 
   const activeLocation = location.state.status === 'ready' ? location.state.location : null;
   const isNearbyActive = activeLocation !== null;
-  const listEnabled = isDesktop || view === 'list';
+  const listEnabled = view === 'list';
 
   const defaultQuery = useMerchantsList(filters, { enabled: listEnabled && !isNearbyActive });
   const nearbyQuery = useNearbyMerchantsList(filters, activeLocation, {
@@ -275,19 +260,13 @@ export function MerchantsDirectory() {
       className="flex flex-col gap-4"
     >
       <p className="text-xs text-ink-muted">{summary}</p>
-      <ul
-        className={
-          isDesktop
-            ? 'grid grid-cols-1 gap-4 xl:grid-cols-2'
-            : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
-        }
-      >
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((merchant, index) => (
           <li key={merchant.id}>
             <MerchantCard
               merchant={merchant}
               priority={index < 2}
-              selected={isDesktop && merchant.id === selectedMerchantId}
+              selected={merchant.id === selectedMerchantId}
               distanceMeters={'distanceMeters' in merchant ? merchant.distanceMeters : undefined}
               favoriteAction={<FavoriteButton merchant={merchant} />}
             />
@@ -345,7 +324,11 @@ export function MerchantsDirectory() {
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className={deniedNotice ? 'text-xs text-ink-muted' : 'sr-only'}
+        className={
+          deniedNotice
+            ? 'rounded-md border-2 border-ink bg-sunken p-3 font-sans text-sm text-ink'
+            : 'sr-only'
+        }
       >
         {statusText}
       </p>
@@ -366,31 +349,38 @@ export function MerchantsDirectory() {
 
   return (
     <div className="flex flex-col gap-6">
-      {isDesktop ? (
-        <>
-          {sharedHeaderAndNotices}
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(22rem,42%)] items-start gap-6">
-            <div className="min-w-0">{listSection}</div>
-            {mapElement('sticky top-4 h-[calc(100dvh-6rem)]')}
+      <SegmentedTabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-5">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance">
+              Comercios
+            </h1>
+            <p className="text-sm text-ink-muted">
+              Menús, sellos y reseñas de los comercios de tu barrio.
+            </p>
           </div>
-        </>
-      ) : (
-        <SegmentedTabs
-          value={view}
-          onValueChange={handleViewChange}
-          className="flex flex-col gap-6"
-        >
-          <SegmentedTabsList aria-label="Vista de comercios">
-            <SegmentedTabsTrigger value="list">Lista</SegmentedTabsTrigger>
-            <SegmentedTabsTrigger value="map">Mapa</SegmentedTabsTrigger>
+          <SegmentedTabsList
+            aria-label="Vista de comercios"
+            className="w-full sm:w-auto sm:min-w-52"
+          >
+            <SegmentedTabsTrigger value="list">
+              <List aria-hidden="true" className="size-4" />
+              Lista
+            </SegmentedTabsTrigger>
+            <SegmentedTabsTrigger value="map">
+              <MapIcon aria-hidden="true" className="size-4" />
+              Mapa
+            </SegmentedTabsTrigger>
           </SegmentedTabsList>
+        </header>
 
-          {sharedHeaderAndNotices}
+        {sharedHeaderAndNotices}
 
-          <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
-          <SegmentedTabsContent value="map">{mapElement()}</SegmentedTabsContent>
-        </SegmentedTabs>
-      )}
+        <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
+        <SegmentedTabsContent value="map">
+          {mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
+        </SegmentedTabsContent>
+      </SegmentedTabs>
 
       <LocationPermissionDialog
         open={permissionDialogOpen}

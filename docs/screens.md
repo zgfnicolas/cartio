@@ -242,7 +242,7 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 3. Fila de chips: "Filtros · 3" y los activos quitables ("Heladería ✕", "Sin TACC ✕", "★ 4,5+ ✕").
 4. Estado vacío centrado, **sin tarjeta**: círculo punteado de 64 px con "0" en `display`, `h2` "No encontramos comercios con esos filtros", el texto "Probá sacar algún filtro. La puntuación mínima deja afuera a los comercios "Nuevo", que todavía tienen menos de 3 reseñas." y el Primario "Limpiar filtros".
 
-**`09-descubrir-desktop` — Comercios: lista y mapa.** Tres columnas bajo la barra superior:
+**`09-descubrir-desktop` — Comercios: lista y mapa.** Tres columnas bajo la barra superior. *(Es el artefacto; la web muestra una sola vista a la vez a todo el ancho, ver la diferencia 52.)*
 1. **Filtros** (columna izquierda, siempre visible): "Ordenar" con radios "Cerca tuyo" y "Mejor puntuados"; "Tipo" con chips; casilla "Abierto ahora"; "Puntuación mínima" con "Todas, 3+, 4+, 4,5+" y "Deja afuera a los "Nuevo""; "Precio"; "Etiquetas"; y el enlace "Limpiar filtros".
 2. **Lista** (centro): `h1` "Comercios" con "6 resultados" a la derecha; tarjetas con logo cuadrado de iniciales, nombre, "Tipo · distancia · precio", "★ 4,6 (38) · Abierto", badges ("Recompensa lista", "Sellos: 3 de 8", "Sin TACC") y corazón. La tarjeta del comercio elegido en el mapa lleva borde `blue`. Al pie, el Secundario "Cargar más".
 3. **Mapa** (derecha): ver HU-03.
@@ -265,9 +265,9 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 
 Cada marcador es un botón con el nombre del comercio en un texto accesible (`"Cafetería Andén — Centro"` o `", seleccionado"`; el grupo, `"4 comercios"`).
 
-**En escritorio** (`09-descubrir-desktop`), el mapa ocupa la columna derecha fija al hacer scroll, con el botón "Centrar en mi ubicación" con texto y la tarjeta flotante abajo del mapa.
+**En escritorio** (`09-descubrir-desktop`), el artefacto deja el mapa en la columna derecha fija al hacer scroll, con el botón "Centrar en mi ubicación" con texto y la tarjeta flotante abajo del mapa. La web no parte la pantalla: el mapa ocupa todo el ancho cuando se elige "Mapa" (diferencia 52), y el botón con texto y la tarjeta flotante se mantienen.
 
-**Estados:** decididos en `#97`: zona sin comercios ("No encontramos comercios en esta zona." y "Limpiar filtros" si hay filtros activos), área mayor a `1°` ("Acercá el mapa para ver comercios en esta zona."), resultados truncados y error de carga ("No pudimos cargar el mapa" con "Reintentar"). Error de teselas: **sin diseño**. Sin ubicación: el banner de `09e` (dibujado solo en la lista).
+**Estados:** decididos en `#97`: zona sin comercios ("No encontramos comercios en esta zona.", "Ver la zona con comercios" —vuelve al centro del mapa— y "Limpiar filtros" si hay filtros activos; diferencia 55), área mayor a `1°` ("Acercá el mapa para ver comercios en esta zona."), resultados truncados y error de carga ("No pudimos cargar el mapa" con "Reintentar"). Error de teselas: **sin diseño**. Sin ubicación: el banner de `09e` (dibujado solo en la lista); la web lo muestra también en el mapa y con el motivo del fallo (diferencia 54).
 
 ### HU-04 — Ver la ficha y el menú de un comercio
 
@@ -852,6 +852,17 @@ Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220). Hay que pas
 | 49 | Cambiar de método | Sin selector: cada pantalla es un tablero aparte | Selector "Escanear \| Mi QR" debajo del encabezado, en celular y escritorio | Resuelta a favor de la web: barra segmentada de enlaces con `aria-current="page"`. Al cambiar, la pantalla anterior se desmonta (cámara apagada, QR sin renovar) y el foco pasa al `h1` de la nueva |
 | 50 | Entrada desde "Mis sellos" | Primario "Escanear QR del comercio" con "Mostrar mi QR en la caja" como botón Secundario o enlace, en el Inicio y los estados vacíos | Un solo botón "Sumar sello", visible con y sin cartones; los estados vacíos no llevan botones propios | Resuelta a favor de la web: en el celular abre `/escanear` y desde `md`, `/mi-qr`. Es Secundario cuando un cartón ya muestra "Canjear" como Primario (con el email verificado, RN-22) (`design.md`: un solo Primario a la vista) |
 | 51 | Administrador y confirmación en curso | — | Sin selector para el administrador (RN-27) ni mientras se confirma la visita | Decidido en [#220](https://github.com/zgfnicolas/cartio/issues/220): salir mientras se confirma ocultaría que el sello quizá ya se sumó |
+
+### Listado y mapa (HU-02 y HU-03)
+
+Decidido en [#239](https://github.com/zgfnicolas/cartio/issues/239). Hay que pasarlo al artefacto.
+
+| # | Diferencia | Artefacto | Web hoy | Resolución |
+| --- | --- | --- | --- | --- |
+| 52 | Lista y mapa en escritorio (`09-descubrir-desktop`) | Tres columnas a la vez: filtros, lista y mapa | Una sola vista a la vez en todos los tamaños, con "Lista \| Mapa" a la derecha del `h1`: la lista en una grilla de 1, 2 o 3 columnas y el mapa a todo el ancho | Resuelta a favor de la web: con la vista partida, las tarjetas quedaban apretadas en la mitad izquierda y el mapa en la derecha. La vista se guarda en `?view=map` |
+| 53 | Mapa en el celular | Pantalla propia con el selector "Lista \| Mapa" (`09c-mapa-mobile`) | Igual, pero el mapa vuelve a medir su contenedor al montarse (`ResizeObserver` e `invalidateSize`), para que no quede cortado ni en gris | Resuelta en #239 |
+| 54 | Ubicación denegada, no disponible o sin HTTPS | Solo el banner "No tenemos tu ubicación" de `09e` | Un banner visible en la lista y en el mapa, con su motivo: permiso denegado, tiempo agotado, ubicación no disponible o conexión sin HTTPS (el navegador solo da la ubicación en HTTPS). Antes "Cerca tuyo" y "Centrar en mi ubicación" desaparecían en silencio | Resuelta en #239. Si la ubicación aproximada falla, se reintenta una vez con GPS antes de mostrar el error. La ubicación sigue solo en memoria (RNF-09) |
+| 55 | "Cerca tuyo" en el mapa | El punto `blue` con aro del cliente | Además, el mapa se recentra en el cliente, dibuja el círculo del radio cercano y, si en esa zona no hay comercios, ofrece "Ver la zona con comercios" (vuelve al centro configurado del mapa) | Resuelta en #239 |
 
 ## Tableros por historia
 

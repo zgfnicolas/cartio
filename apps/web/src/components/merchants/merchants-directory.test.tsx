@@ -607,7 +607,8 @@ describe('MerchantsDirectory', screenTimeout, () => {
     let attempts = 0;
     const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
       attempts += 1;
-      if (attempts === 1) {
+      // Los dos primeros (ubicación aproximada y reintento con GPS) fallan por timeout.
+      if (attempts <= 2) {
         error?.(createGeolocationError(3));
         return;
       }
@@ -631,6 +632,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
 
     const alert = await screen.findByRole('alert');
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
     expect(alert.textContent).toContain('No pudimos ubicarte');
     expect(alert.textContent).toContain('Tardamos demasiado en obtener tu ubicación');
     screen.getByText('Café Sur');
@@ -638,6 +640,48 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await screen.findByText('180 m');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('rnf09 avisa en la lista y en el mapa que la ubicación solo anda con HTTPS, sin pedírsela al navegador', async () => {
+    const getCurrentPosition = vi.fn();
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)));
+
+    const secureContext = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
+
+    try {
+      const user = userEvent.setup({ delay: null });
+      const list = renderDirectory();
+
+      await screen.findByText('Café Sur');
+      await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+      await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+      const listAlert = await screen.findByRole('alert');
+      expect(listAlert.textContent).toContain('No pudimos ubicarte');
+      expect(listAlert.textContent).toContain('HTTPS');
+      screen.getByText('Café Sur');
+      list.unmount();
+
+      currentSearch = 'view=map';
+      renderDirectory();
+
+      await screen.findByRole('region', { name: 'Mapa de comercios' });
+      await user.click(screen.getByRole('button', { name: 'Centrar desde mapa' }));
+      await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
+
+      const mapAlert = await screen.findByRole('alert');
+      expect(mapAlert.textContent).toContain('HTTPS');
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    } finally {
+      if (secureContext) {
+        Object.defineProperty(window, 'isSecureContext', secureContext);
+      } else {
+        Reflect.deleteProperty(window, 'isSecureContext');
+      }
+    }
   });
 
   it('maneja error de API y estado vacío en modo cercanía con salida a todos los comercios', async () => {
@@ -757,43 +801,22 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(pushMock).toHaveBeenLastCalledWith('/?type=cafe', { scroll: false });
   });
 
-  it('hu03 en escritorio muestra lista y mapa en paralelo sin pestañas y resalta la tarjeta seleccionada', async () => {
-    const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: (query: string) => ({
-        matches: query === '(min-width: 64rem)',
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }),
-    });
+  it('hu03 ofrece el selector Lista | Mapa en el encabezado sin partir la pantalla y cambia de vista limpiamente', async () => {
+    server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA, merchantB], null)));
 
-    try {
-      server.use(http.get(apiUrl('/merchants'), () => listResponse([merchantA, merchantB], null)));
+    const user = userEvent.setup({ delay: null });
+    const { container, rerenderDirectory } = renderDirectory();
 
-      const user = userEvent.setup({ delay: null });
-      const { container } = renderDirectory();
+    await screen.findByText('Café Sur');
+    screen.getByRole('heading', { level: 1, name: 'Comercios' });
+    expect(screen.queryByRole('region', { name: 'Mapa de comercios' })).toBeNull();
 
-      await screen.findByText('Café Sur');
-      expect(screen.queryByRole('tab', { name: 'Mapa' })).toBeNull();
-      const mapSection = screen.getByRole('region', { name: 'Mapa de comercios' });
+    await user.click(screen.getByRole('tab', { name: 'Mapa' }));
+    expect(pushMock).toHaveBeenCalledWith('/?view=map', { scroll: false });
+    rerenderDirectory();
 
-      await user.click(screen.getByRole('button', { name: 'Seleccionar Café Sur en mapa' }));
-      expect(mapSection.getAttribute('data-selected')).toBe(merchantA.id);
-
-      const selectedCard = screen.getByRole('link', { name: /Café Sur/ }).closest('.border-blue');
-      expect(selectedCard).not.toBeNull();
-      await expectNoAxeViolations(container);
-    } finally {
-      if (originalMatchMedia) {
-        Object.defineProperty(window, 'matchMedia', originalMatchMedia);
-      } else {
-        Reflect.deleteProperty(window, 'matchMedia');
-      }
-    }
+    await screen.findByRole('region', { name: 'Mapa de comercios' });
+    expect(screen.queryByRole('region', { name: 'Listado de comercios' })).toBeNull();
+    await expectNoAxeViolations(container);
   });
 });
