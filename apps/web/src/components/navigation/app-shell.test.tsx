@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe('AppShell', () => {
-  it('el visitante ve Comercios e Ingresar con el login que vuelve a la pantalla', async () => {
+  it('el visitante ve Comercios, Asistente e Ingresar con el login de retorno', async () => {
     const { container } = renderAt('/favoritos');
     await flushSession();
 
@@ -72,8 +72,8 @@ describe('AppShell', () => {
       hidden: true,
     });
     const links = within(nav).getAllByRole('link', { hidden: true });
-    expect(links.map((link) => link.textContent)).toEqual(['Comercios', 'Ingresar']);
-    expect(links[1]?.getAttribute('href')).toBe('/ingresar?next=%2Ffavoritos');
+    expect(links.map((link) => link.textContent)).toEqual(['Comercios', 'Asistente', 'Ingresar']);
+    expect(links[2]?.getAttribute('href')).toBe('/ingresar?next=%2Ffavoritos');
     expect(screen.getByRole('heading', { name: 'Contenido' })).toBeTruthy();
     await expectNoAxeViolations(container);
   });
@@ -91,7 +91,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
+    ).toEqual(['Comercios', 'Asistente', 'Mis sellos', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();

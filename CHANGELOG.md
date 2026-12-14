@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Pantalla privada del asistente (#102, HU-11): pregunta validada con Zod, progreso SSE real y respuesta final con tarjetas del servidor; abstención y errores con reintento manual; navegación para Clientes y visitantes, aviso de Groq y estados accesibles. No persiste conversaciones, no simula tokens ni muestra un contador de cuota no disponible.
 - Bucle del asistente, cuota y SSE (#101, Spec #26):
   - `POST /api/v1/assistant/queries` para Clientes autenticados y verificados, con cuota persistente de 20 respuestas por día argentino, 3 por minuto y una consulta activa;
   - adaptador Groq con bucle acotado, validación Zod de argumentos y salida, fallback ante fallos transitorios no-429 y cancelación por deadline, desconexión y `SIGTERM`;

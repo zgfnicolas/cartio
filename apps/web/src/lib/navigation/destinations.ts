@@ -73,11 +73,11 @@ export const clientDestinations = [
   {
     id: 'assistant',
     label: 'Asistente',
-    href: '/asistente', // #102
+    href: routes.assistant,
     icon: Sparkles,
     placement: 'both',
     audience: customer,
-    ready: false,
+    ready: true,
   },
   {
     id: 'stamp-cards',

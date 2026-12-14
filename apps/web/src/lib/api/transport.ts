@@ -26,6 +26,10 @@ export type TransportDeps = {
   wakeNotice?: Pick<WakeNotice, 'start'>;
 };
 
+export type Transport = typeof globalThis.fetch & {
+  singleAttempt: typeof globalThis.fetch;
+};
+
 const isProblem = (response: Response): boolean =>
   response.headers.get('Content-Type')?.includes('application/problem+json') ?? false;
 
@@ -35,8 +39,12 @@ export function createTransport({
   random = Math.random,
   now = Date.now,
   wakeNotice = defaultWakeNotice,
-}: TransportDeps = {}): typeof globalThis.fetch {
-  return async (input, init) => {
+}: TransportDeps = {}): Transport {
+  async function send(
+    input: RequestInfo | URL,
+    init?: RequestInit,
+    retry = true,
+  ): Promise<Response> {
     const method = init?.method ?? 'GET';
     const signal = init?.signal;
     const finish = wakeNotice.start();
@@ -49,6 +57,11 @@ export function createTransport({
         } catch {
           // Una cancelación no es un fallo de red: sale tal cual.
           signal?.throwIfAborted();
+        }
+
+        if (!retry) {
+          if (response === null) throw new ApiError(0, 'network_error');
+          return response;
         }
 
         if (response !== null && !isTransientStatus(response.status)) return response;
@@ -82,7 +95,11 @@ export function createTransport({
     } finally {
       finish();
     }
-  };
+  }
+
+  const transport = ((input, init) => send(input, init)) as Transport;
+  transport.singleAttempt = (input, init) => send(input, init, false);
+  return transport;
 }
 
 export const transport = createTransport();

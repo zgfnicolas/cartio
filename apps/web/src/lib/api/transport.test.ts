@@ -55,6 +55,17 @@ describe('transporte', () => {
     expect(delays(sleep)).toEqual([3000, 2000]);
   });
 
+  it('un POST de stream puede hacer un solo intento para no duplicar consultas', async () => {
+    const handler = respondWith([unavailable(), () => HttpResponse.json({})], 'post');
+    const { transport, sleep } = setup();
+
+    const response = await transport.singleAttempt(url, { method: 'POST' });
+
+    expect(response.status).toBe(503);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it('un Retry-After que no entra en los 45 s termina sin esperarlo', async () => {
     const handler = respondWith([unavailable({ 'Retry-After': '120' })]);
     const { transport, sleep } = setup();
