@@ -10,6 +10,7 @@ import {
   replaceOpeningHoursRequestSchema,
   updateMerchantProfileRequestSchema,
   type MerchantImageKind,
+  type MerchantProfileResponse,
   type OpeningHours,
   type UpdateMerchantProfileRequest,
 } from '@cartio/shared';
@@ -77,7 +78,12 @@ export function useOwnerProfile(merchantId: string) {
         response: merchantImagesResponseSchema,
       });
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey }),
+    onSuccess: (images) => {
+      queryClient.setQueryData<MerchantProfileResponse>(queryKey, (current) =>
+        current ? { ...current, ...images } : current,
+      );
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
   return { profile, update, hours, image };
 }

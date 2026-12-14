@@ -108,30 +108,45 @@ describe('ficha pública y perfil del comercio', () => {
     const owner = await createUser(db, { emailVerifiedAt: new Date() });
     const staff = await createUser(db, { emailVerifiedAt: new Date() });
     const outsider = await createUser(db, { emailVerifiedAt: new Date() });
+    const unverified = await createUser(db);
     const merchant = await createTestMerchant();
     const inactive = await createTestMerchant({ active: false });
+    const unverifiedMerchant = await createTestMerchant();
     await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
     await createMerchantMember(db, merchant.id, { userId: staff.id, role: 'staff' });
     await createMerchantMember(db, inactive.id, { userId: owner.id, role: 'owner' });
+    await createMerchantMember(db, unverifiedMerchant.id, { userId: unverified.id, role: 'owner' });
     const path = `${root}/${merchant.id}/owner-profile`;
     const response = await http
       .get(path)
       .auth(await tokenFor(owner), { type: 'bearer' })
       .expect(200);
     expect(merchantProfileResponseSchema.parse(response.body).id).toBe(merchant.id);
-    await http.get(path).expect(401);
+    await http.get(path).expect(401).expect('Content-Type', problem);
     await http
       .get(path)
       .auth(await tokenFor(staff), { type: 'bearer' })
-      .expect(403);
+      .expect(403)
+      .expect('Content-Type', problem);
     await http
       .get(path)
       .auth(await tokenFor(outsider), { type: 'bearer' })
-      .expect(404);
+      .expect(404)
+      .expect('Content-Type', problem);
     await http
       .get(`${root}/${inactive.id}/owner-profile`)
       .auth(await tokenFor(owner), { type: 'bearer' })
       .expect(404);
+    await http
+      .get(`${root}/${unverifiedMerchant.id}/owner-profile`)
+      .auth(await tokenFor(unverified), { type: 'bearer' })
+      .expect(403)
+      .expect('Content-Type', problem);
+    await http
+      .get(`${root}/no-es-un-uuid/owner-profile`)
+      .auth(await tokenFor(owner), { type: 'bearer' })
+      .expect(400)
+      .expect('Content-Type', problem);
   });
   it('hu04 expone la ficha sin sesión, ordena horarios y excluye datos internos', async () => {
     const { http } = setup();

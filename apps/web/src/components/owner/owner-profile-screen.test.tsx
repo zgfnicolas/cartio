@@ -1,5 +1,5 @@
 import { replaceOpeningHoursRequestSchema } from '@cartio/shared';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -7,7 +7,14 @@ import { server } from '../../../test/msw-server';
 import { problem } from '../../../test/api-responses';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import { ProfileScreen } from '../profile/profile-screen';
 import { OwnerProfileScreen } from './owner-profile-screen';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/perfil',
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const merchantId = '00000000-0000-4000-8000-000000000001';
 const path = `/merchants/${merchantId}`;
@@ -94,7 +101,8 @@ it('rn41 rechaza franjas superpuestas antes de guardar', async () => {
   await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
   await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
   await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Esta franja se superpone con/)).toHaveLength(2);
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -125,7 +133,7 @@ it('rn41 guarda horarios nocturnos y franjas de 24 horas', async () => {
   fireEvent.change(opens[1]!, { target: { value: '00:00' } });
   fireEvent.change(closes[1]!, { target: { value: '00:00' } });
   expect(screen.getByText('Abierto 24 h')).toBeTruthy();
-  expect(screen.getByText('Hasta el día siguiente')).toBeTruthy();
+  expect(screen.getByText('Hasta el Lunes 02:00')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
   await screen.findByText('Guardamos los cambios.');
   expect(hours).toHaveBeenCalledOnce();
@@ -180,4 +188,208 @@ it('sube y confirma el logo antes de indicar que se guardó', async () => {
   await user.upload(input, new File(['imagen'], 'logo.png', { type: 'image/png' }));
   await screen.findByText('Guardamos la imagen.');
   expect(confirm).toHaveBeenCalledOnce();
+});
+
+it('mantiene los cambios si una actualización en segundo plano falla', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
+    ),
+    http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const user = userEvent.setup();
+  renderWithSession(<OwnerProfileScreen merchantId={merchantId} />, tab);
+  const input = await screen.findByLabelText('Dirección');
+  await user.clear(input);
+  await user.type(input, 'Cambio sin guardar');
+  await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
+  server.use(
+    http.get(apiUrl('/me'), () => problem(500, 'internal_error')),
+    http.get(apiUrl('/me/merchant-memberships'), () => problem(500, 'internal_error')),
+    http.get(apiUrl(`${path}/owner-profile`), () => problem(500, 'internal_error')),
+  );
+  await act(() =>
+    Promise.all([
+      tab.queryClient.refetchQueries({ queryKey: ['me'] }),
+      tab.queryClient.refetchQueries({ queryKey: ['owner-profile', merchantId] }),
+    ]),
+  );
+  expect(screen.getByLabelText<HTMLInputElement>('Dirección').value).toBe('Cambio sin guardar');
+  expect(screen.getByLabelText<HTMLInputElement>('Apertura').value).toBe('09:00');
+});
+
+it('bloquea el panel cuando la lectura confirma pérdida de acceso', async () => {
+  const user = setup();
+  await screen.findByLabelText('Dirección');
+  server.use(http.patch(apiUrl(path), () => problem(404, 'not_found')));
+  await user.clear(screen.getByLabelText('Dirección'));
+  await user.type(screen.getByLabelText('Dirección'), 'Nueva dirección');
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  expect(await screen.findByText('Ya no tenés acceso a este comercio.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+});
+
+it('mantiene el error del logo al subir y reintentar la portada', async () => {
+  let coverAttempts = 0;
+  server.use(
+    http.post(apiUrl(`${path}/images/logo/upload-url`), () => problem(500, 'internal_error')),
+    http.post(apiUrl(`${path}/images/cover/upload-url`), () => {
+      coverAttempts++;
+      return HttpResponse.json(
+        { path: 'merchants/cover.png', uploadUrl: 'https://storage.example/cover', token: 'token' },
+        { status: 201 },
+      );
+    }),
+    http.put('https://storage.example/cover', () =>
+      coverAttempts === 1
+        ? new HttpResponse(null, { status: 500 })
+        : new HttpResponse(null, { status: 200 }),
+    ),
+    http.put(apiUrl(`${path}/images/cover`), () =>
+      HttpResponse.json({ logoUrl: null, coverUrl: 'https://storage.example/cover.png' }),
+    ),
+  );
+  const user = setup();
+  await user.upload(
+    await screen.findByLabelText('Logo'),
+    new File(['logo'], 'logo.png', { type: 'image/png' }),
+  );
+  await screen.findByRole('alert');
+  const logoError = screen.getByRole('alert').textContent;
+  await user.upload(
+    screen.getByLabelText('Portada'),
+    new File(['cover'], 'cover.png', { type: 'image/png' }),
+  );
+  await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+  expect(screen.getAllByText('Vista previa sin confirmar').length).toBeGreaterThan(0);
+  await user.upload(
+    screen.getByLabelText('Portada'),
+    new File(['cover'], 'cover.png', { type: 'image/png' }),
+  );
+  await screen.findByText('Guardamos la imagen.');
+  expect(screen.getByRole('alert').textContent).toBe(logoError);
+  expect(coverAttempts).toBe(2);
+});
+
+it('ofrece el panel desde el perfil a quien es dueño', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({
+        items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }],
+      }),
+    ),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(<ProfileScreen />, tab);
+  const link = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Panel del dueño' });
+  expect(link.getAttribute('href')).toBe('/panel');
+});
+
+it('permite seleccionar solo comercios activos del dueño', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({
+        items: [
+          { merchantId, name: 'Café Sur', role: 'owner', active: true },
+          {
+            merchantId: '00000000-0000-4000-8000-000000000002',
+            name: 'Otro café',
+            role: 'owner',
+            active: false,
+          },
+          {
+            merchantId: '00000000-0000-4000-8000-000000000003',
+            name: 'Empleado',
+            role: 'staff',
+            active: true,
+          },
+        ],
+      }),
+    ),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(<OwnerProfileScreen />, tab);
+  expect(
+    (await screen.findByRole<HTMLAnchorElement>('link', { name: 'Café Sur' })).getAttribute('href'),
+  ).toBe(`/panel/${merchantId}`);
+  expect(screen.getByText('Otro café · Comercio desactivado')).toBeTruthy();
+  expect(screen.queryByText('Empleado')).toBeNull();
+});
+
+it('permite reintentar la portada si falla su confirmación', async () => {
+  const confirm = vi
+    .fn()
+    .mockImplementationOnce(() => problem(500, 'internal_error'))
+    .mockImplementationOnce(() =>
+      HttpResponse.json({ logoUrl: null, coverUrl: 'https://storage.example/cover.png' }),
+    );
+  server.use(
+    http.post(apiUrl(`${path}/images/cover/upload-url`), () =>
+      HttpResponse.json(
+        {
+          path: 'merchants/cover.png',
+          uploadUrl: 'https://storage.example/signed-cover',
+          token: 'token',
+        },
+        { status: 201 },
+      ),
+    ),
+    http.put('https://storage.example/signed-cover', () => new HttpResponse(null, { status: 200 })),
+    http.put(apiUrl(`${path}/images/cover`), confirm),
+  );
+  const user = setup();
+  const input = await screen.findByLabelText('Portada');
+  const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+  await user.upload(input, file);
+  await screen.findByRole('alert');
+  expect(screen.getByText('Vista previa sin confirmar')).toBeTruthy();
+  await user.upload(input, file);
+  await screen.findByText('Guardamos la imagen.');
+  expect(confirm).toHaveBeenCalledTimes(2);
+});
+
+it('rn41 identifica la franja que se superpone entre sábado y domingo', async () => {
+  const user = setup();
+  await screen.findByLabelText('Dirección');
+  const buttons = screen.getAllByRole('button', { name: 'Agregar franja' });
+  await user.click(buttons[6]!);
+  await user.click(buttons[0]!);
+  const opens = screen.getAllByLabelText('Apertura');
+  const closes = screen.getAllByLabelText('Cierre');
+  fireEvent.change(opens[1]!, { target: { value: '20:00' } });
+  fireEvent.change(closes[1]!, { target: { value: '02:00' } });
+  fireEvent.change(opens[0]!, { target: { value: '01:00' } });
+  fireEvent.change(closes[0]!, { target: { value: '03:00' } });
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  expect(await screen.findAllByText(/Esta franja se superpone con/)).toHaveLength(2);
+  expect(screen.getByText(/20:00 a 02:00 del Sábado/)).toBeTruthy();
+});
+
+it('rn41 al quitar una franja conserva y guarda la siguiente', async () => {
+  const hours = vi.fn(async ({ request }: { request: Request }) => {
+    const body = replaceOpeningHoursRequestSchema.parse(await request.json());
+    expect(body.openingHours).toEqual([{ dayOfWeek: 0, opensAt: '18:00', closesAt: '22:00' }]);
+    return HttpResponse.json({ ...profile, openingHours: body.openingHours });
+  });
+  server.use(http.put(apiUrl(`${path}/hours`), hours));
+  const user = setup();
+  await screen.findByLabelText('Dirección');
+  await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
+  await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
+  fireEvent.change(screen.getAllByLabelText('Apertura')[1]!, { target: { value: '18:00' } });
+  fireEvent.change(screen.getAllByLabelText('Cierre')[1]!, { target: { value: '22:00' } });
+  await user.click(screen.getAllByRole('button', { name: 'Quitar franja' })[0]!);
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await screen.findByText('Guardamos los cambios.');
+  expect(hours).toHaveBeenCalledOnce();
 });
