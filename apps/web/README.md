@@ -40,7 +40,7 @@ src/
 ├── components/auth/ # marco y pantallas de sesión (registro, verificación, login, recuperación, bienvenida),
 │                    # el aviso de verificación y RequireSession; su estado y sus hooks, en lib/auth/.
 │                    # Ver "Sesión"
-├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación, hoja de filtros y mapa Leaflet (#75, #95, #97, #198)
+├── components/merchants/ # listado de comercios, tarjetas con logo y distancia, diálogo de ubicación, hoja de filtros, mapa Leaflet y selector LocationPicker (#75, #95, #97, #98, #198)
 ├── components/merchant-profile/ # ficha pública del comercio: cabecera, horarios, menú, reseñas paginadas, denuncia de reseñas y 404 (#76, #77, #84)
 ├── components/profile/ # el perfil (tarjeta, nombre y accesos), la baja y el avatar; su lógica, en lib/profile/ y lib/images/
 ├── components/reviews/ # creación, edición y gestión de reseñas verificadas (#83); sus contratos y subidas, en lib/reviews/
@@ -51,7 +51,7 @@ src/
 ├── lib/             # cn, headers de seguridad, contact.ts (contacto de privacidad), routes.ts (rutas propias,
 │                    # merchantPath, redemptionPath y safeNextPath), merchant-labels.ts, api/ (cliente HTTP tipado,
 │                    # sesión en memoria, reintentos y errores), auth/ (SessionProvider, useSession, useCurrentUser,
-│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, utilidades/viewport del mapa, useUserLocation, useMerchantsList, useNearbyMerchantsList y useMerchantMap), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
+│                    # useFragmentToken), merchants/ (filtros Zod en URL, formateo de distancia, utilidades/viewport y selector del mapa, useUserLocation, useMerchantsList, useNearbyMerchantsList y useMerchantMap), reviews/ (denuncias de reseñas y gestión de reseñas verificadas), merchant-profile/
 │                    # (metadatos en servidor, formateadores y hooks de perfil/menú/reseñas), images/ (preparar la
 │                    # foto y subirla a Storage), profile/ (nombre, foto y baja), cashier/ (useMerchantMemberships, useCashierCheckout, useMerchantQr), stamps/ (useCustomerQr, parseMerchantQrToken, requestPreciseLocation, useScanMerchantQr, useStampCards, useVisitHistory y format-stamp-dates.ts) y redemptions/ (format-redemption.ts y hooks de canjes); después, el lector del SSE
 └── styles/          # globals.css con los tokens (@theme)
