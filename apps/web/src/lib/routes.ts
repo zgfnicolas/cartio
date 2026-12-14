@@ -35,6 +35,12 @@ export function merchantPath(slug: string): string {
   return `/comercios/${encodeURIComponent(slug)}`;
 }
 
+/** Panel del dueño de un comercio; sin sección, "Perfil y horarios". */
+export function ownerPanelPath(merchantId: string, section?: string): string {
+  const base = `${routes.ownerPanel}/${encodeURIComponent(merchantId)}`;
+  return section ? `${base}/${section}` : base;
+}
+
 export function cashierPath(merchantId: string): string {
   return `${routes.cashier}/${encodeURIComponent(merchantId)}`;
 }

@@ -5,6 +5,7 @@ import {
   clientDestinations,
   isCurrent,
   navigationFor,
+  ownerPanelDestinations,
   panelItems,
   type Destination,
   type PanelDestination,
@@ -150,6 +151,16 @@ describe('isCurrent', () => {
 describe('panelItems', () => {
   it('no muestra destinos del panel mientras no existen sus pantallas', () => {
     expect(panelItems(adminPanelDestinations, '/admin/comercios')).toEqual([]);
+  });
+
+  it('arma el panel del dueño con el comercio de la URL y solo las pantallas que existen', () => {
+    const items = panelItems(ownerPanelDestinations('abc'), '/panel/abc/empleados');
+
+    expect(items.map(({ label, href, current }) => [label, href, current])).toEqual([
+      ['Perfil y horarios', '/panel/abc', false],
+      ['Empleados', '/panel/abc/empleados', true],
+      ['Métricas y visitas', '/panel/abc/metricas', false],
+    ]);
   });
 
   it('marca el destino más específico cuando uno está debajo de otro', () => {

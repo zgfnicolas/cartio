@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import type { SessionStatus } from '@/lib/auth/session-provider';
-import { loginPath, routes } from '@/lib/routes';
+import { loginPath, ownerPanelPath, routes } from '@/lib/routes';
 
 // Navegación de la app por rol (plan #186, docs/screens.md › Navegación por rol y tamaño de
 // pantalla). Es lo que ve cada uno: la que decide qué puede hacer es la API (docs/roles.md).
@@ -199,35 +199,55 @@ export function navigationFor(
 export type PanelDestination = Omit<Destination, 'placement' | 'audience'>;
 
 /**
- * Panel del dueño (escritorio). Ninguna pantalla existe todavía: las rutas son las previstas y
- * cada ticket la confirma al crear la suya (#88 a #91). Al pie va "Abrir Modo caja" (#85).
+ * Panel del dueño del comercio de la URL. Los destinos sin pantalla quedan apagados hasta que su
+ * ticket la crea (#89 menú y programa, #91 reseñas). Al pie va "Abrir Modo caja" (#85).
  */
-export const ownerPanelDestinations = [
-  { id: 'owner-profile', label: 'Perfil y horarios', href: '/panel', icon: Store, ready: false },
-  { id: 'owner-menu', label: 'Menú', href: '/panel/menu', icon: FileText, ready: false },
-  {
-    id: 'owner-program',
-    label: 'Programa de sellos',
-    href: '/panel/programa',
-    icon: Stamp,
-    ready: false,
-  },
-  { id: 'owner-staff', label: 'Empleados', href: '/panel/empleados', icon: Users, ready: false },
-  {
-    id: 'owner-reviews',
-    label: 'Reseñas',
-    href: '/panel/resenas',
-    icon: MessageSquareText,
-    ready: false,
-  },
-  {
-    id: 'owner-metrics',
-    label: 'Métricas y visitas',
-    href: '/panel/metricas',
-    icon: ChartColumn,
-    ready: false,
-  },
-] as const satisfies readonly PanelDestination[];
+export function ownerPanelDestinations(merchantId: string): PanelDestination[] {
+  return [
+    {
+      id: 'owner-profile',
+      label: 'Perfil y horarios',
+      href: ownerPanelPath(merchantId),
+      icon: Store,
+      ready: true,
+    },
+    {
+      id: 'owner-menu',
+      label: 'Menú',
+      href: ownerPanelPath(merchantId, 'menu'),
+      icon: FileText,
+      ready: false,
+    },
+    {
+      id: 'owner-program',
+      label: 'Programa de sellos',
+      href: ownerPanelPath(merchantId, 'programa'),
+      icon: Stamp,
+      ready: false,
+    },
+    {
+      id: 'owner-staff',
+      label: 'Empleados',
+      href: ownerPanelPath(merchantId, 'empleados'),
+      icon: Users,
+      ready: true,
+    },
+    {
+      id: 'owner-reviews',
+      label: 'Reseñas',
+      href: ownerPanelPath(merchantId, 'resenas'),
+      icon: MessageSquareText,
+      ready: false,
+    },
+    {
+      id: 'owner-metrics',
+      label: 'Métricas y visitas',
+      href: ownerPanelPath(merchantId, 'metricas'),
+      icon: ChartColumn,
+      ready: true,
+    },
+  ];
+}
 
 /** Panel del administrador (#92, #93). Sin destinos de cliente (RN-27). */
 export const adminPanelDestinations = [

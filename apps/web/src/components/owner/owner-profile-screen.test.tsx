@@ -8,6 +8,8 @@ import { problem } from '../../../test/api-responses';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
 import { ProfileScreen } from '../profile/profile-screen';
+import { OwnerMerchantPicker } from './owner-merchant-picker';
+import { OwnerPanelShell } from './owner-panel-shell';
 import { OwnerProfileScreen } from './owner-profile-screen';
 
 vi.mock('next/navigation', () => ({
@@ -41,6 +43,12 @@ const profile = {
   openNow: false,
 };
 
+const panel = (
+  <OwnerPanelShell merchantId={merchantId}>
+    <OwnerProfileScreen merchantId={merchantId} />
+  </OwnerPanelShell>
+);
+
 function setup(role: 'owner' | 'staff' = 'owner') {
   serveProfile(buildProfile({ emailVerified: true }));
   server.use(
@@ -55,7 +63,7 @@ function setup(role: 'owner' | 'staff' = 'owner') {
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
   const user = userEvent.setup();
-  renderWithSession(<OwnerProfileScreen merchantId={merchantId} />, tab);
+  renderWithSession(panel, tab);
   return user;
 }
 
@@ -202,7 +210,7 @@ it('mantiene los cambios si una actualización en segundo plano falla', async ()
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
   const user = userEvent.setup();
-  renderWithSession(<OwnerProfileScreen merchantId={merchantId} />, tab);
+  renderWithSession(panel, tab);
   const input = await screen.findByLabelText('Dirección');
   await user.clear(input);
   await user.type(input, 'Cambio sin guardar');
@@ -318,7 +326,7 @@ it('permite seleccionar solo comercios activos del dueño', async () => {
   const tab = createTab();
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
-  renderWithSession(<OwnerProfileScreen />, tab);
+  renderWithSession(<OwnerMerchantPicker />, tab);
   expect(
     (await screen.findByRole<HTMLAnchorElement>('link', { name: 'Café Sur' })).getAttribute('href'),
   ).toBe(`/panel/${merchantId}`);
