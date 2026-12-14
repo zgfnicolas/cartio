@@ -1,0 +1,45 @@
+import { opaqueAuthTokenSchema } from '@cartio/shared';
+import type { CookieOptions, RequestHandler } from 'express';
+import { ApiError } from '../../middlewares/problem.ts';
+
+export const AUTH_PATH = '/api/v1/auth';
+export const REFRESH_COOKIE_NAME = '__Secure-refresh';
+
+export const refreshCookieOptions = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'strict',
+  path: AUTH_PATH,
+} satisfies CookieOptions;
+
+const MAX_COOKIE_HEADER_BYTES = 4 * 1024;
+const invalidCookie = () => new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
+
+export function readRefreshCookie(header: string | undefined): string | undefined {
+  if (!header) return undefined;
+  if (Buffer.byteLength(header) > MAX_COOKIE_HEADER_BYTES) throw invalidCookie();
+
+  let refreshToken: string | undefined;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    const name = (separator === -1 ? part : part.slice(0, separator)).trim();
+    if (name !== REFRESH_COOKIE_NAME) continue;
+    if (refreshToken !== undefined || separator === -1) throw invalidCookie();
+    const parsed = opaqueAuthTokenSchema.safeParse(part.slice(separator + 1).trim());
+    if (!parsed.success) throw invalidCookie();
+    refreshToken = parsed.data;
+  }
+  return refreshToken;
+}
+
+export function requireSessionOrigin(webOrigin: string): RequestHandler {
+  return (req, _res, next) => {
+    const fetchSite = req.get('Sec-Fetch-Site');
+    const allowed =
+      fetchSite === undefined
+        ? req.get('Origin') === webOrigin
+        : fetchSite === 'same-origin' || fetchSite === 'none';
+    if (!allowed) return next(new ApiError(403, 'forbidden_origin', 'Origen no permitido'));
+    return next();
+  };
+}

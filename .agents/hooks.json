@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node scripts/agent-guard/guard.mjs --tool=antigravity",
+            "command": "node ../scripts/agent-guard/guard.mjs --tool=antigravity",
             "timeout": 10
           }
         ]

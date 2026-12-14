@@ -16,7 +16,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `docs/sad.md` o `docs/adr/`, m
 | Framework | Express 5 |
 | Carga | API REST + agente de IA (Groq por HTTP) + embeddings locales en memoria (ADR 0006) |
 | Despliegue | Render gratuito: una instancia, memoria y CPU chicas; duerme tras 15 min sin tráfico; `SIGTERM` al redeployar |
-| Dependencias remotas | PostgreSQL (Supabase), Groq, Supabase Storage, SMTP (Gmail) |
+| Dependencias remotas | PostgreSQL (Supabase), Groq, Supabase Storage, Mailjet (API HTTPS; SMTP a Mailpit solo en local) |
 
 ## 1. Reglas duras
 - Nada pesado de CPU ni APIs `*Sync` en el camino de una request. Si es CPU de verdad, va a un worker thread.
@@ -35,7 +35,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `docs/sad.md` o `docs/adr/`, m
 ## 2. Clasificar el trabajo
 | Trabajo | Ejemplos en Cartio | Estrategia |
 |---|---|---|
-| I/O | PostgreSQL, Groq, Storage, SMTP | async + timeout + concurrencia acotada |
+| I/O | PostgreSQL, Groq, Storage, Mailjet | async + timeout + concurrencia acotada |
 | CPU liviano (< 1–2 ms) | Validación Zod, mapeos, cálculo de sellos | En el event loop |
 | CPU pesado | Embeddings de muchos textos, redimensionar imágenes | Worker thread, o hacerlo en otro lado (el cliente redimensiona y Storage guarda) |
 | Bloqueante prohibido | `fs.*Sync`, `crypto.*Sync`, `execSync`, regex con backtracking, `JSON.parse` de MB | Versión async, streaming o worker |

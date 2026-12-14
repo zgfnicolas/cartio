@@ -52,7 +52,7 @@ Hoy no se cumple ninguna. Cambiar de gestor (pnpm) o sumar una herramienta es un
 ## Definition of Done
 - Ningún import entre apps. `shared` no depende de Node, del DOM ni de frameworks, y solo se importa lo declarado en `exports`.
 - Cada dependencia está en su workspace, con versión exacta y confirmada; `npm ls zod` no muestra duplicados.
-- La decisión de fuente o `dist` para `shared` está tomada y escrita.
+- `shared` se compila y se consume como lo fijó el ADR 0012 después de su prueba en la Fase 1.
 - Todo request y response está definido en `packages/shared`, y la web lo usa sin copias (ADR 0011).
 - `npm ci && npm run build` pasa desde un clon limpio, y cada app se despliega sola.
 - Si cambió la estructura, el ADR y `docs/sad.md` están actualizados.

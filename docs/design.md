@@ -2,11 +2,13 @@
 
 Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y color a pleno, pero sobre un fondo crema, con mucho aire y un solo color fuerte por pantalla. Lo brutal da personalidad y lo minimalista da elegancia. Este documento define colores, tipografías, tamaños, bordes, sombras y los componentes clave de la app. En el código, los valores viven una sola vez en `apps/web/src/styles/globals.css` (bloque al final).
 
+**Qué manda en cada cosa.** Este documento manda en **tokens y componentes**: colores, tipografías, tamaños, bordes, sombras y cómo se construye cada componente. El artefacto [Cartio — diseño del MVP](https://claude.ai/artifact/PzySaKuh9pctYKXTCSEFTz) manda en **pantallas y flujos**: qué hay en cada pantalla, sus textos, sus estados y la navegación. [`screens.md`](screens.md) lo describe tablero por tablero, con sus diferencias con lo implementado.
+
 ## Principios
 
-1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias.
+1. **La tinta manda.** Todo control y toda tarjeta tiene borde `ink` de 2px (`stroke`) y sombra dura en `ink`. Nada de sombras difusas, degradados ni transparencias, salvo el fondo del diálogo (`bg-ink/50`).
 2. **Un color fuerte por pantalla.** El 60 % de la pantalla es `cream` y `paper`, el 30 % `ink`, y el 10 % un solo color de acción. Si hay dos botones naranja a la vista, uno sobra.
-3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es premio, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
+3. **El color significa algo.** `orange` es acción, `blue` es navegación y selección, `lime` es recompensa, `mustard` es puntuación. Ningún color se usa "porque queda lindo".
 4. **Aire antes que adornos.** Márgenes de `space-4` como mínimo, separación de `space-6` entre tarjetas, y texto que nunca baja de 12px.
 5. **Primero el celular.** Se diseña a 375px de ancho; las áreas táctiles miden al menos 44px de alto.
 
@@ -19,7 +21,7 @@ Cartio es neobrutalista con buenos modales: bordes de tinta, sombras duras y col
 | `sunken` | #f6eddc | Superficies secundarias | `ink` o `ink-muted` (6,2:1) |
 | `ink` | #111111 | Texto, bordes, sombras | — |
 | `orange` | #ff6125 | Acción principal, marca | **solo `ink`** (6,3:1) |
-| `blue` | #375ac7 | Enlaces, selección, pin del mapa, foco | **solo blanco** (6,1:1) |
+| `blue` | #375ac7 | Enlaces (como texto sobre `cream`, 5,7:1), selección, pin del mapa, foco | **solo blanco** (6,1:1) |
 | `mustard` | #d7b324 | Estrellas y puntuación | `ink` (9,3:1) |
 | `lime` | #cdf546 | Sello obtenido, recompensa disponible | `ink` (15:1) |
 | `error` | #b42318 | Errores y acciones destructivas; como texto sobre `cream` (6,1:1) | blanco (6,6:1) |
@@ -36,12 +38,23 @@ Reglas que se rompen fácil:
 
 - **Nunca texto blanco sobre `orange`** (3,0:1) **ni texto `orange` sobre `cream`** (2,8:1). Los enlaces van en `blue`.
 - **Nunca texto `ink` sobre `blue`** (2,8:1).
-- `lime` se reserva para el premio: si aparece en otro lado, el usuario deja de leerla como "ganaste".
+- `lime` se reserva para la recompensa: si aparece en otro lado, el usuario deja de leerla como "ganaste".
 - Naranja y azul se distinguen también por luminosidad, así que funcionan para personas con daltonismo.
 
 ## Tipografía
 
-Tres familias de Google Fonts, cargadas con `@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/inter` y `@fontsource/space-mono` para no depender del CDN de Google en producción.
+Tres familias de Google Fonts, cargadas con `next/font/google` (ADR 0013): Next las descarga en el build y las sirve desde el propio sitio, así el navegador nunca habla con el CDN de Google. Además las precarga y ajusta la fuente de respaldo a las mismas medidas, para que el texto no salte al cargar.
+
+```tsx
+// app/layout.tsx
+import { Bricolage_Grotesque, Inter, Space_Mono } from 'next/font/google';
+
+const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['700', '800'], variable: '--font-bricolage' });
+const sans = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const mono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono' });
+
+// <html lang="es" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+```
 
 - **Bricolage Grotesque** (`display`): títulos y logotipo, pesos 700–800, interletrado negativo. Tiene el carácter del neobrutalismo sin ser tosca.
 - **Inter** (`sans`): todo el texto de lectura y la interfaz. Legible a 12px y con números tabulares (`font-variant-numeric: tabular-nums`).
@@ -83,27 +96,29 @@ Radios: `radius-sm` (6px) en chips e inputs, `radius-md` (12px) en botones y tar
 
 Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48. Coinciden con la escala de Tailwind: `space-4` es `p-4`, `gap-4`, `m-4` (16px).
 
-- Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio.
+- Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio. Los textos largos de lectura (términos y privacidad) llegan a 720px (`max-w-180`), para un largo de línea cómodo; en el celular ocupan el ancho como las demás.
 - Panel del comercio: grilla de 12 columnas desde 1024px; en la caja (tablet), botones de al menos `space-12` (48px) de alto.
 - Tarjetas: padding `space-4`, separación `space-6`.
 
 ## Íconos
 
-`lucide-react`, que ya viene con shadcn/ui: trazo de 2px (el mismo grosor que los bordes), 20px dentro de botones y 24px en navegación, siempre en `ink` o en el color del texto que acompañan. Sin íconos rellenos ni emojis en la interfaz.
+`lucide-react`, que ya viene con shadcn/ui: trazo de 2px (el mismo grosor que los bordes), 20px dentro de botones y 24px en navegación, siempre en `ink` o en el color del texto que acompañan. Sin íconos rellenos ni emojis en la interfaz, con dos excepciones: la estrella `mustard` de la puntuación y el corazón del favorito marcado, relleno `orange` (sin marcar es de trazo `ink`). En los dos, el estado también se dice con texto o con `aria-pressed`, no solo con el relleno.
 
 ## Logo
 
-El ícono generado con IA ([`docs/assets/cartio-icono-borrador-assistant.png`](assets/cartio-icono-borrador-ia.png)) tiene la idea correcta: una C que es a la vez pin de ubicación y plato, con menú y tenedor. Para usarlo como ícono de app tiene tres problemas:
+El ícono de Cartio es un sombrero de cocinero sobre un pin de ubicación, en `cream` sobre `orange`: la cocina y el lugar en una sola pieza. Una forma, un color de fondo y uno de trazo: se lee igual a 512 px que a 16 y a 48 px.
 
-1. **Demasiados colores:** naranja, azul, mostaza, lima, salmón y blanco. El neobrutalismo pide pocos colores planos.
-2. **Detalles que desaparecen en chico:** a 48px (el tamaño real en la pantalla de inicio del celular) las líneas del menú y el tenedor se vuelven manchas, y el mango del tenedor toca el borde.
-3. **Trazos irregulares:** los bordes y la sombra cambian de grosor de un lado al otro, típico de la generación con IA.
+<img src="../apps/web/public/icons/icon.svg" alt="Ícono de Cartio" width="160">
 
-La propuesta simplificada ([`docs/assets/cartio-icono-propuesta.svg`](assets/cartio-icono-propuesta.svg)) conserva la idea en tres piezas: pin (`blue`) = ubicación, C (`cream`) = Cartio, punto (`lime`) = el sello. Usa tres colores más la tinta, bordes de un solo grosor y sombra dura, y se lee igual a 512px que a 48px. Es un punto de partida para que el equipo la ajuste, no una versión final.
+- **Fuente:** [`apps/web/public/icons/icon.svg`](../apps/web/public/icons/icon.svg). El cuadrado `orange` lleva el borde de `ink` y la sombra dura de los botones (`stroke-thick` y `shadow-md`, en la proporción de 512 px), con el dibujo en `#f6eddc`, el mismo valor que `sunken` y distinto del `cream` de la página.
+- **Maskable:** [`icon-maskable.svg`](../apps/web/public/icons/icon-maskable.svg) va naranja a sangre, sin borde ni sombra (el sistema lo recorta), con el dibujo dentro de la zona segura del 80 %.
+- **PNG** (`apps/web/public/icons/`): `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `apple-touch-icon.png` de 180 px, este último a sangre porque iOS no admite transparencia y redondea solo. `apps/web/app/icon.svg` (copia de `icon.svg`) es el favicon.
+- **Sobre `ink`** el borde y la sombra se confunden con el fondo y queda el cuadrado naranja con el dibujo; sobre `cream` se ve completo. En los dos se lee a 16 y 48 px.
+- Al cambiar el ícono se reemplazan esos archivos y los PNG se generan del SVG (con `sharp`, por ejemplo), no se dibujan aparte.
 
-<img src="assets/cartio-icono-propuesta.svg" alt="Ícono propuesto de Cartio" width="160">
+Logotipo: "cartio" en Bricolage Grotesque 800, minúscula, interletrado -0,03em, en `ink`. La barra de la app los usa juntos, el ícono a 32 px y el logotipo al lado, como un solo enlace al inicio con el nombre accesible "Cartio, inicio".
 
-Logotipo: "cartio" en Bricolage Grotesque 800, minúscula, interletrado -0,03em, en `ink`.
+El borrador generado con IA ([`cartio-icono-borrador-ia.png`](assets/cartio-icono-borrador-ia.png)) y la propuesta simplificada ([`cartio-icono-propuesta.svg`](assets/cartio-icono-propuesta.svg)) quedan como historia del proceso: ya no son el ícono de la app.
 
 ## Voz
 
@@ -112,7 +127,7 @@ Rioplatense y breve, de vos: "Sumaste un sello", "Te faltan 3 para el café grat
 
 ## Componentes
 
-Cada componente se construye sobre shadcn/ui (o HTML propio) aplicando las reglas de arriba. Hay una versión navegable con vistas previas en vivo en el [sistema de diseño de Cartio](https://claude.ai/artifact/HGMaMuH4Ay7F53WwE4RzJe) (pedir acceso al dueño); si algo difiere, manda este documento.
+Cada componente se construye sobre shadcn/ui (o HTML propio) aplicando las reglas de arriba. Los componentes se ven armados, pantalla por pantalla, en el artefacto [Cartio — diseño del MVP](https://claude.ai/artifact/PzySaKuh9pctYKXTCSEFTz), descrito en [`screens.md`](screens.md).
 
 ### Botón
 
@@ -135,10 +150,13 @@ El botón de Cartio es una pieza de cartón: borde de tinta, sombra dura, sube a
 
 Badges y chips marcan tipo de comercio, estado, etiquetas de productos y filtros; siempre con borde de tinta y texto corto.
 
-- **Badge** (`caption`, radio `radius-sm`): tipo de comercio en `paper`, etiquetas de producto (SIN TACC, vegano) en `sunken`. "Abierto" lleva un punto `success`; "Cerrado" va en `ink-muted` sin punto.
+- **Badge** (`caption`, radio `radius-sm`): tipo de comercio en `paper`, etiquetas de producto (SIN TACC, vegano) en `sunken`. "Abierto" lleva un punto `success`; "Cerrado" va en `ink-muted` con el candado `Lock`, que la variante `closed` rinde sola como la variante `open` rinde su punto.
+- **Íconos de badges y chips**: todo ícono es decorativo (`aria-hidden`) y va a la izquierda del texto; nunca reemplaza al texto. En chips miden **16px** (lo impone `Chip` con `[&_svg]:size-4`) y en badges **14px** (`size-3.5`, lo impone `Badge`): el texto del badge es `caption` de 12px y un ícono más grande lo desproporciona. Los íconos de tipo de comercio salen de un único mapa `MERCHANT_TYPE_ICONS` en `src/lib/merchant-labels.ts`, `satisfies Record<MerchantType, LucideIcon>` para que un tipo nuevo sin ícono no compile: `restaurant` → `UtensilsCrossed`, `cafe` → `Coffee`, `ice_cream_shop` → `IceCreamCone`, `fast_food` → `Hamburger`, `bakery` → `Croissant`. "Nuevo" (del comercio y del producto, RN-14) lleva `BadgePlus`. El texto "Tipo · distancia · $$" de la tarjeta no lleva ícono porque no es chip ni badge. En la ficha, el estado cerrado de la línea de horarios lleva el candado en lugar de un punto gris; el abierto conserva el punto `success`.
 - **Chip de filtro** (`label`, radio `radius-full`, `shadow-sm`): `paper` sin seleccionar, `blue-soft` seleccionado. Toda el área es tocable, mínimo 36px de alto con 8px de margen alrededor.
+- **Chip quitable**: un filtro ya aplicado, en `blue-soft` con "✕" al final ("Heladería ✕"). Tocarlo lo quita.
 - **Recompensa disponible**: el único badge en `lime`. Aparece solo cuando el cliente ya puede canjear.
 - Máximo tres badges por tarjeta; si hay más, se muestran en la ficha.
+- En código (`src/components/ui/chip.tsx`): `Chip` es un botón de alternancia con `selected`, que se anuncia con `aria-pressed`; `RemovableChip` se lee "Quitar filtro: Heladería" (el verbo se cambia con `removeLabel`); `chipVariants` le da el mismo aspecto a un enlace, como los chips de categorías del menú, que llevan a su sección.
 
 ### Campo de formulario
 
@@ -149,13 +167,93 @@ Un campo de formulario es etiqueta, input y texto de ayuda, apilados con `space-
 - Foco: anillo `focus` + `shadow-sm`.
 - Error: borde y texto de ayuda en `error`, con el mensaje que dice cómo arreglarlo ("Tiene que tener al menos 10 caracteres"), y `aria-invalid` en el input.
 - Los mismos esquemas Zod del back validan el formulario (React Hook Form + `@hookform/resolvers`).
+- Casilla de verificación: `<input type="checkbox">` nativo de 20px (`size-5`) con `accent-orange`, dentro de una etiqueta clickeable de al menos 44px de alto (`min-h-11`); el error se anuncia con `Field`, como en un input. Hoy la usa solo la aceptación de términos del registro (`register-form.tsx`). Si hacen falta varias, se arma un `Checkbox` reutilizable.
+- En código (`src/components/ui/field.tsx`): `Field` conecta sus partes solo. `<Field error={errors.email?.message}><FieldLabel>…</FieldLabel><Input /><FieldDescription>…</FieldDescription><FieldError /></Field>` genera el `id` del input, apunta `aria-describedby` a la ayuda y, si hay error, también al mensaje, y pone `aria-invalid`. Sin `error` no hay nodo de error. Un `Input` fuera de un `Field` funciona igual, con sus propios `aria-*`.
+
+### Diálogo
+
+Un diálogo interrumpe para pedir una decisión puntual (confirmar un borrado, avisar un cambio). Es la misma pieza de cartón, flotando sobre un fondo de tinta.
+
+- Fondo de tinta a 50 % (`bg-ink/50`), que deja ver la pantalla sin distraer. Superficie `paper`, borde `stroke`, radio `radius-lg`, `shadow-lg`, padding `space-4`, ancho máximo 480px y 16px de margen a cada lado en el celular.
+- Siempre con título (un `h2`, con el estilo de `h3`) y descripción; el título y la descripción quedan conectados con el diálogo (`aria-labelledby` y `aria-describedby`) y el diálogo lleva `aria-modal`.
+- Botón "Cerrar" arriba a la derecha, de 44px, con `aria-label`. También cierra con Escape; el foco vuelve al botón que lo abrió.
+- Mientras está abierto, el foco no sale del diálogo (Tab da la vuelta) y la página de fondo no se desplaza.
+- Los botones de acción van en el pie. En pantallas anchas, en fila a la derecha, con "Cancelar" (secundario) antes del primario o destructivo. En el celular se apilan y la acción principal queda arriba (`DialogFooter` invierte la columna).
+- Abre con un fundido de 150 ms, solo si el usuario no pidió reducir el movimiento; al cerrar desaparece sin animación.
+- En código (`src/components/ui/dialog.tsx`): Radix Dialog con `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` y `DialogClose`. Al trabar el scroll, Radix inserta un `<style>`; el nonce de la CSP le llega por `StyleNonce` (`src/components/style-nonce.tsx`, montado en `app/layout.tsx`), así que no hace falta `'unsafe-inline'`.
+
+### Hoja inferior
+
+La hoja inferior junta opciones que no entran en la pantalla (los filtros, una denuncia) sin sacar al usuario de donde está. En el celular sale desde abajo; desde `sm` es un diálogo centrado.
+
+- El mismo fondo de tinta al 50 % del diálogo. Superficie `paper`, borde `stroke`, `shadow-lg`, radio `radius-lg` solo arriba y alto máximo del 85 % de la pantalla.
+- Una manija de 32 × 4 px en `ink-muted`, centrada arriba. Es solo una señal: la hoja se cierra con Escape, tocando el fondo o con "Cancelar", no arrastrándola.
+- Título en `h2` a la izquierda y, si hace falta, una acción como enlace a la derecha ("Limpiar"). El contenido se desplaza solo; las acciones quedan fijas al pie, en fila: Secundario a la izquierda ("Cancelar") y Primario a la derecha ("Ver comercios"), separadas del contenido por una línea `line-muted`.
+- Foco, Escape, trampa de foco y vuelta del foco al disparador, como en el diálogo.
+- Sube en 200 ms solo si el usuario no pidió reducir el movimiento.
+- En código (`src/components/ui/bottom-sheet.tsx`): `BottomSheet`, `BottomSheetTrigger`, `BottomSheetContent`, `BottomSheetHeader`, `BottomSheetTitle`, `BottomSheetDescription`, `BottomSheetBody`, `BottomSheetFooter` y `BottomSheetClose`, sobre el Dialog de Radix y el mismo `DialogOverlay`.
+
+### Barra segmentada
+
+Dos o tres opciones del mismo nivel en una caja con borde `stroke` y radio `radius-md`. La activa va en `ink` con texto `paper`; las otras en `paper`. Cada opción mide al menos 44px de alto. El anillo de foco `blue` contrasta 3,1:1 con `ink`.
+
+- **Pestañas** ("Menú | Reseñas (38)", "Lista | Mapa"): cambian lo que se ve en la misma pantalla. Son pestañas accesibles (`tablist`, `tab`, `tabpanel`) y se recorren con las flechas. Si la pestaña tiene que quedar en la URL, la pantalla la controla.
+- **Enlaces** ("Iniciar sesión | Crear cuenta"): llevan a otra ruta. Son enlaces dentro de un `nav`, con `aria-current="page"` en el actual; no son pestañas.
+- En código (`src/components/ui/segmented-control.tsx`): `SegmentedTabs`, `SegmentedTabsList`, `SegmentedTabsTrigger` y `SegmentedTabsContent` (Tabs de Radix); `SegmentedNav` y `SegmentedNavLink` (con `current` y `asChild` para el `Link` de Next).
+
+### Banner de estado
+
+Un banner avisa algo sobre la pantalla sin interrumpirla: un error al enviar, un paso que falta, algo que salió bien. Siempre lleva ícono y texto; nunca depende solo del color.
+
+| Tono | Fondo | Borde | Ícono | Cuándo |
+| --- | --- | --- | --- | --- |
+| `info` | `orange-soft` | `ink` | info | Datos de la marca ("Es de un solo uso…") |
+| `neutral` | `sunken` | `ink` | info | Información sin urgencia ("No tenemos tu ubicación…") |
+| `success` | `paper` | `success`, `shadow-md` en `success` | tilde en `success` | Algo salió bien |
+| `plain` | `paper` | `ink` | info, o el que se elija | Aviso sobre la pantalla, sin énfasis ("Ubicación activada…" en `05-sello-mobile`) |
+| `warning` | `blue-soft` | `ink` | alerta | Falta un paso ("Verificá tu email para sumar sellos.") |
+| `error` | `paper` | `error`, `shadow-md` en `error` | alerta en `error` | Algo falló ("Email o contraseña incorrectos.") |
+
+- Borde de 2px, radio `radius-md`, padding `space-3`, ícono de 20px a la izquierda, texto `body-sm` en `ink`: la primera frase en negrita y el resto en regular.
+- Un banner que aparece después de una acción se anuncia: el error como `alert` y el resto como `status`. Uno que ya está al cargar la página no se anuncia.
+- En código (`src/components/ui/banner.tsx`): `<Banner tone="error" title="La baja es irreversible.">No vas a poder recuperar tu cuenta.</Banner>`; `icon` cambia el ícono, `iconClassName` su color (el pin `text-success` de "Ubicación activada") y `announce={false}` le saca el rol.
+
+### Flujos y resultados
+
+Tres piezas de #208 que arman las pantallas de `docs/screens.md` › HU-07 (y, después, otras):
+
+- **`FlowHeader`** (`src/components/navigation/flow-header.tsx`): el encabezado "✕ título" de los flujos. Barra `paper` a todo el ancho con borde inferior `ink` de 2px, "✕" en un área de 44px (`aria-label` "Cerrar") y el nombre del flujo en `label`, que no es el `h1`. Solo se ve en el celular (`md:hidden`).
+- **`ResultScreen`** (`src/components/result-screen.tsx`): la pantalla de resultado, sin tarjeta. Tonos `error`, `notice`, `notice-soft` (`blue-soft`) y `pending` (el ícono gira solo si no se pidió menos movimiento). Círculo de 96px con borde de 3px y `shadow-md`, ícono de 44px, antetítulo de 13px, `h1` con el token `h1`, texto `body-sm` y las acciones pegadas al pie (`mt-auto`, con la zona segura). El foco va al `h1` al montarse; el rol (`alert` para el error, `status` para el resto) va solo sobre el texto y `announce={false}` lo saca.
+- **`CameraViewport`** (`src/components/stamps/camera-viewport.tsx`): el visor de la cámara. `ink`, 300px de alto, `radius-lg`, borde de 3px y un marco de 180px (borde de 4px `cream` y anillo `ink`). Apagado (`frame={false}`) lleva el botón que enciende la cámara. Vive aparte del lector para no cargar zxing-wasm hasta abrir la cámara.
+
+### Estado vacío
+
+Cada lista tiene su vacío, que explica por qué no hay nada y cómo seguir. Va centrado y sin tarjeta, para no parecer un comercio más.
+
+- Un círculo de 64px con borde punteado `ink` sobre `paper`, con un número ("0") o un ícono de 28px adentro. Es decorativo.
+- Título en `h2` (o `h3` dentro de una sección), texto en `body-sm` `ink-muted` y, si hay, una acción: Primario ("Limpiar filtros", "Explorar comercios").
+- En código (`src/components/ui/empty-state.tsx`): `<EmptyState icon="0" title="…" action={<Button>…</Button>}>texto</EmptyState>`; `titleAs` cambia el nivel del título.
+
+### Esqueleto de carga
+
+Cada lista y pantalla tiene estado de carga. El esqueleto reserva el lugar del contenido para que no salte al llegar.
+
+- Bloque `sunken` con radio `radius-md`, sin borde ni sombra, del tamaño del contenido que va a reemplazar.
+- Pulsa suavemente; con "reducir movimiento" queda quieto.
+- Es decorativo (`aria-hidden`): el contenedor que carga anuncia el estado con `aria-busy` o un texto "Cargando…" para lectores de pantalla.
+
+### Tarjeta
+
+`Card` es la superficie base de toda tarjeta (la de comercio, la de la ficha, las del panel): cartón `paper` con borde `stroke`, radio `radius-md`, `shadow-md` y padding `space-4`.
+
+- En código (`src/components/ui/card.tsx`): `Card` es la superficie y `CardHeader`, `CardTitle`, `CardDescription`, `CardContent` y `CardFooter` ordenan el contenido. Con `interactive` hace lo mismo que el botón (sube al pasar el mouse, se hunde al tocarlo); con `asChild` toda la tarjeta es el enlace: `<Card asChild interactive><Link href="…">…</Link></Card>`. Sin `interactive` es una tarjeta quieta, sin hover.
 
 ### Tarjeta de comercio
 
 La tarjeta del listado muestra lo que el cliente necesita para decidir: quién es, qué tan lejos está, si está abierto, qué tan bien lo puntúan y cuántos sellos lleva ahí.
 
 - Superficie `paper`, borde `stroke`, radio `radius-md`, `shadow-md`, padding `space-4`; toda la tarjeta es un enlace a la ficha y sube al pasar el mouse.
-- Logo del comercio en círculo de 48px con borde de tinta; si no hay logo, sus iniciales en `display` sobre un tinte (`orange-soft` o `blue-soft`).
+- Logo del comercio en círculo de 48px con borde de tinta; si no hay logo, sus iniciales en `display` sobre un tinte `orange-soft` o `blue-soft`, elegido a partir del id del comercio para que no cambie entre visitas. El artefacto también usa `lime`, pero acá no: `lime` queda solo para la recompensa.
 - Nombre en `h3` (máximo dos líneas); debajo, tipo · distancia · horario en `body-sm` `ink-muted`.
 - Abajo, separado por una línea `line-muted`: estrella `mustard` con el puntaje y la cantidad de reseñas, y el contador de sellos en `mono-sm`. Cuando el cliente puede canjear, el contador pasa a `lime` con "Recompensa lista".
 - Sin reseñas suficientes (menos de 3), en lugar del puntaje dice "Nuevo".
@@ -166,23 +264,47 @@ La tarjeta del listado muestra lo que el cliente necesita para decidir: quién e
 El cartón de sellos es la pieza más importante de Cartio: muestra de un vistazo cuántos sellos tiene el cliente en un comercio, cuántos le faltan y qué gana.
 
 - Superficie `paper` con borde `stroke-thick`, radio `radius-lg` y `shadow-lg`: es la única tarjeta "más pesada" de la app.
-- Grilla de 5 columnas con `space-3` de separación; para programas de 8 o 12 sellos, 4 o 6 columnas.
-- Sello obtenido: círculo `lime` con un tilde de tinta y `shadow-sm`. Sello pendiente: `sunken` con borde punteado. El último lleva el premio ("x10") en `orange-soft`.
-- Arriba, el nombre del comercio en `h3` y el contador en `price` (mono). Abajo, en `body-sm`, cuántos faltan, qué se gana y cuándo vencen los sellos.
+- Grilla de 5 columnas con `space-3` de separación; para programas de 8 o 12 sellos, 4 o 6 columnas. Para recompensas de más de 12 sellos (hasta 50 por RN-26), se muestra una barra de progreso accesible con el contador `saldo/costo` para no saturar 375 px.
+- Sello obtenido: círculo `lime` con un tilde de tinta y `shadow-sm`. Sello pendiente: `sunken` con borde punteado. El último lleva el ícono de regalo en `orange-soft` (y en `lime` con aro `ink` al completarlo, como en `docs/screens.md`).
+- Arriba, el nombre del comercio con estilo `h3` (`<h2>` semántico dentro de `/mis-sellos`) y el contador en `price` (mono). Abajo, en `body-sm`, cuántos faltan, qué se gana y cuándo vencen los sellos.
 - Al completarse, el botón primario "Canjear" aparece debajo del cartón.
 - Al sumar un sello, el nuevo círculo pasa de punteado a `lime` con un rebote de 200 ms (sin movimiento si el usuario pidió reducirlo).
 - Accesibilidad: `aria-label` con "Cartón de sellos: 7 de 10"; los círculos son decorativos.
 
 ### Marcador del mapa
 
-Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta, el logo del comercio adentro y una punta que marca el lugar exacto.
+Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta y el logo o iniciales del comercio adentro.
 
-- Normal: círculo `paper` de 40px, borde `stroke`, `shadow-sm`, logo o iniciales del comercio.
-- Seleccionado: círculo `orange` de 52px con `stroke-thick` y `shadow-md`; abre una tarjeta flotante con nombre, tipo, distancia, puntaje y el enlace "Ver ficha" en `blue`.
-- Grupo (al alejar el zoom): círculo `blue` con la cantidad de comercios en `mono-sm` blanco.
+- Normal: círculo de 40 px, borde `stroke`, `shadow-sm`, logo sobre `paper` o iniciales sobre el tinte por comercio (`orange-soft` o `blue-soft`).
+- Seleccionado: círculo `orange` de 52 px con `stroke-thick` (`p-1` cuando tiene logo para dejar visible el aro naranja) y `shadow-md`; abre una tarjeta flotante abajo del mapa con nombre, tipo, distancia, puntaje o "Nuevo", estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+- Grupo (al alejar el zoom): círculo `blue` de 44 px con la cantidad de comercios en `mono` negrita blanco.
 - Ubicación del cliente: punto `blue` con aro `paper` y contorno de tinta.
-- Implementación: `L.divIcon` de Leaflet con este HTML y las mismas clases; los grupos con `leaflet.markercluster` y su `iconCreateFunction`.
+- Implementación: `L.divIcon` de Leaflet con HTML propio y las mismas clases de Tailwind (sin `style` inline, respetando la CSP); los grupos con `react-leaflet-cluster` y su `iconCreateFunction`.
 - El mapa base de OpenStreetMap va con su estilo por defecto: no se recolorea, para que la atribución y la legibilidad queden intactas.
+
+### Navegación
+
+Tres piezas que comparten el logo y la lógica de [`apps/web/src/lib/navigation/destinations.ts`](../apps/web/src/lib/navigation/destinations.ts), que decide qué destinos ve cada rol. `AppShell` las monta en el layout raíz; el ingreso y los pasos de la cuenta (`/ingresar`, `/registrarse`, `/recuperar-contrasena`, `/definir-contrasena`, `/verificar-email`) no llevan barras. Los flujos a pantalla completa las sacan solo en el celular (ver abajo). Qué destino va a qué rol, y por qué, está en [`screens.md`](screens.md) › Navegación por rol y tamaño de pantalla.
+
+- **Barra inferior (celular, hasta `md`):** fija abajo, `paper` con borde superior `stroke`, 60 px de alto y destinos de igual ancho. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px; el último es la cuenta ("Perfil", o "Ingresar" sin sesión). El actual lleva fondo `blue-soft` y `aria-current="page"`. Suma `env(safe-area-inset-bottom)` para la PWA instalada (el layout declara `viewportFit: 'cover'`), y el contenido reserva su alto con `padding-bottom` para que no tape nada. El aviso de verificación del email (RN-22) va debajo del encabezado en todas las pantallas con sesión, salvo Mi QR y Escanear, que ya lo explican en el centro de la pantalla. Su nombre accesible es "Principal, barra inferior".
+- **Barra superior (desde `md`; en el celular, solo el logo):** `paper` con borde inferior `stroke`, 56 px en el celular y 72 px en escritorio. Logo a la izquierda, destinos centrados como texto en Inter 500 de 15 px y la cuenta a la derecha. El actual lleva un subrayado `orange` de 3 px y `aria-current="page"`. La cuenta es el avatar con el nombre (enlace a `/perfil`, sin subrayado: caería sobre la inicial) o el botón Secundario "Ingresar".
+- **Flujos a pantalla completa (`/mi-qr` y `/escanear`, #207):** hasta `md` no llevan el logo ni la barra inferior, y el contenido no reserva su alto; la pantalla pone su encabezado "✕ Título" (`FlowHeader`, de `flow-header.tsx`): `paper` con borde inferior `stroke`, el "✕" de 24 px sin caja en un área de 44 px (`aria-label` "Cerrar") y el título en `label`. Desde `md` llevan la barra superior de siempre y ese encabezado no se ve.
+- **Selector del flujo "Sumar sello" (#220):** las dos pantallas llevan el título "Sumar sello" y, debajo, "Escanear \| Mi QR" (`AddStampMethodNav`), una barra segmentada de enlaces con `aria-current="page"`, en celular y escritorio. No se muestra al administrador (RN-27) ni mientras se confirma la visita. Al cambiar de método el foco pasa al `h1` de la pantalla nueva.
+- **Panel lateral (dueño y administrador):** columna `paper` de 250 px con borde derecho `stroke`. Destinos con ícono de 24 px; el actual en `orange-soft` con borde `ink` y `shadow-sm`. Tiene pie para "Abrir Modo caja" o la aclaración del administrador. El del dueño se monta en `/panel/[merchantId]` desde `md`; el del administrador todavía no tiene rutas.
+- **Barra inferior del panel del dueño (celular, hasta `md`):** Menú · Sellos · Caja · Empleados · Más, con la misma forma que la del cliente y sin la cuenta. "Más" abre una hoja con el resto de los destinos, "Cambiar de comercio" y "Volver a mi perfil" (#90). El panel no lleva la navegación común ni el pie.
+- **Destinos sin pantalla:** cada uno tiene un `ready` y no se muestra hasta que su ticket lo pasa a `true`. Hoy están Comercios y Asistente; para el cliente con sesión, también Mis sellos (ambas barras) y Mi QR (solo en la superior). Inicio espera su pantalla. En el celular, sumar un sello se abre con el botón "Sumar sello" de "Mis sellos" (#220): la barra inferior no lleva Escanear ni Mi QR.
+- **Un rol solo ve lo suyo (RN-27):** el administrador no ve destinos de cliente. Mientras se recupera la sesión, o si falta el rol de `GET /me`, solo se muestran los destinos que ven todos los roles posibles, así ninguno aparece y desaparece. La que autoriza es la API (`docs/roles.md`); la barra solo ordena lo que se ofrece.
+- **Accesibilidad:** `nav` con nombre, `aria-current="page"`, áreas táctiles de 44 px o más, íconos decorativos (`aria-hidden`) con la etiqueta visible al lado, y un esqueleto de la cuenta con texto para lectores de pantalla mientras carga.
+
+### Pie de la app
+
+Provisorio hasta que esté en el artefacto (#187). `AppShell` monta `AppFooter` (`app-footer.tsx`) debajo del contenido; los enlaces salen de [`footer-links.ts`](../apps/web/src/lib/navigation/footer-links.ts), así que sumar uno es agregar una entrada.
+
+- **Dónde va:** en las pantallas que llevan navegación. No va en el ingreso ni en los pasos de la cuenta (el ingreso y el registro tienen su propio pie), ni en el Modo caja (`/caja`), ni en los flujos a pantalla completa (`/mi-qr` y `/escanear`) en ningún tamaño. Tampoco va en el panel del dueño (`/panel`).
+- **Con la barra inferior:** queda arriba de ella, dentro del alto que reserva el contenido. En las pantallas cortas queda al pie de la ventana.
+- **Aspecto:** `paper` con borde superior `stroke`, sin sombra; ancho `max-w-5xl`, márgenes `space-4` y `space-6` arriba y abajo. En el celular, una columna; desde `md`, el logo a la izquierda y los enlaces a la derecha, con la aclaración debajo.
+- **Contenido:** el logo (ícono de 32 px y "cartio", un solo enlace "Cartio, inicio"), "Términos y privacidad", "Contacto:" con el email de [`contact.ts`](../apps/web/src/lib/contact.ts) como `mailto:` y "Cartio es un proyecto final del Bootcamp 5.0 by Devlights, sin fines comerciales." en `caption` `ink-muted`.
+- **Accesibilidad:** `<footer>` (`contentinfo`), uno solo por pantalla; enlaces en `blue` subrayados de 44 px o más, y `aria-current="page"` en el de la pantalla actual.
 
 ## Implementación con Tailwind CSS 4 y shadcn/ui
 
@@ -190,10 +312,13 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 
 ```css
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/inter";
-@import "@fontsource/space-mono/400.css";
-@import "@fontsource/space-mono/700.css";
+
+/* Las variables las define next/font en <html> (app/layout.tsx). */
+@theme inline {
+  --font-display: var(--font-bricolage), "Arial Black", sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
 
 @theme {
   --color-cream: #fff6e9;
@@ -210,10 +335,6 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
   --color-lime: #cdf546;
   --color-success: #1a7f37;
   --color-error: #b42318;
-
-  --font-display: "Bricolage Grotesque Variable", "Arial Black", sans-serif;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
 
   --text-display: 2.5rem;
   --text-display--line-height: 1;
@@ -253,10 +374,10 @@ Los tokens se declaran una vez en el CSS global con `@theme` (Tailwind genera la
 }
 ```
 
-Al agregar cada componente con la CLI de shadcn, se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
+Al agregar cada componente de shadcn/ui (a mano o con la CLI), se ajusta su variante por defecto a la mecánica de arriba: `border-2 border-tinta shadow-md` en reposo, `hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-lg` y `active:translate-x-0.5 active:translate-y-0.5 active:shadow-sm`. La sección Componentes describe cómo queda cada uno.
 
 ## Pendiente
 
-- Tema oscuro: no está definido; la app arranca solo en claro.
-- Ajustar el ícono con el equipo y exportarlo en 192 px y 512 px para la PWA, más la versión *maskable*.
-- Componentes que faltan: hoja inferior, diálogo, tabs Lista/Mapa, chat del asistente y formulario de reseña en 3 pasos.
+- **Tema oscuro:** no está definido todavía; se define primero en el artefacto y va en su propio ticket. Para que sea redefinir los tokens y no tocar cada componente, los componentes usan solo las clases de los tokens (`bg-paper`, `text-ink`, `border-ink`), nunca hexadecimales ni `white` o `black` sueltos. Las sombras de `@theme` llevan `#111111` escrito: el tema oscuro las tiene que pasar a `var(--color-ink)` o a un token propio.
+- Componentes que faltan: formulario de reseña en 3 pasos. El chat del asistente (#102) vive en `apps/web/src/components/assistant/` y reutiliza botones, tarjetas, banners y el estado vacío. Cómo se ven en el artefacto: [`screens.md`](screens.md) › Esqueletos y patrones comunes. Ya están en `apps/web/src/components/ui/`: botón, badge, tarjeta, esqueleto, etiqueta, input, campo y diálogo (#70), chip, hoja inferior, barra segmentada, banner de estado y estado vacío (#198); en `apps/web/src/components/stamps/`: cartón de sellos (#81); y en `apps/web/src/components/merchants/`: mapa, tarjeta flotante y esqueleto del mapa (#97), y selector de ubicación (#98). Fuera de `ui/`, de #208: `FlowHeader` (`components/navigation/`), `ResultScreen` (`components/`) y `CameraViewport` (`components/stamps/`); ver [Flujos y resultados](#flujos-y-resultados).
+- **`--secondary` no coincide con la tabla de Botón:** en el bloque de Implementación `--secondary` es `blue`, pero el botón Secundario es `paper` y el que va en `blue` es la variante Azul. En #70 el botón no usa `--secondary`; se resuelve cuando se agregue un componente de shadcn que sí lo lea.

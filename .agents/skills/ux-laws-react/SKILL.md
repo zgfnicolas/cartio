@@ -40,7 +40,7 @@ Las leyes generan hipótesis; las pruebas con usuarios las confirman o las desca
 | Jakob | Alta | Convenciones del celular y del navegador: Atrás funciona, la lupa busca |
 | Doherty | Histórico | Hoy: INP ≤ 200 ms y acuse en el mismo frame |
 | Peak-end | Moderada | El pico es sumar el sello; el final, el canje entregado |
-| Von Restorff | Moderada | `lime` solo para el premio: si aparece en otro lado, pierde el significado |
+| Von Restorff | Moderada | `lime` solo para la recompensa: si aparece en otro lado, pierde el significado |
 | Goal gradient | Moderada | "Te faltan 3 para el café gratis"; nunca inflar el progreso |
 | Zeigarnik | Mixta | Retomar el borrador de la reseña, no generar ansiedad |
 

@@ -67,11 +67,11 @@ Consultar por rol obliga a tener nombres accesibles. axe en tests de componentes
 | "Se siente lento" | Doherty / INP | Acuse inmediato, skeletons, spinner diferido, aviso de API dormida |
 | Formularios que frustran | Chunking + Postel | `fieldset`, normalizar, validar al salir del campo, foco en el error |
 | Canje cancelado sin querer | Prevención | Diálogo con verbo explícito y foco en Cancelar |
-| El premio no se nota | Von Restorff + peak-end | `lime` solo para el premio, anuncio y rebote |
+| La recompensa no se nota | Von Restorff + peak-end | `lime` solo para la recompensa, anuncio y rebote |
 | Lector de pantalla bloqueado | WCAG 2.2 | Primitivas accesibles, roles, live regions, prueba manual |
 
 ## Antipatrones
-Leyes como fórmulas · "máximo 7 ítems" · `div` con `onClick` · `navigate()` para algo que es un link · filtros o paso fuera de la URL · varios `orange` compitiendo · `lime` fuera del premio · placeholder como etiqueta · validar en cada tecla · envío deshabilitado sin explicación · errores solo en toasts · región live montada con el mensaje · spinner para 100 ms · skeletons que mueven el layout · progreso falso · pedir la cámara sin explicar · la app inútil si se niega la ubicación · el mapa como único camino · hover-only · color como única señal · enums de la base en pantalla · mezclar vos y tú · formatos no locales · onboarding largo y obligatorio · dark patterns · probar solo con mouse en escritorio.
+Leyes como fórmulas · "máximo 7 ítems" · `div` con `onClick` · `navigate()` para algo que es un link · filtros o paso fuera de la URL · varios `orange` compitiendo · `lime` fuera de la recompensa · placeholder como etiqueta · validar en cada tecla · envío deshabilitado sin explicación · errores solo en toasts · región live montada con el mensaje · spinner para 100 ms · skeletons que mueven el layout · progreso falso · pedir la cámara sin explicar · la app inútil si se niega la ubicación · el mapa como único camino · hover-only · color como única señal · enums de la base en pantalla · mezclar vos y tú · formatos no locales · onboarding largo y obligatorio · dark patterns · probar solo con mouse en escritorio.
 
 ## Definition of Done (por pantalla o flujo)
 - **Comprensión:** propósito y una sola acción primaria reconocibles en segundos; voz rioplatense consistente.

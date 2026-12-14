@@ -43,14 +43,17 @@ it('rechaza DATABASE_URL con protocolo incorrecto', () => {
 ```
 En Zod 4 se usa `z.url()`, no `z.string().url()`, que está deprecado.
 
-### Web (Vite): build-time vs runtime
-- Todo `VITE_*` se hornea en `vite build` y es público. Ningún secreto va con ese prefijo.
-- La web no tiene secretos. Las claves de Groq, Supabase y SMTP viven solo en la API.
+### Web (Next.js): build-time vs runtime
+- Todo `NEXT_PUBLIC_*` se hornea en `next build` y es público. Ningún secreto va con ese prefijo; cambiar uno exige volver a desplegar.
+- Solo de servidor (las lee `generateMetadata` de la ficha, ADR 0013): `API_ORIGIN` y `PROXY_SECRET`. Sin prefijo, validadas con Zod en el `env.ts` de la web.
+- La web no tiene secretos. Las claves de Groq, Supabase y Mailjet viven solo en la API.
 - Como Vercel reescribe `/api/*` hacia Render, la web llama a rutas relativas (`/api/v1/...`) y no necesita una URL de API por entorno.
 
 ## Scripts como API del repo
 Los de la raíz están en `package.json` y se documentan en AGENTS.md. Convenciones:
-- Cada workspace expone `dev`, `build`, `test`, `lint` y `typecheck`, y la raíz los orquesta con `--workspaces --if-present`.
+- Cada workspace expone los scripts que necesita (`dev`, `build`, `test`, `lint` y `typecheck`). La raíz los orquesta así (#28, #29):
+  - `build`, `test` y `typecheck` usan `node scripts/run-workspaces.mjs <script>`: corren en los workspaces que lo definen y **fallan si ninguno lo define**. `--if-present` daba verde sin correr nada. `test` corre antes los tests de `scripts/`;
+  - `lint` corre `eslint .` y `format:check` sobre todo el repo en una sola pasada, incluido `scripts/`.
 - Sin `npx` en los scripts (los binarios locales ya están en el PATH) y sin dependencias globales implícitas.
 - Hooks locales (husky + lint-staged) solo para feedback rápido. El CI es la autoridad.
 - Un script nuevo que todos usen se agrega a la sección Comandos de AGENTS.md.
@@ -88,14 +91,14 @@ jobs:
 - Permisos mínimos (`contents: read`) y nada de secretos en jobs de PRs de forks.
 
 ## Despliegue en Render (API)
-- Build: `npm ci && npm run build -w apps/api`. Start: `node apps/api/dist/server.js` (o el entrypoint que defina el workspace).
+- Build: `npm ci --include=dev && npm run build -w apps/api` (con `ONNXRUNTIME_NODE_INSTALL=skip` en Render, #31). Start: `node apps/api/dist/server.js`.
 - Variables de entorno en el panel de Render; ningún `.env` en el repo ni en el artefacto.
 - Render manda `SIGTERM` al redeployar: el proceso tiene que apagarse en orden (ver `node-backend-engineering`).
 - El plan gratuito duerme la API después de 15 minutos sin tráfico. No uses `setInterval` para mantenerla despierta ni para crons.
 - Docker (`docker-compose.yml`) es solo para el entorno local: PostgreSQL, pgAdmin y Mailpit.
 
 ## Antipatrones
-Lockfile sin versionar o editado a mano · `npm install` en CI · versión de Node implícita · techo de major para npm con `engine-strict` · install scripts sin allowlist · `--ignore-scripts` global como política · aprobar scripts sin revisar · sin cooldown, o un cooldown del bot menor que el de npm · dependencias Git o URL · `npm audit fix --force` automático · creer que audit detecta malware nuevo · overrides sin motivo ni fecha · paquetes para funciones triviales de la plataforma · `zod` en devDependencies · dependencias instaladas en la raíz cuando las usa un solo workspace · secretos en `VITE_*` · `process.env` logueado · `z.string().url()` en Zod 4 · `dotenv` por inercia · `npx` en scripts · servicios pagos (proyecto de curso).
+Lockfile sin versionar o editado a mano · `npm install` en CI · versión de Node implícita · techo de major para npm con `engine-strict` · install scripts sin allowlist · `--ignore-scripts` global como política · aprobar scripts sin revisar · sin cooldown, o un cooldown del bot menor que el de npm · dependencias Git o URL · `npm audit fix --force` automático · creer que audit detecta malware nuevo · overrides sin motivo ni fecha · paquetes para funciones triviales de la plataforma · `zod` en devDependencies · dependencias instaladas en la raíz cuando las usa un solo workspace · secretos en `NEXT_PUBLIC_*` · `process.env` logueado · `z.string().url()` en Zod 4 · `dotenv` por inercia · `npx` en scripts · servicios pagos (proyecto de curso).
 
 ## Definition of Done
 - Node 26 fijado; un solo lockfile; `npm ci` limpio desde un clon nuevo.

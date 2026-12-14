@@ -9,9 +9,16 @@ nvm use                 # Node 26
 docker compose up -d    # PostgreSQL (PostGIS + pgvector), pgAdmin, Mailpit
 npm ci                  # dependencias (nunca npm install en CI)
 npm run dev             # web :5173 y API :3000
-npm test                # tests de todos los workspaces
-npm run lint            # ESLint + Prettier
+npm run build           # compila los workspaces (shared y API); falla si no corre nada
+npm test                # tests de scripts/ y de los workspaces; falla si no corre nada
+npm run lint            # ESLint + Prettier en todo el repo
+npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto a origin/develop
+npm run test:api:unit   # unitarios de apps/api sin Docker
+npm run test:web:changed # tests de apps/web afectados por cambios respecto a origin/develop
 npm run typecheck       # tipos
+npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)
+npm run format:changed  # Prettier solo en archivos cambiados respecto a origin/develop
+npm run format:check    # falla si algo no tiene formato
 npm run db:generate -- --name <cambio>   # genera la migración desde el esquema (con permiso)
 npm run db:check        # verifica que el esquema y las migraciones coincidan
 npm run db:migrate      # aplica migraciones (con permiso)
@@ -19,11 +26,11 @@ npm run db:seed         # recarga los datos de demo (con permiso)
 npm run agents:sync     # regenera reglas, skills y agentes de cada herramienta desde .agents/
 node --test "scripts/**/*.test.mjs"   # tests del guardia y del sync
 ```
-Antes de dar una tarea por terminada: `npm test`, `npm run lint` y `npm run typecheck` en verde.
+Verificación en dos niveles: durante cada fase del ticket usá los comandos acotados (`npm run lint:changed`, `npm run typecheck -w <workspace>` y tests afectados con `test:web:changed` / `test:api:unit` / archivo puntual); antes de abrir el PR verificá el workspace afectado (`npm run lint:changed`, `npm run typecheck`, `npm run build` si corresponde y tests del workspace: en `apps/api`, `npm test -w apps/api` con Testcontainers cuando tocás base/integración). Si cambiás `packages/shared`, `eslint.config.mjs` o `tsconfig.base.json` (o hasta que esté activo el CI de `#105`), corré `npm run lint` completo. La corrida total del monorepo va en CI y antes de cada release.
 Si un comando todavía no existe, el proyecto está en armado: revisá el plan activo en docs/plans/.
 
 ## Estructura
-- `apps/api/` — API REST (Express 5, Drizzle). `apps/web/` — PWA (React, Vite). `packages/shared/` — esquemas Zod y tipos compartidos.
+- `apps/api/` — API REST (Express 5, Drizzle). `apps/web/` — PWA (Next.js App Router, solo frontend: los datos salen de la API; ADR 0013). `packages/shared/` — esquemas Zod y tipos compartidos.
 - Documentación en `docs/`; decisiones técnicas en `docs/adr/`; librerías y versiones en `docs/stack.md`.
 
 ## Arquitectura de la API: capas por módulo
@@ -43,6 +50,7 @@ Detalle: docs/sad.md
 - Modelo de datos y diccionario: docs/data_model.md
 - Contrato de la API: OpenAPI generado desde Zod, en `/api/docs` con la API corriendo
 - Sistema de diseño (colores, tipografías, componentes): docs/design.md
+- Pantallas y flujos de la web, tablero por tablero (manda el artefacto de diseño): docs/screens.md
 - Glosario (español ↔ inglés): GLOSSARY.md
 
 ## Reglas inviolables
@@ -81,7 +89,8 @@ Detalle: docs/sad.md
   - Plan en `docs/plans/<n°-issue>-<slug-en-inglés>.md`, por ejemplo `docs/plans/42-scan-merchant-qr.md`.
   - PR hacia `develop`, que se mergea con squash.
 - `main` solo recibe `release/vX.Y.Z` y `hotfix/vX.Y.Z`. Nunca hagas push directo a `main` ni a `develop`.
-- **Commits:** Conventional Commits con el tipo en inglés y el scope y la descripción en español, con el scope tomado del glosario: `feat(sellos): agrega el escaneo del QR del local`. Footer con `Closes #42` y `Refs: RN-02`.
+- **Releases y hotfixes:** merge commit a `main`, tag `vX.Y.Z` sobre ese merge (después del merge) y PR **de `main` a `develop`** con merge commit, nunca desde la rama de release.
+- **Commits:** Conventional Commits con el tipo en inglés y el scope y la descripción en español, con el scope tomado del glosario: `feat(sellos): agrega el escaneo del QR del comercio`. Footer con `Closes #42` y `Refs: RN-02`.
 - Detalle en CONTRIBUTING.md y en la skill `git-workflow-engineering`.
 
 ## Límites

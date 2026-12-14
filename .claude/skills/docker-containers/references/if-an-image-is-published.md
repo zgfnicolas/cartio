@@ -36,7 +36,7 @@ Ajustá las rutas al layout real del build de `apps/api` antes de usarlo.
 
 - **`.dockerignore` como allowlist:** `*` y después `!package.json`, `!package-lock.json`, `!.npmrc`, `!apps/api/`, `!packages/shared/`. Nada de `.git`, `.env`, `node_modules` ni `coverage` en el contexto.
 - **Modelo de embeddings (ADR 0006):** decidir si se descarga en el build (imagen más grande, arranque más rápido) o en el primer arranque (imagen chica, primer request lento). Que no se descargue en cada request.
-- **Healthcheck:** un script de la propia app que pega a `/health`, no `curl`.
+- **Healthcheck:** un script de la propia app que pega a `/api/health`, no `curl`.
 
 ## Runtime endurecido
 - Usuario no root, sistema de archivos de solo lectura con un `tmpfs` para `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, init para las señales (`--init` o tini).

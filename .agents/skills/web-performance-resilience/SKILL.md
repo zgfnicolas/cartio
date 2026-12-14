@@ -1,6 +1,6 @@
 ---
 name: web-performance-resilience
-description: Rendimiento y resiliencia del backend de Cartio con servicios gratuitos — mapa de caché por recurso (ficha y menú públicos con Cache-Control y ETag, listado y mapa, nunca sellos, canjes ni permisos), caché en memoria acotada que se pierde cuando Render duerme, invalidación después del commit, single-flight contra estampidas; mapa de resiliencia por dependencia (PostgreSQL de Supabase, Groq, Supabase Storage, Gmail SMTP, tiles de OpenStreetMap) con deadline del request, timeout por intento, reintentos solo idempotentes con backoff y jitter, breaker mínimo, concurrencia acotada y fallbacks que nunca mienten; 503 antes de saturar; orden para optimizar y pruebas de carga locales. Usala siempre que algo de la API ande lento, se proponga cachear algo, una dependencia externa falle o tarde, se diseñe un fallback, o se quiera medir cuánto aguanta, aunque el pedido solo diga "tarda", "cacheá esto", "se cayó Groq", "timeout" o "¿cuánto aguanta?".
+description: Rendimiento y resiliencia del backend de Cartio con servicios gratuitos — mapa de caché por recurso (ficha y menú públicos con Cache-Control y ETag, listado y mapa, nunca sellos, canjes ni permisos), caché en memoria acotada que se pierde cuando Render duerme, invalidación después del commit, single-flight contra estampidas; mapa de resiliencia por dependencia (PostgreSQL de Supabase, Groq, Supabase Storage, Mailjet, tiles de OpenStreetMap) con deadline del request, timeout por intento, reintentos solo idempotentes con backoff y jitter, breaker mínimo, concurrencia acotada y fallbacks que nunca mienten; 503 antes de saturar; orden para optimizar y pruebas de carga locales. Usala siempre que algo de la API ande lento, se proponga cachear algo, una dependencia externa falle o tarde, se diseñe un fallback, o se quiera medir cuánto aguanta, aunque el pedido solo diga "tarda", "cacheá esto", "se cayó Groq", "timeout" o "¿cuánto aguanta?".
 ---
 
 # Rendimiento y resiliencia en Cartio
@@ -20,7 +20,7 @@ Esta skill arma los **mapas** de caché y de dependencias y decide qué se cache
 |---|---|
 | Infraestructura | Una instancia gratuita de Render (duerme a los 15 min, memoria chica), Vercel para la web, Supabase para PostgreSQL y Storage |
 | Sin | Redis, CDN propia para la API, colas ni réplicas. No se agregan sin un ADR y confirmación |
-| Dependencias de la API | PostgreSQL (pooler de Supabase), Groq, Supabase Storage, Gmail SMTP. El navegador habla directo con las tiles de OpenStreetMap y con Storage por URL firmada |
+| Dependencias de la API | PostgreSQL (pooler de Supabase), Groq, Supabase Storage, Mailjet. El navegador habla directo con las tiles de OpenStreetMap y con Storage por URL firmada |
 | CPU en el proceso | Embeddings locales (multilingual-e5-small, ADR 0006) y argon2 |
 
 ## 1. Reglas duras

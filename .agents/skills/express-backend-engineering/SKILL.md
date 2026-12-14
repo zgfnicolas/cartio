@@ -52,8 +52,8 @@ apps/api/src/modules/<module>/
 2. `pino-http` con `X-Request-Id`, primero para que todo quede trazado.
 3. `helmet()`.
 4. CORS con allowlist (`WEB_ORIGIN`). En producción no hace falta, porque todo pasa por el mismo sitio.
-5. Health (`/health`), antes de parsers y rate limit.
-6. `express.json({ limit: '100kb' })` y `cookieParser()` (lo usa el refresh).
+5. Health (`/api/health`), antes de parsers y rate limit.
+6. `express.json({ limit: '100kb' })`. Sin `cookie-parser`: la cookie del refresh la lee una función del módulo `auth` (docs/stack.md › Resuelto sin dependencia).
 7. Rate limit general en `/api`.
 8. Routers en `/api/v1/<module>`.
 9. 404 y middleware de errores, siempre al final.

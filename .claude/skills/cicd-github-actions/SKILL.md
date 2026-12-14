@@ -12,10 +12,11 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md`, el ADR 0005 y el plan 
 ## 0. Contexto fijo
 | Tema | Cartio |
 |---|---|
-| CI | GitHub Actions, un workflow por PR y por push a `main`. Hoy no existe `.github/workflows/`: lo crea la Fase 6 |
-| API | Render: build desde el repo con su integración de Git y `GET /health` como health check |
-| Web | Vercel: build desde el repo, vista previa por PR y rewrite de `/api/*` hacia Render |
-| Base | Supabase. Migraciones con drizzle-kit desde `apps/api/drizzle/` |
+| CI | GitHub Actions, un workflow por PR (a `develop` y a `main`) y por push a `develop` y a `main`. Hoy no existe `.github/workflows/`: lo crea la Fase 6 |
+| Ramas y entornos | Gitflow (ADR 0010): los tickets entran a `develop` y solo `release/*` y `hotfix/*` llegan a `main`. Estrategia B (Spec 16, #204): `develop` despliega al entorno de prueba y `main` a producción, cada uno con su API en Render y su proyecto de Supabase; sin rama de staging |
+| API | Render: dos Web Services, `cartio-api-dev` desde `develop` y `cartio-api` desde `main` (`develop` hasta #206), con su integración de Git y `GET /api/health` como health check |
+| Web | Vercel, un solo proyecto (`cartio-web`): producción desde `main` (`cartio-ar.vercel.app` desde #206), `cartio-dev.vercel.app` para `develop` y una vista previa por PR. Las vistas previas se ven **sin login** (Hobby no permite miembros) y llevan `X-Robots-Tag: noindex` desde `proxy.ts`. El rewrite de `/api/*` va a la API de producción en Production y a la de prueba en Preview, siempre del mismo sitio (cookie `SameSite=Strict`) |
+| Base | Supabase, `cartio-dev` (prueba) y `cartio-prod` (producción). Migraciones con drizzle-kit desde `apps/api/drizzle/` |
 | Artefactos | No se publican imágenes ni paquetes: Render y Vercel construyen desde el commit |
 | Dependencias de CI | `.github/dependabot.yml` ya actualiza npm y github-actions |
 
@@ -32,10 +33,11 @@ Adaptada a Cartio. Mandan `AGENTS.md`, `CONTRIBUTING.md`, el ADR 0005 y el plan 
 
 ## 2. Flujo
 ```
-PR ──► CI (agents:check, typecheck, lint, test, build) ──► view preview de Vercel ──► revisión ──► merge a main
-main ──► CI ──► Render despliega la API (health check) ──► Vercel despliega la web
-migración new ──► se aplica a Supabase antes del merge que la usa (paso controlado)
-problem ──► redeploy del deploy previous en Render o Vercel
+PR del ticket ──► CI (agents:check, typecheck, lint, test, build) ──► vista previa de Vercel contra la API de prueba ──► revisión ──► squash a develop
+develop ──► CI ──► Render despliega la API de prueba (health check) ──► prueba desde un celular
+release/* o hotfix/* ──► PR a main ──► CI ──► Render despliega la API de producción ──► Vercel despliega la web ──► tag ──► PR de main a develop
+migración nueva ──► base de prueba antes del merge a develop ──► base de producción antes del merge de la release (paso controlado)
+problema ──► redeploy del deploy anterior en Render o Vercel
 ```
 
 ## 3. Referencias

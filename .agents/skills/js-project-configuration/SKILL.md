@@ -1,6 +1,6 @@
 ---
 name: js-project-configuration
-description: Configuración reproducible y supply chain endurecida del monorepo npm de Cartio — Node 26 LTS fijado (.nvmrc, engines), npm workspaces, .npmrc (engine-strict, save-exact, min-release-age, allowScripts), package-lock como contrato con npm ci y lockfile-lint, dónde va cada dependencia (dependencies, devDependencies, -w apps/api), variables de entorno validadas con Zod y VITE_* público, scripts del repo, CI en GitHub Actions, Dependabot con cooldown, build y arranque en Render. Usala siempre que toques package.json, .npmrc, .nvmrc, tsconfig, .env.example, scripts de npm, workflows de CI, Dependabot o el despliegue, o cuando haya que agregar, actualizar o auditar una dependencia.
+description: Configuración reproducible y supply chain endurecida del monorepo npm de Cartio — Node 26 LTS fijado (.nvmrc, engines), npm workspaces, .npmrc (engine-strict, save-exact, min-release-age, allowScripts), package-lock como contrato con npm ci y lockfile-lint, dónde va cada dependencia (dependencies, devDependencies, -w apps/api), variables de entorno validadas con Zod y NEXT_PUBLIC_* público, scripts del repo, CI en GitHub Actions, Dependabot con cooldown, build y arranque en Render. Usala siempre que toques package.json, .npmrc, .nvmrc, tsconfig, .env.example, scripts de npm, workflows de CI, Dependabot o el despliegue, o cuando haya que agregar, actualizar o auditar una dependencia.
 ---
 
 # Configuración del proyecto (npm + Node 26)
@@ -26,7 +26,8 @@ Esta skill te dice **qué proponer y por qué**. Para aplicar un cambio en esos 
 | Versiones | `save-exact=true`: sin `^` ni `~`. Solo etiqueta `latest` estable, con unos meses publicada; nunca `beta`, `rc` ni `next` |
 | Instalación en CI y Render | `npm ci`, nunca `npm install` |
 | Módulos | ESM (`"type": "module"`) |
-| Actualizaciones | Dependabot semanal, agrupado en desarrollo y producción |
+| Actualizaciones | Dependabot semanal, agrupado en desarrollo y producción, con cooldown de 30 días (90 para mayores) |
+| Supply chain | `.npmrc` con `allow-git=none`, `allow-remote=none`, `strict-allow-scripts` y `min-release-age=3`; `allowScripts` por versión en la raíz. Detalle en `docs/stack.md` › Instalación |
 | Despliegue | Web en Vercel, API en Render (ADR 0005) |
 
 ## 2. Reglas duras
@@ -34,9 +35,9 @@ Esta skill te dice **qué proponer y por qué**. Para aplicar un cambio en esos 
 - CI y builds instalan congelado (`npm ci`).
 - Cada paquete se instala en el workspace que lo usa: `npm i jose -w apps/api`. Las herramientas comunes (typescript, eslint, prettier) van en la raíz.
 - Antes de agregar una dependencia, comprobá si la plataforma ya lo resuelve: `fetch`, `crypto.randomUUID`, `structuredClone`, `Intl`, `util.parseArgs`, `--env-file`, `Temporal`.
-- Sin dependencias Git, URL o tarball. npm 12 ya las bloquea por defecto: no las habilites.
+- Sin dependencias Git, URL o tarball: `.npmrc` las rechaza con `allow-git=none` y `allow-remote=none`, porque npm 11 las permite por defecto. No las habilites.
 - Install scripts solo por allowlist (`allowScripts`) y cooldown de versiones nuevas (`min-release-age`). Ver [references/npm-and-supply-chain.md](references/npm-and-supply-chain.md).
-- Variables de entorno validadas con Zod al arrancar. Los secretos nunca van al repo, a los logs ni al bundle. Todo `VITE_*` es público.
+- Variables de entorno validadas con Zod al arrancar. Los secretos nunca van al repo, a los logs ni al bundle. Todo `NEXT_PUBLIC_*` es público; `API_ORIGIN` y `PROXY_SECRET` de la web son solo de servidor.
 - `npm audit` es una señal. Nunca `npm audit fix --force` automático.
 
 ## 3. Taxonomía de dependencias
@@ -61,6 +62,6 @@ Esta skill te dice **qué proponer y por qué**. Para aplicar un cambio en esos 
 | Archivo | Cuándo |
 |---|---|
 | [references/npm-and-supply-chain.md](references/npm-and-supply-chain.md) | `.npmrc`, `allowScripts`, cooldown, lockfile-lint, overrides, audit, Dependabot |
-| [references/environment-ci-and-deploy.md](references/environment-ci-and-deploy.md) | `.env.example`, validación con Zod, `VITE_*`, scripts del repo, CI de GitHub Actions, Render, antipatrones y Definition of Done |
+| [references/environment-ci-and-deploy.md](references/environment-ci-and-deploy.md) | `.env.example`, validación con Zod, `NEXT_PUBLIC_*`, scripts del repo, CI de GitHub Actions, Render, antipatrones y Definition of Done |
 
 Skills relacionadas: `typescript-engineering` (tsconfig y ESLint), `node-backend-engineering` (ciclo de vida del proceso).

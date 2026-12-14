@@ -1,0 +1,15 @@
+export const menuPaths = {
+  base: '/api/v1/merchants',
+  publicMenu: '/:slug/menu',
+  managedMenu: '/:merchantId/menu/management',
+  categories: '/:merchantId/menu/categories',
+  category: '/:merchantId/menu/categories/:categoryId',
+  categoryOrder: '/:merchantId/menu/categories/order',
+  items: '/:merchantId/menu/items',
+  item: '/:merchantId/menu/items/:itemId',
+  itemOrder: '/:merchantId/menu/categories/:categoryId/items/order',
+  availability: '/:merchantId/menu/items/:itemId/availability',
+  archive: '/:merchantId/menu/items/:itemId/archive',
+  itemPhoto: '/:merchantId/menu/items/:itemId/photo',
+  itemPhotoUpload: '/:merchantId/menu/items/:itemId/photo/upload-url',
+} as const;

@@ -15,7 +15,11 @@ try {
   const file = event?.tool_input?.file_path;
   const bin = join(REPO_ROOT, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
   if (typeof file === 'string' && FORMATTABLE.test(file) && existsSync(bin)) {
-    spawnSync(process.execPath, [bin, '--write', file], { cwd: REPO_ROOT, stdio: 'ignore', timeout: 15000 });
+    spawnSync(process.execPath, [bin, '--write', file], {
+      cwd: REPO_ROOT,
+      stdio: 'ignore',
+      timeout: 15000,
+    });
   }
 } catch {
   // Formatear es una ayuda: si algo falla, no se interrumpe la edición.

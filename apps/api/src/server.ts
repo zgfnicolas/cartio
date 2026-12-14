@@ -1,0 +1,612 @@
+import { createServer } from 'node:http';
+import { createApp } from './app.ts';
+import { loadEnv, type Env } from './config/env.ts';
+import { createDb } from './db/client.ts';
+import { pingDatabase } from './db/ping.ts';
+import { logger } from './logger.ts';
+import { createAccessTokenService } from './lib/access-token.ts';
+import { loadMailConfig, type MailConfig } from './lib/mail/mail-config.ts';
+import { createMailer } from './lib/mail/mailer.ts';
+import { createMailTransport } from './lib/mail/transports.ts';
+import { createImageStorage } from './lib/storage/storage.ts';
+import { loadStorageConfig, type StorageConfig } from './lib/storage/storage-config.ts';
+import { requireAuth } from './middlewares/authentication.ts';
+import {
+  createEmbeddingTaskQueue,
+  passageEmbedder,
+} from './modules/assistant/assistant-embeddings.ts';
+import { createAssistantController } from './modules/assistant/assistant.controller.ts';
+import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
+import {
+  AssistantLoopError,
+  AssistantProviderError,
+} from './modules/assistant/assistant-loop.errors.ts';
+import {
+  createAssistantLoopService,
+  type AssistantCompletionClient,
+} from './modules/assistant/assistant-loop.service.ts';
+import { createAssistantQuotaRepository } from './modules/assistant/assistant-quota.repository.ts';
+import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
+import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
+import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
+import {
+  createAdminMerchantRepository,
+  createAdminMerchantTransaction,
+} from './modules/admin/admin-merchants.repository.ts';
+import { createAdminMerchantRouter } from './modules/admin/admin-merchants.routes.ts';
+import { createAdminMerchantService } from './modules/admin/admin-merchants.service.ts';
+import {
+  createDeactivationRepository,
+  createDeactivationTransaction,
+} from './modules/auth/auth-deactivation.repository.ts';
+import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
+import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
+import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
+import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
+import { createMerchantMembershipsRepository } from './modules/merchants/merchants-memberships.repository.ts';
+import { createMerchantMembershipsRouter } from './modules/merchants/merchants-memberships.routes.ts';
+import { createMerchantMembershipsService } from './modules/merchants/merchants-memberships.service.ts';
+import { createProfileService } from './modules/auth/auth-profile.service.ts';
+import { createAccountRateLimits } from './modules/auth/auth-rate-limits.ts';
+import {
+  createAuthRepository,
+  createOwnerAccountTransaction,
+} from './modules/auth/auth.repository.ts';
+import { createAuthSessionsRepository } from './modules/auth/auth-sessions.repository.ts';
+import { createAuthSessionsService } from './modules/auth/auth-sessions.service.ts';
+import {
+  authUnavailable,
+  createAuthRouter,
+  createAuthSessionsRouter,
+} from './modules/auth/auth.routes.ts';
+import { createAuthService, createOwnerAccountService } from './modules/auth/auth.service.ts';
+import { createMerchantFavoritesRepository } from './modules/merchants/merchants-favorites.repository.ts';
+import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
+import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
+import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
+import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
+import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
+import { createMerchantMapRepository } from './modules/merchants/merchants-map.repository.ts';
+import { createMerchantMapRouter } from './modules/merchants/merchants-map.routes.ts';
+import { createMerchantMapService } from './modules/merchants/merchants-map.service.ts';
+import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
+import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
+import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
+import { createMerchantNearbyRepository } from './modules/merchants/merchants-nearby.repository.ts';
+import { createMerchantNearbyRouter } from './modules/merchants/merchants-nearby.routes.ts';
+import { createMerchantNearbyService } from './modules/merchants/merchants-nearby.service.ts';
+import { createMerchantStaffTransaction } from './modules/merchants/merchants-staff.repository.ts';
+import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
+import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
+import {
+  createMerchantRepository,
+  lockOwnedMerchant,
+} from './modules/merchants/merchants.repository.ts';
+import { createRewardRepository } from './modules/redemptions/redemptions-rewards.repository.ts';
+import { createRewardRouter } from './modules/redemptions/redemptions-rewards.routes.ts';
+import { createRewardService } from './modules/redemptions/redemptions-rewards.service.ts';
+import { createStampCardsRepository } from './modules/redemptions/redemptions-cards.repository.ts';
+import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.routes.ts';
+import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
+import { createRedemptionCancellationRepository } from './modules/redemptions/redemptions-cancellation.repository.ts';
+import { createRedemptionCancellationService } from './modules/redemptions/redemptions-cancellation.service.ts';
+import { createCashierRedemptionRepository } from './modules/redemptions/redemptions-cashier.repository.ts';
+import { createCashierRedemptionsRouter } from './modules/redemptions/redemptions-cashier.routes.ts';
+import { createCashierRedemptionService } from './modules/redemptions/redemptions-cashier.service.ts';
+import { createRedemptionRepository } from './modules/redemptions/redemptions.repository.ts';
+import { createCustomerRedemptionsRouter } from './modules/redemptions/redemptions.routes.ts';
+import { createRedemptionService } from './modules/redemptions/redemptions.service.ts';
+import { createMerchantRouter } from './modules/merchants/merchants.routes.ts';
+import { createMerchantService } from './modules/merchants/merchants.service.ts';
+import { createStampProgramRepository } from './modules/stamps/stamps-program.repository.ts';
+import { createStampProgramRouter } from './modules/stamps/stamps-program.routes.ts';
+import { createStampProgramService } from './modules/stamps/stamps-program.service.ts';
+import { createMenuRepository } from './modules/menu/menu.repository.ts';
+import { createMenuRouter } from './modules/menu/menu.routes.ts';
+import { createMenuService } from './modules/menu/menu.service.ts';
+import { createMenuAssistantRepository } from './modules/menu/menu-assistant.repository.ts';
+import { createMenuAssistantService } from './modules/menu/menu-assistant.service.ts';
+import { createMerchantAssistantRepository } from './modules/merchants/merchants-assistant.repository.ts';
+import { createMerchantAssistantService } from './modules/merchants/merchants-assistant.service.ts';
+import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
+import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
+import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
+import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
+import { createReviewFlagsRouter } from './modules/reviews/reviews-flags.routes.ts';
+import { createReviewFlagsService } from './modules/reviews/reviews-flags.service.ts';
+import { createReviewFlagsRepository } from './modules/reviews/reviews-flags.repository.ts';
+import { createReviewModerationRouter } from './modules/reviews/reviews-moderation.routes.ts';
+import { createReviewModerationService } from './modules/reviews/reviews-moderation.service.ts';
+import { createReviewModerationRepository } from './modules/reviews/reviews-moderation.repository.ts';
+import { createReviewPhotosRouter } from './modules/reviews/reviews-photos.routes.ts';
+import { createReviewPhotosService } from './modules/reviews/reviews-photos.service.ts';
+import { createReviewRepliesRepository } from './modules/reviews/reviews-replies.repository.ts';
+import { createReviewRepliesRouter } from './modules/reviews/reviews-replies.routes.ts';
+import { createReviewRepliesService } from './modules/reviews/reviews-replies.service.ts';
+import { createReviewsRepository } from './modules/reviews/reviews.repository.ts';
+import { createReviewsRouter } from './modules/reviews/reviews.routes.ts';
+import { createReviewsService } from './modules/reviews/reviews.service.ts';
+import { createReviewsAssistantRepository } from './modules/reviews/reviews-assistant.repository.ts';
+import { createReviewsAssistantService } from './modules/reviews/reviews-assistant.service.ts';
+import { createCheckoutRepository } from './modules/stamps/stamps-checkout.repository.ts';
+import {
+  createCheckoutRouter,
+  createCustomerQrRouter,
+} from './modules/stamps/stamps-checkout.routes.ts';
+import { createCheckoutService } from './modules/stamps/stamps-checkout.service.ts';
+import { createCheckoutQrTokens } from './modules/stamps/stamps-qr-token.ts';
+import { createVisitReviewFlagRepository } from './modules/reviews/reviews-visit-flag.repository.ts';
+import { createVisitReviewFlagService } from './modules/reviews/reviews-visit-flag.service.ts';
+import { createVisitVoidTransaction } from './modules/stamps/stamps-void.repository.ts';
+import { createVisitVoidRouter } from './modules/stamps/stamps-void.routes.ts';
+import { createVisitVoidService } from './modules/stamps/stamps-void.service.ts';
+import { createVisitHistoryRepository } from './modules/stamps/stamps-history.repository.ts';
+import {
+  createCustomerVisitHistoryRouter,
+  createMerchantVisitHistoryRouter,
+} from './modules/stamps/stamps-history.routes.ts';
+import { createVisitHistoryService } from './modules/stamps/stamps-history.service.ts';
+
+let env: Env;
+let mailConfig: MailConfig;
+let storageConfig: StorageConfig | null;
+try {
+  env = loadEnv(process.env);
+  mailConfig = loadMailConfig(process.env);
+  storageConfig = loadStorageConfig(process.env);
+} catch (error) {
+  logger.fatal(
+    { errorName: error instanceof Error ? error.name : 'UnknownError' },
+    'Configuración inválida',
+  );
+  process.exit(1);
+}
+
+const db = createDb(env.DATABASE_URL);
+const accessTokens = env.JWT_SECRET
+  ? createAccessTokenService({ secret: env.JWT_SECRET })
+  : undefined;
+const mailer = createMailer({ transport: createMailTransport(mailConfig), logger });
+const authRepository = createAuthRepository(db);
+const rateLimits = createAccountRateLimits();
+const authenticate =
+  accessTokens &&
+  requireAuth({
+    verifyAccessToken: (token) => accessTokens.verify(token),
+    findActivePrincipal: (userId, claims) => authRepository.findActivePrincipal(userId, claims),
+  });
+const auth = createAuthRouter({
+  service: createAuthService({ repository: authRepository }),
+  mailer,
+  webOrigin: mailConfig.webOrigin,
+  rateLimits,
+  ...(authenticate && { authenticate }),
+});
+auth.use(
+  createAuthSessionsRouter({
+    service: createAuthSessionsService({
+      repository: createAuthSessionsRepository(db),
+      signAccessToken: accessTokens && ((principal) => accessTokens.sign(principal)),
+      refreshTokenTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
+      logger,
+    }),
+    webOrigin: mailConfig.webOrigin,
+    rateLimits,
+  }),
+);
+const storage = createImageStorage(storageConfig);
+const merchantRepository = createMerchantRepository(db);
+const merchantService = createMerchantService(
+  merchantRepository,
+  storage,
+  undefined,
+  env.BUSINESS_TZ,
+);
+const merchantMetricsService = createMerchantMetricsService({
+  repository: createMerchantMetricsRepository(db),
+  timeZone: env.BUSINESS_TZ,
+});
+const favoritesService = createMerchantFavoritesService({
+  repository: createMerchantFavoritesRepository(db),
+  storage,
+  timeZone: env.BUSINESS_TZ,
+});
+const menuRepository = createMenuRepository(db);
+const embeddingQueue = createEmbeddingTaskQueue({
+  onTaskError: (key, error) => {
+    const separator = key.indexOf(':');
+    logger.warn(
+      {
+        event: 'assistant.embedding_task_failed',
+        entity: key.slice(0, separator),
+        id: key.slice(separator + 1),
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló la generación de un embedding',
+    );
+  },
+});
+const menuService = createMenuService({
+  repository: menuRepository,
+  withTransaction: (operation) => db.transaction((tx) => operation(createMenuRepository(tx))),
+  storage,
+  consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+  embedding: {
+    queue: embeddingQueue,
+    embed: (source) => passageEmbedder.embedMenuItem(source),
+    logger: {
+      warn: (fields) => logger.warn(fields, 'La cola de embeddings está llena'),
+    },
+  },
+});
+const reviewsRepository = createReviewsRepository(db);
+function enqueueReviewEmbedding(reviewId: string) {
+  const enqueued = embeddingQueue.enqueue(`review:${reviewId}`, async () => {
+    const source = await reviewsRepository.findReviewEmbeddingSource(reviewId);
+    if (!source) return;
+    const vector = await passageEmbedder.embedReview(source);
+    await reviewsRepository.saveReviewEmbeddingIfCurrent(source, vector);
+  });
+  if (!enqueued) {
+    logger.warn(
+      { event: 'assistant.embedding_queue_full', entity: 'review', id: reviewId },
+      'La cola de embeddings está llena',
+    );
+  }
+}
+const reviewsService = createReviewsService({
+  repository: reviewsRepository,
+  onReviewPublished: enqueueReviewEmbedding,
+  onReviewEdited: enqueueReviewEmbedding,
+  storage,
+  logger,
+});
+const deactivationRepository = createDeactivationRepository(db);
+const checkoutService = createCheckoutService({
+  repository: createCheckoutRepository(db),
+  tokens: env.QR_TOKEN_SECRET ? createCheckoutQrTokens(env.QR_TOKEN_SECRET) : undefined,
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
+const visitVoidService = createVisitVoidService({
+  transaction: (run) =>
+    db.transaction((tx) =>
+      run({
+        visits: createVisitVoidTransaction(tx),
+        reviews: createVisitReviewFlagService(createVisitReviewFlagRepository(tx)),
+      }),
+    ),
+  logger,
+});
+const visitHistoryService = createVisitHistoryService(createVisitHistoryRepository(db));
+const menuAssistantService = createMenuAssistantService({
+  repository: createMenuAssistantRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+});
+const merchantAssistantService = createMerchantAssistantService({
+  repository: createMerchantAssistantRepository(db),
+  timeZone: env.BUSINESS_TZ,
+});
+const reviewsAssistantService = createReviewsAssistantService({
+  repository: createReviewsAssistantRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+});
+const assistantTools = createAssistantTools(
+  {
+    searchMenuItems: (input, location) =>
+      menuAssistantService.searchItems(
+        {
+          query: input.query,
+          near: input.near,
+          limit: input.limit,
+          ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
+        },
+        location,
+      ),
+    searchMerchants: (input, location) =>
+      merchantAssistantService.search(
+        {
+          openNow: input.openNow,
+          near: input.near,
+          limit: input.limit,
+          ...(input.query !== undefined && { query: input.query }),
+          ...(input.type !== undefined && { type: input.type }),
+        },
+        location,
+      ),
+    searchReviews: (input) =>
+      reviewsAssistantService.search({
+        query: input.query,
+        limit: input.limit,
+        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
+      }),
+    getMerchantProfile: (merchantId) => merchantAssistantService.getPublicSummary(merchantId),
+    getMerchantMenu: (merchantId) => menuAssistantService.getAvailableByMerchant(merchantId),
+  },
+  {
+    onToolError: (tool, error) =>
+      logger.warn(
+        {
+          event: 'assistant.tool_failed',
+          tool,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Falló una herramienta del asistente',
+      ),
+  },
+);
+const completionClient: AssistantCompletionClient = createGroqCompletionClient(env) ?? {
+  createChatCompletion: () => Promise.reject(new AssistantProviderError('unavailable')),
+};
+const assistantService = createAssistantService({
+  quota: createAssistantQuotaService({
+    repository: createAssistantQuotaRepository(db),
+    timeZone: env.BUSINESS_TZ,
+  }),
+  loop: createAssistantLoopService({
+    client: completionClient,
+    tools: assistantTools,
+    model: env.LLM_MODEL,
+    fallbackModel: env.LLM_FALLBACK_MODEL,
+  }),
+  logger,
+});
+const assistantShutdown = new AbortController();
+const assistant = createAssistantRouter({
+  handleQuery: createAssistantController({
+    service: assistantService,
+    shutdownSignal: assistantShutdown.signal,
+  }),
+  authenticate: authenticate ?? authUnavailable,
+});
+const profile = createProfileRouter({
+  service: createProfileService({
+    repository: createProfileRepository(db),
+    storage,
+    consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+    logger,
+  }),
+  ...(authenticate && { authenticate }),
+});
+profile.use(
+  createDeactivationRouter(
+    createDeactivationService({
+      findCredentials: (userId) => deactivationRepository.findCredentials(userId),
+      transaction: (operation) =>
+        db.transaction((tx) =>
+          operation({
+            deactivation: createDeactivationTransaction(tx),
+            redemptions: createRedemptionCancellationService(
+              createRedemptionCancellationRepository(tx),
+            ),
+          }),
+        ),
+      storage,
+      logger,
+    }),
+    authenticate,
+  ),
+);
+profile.use(createCustomerQrRouter(checkoutService, authenticate ?? authUnavailable));
+profile.use(
+  createMerchantMembershipsRouter(
+    createMerchantMembershipsService(createMerchantMembershipsRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
+);
+profile.use(createCustomerVisitHistoryRouter(visitHistoryService, authenticate ?? authUnavailable));
+profile.use(
+  createStampCardsRouter(
+    createStampCardsService(createStampCardsRepository(db)),
+    authenticate ?? authUnavailable,
+  ),
+);
+profile.use(
+  createCustomerRedemptionsRouter(
+    createRedemptionService({
+      repository: createRedemptionRepository(db),
+      consumeRedemptionRequest: (customerId) => rateLimits.consumeRedemptionRequest(customerId),
+      logger,
+    }),
+    authenticate ?? authUnavailable,
+  ),
+);
+const admin = createAdminMerchantRouter({
+  service: createAdminMerchantService(
+    (operation) =>
+      db.transaction((transaction) =>
+        operation({
+          merchants: createAdminMerchantTransaction(transaction),
+          owners: createOwnerAccountService(createOwnerAccountTransaction(transaction)),
+          redemptions: createRedemptionCancellationService(
+            createRedemptionCancellationRepository(transaction),
+          ),
+        }),
+      ),
+    {
+      repository: createAdminMerchantRepository(db),
+      storage,
+      logger,
+    },
+  ),
+  mailer,
+  webOrigin: mailConfig.webOrigin,
+  authenticate: authenticate ?? authUnavailable,
+});
+const app = createApp({
+  env,
+  checkDatabase: () => pingDatabase(db),
+  auth,
+  profile,
+  favorites: createMerchantFavoritesRouter(favoritesService, authenticate ?? authUnavailable),
+  admin,
+  merchantListing: createMerchantListingRouter(
+    createMerchantListingService({
+      repository: createMerchantListingRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantMap: createMerchantMapRouter(
+    createMerchantMapService({
+      repository: createMerchantMapRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantNearby: createMerchantNearbyRouter(
+    createMerchantNearbyService({
+      repository: createMerchantNearbyRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  merchantMetrics: createMerchantMetricsRouter(
+    merchantMetricsService,
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
+  stampProgram: createStampProgramRouter(
+    createStampProgramService({ repository: createStampProgramRepository(db) }),
+    authenticate ?? authUnavailable,
+    (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+  ),
+  merchants: createMerchantRouter(
+    merchantService,
+    authenticate ?? authUnavailable,
+    createMerchantImagesService({
+      repository: merchantRepository,
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+    }),
+  ).use(
+    createMerchantStaffRouter(
+      createMerchantStaffService({
+        transaction: (operation) =>
+          db.transaction((tx) =>
+            operation({
+              staff: createMerchantStaffTransaction(tx),
+              redemptions: createRedemptionCancellationService(
+                createRedemptionCancellationRepository(tx),
+              ),
+            }),
+          ),
+        consumeLookupQuota: (ownerId) => rateLimits.consumeStaffLookup(ownerId),
+        remainingLookups: (ownerId) => rateLimits.remainingStaffLookups(ownerId),
+        logger,
+      }),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createCheckoutRouter(
+      checkoutService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+      (customerId) => rateLimits.consumeMerchantQrScan(customerId),
+    ),
+    createVisitVoidRouter(visitVoidService, authenticate ?? authUnavailable, (userId, merchantId) =>
+      merchantService.findMembership(userId, merchantId),
+    ),
+    createRewardRouter(
+      createRewardService((run) =>
+        db.transaction((tx) =>
+          run({
+            rewards: createRewardRepository(tx),
+            lockVerifiedOwner: async ({ userId, merchantId }) =>
+              Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
+          }),
+        ),
+      ),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createMerchantVisitHistoryRouter(
+      visitHistoryService,
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+    createCashierRedemptionsRouter(
+      createCashierRedemptionService({
+        repository: createCashierRedemptionRepository(db),
+        logger,
+      }),
+      authenticate ?? authUnavailable,
+      (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    ),
+  ),
+  menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
+    merchantService.findMembership(userId, merchantId),
+  ),
+  publicReviews: createPublicReviewsRouter(
+    createPublicReviewsService({
+      repository: createPublicReviewsRepository(db),
+      storage,
+    }),
+  ),
+  reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
+  reviewFlags: createReviewFlagsRouter(
+    createReviewFlagsService({ repository: createReviewFlagsRepository(db) }),
+    authenticate ?? authUnavailable,
+  ),
+  reviewModeration: createReviewModerationRouter(
+    createReviewModerationService({ repository: createReviewModerationRepository(db), logger }),
+    authenticate ?? authUnavailable,
+  ),
+  reviewPhotos: createReviewPhotosRouter(
+    createReviewPhotosService({
+      repository: createReviewPhotosRepository(db),
+      storage,
+      consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
+      logger,
+    }),
+    authenticate ?? authUnavailable,
+  ),
+  reviewReplies: createReviewRepliesRouter(
+    createReviewRepliesService({
+      repository: createReviewRepliesRepository(db),
+    }),
+    authenticate ?? authUnavailable,
+  ),
+  assistant,
+});
+
+const server = createServer(app);
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
+server.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, 'API escuchando');
+});
+
+let shuttingDown = false;
+process.once('SIGTERM', () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info('Apagado ordenado iniciado');
+  assistantShutdown.abort(new AssistantLoopError('shutting_down'));
+
+  const forceExit = setTimeout(() => {
+    logger.error('Se agotó el tiempo para cerrar el servidor');
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+
+  server.close((error) => {
+    if (error) logger.error({ errorName: error.name }, 'Falló el cierre del servidor HTTP');
+    void Promise.all([db.$client.end(), mailer.drain()])
+      .then(() => {
+        clearTimeout(forceExit);
+        logger.info('Servidor cerrado, conexiones liberadas y envíos de mail terminados');
+        process.exit(error ? 1 : 0);
+      })
+      .catch((closeError: unknown) => {
+        logger.error(
+          { errorName: closeError instanceof Error ? closeError.name : 'UnknownError' },
+          'Falló el cierre de las conexiones o de los envíos de mail',
+        );
+        process.exit(1);
+      });
+  });
+});

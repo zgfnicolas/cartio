@@ -41,8 +41,8 @@ export async function isWithinGeofence(tx: Tx, merchantId: string, lon: number, 
 }
 export const RADIO_GEOFENCE_M = 150;   // RN-04
 ```
-- El servicio decide qué hacer: si está afuera, `ForbiddenError` o `ConflictError` con un mensaje que ofrece el método A (mostrar el QR del cliente en la caja).
-- Sin ubicación, no se intenta: se ofrece el método A (RN-04).
+- El servicio decide qué hacer: si está afuera, `ForbiddenError` o `ConflictError` con un mensaje que ofrece el QR del cliente (mostrar el QR del cliente en la caja).
+- Sin ubicación, no se intenta: se ofrece el QR del cliente (RN-04).
 - La geocerca es una defensa contra el abuso, no una prueba fuerte: la ubicación del navegador se puede falsear. Las otras barreras son el token QR de 60 s y un solo uso (RN-03) y la visita única por día (RN-02).
 
 ## Cerca tuyo: los N más cercanos

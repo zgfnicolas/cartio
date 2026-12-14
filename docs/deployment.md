@@ -1,0 +1,220 @@
+# Despliegue y entornos
+
+Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones están en los ADR 0005, 0010 y 0012. Los límites de cada servicio gratuito, en [stack.md](stack.md) › Servicios externos.
+
+> Estado: el esqueleto de producción (Fase 6a, #31) quedó desplegado y medido el 2026-12-04. El entorno de prueba quedó armado y verificado el 2026-12-12 (#205, Spec 16 #204). Quedan pendientes el paso de producción a `main` con `cartio-ar.vercel.app` (#206) y el CI (#105).
+
+## Entornos
+
+| | Local | Prueba | Producción |
+|---|---|---|---|
+| Rama | la del ticket | `develop` (cada merge) | `main` (cada release o hotfix) |
+| Web | Next.js en `:5173` (`next dev -p 5173`) | `https://cartio-dev.vercel.app` (rama `develop`) y las vistas previas de cada PR, **sin login** y con `noindex` | producción de Vercel: `cartio-ar.vercel.app` desde #206 (antes, `cartio-web-six.vercel.app`) |
+| API | Node en `:3000` | Render `cartio-api-dev` | Render `cartio-api` |
+| Base | Docker: PostgreSQL 17 + PostGIS 3.7 + pgvector | Supabase `cartio-dev` | Supabase `cartio-prod` |
+| Mails | Mailpit (SMTP) | Mailjet (API HTTPS) | Mailjet (API HTTPS) |
+| Datos | seed de demo | seed de demo | el mismo seed de demo: Cartio es una app demo sin usuarios reales, así que producción también lleva datos ficticios |
+
+- **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
+- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
+- **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. *Excepción de la Fase 6a (#31):* Render `cartio-api` (producción) sigue desplegando desde `develop` hasta que #206 lo pase a `main`. Mientras tanto, la API y la base de prueba son las de `cartio-api-dev` y `cartio-dev`.
+
+## Acceso del equipo
+
+- **Las URLs del entorno de prueba son públicas:** `cartio-dev.vercel.app` y las vistas previas de los PR se abren sin cuenta de Vercel. El plan Hobby no permite sumar miembros, así que la protección de Vercel se desactivó (2026-12-12, #205).
+- **Los paneles de Vercel y Render** los maneja solo el dueño de las cuentas. Ninguno de los dos permite miembros en su plan gratuito.
+- **Supabase** permite invitar a la organización, pero la invitación llega también a `cartio-prod`. Por eso no se invita a nadie por ahora.
+- **Si algo falla en prueba,** quien lo vio pasa el `requestId` de la respuesta de error, y el dueño lo busca en los logs de `cartio-api-dev` en Render.
+
+## Variables por entorno
+
+La lista completa, con su descripción, está en `apps/api/.env.example` y `apps/web/.env.example`.
+
+**Regla:** cada entorno tiene **sus propios secretos**. **Nunca se repiten** entre prueba y producción, así un token de prueba no vale en producción:
+- `JWT_SECRET`, `QR_TOKEN_SECRET` y `PROXY_SECRET`;
+- `DATABASE_URL`;
+- las claves de Mailjet, Groq y Supabase;
+- `DEMO_SEED_PASSWORD` y `ADMIN_SEED_PASSWORD`.
+
+| Variable | Local | Prueba | Producción |
+|---|---|---|---|
+| `NODE_ENV` | `development` | `production` | `production` |
+| `WEB_ORIGIN` | `http://localhost:5173` | URL estable de la rama `develop` en Vercel | URL de producción de Vercel |
+| `JWT_SECRET` | necesario para login y refresh | secreto propio de al menos 32 bytes | secreto propio de al menos 32 bytes |
+| `QR_TOKEN_SECRET` | opcional para arrancar. Las rutas de QR responden 503 si falta | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` | para habilitar QR, secreto propio de al menos 32 bytes distinto de `JWT_SECRET` |
+| `REFRESH_TOKEN_TTL_DAYS` | 7 por defecto | 7 por defecto | 7 por defecto |
+| `DATABASE_URL` | opcional: sin definir, Docker en `localhost:DB_PORT` | pooler de Supabase de prueba, en **modo transacción** (puerto 6543); con la conexión directa (`db.<ref>.supabase.co`, solo IPv6) la API no conecta y `/api/health/ready` responde 503 a los 2 s (visto en #205) | pooler de Supabase de producción, en modo transacción |
+| `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
+| `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
+| `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
+| `MAILJET_API_KEY`, `MAILJET_API_SECRET` | — | las de Mailjet | las de Mailjet |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | opcionales: sin ellas, Storage responde 503 | las del proyecto de prueba | las del proyecto de producción |
+| `STORAGE_BUCKET` | `images` | `images` | `images` |
+| `NODE_VERSION` (Render) | — | `26` | `26` (confirmado `26.14.0` en #31) |
+| `ONNXRUNTIME_NODE_INSTALL` (Render) | — | `skip` | `skip` (evita bajar binarios CUDA en Linux x64 durante `npm ci`) |
+| `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
+| `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app) |
+| `LLM_API_KEY` | opcional: sin ella, el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`): si falta, la API no arranca | key de Groq propia de producción, distinta de la de prueba. **Obligatoria**, igual que en prueba |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` | opcionales | opcionales | opcionales, con los valores por defecto de Groq (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` y `openai/gpt-oss-20b`). `LLM_BASE_URL` tiene que ser https y `LLM_FALLBACK_MODEL`, distinto de `LLM_MODEL` |
+| `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción, no las de prueba; la del admin, larga y distinta de la de los clientes. La demo queda online y no hay cuentas reales, así que no se rotan por la presentación: se rotan si se filtran |
+
+- **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36) y `LLM_API_KEY` (la clave de Groq del asistente, desde #101), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
+
+## Render (API)
+
+- **Servicio (producción):** `cartio-api` (`https://cartio-api.onrender.com`), región **Virginia (US East)**, instancia Free, **Node `26.14.0`** vía `NODE_VERSION=26` (#31).
+- **Servicio (prueba):** `cartio-api-dev` (`https://cartio-api-dev.onrender.com`), en el mismo workspace, proyecto `My project`, entorno `Prueba`. Misma región, instancia, build, start y health check que producción; rama `develop` y secretos propios (#205).
+- **Build:** `npm ci --include=dev && npm run build -w apps/api` (`--include=dev` porque con `NODE_ENV=production` `npm ci` omite `typescript`; `tsc -b tsconfig.build.json` compila primero `packages/shared` y luego `apps/api` según el ADR 0012). Requiere `ONNXRUNTIME_NODE_INSTALL=skip` para que `onnxruntime-node` no baje binarios CUDA en Linux x64.
+- **Start:** `node apps/api/dist/server.js` (desde la raíz del repo, fijado por el ADR 0012 en #29; `server.ts` llegó en #30). Si una variable falta o es inválida, el proceso sale con código 1 y nombra las variables, sin mostrar sus valores.
+- **Solo por el proxy:** la API rechaza con 403 (`proxy_required`) los pedidos sin el header `X-Proxy-Secret` que agrega el rewrite de Vercel, o con otro valor, salvo `/api/health`, que usa el health check de Render (`docs/sad.md`).
+- **Health check:** `GET /api/health`. `GET /api/health/ready` consulta la base (2 s como máximo; 503 sin detalles si no responde, 30 por minuto por IP) y es la forma de despertar el entorno antes de la demo. Como exige el header del proxy, se llama por la URL de Vercel, no por la de Render.
+- **Despliegue:** automático en cada push a la rama del servicio (`develop` durante la Fase 6a; `main` a partir de la primera release).
+- **Mails (Mailjet):** probado desde Render el 2026-12-04 (`202 Accepted`, `messageStatus: "success"`). Con remitente Gmail sin dominio propio, el correo llega a **spam** (tenerlo presente en la demo).
+- **Memoria:** el plan da 512 MB. Medido el 2026-12-04 con `Xenova/multilingual-e5-small` (`q8`): 1ª corrida (descarga + carga + 1 embedding) en **37,9 s**, RSS de **89,6 MB a 436,2 MB** (heap 21,3 → 175,9 MB); 2ª corrida (`cached: true`) en **596 ms**, RSS estable en **422,6 MB**. Entra sin OOM con ~75–90 MB de margen: cargar el modelo bajo demanda (lazy) y mantener una sola instancia.
+- **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
+
+## Vercel (web)
+
+- **Proyecto:** `cartio-web` (`https://cartio-web-six.vercel.app`), root directory `apps/web`, preset **Next.js** desde #69 (antes `Other`, en la Fase 6a), cambiado en el panel el 2026-12-05. `vercel.json` ya no tiene `framework`, `buildCommand` ni `outputDirectory`, y `skeleton/` se borró (ADR 0013). El proxy con este preset quedó verificado en #205 (absorbió #146).
+- **Instalación:** `npm ci --include=dev --ignore-scripts`, fijado en `vercel.json` (#146). Con la carpeta raíz en `apps/web`, Vercel instala solo los paquetes de la web (183 según el log del build del 2026-12-05, contra 712 de un `npm ci` del monorepo entero), así que falta `husky` y el `prepare` de la raíz falla con `husky: command not found` (código 127). La web no necesita scripts de instalación: Next y Tailwind traen sus binarios como paquetes opcionales.
+- **Build:** se compila `packages/shared` (`tsc -b`) antes de `next build`, porque la web consume su `dist` (ADR 0013).
+- **Rewrite de `/api/*`:** resuelto con `apps/web/vercel.json` (`routes` con `transforms` y variables `$API_ORIGIN` y `$PROXY_SECRET` configuradas por entorno en Vercel — no hace falta `@vercel/config` ni `vercel.ts`, hallazgo de #31).
+- **Mismo sitio:** el rewrite mantiene el mismo sitio para la cookie de sesión `SameSite=Strict`. La web no tiene una URL de API configurable (`/api/v1` es una constante) ni CORS.
+- **Variables del servidor de Next:** `API_ORIGIN` y `PROXY_SECRET`, las mismas que usa `vercel.json`, también las lee `generateMetadata` de la ficha para pedir el comercio a Render (ADR 0013). `STORAGE_ORIGIN`, la tercera, va en la viñeta siguiente. Nunca con el prefijo `NEXT_PUBLIC_`. Como `PROXY_SECRET` queda también en el servidor de Next, si se sospecha que se filtró se rota: se cambia el valor a la vez en Render y en Vercel (Production y Preview) y se vuelven a desplegar los dos. Las públicas (`NEXT_PUBLIC_MAP_TILES_URL`, `NEXT_PUBLIC_MAP_CENTER`) se hornean en el build: cambiarlas exige volver a desplegar.
+- **`STORAGE_ORIGIN` (web, #74):** el origen de Supabase Storage, sin ruta ni barra final (`https://<proyecto>.supabase.co`, el origen de `SUPABASE_URL`). Lo lee `proxy.ts` para sumarlo a `img-src` y `connect-src` de la CSP. Solo de servidor: nunca con el prefijo `NEXT_PUBLIC_`. Se carga en Vercel en **Preview** (con el proyecto de prueba) y en **Production** (con el de producción), y se vuelve a desplegar para que lo tome. Sin ella, o con un valor que no sea un origen `https:`, la foto de perfil no se sube (se ve igual si está en `*.supabase.co`, que `img-src` ya permite desde #75); el resto de la web funciona. En local queda vacía: la API responde `503 storage_not_configured` sin Storage.
+- **Entorno público:** el entorno de prueba se trata como **público**. Va sin datos reales, sin emails de personas reales en el seed (`.test` o `.invalid`) y con contraseñas de demo propias de prueba. `noindex` no es un control de acceso. **Git Fork Protection** tiene que seguir activada. Si se sospecha una filtración (por ejemplo, alguien con push despliega código que lee `process.env.PROXY_SECRET`), se rota el `PROXY_SECRET` de Preview en Vercel y en `cartio-api-dev`. Las keys de Groq y Mailjet de prueba se rotan sin tocar las de producción.
+- **Dominios** (#205):
+  - `cartio-dev.vercel.app`, asignado a la rama `develop` (entorno Preview);
+  - `cartio-web-six.vercel.app`, de producción hasta #206, que lo reemplaza por `cartio-ar.vercel.app`.
+- **Variables por entorno:** `API_ORIGIN` y `PROXY_SECRET` tienen dos valores, uno en **Production** y otro en **Preview**, que apuntan a `cartio-api` y a `cartio-api-dev`. `STORAGE_ORIGIN` está solo en Preview, con `cartio-dev`: la de Production queda para #206. Las `NEXT_PUBLIC_MAP_*` van en todos los entornos.
+- **Deployment Protection desactivada** (2026-12-12, #205): Hobby no permite sumar miembros y la protección por contraseña es paga. Las vistas previas solo llegan a la API y la base de prueba, con secretos distintos de producción. **Git Fork Protection** sigue activada.
+- **`noindex` fuera de producción:** `proxy.ts` agrega `X-Robots-Tag: noindex` a las páginas cuando `VERCEL_ENV !== 'production'`. Necesita **Enable access to System Environment Variables**, que ya está activado en Settings → Environment Variables.
+- **`noindex` pendiente de verificar:** aparece recién cuando el PR de #205 llegue a `develop`. Hay que confirmarlo con `curl.exe -I https://cartio-dev.vercel.app/`.
+- **Proxy con el preset de Next:** verificado el 2026-12-12 sobre `cartio-dev.vercel.app` (#205, que absorbió #146):
+  - `/api/health/ready` responde `200` y llega a la base;
+  - con `X-Proxy-Secret: falso` también responde `200`, porque el header del cliente no pisa al del proxy;
+  - la página trae la CSP con nonce, `frame-ancestors 'none'` y Storage en `img-src` y `connect-src`, más `nosniff`, `referrer-policy` y `permissions-policy`;
+  - `/api/health` conserva sus headers (`cache-control: no-store` y su CSP);
+  - el login y la recarga mantienen la sesión.
+
+  El SSE con el preset de Next se prueba en #101, cuando exista el endpoint.
+- **Timeout y SSE:** el rewrite externo corta a los 120 s; el streaming del asistente cierra antes. **SSE probado el 2026-12-04:** los eventos llegan en vivo de a 1 por segundo sin buffering (`X-Vercel-Cache: MISS`, `Cache-Control: no-store`).
+- **Caché:** Vercel cachea las respuestas de un rewrite según `Cache-Control`. La API manda `no-store` en todo lo privado.
+
+## Supabase (base y Storage)
+
+- **Proyectos:** dos, los que permite el plan gratuito, en la misma organización y región (**East US (North Virginia)**):
+  - `cartio-prod` (producción), creado el 2026-12-04 en #31;
+  - `cartio-dev` (prueba), creado el 2026-12-12 en #205, con migraciones `0000`–`0004`, RLS en 23 tablas (`spatial_ref_sys` es de PostGIS y queda afuera), PostGIS `3.3.7`, pgvector `0.8.2`, bucket `images` y el seed actual.
+- **Keys legacy:** la API usa la key legacy `service_role` (JWT) en `SUPABASE_SERVICE_ROLE_KEY`, porque `storage.ts` la manda también en `Authorization: Bearer`, y las keys nuevas `sb_secret_…` no son JWT. Supabase retira las legacy a principios de 2027: antes hay que adaptar `storage.ts` y cambiar la key en los dos entornos.
+- **Extensiones:** `postgis` y `vector` (las crea la migración `0000`). Versiones reales confirmadas el 2026-12-04: **PostGIS `3.3.7`** y **pgvector `0.8.2`**.
+- **Data API y RLS:** al crear cada proyecto, alguien del equipo desactiva la Data API y habilita RLS en todas las tablas, como paso manual de la checklist de abajo. La API entra con su propia cadena de conexión, que no pasa por RLS.
+- **Storage:** bucket `images`, de lectura pública, con tipos JPG, PNG y WebP, y 2 MB como máximo. Las subidas usan URLs firmadas que entrega la API.
+- **Pausa:** un proyecto sin actividad durante una semana se pausa. Una conexión no lo reactiva: se reanuda desde el panel de Supabase (tarda unos minutos) y después se confirma con `/api/health/ready`. Se revisa el día anterior a la demo.
+
+## Migraciones
+
+Las migraciones las genera `drizzle-kit` y se revisan según `.agents/rules/migrations.md`. Generarlas y aplicarlas requiere el permiso del equipo. **Nunca `drizzle-kit push`.**
+
+**Quién y cómo:** una persona del equipo, a mano, desde su máquina. Ni el CI ni Render las aplican: el plan gratuito de Render no tiene *pre-deploy command*.
+
+**Conexión:**
+- **Para migrar:** el pooler de Supabase en **modo sesión** (puerto 5432).
+- **Modo transacción** (6543): no sirve para DDL.
+- **Conexión directa:** es solo IPv6.
+
+La cadena va en la terminal, nunca en un archivo commiteado. Si falta, drizzle-kit no falla: se conecta a la base local de Docker. Antes de seguir, confirmá que la línea `drizzle-kit → host:puerto/base` muestre el pooler de Supabase y no `localhost`.
+
+### Al crear un proyecto de Supabase
+
+1. Desactivar la Data API (Settings → API).
+2. Aplicar las migraciones (pasos de abajo).
+3. Habilitar RLS en todas las tablas del esquema `public`, sin políticas: nadie entra por la Data API.
+4. Confirmar las versiones de PostGIS y pgvector y anotarlas en `docs/stack.md`.
+5. Crear el bucket `images` (Storage → New bucket):
+   - **Public bucket:** activado;
+   - **Allowed MIME types:** `image/jpeg`, `image/png` e `image/webp`;
+   - **File size limit:** 2 MB.
+
+   Cargar en Render `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del proyecto (Settings → API).
+
+**Archivos huérfanos:** las subidas firmadas que nadie confirma (el usuario no termina el flujo) y los archivos cuyo borrado falló (`profile.photo_cleanup_failed` y `review.photo_cleanup_failed` en los logs; las fotos de reseñas quedan en `reviews/<id>/`) quedan ocupando el GB del plan. Para subir un poco no pasa nada; si el bucket crece, borrarlos desde el panel o con una regla de ciclo de vida, y anotarlo acá si se configura.
+
+### Limpieza de imágenes del comercio
+
+Los objetos reemplazados y las subidas sin confirmar pueden quedar en el bucket. Identificá los candidatos en el prefijo `merchants/<id>/` del comercio.
+
+1. Identificá el entorno y el bucket de esa API. Para una ruta candidata, consultá `merchants.logo_url` y `merchants.cover_url` del comercio indicado. Conservá cualquier objeto que siga referenciado.
+2. Coordiná una pausa de subidas y confirmaciones de imágenes con el dueño. Para una subida sin confirmar, esperá a que venza la autorización de subida. Volvé a comprobar ambos campos inmediatamente antes de borrar.
+3. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto que verificaste.
+
+### Limpieza de fotos por baja de cuenta
+
+Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá el pendiente a partir del evento `account.deactivation_photo_cleanup_failed` en los logs de Render. El evento identifica la carpeta (`folder`), su UUID (`ownerId`) y, cuando la referencia tiene un formato válido, la ruta del objeto (`path`).
+
+1. Identificá el entorno y el bucket que usa su API. Si es un avatar, confirmá que el usuario de `avatars/<id>` está dado de baja. Si es una foto de reseña, confirmá que la reseña de `reviews/<id>` tiene `deleted_at`. Conservá los objetos de reseñas vigentes aunque el autor se haya dado de baja.
+2. En **Storage** de Supabase del mismo entorno, borrá únicamente el objeto confirmado. Si el evento carece de ruta, revisá el prefijo de la carpeta y el UUID del evento. Verificá que el objeto ya no figure en el bucket y que su enlace público no lo sirva.
+3. Si la API se interrumpió después del commit y antes de registrar el fallo, buscá objetos en los prefijos de avatares de cuentas dadas de baja y de reseñas con `deleted_at`. Contrastá su estado con PostgreSQL antes de borrar. El borrado manual mantiene la baja y la revocación de sesiones ya confirmadas.
+
+### Checklist de cada migración
+
+1. La migración es compatible con el código que está corriendo (expand/contract). Una columna nueva obligatoria se agrega primero como nullable o con default.
+2. **Antes de mergear el ticket a `develop`**, aplicarla en la base de **prueba**:
+   ```bash
+   DATABASE_URL="<pooler de prueba, modo sesión>" npm run db:migrate
+   ```
+3. Verificar con una consulta que el cambio quedó, y que `/api/health/ready` del entorno de prueba responde.
+4. Mergear el ticket. Render despliega el código de prueba.
+5. **Antes de mergear la release a `main`**, repetir los pasos 2 y 3 contra la base de **producción**. Si la migración borra o transforma datos, hacer antes un `pg_dump`.
+6. Mergear la release. Render despliega producción.
+
+Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
+
+## Seed
+
+- **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:
+  - `SEED_ALLOW_REMOTE=1`;
+  - `SEED_CONFIRM_TARGET` igual al destino (`host:puerto/base`, el mismo que imprime al empezar y que se ve en la `DATABASE_URL` sin usuario ni contraseña). Así una `DATABASE_URL` de producción cargada por error no se vacía sin que alguien la haya escrito a propósito;
+  - que `NODE_ENV` no sea `production`.
+
+  Rechaza también una `DATABASE_URL` con `?host=` en la consulta, que haría pasar una base remota por local. Todos los guardias están en `apps/api/src/db/seed/seed-config.ts`, con su test.
+- **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.** Borra todo lo cargado a mano (cuentas, sesiones, reseñas).
+- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
+- **Fotos:** el seed las sube al bucket `images` de Supabase Storage (unos 400 archivos, 47 MB, de los 1.024 MB del plan gratuito). Hace falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del **mismo proyecto** que `DATABASE_URL`: el seed lo comprueba (el id del proyecto tiene que estar en el usuario `postgres.<id>` del pooler o en el host) y se niega si no coincide, porque la clave de servicio escribe en ese Storage. Con una base local nunca sube fotos. Sin las claves carga los datos y avisa que no sube las fotos.
+  - Las rutas son fijas y se suben con `upsert`: repetir el seed sobrescribe.
+  - Antes de subir, prueba la conexión a la base y valida que estén todos los archivos de `apps/api/src/db/seed/assets/`; si algo falla, no sube ni borra nada.
+  - Los archivos que no sean del seed (por ejemplo, fotos subidas a mano) quedan huérfanos en el bucket: se borran desde el panel de Supabase.
+  - Las fotos son de Unsplash, con su autor en `assets/CREDITS.md`.
+- **Variables y cómo correrlo:** en la terminal de quien lo corre, sin guardarlas en ningún archivo del repo:
+  ```powershell
+  $env:DATABASE_URL = Read-Host "pooler (modo sesión, puerto 5432)"
+  $env:SUPABASE_URL = "https://<proyecto>.supabase.co"
+  $env:SUPABASE_SERVICE_ROLE_KEY = Read-Host "service_role"
+  $env:DEMO_SEED_PASSWORD = Read-Host "contraseña de demo"
+  $env:ADMIN_SEED_PASSWORD = Read-Host "contraseña del admin"
+  $env:SEED_ALLOW_REMOTE = "1"
+  $env:SEED_CONFIRM_TARGET = "<host>:5432/postgres"   # el destino de la DATABASE_URL, sin usuario ni clave
+  npm run db:seed
+  ```
+  - El usuario del pooler es `postgres.<proyecto>`, con el id del proyecto. Si la contraseña tiene símbolos (`@ : / # ?`), van codificados en la URL.
+  - Un error `28P01` es la contraseña o el usuario de `DATABASE_URL`.
+- **Usuarios:**
+  - los de la demo se crean con el email verificado, para no depender de los mails;
+  - sus emails usan el dominio `.invalid`, así ningún mail de recuperación le llega a una persona real;
+  - los de los guiones son `ana@` (clienta), `bruno@` (empleado de dos comercios), `carla@` (dueña de Café Aurora) y `admin@`, todos con `@cartio-demo.invalid`;
+  - los clientes, empleados y dueños usan `DEMO_SEED_PASSWORD`;
+  - el admin usa `ADMIN_SEED_PASSWORD`, propia de cada entorno y distinta de la anterior en una base remota;
+  - producción lleva este mismo seed (no hay uno aparte): las cuentas son ficticias y las contraseñas, propias de ese entorno. Si se filtran, se rotan recargando el seed.
+
+## Release
+
+El flujo de ramas está en `CONTRIBUTING.md` › Flujo de trabajo:
+- `release/vX.Y.Z` desde `develop`;
+- PR a `main` con merge commit;
+- tag sobre ese merge;
+- PR de `main` a `develop`.
+
+Antes de mergear a `main`, se aplican las migraciones pendientes en producción (checklist, paso 5).
+
+**Rollback:** Render y Vercel permiten volver a desplegar la versión anterior desde su panel. La base no se revierte: se corrige hacia adelante con una migración nueva.

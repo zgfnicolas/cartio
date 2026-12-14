@@ -1,0 +1,385 @@
+import type { AssistantQueryRequest } from '@cartio/shared';
+import { z } from 'zod';
+import type {
+  AssistantToolExecution,
+  AssistantToolExecutor,
+  AssistantToolName,
+} from './assistant-tools.ts';
+import { ASSISTANT_TOOL_DEFINITIONS } from './assistant-tools.ts';
+import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
+import {
+  ASSISTANT_FINAL_INSTRUCTIONS,
+  ASSISTANT_REPAIR_INSTRUCTIONS,
+  ASSISTANT_SYSTEM_PROMPT,
+} from './assistant-prompt.ts';
+import {
+  createAssistantDeadline,
+  raceWithAssistantDeadline,
+  type AssistantDeadline,
+} from './assistant-loop.deadline.ts';
+import {
+  byteLength,
+  createErrorToolResult,
+  FINAL_COMPLETION_TOKENS,
+  fitsContext,
+  MAX_CALLS_PER_ROUND,
+  MAX_TOOL_CALLS,
+  MAX_TOOL_RESULT_BYTES,
+  MAX_TOOL_ROUNDS,
+  MIN_FALLBACK_BUDGET_MS,
+  parseAnswer,
+  parseToolArguments,
+  PROVIDER_TIMEOUT_MS,
+  REPAIR_COMPLETION_TOKENS,
+  serializeToolResult,
+  TOOL_COMPLETION_TOKENS,
+} from './assistant-loop.rules.ts';
+import {
+  AssistantLoopError,
+  mapProviderError,
+  AssistantProviderError,
+} from './assistant-loop.errors.ts';
+
+export { AssistantLoopError } from './assistant-loop.errors.ts';
+
+export type AssistantConversationMessage =
+  | { role: 'system' | 'user'; content: string }
+  | {
+      role: 'assistant';
+      content: string | null;
+      tool_calls?: Array<{
+        id: string;
+        type: 'function';
+        function: { name: string; arguments: string };
+      }>;
+    }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export type AssistantCompletionTool = {
+  type: 'function';
+  function: {
+    name: AssistantToolName;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+};
+
+export type AssistantCompletionRequest = {
+  model: string;
+  messages: AssistantConversationMessage[];
+  maxCompletionTokens: number;
+  tools?: AssistantCompletionTool[];
+  toolChoice?: 'auto' | 'none';
+  parallelToolCalls?: boolean;
+  responseFormat?: { type: 'json_object' };
+};
+
+export type AssistantCompletionResponse = {
+  message: {
+    content: string | null;
+    toolCalls: Array<{ id: string; name: string; arguments: string }>;
+  };
+  usage?: { promptTokens: number; completionTokens: number };
+};
+
+export type AssistantCompletionClient = {
+  createChatCompletion: (
+    request: AssistantCompletionRequest,
+    options: { signal: AbortSignal; timeout: number; maxRetries: 0 },
+  ) => Promise<AssistantCompletionResponse>;
+};
+
+export type AssistantLoopResult = {
+  answer: AssistantModelAnswer;
+  toolResults: AssistantToolExecution[];
+  toolsUsed: AssistantToolName[];
+  toolFailures: boolean;
+  rounds: number;
+  toolCalls: number;
+  usage: { promptTokens: number; completionTokens: number };
+};
+
+export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
+export type AssistantProgressHandler = (phase: AssistantProgressPhase) => void | Promise<void>;
+
+type AssistantLoopDeps = {
+  client: AssistantCompletionClient;
+  tools: AssistantToolExecutor;
+  model: string;
+  fallbackModel: string;
+  deadlineMs?: number;
+  now?: () => number;
+};
+
+type ModelState = {
+  model: string;
+  fallbackUsed: boolean;
+};
+
+type CompletionTemplate = Omit<AssistantCompletionRequest, 'model'>;
+
+const modelTools = ASSISTANT_TOOL_DEFINITIONS.map((definition) => ({
+  type: 'function' as const,
+  function: {
+    name: definition.name,
+    description: definition.description,
+    parameters: z.toJSONSchema(definition.parameters),
+  },
+}));
+
+function getToolName(name: string): AssistantToolName | undefined {
+  return ASSISTANT_TOOL_DEFINITIONS.find((definition) => definition.name === name)?.name;
+}
+
+function addUsage(
+  total: AssistantLoopResult['usage'],
+  response: AssistantCompletionResponse,
+): void {
+  total.promptTokens += response.usage?.promptTokens ?? 0;
+  total.completionTokens += response.usage?.completionTokens ?? 0;
+}
+
+export function createAssistantLoopService({
+  client,
+  tools,
+  model,
+  fallbackModel,
+  deadlineMs = 20_000,
+  now = () => performance.now(),
+}: AssistantLoopDeps) {
+  async function complete(
+    request: CompletionTemplate,
+    state: ModelState,
+    deadline: AssistantDeadline,
+  ): Promise<AssistantCompletionResponse> {
+    deadline.assertActive();
+    const timeout = Math.min(PROVIDER_TIMEOUT_MS, deadline.remainingMs());
+    if (timeout <= 0) throw new AssistantLoopError('deadline_exceeded');
+    const options = { signal: deadline.signal, timeout, maxRetries: 0 as const };
+
+    try {
+      return await raceWithAssistantDeadline(
+        client.createChatCompletion({ ...request, model: state.model }, options),
+        deadline,
+      );
+    } catch (error) {
+      deadline.assertActive();
+      const mappedError = mapProviderError(error);
+      const isTransient = error instanceof AssistantProviderError && error.reason === 'transient';
+      if (
+        state.model === model &&
+        !state.fallbackUsed &&
+        isTransient &&
+        deadline.remainingMs() > MIN_FALLBACK_BUDGET_MS
+      ) {
+        state.fallbackUsed = true;
+        state.model = fallbackModel;
+        deadline.assertActive();
+        const fallbackTimeout = Math.min(PROVIDER_TIMEOUT_MS, deadline.remainingMs());
+        try {
+          return await raceWithAssistantDeadline(
+            client.createChatCompletion(
+              { ...request, model: fallbackModel },
+              { ...options, timeout: fallbackTimeout },
+            ),
+            deadline,
+          );
+        } catch (fallbackError) {
+          deadline.assertActive();
+          throw mapProviderError(fallbackError);
+        }
+      }
+      throw mappedError;
+    }
+  }
+
+  async function executeToolCall(
+    call: AssistantCompletionResponse['message']['toolCalls'][number],
+    roundIndex: number,
+    totalCalls: number,
+    input: AssistantQueryRequest,
+    deadline: AssistantDeadline,
+  ): Promise<{ execution: AssistantToolExecution; modelContent: string; failed: boolean }> {
+    const name = getToolName(call.name);
+    if (roundIndex >= MAX_CALLS_PER_ROUND || totalCalls >= MAX_TOOL_CALLS) {
+      const execution = createErrorToolResult('tool_limit');
+      return { execution, modelContent: '{"error":"tool_limit"}', failed: false };
+    }
+    const args = parseToolArguments(call.arguments);
+    if (!name) {
+      const execution = createErrorToolResult('unknown_tool');
+      return { execution, modelContent: serializeToolResult(execution), failed: false };
+    }
+    if (!args.ok) {
+      const execution = createErrorToolResult('invalid_arguments');
+      return { execution, modelContent: serializeToolResult(execution), failed: false };
+    }
+
+    deadline.assertActive();
+    const execution = await raceWithAssistantDeadline(
+      tools.execute(name, args.value, input.location ? { location: input.location } : {}),
+      deadline,
+    );
+    if (!execution.ok) {
+      return {
+        execution,
+        modelContent: serializeToolResult(execution),
+        failed: execution.error === 'tool_unavailable',
+      };
+    }
+
+    const modelContent = serializeToolResult(execution);
+    if (byteLength(modelContent) > MAX_TOOL_RESULT_BYTES) {
+      const bounded = createErrorToolResult('result_too_large');
+      return { execution: bounded, modelContent: serializeToolResult(bounded), failed: false };
+    }
+    return { execution, modelContent, failed: false };
+  }
+
+  async function generateAnswer(
+    messages: AssistantCompletionRequest['messages'],
+    state: ModelState,
+    deadline: AssistantDeadline,
+    usage: AssistantLoopResult['usage'],
+  ): Promise<AssistantModelAnswer> {
+    messages.push({ role: 'user', content: ASSISTANT_FINAL_INSTRUCTIONS });
+    let response = await complete(
+      {
+        messages,
+        maxCompletionTokens: FINAL_COMPLETION_TOKENS,
+        responseFormat: { type: 'json_object' },
+      },
+      state,
+      deadline,
+    );
+    addUsage(usage, response);
+    let parsed = parseAnswer(response.message.content);
+    if (parsed) return parsed;
+
+    messages.push({ role: 'assistant', content: response.message.content ?? '' });
+    messages.push({ role: 'user', content: ASSISTANT_REPAIR_INSTRUCTIONS });
+    if (!fitsContext({ messages })) throw new AssistantLoopError('context_too_large');
+    response = await complete(
+      {
+        messages,
+        maxCompletionTokens: REPAIR_COMPLETION_TOKENS,
+        responseFormat: { type: 'json_object' },
+      },
+      state,
+      deadline,
+    );
+    addUsage(usage, response);
+    parsed = parseAnswer(response.message.content);
+    if (!parsed) throw new AssistantLoopError('invalid_response');
+    return parsed;
+  }
+
+  return {
+    async run(
+      input: AssistantQueryRequest,
+      signal?: AbortSignal,
+      onProgress?: AssistantProgressHandler,
+    ): Promise<AssistantLoopResult> {
+      const deadline = createAssistantDeadline(signal, now, deadlineMs);
+      const messages: AssistantCompletionRequest['messages'] = [
+        { role: 'system', content: ASSISTANT_SYSTEM_PROMPT },
+        { role: 'user', content: input.question },
+      ];
+      const state: ModelState = { model, fallbackUsed: false };
+      const result: AssistantLoopResult = {
+        answer: {
+          answerable: false,
+          message: '',
+          recommendations: [],
+        },
+        toolResults: [],
+        toolsUsed: [],
+        toolFailures: false,
+        rounds: 0,
+        toolCalls: 0,
+        usage: { promptTokens: 0, completionTokens: 0 },
+      };
+
+      try {
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+          if (!fitsContext({ messages, tools: modelTools })) {
+            throw new AssistantLoopError('context_too_large');
+          }
+          const response = await complete(
+            {
+              messages,
+              maxCompletionTokens: TOOL_COMPLETION_TOKENS,
+              tools: modelTools,
+              toolChoice: 'auto',
+              parallelToolCalls: false,
+            },
+            state,
+            deadline,
+          );
+          addUsage(result.usage, response);
+          const calls = response.message.toolCalls;
+          if (calls.length === 0) break;
+
+          await onProgress?.('searching');
+          result.rounds += 1;
+          messages.push({
+            role: 'assistant',
+            content: response.message.content,
+            tool_calls: calls.map(({ id, name, arguments: toolArguments }) => ({
+              id,
+              type: 'function',
+              function: { name, arguments: toolArguments },
+            })),
+          });
+          for (const [index, call] of calls.entries()) {
+            const priorToolCalls = result.toolCalls;
+            if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS) {
+              result.toolCalls += 1;
+            }
+            const outcome = await executeToolCall(call, index, priorToolCalls, input, deadline);
+            result.toolResults.push(outcome.execution);
+            result.toolFailures ||= outcome.failed;
+            const name = getToolName(call.name);
+            if (
+              index < MAX_CALLS_PER_ROUND &&
+              priorToolCalls < MAX_TOOL_CALLS &&
+              name &&
+              !result.toolsUsed.includes(name)
+            ) {
+              result.toolsUsed.push(name);
+            }
+            const toolMessage = {
+              role: 'tool' as const,
+              tool_call_id: call.id,
+              content: outcome.modelContent,
+            };
+            if (fitsContext({ messages: [...messages, toolMessage], tools: modelTools })) {
+              messages.push(toolMessage);
+            } else {
+              result.toolResults[result.toolResults.length - 1] =
+                createErrorToolResult('context_limit');
+              messages.push({
+                ...toolMessage,
+                content: '{"error":"context_limit"}',
+              });
+            }
+          }
+        }
+
+        if (!fitsContext({ messages })) throw new AssistantLoopError('context_too_large');
+        await onProgress?.('generating');
+        result.answer = await generateAnswer(messages, state, deadline, result.usage);
+        await onProgress?.('validating');
+        return result;
+      } catch (error) {
+        if (error instanceof AssistantLoopError) throw error;
+        deadline.assertActive();
+        throw mapProviderError(error);
+      } finally {
+        deadline.dispose();
+      }
+    },
+  };
+}
+
+export type AssistantLoopService = ReturnType<typeof createAssistantLoopService>;

@@ -56,7 +56,7 @@ export type ButtonVariantProps = VariantProps<typeof buttonVariants>;
 ```
 - `type="button"` por defecto en el componente, para no enviar formularios sin querer.
 - Botón solo con ícono: siempre con `aria-label` y el ícono con `aria-hidden="true"`.
-- Un link con aspecto de botón sigue siendo un link: `<Link to="/merchants/x" className={buttonVariants({ variant: "secondary" })}>`, o la prop de composición de la librería (`asChild`). Nunca un `<button>` que navega.
+- Un link con aspecto de botón sigue siendo un link: `<Link href="/comercios/x" className={buttonVariants({ variant: "secondary" })}>`, o la prop de composición de la librería (`asChild`). Nunca un `<button>` que navega.
 - Cargando: `aria-busy="true"` + `aria-disabled="true"`, que mantienen el foco y evitan el doble envío.
 
 ## Chips, badges y estados

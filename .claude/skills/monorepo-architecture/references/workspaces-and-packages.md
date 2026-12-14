@@ -5,7 +5,7 @@
 cartio/
 ├── apps/
 │   ├── api/          # Express 5 + Drizzle → Render
-│   └── web/          # Vite + React → Vercel
+│   └── web/          # Next.js (App Router, solo frontend) → Vercel
 ├── packages/
 │   └── shared/       # esquemas Zod y tipos (sin Node ni DOM)
 ├── docker/db/        # imagen local de PostgreSQL (solo desarrollo y tests)
@@ -31,24 +31,28 @@ npm install @cartio/shared -w apps/web
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./esquemas": "./src/esquemas/index.ts"
+    ".": {
+      "@cartio/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }
 ```
 - Solo se puede importar lo que figura en `exports`; cualquier otro camino falla al resolver. Mantené pocas entradas y estables.
 - Exportar con nombre desde `index.ts`, sin un `export *` de todo el árbol, deja ver qué es público.
 
-## Fuente `.ts` o `dist`: decisión abierta
-La web (Vite) compila TypeScript venga de donde venga, pero la API corre en Node en runtime. La forma de `exports` depende de cómo arranque la API, y eso lo define la Fase 3. **No la tomes por tu cuenta: proponela.**
+## Cómo se consume `shared` (ADR 0012, aceptado en #29)
 
-| Opción | Cómo | A favor | En contra |
-|---|---|---|---|
-| Fuente | `exports` apunta a `.ts`. Vite lo compila; la API lo corre con el type stripping de Node o lo compila en su build | Sin paso de build ni `dist` desactualizado | Node solo quita tipos "borrables": nada de `enum`, `namespace` ni parameter properties (`erasableSyntaxOnly` en el tsconfig). Los imports relativos llevan `.ts`. Verificá cómo trata Node un paquete enlazado por symlink desde `node_modules` |
-| Compilado | `tsc` a `dist/` con `.d.ts`; `exports` con `types` y `default` | Node corre JS plano; el mismo artefacto en todos lados | Hay que compilar `shared` antes que las apps, en `npm run build` y en `dev` |
-| Condición propia | `exports` con una condición (`"@cartio/source": "./src/index.ts"`) además de `types` y `default`. TypeScript con `customConditions` y Vite con `resolve.conditions` | El editor y Vite leen la fuente, Node lee `dist` | Más configuración que mantener |
+- `packages/shared` tiene `tsconfig.json` (typecheck, editor, ESLint y tests) y `tsconfig.build.json` (`composite: true`, `types: []`) que compila a `dist/`.
+- `exports` declara `"@cartio/source"` hacia `./src/index.ts`, `"types"` hacia `./dist/index.d.ts` y `"default"` hacia `./dist/index.js`.
+- La API compila con `tsc -b tsconfig.build.json`, que construye primero `shared` y emite JavaScript plano a `apps/api/dist/` (arranque en producción: `node apps/api/dist/server.js`).
+- En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`, sin necesitar un build previo de `shared`. El editor usa `customConditions: ["@cartio/source"]`. La web (Next.js con Turbopack) no soporta esa condición y consume el `dist`: `npm run dev` corre `tsc -b --watch` sobre `shared` al lado de `next dev` (ADR 0013).
 
-Con la opción compilada hay que cuidar el orden. `npm run build --workspaces` sigue el orden del array `workspaces` del `package.json` raíz, y ahí `apps/*` va antes que `packages/*`. Si las apps necesitan el `dist` de `shared`, el script raíz lo compila primero (`npm run build -w packages/shared && ...`).
+Reglas clave:
+- **`tsc` no reescribe `@cartio/shared`:** por eso `"default"` apunta a `./dist/index.js` y el desarrollo usa la condición `"@cartio/source"`.
+- **No incluyas `packages/shared/src` en el `tsconfig` de la API:** cambia la raíz común y mueve la salida (`dist/apps/api/src/server.js`).
+- **Sintaxis borrable:** en `shared`, nada de `enum`, `namespace` ni parameter properties (`erasableSyntaxOnly`), porque en desarrollo la API corre los `.ts` directo.
 
 ## Dependencias fantasma
 npm sube (hoist) las dependencias al `node_modules` de la raíz. Por eso `apps/web` puede importar algo declarado solo en `apps/api` y funcionar en local, hasta que un cambio de versión o un deploy lo rompe.
@@ -65,7 +69,7 @@ npm sube (hoist) las dependencias al `node_modules` de la raíz. Por eso `apps/w
 | Síntoma | Causa probable |
 |---|---|
 | `Cannot find module '@cartio/shared'` en la API | Falta declararlo en `apps/api/package.json`, o falta correr `npm ci` después del cambio |
-| Funciona en local y falla en Render o Vercel | Una dependencia fantasma, el `dist` de `shared` sin compilar en el build, o un import fuera de `exports` |
+| Funciona en local y falla en Render o Vercel | Una dependencia fantasma, el build de la API sin resolver `shared` como fija el ADR 0012, o un import fuera de `exports` |
 | `ERR_PACKAGE_PATH_NOT_EXPORTED` | Se importa un camino que `exports` no declara |
 | Node falla con un `enum` en `shared` | La opción de fuente con type stripping no admite sintaxis que no se pueda borrar |
 | Una dependencia nueva cambia el lockfile en muchos lugares | Se instaló sin `-w` o en la raíz |

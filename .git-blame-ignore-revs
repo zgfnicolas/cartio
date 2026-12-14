@@ -1,0 +1,5 @@
+# Commits que `git blame` ignora: cambios solo de formato, sin cambios de comportamiento.
+# GitHub lo usa solo. En local: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore(infra): configura Prettier y aplica el formato al repo (#125, #28 Fase 1)
+0ee90db6c7676c145d7290258bd21fa2ca5a34c6

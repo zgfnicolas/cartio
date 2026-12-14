@@ -68,7 +68,7 @@ export function ViewStampCards(props: ViewStampCardsProps) {
     case "loading": return <StampCardsSkeleton />;
     case "error":    return <ErrorState message="No pudimos cargar tus cartones." onRetry={props.retry} />;
     case "listo":    return props.stampCards.length === 0
-      ? <EmptyState title="Todavía no sumaste sellos" action={<Link to="/merchants">Buscar comercios</Link>} />
+      ? <EmptyState title="Todavía no sumaste sellos" action={<Link href="/comercios">Buscar comercios</Link>} />
       : <StampCardList stampCards={props.stampCards} />;
   }
 }

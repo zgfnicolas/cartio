@@ -4,10 +4,16 @@ dist/
 build/
 coverage/
 .vite/
+.next/
+next-env.d.ts
 *.tsbuildinfo
+# Pesos descargados de multilingual-e5-small durante el build de la API.
+apps/api/.cache/
 
 # Tests
 playwright-report/
+# Capturas y logs del MCP de Playwright que usan los agentes
+.playwright-mcp/
 test-results/
 
 # Variables de entorno y secretos
@@ -15,6 +21,10 @@ test-results/
 .env.*
 !.env.example
 secrets/
+# Certificados de mkcert de `npm run dev:https` (ADR 0013)
+apps/web/certificates/
+# WebAssembly del lector de QR copiado en el build desde node_modules (ADR 0013)
+apps/web/public/zxing_reader.wasm
 
 # Claude Code: archivos personales y temporales
 CLAUDE.local.md
@@ -31,3 +41,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# Solo las opciones de formato compartidas; lo personal va en la configuración de usuario
+!.vscode/settings.json

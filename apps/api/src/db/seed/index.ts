@@ -1,101 +1,65 @@
-// Seed de la demo: vacía todas las tablas y recarga con ids fijos (idempotente).
-// Uso: DEMO_SEED_PASSWORD en apps/api/.env y npm run db:seed.
-import argon2 from "argon2";
-import { getTableName, is, sql } from "drizzle-orm";
-import { PgTable } from "drizzle-orm/pg-core";
-import { createDb } from "../client.ts";
-import * as schema from "../schema/index.ts";
+// Seed de la demo: vacía todas las tablas y recarga ~30 comercios de Corrientes capital con sus
+// menús, 42 personas y su historial, en una transacción (idempotente, ids fijos y fechas
+// relativas a ahora). Uso: DEMO_SEED_PASSWORD en el .env de la API y npm run db:seed.
+// Qué carga y cómo se verifica: docs/plans/104-demo-seed.md. Los guardias (base remota, destino
+// confirmado, contraseñas, Storage) están en seed-config.ts.
+import { sql } from 'drizzle-orm';
+import { hashPassword } from '../../lib/password-hasher.ts';
+import { createDb } from '../client.ts';
+import { createSupabaseUploader, uploadSeedImages } from './images.ts';
+import { runSeed } from './run-seed.ts';
+import { resolveSeedConfig } from './seed-config.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-const seedPassword = process.env.DEMO_SEED_PASSWORD;
-if (!databaseUrl) throw new Error("Falta DATABASE_URL");
-if (!seedPassword || seedPassword.length < 12) {
-  // La contraseña de las cuentas de demo nunca se escribe en el repo.
-  throw new Error("Falta DEMO_SEED_PASSWORD (mínimo 12 caracteres) para las cuentas de demo");
-}
+const config = resolveSeedConfig(process.env);
+const { storage } = config;
 
-// El seed vacía todas las tablas: solo corre contra una base local, salvo permiso explícito
-// (por ejemplo, la base de la demo en Supabase, docs/sad.md). Así una DATABASE_URL de producción
-// cargada por error en el entorno no borra datos.
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "db"]);
-const target = new URL(databaseUrl);
-const targetLabel = `${target.hostname}:${target.port || "5432"}${target.pathname}`;
-if (!LOCAL_HOSTS.has(target.hostname) && process.env.SEED_ALLOW_REMOTE !== "1") {
-  throw new Error(
-    `El seed vacía la base y DATABASE_URL apunta a ${targetLabel}, que no es local. ` +
-      "Si de verdad querés recargar esa base, corrélo con SEED_ALLOW_REMOTE=1.",
-  );
-}
-console.log(`Seed sobre ${targetLabel}: se vacían todas las tablas.`);
+for (const notice of config.notices) console.warn(notice);
+console.log(`Seed sobre ${config.targetLabel}: se vacían todas las tablas.`);
+if (storage) console.log(`Las fotos se suben a ${storage.supabaseUrl} (bucket ${storage.bucket}).`);
 
-const ids = {
-  admin: "00000000-0000-4000-8000-000000000001",
-  owner: "00000000-0000-4000-8000-000000000002",
-  staff: "00000000-0000-4000-8000-000000000003",
-  customer: "00000000-0000-4000-8000-000000000004",
-  merchant: "00000000-0000-4000-8000-000000000101",
-} as const;
-
-const merchantTypes = [
-  { slug: "restaurant", name: "Restaurante", sortOrder: 1 },
-  { slug: "cafe", name: "Cafetería", sortOrder: 2 },
-  { slug: "ice_cream_shop", name: "Heladería", sortOrder: 3 },
-  { slug: "fast_food", name: "Comida rápida", sortOrder: 4 },
-  { slug: "bakery", name: "Panadería", sortOrder: 5 },
-];
-
-const db = createDb(databaseUrl);
+const db = createDb(config.databaseUrl);
 try {
-  const passwordHash = await argon2.hash(seedPassword, { type: argon2.argon2id });
-  const now = new Date();
+  // Un hash por contraseña: todas las cuentas de demo comparten el suyo.
+  const [demo, admin] = await Promise.all([
+    hashPassword(config.demoPassword),
+    hashPassword(config.adminPassword),
+  ]);
 
-  await db.transaction(async (tx) => {
-    // Todas las tablas del esquema, sacadas del propio esquema: sin nombres a mano.
-    const schemaExports: unknown[] = Object.values(schema);
-    const tables = schemaExports.filter((value): value is PgTable => is(value, PgTable));
-    const names = sql.join(
-      tables.map((table) => sql.identifier(getTableName(table))),
-      sql`, `,
+  // Prueba la conexión antes de subir fotos: con una contraseña mal puesta falla acá, en un
+  // segundo, y no después de subir decenas de MB. No escribe nada.
+  try {
+    await db.execute(sql`select 1`);
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? String(error.code) : 'desconocido';
+    throw new Error(
+      `No se pudo conectar a ${config.targetLabel} (código ${code}). Revisá el usuario, la ` +
+        'contraseña y el puerto de DATABASE_URL: no se subió ni se borró nada.',
+      { cause: error },
     );
-    await tx.execute(sql`TRUNCATE TABLE ${names} RESTART IDENTITY CASCADE`);
+  }
 
-    await tx.insert(schema.merchantTypes).values(merchantTypes);
-
-    const userRow = (id: string, email: string, name: string, role: "customer" | "admin") => ({
-      id,
-      email,
-      name,
-      role,
-      passwordHash,
-      emailVerifiedAt: now,
-    });
-    await tx
-      .insert(schema.users)
-      .values([
-        userRow(ids.admin, "admin@cartio.test", "Admin Demo", "admin"),
-        userRow(ids.owner, "owner@cartio.test", "Dueña Demo", "customer"),
-        userRow(ids.staff, "staff@cartio.test", "Empleado Demo", "customer"),
-        userRow(ids.customer, "customer@cartio.test", "Cliente Demo", "customer"),
-      ]);
-
-    await tx.insert(schema.merchants).values({
-      id: ids.merchant,
-      name: "Café de la Demo",
-      slug: "cafe-de-la-demo",
-      typeSlug: "cafe",
-      description: "Comercio de demostración.",
-      address: "Av. Santa Fe 3200, CABA",
-      location: { x: -58.4106, y: -34.5875 }, // longitud, latitud
-      priceRange: 2,
-    });
-    await tx.insert(schema.stampPrograms).values({ merchantId: ids.merchant });
-    await tx.insert(schema.merchantMembers).values([
-      { userId: ids.owner, merchantId: ids.merchant, role: "owner" },
-      { userId: ids.staff, merchantId: ids.merchant, role: "staff" },
-    ]);
+  const { counts } = await runSeed(db, {
+    now: new Date(),
+    passwordHashes: { demo, admin },
+    // Antes de vaciar la base: si falta un archivo, no se borra nada.
+    beforeLoad: storage
+      ? async (data) => {
+          const result = await uploadSeedImages(data.images, {
+            uploader: createSupabaseUploader(storage),
+            onProgress: (done, total) => {
+              if (done % 50 === 0 || done === total)
+                console.log(`  fotos subidas: ${done}/${total}`);
+            },
+          });
+          console.log(
+            `Fotos subidas: ${result.uploaded} (${(result.bytes / 1_048_576).toFixed(1)} MB).`,
+          );
+        }
+      : undefined,
   });
 
-  console.log("Seed listo: 5 tipos de comercio, 4 cuentas de demo y 1 comercio.");
+  console.log('Seed listo, y las reglas verificadas:');
+  for (const [name, count] of Object.entries(counts)) console.log(`  ${name}: ${count}`);
 } finally {
   await db.$client.end();
 }

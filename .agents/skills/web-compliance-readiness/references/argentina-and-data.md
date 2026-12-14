@@ -44,19 +44,19 @@ Crear la carpeta es un cambio de estructura: proponelo. Un script de validación
 ```yaml
 # compliance/data-inventory.yaml
 - id: visit
-  source: validación del QR en la caja o del QR del local
+  source: validación del QR en la caja o del QR del comercio
   purpose: [sumar sellos (RN-01), habilitar la reseña (RN-10)]
   vendors: [supabase]
   retention: vida de la cuenta ⚖️ (definir si se anonimiza después)
   deletion: baja de la cuenta
 - id: location.search
   source: navegador, con permiso
-  purpose: [ordenar por distancia, geocerca del método B (RN-04)]
+  purpose: [ordenar por distancia, geocerca del QR del comercio (RN-04)]
   stored: false            # docs/data_model.md: viaja, no se guarda
 ```
 
 ## Permisos del navegador
-- **Ubicación:** se pide al buscar cerca o al escanear el QR del local, después de explicar para qué. No se guarda (docs/data_model.md), no va a los logs y no se manda a Groq.
+- **Ubicación:** se pide al buscar cerca o al escanear el QR del comercio, después de explicar para qué. No se guarda (docs/data_model.md), no va a los logs y no se manda a Groq.
 - **Cámara:** solo para leer el QR. Ningún cuadro se sube ni se guarda.
 - Si se niega cualquiera de los dos, la app funciona: QR del cliente en la caja; listado sin distancia.
 
@@ -70,7 +70,7 @@ Crear la carpeta es un cambio de estructura: proponelo. Un script de validación
 |---|---|---|
 | Acceso | Exportar desde la cuenta (JSON con perfil, visitas, sellos, canjes, reseñas) o por pedido verificado | 10 días corridos |
 | Rectificación y actualización | Editar el perfil; pedido para lo que no se edita | 5 días hábiles |
-| Supresión | Baja de la cuenta: borra o anonimiza según docs/data_model.md (sesiones y tokens en cascada); las reseñas publicadas se anonimizan o se borran según la decisión ⚖️; las fotos se borran de Storage | 5 días hábiles |
+| Supresión | Baja de la cuenta (RN-23): el usuario se anonimiza en una transacción (sesiones revocadas, tokens borrados); el usuario elige si sus reseñas quedan firmadas como "Usuario dado de baja" o se borran; las fotos de las reseñas borradas se borran de Storage | 5 días hábiles |
 | Retiro del consentimiento | Dejar de usar la ubicación o borrar la cuenta | Inmediato hacia adelante |
 
 - La identidad se verifica con la sesión iniciada antes que pidiendo documentos.

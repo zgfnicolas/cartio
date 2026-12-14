@@ -5,7 +5,7 @@
 |---|---|---|
 | YAGNI | No construir funcionalidad ni generalidad especulativa | Decisiones de una vía, seguridad, integridad, y lo que abarata el cambio (tests, módulos claros) |
 | KISS | Preferir lo simple | "Simple" no es "sin manejo de errores en la frontera" ni "sin tests" |
-| Complejidad esencial vs accidental | La del problema no se elimina; la que elegimos nosotros, sí | Las reglas de Cartio (día de negocio, sellos que vencen, canje con los sellos más viejos) son esenciales: el código las refleja |
+| Complejidad esencial vs accidental | La del problema no se elimina; la que elegimos nosotros, sí | Las reglas de Cartio (día de negocio, sellos que vencen, canje con los sellos que vencen antes) son esenciales: el código las refleja |
 | Regla de tres | Abstraer recién al tercer caso real | Una regla de negocio se centraliza desde el primer duplicado (por ejemplo, el cálculo del día de Argentina) |
 | Abstracción equivocada | Duplicar es más barato que una mala abstracción | Si ya existe una mala: reintroducir la duplicación y volver a extraer |
 | Tecnología aburrida | Pocas tecnologías nuevas, solo donde diferencian | Cuando lo maduro no cumple un requisito medido |

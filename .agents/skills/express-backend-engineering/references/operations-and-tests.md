@@ -20,7 +20,7 @@ let shuttingDown = false;
 async function shutdown(reason: string, code: number): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
-  deps.lifecycle.shuttingDown = true; // /health/ready → 503
+  deps.lifecycle.shuttingDown = true; // /api/health/ready → 503
   logger.info({ reason }, 'apagado_iniciado');
   setTimeout(() => { server.closeAllConnections(); process.exit(1); }, 25_000).unref(); // menos que el período de gracia
   server.close(async (err) => {   // deja de aceptar y espera las peticiones en curso
@@ -35,7 +35,7 @@ process.once('SIGINT', () => void shutdown('SIGINT', 0));
 process.on('uncaughtException', (err) => { logger.fatal({ err }, 'uncaughtException'); void shutdown('uncaughtException', 1); });
 process.on('unhandledRejection', (reason) => { logger.fatal({ reason }, 'unhandledRejection'); void shutdown('unhandledRejection', 1); });
 ```
-- Toda llamada saliente (Groq, Supabase Storage, SMTP) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
+- Toda llamada saliente (Groq, Supabase Storage, Mailjet) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
 - Si el cliente corta (`res.on('close')`), abortá el trabajo caro: sobre todo las respuestas de la IA.
 
 ## Event loop y CPU
@@ -113,5 +113,5 @@ Lógica en las rutas · servicios que reciben `req`/`res` · controladores que i
 - **Base:** `app.ts` separado de `server.ts`; configuración validada al arrancar.
 - **Seguridad:** `trust proxy` exacto, `helmet`, límites de body, Zod `strictObject` en la frontera, política en cada ruta, autorización por objeto, rate limit en los flujos sensibles, idempotencia donde hay reintentos.
 - **Errores:** un manejador `problem+json` con `requestId`; sin detalles internos fuera de desarrollo.
-- **Operación:** `/health` y `/health/ready`, apagado ordenado, timeouts del servidor y de las llamadas salientes, logs JSON con redacción.
+- **Operación:** `/api/health` y `/api/health/ready`, apagado ordenado, timeouts del servidor y de las llamadas salientes, logs JSON con redacción.
 - **Tests:** Supertest con feliz, 401, 403 o 404, 400 y la RN correspondiente; `npm test`, `lint` y `typecheck` en verde.

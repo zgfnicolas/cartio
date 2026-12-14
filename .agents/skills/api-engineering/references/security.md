@@ -48,7 +48,7 @@ Si alguna vez la API descarga una URL que manda un usuario (por ejemplo, el logo
 
 ## API8 — Configuración
 - `helmet`, HTTPS (lo termina Render), CORS con allowlist (`WEB_ORIGIN`), sin endpoints de debug en producción.
-- `/api/docs` público solo si el contrato no expone nada sensible.
+- `/api/docs` público solo si el contrato no expone nada sensible. Devuelve solo el JSON, sin visor: un script de terceros en el origen de la cookie del refresh podría llamar a `/api/v1/auth/refresh` (docs/stack.md).
 - Secretos en variables de entorno de Render, nunca en el repo.
 
 ## API9 — Inventario

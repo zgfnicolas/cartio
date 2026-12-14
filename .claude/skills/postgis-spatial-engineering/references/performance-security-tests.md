@@ -14,8 +14,8 @@ WHERE active AND ST_DWithin((location::geography), ST_SetSRID(ST_MakePoint(-58.8
   - que se haya corrido `ANALYZE` después del seed.
 
 ## Precisión del GPS
-- `navigator.geolocation` devuelve un `accuracy` en metros. Con un error de 200 m, una geocerca de 150 m no se puede evaluar con justicia. Qué hacer en ese caso (rechazar, pedir otra lectura, ofrecer el método A) es una decisión de producto: preguntala antes de implementarla y documentala como regla.
-- Pedí la ubicación con `enableHighAccuracy: true` solo para el escaneo del QR del local; para el listado alcanza con una ubicación aproximada.
+- `navigator.geolocation` devuelve un `accuracy` en metros. Con un error de 200 m, una geocerca de 150 m no se puede evaluar con justicia. Qué hacer en ese caso (rechazar, pedir otra lectura, ofrecer el QR del cliente) es una decisión de producto: preguntala antes de implementarla y documentala como regla.
+- Pedí la ubicación con `enableHighAccuracy: true` solo para el escaneo del QR del comercio; para el listado alcanza con una ubicación aproximada.
 
 ## Privacidad
 - La ubicación precisa del cliente es un dato personal (`web-compliance-readiness`):

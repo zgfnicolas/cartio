@@ -4,15 +4,12 @@
 Todo vive en `apps/web/src/styles/globals.css` (el bloque completo está en docs/design.md › Implementación):
 ```css
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/inter";
-@import "@fontsource/space-mono/400.css";
-@import "@fontsource/space-mono/700.css";
+@theme inline { /* --font-display, --font-sans y --font-mono desde las variables de next/font */ }
 @theme { /* tokens de docs/design.md */ }
 :root { /* variables que leen los componentes de shadcn */ }
 ```
 - Sin `tailwind.config.js`: en v4 no se detecta solo y no hace falta.
-- Las fuentes son de Fontsource (no del CDN de Google), así producción no depende de terceros.
+- Las fuentes se cargan con `next/font/google` en `app/layout.tsx` (ADR 0013): Next las sirve desde el propio sitio, así el navegador no habla con el CDN de Google. Sus variables (`--font-bricolage`, `--font-inter`, `--font-space-mono`) alimentan los tokens en `@theme inline`.
 
 ## @theme, @theme inline y :root
 | Caso | Dónde |
@@ -41,7 +38,7 @@ Tailwind v4 emite `@layer theme, base, components, utilities`.
 // ✓ mapa a clases completas, detectables y tipadas
 const statusRedemption = {
   pending: "bg-orange-soft text-ink",
-  delivered: "bg-lime text-ink",          // lima: es un premio
+  delivered: "bg-lime text-ink",          // lima: es una recompensa
   expired: "bg-sunken text-ink-muted",
 } as const satisfies Record<RedemptionStatus, string>;
 

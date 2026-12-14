@@ -1,20 +1,13 @@
 # Carga, bundle e interacción
 
 ## Splitting por ruta y lazy
+Next.js separa cada carpeta de `app/` en su propio chunk: no hay router que configurar (ADR 0013). Lo pesado dentro de una pantalla va con `next/dynamic`:
 ```tsx
-// app/router.tsx — cada ruta pesada en su propio chunk
-const router = createBrowserRouter([
-  { path: "/", element: <Layout />, children: [
-    { index: true, lazy: () => import("../features/merchants/screens/MerchantList") },
-    { path: "merchants/:slug", lazy: () => import("../features/merchants/screens/MerchantDetail") },
-    { path: "map", lazy: () => import("../features/map/screens/MerchantsMap") },          // Leaflet solo acá
-    { path: "scan", lazy: () => import("../features/stamps/screens/ScanQr") }, // lector de QR solo acá
-    { path: "panel/*", lazy: () => import("../features/merchant-panel/routes") },                 // panel del comercio
-    { path: "admin/*", lazy: () => import("../features/admin/routes") },
-  ]},
-]);
+// features/map/merchants-map-loader.tsx (Client Component)
+const MerchantsMap = dynamic(() => import("./merchants-map"), { ssr: false, loading: () => <MapSkeleton /> }); // Leaflet usa window
+const QrScanner = dynamic(() => import("../stamps/qr-scanner"), { ssr: false });                               // cámara
 ```
-- `lazy` de React Router (o `React.lazy` + `<Suspense>`) por ruta; el fallback reserva la geometría final.
+- El `loading` de `next/dynamic` y los `loading.tsx` de cada ruta reservan la geometría final.
 - Dentro de una pantalla, lazy de lo que se abre por interacción: el chat del asistente, el diálogo de denuncia.
 - Lo que se ve al entrar no va lazy: el listado y la tarjeta de comercio.
 - Imports directos de íconos (`lucide-react` exporta cada uno); sin barrels que arrastren módulos enteros.
@@ -27,7 +20,7 @@ const router = createBrowserRouter([
 ## Imágenes y fuentes
 - Logos y fotos desde Supabase Storage: pedí el tamaño que se muestra, no el original (las transformaciones de imagen de Supabase o miniaturas generadas al subir; si no están disponibles en el plan gratuito, redimensioná en el cliente antes de subir).
 - `width`/`height` o `aspect-ratio` siempre; `loading="lazy"` en todo lo que no se ve al entrar; `fetchpriority="high"` en la imagen principal de la ficha.
-- Fuentes de Fontsource (empaquetadas, sin CDN externo), con `font-display: swap`. Solo los pesos que se usan: Bricolage 700–800, Inter variable y Space Mono 400 y 700 (docs/design.md).
+- Fuentes con `next/font/google` (servidas desde el propio sitio, con precarga y fuente de respaldo ajustada). Solo los pesos que se usan: Bricolage 700–800, Inter variable y Space Mono 400 y 700 (docs/design.md).
 - Los tiles de OpenStreetMap los pide Leaflet: no los precargues.
 
 ## Presupuestos de JS

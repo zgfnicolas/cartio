@@ -1,0 +1,167 @@
+'use client';
+
+import { merchantMembershipSchema } from '@cartio/shared';
+import Link from 'next/link';
+import { useState, type ComponentType } from 'react';
+import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/api-error';
+import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
+import { cashierPath, routes } from '@/lib/routes';
+import { CashierCheckout } from './cashier-checkout';
+import { CashierRedemptions } from './cashier-redemptions';
+
+type Props = { merchantId?: string; Scanner?: ComponentType<QrCameraScannerProps> };
+
+function accessDenied(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+export function CashierScreen({ merchantId, Scanner }: Props) {
+  const [redemptionsOpen, setRedemptionsOpen] = useState(false);
+  const [deliveryPending, setDeliveryPending] = useState(false);
+  const user = useCurrentUser();
+  const profile = user.data;
+  const canOperate = profile?.role === 'customer' && profile.emailVerified;
+  const memberships = useMerchantMemberships(canOperate);
+  const parsedId = merchantMembershipSchema.shape.merchantId.safeParse(merchantId);
+  const selected = parsedId.success
+    ? memberships.data?.items.find((item) => item.merchantId === parsedId.data.toLowerCase())
+    : undefined;
+
+  return (
+    <main className="flex min-h-dvh flex-col bg-cream text-ink">
+      <header className="bg-ink px-4 py-4 text-white sm:px-6">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
+          <div className="min-w-0">
+            {selected && (
+              <p className="break-words font-display text-xl font-bold">{selected.name}</p>
+            )}
+            <p className={selected ? 'text-sm' : 'font-display text-xl font-bold'}>
+              Modo caja{profile && selected ? ` · ${profile.name}` : ''}
+            </p>
+          </div>
+          {!deliveryPending && (
+            <Link
+              href={routes.profile}
+              className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
+            >
+              Salir
+            </Link>
+          )}
+        </div>
+      </header>
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+        {user.isError && (!profile || accessDenied(user.error)) ? (
+          <>
+            <Banner tone="error" title="No pudimos cargar tu sesión." />
+            <Button size="cashier" onClick={() => void user.refetch()}>
+              Reintentar
+            </Button>
+          </>
+        ) : !profile || (canOperate && memberships.isPending) ? (
+          <div role="status" aria-busy="true">
+            <span className="sr-only">Cargando Modo caja…</span>
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : !canOperate ? (
+          <Banner
+            tone="warning"
+            title={
+              profile.role === 'admin'
+                ? 'Esta cuenta no puede operar en caja.'
+                : 'Verificá tu email para usar el Modo caja.'
+            }
+          />
+        ) : memberships.isError && (!memberships.data || accessDenied(memberships.error)) ? (
+          <>
+            <Banner tone="error" title="No pudimos cargar tus comercios." />
+            <Button size="cashier" onClick={() => void memberships.refetch()}>
+              Reintentar
+            </Button>
+          </>
+        ) : merchantId !== undefined ? (
+          !selected?.active ? (
+            <>
+              <Banner
+                tone="warning"
+                title={
+                  selected ? 'Este comercio está desactivado.' : 'No tenés acceso a este comercio.'
+                }
+              />
+              <Button asChild size="cashier" variant="secondary">
+                <Link href={routes.cashier}>Ver mis comercios</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              {!deliveryPending && (
+                <Link
+                  href={routes.cashier}
+                  className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
+                >
+                  Cambiar de comercio
+                </Link>
+              )}
+              {redemptionsOpen ? (
+                <CashierRedemptions
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  onExit={() => setRedemptionsOpen(false)}
+                  onDeliveryPendingChange={setDeliveryPending}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              ) : (
+                <CashierCheckout
+                  key={selected.merchantId}
+                  merchantId={selected.merchantId}
+                  operatorName={profile.name}
+                  onOpenRedemptions={() => setRedemptionsOpen(true)}
+                  {...(Scanner ? { Scanner } : {})}
+                  onAccessLost={() => {
+                    void user.refetch();
+                    void memberships.refetch();
+                  }}
+                />
+              )}
+            </>
+          )
+        ) : (
+          <>
+            <h1 className="font-display text-3xl font-bold">Elegí un comercio</h1>
+            {memberships.data?.items.length ? (
+              <ul className="flex flex-col gap-3" aria-label="Tus comercios">
+                {memberships.data.items.map((item) => (
+                  <li key={item.merchantId}>
+                    {item.active ? (
+                      <Button
+                        asChild
+                        size="cashier"
+                        variant="secondary"
+                        className="w-full justify-start"
+                      >
+                        <Link href={cashierPath(item.merchantId)}>{item.name}</Link>
+                      </Button>
+                    ) : (
+                      <Banner tone="warning" title={item.name} announce={false}>
+                        Comercio desactivado
+                      </Banner>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Tu cuenta no está asignada a ningún comercio.</p>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

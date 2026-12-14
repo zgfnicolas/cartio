@@ -1,6 +1,6 @@
 # Plan: esquema de la base con Drizzle
 
-Fecha: 2026-11-29 · Issue: #1 · Rama: `feat/1-esquema-base-drizzle` · PR: #3 · Estado: En revisión
+Fecha: 2026-11-29 · Issue: #1 · Rama: `feat/1-esquema-base-drizzle` · PR: #3 · Estado: Hecho (mergeado el 2026-11-29)
 
 ## Contexto
 Cartio necesita su base reproducible en cualquier máquina o servidor. Ya tiene el diseño relacional completo, en SQL y en español. Este ticket lo pasa a esquemas de Drizzle en inglés, con los nombres de `docs/data_model.md` y `GLOSSARY.md`, y genera las migraciones en `apps/api/drizzle/`. Docker ya levanta PostgreSQL 17 con PostGIS 3.7 y pgvector, pgAdmin y Mailpit. Solo falta registrar el servidor en pgAdmin.
@@ -38,6 +38,8 @@ Cartio necesita su base reproducible en cualquier máquina o servidor. Ya tiene 
 - 🔐 **`apps/api/.env.example`:** agrego `DATABASE_URL=postgres://cartio:cartio@127.0.0.1:5432/cartio` y `SEED_PASSWORD`. Es un `.env.example`, pero el guardia lo trata como configuración de entorno.
 
 ### 4. Esquema (`apps/api/src/db/schema/`)
+
+> Nota (#12): las migraciones 0003 y 0004 cambiaron parte de lo que sigue. Se eliminaron `reward_type`, el descuento y el límite diario de las recompensas, y `average_score_cache`. `redemption_status` suma `cancelled`. El esquema vigente está en `docs/data_model.md`.
 Un archivo por área. Los enums van en `enums.ts` y `index.ts` reexporta todo. Los comentarios van en español y citan las RN.
 
 | Archivo | Tablas |
@@ -52,7 +54,7 @@ Un archivo por área. Los enums van en `enums.ts` y `index.ts` reexporta todo. L
 | `relations.ts` | `relations()` de la 0.45 para las relational queries |
 
 **Columnas.** Se traducen con `docs/data_model.md`:
-- `price_cents`, `business_date`, `voided`, `expiration_days`, `adjusted_score_cache`, `review_count`, `body`, `would_return`, etc.
+- `price_cents`, `business_date`, `voided`, `expiration_days`, `average_score_cache` (el plan decía `adjusted_score_cache`, que nunca existió: el puntaje ajustado se calcula al consultar. La migración 0003 lo reemplaza por `score_sum`, ver `docs/data_model.md`), `review_count`, `body`, `would_return`, etc.
 - `merchant_types.slug` con los valores en inglés, más un `name` en español para mostrar.
 
 **Tipos.**
@@ -167,7 +169,7 @@ Al terminar, me detengo para que lo revises. El commit, el `/evaluate` y el PR v
 - [x] `npm run typecheck` en verde.
 - [x] `/evaluate`: un hallazgo alto (el seed podía vaciar una base remota), corregido con la guarda `SEED_ALLOW_REMOTE`.
 - [x] Migración `0002`: `ck_qr_tokens_max_ttl` (RN-03) y `fk_stamps_visit_same_customer_merchant` (RN-01), aplicadas y probadas en local.
-- [ ] Revisión y merge del PR.
+- [x] Revisión y merge del PR.
 
 Desvíos:
 - `@types/node@26.6.6` agregado (lo necesita el tsconfig).

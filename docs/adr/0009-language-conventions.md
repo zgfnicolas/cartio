@@ -30,3 +30,6 @@ Lo que ejecuta la máquina va en inglés internacional neutro, y lo que lee una 
 - (−) Hay que traducir mentalmente entre el dominio en español y el código en inglés; el glosario lo hace explícito.
 - (−) Las skills con ejemplos de código en español se actualizan aparte (fase C del cambio de convenciones).
 - Reemplaza la convención de idioma de `AGENTS.md` anterior a esta fecha. Los ADR 0001 a 0008 no se reescriben: sus identificadores en español quedan como registro histórico.
+
+## Nota (2026-12-05)
+El ADR 0013 hace una excepción: en la web, las carpetas de `app/` que forman la URL van en español (`app/verificar-email`, `app/comercios/[slug]`), porque la URL es texto que lee una persona. Los grupos de rutas, los componentes, los hooks y `lib/` siguen en inglés.

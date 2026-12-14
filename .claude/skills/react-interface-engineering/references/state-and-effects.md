@@ -1,6 +1,6 @@
 # Estado, datos del servidor y Effects
 
-## Estado en la URL (React Router)
+## Estado en la URL (`next/navigation`)
 ```tsx
 // Filtros del listado: compartibles, sobreviven al refresh y al botón Atrás
 const FiltersSchema = z.object({
@@ -9,20 +9,22 @@ const FiltersSchema = z.object({
   view: z.enum(["list", "map"]).default("list"),
 });
 
+// Client Component: useSearchParams obliga a un <Suspense> arriba (ADR 0013)
 export function useMerchantFilters() {
-  const [params, setParams] = useSearchParams();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const filters = FiltersSchema.catch({ view: "list" }).parse(Object.fromEntries(params)); // la URL es input externo
-  const change = (changes: Partial<z.infer<typeof FiltersSchema>>) =>
-    setParams((prev) => {
-      const p = new URLSearchParams(prev);
-      for (const [k, v] of Object.entries(changes)) v === undefined ? p.delete(k) : p.set(k, String(v));
-      return p;
-    });
+  const change = (changes: Partial<z.infer<typeof FiltersSchema>>) => {
+    const p = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) v === undefined ? p.delete(k) : p.set(k, String(v));
+    router.replace(`${pathname}?${p}`, { scroll: false });
+  };
   return { filters, change };
 }
 ```
 - El paso de un wizard también va en la URL (`?step=2`), así Atrás funciona.
-- Navegación con `<Link>`, nunca con `navigate()` dentro de un `onClick` para algo que es un enlace.
+- Navegación con `<Link>` de `next/link`, nunca con `navigate()` dentro de un `onClick` para algo que es un enlace.
 
 ## Datos del servidor (TanStack Query)
 ```ts

@@ -8,10 +8,10 @@
 | Recuperación de contraseña | Token como el anterior, de 15 a 60 min; el link se arma con `WEB_ORIGIN` fijo, **nunca** con el header `Host`; al completar: revocar todas las sesiones y avisar por correo |
 | Cambio de contraseña | Pedir la contraseña actual; revocar las otras sesiones; avisar por correo |
 | Cambio de email | Pedir la contraseña; confirmar en el email nuevo; avisar al anterior |
-| Baja de cuenta | Pedir la contraseña; revocar todo; borrar o anonimizar según `docs/data_model.md` (las sesiones y los tokens se borran en cascada) |
+| Baja de cuenta | Pedir la contraseña; el usuario no se borra: se anonimiza en una transacción según RN-23 y `docs/data_model.md` (sesiones revocadas, tokens de verificación borrados, `password_hash` invalidado) y `requireAuth` rechaza a un usuario dado de baja |
 
 - Rate limit estricto en todos estos endpoints, por destino (email) y por origen (IP).
-- Los correos salen por Nodemailer (Mailpit en local). Un fallo del SMTP no confirma ni niega la existencia de la cuenta.
+- Los correos salen por la API HTTPS de Mailjet en prueba y producción (Render gratuito bloquea SMTP) y por Nodemailer a Mailpit en local (ADR 0005). Un fallo del SMTP no confirma ni niega la existencia de la cuenta.
 
 ## Eventos de seguridad (logs)
 `login.ok`, `login.failed`, `refresh_reused`, `session.revoked`, `sessions.all_revoked`, `password.cambiada`, `password.reset_requested`, `password.reset_completed`, `email.verificado`, `authz.denegada`, `role.cambiado`, `staff.quitado`.

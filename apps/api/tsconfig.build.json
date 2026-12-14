@@ -1,0 +1,14 @@
+{
+  // Build de producción de @cartio/api (ADR 0012, #29).
+  // `tsc -b` compila primero @cartio/shared y luego emite JS plano a dist/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": [],
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmit": false
+  },
+  "references": [{ "path": "../../packages/shared/tsconfig.build.json" }],
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

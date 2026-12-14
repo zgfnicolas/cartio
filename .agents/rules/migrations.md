@@ -8,7 +8,7 @@ description: "Revisión de las migraciones generadas por Drizzle antes de aplica
 
 Complementa a db.md, que fija cómo se cambia el esquema. Esta regla es para la migración generada.
 
-undefined- Crear, editar o aplicar una migración requiere confirmación explícita del usuario, antes de correr `drizzle-kit generate` o `npm run db:migrate`. Al pedirla, explicá qué cambia, contra qué base, si se puede revertir y el comando exacto.
+- Crear, editar o aplicar una migración requiere confirmación explícita del usuario, antes de correr `drizzle-kit generate` o `npm run db:migrate`. Al pedirla, explicá qué cambia, contra qué base, si se puede revertir y el comando exacto.
 - La migración se genera desde el esquema con `drizzle-kit generate`; nunca se escribe a mano. Lo que Drizzle no puede generar (extensiones, funciones, datos) va en una migración `--custom`.
 - Revisá el SQL generado antes de aplicarlo y avisá si contiene:
   - `DROP TABLE`, `DROP COLUMN` o un cambio de tipo que pierda datos;

@@ -1,4 +1,4 @@
-# SEO técnico en una SPA
+# SEO técnico de la web (Next.js, datos en el cliente)
 
 ## Qué controla cada herramienta
 | Herramienta | Controla | No controla |
@@ -8,24 +8,19 @@
 | Autenticación | El acceso | — |
 | `<link rel="canonical">` | Cuál URL representa a un grupo de duplicados | El rastreo |
 
-## Estado actual (CSR)
+## Estado actual (ADR 0013)
 - **Rutas privadas** (`/stamps`, `/redemptions`, `/account`, `/caja`, `/admin`): protegidas por login; además, `noindex` y fuera del sitemap.
 - **Vistas previas de Vercel:** header `X-Robots-Tag: noindex` en los entornos que no son producción. Proponelo en `vercel.json`, que es configuración de despliegue y requiere confirmación.
-- **404:** Vercel sirve `index.html` para toda ruta (rewrite de SPA), así que el status siempre es 200. La pantalla 404 de React Router tiene que ser útil (buscar, ir al listado) y llevar `noindex`. Un 404 real con status hace falta solo si se indexan páginas, y depende de la decisión de abajo.
-- **`<title>` y meta description** por pantalla, desde el cliente (Google los lee si renderiza). Las previews de WhatsApp y redes **no** los ven.
+- **404:** real, con `app/not-found.tsx` y status 404. Tiene que ser útil (buscar, ir al listado) y llevar `noindex`. Una ficha con un slug que no existe: como los datos se piden en el navegador, la pantalla muestra el "no encontrado" del cliente y lleva `noindex`.
+- **`<title>` y meta description:** con la API `metadata` de Next en cada `page.tsx` (texto fijo) y `generateMetadata` en la ficha. Así las previews de WhatsApp y redes los ven.
 - **`robots.txt`** en `apps/web/public/`: permite lo público, bloquea `/api/` y referencia el sitemap si existe. Nunca bloquees una URL cuyo `noindex` tiene que leer el bot.
 
-## La decisión pendiente: ¿se indexan las fichas?
-Pregunta de producto: ¿la ficha de un comercio tiene que aparecer en Google, o alcanza con compartir el link? Opciones para un ADR:
-
-| Opción | Qué resuelve | Costo |
-|---|---|---|
-| Quedarse en CSR | Nada nuevo; Google puede renderizar JS, sin garantías | Previews sin título ni imagen propios |
-| Meta tags dinámicos con una función de Vercel en la ruta `/merchants/:slug` | Previews correctas al compartir; HTML inicial con título, description, `og:image` y canonical | Una función que consulta la API (y la API puede estar dormida) |
-| Prerender en el build de las fichas | HTML completo, rápido y cacheable | Hay que regenerar cuando cambia un comercio |
-| SSR (cambiar de framework) | Todo | Reescritura: fuera de alcance para el curso |
-
-Hasta que haya decisión, no implementes ninguna y avisá cuando un pedido dependa de esto.
+## La decisión: metadatos de la ficha en el servidor (ADR 0013)
+- `generateMetadata` de `app/comercios/[slug]/page.tsx` pide el comercio al `GET` público de la API, directo a Render con `API_ORIGIN` y `X-Proxy-Secret`, con 2 s de tope y caché de 1 h.
+- Si la API está dormida o tarda, usa un título y una descripción genéricos ("cartio") y la imagen de Cartio. La página nunca espera a la API.
+- `og:image` es la portada del bucket público de Supabase; no se usa `next/og` (tuvo una ejecución remota de código en 2026).
+- El contenido de la ficha (menú, reseñas) se pide en el navegador: no está en el HTML inicial. Google puede indexarlo renderizando JS, sin garantías, y el PRD no pide más.
+- Datos estructurados (`LocalBusiness`, `AggregateRating`): no, porque el HTML inicial no trae los datos visibles.
 
 ## Metadata y Open Graph (para lo que se comparta)
 - `<title>`: "Café Martínez · cartio"; único y descriptivo, sin largo fijo.

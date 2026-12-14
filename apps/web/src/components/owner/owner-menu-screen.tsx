@@ -1,0 +1,421 @@
+'use client';
+
+import { createMenuCategoryRequestSchema, type ManagedMenuResponse } from '@cartio/shared';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ApiError } from '@/lib/api/api-error';
+import { useOwnerMenu } from '@/lib/owner/use-owner-menu';
+import { merchantPath } from '@/lib/routes';
+import { OwnerMenuItemForm, type MenuItem } from './owner-menu-item-form';
+
+type Category = ManagedMenuResponse['categories'][number];
+const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+function move(ids: string[], from: number, to: number) {
+  const source = ids[from];
+  if (!source || to < 0 || to >= ids.length || from === to) return null;
+  const order = [...ids];
+  order.splice(from, 1);
+  order.splice(to, 0, source);
+  return order;
+}
+
+function OrderButtons({
+  name,
+  index,
+  count,
+  busy,
+  onMove,
+}: {
+  name: string;
+  index: number;
+  count: number;
+  busy: boolean;
+  onMove: (to: number) => void;
+}) {
+  return (
+    <div className="flex gap-1">
+      <Button
+        variant="secondary"
+        className="px-2"
+        aria-label={`Subir ${name}`}
+        disabled={busy || index === 0}
+        onClick={() => onMove(index - 1)}
+      >
+        ↑
+      </Button>
+      <Button
+        variant="secondary"
+        className="px-2"
+        aria-label={`Bajar ${name}`}
+        disabled={busy || index === count - 1}
+        onClick={() => onMove(index + 1)}
+      >
+        ↓
+      </Button>
+    </div>
+  );
+}
+
+function CategoryForm({
+  category,
+  busy,
+  onSave,
+  close,
+}: {
+  category: Category | null;
+  busy: boolean;
+  onSave: (name: string) => Promise<void>;
+  close: () => void;
+}) {
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm({ defaultValues: { name: category?.name ?? '' } });
+  return (
+    <Card>
+      <h2 className="font-display text-xl font-bold">
+        {category ? 'Renombrar categoría' : 'Nueva categoría'}
+      </h2>
+      <form
+        onSubmit={(event) =>
+          void handleSubmit(async (fields) => {
+            const parsed = createMenuCategoryRequestSchema.safeParse(fields);
+            if (!parsed.success) {
+              setError('name', { message: 'Ingresá un nombre de hasta 60 caracteres.' });
+              return;
+            }
+            await onSave(parsed.data.name);
+          })(event)
+        }
+      >
+        <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col">
+            Nombre de la categoría
+            <input
+              aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? 'category-name-error' : undefined}
+              className="rounded-md border-2 border-ink bg-paper p-2"
+              {...register('name')}
+            />
+          </label>
+          {errors.name && (
+            <p id="category-name-error" role="alert">
+              {errors.name.message}
+            </p>
+          )}
+          <Button type="submit" loading={busy}>
+            Guardar categoría
+          </Button>
+          <Button variant="secondary" onClick={close}>
+            Cancelar
+          </Button>
+        </fieldset>
+      </form>
+    </Card>
+  );
+}
+
+export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug: string }) {
+  const api = useOwnerMenu(merchantId);
+  const [editCategory, setEditCategory] = useState<Category | null>();
+  const [editItem, setEditItem] = useState<MenuItem | null>();
+  const [archiving, setArchiving] = useState<MenuItem>();
+  const [orderCategories, setOrderCategories] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const dragged = useRef<{ categoryId: string; itemId: string } | null>(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  async function run(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setNotice('');
+    setError('');
+    try {
+      await action();
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : 'No pudimos guardar el cambio. Reintentá.',
+      );
+    } finally {
+      await api.refresh();
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (api.menu.isPending) return <p role="status">Cargando menú…</p>;
+  if (
+    api.menu.isError &&
+    api.menu.error instanceof ApiError &&
+    [401, 403, 404].includes(api.menu.error.status)
+  ) {
+    return <p role="alert">Ya no tenés acceso a este comercio.</p>;
+  }
+  if (!api.menu.data)
+    return (
+      <div>
+        <p role="alert">No pudimos cargar el menú.</p>
+        <Button onClick={() => void api.menu.refetch()}>Reintentar</Button>
+      </div>
+    );
+  const { categories } = api.menu.data;
+  function reorderItems(categoryId: string, ids: string[], from: number, to: number) {
+    const next = move(ids, from, to);
+    if (next)
+      void run(async () => {
+        await api.orderItems(categoryId, next);
+        setNotice('Guardaste el orden de los productos.');
+      });
+  }
+
+  return (
+    <>
+      <h1 className="font-display text-3xl font-bold">Menú</h1>
+      <p>Los cambios se ven en el menú público.</p>
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={busy} variant="secondary" onClick={() => setEditCategory(null)}>
+          Nueva categoría
+        </Button>
+        <Button disabled={busy || categories.length === 0} onClick={() => setEditItem(null)}>
+          Agregar producto
+        </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={orderCategories}
+          disabled={busy || categories.length < 2}
+          onClick={() => setOrderCategories((value) => !value)}
+        >
+          Ordenar categorías
+        </Button>
+        <Link className="self-center underline" href={merchantPath(slug)}>
+          Ver menú público
+        </Link>
+      </div>
+      {notice && (
+        <p role="status" className="rounded-md border-2 border-success bg-paper p-3">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-md border-2 border-error bg-paper p-3">
+          {error}
+        </p>
+      )}
+      {api.menu.isError && (
+        <div>
+          <p role="alert">No pudimos actualizar la lista.</p>
+          <Button variant="secondary" onClick={() => void api.menu.refetch()}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+      {categories.length === 0 && <p>Creá una categoría para empezar a cargar productos.</p>}
+      {editCategory !== undefined && (
+        <CategoryForm
+          key={editCategory?.id ?? 'new'}
+          category={editCategory}
+          busy={busy}
+          close={() => setEditCategory(undefined)}
+          onSave={(name) =>
+            run(async () => {
+              await api.saveCategory(name, editCategory?.id);
+              setEditCategory(undefined);
+              setNotice(`Guardaste la categoría «${name}».`);
+            })
+          }
+        />
+      )}
+      {archiving && (
+        <Card>
+          <h2 className="font-display text-xl font-bold">Archivar {archiving.name}</h2>
+          <p>
+            El producto sale del menú público y se desactivan sus recompensas. Los canjes pendientes
+            se mantienen.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="destructive"
+              loading={busy}
+              onClick={() =>
+                void run(async () => {
+                  await api.archive(archiving.id);
+                  if (editItem?.id === archiving.id) setEditItem(undefined);
+                  setNotice(`Archivaste «${archiving.name}».`);
+                  setArchiving(undefined);
+                })
+              }
+            >
+              Confirmar archivado
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setArchiving(undefined)}>
+              Cancelar
+            </Button>
+          </div>
+        </Card>
+      )}
+      <div className={editItem === undefined ? 'grid gap-4' : 'grid gap-4 xl:grid-cols-2'}>
+        {editItem !== undefined && (
+          <OwnerMenuItemForm
+            key={editItem?.id ?? 'new'}
+            categories={categories}
+            item={editItem}
+            api={api}
+            busy={busy}
+            run={run}
+            close={() => setEditItem(undefined)}
+            onSaved={(name, available) => {
+              setNotice(`Guardaste «${name}».${available ? '' : ' Figura como agotado.'}`);
+              setEditItem(undefined);
+            }}
+          />
+        )}
+        <div className="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1">
+          {categories.map((category, categoryIndex) => {
+            const items = category.items.filter((item) => !item.archivedAt);
+            const ids = items.map((item) => item.id);
+            const archived = category.items.filter((item) => item.archivedAt);
+            return (
+              <Card key={category.id}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="mr-auto font-display text-xl font-bold">
+                    {category.name} · {items.length}
+                  </h2>
+                  {orderCategories && (
+                    <OrderButtons
+                      name={category.name}
+                      index={categoryIndex}
+                      count={categories.length}
+                      busy={busy}
+                      onMove={(to) => {
+                        const order = move(
+                          categories.map(({ id }) => id),
+                          categoryIndex,
+                          to,
+                        );
+                        if (order)
+                          void run(async () => {
+                            await api.orderCategories(order);
+                            setNotice('Guardaste el orden de las categorías.');
+                          });
+                      }}
+                    />
+                  )}
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    aria-label={`Renombrar ${category.name}`}
+                    onClick={() => setEditCategory(category)}
+                  >
+                    Renombrar
+                  </Button>
+                </div>
+                {items.length === 0 && <p>Esta categoría todavía no tiene productos en el menú.</p>}
+                <ul className="flex flex-col gap-2">
+                  {items.map((item, index) => (
+                    <li
+                      key={item.id}
+                      className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${item.available ? 'bg-paper' : 'bg-sunken'} ${editItem?.id === item.id ? 'border-blue' : 'border-ink'}`}
+                      onDragOver={(event) => {
+                        if (!busy && dragged.current?.categoryId === category.id)
+                          event.preventDefault();
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const source = dragged.current;
+                        dragged.current = null;
+                        if (source?.categoryId === category.id)
+                          reorderItems(category.id, ids, ids.indexOf(source.itemId), index);
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        draggable={!busy && items.length > 1}
+                        className="hidden cursor-grab px-1 lg:inline"
+                        onDragStart={(event) => {
+                          dragged.current = { categoryId: category.id, itemId: item.id };
+                          event.dataTransfer.setData('text/plain', item.id);
+                          event.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => {
+                          dragged.current = null;
+                        }}
+                      >
+                        ⋮⋮
+                      </span>
+                      {item.photoUrl && (
+                        <Image
+                          src={item.photoUrl}
+                          alt=""
+                          width={48}
+                          height={48}
+                          unoptimized
+                          className="size-12 rounded object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1 wrap-anywhere">
+                        <p
+                          className={
+                            item.available ? 'font-semibold' : 'font-semibold line-through'
+                          }
+                        >
+                          {item.name}
+                        </p>
+                        <p className="font-mono text-sm">{money.format(item.priceCents / 100)}</p>
+                        {!item.available && (
+                          <span className="rounded border border-ink px-1 text-sm">Agotado</span>
+                        )}
+                      </div>
+                      <OrderButtons
+                        name={item.name}
+                        index={index}
+                        count={items.length}
+                        busy={busy}
+                        onMove={(to) => reorderItems(category.id, ids, index, to)}
+                      />
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        aria-label={`Editar ${item.name}`}
+                        onClick={() => setEditItem(item)}
+                      >
+                        Editar
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        aria-label={`Archivar ${item.name}`}
+                        onClick={() => setArchiving(item)}
+                      >
+                        Archivar
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                {archived.length > 0 && (
+                  <details>
+                    <summary>Archivados ({archived.length})</summary>
+                    <ul>
+                      {archived.map((item) => (
+                        <li key={item.id}>{item.name}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}

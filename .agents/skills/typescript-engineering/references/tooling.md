@@ -7,7 +7,7 @@ Cartio tiene un `tsconfig.base.json` estricto que extienden los workspaces. Esto
 {
   "compilerOptions": {
     "target": "es2024",
-    "module": "nodenext",                  // API. La web (Vite) usa "preserve" + "moduleResolution": "bundler"
+    "module": "nodenext",                  // API. La web (Next.js) usa "preserve" + "moduleResolution": "bundler"
     "strict": true,
     "noUncheckedIndexedAccess": true,      // arr[i] y record[k] son T | undefined
     "exactOptionalPropertyTypes": true,    // `x?: T` no acepta undefined explícito

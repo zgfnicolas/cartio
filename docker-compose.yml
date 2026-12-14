@@ -5,7 +5,9 @@ services:
       POSTGRES_USER: cartio
       POSTGRES_PASSWORD: cartio
       POSTGRES_DB: cartio
-    ports: ['127.0.0.1:5432:5432'] # solo esta máquina: credenciales de ejemplo
+    # Solo esta máquina: credenciales de ejemplo. DB_PORT (en el .env de la raíz) cambia el puerto
+    # del host si el 5432 está ocupado o Windows lo reservó; por defecto, 5432.
+    ports: ['127.0.0.1:${DB_PORT:-5432}:5432']
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U cartio -d cartio']
