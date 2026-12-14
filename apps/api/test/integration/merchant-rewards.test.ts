@@ -1,4 +1,4 @@
-import { rewardResponseSchema } from '@cartio/shared';
+import { managedRewardsResponseSchema, rewardResponseSchema } from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, expect, inject, it } from 'vitest';
@@ -169,6 +169,47 @@ it('rn26 valida costos, consulta y nombre por defecto y rechaza productos de otr
     .send({ menuItemId: other.item.id, stampCost: 10 })
     .expect(404)
     .expect('Content-Type', problem);
+});
+
+it('rn22, rn24 y rn26 lista recompensas privadas y reactiva solo las de productos no archivados', async () => {
+  const { item, token, path } = await setup();
+  const other = await setup();
+  const created = await http
+    .post(path)
+    .auth(token, { type: 'bearer' })
+    .send({ menuItemId: item.id, stampCost: 10, active: false })
+    .expect(201);
+  const reward = rewardResponseSchema.parse(created.body);
+  expect(reward.active).toBe(false);
+  await http
+    .post(other.path)
+    .auth(other.token, { type: 'bearer' })
+    .send({ menuItemId: other.item.id, stampCost: 10 })
+    .expect(201);
+  await http.get(path).expect(401);
+  await http.get(path).auth(other.token, { type: 'bearer' }).expect(404);
+  const listed = await http
+    .get(path)
+    .auth(token, { type: 'bearer' })
+    .expect(200)
+    .expect('Cache-Control', 'no-store');
+  expect(managedRewardsResponseSchema.parse(listed.body).items).toEqual([reward]);
+  const location = `${path}/${reward.id}`;
+  const active = await http
+    .patch(location)
+    .auth(token, { type: 'bearer' })
+    .send({ active: true })
+    .expect(200);
+  expect(rewardResponseSchema.parse(active.body).active).toBe(true);
+  await http.patch(location).auth(token, { type: 'bearer' }).send({ active: false }).expect(200);
+  await db.update(menuItems).set({ archivedAt: new Date() }).where(eq(menuItems.id, item.id));
+  await http
+    .patch(location)
+    .auth(token, { type: 'bearer' })
+    .send({ active: true, stampCost: 30 })
+    .expect(404);
+  const [saved] = await db.select().from(rewards).where(eq(rewards.id, reward.id));
+  expect(saved).toMatchObject({ active: false, stampCost: 10 });
 });
 
 it('rn22 y rn27 exige sesión y dueño verificado y cubre el aislamiento de las tres rutas', async () => {

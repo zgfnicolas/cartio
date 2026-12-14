@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Menú y programa de sellos en el panel del dueño (#89, HU-15 y HU-16). Gestión de categorías y productos con fotos, orden, disponibilidad y archivado. Edición de recompensas y vencimiento de sellos con las reglas RN-06 y RN-26.
 - Pantalla privada del asistente (#102, HU-11): pregunta validada con Zod, progreso SSE real y respuesta final con tarjetas del servidor; abstención y errores con reintento manual; navegación para Clientes y visitantes, aviso de Groq y estados accesibles. No persiste conversaciones, no simula tokens ni muestra un contador de cuota no disponible.
 - Bucle del asistente, cuota y SSE (#101, Spec #26):
   - `POST /api/v1/assistant/queries` para Clientes autenticados y verificados, con cuota persistente de 20 respuestas por día argentino, 3 por minuto y una consulta activa;

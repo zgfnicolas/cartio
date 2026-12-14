@@ -24,6 +24,10 @@ export function createRewardRouter(
   const router = Router();
   const controller = createRewardController(service);
   const ownerOnly = [authenticate, requireMembership(['owner'], findMembership), requireVerified()];
+  router.get(rewardPaths.collection, ...ownerOnly, async (req, res) => {
+    rewardQuerySchema.parse(req.query);
+    await controller.list(req.user?.id, req.membership?.merchantId, res);
+  });
   router.post(rewardPaths.collection, ...ownerOnly, async (req, res) => {
     rewardQuerySchema.parse(req.query);
     await controller.create(

@@ -20,7 +20,10 @@ import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { maxImageBytes } from '@/lib/images/prepare-image';
 import { useOwnerProfile } from '@/lib/owner/use-owner-profile';
-import { merchantPath, routes } from '@/lib/routes';
+import { merchantPath, ownerPanelPath, routes } from '@/lib/routes';
+import { OwnerMenuScreen } from './owner-menu-screen';
+import { OwnerPanelLayout } from './owner-panel-layout';
+import { OwnerProgramScreen } from './owner-program-screen';
 
 const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const services = [
@@ -53,7 +56,13 @@ type OwnerFormValues = {
   openingHours: OpeningHours[];
 };
 
-export function OwnerProfileScreen({ merchantId }: { merchantId?: string }) {
+export function OwnerProfileScreen({
+  merchantId,
+  section = 'profile',
+}: {
+  merchantId?: string;
+  section?: 'profile' | 'menu' | 'program';
+}) {
   const user = useCurrentUser();
   const memberships = useMerchantMemberships(
     user.data?.role === 'customer' && user.data.emailVerified,
@@ -81,7 +90,7 @@ export function OwnerProfileScreen({ merchantId }: { merchantId?: string }) {
           item.active ? (
             <Link
               key={item.merchantId}
-              href={`/panel/${item.merchantId}`}
+              href={ownerPanelPath(item.merchantId)}
               className="rounded-md border-2 border-ink bg-paper p-4 font-semibold"
             >
               {item.name}
@@ -100,10 +109,18 @@ export function OwnerProfileScreen({ merchantId }: { merchantId?: string }) {
       </main>
     );
   }
-  return <OwnerProfileLoader key={merchantId} merchantId={merchantId} />;
+  return (
+    <OwnerProfileLoader key={merchantId} merchantId={merchantId.toLowerCase()} section={section} />
+  );
 }
 
-function OwnerProfileLoader({ merchantId }: { merchantId: string }) {
+function OwnerProfileLoader({
+  merchantId,
+  section,
+}: {
+  merchantId: string;
+  section: 'profile' | 'menu' | 'program';
+}) {
   const owner = useOwnerProfile(merchantId);
   if (owner.profile.isPending) return <p role="status">Cargando perfil…</p>;
   if (owner.profile.isError && (!owner.profile.data || accessDenied(owner.profile.error)))
@@ -114,6 +131,20 @@ function OwnerProfileLoader({ merchantId }: { merchantId: string }) {
       </div>
     );
   if (!owner.profile.data) return <p role="status">Cargando perfil…</p>;
+  if (section !== 'profile') {
+    const { name, slug } = owner.profile.data;
+    return (
+      <OwnerPanelLayout merchantId={merchantId} name={name} section={section}>
+        <main className="flex min-w-0 flex-1 flex-col gap-5 pb-4">
+          {section === 'menu' ? (
+            <OwnerMenuScreen merchantId={merchantId} slug={slug} />
+          ) : (
+            <OwnerProgramScreen merchantId={merchantId} />
+          )}
+        </main>
+      </OwnerPanelLayout>
+    );
+  }
   return <OwnerProfileForm initial={owner.profile.data} owner={owner} />;
 }
 
@@ -289,20 +320,8 @@ function OwnerProfileForm({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-6 lg:flex-row">
-      <aside className="flex flex-col gap-4 rounded-md border-2 border-ink bg-paper p-4 lg:w-60 lg:shrink-0">
-        <p className="font-display text-xl font-bold">{initial.name}</p>
-        <p>Panel del dueño</p>
-        <nav aria-label="Panel del dueño" className="flex flex-col gap-3">
-          <Link href={`/panel/${initial.id}`} aria-current="page">
-            Perfil y horarios
-          </Link>
-          <Link href="/panel">Cambiar de comercio</Link>
-          <Link href={routes.profile}>Volver a mi perfil</Link>
-          <Link href={routes.cashier}>Abrir Modo caja</Link>
-        </nav>
-      </aside>
-      <main className="flex min-w-0 flex-1 flex-col gap-5">
+    <OwnerPanelLayout merchantId={initial.id} name={initial.name} section="profile">
+      <main className="flex min-w-0 flex-1 flex-col gap-5 pb-4">
         <Link href="/panel">Cambiar de comercio</Link>
         <h1 className="font-display text-3xl font-bold">Perfil y horarios</h1>
         <p>Lo que ven tus clientes en la ficha del comercio.</p>
@@ -572,6 +591,6 @@ function OwnerProfileForm({
           </div>
         </form>
       </main>
-    </div>
+    </OwnerPanelLayout>
   );
 }

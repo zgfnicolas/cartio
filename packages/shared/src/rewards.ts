@@ -21,6 +21,7 @@ export const createRewardRequestSchema = z.strictObject({
   name: rewardNameSchema.optional(),
   description: rewardDescriptionSchema.optional(),
   stampCost: stampCostSchema,
+  active: z.boolean().optional(),
 });
 
 export const updateRewardRequestSchema = z
@@ -28,6 +29,7 @@ export const updateRewardRequestSchema = z
     name: rewardNameSchema.optional(),
     description: rewardDescriptionSchema.optional(),
     stampCost: stampCostSchema.optional(),
+    active: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Ingresá al menos un campo para editar');
 
@@ -43,3 +45,6 @@ export const rewardResponseSchema = z.strictObject({
 
 export type CreateRewardRequest = z.infer<typeof createRewardRequestSchema>;
 export type UpdateRewardRequest = z.infer<typeof updateRewardRequestSchema>;
+export const managedRewardsResponseSchema = z.strictObject({
+  items: z.array(rewardResponseSchema),
+});

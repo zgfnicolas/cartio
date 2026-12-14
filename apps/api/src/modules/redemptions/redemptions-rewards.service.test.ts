@@ -21,6 +21,8 @@ function setup() {
     active: true,
   };
   const rewards = {
+    list: vi.fn<RewardRepository['list']>().mockResolvedValue([reward]),
+    findMenuItemId: vi.fn<RewardRepository['findMenuItemId']>().mockResolvedValue('item'),
     lockMenuItem: vi.fn<RewardRepository['lockMenuItem']>().mockResolvedValue({ name: 'Café' }),
     create: vi.fn<RewardRepository['create']>().mockResolvedValue(reward),
     update: vi.fn<RewardRepository['update']>().mockResolvedValue(reward),
@@ -42,12 +44,43 @@ it('rn26 usa un nombre válido del producto y rechaza un nombre por defecto dema
     merchantId: owner.merchantId,
     name: 'Café',
     description: null,
+    active: true,
   });
   rewards.lockMenuItem.mockResolvedValue({ name: 'X' });
   await expect(service.create(owner, input)).rejects.toThrow(InvalidRewardNameError);
   rewards.lockMenuItem.mockResolvedValue(undefined);
   await expect(service.create(owner, input)).rejects.toThrow(RewardMenuItemNotFoundError);
   expect(rewards.create).toHaveBeenCalledTimes(1);
+});
+
+it('rn22 y rn24 lista las recompensas solo mientras el permiso del dueño sigue vigente', async () => {
+  const { service, rewards, reward, lockVerifiedOwner } = setup();
+  await expect(service.list(owner)).resolves.toEqual([reward]);
+  expect(rewards.list).toHaveBeenCalledWith(owner.merchantId);
+  lockVerifiedOwner.mockResolvedValue(false);
+  await expect(service.list(owner)).rejects.toThrow(RewardMerchantNotFoundError);
+  expect(rewards.list).toHaveBeenCalledOnce();
+});
+
+it('rn26 comprueba el producto antes de reactivar y rechaza uno archivado o ajeno', async () => {
+  const { service, rewards } = setup();
+  await service.update(owner, 'reward', { active: true, stampCost: 20 });
+  expect(rewards.findMenuItemId).toHaveBeenCalledWith('merchant', 'reward');
+  expect(rewards.lockMenuItem).toHaveBeenCalledWith('merchant', 'item');
+  expect(rewards.update).toHaveBeenCalledWith('merchant', 'reward', {
+    active: true,
+    stampCost: 20,
+  });
+  expect(rewards.lockMenuItem).toHaveBeenCalledBefore(rewards.update);
+  rewards.lockMenuItem.mockResolvedValue(undefined);
+  await expect(service.update(owner, 'reward', { active: true })).rejects.toThrow(
+    RewardMenuItemNotFoundError,
+  );
+  rewards.findMenuItemId.mockResolvedValue(undefined);
+  await expect(service.update(owner, 'foreign', { active: true })).rejects.toThrow(
+    RewardNotFoundError,
+  );
+  expect(rewards.update).toHaveBeenCalledOnce();
 });
 
 it('rn26 edita y desactiva solo una recompensa del comercio', async () => {
