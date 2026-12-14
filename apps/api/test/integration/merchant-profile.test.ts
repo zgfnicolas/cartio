@@ -103,6 +103,36 @@ function setup(beforeWrite?: () => Promise<void>) {
 }
 
 describe('ficha pública y perfil del comercio', () => {
+  it('hu27 muestra el perfil por ID solo al dueño verificado del comercio activo', async () => {
+    const { http, tokenFor } = setup();
+    const owner = await createUser(db, { emailVerifiedAt: new Date() });
+    const staff = await createUser(db, { emailVerifiedAt: new Date() });
+    const outsider = await createUser(db, { emailVerifiedAt: new Date() });
+    const merchant = await createTestMerchant();
+    const inactive = await createTestMerchant({ active: false });
+    await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
+    await createMerchantMember(db, merchant.id, { userId: staff.id, role: 'staff' });
+    await createMerchantMember(db, inactive.id, { userId: owner.id, role: 'owner' });
+    const path = `${root}/${merchant.id}/owner-profile`;
+    const response = await http
+      .get(path)
+      .auth(await tokenFor(owner), { type: 'bearer' })
+      .expect(200);
+    expect(merchantProfileResponseSchema.parse(response.body).id).toBe(merchant.id);
+    await http.get(path).expect(401);
+    await http
+      .get(path)
+      .auth(await tokenFor(staff), { type: 'bearer' })
+      .expect(403);
+    await http
+      .get(path)
+      .auth(await tokenFor(outsider), { type: 'bearer' })
+      .expect(404);
+    await http
+      .get(`${root}/${inactive.id}/owner-profile`)
+      .auth(await tokenFor(owner), { type: 'bearer' })
+      .expect(404);
+  });
   it('hu04 expone la ficha sin sesión, ordena horarios y excluye datos internos', async () => {
     const { http } = setup();
     const merchant = await createTestMerchant({

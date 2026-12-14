@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Panel del dueño para editar perfil, imágenes y horarios del comercio (#88).
 - Entrega de canjes en Modo caja (#87): ingreso de código, vista previa, consulta de pendientes y confirmación de entrega con mensajes de error.
 - Footer de la app (#187): logo, "Términos y privacidad", email de contacto y la aclaración de que es un proyecto del bootcamp, en las pantallas con navegación y arriba de la barra inferior del celular. No aparece en Mi QR, Escanear, el Modo caja ni el ingreso, y reemplaza el pie suelto del inicio.
 - Herramientas del asistente (#100, Spec #26):

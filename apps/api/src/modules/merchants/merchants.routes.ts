@@ -16,6 +16,7 @@ export const merchantPaths = {
   base: '/api/v1/merchants',
   publicProfile: '/:slug',
   ownedProfile: '/:merchantId',
+  ownerProfile: '/:merchantId/owner-profile',
   hours: '/:merchantId/hours',
   image: '/:merchantId/images/:kind',
   imageUploadUrl: '/:merchantId/images/:kind/upload-url',
@@ -32,6 +33,10 @@ export function createMerchantRouter(
     service.findMembership(userId, merchantId),
   );
   const ownerOnly = [authenticate, requireOwner, requireVerified()];
+
+  router.get(merchantPaths.ownerProfile, ...ownerOnly, async (req, res) => {
+    await controller.getOwnedProfile(req.user?.id, req.membership?.merchantId, res);
+  });
 
   router.get(merchantPaths.publicProfile, async (req, res) => {
     const slug = merchantSlugSchema.safeParse(req.params.slug);

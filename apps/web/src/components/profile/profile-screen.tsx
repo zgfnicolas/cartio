@@ -65,6 +65,11 @@ function AccessList({ emailVerified }: { emailVerified: boolean }) {
     ...(emailVerified && memberships.isSuccess && memberships.data.items.length > 0
       ? [{ href: routes.cashier, label: 'Modo caja' }]
       : []),
+    ...(emailVerified &&
+    memberships.isSuccess &&
+    memberships.data.items.some((item) => item.role === 'owner')
+      ? [{ href: routes.ownerPanel, label: 'Panel del dueño' }]
+      : []),
   ];
   return (
     <nav aria-label="Tus accesos">

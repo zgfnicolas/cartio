@@ -37,6 +37,17 @@ export function createMerchantController(service: MerchantService, images: Merch
   }
 
   return {
+    async getOwnedProfile(
+      userId: string | undefined,
+      merchantId: string | undefined,
+      res: Response,
+    ) {
+      const owner = ownerContext(userId, merchantId);
+      const profile = await service
+        .getOwnedProfile(owner.userId, owner.merchantId)
+        .catch(toApiError);
+      res.status(200).json(merchantProfileResponseSchema.parse(profile));
+    },
     async getPublicProfile(slug: string | undefined, res: Response) {
       if (!slug) throw notFound();
       const profile = await service.getPublicProfile(slug).catch(toApiError);
