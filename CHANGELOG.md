@@ -4,6 +4,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.1] - 2026-12-14
+
+Primera versión en producción (#206, Spec #204): `cartio-ar.vercel.app` desplegada desde `main`, con el mismo seed de demo que los otros entornos. Es una prerelease: el MVP sigue siendo la `0.2.0` (#108).
+
 ### Agregado
 - Menú y programa de sellos en el panel del dueño (#89, HU-15 y HU-16). Gestión de categorías y productos con fotos, orden, disponibilidad y archivado. Edición de recompensas y vencimiento de sellos con las reglas RN-06 y RN-26.
 - Pantalla privada del asistente (#102, HU-11): pregunta validada con Zod, progreso SSE real y respuesta final con tarjetas del servidor; abstención y errores con reintento manual; navegación para Clientes y visitantes, aviso de Groq y estados accesibles. No persiste conversaciones, no simula tokens ni muestra un contador de cuota no disponible.
@@ -211,6 +215,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Base transversal de la API (#32): errores RFC 9457 con request id, logs JSON redactados, Helmet, respuestas `no-store`, límite JSON de 100 kB, contrato OpenAPI en `/api/docs` y apagado ordenado ante `SIGTERM`.
 
 ### Cambiado
+- Producción pasa a `cartio-ar.vercel.app` y a la rama `main`, con el seed de demo y contraseñas propias de ese entorno (#206). La subida de fotos del seed sube de a 2 y reintenta 5 veces con esperas de 1 s, 2 s, 3 s…, porque Supabase Storage se saturaba al cargar `cartio-prod`.
 - Escanear y sus resultados según el artefacto de diseño (#208, solo la web):
   - `/escanear` y `/mi-qr` van sin barra superior ni inferior en el celular (`flowRoutes` del `AppShell`): el encabezado "✕ Sumar sello" (`FlowHeader`) las reemplaza; en escritorio queda la barra superior;
   - los permisos de ubicación y cámara se piden juntos al tocar "Activar cámara y ubicación", primero la ubicación: si se niega, no se abre la cámara (RN-04). Al leer el QR se toma una lectura nueva, que es la que viaja a la API (RNF-09);
