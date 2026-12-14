@@ -53,7 +53,7 @@ No hace falta migración: todo sale de columnas que ya existen (`visits.method`,
 ## Fase 5 · Tests y documentación
 
 - Componentes con MSW: agregar (éxito, cuenta inexistente, ya miembro), quitar con confirmación, anular con motivo (con y sin reseña), estados "Sello canjeado" y "Anulada", empleado sin acceso, comercio desactivado. axe en las dos pantallas.
-- `docs/screens.md`: HU-17 y HU-25 con lo resuelto y los estados sin diseño decididos; diferencias en la tabla de la web. `docs/roles.md` y `docs/api` si cambian contratos.
+- `docs/screens.md`: HU-17 y HU-25 con lo resuelto y los estados sin diseño decididos; diferencias en la tabla de la web. `docs/roles.md`, `docs/sad.md` y `CHANGELOG.md`.
 
 ## Fuera de alcance
 
