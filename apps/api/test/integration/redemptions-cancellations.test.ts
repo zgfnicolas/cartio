@@ -146,6 +146,7 @@ merchantsRouter.use(
           }),
         ),
       consumeLookupQuota: (ownerId) => rateLimits.consumeStaffLookup(ownerId),
+      remainingLookups: (ownerId) => rateLimits.remainingStaffLookups(ownerId),
       logger,
       now: () => currentNow,
     }),

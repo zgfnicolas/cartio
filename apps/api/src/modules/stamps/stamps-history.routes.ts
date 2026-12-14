@@ -1,4 +1,4 @@
-import { visitHistoryQuerySchema } from '@cartio/shared';
+import { merchantVisitHistoryQuerySchema, visitHistoryQuerySchema } from '@cartio/shared';
 import { Router, type RequestHandler } from 'express';
 import {
   requireMembership,
@@ -44,7 +44,7 @@ export function createMerchantVisitHistoryRouter(
     async (req, res) => {
       await controller.listMerchant(
         req.membership?.merchantId,
-        visitHistoryQuerySchema.parse(req.query),
+        merchantVisitHistoryQuerySchema.parse(req.query),
         res,
       );
     },

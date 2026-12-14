@@ -1,6 +1,7 @@
 import {
   customerVisitHistoryResponseSchema,
   merchantVisitHistoryResponseSchema,
+  type MerchantVisitHistoryQuery,
   type VisitHistoryQuery,
 } from '@cartio/shared';
 import type { Response } from 'express';
@@ -24,7 +25,11 @@ export function createVisitHistoryController(service: VisitHistoryService) {
       const page = await service.listCustomer(customerId, query).catch(toApiError);
       res.status(200).json(customerVisitHistoryResponseSchema.parse(page));
     },
-    async listMerchant(merchantId: string | undefined, query: VisitHistoryQuery, res: Response) {
+    async listMerchant(
+      merchantId: string | undefined,
+      query: MerchantVisitHistoryQuery,
+      res: Response,
+    ) {
       if (!merchantId) throw new ApiError(404, 'not_found', 'No encontramos este comercio');
       const page = await service.listMerchant(merchantId, query).catch(toApiError);
       res.status(200).json(merchantVisitHistoryResponseSchema.parse(page));

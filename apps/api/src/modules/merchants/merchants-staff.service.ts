@@ -27,6 +27,7 @@ type StaffAuditEvent =
 type Dependencies = {
   transaction: <T>(operation: (context: MerchantStaffContext) => Promise<T>) => Promise<T>;
   consumeLookupQuota: (ownerId: string) => void;
+  remainingLookups: (ownerId: string) => number;
   logger: {
     info(fields: StaffAuditEvent, message: string): void;
   };
@@ -36,6 +37,7 @@ type Dependencies = {
 export function createMerchantStaffService({
   transaction,
   consumeLookupQuota,
+  remainingLookups,
   logger,
   now = () => new Date(),
 }: Dependencies) {
@@ -56,7 +58,8 @@ export function createMerchantStaffService({
           merchantId,
           now(),
         );
-        return { member: result.candidate, cancelledRedemptions };
+        const member = { ...result.candidate, since: added.since.toISOString() };
+        return { member, cancelledRedemptions };
       });
 
       logger.info(
@@ -76,7 +79,11 @@ export function createMerchantStaffService({
       return transaction(async ({ staff }) => {
         if (!(await staff.lockOwnedMerchant(ownerId, merchantId)))
           throw new MerchantProfileNotFoundError();
-        return { staff: await staff.listStaff(merchantId) };
+        const members = await staff.listStaff(merchantId);
+        return {
+          staff: members.map((member) => ({ ...member, since: member.since.toISOString() })),
+          lookupsRemaining: remainingLookups(ownerId),
+        };
       });
     },
 

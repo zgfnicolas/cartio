@@ -1,10 +1,13 @@
-import type { VisitHistoryQuery } from '@cartio/shared';
+import type { MerchantVisitHistoryQuery, VisitHistoryQuery } from '@cartio/shared';
 import { z } from 'zod';
 import type {
   VisitHistoryCursor,
   VisitHistoryRepository,
   VisitHistoryScope,
 } from './stamps-history.repository.ts';
+import { toShortName } from './stamps-history.rules.ts';
+
+const voidWindowMs = 24 * 60 * 60 * 1000;
 
 const cursorSchema = z.strictObject({
   // PostgreSQL no acepta el año cero de ISO 8601 al convertir a timestamptz.
@@ -35,14 +38,30 @@ function toItem(row: VisitRow) {
   };
 }
 
-export function createVisitHistoryService(repository: VisitHistoryRepository) {
+function toMerchantItem(row: VisitRow) {
+  return {
+    ...toItem(row),
+    customerName: toShortName(row.customerName, row.customerDeactivatedAt),
+    method: row.method,
+    staffName: toShortName(row.staffName, row.staffDeactivatedAt),
+    hasReview: row.hasReview,
+    stampRedeemed: row.stampRedeemed,
+    voidReason: row.voidReason,
+  };
+}
+
+export function createVisitHistoryService(
+  repository: VisitHistoryRepository,
+  now: () => Date = () => new Date(),
+) {
   async function listPage<T>(
     scope: VisitHistoryScope,
     query: VisitHistoryQuery,
     toResponseItem: (row: VisitRow) => T,
+    createdSince?: Date,
   ) {
     const cursor = query.cursor ? decodeCursor(query.cursor) : undefined;
-    const rows = await repository.list(scope, cursor, query.limit + 1);
+    const rows = await repository.list(scope, cursor, query.limit + 1, createdSince);
     const page = rows.slice(0, query.limit);
     const last = rows.length > query.limit ? page.at(-1) : undefined;
     return {
@@ -62,8 +81,9 @@ export function createVisitHistoryService(repository: VisitHistoryRepository) {
         merchant: { id: row.merchantId, name: row.merchantName },
       }));
     },
-    listMerchant(merchantId: string, query: VisitHistoryQuery) {
-      return listPage({ merchantId }, query, toItem);
+    listMerchant(merchantId: string, query: MerchantVisitHistoryQuery) {
+      const since = query.window ? new Date(now().getTime() - voidWindowMs) : undefined;
+      return listPage({ merchantId }, query, toMerchantItem, since);
     },
   };
 }

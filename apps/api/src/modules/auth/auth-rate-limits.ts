@@ -5,6 +5,7 @@ import { RateLimitError } from '../../middlewares/problem.ts';
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const HOUR_WINDOW_MS = 60 * 60_000;
 const PHOTO_WINDOW_MS = 24 * 60 * 60_000;
+const STAFF_LOOKUP_LIMIT = 20;
 
 type Quota = { key: string; limit: number; windowMs: number };
 type Bucket = { hits: number; resetsAt: number };
@@ -46,6 +47,8 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
     return entries;
   }
 
+  const staffLookupKey = (ownerId: string) => `staff-lookup:owner:${ownerId}`;
+
   return {
     consumeRegistration(ip: string) {
       consume([
@@ -83,7 +86,17 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
     },
 
     consumeStaffLookup(ownerId: string) {
-      consume([{ key: `staff-lookup:owner:${ownerId}`, limit: 20, windowMs: HOUR_WINDOW_MS }]);
+      consume([
+        { key: staffLookupKey(ownerId), limit: STAFF_LOOKUP_LIMIT, windowMs: HOUR_WINDOW_MS },
+      ]);
+    },
+
+    // Consulta el cupo sin gastar ninguno.
+    remainingStaffLookups(ownerId: string) {
+      const bucket = buckets.get(staffLookupKey(ownerId));
+      return bucket && bucket.resetsAt > now()
+        ? STAFF_LOOKUP_LIMIT - bucket.hits
+        : STAFF_LOOKUP_LIMIT;
     },
 
     // RNF-08: cuenta el escaneo aunque la ubicación o el token no sean válidos.

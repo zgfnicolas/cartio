@@ -69,6 +69,7 @@ import {
   merchantSlugSchema,
   merchantStaffListResponseSchema,
   merchantStaffMemberSchema,
+  merchantVisitHistoryQuerySchema,
   merchantMembershipsQuerySchema,
   merchantMembershipsResponseSchema,
   menuItemPhotoResponseSchema,
@@ -1406,11 +1407,12 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: `${merchantPaths.base}${visitHistoryPaths.merchant.replace(':merchantId', '{merchantId}')}`,
-  description: 'Lista las visitas del comercio activo, incluidas las anuladas, para su dueño.',
+  description:
+    'Lista las visitas del comercio activo, incluidas las anuladas, para su dueño, con cliente, método, empleado, reseña y estado del sello. Con window=24h, solo las que se pueden anular (RN-25).',
   security: [{ bearerToken: [] }],
   request: {
     params: z.object({ merchantId: z.uuid() }),
-    query: visitHistoryQuerySchema,
+    query: merchantVisitHistoryQuerySchema,
   },
   responses: {
     200: {
@@ -1437,7 +1439,8 @@ const merchantStaffErrors = {
 registry.registerPath({
   method: 'get',
   path: merchantStaffPath,
-  description: 'Lista el equipo del comercio del dueño (RN-21).',
+  description:
+    'Lista el equipo del comercio del dueño (RN-21) y las búsquedas por email que le quedan en la hora (RNF-08).',
   security: [{ bearerToken: [] }],
   request: { params: merchantStaffParams },
   responses: {

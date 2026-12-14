@@ -9,7 +9,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDb } from '../../src/db/client.ts';
-import { merchants, visits, type users } from '../../src/db/schema/index.ts';
+import { merchants, reviews, visits, type users } from '../../src/db/schema/index.ts';
 import { createAccessTokenService } from '../../src/lib/access-token.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
@@ -196,6 +196,12 @@ describe('historial de visitas', () => {
           createdAt: '2026-01-04T01:00:00.123Z',
           businessDate,
           voided: visitId === first.id,
+          customerName: 'Cliente P.',
+          method: 'customer_scans',
+          staffName: 'Cliente P.',
+          hasReview: false,
+          stampRedeemed: false,
+          voidReason: visitId === first.id ? 'Motivo privado de la anulación' : null,
         },
       ]);
       cursor = page.nextCursor;
@@ -248,6 +254,57 @@ describe('historial de visitas', () => {
       .auth(ownerToken, { type: 'bearer' })
       .expect(404)
       .expect('Content-Type', problem);
+  });
+
+  it('rn25 y rn16 informa reseña y sello canjeado y filtra las últimas 24 h', async () => {
+    const { owner, staff, merchant } = await setup();
+    const sofia = await createUser(db, { name: 'Sofía Ramírez' });
+    const older = await createUser(db);
+    const now = Date.now();
+    const recent = await recordVisit(
+      merchant.id,
+      sofia.id,
+      staff.id,
+      new Date(now - 60 * 60_000).toISOString(),
+    );
+    await recordVisit(
+      merchant.id,
+      older.id,
+      staff.id,
+      new Date(now - 25 * 60 * 60_000).toISOString(),
+    );
+    await db.insert(reviews).values({
+      visitId: recent.id,
+      merchantId: merchant.id,
+      customerId: sofia.id,
+      overall: 5,
+      body: 'Excelente atención y muy rica la comida, volvería sin dudarlo el próximo fin de semana.',
+    });
+
+    const token = await tokenFor(owner);
+    const response = await http
+      .get(merchantPath(merchant.id))
+      .auth(token, { type: 'bearer' })
+      .query({ window: '24h' })
+      .expect(200);
+    expect(merchantVisitHistoryResponseSchema.parse(response.body).items).toEqual([
+      expect.objectContaining({
+        visitId: recent.id,
+        customerName: 'Sofía R.',
+        hasReview: true,
+        stampRedeemed: false,
+      }),
+    ]);
+    await http
+      .get(merchantPath(merchant.id))
+      .auth(token, { type: 'bearer' })
+      .query({ window: '7d' })
+      .expect(400);
+    await http
+      .get(customerPath)
+      .auth(await tokenFor(sofia), { type: 'bearer' })
+      .query({ window: '24h' })
+      .expect(400);
   });
 
   it('devuelve listas vacías y rechaza límites, identificadores y cursores inválidos', async () => {

@@ -59,6 +59,7 @@
 **Notas:**
 - **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos sumar sellos, pedir canjes o reseñar en el comercio donde son miembros** (RN-08); los favoritos sí se permiten.
 - *** Baja del dueño:** mientras sea dueño de un comercio, la baja se rechaza; primero el admin lo transfiere (RN-23).
+- **Historial del comercio:** el dueño ve de cada visita el nombre de pila y la inicial del apellido del cliente y del empleado, nunca el apellido completo ni el email.
 - **Administrador:** no denuncia, no opera como cliente y no puede ser dueño ni empleado (RN-27).
 - **Métricas del comercio:** visitas por día sin anuladas, canjes entregados y promedio de reseñas de los últimos 30 días junto a la Puntuación acumulada del comercio (RN-14).
 

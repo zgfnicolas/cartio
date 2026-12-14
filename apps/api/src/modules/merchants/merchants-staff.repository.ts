@@ -43,13 +43,13 @@ export function createMerchantStaffTransaction(db: Pick<Db, 'select' | 'insert' 
         .insert(merchantMembers)
         .values({ merchantId, userId, role: 'staff' })
         .onConflictDoNothing({ target: [merchantMembers.userId, merchantMembers.merchantId] })
-        .returning({ userId: merchantMembers.userId });
+        .returning({ userId: merchantMembers.userId, since: merchantMembers.createdAt });
       return member;
     },
 
     listStaff(merchantId: string) {
       return db
-        .select(staffColumns)
+        .select({ ...staffColumns, since: merchantMembers.createdAt })
         .from(merchantMembers)
         .innerJoin(users, eq(merchantMembers.userId, users.id))
         .where(staffOf(merchantId))
