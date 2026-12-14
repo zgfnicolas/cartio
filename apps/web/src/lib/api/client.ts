@@ -29,6 +29,14 @@ export type WriteOptions<Body, Result> = ReadOptions<Result> & {
   idempotencyKey?: string | undefined;
 } & ({ request: Schema<Body>; body: NoInfer<Body> } | { request?: never; body?: never });
 
+export type StreamWriteOptions<Body> = {
+  request: Schema<Body>;
+  body: NoInfer<Body>;
+  /** Los streams requieren sesión por defecto; se puede desactivar para otros usos autenticados. */
+  auth?: boolean;
+  signal?: AbortSignal | undefined;
+};
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Rutas que abren, renuevan o cierran la sesión: un 401 suyo nunca dispara un refresh. */
@@ -54,15 +62,17 @@ export function createApiClient({
     token: string | null,
     signal: AbortSignal | undefined,
     idempotencyKey?: string,
+    stream = false,
   ): Promise<Response> {
     const headers: Record<string, string> = {
-      Accept: 'application/json, application/problem+json',
+      Accept: stream ? 'text/event-stream' : 'application/json, application/problem+json',
     };
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     if (token !== null) headers.Authorization = `Bearer ${token}`;
     if (idempotencyKey !== undefined) headers['Idempotency-Key'] = idempotencyKey;
     // Reintenta lo transitorio; rechaza con `ApiError` (o con la cancelación de `signal`).
-    return fetch(`${apiBasePath}${path}`, {
+    const sendRequest = stream ? fetch.singleAttempt : fetch;
+    return sendRequest(`${apiBasePath}${path}`, {
       method,
       headers,
       body: payload ?? null,
@@ -153,12 +163,54 @@ export function createApiClient({
     return readBody(response, schema, { method, path, signal });
   }
 
+  async function callStream<Body>(
+    path: string,
+    options: StreamWriteOptions<Body>,
+  ): Promise<Response> {
+    const { request, body, auth = true, signal } = options;
+    const parsed = request.safeParse(body);
+    if (!parsed.success) throw new ApiError(400, 'validation_failed');
+
+    const payload = JSON.stringify(parsed.data);
+    const token = auth ? session.getAccessToken() : null;
+    let response = await send('POST', path, payload, token, signal, undefined, true);
+
+    if (auth && response.status === 401 && !sessionPaths.has(withoutQuery(path))) {
+      const error = await errorFrom(response, signal);
+      if (error.code !== 'unauthenticated') throw error;
+      await renewAccessToken(token);
+      signal?.throwIfAborted();
+      response = await send(
+        'POST',
+        path,
+        payload,
+        session.getAccessToken(),
+        signal,
+        undefined,
+        true,
+      );
+    }
+
+    if (!response.ok) throw await errorFrom(response, signal);
+    if (
+      response.headers.get('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase() !==
+        'text/event-stream' ||
+      response.body === null
+    ) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ApiError(502, 'invalid_response');
+    }
+    return response;
+  }
+
   // Las rutas van sin el prefijo `/api/v1`.
   return {
     get: <Result = void>(path: string, options: ReadOptions<Result> = {}) =>
       call<never, Result>('GET', path, options),
     post: <Body = never, Result = void>(path: string, options: WriteOptions<Body, Result> = {}) =>
       call('POST', path, options),
+    postStream: <Body>(path: string, options: StreamWriteOptions<Body>) =>
+      callStream(path, options),
     put: <Body = never, Result = void>(path: string, options: WriteOptions<Body, Result> = {}) =>
       call('PUT', path, options),
     patch: <Body = never, Result = void>(path: string, options: WriteOptions<Body, Result> = {}) =>

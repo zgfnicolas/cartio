@@ -2,6 +2,7 @@ import {
   loginRequestSchema,
   profileResponseSchema,
   sessionResponseSchema,
+  assistantQueryRequestSchema,
   updateProfileRequestSchema,
 } from '@cartio/shared';
 import { http, HttpResponse } from 'msw';
@@ -74,6 +75,124 @@ function protectedProfile(validToken: string) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('stream del asistente', () => {
+  it('valida la pregunta, autentica y devuelve el stream sin consumirlo como JSON', async () => {
+    let received: { headers: Headers; body: unknown } | undefined;
+    server.use(
+      http.post(url('/assistant/queries'), async ({ request }) => {
+        received = { headers: request.headers, body: await request.json() };
+        return new HttpResponse('id: 22222222-2222-4222-8222-222222222222\n\n', {
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }),
+    );
+    const { client, fetchSpy } = setup('vigente');
+
+    const response = await client.postStream('/assistant/queries', {
+      request: assistantQueryRequestSchema,
+      body: { question: '  ¿Qué platos veganos hay?  ' },
+    });
+
+    expect(received?.body).toEqual({ question: '¿Qué platos veganos hay?' });
+    expect(received?.headers.get('Authorization')).toBe('Bearer vigente');
+    expect(received?.headers.get('Accept')).toBe('text/event-stream');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/assistant/queries',
+      expect.objectContaining({ method: 'POST', cache: 'no-store' }),
+    );
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream');
+    expect(response.body).not.toBeNull();
+  });
+
+  it('no repite el POST si el proxy responde con un 502', async () => {
+    const handler = sequence('/assistant/queries', 'post', [badGateway]);
+    const { client, fetchSpy, sleepSpy } = setup('vigente');
+
+    await expect(
+      client.postStream('/assistant/queries', {
+        request: assistantQueryRequestSchema,
+        body: { question: '¿Qué platos veganos hay?' },
+      }),
+    ).rejects.toMatchObject({ status: 502, code: 'http_error' });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(sleepSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [429, 'assistant_minute_limit'],
+    [409, 'assistant_query_in_progress'],
+    [503, 'assistant_unavailable'],
+  ] as const)('conserva Problem Details %s %s sin reintentar', async (status, code) => {
+    const handler = sequence('/assistant/queries', 'post', [() => problem(status, code)]);
+    const { client, fetchSpy, sleepSpy } = setup('vigente');
+
+    await expect(
+      client.postStream('/assistant/queries', {
+        request: assistantQueryRequestSchema,
+        body: { question: '¿Qué platos veganos hay?' },
+      }),
+    ).rejects.toMatchObject({ status, code });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(sleepSpy).not.toHaveBeenCalled();
+  });
+
+  it('cancela el cuerpo si la respuesta exitosa no es un stream SSE', async () => {
+    const cancelBody = vi.fn();
+    server.use(
+      http.post(
+        url('/assistant/queries'),
+        () =>
+          new HttpResponse(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('not an event stream'));
+              },
+              cancel: cancelBody,
+            }),
+            { headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    const { client } = setup('vigente');
+
+    await expect(
+      client.postStream('/assistant/queries', {
+        request: assistantQueryRequestSchema,
+        body: { question: '¿Qué platos veganos hay?' },
+      }),
+    ).rejects.toMatchObject({ status: 502, code: 'invalid_response' });
+    expect(cancelBody).toHaveBeenCalledOnce();
+  });
+
+  it('refresca una vez ante 401 antes de que se abra el stream', async () => {
+    const authorizations: (string | null)[] = [];
+    server.use(
+      http.post(url('/auth/refresh'), () => sessionResponse('nuevo')),
+      http.post(url('/assistant/queries'), ({ request }) => {
+        authorizations.push(request.headers.get('Authorization'));
+        if (request.headers.get('Authorization') !== 'Bearer nuevo') {
+          return problem(401, 'unauthenticated');
+        }
+        return new HttpResponse('id: 22222222-2222-4222-8222-222222222222\n\n', {
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }),
+    );
+    const { client } = setup('viejo');
+
+    await client.postStream('/assistant/queries', {
+      request: assistantQueryRequestSchema,
+      body: { question: '¿Qué platos veganos hay?' },
+    });
+
+    expect(authorizations).toEqual(['Bearer viejo', 'Bearer nuevo']);
+  });
 });
 
 describe('pedidos', () => {

@@ -4,6 +4,7 @@ import { webPaths } from '@cartio/shared';
 // los mails (las arma la API); acá se reexportan junto con las demás.
 export const routes = {
   home: '/',
+  assistant: '/asistente',
   login: '/ingresar',
   favorites: '/favoritos',
   register: '/registrarse',

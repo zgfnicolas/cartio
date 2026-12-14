@@ -150,7 +150,7 @@ Detalles de cada barra:
 - **Barra superior del cliente:** `paper`, borde inferior `stroke`, 72 px de alto. Logo a la izquierda, destinos centrados en Inter 500 de 15 px y el avatar a la derecha. El destino actual es una píldora `blue-soft` con borde `stroke` (`02-home-desktop`, `04-carton-desktop`, `05-sello-desktop`).
 - **Panel lateral:** columna `paper` de unos 250 px con borde derecho `stroke`. Destinos en `body`, con el actual en una caja con fondo de color, borde `stroke` y `shadow-sm`. El color del actual no es igual en todos los tableros (ver [Inconsistencias](#inconsistencias-dentro-del-artefacto)).
 - **Cómo quedó (#186):** ver [`design.md`](design.md) › Navegación. Diferencias con los tableros:
-  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. Las dos barras muestran Comercios y, para clientes con sesión, Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)); Asistente espera a su pantalla. Mi QR va además en la barra superior, como en `05-sello-desktop`; la barra inferior no lo lleva ([#220](https://github.com/zgfnicolas/cartio/issues/220), fila 46).
+  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. Las dos barras muestran Comercios y Asistente; para clientes con sesión, también Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)). Mi QR va además en la barra superior, como en `05-sello-desktop`; la barra inferior no lo lleva ([#220](https://github.com/zgfnicolas/cartio/issues/220), fila 46).
   - **Escanear y Mi QR (#208):** en el celular van sin barra superior ni inferior, como en los tableros: el encabezado "✕ Sumar sello" (`FlowHeader`, el mismo en las dos pantallas desde #220) las reemplaza. En escritorio queda la barra superior, como en `05-sello-desktop`, y el "✕" se oculta.
   - **Un solo flujo "Sumar sello" ([#220](https://github.com/zgfnicolas/cartio/issues/220)):** "Mis sellos" tiene un solo botón "Sumar sello" (en el celular abre `/escanear` y desde `md`, `/mi-qr`), y las dos pantallas llevan debajo del encabezado el selector "Escanear \| Mi QR" (filas 48 a 51).
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen.
@@ -470,28 +470,28 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 - **Tableros:** `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop`.
 - **Reglas:** RN-30 (solo datos del sistema), RN-31 (20 consultas por día; "ocupado" no descuenta).
-- **Ticket:** [#102](https://github.com/zgfnicolas/cartio/issues/102) (13.4). API: [#99](https://github.com/zgfnicolas/cartio/issues/99) a [#101](https://github.com/zgfnicolas/cartio/issues/101), abiertos.
+- **Ticket:** [#102](https://github.com/zgfnicolas/cartio/issues/102) (13.4). La API se implementó en [#99](https://github.com/zgfnicolas/cartio/issues/99) a [#101](https://github.com/zgfnicolas/cartio/issues/101).
 
 **`10a-asistente-mobile` — Respuesta con comercios.**
-1. Encabezado `paper`: `h1` "Asistente", debajo "Responde solo con comercios, platos y reseñas de Cartio" en `caption`, y a la derecha el contador "4/20" en `mono-sm` dentro de un badge.
+1. Encabezado `paper`: `h1` "Asistente", debajo "Responde solo con comercios, platos y reseñas de Cartio" en `caption`, y la nota "Hasta 20 consultas por día". No hay un contador de uso disponible.
 2. Conversación:
    - **Pregunta del usuario:** burbuja `ink` con texto blanco, alineada a la derecha.
    - **Respuesta:** burbuja `paper` con borde `stroke`, alineada a la izquierda.
-   - **Comercios citados:** debajo de la respuesta, una tarjeta por comercio con logo de iniciales, nombre, "Cafetería · 350 m · abierto", el producto con su precio en `mono` ("Medialunas x3 · $ 2.400"), "★ 4,6 · 38 reseñas" (o "Nuevo · 2 reseñas") y el enlace "Ver comercio".
-   - **Fuente:** "Precios y puntuaciones tomados de Cartio hoy a las 9:42." en `caption`.
-   - **Sugerencias:** chips con preguntas de seguimiento ("¿Cuál tiene sin TACC?", "Más cerca").
-3. Compositor fijo abajo: campo "Tu pregunta" (ejemplo "Preguntá por un plato, precio o zona") y botón cuadrado Primario "➤" (`aria-label` "Enviar"). Debajo, en `caption`: "Tus preguntas las procesa un proveedor externo de IA. No compartas datos personales."
+   - **Comercios citados:** debajo de la respuesta, una tarjeta por comercio con logo de iniciales, nombre, tipo y solo el estado/distancia que devuelva el servidor, producto y precio en `mono`, puntaje y cantidad de reseñas, citas sin autor y el enlace "Ver comercio".
+   - **Fuente:** "Los datos de precios y puntajes salen de Cartio." en `caption`, sin inventar una hora de actualización.
+   - **Sugerencias:** botones con preguntas completas ("¿Dónde hay milanesas?", "¿Qué platos veganos ofrecen?"); no suponen historial.
+3. Compositor fijo abajo: campo "Tu pregunta" (ejemplo "Preguntá por un plato, precio o zona") y botón Primario "Preguntar". Enter envía y Shift+Enter agrega una línea. Debajo, en `caption`: "Tus preguntas las procesa un proveedor externo de IA. No compartas datos personales."
 4. Barra inferior con "Asistente" activa.
 
-**`10b-asistente-sin-datos-mobile` — Sin datos (RN-30).** Respuesta: "**No encontré comercios en Cartio que coincidan.** Ningún comercio cargado tiene sushi vegano en Palermo. No te voy a recomendar lugares que no están en el sistema." Debajo, una caja `sunken` "Podés probar" con chips de sugerencias ("Sushi en cualquier zona", "Platos veganos cerca") y el enlace "Buscar con filtros".
+**`10b-asistente-sin-datos-mobile` — Sin datos (RN-30).** La API envía "No encontré eso en Cartio". La pantalla no inventa por qué faltan resultados y agrega "No te voy a recomendar lugares que no están en el sistema." Debajo, botones con preguntas completas ("¿Dónde hay milanesas?", "¿Qué platos veganos ofrecen?") y el enlace "Buscar con filtros".
 
-**`10c-asistente-limite-mobile` — Límite diario (RN-31).** Contador "20/20". La respuesta es una caja `sunken`: "**Llegaste a las 20 consultas de hoy** Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros." y el Secundario "Ver comercios". El botón de enviar queda deshabilitado (fondo `sunken`, borde punteado).
+**`10c-asistente-limite-mobile` — Límite diario (RN-31).** Solo cuando la API devuelve `assistant_daily_limit`, la respuesta explica: "**Llegaste a las 20 consultas de hoy** Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros." y ofrece "Ver comercios". El compositor queda deshabilitado; no se muestra un contador antes de alcanzar el límite.
 
 **`10d-asistente-ocupado-mobile` — Ocupado (RN-31).** La respuesta es un banner de error: "**El asistente está ocupado, probá en un minuto** Tu pregunta no se descontó de las 20 del día." con el Secundario "Reintentar".
 
-**`10-asistente-desktop`.** Barra superior con "Asistente" activa. Columna central de unos 520 px con borde `stroke` a los lados: encabezado con "Asistente", "Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa." y "4/20 hoy". Los comercios citados van en **tres tarjetas en fila**. El compositor dice "Preguntar" con texto, en lugar del ícono.
+**`10-asistente-desktop`.** Barra superior con "Asistente" activa. Columna central de unos 520 px con borde `stroke` a los lados: encabezado con "Asistente", "Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa." y la nota estática "Hasta 20 consultas por día". Los comercios citados van en **tres tarjetas en fila**. El compositor dice "Preguntar" con texto.
 
-**Estados sin diseño:** conversación vacía (primera vez, sin preguntas), respuesta en curso (escribiendo o transmitiéndose) y visitante sin sesión.
+**Estados sin diseño, resueltos en #102:** conversación vacía, progreso con fases reales del SSE (sin texto token por token), cancelación, errores previos o terminales con reintento manual, visitante redirigido al ingreso, rol no permitido y email sin verificar. No se persisten preguntas; al enviar solo viaja la pregunta actual, sin ubicación.
 
 ### HU-12 — Escanear el QR del cliente (empleado)
 

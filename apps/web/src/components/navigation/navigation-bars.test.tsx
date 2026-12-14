@@ -59,7 +59,7 @@ describe('BottomNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
+    ).toEqual(['Comercios', 'Asistente', 'Mis sellos', 'Perfil']);
     const stamps = within(nav).getByRole('link', { name: 'Mis sellos' });
     expect(stamps.getAttribute('aria-current')).toBe('page');
   });
@@ -185,6 +185,8 @@ describe('TopNav', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Cartio, inicio' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Comercios' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Asistente' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mis sellos' }));
     await user.tab();
