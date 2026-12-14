@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import { server } from '../../../test/msw-server';
 import { problem } from '../../../test/api-responses';
+import { expectNoAxeViolations } from '../../../test/axe';
 import { buildProfile, serveProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
 import { ProfileScreen } from '../profile/profile-screen';
@@ -57,7 +58,7 @@ const panel = (section: Section = 'profile') => (
   <OwnerPanelShell merchantId={merchantId}>{screens[section]}</OwnerPanelShell>
 );
 
-function setup(role: 'owner' | 'staff' = 'owner', section: Section = 'profile') {
+function setup(role: 'owner' | 'staff' = 'owner', section: Section = 'profile', tab = createTab()) {
   serveProfile(buildProfile({ emailVerified: true }));
   server.use(
     http.get(apiUrl('/me/merchant-memberships'), () =>
@@ -67,7 +68,6 @@ function setup(role: 'owner' | 'staff' = 'owner', section: Section = 'profile') 
     ),
     http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
   );
-  const tab = createTab();
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
   const user = userEvent.setup();
@@ -79,6 +79,8 @@ const categoryId = '00000000-0000-4000-8000-000000000002';
 const itemId = '00000000-0000-4000-8000-000000000003';
 const otherItemId = '00000000-0000-4000-8000-000000000004';
 const rewardId = '00000000-0000-4000-8000-000000000005';
+const archivedItemId = '00000000-0000-4000-8000-000000000006';
+const archivedAtSample = '2026-12-14T12:00:00.000Z';
 const item = {
   id: itemId,
   categoryId,
@@ -95,9 +97,108 @@ const item = {
 };
 const menuPath = `${path}/menu`;
 const category = { id: categoryId, name: 'Bebidas', sortOrder: 0 };
-const menu = (items = [{ ...item, archivedAt: null }]) => ({
+const menu = (
+  items: (typeof item & { archivedAt: string | null })[] = [{ ...item, archivedAt: null }],
+) => ({
   merchantId,
   categories: [{ ...category, items }],
+});
+
+it.each([
+  {
+    scenario: 'conserva una desactivación externa',
+    archived: false,
+    toggle: false,
+    initialActive: true,
+  },
+  {
+    scenario: 'impide la reactivación de un producto archivado',
+    archived: true,
+    toggle: false,
+    initialActive: false,
+  },
+  {
+    scenario: 'envía una desactivación elegida por el dueño',
+    archived: false,
+    toggle: true,
+    initialActive: true,
+  },
+])(
+  'hu16 y rn26 al editar una recompensa $scenario',
+  async ({ archived, toggle, initialActive }) => {
+    let reward = {
+      id: rewardId,
+      merchantId,
+      menuItemId: itemId,
+      name: 'Café gratis',
+      description: null,
+      stampCost: 10,
+      active: initialActive,
+    };
+    const patch = vi.fn(async ({ request }: { request: Request }) => {
+      expect(await request.json()).toEqual({
+        name: 'Café gratis',
+        stampCost: 11,
+        ...(toggle ? { active: false } : {}),
+      });
+      reward = { ...reward, active: false, stampCost: 11 };
+      return HttpResponse.json(reward);
+    });
+    server.use(
+      http.get(apiUrl(`${menuPath}/management`), () =>
+        HttpResponse.json(menu([{ ...item, archivedAt: archived ? archivedAtSample : null }])),
+      ),
+      http.get(apiUrl(`${path}/rewards`), () => HttpResponse.json({ items: [reward] })),
+      http.patch(apiUrl(`${path}/rewards/${rewardId}`), patch),
+      http.get(apiUrl(`${path}/stamp-program`), () =>
+        HttpResponse.json({ expirationDays: 180, updatedAt: null }),
+      ),
+    );
+    const user = setup('owner', 'program');
+    const edit = await screen.findByRole('button', { name: 'Editar Café gratis' });
+    await waitFor(() => expect(edit.matches(':disabled')).toBe(false));
+    await user.click(edit);
+    const active = screen.getByRole<HTMLInputElement>('switch', { name: 'Recompensa activa' });
+    expect(active.disabled).toBe(archived);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    if (toggle) await user.click(active);
+    else reward = { ...reward, active: false };
+    if (archived) await expectNoAxeViolations(screen.getByRole('main'));
+    await user.click(screen.getByRole('button', { name: 'Un sello más' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar recompensa' }));
+    await screen.findByText('Guardaste «Café gratis».');
+    expect(screen.getByText('Desactivada')).toBeTruthy();
+    expect(patch).toHaveBeenCalledOnce();
+  },
+);
+
+it('rn06 sincroniza el plazo vigente y conserva un borrador al actualizar la consulta', async () => {
+  const tab = createTab();
+  server.use(
+    http.get(apiUrl(`${menuPath}/management`), () => HttpResponse.json(menu())),
+    http.get(apiUrl(`${path}/rewards`), () => HttpResponse.json({ items: [] })),
+    http.get(apiUrl(`${path}/stamp-program`), () =>
+      HttpResponse.json({ expirationDays: 180, updatedAt: null }),
+    ),
+  );
+  const user = setup('owner', 'program', tab);
+  const input = await screen.findByRole<HTMLInputElement>('spinbutton');
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar vencimiento' });
+  expect(save.disabled).toBe(true);
+  const key = ['owner-stamp-program', merchantId];
+  act(() => {
+    tab.queryClient.setQueryData(key, { expirationDays: 210, updatedAt: archivedAtSample });
+  });
+  await waitFor(() => expect(input.valueAsNumber).toBe(210));
+  await user.clear(input);
+  await user.type(input, '220');
+  act(() => {
+    tab.queryClient.setQueryData(key, { expirationDays: 240, updatedAt: archivedAtSample });
+  });
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').valueAsNumber).toBe(220),
+  );
+  expect(save.disabled).toBe(false);
 });
 
 it('hu15 carga el menú privado, ordena solo productos vigentes y confirma el archivado', async () => {
@@ -128,6 +229,7 @@ it('hu15 carga el menú privado, ordena solo productos vigentes y confirma el ar
                 available: false,
                 archivedAt: null,
               },
+              { ...item, id: archivedItemId, name: 'Mate', archivedAt: archivedAtSample },
             ],
           },
         ],
@@ -150,12 +252,13 @@ it('hu15 carga el menú privado, ordena solo productos vigentes y confirma el ar
   expect(archive).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Confirmar archivado' }));
   await screen.findByText('Archivaste «Café».');
-  await screen.findByText('Archivados (1)');
+  await screen.findByText('Archivados (2)');
   expect(archive).toHaveBeenCalledOnce();
 });
 
 it('hu15 crea una categoría y guarda un producto agotado con precio en centavos y etiquetas', async () => {
   let categoryCreated = false;
+  let itemCreated = false;
   const createCategory = vi.fn(async ({ request }: { request: Request }) => {
     expect(await request.json()).toEqual({ name: 'Bebidas' });
     categoryCreated = true;
@@ -168,20 +271,21 @@ it('hu15 crea una categoría y guarda un producto agotado con precio en centavos
       description: null,
       priceCents: 120050,
       tags: ['vegan'],
+      available: false,
     });
-    return HttpResponse.json(item, { status: 201 });
-  });
-  const availability = vi.fn(async ({ request }: { request: Request }) => {
-    expect(await request.json()).toEqual({ available: false });
-    return HttpResponse.json({ ...item, available: false });
+    itemCreated = true;
+    return HttpResponse.json({ ...item, available: false }, { status: 201 });
   });
   server.use(
     http.get(apiUrl(`${menuPath}/management`), () =>
-      HttpResponse.json(categoryCreated ? menu([]) : { merchantId, categories: [] }),
+      HttpResponse.json(
+        categoryCreated
+          ? menu(itemCreated ? [{ ...item, available: false, archivedAt: null }] : [])
+          : { merchantId, categories: [] },
+      ),
     ),
     http.post(apiUrl(`${menuPath}/categories`), createCategory),
     http.post(apiUrl(`${menuPath}/items`), createItem),
-    http.patch(apiUrl(`${menuPath}/items/${itemId}/availability`), availability),
   );
   const user = setup('owner', 'menu');
   await user.click(await screen.findByRole('button', { name: 'Nueva categoría' }));
@@ -190,6 +294,8 @@ it('hu15 crea una categoría y guarda un producto agotado con precio en centavos
   const add = screen.getByRole('button', { name: 'Agregar producto' });
   await waitFor(() => expect(add.matches(':disabled')).toBe(false));
   await user.click(add);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Nuevo producto' }));
+  await expectNoAxeViolations(screen.getByRole('main'));
   await user.click(screen.getByRole('button', { name: 'Guardar producto' }));
   expect(
     await screen.findByText('Ingresá un precio válido, por ejemplo 4200 o 4200,50.'),
@@ -202,7 +308,35 @@ it('hu15 crea una categoría y guarda un producto agotado con precio en centavos
   expect(await screen.findByText('Guardaste «Café». Figura como agotado.')).toBeTruthy();
   expect(createCategory).toHaveBeenCalledOnce();
   expect(createItem).toHaveBeenCalledOnce();
-  expect(availability).toHaveBeenCalledOnce();
+  expect(
+    (await screen.findByText('Nuevo')).closest('li')?.classList.contains('border-success'),
+  ).toBe(true);
+});
+
+it('hu15 conserva el estado agotado de otro operador al editar solo el precio', async () => {
+  const patch = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({
+      categoryId,
+      name: 'Café',
+      description: null,
+      tags: [],
+      priceCents: 130000,
+    });
+    return HttpResponse.json({ ...item, priceCents: 130000, available: false });
+  });
+  server.use(
+    http.get(apiUrl(`${menuPath}/management`), () => HttpResponse.json(menu())),
+    http.patch(apiUrl(`${menuPath}/items/${itemId}`), patch),
+  );
+  const user = setup('owner', 'menu');
+  await user.click(await screen.findByRole('button', { name: 'Editar Café' }));
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Editar producto' }));
+  const price = screen.getByLabelText('Precio (ARS)');
+  await user.clear(price);
+  await user.type(price, '1300');
+  await user.click(screen.getByRole('button', { name: 'Guardar producto' }));
+  await screen.findByText('Guardaste «Café». Figura como agotado.');
+  expect(patch).toHaveBeenCalledOnce();
 });
 
 it('hu15 reintenta una foto fallida sobre el producto ya creado', async () => {

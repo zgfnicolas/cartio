@@ -4,6 +4,7 @@ import {
   createRewardRequestSchema,
   updateStampProgramRequestSchema,
   type CreateRewardRequest,
+  type StampProgramResponse,
   type managedRewardsResponseSchema,
 } from '@cartio/shared';
 import Link from 'next/link';
@@ -62,7 +63,8 @@ function RewardForm({
   async function save(fields: RewardFields) {
     const parsed = createRewardRequestSchema.safeParse({
       ...fields,
-      active: canActivate && fields.active,
+      active:
+        canActivate && (!reward || fields.active !== reward.active) ? fields.active : undefined,
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -168,6 +170,7 @@ function RewardForm({
                 role="switch"
                 {...register('active')}
                 disabled={!canActivate}
+                checked={canActivate && active}
               />{' '}
               Recompensa activa
             </label>
@@ -219,15 +222,20 @@ function ExpirationForm({
   onSave,
 }: {
   expirationDays: number;
-  onSave: (days: number) => Promise<unknown>;
+  onSave: (days: number) => Promise<StampProgramResponse>;
 }) {
   const [saved, setSaved] = useState(false);
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
-  } = useForm({ defaultValues: { expirationDays } });
+    reset,
+    formState: { dirtyFields, errors, isSubmitting },
+  } = useForm({
+    defaultValues: { expirationDays },
+    values: { expirationDays },
+    resetOptions: { keepDirtyValues: true },
+  });
   return (
     <Card>
       <h2 className="font-display text-xl font-bold">Vencimiento de los sellos</h2>
@@ -235,6 +243,7 @@ function ExpirationForm({
         noValidate
         onSubmit={(event) =>
           void handleSubmit(async (fields) => {
+            if (!dirtyFields.expirationDays) return;
             setSaved(false);
             const parsed = updateStampProgramRequestSchema.safeParse(fields);
             if (!parsed.success) {
@@ -244,7 +253,8 @@ function ExpirationForm({
               return;
             }
             try {
-              await onSave(parsed.data.expirationDays);
+              const savedProgram = await onSave(parsed.data.expirationDays);
+              reset({ expirationDays: savedProgram.expirationDays });
               setSaved(true);
             } catch (failure) {
               setError('root', {
@@ -282,7 +292,7 @@ function ExpirationForm({
           {errors.expirationDays && <p role="alert">{errors.expirationDays.message}</p>}
           {errors.root && <p role="alert">{errors.root.message}</p>}
           {saved && <p role="status">Guardaste el vencimiento de los sellos.</p>}
-          <Button type="submit" loading={isSubmitting}>
+          <Button type="submit" loading={isSubmitting} disabled={!dirtyFields.expirationDays}>
             Guardar vencimiento
           </Button>
         </fieldset>

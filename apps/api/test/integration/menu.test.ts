@@ -198,10 +198,29 @@ describe('menú del comercio', () => {
         description: null,
         priceCents: 2500,
         tags: ['vegetarian'],
+        available: false,
       })
       .expect(201);
     const itemId = (created.body as { id: string }).id;
-    expect(created.body).toMatchObject({ name: 'Café', available: true, photoUrl: null });
+    expect(created.body).toMatchObject({ name: 'Café', available: false, photoUrl: null });
+
+    await context.http
+      .patch(`${path}/items/${itemId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ priceCents: 2800 })
+      .expect(200)
+      .expect(({ body }: { body: unknown }) =>
+        expect(body).toMatchObject({ priceCents: 2800, available: false }),
+      );
+
+    await context.http
+      .patch(`${path}/items/${itemId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ priceCents: 2900, available: true })
+      .expect(200)
+      .expect(({ body }: { body: unknown }) =>
+        expect(body).toMatchObject({ priceCents: 2900, available: true }),
+      );
 
     const availability = await context.http
       .patch(`${path}/items/${itemId}/availability`)

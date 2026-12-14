@@ -19,6 +19,7 @@ type RewardTransaction = {
 
 export function createRewardService(
   transaction: <T>(run: (context: RewardTransaction) => Promise<T>) => Promise<T>,
+  listForOwner: RewardRepository['listForOwner'],
 ) {
   function asOwner<T>(owner: RewardOwner, run: (rewards: RewardRepository) => Promise<T>) {
     return transaction(async ({ lockVerifiedOwner, rewards }) => {
@@ -29,8 +30,10 @@ export function createRewardService(
   }
 
   return {
-    list(owner: RewardOwner) {
-      return asOwner(owner, (rewards) => rewards.list(owner.merchantId));
+    async list(owner: RewardOwner) {
+      const rewards = await listForOwner(owner);
+      if (!rewards) throw new RewardMerchantNotFoundError();
+      return rewards;
     },
     create(owner: RewardOwner, input: CreateRewardRequest) {
       return asOwner(owner, async (rewards) => {

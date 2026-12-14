@@ -297,6 +297,7 @@ export function createMenuRepository(db: MenuDb) {
         name: string;
         description?: string | null | undefined;
         priceCents: number;
+        available?: boolean | undefined;
         tags: string[];
         sortOrder?: number | undefined;
       },
@@ -316,6 +317,7 @@ export function createMenuRepository(db: MenuDb) {
           name: input.name,
           description: input.description ?? null,
           priceCents: input.priceCents,
+          available: input.available,
           tags: input.tags,
           ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
         })
@@ -331,6 +333,7 @@ export function createMenuRepository(db: MenuDb) {
         name?: string | undefined;
         description?: string | null | undefined;
         priceCents?: number | undefined;
+        available?: boolean | undefined;
         tags?: string[] | undefined;
         sortOrder?: number | undefined;
       },
@@ -373,6 +376,7 @@ export function createMenuRepository(db: MenuDb) {
         ...(patch.name !== undefined && { name: patch.name }),
         ...(patch.description !== undefined && { description: patch.description }),
         ...(patch.priceCents !== undefined && { priceCents: patch.priceCents }),
+        ...(patch.available !== undefined && { available: patch.available }),
         ...(patch.tags !== undefined && { tags: patch.tags }),
         ...(patch.sortOrder !== undefined && { sortOrder: patch.sortOrder }),
         ...(embeddingTextChanged && { embedding: null }),

@@ -21,7 +21,7 @@ function setup() {
     active: true,
   };
   const rewards = {
-    list: vi.fn<RewardRepository['list']>().mockResolvedValue([reward]),
+    listForOwner: vi.fn<RewardRepository['listForOwner']>().mockResolvedValue([reward]),
     findMenuItemId: vi.fn<RewardRepository['findMenuItemId']>().mockResolvedValue('item'),
     lockMenuItem: vi.fn<RewardRepository['lockMenuItem']>().mockResolvedValue({ name: 'Café' }),
     create: vi.fn<RewardRepository['create']>().mockResolvedValue(reward),
@@ -32,7 +32,10 @@ function setup() {
     reward,
     rewards,
     lockVerifiedOwner,
-    service: createRewardService((run) => run({ lockVerifiedOwner, rewards })),
+    service: createRewardService(
+      (run) => run({ lockVerifiedOwner, rewards }),
+      rewards.listForOwner,
+    ),
   };
 }
 
@@ -56,10 +59,13 @@ it('rn26 usa un nombre válido del producto y rechaza un nombre por defecto dema
 it('rn22 y rn24 lista las recompensas solo mientras el permiso del dueño sigue vigente', async () => {
   const { service, rewards, reward, lockVerifiedOwner } = setup();
   await expect(service.list(owner)).resolves.toEqual([reward]);
-  expect(rewards.list).toHaveBeenCalledWith(owner.merchantId);
+  expect(rewards.listForOwner).toHaveBeenCalledWith(owner);
+  rewards.listForOwner.mockResolvedValueOnce([]);
   lockVerifiedOwner.mockResolvedValue(false);
+  await expect(service.list(owner)).resolves.toEqual([]);
+  rewards.listForOwner.mockResolvedValueOnce(undefined);
   await expect(service.list(owner)).rejects.toThrow(RewardMerchantNotFoundError);
-  expect(rewards.list).toHaveBeenCalledOnce();
+  expect(lockVerifiedOwner).not.toHaveBeenCalled();
 });
 
 it('rn26 comprueba el producto antes de reactivar y rechaza uno archivado o ajeno', async () => {

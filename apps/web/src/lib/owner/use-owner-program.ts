@@ -52,6 +52,7 @@ export function useOwnerProgram(merchantId: string) {
     onSuccess: () => cache.invalidateQueries({ queryKey: rewardKey }),
   });
   const saveExpiration = useMutation({
+    onMutate: () => cache.cancelQueries({ queryKey: programKey }),
     mutationFn: (expirationDays: number) =>
       client.put(`${path}/stamp-program`, {
         auth: true,
