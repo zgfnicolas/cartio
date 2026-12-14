@@ -16,6 +16,7 @@ export const routes = {
   scan: '/escanear',
   stamps: '/mis-sellos',
   cashier: '/caja',
+  ownerPanel: '/panel',
   ...webPaths,
 } as const;
 

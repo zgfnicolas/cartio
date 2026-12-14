@@ -1,7 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GEOLOCATION_OPTIONS, useUserLocation } from './use-user-location';
+import {
+  GEOLOCATION_FALLBACK_OPTIONS,
+  GEOLOCATION_OPTIONS,
+  useUserLocation,
+} from './use-user-location';
 
 const originalGeolocationDescriptor = Object.getOwnPropertyDescriptor(
   Navigator.prototype,
@@ -207,9 +211,13 @@ describe('useUserLocation', () => {
 
     act(() => result.current.requestLocation());
     act(() => onError(createGeolocationError(2)));
+    // Primero reintenta con GPS; recién si también falla, muestra el error.
+    expect(result.current.state).toEqual({ status: 'locating' });
+    act(() => onError(createGeolocationError(2)));
     expect(result.current.state).toEqual({ status: 'error', reason: 'unavailable' });
 
     act(() => result.current.requestLocation());
+    act(() => onError(createGeolocationError(3)));
     act(() => onError(createGeolocationError(3)));
     expect(result.current.state).toEqual({ status: 'error', reason: 'timeout' });
 
@@ -221,6 +229,190 @@ describe('useUserLocation', () => {
     act(() => onError(createGeolocationError(1)));
     expect(result.current.state).toEqual({ status: 'denied' });
     expect(result.current.permission).toBe('denied');
+  });
+
+  it('reintenta con GPS si la ubicación aproximada falla y llega a ready sin mostrar error', () => {
+    let onSuccess!: PositionCallback;
+    let onError!: PositionErrorCallback;
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      onSuccess = success;
+      if (error) onError = error;
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => onError(createGeolocationError(2)));
+
+    expect(result.current.state).toEqual({ status: 'locating' });
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(getCurrentPosition).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      expect.any(Function),
+      GEOLOCATION_FALLBACK_OPTIONS,
+    );
+
+    act(() => onSuccess(createPosition(-58.83412, -27.46927)));
+    expect(result.current.state).toEqual({
+      status: 'ready',
+      location: { longitude: -58.834, latitude: -27.469 },
+    });
+  });
+
+  it('no reintenta si el permiso fue denegado', () => {
+    let onError!: PositionErrorCallback;
+    const getCurrentPosition = vi.fn(
+      (_success: PositionCallback, error?: PositionErrorCallback) => {
+        if (error) onError = error;
+      },
+    );
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => onError(createGeolocationError(1)));
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toEqual({ status: 'denied' });
+  });
+
+  it('si la ubicación aproximada tarda demasiado, el reintento con GPS la resuelve sin mostrar error', () => {
+    let onSuccess!: PositionCallback;
+    let onError!: PositionErrorCallback;
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      onSuccess = success;
+      if (error) onError = error;
+    });
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => onError(createGeolocationError(3)));
+    expect(result.current.state).toEqual({ status: 'locating' });
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+
+    act(() => onSuccess(createPosition(-58.83412, -27.46927)));
+    expect(result.current.state).toEqual({
+      status: 'ready',
+      location: { longitude: -58.834, latitude: -27.469 },
+    });
+  });
+
+  it('si el permiso se deniega durante el reintento con GPS, pasa a denied y no vuelve a pedir', () => {
+    let onError!: PositionErrorCallback;
+    const getCurrentPosition = vi.fn(
+      (_success: PositionCallback, error?: PositionErrorCallback) => {
+        if (error) onError = error;
+      },
+    );
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => onError(createGeolocationError(2)));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+
+    act(() => onError(createGeolocationError(1)));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toEqual({ status: 'denied' });
+    expect(result.current.permission).toBe('denied');
+  });
+
+  it('descarta el resultado del reintento con GPS si mientras tanto se limpió la ubicación (RNF-09)', () => {
+    type Call = { success: PositionCallback; error: PositionErrorCallback | undefined };
+    const calls: Call[] = [];
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      calls.push({ success, error });
+    });
+    const callAt = (index: number): Call => {
+      const call = calls[index];
+      if (!call) throw new Error(`No hubo una llamada ${index} a getCurrentPosition`);
+      return call;
+    };
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => callAt(0).error?.(createGeolocationError(2)));
+    expect(calls).toHaveLength(2);
+
+    act(() => result.current.clearLocation());
+    expect(result.current.state).toEqual({ status: 'idle' });
+
+    // El reintento viejo responde tarde: ni la posición ni el error cambian el estado.
+    act(() => callAt(1).success(createPosition(-58.834, -27.469)));
+    expect(result.current.state).toEqual({ status: 'idle' });
+    act(() => callAt(1).error?.(createGeolocationError(2)));
+    expect(result.current.state).toEqual({ status: 'idle' });
+  });
+
+  it('descarta el reintento de un pedido viejo cuando ya se hizo otro pedido', () => {
+    type Call = { success: PositionCallback; error: PositionErrorCallback | undefined };
+    const calls: Call[] = [];
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      calls.push({ success, error });
+    });
+    const callAt = (index: number): Call => {
+      const call = calls[index];
+      if (!call) throw new Error(`No hubo una llamada ${index} a getCurrentPosition`);
+      return call;
+    };
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+
+    const { result } = renderHook(() => useUserLocation());
+
+    act(() => result.current.requestLocation());
+    act(() => callAt(0).error?.(createGeolocationError(2)));
+    expect(calls).toHaveLength(2);
+
+    // Segundo pedido mientras corre el reintento del primero.
+    act(() => result.current.requestLocation());
+    expect(calls).toHaveLength(3);
+
+    act(() => callAt(1).success(createPosition(-58.1, -27.1)));
+    expect(result.current.state).toEqual({ status: 'locating' });
+    act(() => callAt(1).error?.(createGeolocationError(2)));
+    expect(result.current.state).toEqual({ status: 'locating' });
+    expect(calls).toHaveLength(3);
+
+    act(() => callAt(2).success(createPosition(-58.83412, -27.46927)));
+    expect(result.current.state).toEqual({
+      status: 'ready',
+      location: { longitude: -58.834, latitude: -27.469 },
+    });
+  });
+
+  it('avisa con el motivo insecure y sin pedir nada cuando la página no es un contexto seguro', () => {
+    const getCurrentPosition = vi.fn();
+    setNavigatorProperty('geolocation', { getCurrentPosition });
+    setNavigatorProperty('permissions', undefined);
+    const secureContext = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
+
+    try {
+      const { result } = renderHook(() => useUserLocation());
+      act(() => result.current.requestLocation());
+
+      expect(result.current.state).toEqual({ status: 'error', reason: 'insecure' });
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    } finally {
+      if (secureContext) {
+        Object.defineProperty(window, 'isSecureContext', secureContext);
+      } else {
+        Reflect.deleteProperty(window, 'isSecureContext');
+      }
+    }
   });
 
   it('clearLocation limpia la ubicación y descarta pedidos en vuelo', () => {

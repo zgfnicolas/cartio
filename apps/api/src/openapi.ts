@@ -940,6 +940,21 @@ const merchantNotFoundResponse = { description: 'No encontramos este comercio' }
 
 registry.registerPath({
   method: 'get',
+  path: `${merchantPaths.base}/{merchantId}/owner-profile`,
+  description: 'Ficha del comercio activo para su dueño verificado.',
+  security: [{ bearerToken: [] }],
+  request: { params: z.object({ merchantId: z.uuid() }) },
+  responses: {
+    200: { description: 'Perfil del comercio', content: merchantProfileContent },
+    401: { description: 'Iniciá sesión para continuar' },
+    403: { description: 'La cuenta no puede consultar este perfil' },
+    404: merchantNotFoundResponse,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: merchantProfilePath,
   security: [],
   request: {

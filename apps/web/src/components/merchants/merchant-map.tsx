@@ -49,13 +49,13 @@ export function MerchantMap({
   onSelectMerchant,
   className,
 }: MerchantMapProps) {
-  const [initialCenter] = useState<MerchantLocation>(
-    () => userLocation ?? parseMapCenter(process.env.NEXT_PUBLIC_MAP_CENTER),
-  );
+  // Centro por defecto del mapa (`NEXT_PUBLIC_MAP_CENTER`): se lee una sola vez.
+  const defaultCenter = useMemo(() => parseMapCenter(process.env.NEXT_PUBLIC_MAP_CENTER), []);
+  const [initialCenter] = useState<MerchantLocation>(() => userLocation ?? defaultCenter);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [recenterTarget, setRecenterTarget] = useState<RecenterTarget | null>(null);
-  const pendingRecenterRef = useRef(false);
   const recenterSeqRef = useRef(0);
+  const lastUserLocationRef = useRef<MerchantLocation | null>(userLocation);
 
   const mapQuery = useMerchantMap(filters, viewport);
   const tooWide = viewport !== null && isViewportTooWide(viewport);
@@ -70,11 +70,19 @@ export function MerchantMap({
     setRecenterTarget({ location, seq: recenterSeqRef.current });
   }, []);
 
+  // Cuando llega la ubicación (desde "Cerca tuyo" o desde el botón del mapa), el mapa se centra solo.
   useEffect(() => {
-    if (userLocation && pendingRecenterRef.current) {
-      pendingRecenterRef.current = false;
-      triggerRecenter(userLocation);
+    const previous = lastUserLocationRef.current;
+    lastUserLocationRef.current = userLocation;
+    if (!userLocation) return;
+    if (
+      previous &&
+      previous.latitude === userLocation.latitude &&
+      previous.longitude === userLocation.longitude
+    ) {
+      return;
     }
+    triggerRecenter(userLocation);
   }, [userLocation, triggerRecenter]);
 
   const handleCenterClick = () => {
@@ -82,7 +90,6 @@ export function MerchantMap({
       triggerRecenter(userLocation);
       return;
     }
-    pendingRecenterRef.current = true;
     onRequestCenterOnUser();
   };
 
@@ -158,11 +165,20 @@ export function MerchantMap({
             className="absolute top-3 right-16 left-14 z-10 flex max-w-72 flex-col items-start gap-2 rounded-md border-2 border-ink bg-paper p-3 text-xs text-ink shadow-sm"
           >
             <p className="font-semibold">No encontramos comercios en esta zona.</p>
-            {hasActiveFilters && (
-              <Button variant="secondary" className="min-h-11" onClick={onClearFilters}>
-                Limpiar filtros
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                onClick={() => triggerRecenter(defaultCenter)}
+              >
+                Ver la zona con comercios
               </Button>
-            )}
+              {hasActiveFilters && (
+                <Button variant="secondary" className="min-h-11" onClick={onClearFilters}>
+                  Limpiar filtros
+                </Button>
+              )}
+            </div>
           </div>
         )}
 

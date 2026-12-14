@@ -33,6 +33,9 @@ let mapEventHandlers: {
   click?: () => void;
 } = {};
 
+const invalidateSizeMock = vi.fn<() => void>();
+const mapContainerElement = document.createElement('div');
+
 const mockMapInstance = {
   getBounds: (): MapBoundsLike => ({
     getWest: () => currentBounds.west,
@@ -40,7 +43,9 @@ const mockMapInstance = {
     getEast: () => currentBounds.east,
     getNorth: () => currentBounds.north,
   }),
+  getContainer: () => mapContainerElement,
   getZoom: () => currentZoom,
+  invalidateSize: invalidateSizeMock,
   setView: setViewMock,
 };
 
@@ -58,6 +63,9 @@ vi.mock('leaflet', () => ({
 }));
 
 vi.mock('react-leaflet', () => ({
+  Circle: ({ radius, className }: { radius: number; className?: string }) => (
+    <div data-testid="radius-circle" data-radius={String(radius)} className={className} />
+  ),
   MapContainer: ({
     children,
     center,
@@ -186,13 +194,63 @@ describe('MerchantMap', () => {
     };
     currentZoom = 14;
     setViewMock.mockReset();
+    invalidateSizeMock.mockReset();
     mapEventHandlers = {};
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('hu03 vuelve a medir el mapa cuando cambia el tamaño de su contenedor y deja de observarlo al desmontar', async () => {
+    class FakeResizeObserver {
+      static readonly instances: FakeResizeObserver[] = [];
+      readonly callback: ResizeObserverCallback;
+      readonly observe = vi.fn<(target: Element) => void>();
+      readonly unobserve = vi.fn<(target: Element) => void>();
+      readonly disconnect = vi.fn<() => void>();
+
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+        FakeResizeObserver.instances.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    server.use(http.get(apiUrl('/merchants/map'), () => mapResponse([pinA])));
+
+    const view = renderMap();
+    await screen.findByRole('button', { name: 'Café Sur' });
+
+    const observer = FakeResizeObserver.instances.at(-1);
+    if (!observer) throw new Error('El mapa no creó un ResizeObserver');
+    expect(observer.observe).toHaveBeenCalledWith(mapContainerElement);
+
+    invalidateSizeMock.mockClear();
+    act(() => {
+      observer.callback([], observer);
+    });
+    expect(invalidateSizeMock).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+    expect(observer.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('hu03 dibuja el círculo del radio solo con ubicación y ofrece volver a la zona con comercios solo si no hay ninguno', async () => {
+    server.use(http.get(apiUrl('/merchants/map'), () => mapResponse([pinA])));
+
+    const withoutLocation = renderMap();
+    await screen.findByRole('button', { name: 'Café Sur' });
+    expect(screen.queryByTestId('radius-circle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ver la zona con comercios' })).toBeNull();
+    withoutLocation.unmount();
+
+    renderMap({ userLocation: { longitude: -58.82, latitude: -27.46 } });
+    await screen.findByRole('button', { name: 'Café Sur' });
+    expect(screen.getByTestId('radius-circle').getAttribute('data-radius')).toBe('10000');
+    expect(screen.queryByRole('button', { name: 'Ver la zona con comercios' })).toBeNull();
   });
 
   it('hu03 centra en userLocation, NEXT_PUBLIC_MAP_CENTER o Corrientes y respeta NEXT_PUBLIC_MAP_TILES_URL', async () => {
@@ -501,6 +559,7 @@ describe('MerchantMap', () => {
         expect(setViewMock).toHaveBeenCalledWith([-27.47, -58.832], 16, { animate: false });
       });
       screen.getByTestId('user-location-marker');
+      expect(screen.getByTestId('radius-circle').getAttribute('data-radius')).toBe('10000');
 
       await user.click(screen.getByRole('button', { name: 'Centrar en mi ubicación' }));
       expect(onRequestCenterOnUser).toHaveBeenCalledTimes(1);
@@ -560,6 +619,11 @@ describe('MerchantMap', () => {
 
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
     await screen.findByText('No encontramos comercios en esta zona.');
+
+    await user.click(screen.getByRole('button', { name: 'Ver la zona con comercios' }));
+    const lastCall = setViewMock.mock.calls.at(-1);
+    expect(lastCall?.[0]).toEqual([-27.4692, -58.8306]);
+    expect(lastCall?.[1]).toBe(14);
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
