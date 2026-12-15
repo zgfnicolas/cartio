@@ -214,7 +214,7 @@ function TurnView({
   onUseQuestion: (question: string) => void;
 }) {
   return (
-    <li className="flex flex-col gap-3">
+    <li className="flex scroll-mt-4 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[90%] rounded-md border-2 border-ink bg-ink px-4 py-3 text-white">
         <p className="sr-only">Tu pregunta</p>
         <p className="break-words">{turn.question}</p>
@@ -279,6 +279,7 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const mountedRef = useRef(false);
+  const scrollToTurnRef = useRef<string | null>(null);
   const activeRequestRef = useRef<{ turnId: string; controller: AbortController } | null>(null);
   const {
     formState: { errors },
@@ -307,6 +308,20 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
     setTurns((current) => current.map((turn) => (turn.id === id ? update(turn) : turn)));
   };
 
+  // Al enviar (o reintentar), la pregunta sube al inicio para que se vea el comienzo de la
+  // respuesta. Las fases y la respuesta no vuelven a mover la pantalla.
+  useEffect(() => {
+    const turnId = scrollToTurnRef.current;
+    if (!turnId) return;
+    scrollToTurnRef.current = null;
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector(`[data-turn-id="${turnId}"]`)
+      ?.scrollIntoView?.({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [turns]);
+
   async function sendQuestion(question: string, retryTurnId?: string): Promise<void> {
     const turnId = retryTurnId ?? crypto.randomUUID();
     const profileId = user.data?.id;
@@ -320,6 +335,7 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
       }
       return [...current, { id: turnId, question, state: 'pending' }];
     });
+    scrollToTurnRef.current = turnId;
     setActiveTurnId(turnId);
     setAnnouncement('Enviando la pregunta al asistente.');
 

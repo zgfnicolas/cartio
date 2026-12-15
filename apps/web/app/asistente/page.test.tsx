@@ -92,6 +92,25 @@ describe('/asistente', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Asistente' })).toBeNull();
   });
 
+  it('al enviar lleva la pantalla a la pregunta nueva una sola vez', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    installProfile();
+    installReply();
+    const user = userEvent.setup();
+    renderWithSession(<AssistantPage />, signedInTab());
+
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Tu pregunta' }),
+      '¿Dónde hay milanesas?{Enter}',
+    );
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('envía la pregunta y renderiza solo la tarjeta validada que devuelve Cartio', async () => {
     installProfile();
     const receivedQuestion = installReply();
