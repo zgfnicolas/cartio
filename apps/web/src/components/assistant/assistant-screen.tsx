@@ -516,7 +516,7 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
 
       {profile?.role === 'customer' && (
         <div className="sticky bottom-[var(--bottom-nav-offset,calc(3.875rem+env(safe-area-inset-bottom)))] z-10 -mx-4 border-t-2 border-ink bg-cream px-4 pt-3 pb-2 md:bottom-0 md:mx-0 md:px-0 md:pt-4">
-          <p className="mb-2 text-[0.6875rem] leading-snug text-ink-muted md:text-xs">
+          <p className="mb-2 text-xs leading-snug text-ink-muted">
             Tus preguntas las procesa Groq, un proveedor externo de IA. No compartas datos
             personales.{' '}
             <Link

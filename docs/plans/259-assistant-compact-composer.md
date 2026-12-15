@@ -98,12 +98,10 @@ tests de `apps/web` y `/evaluate`.
 buscan la ayuda de teclado por texto (sigue en el DOM, oculta por CSS, así que
 probablemente ninguno cambie). Nuevo test de scroll en la fase 2.
 
-## Preguntas abiertas
+## Preguntas resueltas
 
-1. ¿Se saca el "Cancelar" del compositor durante la espera, dado que la
-   tarjeta pendiente ya tiene uno? Alternativa: reemplazar "Preguntar" por
-   "Cancelar" mientras espera (un solo botón en la fila).
-2. ¿Entra la fase 4 en este PR o queda para otro ticket?
+1. El "Cancelar" del compositor se sacó; queda el de la tarjeta pendiente.
+2. La fase 4 quedó fuera de este PR.
 
 ## Commits
 
@@ -111,8 +109,14 @@ Uno por fase, `fix(asistente): ...`, con `Closes #259` en el último.
 
 ## Resultado y desvíos
 
-- A 360×740 el compositor mide 133 px (antes 282). A 320 px, 168 px sin desborde horizontal.
-- El aviso de Groq usa 11 px en celular para entrar en dos líneas; el texto no cambia.
+- A 360×740 el compositor mide 152 px (antes 282), con el estado vacío completo. A 320 px no hay
+  desborde horizontal.
+- El aviso de Groq queda en 12 px, el mínimo de `docs/design.md`, y a 360 px ocupa tres líneas
+  (el ticket pedía dos); el texto no cambia.
+- El scroll usa una ref (`scrollToTurnRef`) y un efecto sobre `[turns]`, no el estado
+  `scrollTargetId`. El campo usa `field-sizing-content` sin `overflow-y-auto` explícito.
+- A 360×380 (teclado simulado): al enviar se ven la pregunta, el comienzo de la respuesta y
+  "Preguntar".
 - El ejemplo del campo pasó a "Plato, precio o zona" (`docs/screens.md` actualizado).
 - La nota de 20 consultas queda en su propio renglón: a 360 px no entra junto a la descripción.
 - Se sacó el "Cancelar" del compositor; queda el de la tarjeta pendiente.

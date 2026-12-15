@@ -74,6 +74,8 @@ afterEach(() => {
   navigation.replace.mockReset();
   localStorage.clear();
   history.replaceState(null, '', '/');
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  vi.unstubAllGlobals();
 });
 
 describe('/asistente', () => {
@@ -108,7 +110,30 @@ describe('/asistente', () => {
     expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(target.textContent).toContain('¿Dónde hay milanesas?');
+  });
+
+  it('con movimiento reducido salta a la pregunta sin animación', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    installProfile();
+    installReply();
+    const user = userEvent.setup();
+    renderWithSession(<AssistantPage />, signedInTab());
+
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Tu pregunta' }),
+      '¿Dónde hay milanesas?{Enter}',
+    );
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
   });
 
   it('envía la pregunta y renderiza solo la tarjeta validada que devuelve Cartio', async () => {
@@ -202,6 +227,8 @@ describe('/asistente', () => {
   });
 
   it('si Groq está saturado permite reintentar y aclara que no consume cuota', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     installProfile();
     let attempts = 0;
     server.use(
@@ -225,6 +252,8 @@ describe('/asistente', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
     expect(attempts).toBe(2);
+    // Una por el envío y otra por el reintento.
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
   });
 
   it('ante una caída de red conserva la pregunta y no afirma si consumió cuota', async () => {
