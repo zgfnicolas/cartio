@@ -499,8 +499,8 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
       </section>
 
       {profile?.role === 'customer' && (
-        <div className="sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-10 -mx-4 border-t-2 border-ink bg-cream px-4 pt-4 pb-2 md:bottom-0 md:mx-0 md:px-0 md:pt-4">
-          <p className="mb-3 text-xs text-ink-muted">
+        <div className="sticky bottom-[var(--bottom-nav-offset,calc(3.875rem+env(safe-area-inset-bottom)))] z-10 -mx-4 border-t-2 border-ink bg-cream px-4 pt-3 pb-2 md:bottom-0 md:mx-0 md:px-0 md:pt-4">
+          <p className="mb-2 text-[0.6875rem] leading-snug text-ink-muted md:text-xs">
             Tus preguntas las procesa Groq, un proveedor externo de IA. No compartas datos
             personales.{' '}
             <Link
@@ -512,17 +512,17 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
           </p>
 
           {!profile.emailVerified && (
-            <p className="mb-2 text-sm text-ink-muted">
+            <p className="mb-1 text-xs text-ink-muted">
               Verificá tu email para enviar una pregunta.
             </p>
           )}
 
           {dailyLimitReached && (
-            <p className="mb-2 text-sm font-semibold">El límite diario ya se alcanzó.</p>
+            <p className="mb-1 text-xs font-semibold">El límite diario ya se alcanzó.</p>
           )}
 
           <form
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
             noValidate
             onSubmit={(event) => {
               void handleSubmit(({ question }) => {
@@ -532,62 +532,57 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
               })(event);
             }}
           >
-            <label className="font-sans text-sm font-semibold" htmlFor={fieldId}>
-              Tu pregunta
-            </label>
-            <p className="text-xs text-ink-muted" id={hintId}>
+            <div className="flex items-baseline justify-between gap-3">
+              <label className="font-sans text-sm font-semibold" htmlFor={fieldId}>
+                Tu pregunta
+              </label>
+              <span className="font-mono text-xs text-ink-muted">{questionLength}/500</span>
+            </div>
+            <p className="hidden text-xs text-ink-muted md:block" id={hintId}>
               Preguntá por un plato, un comercio o una reseña. Enter envía; Shift+Enter agrega una
               línea.
             </p>
-            <textarea
-              {...register('question')}
-              aria-describedby={`${hintId}${questionError ? ` ${errorId}` : ''}`}
-              aria-invalid={questionError ? true : undefined}
-              className="min-h-11 resize-y rounded-sm border-2 border-ink bg-paper px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-muted"
-              disabled={!profile.emailVerified || dailyLimitReached}
-              id={fieldId}
-              maxLength={500}
-              placeholder="Preguntá por un plato, precio o zona"
-              readOnly={isBusy}
-              rows={2}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing &&
-                  !isBusy
-                ) {
-                  event.preventDefault();
-                  void handleSubmit(({ question }) => {
-                    if (profile.emailVerified && !dailyLimitReached) {
-                      void sendQuestion(question.trim());
-                    }
-                  })();
-                }
-              }}
-            />
+            <div className="flex items-end gap-2">
+              <textarea
+                {...register('question')}
+                aria-describedby={`${hintId}${questionError ? ` ${errorId}` : ''}`}
+                aria-invalid={questionError ? true : undefined}
+                className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-sm border-2 border-ink bg-paper px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-muted"
+                disabled={!profile.emailVerified || dailyLimitReached}
+                id={fieldId}
+                maxLength={500}
+                placeholder="Plato, precio o zona"
+                readOnly={isBusy}
+                rows={1}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    !isBusy
+                  ) {
+                    event.preventDefault();
+                    void handleSubmit(({ question }) => {
+                      if (profile.emailVerified && !dailyLimitReached) {
+                        void sendQuestion(question.trim());
+                      }
+                    })();
+                  }
+                }}
+              />
+              <Button
+                type="submit"
+                loading={isBusy}
+                disabled={!profile.emailVerified || dailyLimitReached}
+              >
+                Preguntar
+              </Button>
+            </div>
             {questionError && (
               <p className="text-sm text-error" id={errorId} role="alert">
                 {questionError}
               </p>
             )}
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-mono text-xs text-ink-muted">{questionLength}/500</span>
-              <div className="flex items-center gap-2">
-                {isBusy && (
-                  <Button variant="secondary" onClick={cancelActiveTurn}>
-                    Cancelar
-                  </Button>
-                )}
-                <Button
-                  type="submit"
-                  loading={isBusy}
-                  disabled={!profile.emailVerified || dailyLimitReached}
-                >
-                  Preguntar
-                </Button>
-              </div>
-            </div>
           </form>
         </div>
       )}
