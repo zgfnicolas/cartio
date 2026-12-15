@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   menuCategories,
@@ -183,7 +183,7 @@ export function createMenuRepository(db: MenuDb) {
       return item;
     },
 
-    async listMenuItemsMissingEmbeddings(limit: number) {
+    async listMenuItemsMissingEmbeddings(limit: number, afterId?: string) {
       return db
         .select({
           id: menuItems.id,
@@ -192,7 +192,11 @@ export function createMenuRepository(db: MenuDb) {
           tags: menuItems.tags,
         })
         .from(menuItems)
-        .where(isNull(menuItems.embedding))
+        .where(
+          afterId === undefined
+            ? isNull(menuItems.embedding)
+            : and(isNull(menuItems.embedding), gt(menuItems.id, afterId)),
+        )
         .orderBy(menuItems.id)
         .limit(limit);
     },

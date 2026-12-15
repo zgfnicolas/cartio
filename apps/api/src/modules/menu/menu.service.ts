@@ -133,8 +133,9 @@ export function createMenuService({
   embedding,
   now = () => new Date(),
 }: Dependencies) {
-  function enqueueEmbedding(itemId: string) {
-    if (!embedding) return;
+  /** Encola el cálculo del embedding de un plato; `false` si no hay cola o está llena. */
+  function enqueueEmbedding(itemId: string): boolean {
+    if (!embedding) return false;
     const enqueued = embedding.queue.enqueue(`menu_item:${itemId}`, async () => {
       const source = await repository.findMenuItemEmbeddingSource(itemId);
       if (!source) return;
@@ -148,6 +149,7 @@ export function createMenuService({
         id: itemId,
       });
     }
+    return enqueued;
   }
 
   async function assertOwned(
@@ -159,6 +161,9 @@ export function createMenuService({
   }
 
   return {
+    // También lo usa la reconciliación del arranque (#266): una sola forma de encolar un plato.
+    enqueueEmbedding,
+
     async getPublicMenu(slug: string) {
       const menu = await repository.findPublicBySlug(slug);
       if (!menu) throw new MenuNotFoundError();
