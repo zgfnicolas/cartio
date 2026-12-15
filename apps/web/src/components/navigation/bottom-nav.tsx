@@ -42,7 +42,7 @@ function BottomNavLink({
       )}
     >
       <Icon aria-hidden="true" className="size-6" />
-      {label}
+      <span className="max-w-full truncate">{label}</span>
     </Link>
   );
 }
@@ -62,14 +62,14 @@ export function BottomNav({ items, account, children }: BottomNavProps) {
         'pb-[env(safe-area-inset-bottom)]',
       )}
     >
-      <ul className="grid h-15 auto-cols-fr grid-flow-col gap-1 px-1 py-1">
+      <ul className="grid h-15 auto-cols-[minmax(0,1fr)] grid-flow-col gap-1 px-1 py-1">
         {items.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} className="min-w-0">
             <BottomNavLink {...item} />
           </li>
         ))}
         {account && (
-          <li>
+          <li className="min-w-0">
             {account.kind === 'checking' ? (
               <div aria-busy="true" className="flex h-full flex-col items-center justify-center">
                 <span className="sr-only">Cargando tu sesión…</span>
@@ -88,7 +88,7 @@ export function BottomNav({ items, account, children }: BottomNavProps) {
             )}
           </li>
         )}
-        {children !== undefined && <li>{children}</li>}
+        {children !== undefined && <li className="min-w-0">{children}</li>}
       </ul>
     </nav>
   );
