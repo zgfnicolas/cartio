@@ -31,7 +31,7 @@ Ajustes por los límites de los planes gratuitos:
   - Si la memoria medida en el primer deploy no alcanza, los embeddings se calculan fuera de la API (en el seed y al guardar) y la búsqueda de la consulta pasa a texto completo de PostgreSQL.
 - **Groq:** el plan gratuito permite unos 8.000 tokens por minuto y 1.000 pedidos por día para `openai/gpt-oss-120b` (https://console.groq.com/docs/rate-limits). Por eso el asistente:
   - no guarda historial;
-  - hace como máximo dos rondas de herramientas;
+  - hace como máximo tres rondas de herramientas (la primera, la del plan de la pregunta, la ejecuta el servidor; #276);
   - acota los tokens de cada respuesta;
   - responde 503 sin descontar la consulta cuando Groq devuelve 429 (RN-31).
 
@@ -40,3 +40,6 @@ Ajustes por los límites de los planes gratuitos:
 
 ## Nota (2026-12-04, #31)
 Medido en Render Free (512 MB) con `@huggingface/transformers` 4.3.2 (`ONNXRUNTIME_NODE_INSTALL=skip` en build) y `Xenova/multilingual-e5-small` (`q8`): descarga + carga + primer embedding en 37,9 s (RSS 89,6 → 436,2 MB, heap 21,3 → 175,9 MB); segunda corrida en caché en 596 ms (RSS estable 422,6 MB). Entra en 512 MB con ~75–90 MB de margen cargándolo bajo demanda en una sola instancia.
+
+## Nota (2026-12-15, #276)
+El asistente planifica antes de buscar. La primera llamada a Groq devuelve un plan validado con Zod (intención, consulta, filtros, orden y cercanía) y el servidor ejecuta la herramienta del plan; el modelo solo afina si hace falta. Lo estructurado (precio, horario, tipo, servicios, puntaje, distancia) sigue saliendo de SQL, nunca del modelo (RN-30). Las rondas pasan de dos a tres y las llamadas a herramientas de cuatro a seis (RN-31). En el caso común son dos llamadas a Groq por pregunta (plan y respuesta) y una fuera de tema.
