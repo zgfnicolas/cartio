@@ -155,7 +155,7 @@ Detalles de cada barra:
   - **Un solo flujo "Sumar sello" ([#220](https://github.com/zgfnicolas/cartio/issues/220)):** "Mis sellos" tiene un solo botón "Sumar sello" (en el celular abre `/escanear` y desde `md`, `/mi-qr`), y las dos pantallas llevan debajo del encabezado el selector "Escanear \| Mi QR" (filas 48 a 51).
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen.
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
-  - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla (todos menos Reseñas, de [#91](https://github.com/zgfnicolas/cartio/issues/91)). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
+  - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla, incluido Reseñas desde [#91](https://github.com/zgfnicolas/cartio/issues/91). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Reseñas, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
   - **Panel del administrador:** ninguna ruta lo monta todavía; el administrador ve la barra pública sin destinos de cliente (RN-27).
 - **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen. No está en la barra inferior (#220).
 
@@ -620,7 +620,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 2. **Reseña respondida:** la respuesta en caja `sunken` con borde izquierdo `ink`, "Tu respuesta · hace 1 día" y los enlaces "Editar" (`blue`) y "Borrar" (`error`).
 3. Error: banner "**La respuesta supera los 1000 caracteres** Acortala antes de publicarla."
 
-**Estados sin diseño:** sin reseñas, confirmación al borrar la respuesta y versión de celular.
+**Estados implementados en #91:** listado en una columna en el celular, avisos distintos para comercio sin reseñas y filtro sin resultados, y diálogo de confirmación al borrar. Los filtros muestran los totales del servidor. El botón «Responder» abre y enfoca el editor. Si ya se publicó una respuesta desde otra sesión, el panel conserva el borrador y abre «Todas» para revisar la respuesta existente.
 
 ### HU-19 — Ver métricas de visitas, canjes y puntuación (dueño)
 
@@ -632,7 +632,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 1. Cuatro tarjetas en fila, con el título en `caption`, el número en `mono` de 28 px y una bajada: "Visitas 438 · Promedio de 14,6 por día", "Canjes entregados 31 · Recompensas que se llevaron", "Puntuación de 30 días 4,5 · 12 reseñas publicadas en el período" y "Puntuación acumulada 4,6 · 38 reseñas en total".
 2. "Visitas por día" con el rango "8/11 a 7/12": barras `ink` por día y la de hoy en `orange`, con las fechas de los extremos y "Hoy".
 
-**Estados sin diseño:** comercio sin visitas y Puntuación con menos de 3 reseñas.
+**Estados implementados en #91:** el detalle diario se presenta en una tabla desplegable accesible. Cero visitas se muestra como 0, el promedio del período sin reseñas como «Sin reseñas» y la Puntuación acumulada de menos de 3 reseñas como «Nuevo».
 
 ### HU-20 — Dar de alta un comercio y su dueño (administrador)
 
@@ -729,7 +729,7 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 3. "Motivo" (área de texto).
 4. "Cancelar" y "Anular visita" (Destructivo).
 
-**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas` sin las métricas, que suma [#91](https://github.com/zgfnicolas/cartio/issues/91); hasta entonces la bajada del `h1` es "Visitas de tu comercio.".
+**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas`, debajo de las métricas de [#91](https://github.com/zgfnicolas/cartio/issues/91).
 
 ### HU-26 — Desactivar o reactivar un comercio y transferir su dueño (administrador)
 

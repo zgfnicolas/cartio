@@ -237,7 +237,7 @@ export function ownerPanelDestinations(merchantId: string): PanelDestination[] {
       label: 'Reseñas',
       href: ownerPanelPath(merchantId, 'resenas'),
       icon: MessageSquareText,
-      ready: false,
+      ready: true,
     },
     {
       id: 'owner-metrics',

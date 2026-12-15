@@ -82,6 +82,8 @@ import {
   reviewPhotoResponseSchema,
   profileResponseSchema,
   publicReviewListQuerySchema,
+  managedReviewListQuerySchema,
+  managedReviewListResponseSchema,
   publicReviewListResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
@@ -1797,6 +1799,29 @@ registry.registerPath({
       content: { 'application/json': { schema: publicReviewListResponseSchema } },
     },
     400: { description: 'Revisá los parámetros de consulta o el cursor de paginación' },
+    404: merchantNotFoundResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${publicReviewPaths.base}/{merchantId}/reviews/management`,
+  description:
+    'Lista reseñas publicadas y sus totales para el dueño verificado de un comercio activo (HU-18).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    query: managedReviewListQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Página privada de reseñas y totales por filtro',
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
+      content: { 'application/json': { schema: managedReviewListResponseSchema } },
+    },
+    400: { description: 'Identificador, filtro o cursor inválido' },
+    401: { description: 'Iniciá sesión' },
+    403: { description: 'Se requiere dueño con email verificado' },
     404: merchantNotFoundResponse,
   },
 });

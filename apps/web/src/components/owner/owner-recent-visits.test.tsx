@@ -7,9 +7,14 @@ import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
 import { OwnerRecentVisits } from './owner-recent-visits';
+import { OwnerMetrics } from './owner-metrics';
 
 const merchantId = '00000000-0000-4000-8000-000000000001';
 const visitsUrl = apiUrl(`/merchants/${merchantId}/visits`);
+const metricsUrl = apiUrl(`/merchants/${merchantId}/metrics`);
+const metricsDates = Array.from({ length: 30 }, (_, index) =>
+  new Date(Date.UTC(2026, 10, 15 + index)).toISOString().slice(0, 10),
+);
 const visit = (id: number, over: Record<string, unknown> = {}) => ({
   visitId: `00000000-0000-4000-8000-00000000001${id}`,
   createdAt: new Date().toISOString(),
@@ -24,7 +29,7 @@ const visit = (id: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(initial: ReturnType<typeof visit>[]) {
+function setup(initial: ReturnType<typeof visit>[], showMetrics = false) {
   const state = { items: initial, nextCursor: null };
   const list = vi.fn(({ request }: { request: Request }) => {
     expect(new URL(request.url).searchParams.get('window')).toBe('24h');
@@ -38,12 +43,87 @@ function setup(initial: ReturnType<typeof visit>[]) {
   // El `main` lo pone `OwnerPanelShell`.
   renderWithSession(
     <main>
+      {showMetrics && <OwnerMetrics merchantId={merchantId} />}
       <OwnerRecentVisits merchantId={merchantId} />
     </main>,
     tab,
   );
   return { user, state };
 }
+
+it('hu19 muestra visitas, canjes y las dos puntuaciones bajo sus etiquetas', async () => {
+  server.use(
+    http.get(metricsUrl, () =>
+      HttpResponse.json({
+        period: { from: metricsDates[0], to: metricsDates[29], days: 30 },
+        visits: { total: 30, byDay: metricsDates.map((date) => ({ date, count: 1 })) },
+        redemptions: { deliveredCount: 7 },
+        reviews: {
+          periodAverageScore: 4.2,
+          periodReviewCount: 3,
+          cumulativeAverageScore: 4.6,
+          cumulativeReviewCount: 15,
+          isNew: false,
+        },
+      }),
+    ),
+  );
+  setup([], true);
+  const metrics = within(await screen.findByRole('region', { name: 'Últimos 30 días' }));
+  for (const [label, value] of [
+    ['Visitas', '30'],
+    ['Canjes entregados', '7'],
+    ['Promedio de 30 días', '4,2'],
+    ['Puntuación acumulada', '4,6'],
+  ] as const) {
+    const term = await metrics.findByText(label, { selector: 'dt' });
+    expect(term.nextElementSibling?.textContent).toBe(value);
+  }
+});
+
+it('hu19 y rn25 actualiza las métricas al anular y muestra los estados sin visitas ni reseñas', async () => {
+  let total = 1;
+  server.use(
+    http.get(metricsUrl, () =>
+      HttpResponse.json({
+        period: { from: metricsDates[0], to: metricsDates[29], days: 30 },
+        visits: {
+          total,
+          byDay: metricsDates.map((date, index) => ({ date, count: index === 29 ? total : 0 })),
+        },
+        redemptions: { deliveredCount: 3 },
+        reviews: {
+          periodAverageScore: null,
+          periodReviewCount: 0,
+          cumulativeAverageScore: null,
+          cumulativeReviewCount: 0,
+          isNew: true,
+        },
+      }),
+    ),
+    http.post(`${visitsUrl}/${visit(1).visitId}/void`, () => {
+      total = 0;
+      return HttpResponse.json({ visitId: visit(1).visitId, voidedAt: new Date().toISOString() });
+    }),
+  );
+  const { user } = setup([visit(1)], true);
+  const metrics = within(await screen.findByRole('region', { name: 'Últimos 30 días' }));
+  expect(await metrics.findByText('Promedio de 0,0 por día')).toBeTruthy();
+  expect(metrics.getByText('Sin reseñas')).toBeTruthy();
+  expect(metrics.getByText('Nuevo')).toBeTruthy();
+  await user.click(metrics.getByText('Visitas por día'));
+  const table = within(metrics.getByRole('table'));
+  expect(table.getAllByRole('row')).toHaveLength(31);
+  expect(within(table.getAllByRole('row').at(-1)!).getByRole('cell').textContent).toBe('1');
+  await user.click(await screen.findByRole('button', { name: /^Anular la visita/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText('Motivo'), 'No compró nada');
+  await user.click(dialog.getByRole('button', { name: 'Anular visita' }));
+  await waitFor(() =>
+    expect(within(table.getAllByRole('row').at(-1)!).getByRole('cell').textContent).toBe('0'),
+  );
+  await expectNoAxeViolations(metrics.getByRole('table'));
+}, 15000);
 
 it('rn25 muestra método y estado, y solo ofrece anular lo que se puede', async () => {
   setup([

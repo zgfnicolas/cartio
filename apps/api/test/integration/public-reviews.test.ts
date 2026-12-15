@@ -1,5 +1,6 @@
 import {
   menuResponseSchema,
+  managedReviewListResponseSchema,
   merchantListResponseSchema,
   merchantProfileResponseSchema,
   publicReviewListResponseSchema,
@@ -36,11 +37,19 @@ import { createMerchantRouter } from '../../src/modules/merchants/merchants.rout
 import { createMerchantService } from '../../src/modules/merchants/merchants.service.ts';
 import { createPublicReviewsRepository } from '../../src/modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from '../../src/modules/reviews/reviews-public.routes.ts';
-import { createPublicReviewsService } from '../../src/modules/reviews/reviews-public.service.ts';
+import {
+  createManagedReviewsService,
+  createPublicReviewsService,
+} from '../../src/modules/reviews/reviews-public.service.ts';
 import { createReviewsRepository } from '../../src/modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from '../../src/modules/reviews/reviews.routes.ts';
 import { createReviewsService } from '../../src/modules/reviews/reviews.service.ts';
-import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+import {
+  createMerchant,
+  createMerchantMember,
+  createUser,
+  createVisit,
+} from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
 
@@ -139,6 +148,12 @@ function setup(
           repository: createPublicReviewsRepository(db),
           storage,
         }),
+        {
+          list: createManagedReviewsService(createPublicReviewsRepository(db), storage),
+          authenticate,
+          findMembership: (userId, merchantId) =>
+            merchantService.findMembership(userId, merchantId),
+        },
       ),
       reviews: createReviewsRouter(
         createReviewsService({
@@ -205,6 +220,97 @@ function setup(
 }
 
 describe('reseñas públicas y Puntuación', () => {
+  it('hu18 pagina por respuesta y reserva el listado privado al dueño del comercio activo', async () => {
+    const context = setup();
+    const { http, tokenFor } = context;
+    const merchant = await createTestMerchant();
+    const verified = { emailVerifiedAt: new Date('2026-11-30T15:00:00Z') };
+    const owner = await createUser(db, verified);
+    const staff = await createUser(db, verified);
+    const outsider = await createUser(db, verified);
+    const admin = await createUser(db, { ...verified, role: 'admin' });
+    const unverified = await createUser(db, { emailVerifiedAt: null });
+    const unverifiedMerchant = await createTestMerchant();
+    await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
+    await createMerchantMember(db, merchant.id, { userId: staff.id, role: 'staff' });
+    await createMerchantMember(db, unverifiedMerchant.id, { userId: unverified.id, role: 'owner' });
+
+    const published = [];
+    for (const day of [1, 2, 3, 4, 5]) {
+      published.push(
+        await context.publishReview({
+          customer: await createUser(db, verified),
+          merchantId: merchant.id,
+          staffId: staff.id,
+          businessDate: `2026-12-0${day}`,
+          createdAt: new Date(`2026-12-0${day}T15:00:00Z`),
+          overall: 5,
+          items: [{ customName: 'Café', score: 5, recommends: true }],
+        }),
+      );
+    }
+    const [oldest, middle, newest, hidden, deleted] = published;
+    if (!oldest || !middle || !newest || !hidden || !deleted)
+      throw new Error('Faltan las reseñas de prueba');
+    await db
+      .update(reviews)
+      .set({
+        status: 'hidden',
+        hiddenAt: context.clock.now(),
+        hiddenBy: admin.id,
+        hiddenReason: 'Spam',
+      })
+      .where(eq(reviews.id, hidden.id));
+    await db
+      .update(reviews)
+      .set({ deletedAt: context.clock.now() })
+      .where(eq(reviews.id, deleted.id));
+    await db
+      .insert(reviewReplies)
+      .values({ reviewId: newest.id, userId: owner.id, body: 'Gracias' });
+    const path = `/api/v1/merchants/${merchant.id}/reviews/management`;
+    const token = await tokenFor(owner);
+    const get = (query: Record<string, string | number> = {}) =>
+      http.get(path).auth(token, { type: 'bearer' }).query(query);
+    await http.get(path).expect(401).expect('Content-Type', problem);
+    await http
+      .get(path)
+      .auth(await tokenFor(staff), { type: 'bearer' })
+      .expect(403)
+      .expect('Content-Type', problem);
+    await http
+      .get(path)
+      .auth(await tokenFor(outsider), { type: 'bearer' })
+      .expect(404)
+      .expect('Content-Type', problem);
+    await http
+      .get(`/api/v1/merchants/${unverifiedMerchant.id}/reviews/management`)
+      .auth(await tokenFor(unverified), { type: 'bearer' })
+      .expect(403)
+      .expect('Content-Type', problem);
+    await get({ filter: 'invalid' }).expect(400).expect('Content-Type', problem);
+    await get({ cursor: 'invalid' }).expect(400).expect('Content-Type', problem);
+    const first = managedReviewListResponseSchema.parse(
+      (await get({ limit: 1 }).expect(200).expect('Cache-Control', 'no-store')).body,
+    );
+    expect(first.counts).toEqual({ all: 3, unanswered: 2 });
+    expect(first.items.map(({ id }) => id)).toEqual([middle.id]);
+    expect(first.nextCursor).toBeTruthy();
+    const next = managedReviewListResponseSchema.parse(
+      (await get({ limit: 1, cursor: first.nextCursor! }).expect(200)).body,
+    );
+    expect(next.items.map(({ id }) => id)).toEqual([oldest.id]);
+    expect(next.nextCursor).toBeNull();
+    const all = managedReviewListResponseSchema.parse(
+      (await get({ filter: 'all' }).expect(200)).body,
+    );
+    expect(all.items[0]).toMatchObject({ id: newest.id, reply: { body: 'Gracias' } });
+    expect(all.items.map(({ id }) => id)).toEqual([newest.id, middle.id, oldest.id]);
+    expect(all.counts).toEqual({ all: 3, unanswered: 2 });
+    await db.update(merchants).set({ active: false }).where(eq(merchants.id, merchant.id));
+    await get().expect(404).expect('Content-Type', problem);
+  });
+
   it('hu04, rn13, rn16 y rn23 devuelve solo reseñas publicadas y no borradas, de la más nueva a la más vieja, con nombre de pila y baja', async () => {
     const context = setup();
     const merchant = await createTestMerchant({ slug: 'bodegon-central' });

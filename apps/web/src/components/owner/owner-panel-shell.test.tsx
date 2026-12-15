@@ -57,6 +57,7 @@ it('en el celular lleva Menú, Sellos, Caja y Empleados, y el resto en "Más"', 
   const sheet = within(await screen.findByRole('dialog', { name: 'Más del panel' }));
   expect(sheet.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Perfil y horarios',
+    'Reseñas',
     'Métricas y visitas',
     'Cambiar de comercio',
     'Volver a mi perfil',

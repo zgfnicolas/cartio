@@ -1,10 +1,16 @@
-import { publicReviewListResponseSchema, type PublicReviewListQuery } from '@cartio/shared';
+import {
+  managedReviewListResponseSchema,
+  publicReviewListResponseSchema,
+  type ManagedReviewListQuery,
+  type PublicReviewListQuery,
+} from '@cartio/shared';
 import type { Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
 import {
   InvalidReviewListCursorError,
   PublicReviewsMerchantNotFoundError,
   type PublicReviewsService,
+  type createManagedReviewsService,
 } from './reviews-public.service.ts';
 
 const merchantNotFound = () => new ApiError(404, 'not_found', 'No encontramos este comercio');
@@ -15,6 +21,22 @@ function toApiError(error: unknown): never {
     throw new ApiError(400, 'invalid_cursor', 'El cursor de paginación es inválido');
   }
   throw error;
+}
+
+export function createManagedReviewsController(
+  list: ReturnType<typeof createManagedReviewsService>,
+) {
+  return async (
+    userId: string | undefined,
+    merchantId: string | undefined,
+    query: ManagedReviewListQuery,
+    res: Response,
+  ) => {
+    if (!userId) throw new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
+    if (!merchantId) throw merchantNotFound();
+    const page = await list(userId, merchantId, query).catch(toApiError);
+    res.status(200).json(managedReviewListResponseSchema.parse(page));
+  };
 }
 
 export function createPublicReviewsController(service: PublicReviewsService) {

@@ -1,11 +1,27 @@
-import { merchantSlugSchema, publicReviewListQuerySchema } from '@cartio/shared';
+import {
+  managedReviewListQuerySchema,
+  merchantSlugSchema,
+  publicReviewListQuerySchema,
+} from '@cartio/shared';
 import { Router, type RequestHandler } from 'express';
-import { createPublicReviewsController } from './reviews-public.controller.ts';
-import type { PublicReviewsService } from './reviews-public.service.ts';
+import {
+  requireMembership,
+  requireVerified,
+  type FindMembership,
+} from '../../middlewares/authorization.ts';
+import {
+  createManagedReviewsController,
+  createPublicReviewsController,
+} from './reviews-public.controller.ts';
+import type {
+  createManagedReviewsService,
+  PublicReviewsService,
+} from './reviews-public.service.ts';
 
 export const publicReviewPaths = {
   base: '/api/v1/merchants',
   listByMerchant: '/:slug/reviews',
+  management: '/:merchantId/reviews/management',
 } as const;
 
 // docs/sad.md: solo las respuestas públicas sin sesión pueden llevar un max-age corto;
@@ -19,9 +35,35 @@ const publicReviewsCache: RequestHandler = (_req, res, next) => {
   next();
 };
 
-export function createPublicReviewsRouter(service: PublicReviewsService): Router {
+export function createPublicReviewsRouter(
+  service: PublicReviewsService,
+  management?: {
+    list: ReturnType<typeof createManagedReviewsService>;
+    authenticate: RequestHandler;
+    findMembership: FindMembership;
+  },
+): Router {
   const router = Router();
   const controller = createPublicReviewsController(service);
+
+  if (management) {
+    const list = createManagedReviewsController(management.list);
+    router.get(
+      publicReviewPaths.management,
+      publicReviewsCache,
+      management.authenticate,
+      requireMembership(['owner'], management.findMembership),
+      requireVerified(),
+      async (req, res) => {
+        await list(
+          req.user?.id,
+          req.membership?.merchantId,
+          managedReviewListQuerySchema.parse(req.query),
+          res,
+        );
+      },
+    );
+  }
 
   // docs/roles.md: ver reseñas publicadas de comercios activos es público (sin sesión requerida).
   router.get(publicReviewPaths.listByMerchant, publicReviewsCache, async (req, res) => {

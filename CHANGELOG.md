@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Panel del dueño para responder y denunciar reseñas y consultar las métricas de los últimos 30 días (#91, HU-18 y HU-19).
+
 ## [0.2.0-beta.1] - 2026-12-14
 
 Primera versión en producción (#206, Spec #204): `cartio-ar.vercel.app` desplegada desde `main`, con el mismo seed de demo que los otros entornos. Es una prerelease: el MVP sigue siendo la `0.2.0` (#108).
