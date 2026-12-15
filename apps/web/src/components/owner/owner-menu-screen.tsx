@@ -385,7 +385,7 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                           className="size-12 rounded object-cover"
                         />
                       )}
-                      <div className="min-w-0 flex-1 wrap-anywhere">
+                      <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
                         <p
                           className={
                             item.available ? 'font-semibold' : 'font-semibold line-through'
