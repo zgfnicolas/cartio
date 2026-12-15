@@ -8,6 +8,7 @@ import {
   createAssistantLoopService,
 } from './assistant-loop.service.ts';
 import { AssistantProviderError } from './assistant-loop.errors.ts';
+import { createGroqCompletionClient } from './assistant-groq.client.ts';
 
 const MERCHANT_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const MENU_ITEM_ID = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
@@ -216,8 +217,21 @@ describe('createAssistantLoopService', () => {
         expect.objectContaining({ role: 'tool', tool_call_id: 'call-2' }),
       ]),
     );
-    expect(requests[2]?.maxCompletionTokens).toBeLessThanOrEqual(600);
-    expect(requests.every(({ maxCompletionTokens }) => maxCompletionTokens <= 600)).toBe(true);
+    expect(requests[2]?.maxCompletionTokens).toBeLessThanOrEqual(800);
+    expect(requests.every(({ maxCompletionTokens }) => maxCompletionTokens <= 800)).toBe(true);
+    // #260: gpt-oss razona dentro del tope de tokens; con esfuerzo bajo le sobra para el JSON.
+    // Solo el paso final lo pide: en las rondas de herramientas, con esfuerzo bajo el modelo
+    // intentaba llamar a una herramienta inexistente (`json`).
+    expect(
+      requests.map(({ responseFormat, reasoningEffort }) => [
+        responseFormat?.type,
+        reasoningEffort,
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+      ['json_object', 'low'],
+    ]);
     expect(requests[2]?.responseFormat).toEqual({ type: 'json_object' });
     expect(requests[2]?.tools).toBeUndefined();
     expect(requests[2]?.toolChoice).toBeUndefined();
@@ -282,6 +296,65 @@ describe('createAssistantLoopService', () => {
         result: { ok: true, result: { results: [{ reviewId: REVIEW_ID }] } },
       },
     ]);
+  });
+
+  it('rnf08 pasa al modelo alternativo ante un 400 json_validate_failed de Groq en la respuesta final', async () => {
+    // #260: de punta a punta con el cliente real de Groq y un fetch simulado.
+    const models: string[] = [];
+    const completion = (content: string) =>
+      Response.json({
+        id: 'chatcmpl-test',
+        object: 'chat.completion',
+        created: 0,
+        model: 'test',
+        choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
+        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+          model: string;
+        };
+        models.push(body.model);
+        if (models.length === 1) return Promise.resolve(completion('sin herramientas'));
+        if (models.length === 2) {
+          return Promise.resolve(
+            Response.json(
+              {
+                error: {
+                  message: 'Failed to validate JSON',
+                  type: 'invalid_request_error',
+                  code: 'json_validate_failed',
+                },
+              },
+              { status: 400 },
+            ),
+          );
+        }
+        return Promise.resolve(completion(ANSWER));
+      }),
+    );
+    try {
+      const client = createGroqCompletionClient({
+        LLM_API_KEY: 'fake-test-token',
+        LLM_BASE_URL: 'https://api.groq.com/openai/v1',
+      });
+      if (!client) throw new Error('El cliente de Groq no se creó');
+      const service = createAssistantLoopService({
+        client,
+        tools: emptyTools(),
+        model: 'openai/gpt-oss-120b',
+        fallbackModel: 'openai/gpt-oss-20b',
+      });
+
+      const result = await service.run({ question: '¿Qué recomendás?' });
+
+      expect(result.answer.answerable).toBe(true);
+      expect(models).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('rnf08 reintenta la respuesta final con el modelo alternativo ante un error transitorio', async () => {
@@ -470,6 +543,33 @@ describe('createAssistantLoopService', () => {
 
     expect(result.answer.answerable).toBe(true);
     expect(requests).toHaveLength(3);
+    // #260: la reparación también razona dentro del tope; con 300 quedaba cortada.
+    expect(requests[2]?.maxCompletionTokens).toBeGreaterThanOrEqual(600);
+    expect(requests[2]).toMatchObject({
+      responseFormat: { type: 'json_object' },
+      reasoningEffort: 'low',
+    });
+  });
+
+  it('rn30 acepta una respuesta con message vacío porque el servidor arma su propio texto', async () => {
+    // #260: gpt-oss devolvía message "" y se rechazaba una respuesta buena por un campo que se descarta.
+    const { service, requests } = setup([
+      noToolMessage(),
+      finalMessage(
+        JSON.stringify({
+          answerable: true,
+          message: '',
+          recommendations: [
+            { merchantId: MERCHANT_ID, reviewIds: [], reason: 'Tiene buen asado.' },
+          ],
+        }),
+      ),
+    ]);
+
+    const result = await service.run({ question: '¿Dónde como asado?' });
+
+    expect(result.answer.answerable).toBe(true);
+    expect(requests).toHaveLength(2);
   });
 
   it('rn30 falla con una respuesta inválida después de una reparación', async () => {

@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Corregido
+- El asistente ya no muestra "no disponible" cuando la respuesta final de Groq viene con `message` vacío o se queda sin tokens (#260). Se acepta `message` vacío (el servidor arma su propio texto), el paso final y la reparación piden `reasoning_effort: low`, suben los topes del paso final y la reparación, y un `400 json_validate_failed` se reintenta con el modelo de respaldo.
 - En el celular, el compositor del asistente ya no tapa la conversación (#259): campo y botón van en una fila, el encabezado ocupa menos y al enviar la pantalla sube hasta la pregunta. La cancelación queda en la tarjeta pendiente y el ejemplo del campo pasa a "Plato, precio o zona".
 - El panel del dueño ya no desborda en el celular: el perfil se ajusta al ancho de la pantalla y en el menú el nombre del producto ya no queda en una columna angosta (#258).
 - La barra inferior del dueño pasa a cuatro lugares (Menú · Sellos · Caja · Más), con Empleados dentro de "Más", y en pantallas táctiles se oculta mientras se escribe para no tapar el botón del formulario (#258).
