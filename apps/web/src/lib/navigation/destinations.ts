@@ -246,15 +246,14 @@ export const adminPanelDestinations = [
     label: 'Comercios',
     href: '/admin/comercios',
     icon: Store,
-    ready: false,
-    // `/admin/comercios/nuevo` es su propio destino: el prefijo no lo incluye.
+    ready: true,
   },
   {
     id: 'admin-new-merchant',
     label: 'Nuevo comercio',
     href: '/admin/comercios/nuevo',
     icon: Plus,
-    ready: false,
+    ready: true,
   },
   { id: 'admin-flags', label: 'Denuncias', href: '/admin/denuncias', icon: Flag, ready: false },
 ] as const satisfies readonly PanelDestination[];

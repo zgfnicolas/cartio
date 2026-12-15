@@ -129,6 +129,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
             <ProfileNameForm profile={profile} />
             {/* RN-27: el admin no usa favoritos. */}
             {profile.role === 'customer' && <AccessList emailVerified={profile.emailVerified} />}
+            {profile.role === 'admin' && <Link href="/admin/comercios">Administrar comercios</Link>}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <LogoutButton />
               {profile.role === 'customer' ? (

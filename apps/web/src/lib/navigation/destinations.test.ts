@@ -158,8 +158,11 @@ describe('isCurrent', () => {
 });
 
 describe('panelItems', () => {
-  it('no muestra destinos del panel mientras no existen sus pantallas', () => {
-    expect(panelItems(adminPanelDestinations, '/admin/comercios')).toEqual([]);
+  it('muestra los destinos del panel disponibles y deja denuncias para su ticket', () => {
+    expect(panelItems(adminPanelDestinations, '/admin/comercios').map((item) => item.id)).toEqual([
+      'admin-merchants',
+      'admin-new-merchant',
+    ]);
   });
 
   it('arma el panel del dueño con el comercio de la URL y solo las pantallas que existen', () => {

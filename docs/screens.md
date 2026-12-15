@@ -158,7 +158,7 @@ Detalles de cada barra:
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
   - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla, incluido Reseñas desde [#91](https://github.com/zgfnicolas/cartio/issues/91). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Reseñas, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
   - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla (todos menos Reseñas, de [#91](https://github.com/zgfnicolas/cartio/issues/91)). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Más; "Más" abre una hoja con Perfil y horarios, Empleados, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
-  - **Panel del administrador:** ninguna ruta lo monta todavía; el administrador ve la barra pública sin destinos de cliente (RN-27).
+  - **Panel del administrador:** `/admin/comercios` y sus rutas de alta y edición montan el panel; se accede desde Perfil. Denuncias queda para #93. La API controla el rol (RN-27).
 - **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen. No está en la barra inferior (#220).
 
 ## Decisiones de diseño
@@ -660,6 +660,8 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 4. "Cancelar" y "Crear y publicar".
 
 Al crear, vuelve a la lista con el banner "**Creaste Gelato Fiore** Quedó publicado con su programa de sellos (vencimiento de 180 días). Le mandamos a bruno.c@correo.com un enlace para definir su contraseña, que vence en 24 h."
+
+**Implementación #92:** el plan aprobado utiliza campos de latitud y longitud. La API no confirma la entrega del correo, por eso la pantalla no la afirma. El alta muestra los errores con enlaces a los campos y, al crear, vuelve al listado con la confirmación y el vencimiento informado por la API.
 
 ### HU-21 — Revisar las reseñas denunciadas (administrador)
 

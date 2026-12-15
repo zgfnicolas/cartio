@@ -171,6 +171,7 @@ export function createAdminMerchantService(
       const page = hasMore ? rows.slice(0, query.limit) : rows;
       const last = page[page.length - 1];
       return {
+        counts: await repository.counts(query.search),
         items: page.map(({ createdAt, updatedAt, ...row }) => ({
           ...row,
           createdAt: createdAt.toISOString(),

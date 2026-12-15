@@ -26,6 +26,7 @@ type ServerErrorCode =
   | 'merchant_type_unavailable'
   | 'merchant_slug_conflict'
   | 'owner_unavailable'
+  | 'already_merchant_owner'
   | 'staff_account_unavailable'
   | 'merchant_membership_exists'
   | 'visit_already_voided'
@@ -86,6 +87,7 @@ const messagesByCode = {
   merchant_type_unavailable: 'Ese tipo de comercio no está disponible. Elegí otro',
   merchant_slug_conflict: 'No pudimos asignarle una dirección única al comercio. Probá de nuevo',
   owner_unavailable: 'La cuenta del dueño no está disponible. Usá otro email',
+  already_merchant_owner: 'Esta cuenta ya es dueña del comercio',
   admin_cannot_own_merchant: 'Una cuenta administradora no puede ser dueña de un comercio',
   staff_account_unavailable: 'No hay una cuenta verificada con ese email',
   merchant_membership_exists: 'Esta cuenta ya es miembro del comercio',

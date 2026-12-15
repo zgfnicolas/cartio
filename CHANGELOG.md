@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Panel web para administrar comercios: listado, alta, edición, transferencia y cambio de estado (#92, HU-20 y HU-26). El listado administrativo agrega contadores; desplegar primero la API y después la web.
 - Panel del dueño para responder y denunciar reseñas y consultar las métricas de los últimos 30 días (#91, HU-18 y HU-19).
 - La API carga el modelo de embeddings al arrancar, en segundo plano, y completa sola los platos y reseñas con embedding pendiente (#266). La primera pregunta al asistente después de un despertar o un deploy ya no paga la carga del modelo, y el backfill manual queda solo para cargas grandes. `EMBEDDINGS_PRELOAD=false` lo desactiva.
 - Mientras el asistente busca, la pantalla dice qué está haciendo de verdad (#264): "Buscando platos en los menús…", "Buscando comercios…", "Leyendo reseñas de clientes…" o "Revisando la ficha del comercio…". El evento `status` del SSE suma `tool` solo en la búsqueda, con el nombre de la herramienta que ejecuta el servidor (nunca texto del modelo, RN-30). Las tarjetas de la respuesta entran de a una, sin animación con movimiento reducido. Para desplegarlo: primero la web (Vercel) y después la API (Render).

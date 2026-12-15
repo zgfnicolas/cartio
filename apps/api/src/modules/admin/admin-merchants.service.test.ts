@@ -89,6 +89,9 @@ function setup() {
 
   const repository = {
     list: vi.fn<AdminMerchantReadRepository['list']>().mockResolvedValue([]),
+    counts: vi
+      .fn<AdminMerchantReadRepository['counts']>()
+      .mockResolvedValue({ active: 1, inactive: 1 }),
     findById: vi.fn<AdminMerchantReadRepository['findById']>().mockResolvedValue(baseDetail),
   } satisfies AdminMerchantReadRepository;
 
@@ -142,6 +145,8 @@ describe('administración de comercios', () => {
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.active).toBe(false);
     expect(page.nextCursor).toBeTypeOf('string');
+    expect(page.counts).toEqual({ active: 1, inactive: 1 });
+    expect(repository.counts).toHaveBeenCalledWith(undefined);
 
     await expect(service.list({ limit: 20, cursor: 'no-valido' })).rejects.toMatchObject({
       code: 'invalid_cursor',
