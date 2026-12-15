@@ -28,15 +28,15 @@ describe('navigationFor', () => {
   it('al visitante le muestra Comercios y ofrece ingresar volviendo a la ruta actual', () => {
     const navigation = navigationFor({ status: 'visitor', role: undefined, pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'assistant']);
-    expect(ids(navigation.top)).toEqual(['merchants', 'assistant']);
+    expect(ids(navigation.bottom)).toEqual(['merchants']);
+    expect(ids(navigation.top)).toEqual(['merchants']);
     expect(navigation.account).toEqual({ kind: 'visitor', href: '/ingresar?next=%2F' });
   });
 
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'assistant', 'stamp-cards']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
@@ -53,13 +53,13 @@ describe('navigationFor', () => {
     });
     const visitor = navigationFor({ status: 'visitor', role: undefined, pathname: '/' });
 
-    expect(ids(customer.top)).toEqual(['merchants', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(ids(customer.top)).toEqual(['merchants', 'stamp-cards', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants', 'assistant', 'stamp-cards']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(stamps.bottom.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(stamps.top.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
-    expect(ids(visitor.top)).toEqual(['merchants', 'assistant']);
-    expect(ids(visitor.bottom)).toEqual(['merchants', 'assistant']);
+    expect(ids(visitor.top)).toEqual(['merchants']);
+    expect(ids(visitor.bottom)).toEqual(['merchants']);
   });
 
   it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
@@ -67,8 +67,8 @@ describe('navigationFor', () => {
       { status: 'authenticated', role: 'customer', pathname: '/' },
       allReady,
     );
-    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
-    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'stamp-cards']);
+    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'stamp-cards', 'my-qr']);
   });
 
   it('#258 la barra inferior no pasa de 4 lugares contando la cuenta', () => {
@@ -126,7 +126,6 @@ describe('navigationFor', () => {
   it.each([
     ['/', 'merchants'],
     ['/comercios/cafe-anden', 'merchants'],
-    ['/asistente', 'assistant'],
     ['/mis-sellos', 'stamp-cards'],
   ])('en %s marca %s como actual', (pathname, id) => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname });

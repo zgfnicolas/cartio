@@ -1,0 +1,361 @@
+'use client';
+
+import { assistantQueryRequestSchema, type AssistantQueryRequest } from '@cartio/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowUp, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useId, useRef } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+
+import { AssistantProgress } from '@/components/assistant/assistant-progress';
+import { AssistantRecommendationCard } from '@/components/assistant/assistant-recommendation-card';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { chipVariants } from '@/components/ui/chip';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { routes } from '@/lib/routes';
+
+import { useAssistant } from './assistant-provider';
+import {
+  phaseMessage,
+  searchSummary,
+  starterQuestions,
+  type AssistantTurn,
+} from './assistant-turns';
+
+const textLink =
+  'inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+
+function StarterQuestions({ onUse }: { onUse: (question: string) => void }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {starterQuestions.map((question) => (
+        <li key={question}>
+          <button
+            type="button"
+            className={chipVariants({ selected: false, className: 'min-h-11' })}
+            onClick={() => onUse(question)}
+          >
+            {question}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TurnView({
+  turn,
+  onRetry,
+  onCancel,
+  onUseQuestion,
+  onNavigate,
+}: {
+  turn: AssistantTurn;
+  onRetry: (turn: AssistantTurn) => void;
+  onCancel: () => void;
+  onUseQuestion: (question: string) => void;
+  onNavigate: () => void;
+}) {
+  return (
+    <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
+      <div className="ml-auto max-w-[85%] rounded-md border-2 border-ink bg-ink px-3 py-2 text-white">
+        <p className="sr-only">Tu pregunta</p>
+        <p className="break-words">{turn.question}</p>
+      </div>
+
+      <div aria-busy={turn.state === 'pending'} className="flex flex-col gap-3">
+        {turn.state === 'pending' && (
+          <AssistantProgress
+            steps={turn.steps}
+            status={{
+              kind: 'running',
+              label: turn.steps.at(-1)?.label ?? phaseMessage(undefined),
+            }}
+            onCancel={onCancel}
+          />
+        )}
+
+        {(turn.state === 'reply' || turn.state === 'abstention') && (
+          <AssistantProgress
+            steps={turn.steps}
+            status={{ kind: 'done', summary: searchSummary(turn.tools) }}
+          />
+        )}
+
+        {turn.state === 'reply' && (
+          <>
+            <p className="break-words">{turn.message}</p>
+            <ol aria-label="Comercios recomendados" className="flex flex-col gap-3">
+              {turn.recommendations.map((card, index) => (
+                <li key={card.merchantId}>
+                  <AssistantRecommendationCard card={card} index={index} onNavigate={onNavigate} />
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-ink-muted">
+              Los datos de precios y puntajes salen de Cartio.
+            </p>
+          </>
+        )}
+
+        {turn.state === 'abstention' && (
+          <>
+            <p className="font-semibold">{turn.message}</p>
+            <p>No te voy a recomendar lugares que no están en el sistema.</p>
+            <StarterQuestions onUse={onUseQuestion} />
+            <Link href={routes.home} className={textLink} onClick={onNavigate}>
+              Buscar con filtros
+            </Link>
+          </>
+        )}
+
+        {turn.state === 'error' && (
+          <Banner
+            tone={turn.error.dailyLimit ? 'neutral' : 'error'}
+            announce={!turn.error.dailyLimit}
+            title={turn.error.message}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {turn.error.canRetry && (
+                <Button variant="secondary" onClick={() => onRetry(turn)}>
+                  Reintentar
+                </Button>
+              )}
+              <Button asChild variant="secondary">
+                <Link href={routes.home} onClick={onNavigate}>
+                  Ver comercios
+                </Link>
+              </Button>
+            </div>
+          </Banner>
+        )}
+
+        {turn.state === 'cancelled' && (
+          <p className="rounded-md bg-sunken px-3 py-2.5 text-sm text-ink-muted">
+            Cancelaste la consulta. Podés volver a enviarla si querés.
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * La conversación del asistente dentro del panel (#269): los turnos se desplazan y el compositor
+ * queda fijo al pie. El estado vive en `AssistantProvider`; acá solo el formulario y la vista.
+ */
+export function AssistantConversation({ onNavigate }: { onNavigate: () => void }) {
+  const user = useCurrentUser();
+  const { turns, isBusy, dailyLimitReached, announcement, send, cancel } = useAssistant();
+  const fieldId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const scrollToTurnRef = useRef<string | null>(null);
+  const previousCountRef = useRef(turns.length);
+  const {
+    formState: { errors },
+    getValues,
+    handleSubmit,
+    register,
+    reset,
+    setFocus,
+    setValue,
+    control,
+  } = useForm<AssistantQueryRequest>({
+    defaultValues: { question: '' },
+    mode: 'onSubmit',
+    resolver: zodResolver(assistantQueryRequestSchema),
+  });
+
+  // Al enviar (o reintentar), la pregunta sube al inicio del panel para que se vea el comienzo de
+  // la respuesta. Las fases y la respuesta no vuelven a mover la lista.
+  useEffect(() => {
+    const added = turns.length > previousCountRef.current ? turns.at(-1)?.id : undefined;
+    previousCountRef.current = turns.length;
+    const turnId = scrollToTurnRef.current ?? added;
+    if (!turnId) return;
+    scrollToTurnRef.current = null;
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector(`[data-turn-id="${turnId}"]`)
+      ?.scrollIntoView?.({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [turns]);
+
+  function submit(question: string, retryTurnId?: string) {
+    if (retryTurnId) scrollToTurnRef.current = retryTurnId;
+    void send(question, retryTurnId).then((outcome) => {
+      if (outcome === 'reply' && getValues('question').trim() === question) {
+        reset({ question: '' });
+      }
+    });
+  }
+
+  function fillQuestion(question: string) {
+    setValue('question', question, { shouldValidate: true });
+    setFocus('question');
+  }
+
+  const profile = user.data;
+  const questionError = errors.question
+    ? errors.question.type === 'too_small'
+      ? 'Escribí una pregunta de al menos 2 caracteres.'
+      : errors.question.type === 'too_big'
+        ? 'La pregunta puede tener hasta 500 caracteres.'
+        : 'No incluyas caracteres no válidos en la pregunta.'
+    : undefined;
+  const questionLength = useWatch({ control, name: 'question' })?.length ?? 0;
+  const canSend = profile?.role === 'customer' && profile.emailVerified && !dailyLimitReached;
+
+  return (
+    <>
+      <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+        {announcement}
+      </div>
+
+      <section
+        aria-label="Conversación"
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-4"
+      >
+        {turns.length === 0 && profile?.role === 'customer' && (
+          <div className="flex flex-col gap-3 py-2">
+            <Sparkles aria-hidden="true" className="size-6 text-ink" />
+            <h3 className="font-display text-xl font-bold">¿Qué querés encontrar?</h3>
+            <p className="text-sm text-ink-muted">
+              Preguntá por comercios, platos o reseñas. Cada pregunta se responde por separado.
+            </p>
+            <StarterQuestions onUse={fillQuestion} />
+          </div>
+        )}
+
+        {turns.length > 0 && (
+          <ol className="flex flex-col gap-6">
+            {turns.map((turn) => (
+              <TurnView
+                key={turn.id}
+                turn={turn}
+                onCancel={cancel}
+                onNavigate={onNavigate}
+                onUseQuestion={fillQuestion}
+                onRetry={(failedTurn) => {
+                  if (failedTurn.state === 'error' && failedTurn.error.canRetry && !isBusy) {
+                    submit(failedTurn.question, failedTurn.id);
+                  }
+                }}
+              />
+            ))}
+          </ol>
+        )}
+
+        {user.isPending && (
+          <div aria-busy="true" className="flex flex-col gap-3">
+            <span className="sr-only">Verificando tu cuenta…</span>
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        )}
+
+        {user.isError && (
+          <Banner tone="error" title="No pudimos verificar tu cuenta.">
+            <Button variant="secondary" onClick={() => void user.refetch()}>
+              Reintentar
+            </Button>
+          </Banner>
+        )}
+
+        {profile && profile.role !== 'customer' && (
+          <Banner tone="neutral" announce={false} title="El asistente es para Clientes.">
+            <Link href={routes.home} className={textLink} onClick={onNavigate}>
+              Ver comercios
+            </Link>
+          </Banner>
+        )}
+      </section>
+
+      {profile?.role === 'customer' && (
+        <div className="shrink-0 border-t-2 border-ink bg-cream px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {!profile.emailVerified && (
+            <p className="mb-1 text-xs text-ink-muted">
+              Verificá tu email para enviar una pregunta.
+            </p>
+          )}
+          {dailyLimitReached && (
+            <p className="mb-1 text-xs font-semibold">El límite diario ya se alcanzó.</p>
+          )}
+
+          <form
+            className="flex flex-col gap-1.5"
+            noValidate
+            onSubmit={(event) => {
+              void handleSubmit(({ question }) => {
+                if (!isBusy && canSend) submit(question.trim());
+              })(event);
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <label className="font-sans text-sm font-semibold" htmlFor={fieldId}>
+                Tu pregunta
+              </label>
+              <span className="font-mono text-xs text-ink-muted">{questionLength}/500</span>
+            </div>
+            <div className="flex items-end gap-2">
+              <textarea
+                {...register('question')}
+                aria-describedby={`${hintId}${questionError ? ` ${errorId}` : ''}`}
+                aria-invalid={questionError ? true : undefined}
+                className="field-sizing-content max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-sm border-2 border-ink bg-paper px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-muted"
+                disabled={!canSend}
+                id={fieldId}
+                maxLength={500}
+                placeholder="Plato, precio o zona"
+                readOnly={isBusy}
+                rows={1}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    !isBusy
+                  ) {
+                    event.preventDefault();
+                    void handleSubmit(({ question }) => {
+                      if (canSend) submit(question.trim());
+                    })();
+                  }
+                }}
+              />
+              <Button
+                type="submit"
+                aria-label="Preguntar"
+                className="size-11 shrink-0 px-0"
+                loading={isBusy}
+                disabled={!canSend}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+            </div>
+            {questionError && (
+              <p className="text-sm text-error" id={errorId} role="alert">
+                {questionError}
+              </p>
+            )}
+            <p className="text-xs leading-snug text-ink-muted" id={hintId}>
+              Hasta 20 consultas por día. Tus preguntas las procesa Groq, un proveedor externo de
+              IA: no compartas datos personales.{' '}
+              <Link
+                href={routes.terms}
+                className="font-semibold text-blue underline underline-offset-2"
+                onClick={onNavigate}
+              >
+                Términos y privacidad
+              </Link>
+            </p>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

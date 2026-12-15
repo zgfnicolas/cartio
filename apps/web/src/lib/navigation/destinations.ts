@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Plus,
   QrCode,
-  Sparkles,
   Stamp,
   Store,
   Users,
@@ -69,15 +68,6 @@ export const clientDestinations = [
     audience: ['visitor', 'customer', 'admin'],
     ready: true,
     prefixes: ['/comercios'],
-  },
-  {
-    id: 'assistant',
-    label: 'Asistente',
-    href: routes.assistant,
-    icon: Sparkles,
-    placement: 'both',
-    audience: customer,
-    ready: true,
   },
   {
     id: 'stamp-cards',

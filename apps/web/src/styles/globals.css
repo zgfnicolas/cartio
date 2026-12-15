@@ -96,6 +96,23 @@
     .bottom-nav {
       translate: 0 100%;
     }
+
+    /* El botón del asistente (#269) tampoco queda flotando sobre el teclado. */
+    .assistant-launcher {
+      display: none;
+    }
+  }
+}
+
+/*
+ * Con un mapa en pantalla, el botón del asistente (#269) sube para no tapar la atribución de
+ * OpenStreetMap, que va abajo a la derecha del mapa.
+ */
+body:has(.leaflet-container) .assistant-launcher {
+  bottom: calc(var(--bottom-nav-offset) + 2.75rem);
+
+  @media (width >= 48rem) {
+    bottom: 3.25rem;
   }
 }
 

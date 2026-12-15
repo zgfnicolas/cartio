@@ -1,0 +1,752 @@
+import { profileResponseSchema } from '@cartio/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { problem } from '../../../test/api-responses';
+import { expectNoAxeViolations } from '../../../test/axe';
+import { server } from '../../../test/msw-server';
+import { apiUrl, createTab, fakeAccessToken, renderWithSession } from '../../../test/session';
+import { AssistantPanel } from './assistant-panel';
+import { AssistantProvider } from './assistant-provider';
+
+const customerProfile = profileResponseSchema.parse({
+  id: '6f1a2c3e-8b4d-4e5f-9a0b-1c2d3e4f5a6b',
+  name: 'Ana',
+  email: 'ana@example.com',
+  role: 'customer',
+  emailVerified: true,
+  photoUrl: null,
+});
+
+const merchantId = '11111111-1111-4111-8111-111111111111';
+const eventId = '22222222-2222-4222-8222-222222222222';
+
+function signedInTab() {
+  const tab = createTab();
+  tab.session.setAccessToken(fakeAccessToken('cliente'));
+  return tab;
+}
+
+function sseEvent(event: string, data: unknown) {
+  return `id: ${eventId}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+function sse(body: string) {
+  return new HttpResponse(body, { headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+function installProfile(profile = customerProfile) {
+  server.use(http.get(apiUrl('/me'), () => HttpResponse.json(profile)));
+}
+
+function card(id: string, name: string) {
+  const slug = name
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replaceAll(' ', '-');
+  return { merchantId: id, slug, name, href: `/comercios/${slug}`, reviews: [] };
+}
+
+function installReply() {
+  let question: unknown;
+  server.use(
+    http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+      question = await request.json();
+      return sse(
+        sseEvent('status', { phase: 'searching', tool: 'search_menu_items' }) +
+          sseEvent('reply', {
+            message: 'Encontré una opción en Cartio.',
+            recommendations: [
+              {
+                ...card(merchantId, 'Café Sur'),
+                typeSlug: 'cafe',
+                averageScore: 4.5,
+                reviewCount: 8,
+              },
+            ],
+          }),
+      );
+    }),
+  );
+  return () => question;
+}
+
+/** Respuesta SSE que el test mantiene abierta y va completando evento por evento. */
+function heldStream() {
+  const encoder = new TextEncoder();
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start(streamController) {
+      controller = streamController;
+    },
+  });
+  server.use(
+    http.post(
+      apiUrl('/assistant/queries'),
+      () => new HttpResponse(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    ),
+  );
+  return {
+    send(event: string, data: unknown) {
+      controller?.enqueue(encoder.encode(sseEvent(event, data)));
+    },
+    close() {
+      controller?.close();
+    },
+  };
+}
+
+/** Renderiza el botón flotante y abre el panel, como lo hace la persona. */
+async function openPanel(tab = signedInTab()) {
+  const user = userEvent.setup();
+  const view = renderWithSession(
+    <AssistantProvider>
+      <AssistantPanel />
+    </AssistantProvider>,
+    tab,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+  await screen.findByRole('dialog', { name: 'Asistente' });
+  return { user, ...view };
+}
+
+/** Escribe y envía una pregunta cuando el campo ya está habilitado (el perfil llegó). */
+async function ask(user: ReturnType<typeof userEvent.setup>, question: string) {
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ }).disabled).toBe(
+      false,
+    ),
+  );
+  await user.type(screen.getByRole('textbox', { name: /Tu pregunta/ }), question);
+  await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+}
+
+beforeEach(() => {
+  server.use(http.post(apiUrl('/auth/refresh'), () => problem(401, 'unauthenticated')));
+});
+
+afterEach(() => {
+  localStorage.clear();
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  vi.unstubAllGlobals();
+});
+
+describe('AssistantPanel · apertura', () => {
+  it('abre el panel desde el botón flotante, cierra con ✕ y devuelve el foco al botón', async () => {
+    installProfile();
+    const { user } = await openPanel();
+
+    expect(screen.getByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cerrar el asistente' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Preguntar al asistente' }),
+    );
+  });
+
+  it('cierra con Escape', async () => {
+    installProfile();
+    const { user } = await openPanel();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('la conversación sobrevive a cerrar y volver a abrir el panel', async () => {
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay milanesas?');
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar el asistente' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Preguntar al asistente' }));
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(screen.getByText('¿Dónde hay milanesas?')).toBeTruthy();
+  });
+
+  it('al visitante le explica el asistente y lo lleva a ingresar con vuelta al panel', async () => {
+    const { baseElement } = await openPanel(createTab());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Preguntale a Cartio dónde comer' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(
+      '/ingresar?next=%2Fasistente',
+    );
+    expect(screen.getByRole('link', { name: 'Crear cuenta' }).getAttribute('href')).toBe(
+      '/registrarse',
+    );
+    expect(screen.queryByRole('textbox', { name: /Tu pregunta/ })).toBeNull();
+    await expectNoAxeViolations(baseElement);
+  });
+});
+
+describe('AssistantPanel · conversación', () => {
+  it('al enviar lleva el panel a la pregunta nueva una sola vez', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay milanesas?');
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(target.textContent).toContain('¿Dónde hay milanesas?');
+  });
+
+  it('con movimiento reducido salta a la pregunta sin animación', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay milanesas?');
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+  });
+
+  it('rn30 envía la pregunta y renderiza solo la tarjeta validada que devuelve Cartio', async () => {
+    installProfile();
+    const receivedQuestion = installReply();
+    const { user, baseElement } = await openPanel();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ }).disabled,
+      ).toBe(false),
+    );
+    await user.type(screen.getByRole('textbox', { name: /Tu pregunta/ }), '¿Dónde hay milanesas?');
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Encontré una opción en Cartio.')).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Comercios recomendados' });
+    const links = within(list).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/comercios/cafe-sur');
+    expect(links[0]?.textContent).toContain('Café Sur');
+    expect(receivedQuestion()).toEqual({ question: '¿Dónde hay milanesas?' });
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('hu11 lista las recomendaciones en vertical, numeradas en el orden del servidor', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde como asado?');
+
+    stream.send('reply', {
+      message: 'Encontré estas opciones para vos.',
+      recommendations: [
+        card(merchantId, 'Parrilla Sur'),
+        card('33333333-3333-4333-8333-333333333333', 'Parrilla Norte'),
+        card('44444444-4444-4444-8444-444444444444', 'Parrilla Este'),
+      ],
+    });
+    stream.close();
+
+    const list = await screen.findByRole('list', { name: 'Comercios recomendados' });
+    expect(list.tagName).toBe('OL');
+    const links = within(list).getAllByRole('link');
+    expect(links.map((link) => link.textContent?.slice(0, 1))).toEqual(['1', '2', '3']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/comercios/parrilla-sur',
+      '/comercios/parrilla-norte',
+      '/comercios/parrilla-este',
+    ]);
+    // La entrada escalonada de #264 sigue: cada tarjeta lleva su posición.
+    expect(links.map((link) => link.style.getPropertyValue('--card-index'))).toEqual([
+      '0',
+      '1',
+      '2',
+    ]);
+    expect(links.every((link) => link.classList.contains('cartio-card-in'))).toBe(true);
+  });
+
+  it('hu11 la tarjeta muestra el plato, su precio, la puntuación y la cita con su nota', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde hay milanesas?');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      recommendations: [
+        {
+          ...card(merchantId, 'Bodegón Sur'),
+          typeSlug: 'restaurant',
+          averageScore: 4.5,
+          reviewCount: 12,
+          menuItem: {
+            menuItemId: '55555555-5555-4555-8555-555555555555',
+            name: 'Milanesa napolitana',
+            description: null,
+            priceCents: 850000,
+            averageScore: 4.6,
+            reviewCount: 5,
+            adjustedScore: 4.4,
+          },
+          reviews: [
+            {
+              reviewId: '66666666-6666-4666-8666-666666666666',
+              title: 'Enorme',
+              excerpt: 'La milanesa cubre el plato entero.',
+              overall: 5,
+            },
+          ],
+        },
+      ],
+    });
+    stream.close();
+
+    const link = await screen.findByRole('link', { name: /Bodegón Sur/ });
+    expect(link.textContent).toContain('Milanesa napolitana');
+    expect(link.textContent).toMatch(/8.500/);
+    expect(link.textContent).toContain('12 reseñas');
+    expect(link.querySelector('blockquote')?.textContent).toBe(
+      '5/5 Enorme. La milanesa cubre el plato entero.',
+    );
+  });
+
+  it('en el primer uso muestra sugerencias, valida el campo y pasa axe', async () => {
+    installProfile();
+    const { user, baseElement } = await openPanel();
+
+    await screen.findByRole('heading', { name: '¿Qué querés encontrar?' });
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ }).disabled,
+      ).toBe(false),
+    );
+    await expectNoAxeViolations(baseElement);
+
+    await user.click(screen.getByRole('button', { name: '¿Dónde hay milanesas?' }));
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ }).value).toBe(
+      '¿Dónde hay milanesas?',
+    );
+
+    await user.clear(screen.getByRole('textbox', { name: /Tu pregunta/ }));
+    await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Escribí una pregunta de al menos 2 caracteres.',
+    );
+  });
+
+  it('ante una abstención ofrece preguntas independientes y filtros', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () =>
+        sse(sseEvent('abstention', { message: 'No encontré eso en Cartio' })),
+      ),
+    );
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, '¿Hay sushi?');
+
+    expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Buscar con filtros' }).getAttribute('href')).toBe('/');
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('rn31 si alcanza el límite diario explica cómo seguir y bloquea nuevos envíos', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () => problem(429, 'assistant_daily_limit')),
+    );
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, '¿Qué hay para comer?');
+
+    expect(await screen.findAllByText(/Llegaste a las 20 consultas de hoy/)).toHaveLength(2);
+    expect(screen.getByRole('textbox', { name: /Tu pregunta/ }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it.each([
+    [429, 'assistant_minute_limit', 'Hiciste varias consultas seguidas.'],
+    [409, 'assistant_query_in_progress', 'Ya hay una consulta en curso.'],
+  ] as const)('explica el error HTTP %s (%s)', async (status, code, message) => {
+    installProfile();
+    server.use(http.post(apiUrl('/assistant/queries'), () => problem(status, code)));
+    const { user } = await openPanel();
+
+    await ask(user, '¿Qué hay?');
+
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+  });
+
+  it('si Groq está saturado permite reintentar y aclara que no consume cuota', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    installProfile();
+    let attempts = 0;
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () => {
+        attempts += 1;
+        return attempts === 1
+          ? problem(503, 'assistant_provider_rate_limited')
+          : sse(sseEvent('abstention', { message: 'No encontré eso en Cartio' }));
+      }),
+    );
+    const { user } = await openPanel();
+
+    await ask(user, '¿Qué hay?');
+    expect((await screen.findByRole('alert')).textContent).toContain('Tu pregunta no se descontó');
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
+    expect(attempts).toBe(2);
+    // Una por el envío y otra por el reintento.
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('ante una caída de red conserva la pregunta y no afirma si consumió cuota', async () => {
+    installProfile();
+    let attempts = 0;
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () => {
+        attempts += 1;
+        return HttpResponse.error();
+      }),
+    );
+    const { user } = await openPanel();
+
+    await ask(user, '¿Qué hay?');
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Sin conexión.');
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ }).value).toBe(
+      '¿Qué hay?',
+    );
+    expect(attempts).toBe(1);
+  });
+
+  it('maneja un error terminal de SSE después del progreso', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () =>
+        sse(
+          sseEvent('status', { phase: 'generating' }) +
+            sseEvent('error', {
+              code: 'assistant_timeout',
+              message: 'El proveedor tardó demasiado.',
+              status: 504,
+            }),
+        ),
+      ),
+    );
+    const { user } = await openPanel();
+
+    await ask(user, '¿Qué hay?');
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'La consulta tardó demasiado.',
+    );
+  });
+
+  it('no habilita el envío de una cuenta no verificada', async () => {
+    installProfile(profileResponseSchema.parse({ ...customerProfile, emailVerified: false }));
+    const handler = vi.fn(() => HttpResponse.json({}));
+    server.use(http.post(apiUrl('/assistant/queries'), handler));
+    await openPanel();
+
+    expect(await screen.findByText('Verificá tu email para enviar una pregunta.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Preguntar' }).hasAttribute('disabled')).toBe(true);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('rn27 el administrador no envía preguntas y tiene una salida al directorio', async () => {
+    installProfile(profileResponseSchema.parse({ ...customerProfile, role: 'admin' }));
+    const handler = vi.fn(() => HttpResponse.json({}));
+    server.use(http.post(apiUrl('/assistant/queries'), handler));
+    await openPanel();
+
+    expect(await screen.findByText('El asistente es para Clientes.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('textbox', { name: /Tu pregunta/ })).toBeNull();
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('AssistantPanel · progreso de la consulta', () => {
+  it('rn30 muestra qué herramienta usa el servidor y vuelve al texto de la fase al cambiar (#264)', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user } = await openPanel();
+    await ask(user, '¿Qué dicen del servicio?');
+
+    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    expect(await screen.findAllByText('Leyendo reseñas de clientes…')).toHaveLength(3);
+    expect(
+      within(screen.getByRole('status')).getByText('Leyendo reseñas de clientes…'),
+    ).toBeTruthy();
+
+    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
+    expect(await screen.findAllByText('Buscando platos en los menús…')).toHaveLength(3);
+    expect(screen.queryByText('Leyendo reseñas de clientes…')).toBeNull();
+
+    stream.send('status', { phase: 'generating' });
+    expect(
+      await screen.findAllByText('Preparando una respuesta con esos resultados…'),
+    ).toHaveLength(3);
+
+    stream.send('abstention', { message: 'No encontré eso en Cartio' });
+    stream.close();
+    expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
+  });
+
+  it('sin herramienta (una API que todavía no la manda) conserva el texto genérico de la búsqueda', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user } = await openPanel();
+    await ask(user, 'Busco café');
+
+    stream.send('status', { phase: 'searching' });
+    expect(
+      await screen.findAllByText('Buscando en comercios, platos y reseñas de Cartio…'),
+    ).toHaveLength(3);
+
+    stream.send('abstention', { message: 'No encontré eso en Cartio' });
+    stream.close();
+    await screen.findAllByText('No encontré eso en Cartio');
+    expect(screen.getByText('Buscó en Cartio')).toBeTruthy();
+  });
+
+  it('despliega los pasos reales sin repetir uno igual al anterior y al terminar queda un resumen', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde hay milanesas baratas?');
+
+    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
+    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
+    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    await screen.findAllByText('Leyendo reseñas de clientes…');
+
+    const toggle = screen.getByRole('button', { name: 'Ver pasos' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.textContent).toContain('Ocultar pasos');
+
+    const steps = within(document.getElementById(toggle.getAttribute('aria-controls') ?? '')!)
+      .getAllByRole('listitem')
+      .map((step) => step.textContent);
+    expect(steps).toEqual([
+      'Buscando platos en los menús (hecho)',
+      'Leyendo reseñas de clientes… (en curso)',
+    ]);
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      recommendations: [card(merchantId, 'Bodegón Sur')],
+    });
+    stream.close();
+
+    expect(await screen.findByText('Buscó en menús y reseñas')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  });
+
+  it('anuncia el progreso real del servidor y permite cancelar la lectura', async () => {
+    installProfile();
+    const cancelStream = vi.fn();
+    server.use(
+      http.post(
+        apiUrl('/assistant/queries'),
+        () =>
+          new HttpResponse(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode(sseEvent('status', { phase: 'searching' })),
+                );
+              },
+              cancel: cancelStream,
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+      ),
+    );
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, '¿Qué hay?');
+    expect(
+      await screen.findAllByText('Buscando en comercios, platos y reseñas de Cartio…'),
+    ).toHaveLength(3);
+    await expectNoAxeViolations(baseElement);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(
+      await screen.findByText('Cancelaste la consulta. Podés volver a enviarla si querés.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(cancelStream).toHaveBeenCalled());
+  });
+});
+
+describe('AssistantPanel · cuenta y sesión', () => {
+  async function askAndReceiveReply() {
+    installProfile();
+    installReply();
+    const opened = await openPanel();
+    await ask(opened.user, '¿Dónde hay milanesas?');
+    await screen.findByText('Encontré una opción en Cartio.');
+    return opened;
+  }
+
+  it('rn31 si entra otra cuenta, la conversación y el límite diario no pasan a ella', async () => {
+    const { user, tab } = await askAndReceiveReply();
+
+    server.use(
+      http.get(apiUrl('/me'), () =>
+        HttpResponse.json({ ...customerProfile, id: '7a2b3c4d-9c5e-4f60-8b1c-2d3e4f5a6b7c' }),
+      ),
+    );
+    act(() => {
+      tab.session.setAccessToken(fakeAccessToken('otra-cuenta'));
+    });
+
+    // El panel se cierra al cambiar de cuenta y, al reabrirlo, no queda nada de la anterior.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Preguntar al asistente' }));
+    expect(await screen.findByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
+    expect(document.querySelector('[data-turn-id]')).toBeNull();
+    expect(screen.queryByText('Encontré una opción en Cartio.')).toBeNull();
+  });
+
+  it('al cerrar la sesión se vacía la conversación y el visitante ve la invitación', async () => {
+    const { user, tab } = await askAndReceiveReply();
+
+    act(() => {
+      tab.session.clearSession();
+      tab.queryClient.clear();
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Si la misma persona vuelve a ingresar, empieza de cero.
+    act(() => {
+      tab.session.setAccessToken(fakeAccessToken('cliente'));
+    });
+    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    expect(await screen.findByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
+    expect(document.querySelector('[data-turn-id]')).toBeNull();
+  });
+
+  it('si la caché se limpia (renovar la sesión), la misma cuenta conserva su conversación', async () => {
+    const { tab } = await askAndReceiveReply();
+
+    act(() => {
+      tab.queryClient.clear();
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+    expect(screen.getByText('Encontré una opción en Cartio.')).toBeTruthy();
+    expect(screen.getByText('¿Dónde hay milanesas?')).toBeTruthy();
+  });
+
+  it('rn31 un segundo envío con una consulta en curso no manda otro pedido', async () => {
+    installProfile();
+    let requests = 0;
+    const stream = heldStream();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () => {
+        requests += 1;
+        return new HttpResponse(new ReadableStream<Uint8Array>(), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }),
+    );
+    const { user } = await openPanel();
+    await ask(user, '¿Qué hay?');
+    await screen.findByRole('button', { name: 'Cancelar' });
+
+    await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+    await user.keyboard('{Enter}');
+
+    expect(requests).toBe(1);
+    stream.close();
+  });
+});
+
+describe('AssistantPanel · escritorio', () => {
+  /** Detiene la navegación de los enlaces, que en jsdom no hay router, y deja correr su `onClick`. */
+  function stopNavigation() {
+    const prevent = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('a')) event.preventDefault();
+    };
+    document.addEventListener('click', prevent, true);
+    return () => document.removeEventListener('click', prevent, true);
+  }
+
+  function abstain() {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () =>
+        sse(sseEvent('abstention', { message: 'No encontré eso en Cartio' })),
+      ),
+    );
+  }
+
+  it('desde md el panel no tapa la página: sin fondo, y tocar afuera no lo cierra', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 48rem)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    installProfile();
+    const { user } = await openPanel();
+
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toBeNull();
+    await user.click(document.body);
+    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('desde md seguir un enlace del panel lo deja abierto', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 48rem)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const restore = stopNavigation();
+    abstain();
+    const { user } = await openPanel();
+    await ask(user, '¿Hay sushi?');
+
+    await user.click(await screen.findByRole('link', { name: 'Buscar con filtros' }));
+    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+    restore();
+  });
+
+  it('en el celular hay fondo y seguir un enlace del panel lo cierra', async () => {
+    const restore = stopNavigation();
+    abstain();
+    const { user } = await openPanel();
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toBeNull();
+    await ask(user, '¿Hay sushi?');
+
+    await user.click(await screen.findByRole('link', { name: 'Buscar con filtros' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    restore();
+  });
+});

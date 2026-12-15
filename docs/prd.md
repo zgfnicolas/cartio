@@ -178,7 +178,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Dado que no hay datos para responder, entonces lo dice y no inventa comercios (RN-30).
 - Dado un cliente que ya obtuvo 20 respuestas en el día, que ya tiene una consulta en curso o que hizo 3 en el último minuto, entonces se rechaza con un 429 (RN-31, RNF-08).
 - Dado que el proveedor de IA está saturado, entonces ve "El asistente está ocupado, probá en un minuto" y la consulta no se descuenta.
-- La pantalla avisa que las preguntas las procesa un proveedor externo de IA.
+- El asistente avisa que las preguntas las procesa un proveedor externo de IA.
 
 **HU-12 — Confirmar la visita escaneando el QR del cliente**
 - Dado un miembro en el Modo caja de su comercio, cuando escanea un QR del cliente válido, entonces ve el nombre de pila del cliente y un botón "Confirmar".

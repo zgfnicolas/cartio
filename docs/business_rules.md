@@ -231,7 +231,7 @@ Cada cliente puede hacer hasta **20 consultas por día de negocio** (RN-40).
 - **Qué cuenta.** Solo las consultas que obtuvieron una respuesta. La consulta se **reserva al empezar**, en la misma transacción que controla el límite, y se devuelve si falla. Así varios pedidos simultáneos no superan el tope.
 - **Una a la vez.** Una consulta por vez por cliente, y como máximo 3 por minuto (RNF-08).
 - **Saturación.** Si el proveedor de IA está saturado (429), la API responde 503 con "El asistente está ocupado, probá en un minuto" y no descuenta la consulta.
-- **Sin historial.** Cada consulta es independiente.
+- **Sin historial.** Cada consulta es independiente: el servidor solo recibe la pregunta actual. La web puede mostrar las preguntas de la sesión en la memoria de la pestaña (#269), sin guardarlas.
 - **Rondas de herramientas.** Como máximo dos rondas.
 - **Retención.** Las consultas se borran a los 30 días. La purga se hace al registrar una consulta nueva, sin proceso en segundo plano.
 
