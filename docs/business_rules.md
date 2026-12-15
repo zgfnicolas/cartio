@@ -139,6 +139,7 @@ puntaje = v/(v+m)·R + m/(v+m)·C
 - m = 5.
 - C es el promedio de todas las reseñas publicadas. Se calcula **por separado** para comercios y para productos.
 - Los "Nuevo" también entran en el orden con este puntaje.
+- **En la búsqueda del asistente** la relevancia ordena los candidatos (palabras, trigramas y significado) y el Puntaje ajustado desempata entre los igual de relevantes. "El mejor" sigue ordenando por este puntaje, pero solo entre los candidatos relevantes que devolvió la búsqueda (#275).
 
 ### RN-16 — Denuncias y moderación
 - **Quién denuncia.** Un cliente, empleado o dueño con el email verificado, incluido el dueño sobre reseñas de su propio comercio. El admin no denuncia: modera. Una denuncia por persona y reseña, con un motivo. La anulación de una visita con reseña crea una denuncia automática (RN-25).
@@ -221,7 +222,7 @@ Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administr
 
 ### RN-30 — Solo datos del sistema
 El asistente responde únicamente con comercios, productos y reseñas que existen en la base, citando cada uno. Si no hay datos, lo dice. El texto de las reseñas se trata como dato, nunca como instrucción.
-- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15).
+- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15) entre los resultados relevantes de la búsqueda: un plato bien puntuado pero sin relación con lo pedido no entra.
 - **Qué devuelven las herramientas:** solo comercios activos, productos no archivados y reseñas publicadas y no borradas. De cada reseña va solo el texto y los puntajes, sin datos del autor (ni nombre, ni ids de usuario, ni email).
 - **Validación:** el servidor comprueba que cada comercio y producto citado en la respuesta haya salido de las herramientas.
 - Las preferencias del usuario (vegano, sin TACC) no se usan en el MVP.

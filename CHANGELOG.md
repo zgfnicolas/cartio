@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Evaluación de la búsqueda del asistente: `npm run eval:search -w apps/api` mide Recall@5 y MRR de platos, comercios y reseñas sobre un set versionado de consultas (#275). Corre fuera del CI y necesita Docker y el modelo de embeddings local.
 - Panel web de denuncias y reseñas ocultas para administrar la moderación y ocultar reseñas desde la ficha del comercio (#93, RN-16 y RN-25).
 - Panel web para administrar comercios: listado, alta, edición, transferencia y cambio de estado (#92, HU-20 y HU-26). El listado administrativo agrega contadores; desplegar primero la API y después la web.
 - Panel del dueño para responder y denunciar reseñas y consultar las métricas de los últimos 30 días (#91, HU-18 y HU-19).
@@ -12,6 +13,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Mientras el asistente busca, la pantalla dice qué está haciendo de verdad (#264): "Buscando platos en los menús…", "Buscando comercios…", "Leyendo reseñas de clientes…" o "Revisando la ficha del comercio…". El evento `status` del SSE suma `tool` solo en la búsqueda, con el nombre de la herramienta que ejecuta el servidor (nunca texto del modelo, RN-30). Las tarjetas de la respuesta entran de a una, sin animación con movimiento reducido. Para desplegarlo: primero la web (Vercel) y después la API (Render).
 
 ### Cambiado
+- El asistente encuentra lo que antes se le escapaba (#275). La búsqueda de platos, comercios y reseñas pasa a ser híbrida: por significado, por palabras (texto completo en español, sin tildes ni mayúsculas) y por trigramas para las faltas de ortografía, fusionados por relevancia. "milanesa", "milanesas", "Milanésa" y "milaneza" encuentran la milanesa, "fogon" o "pizeria" encuentran el comercio y una frase como "una heladería para ir con los chicos" ya no devuelve vacío. El Puntaje ajustado (RN-15) deja de ordenar antes que la relevancia y pasa a desempatar. Lo que no tiene relación con nada del sistema ya no devuelve resultados de relleno. En la evaluación con el seed de demo, el Recall@5 pasó de 36 % a 85 % y el MRR de 0,39 a 0,95. Para desplegarlo: primero las migraciones `0005` y `0006` (agregan las extensiones `unaccent` y `pg_trgm`, la función `f_unaccent` y columnas generadas con índices; no cambian datos) y después la API.
 - El asistente deja de ser una pantalla y pasa a un panel que se abre desde un botón flotante abajo a la derecha, sin salir de lo que se está mirando (#269). En el celular es una hoja inferior alta; en escritorio, un panel flotante de 400 px que deja usar la página. La conversación sigue mientras dura la pestaña, aunque se cierre el panel o se cambie de pantalla. Las recomendaciones van en una lista vertical numerada, el progreso pasa a una línea gris con los pasos plegables y un resumen al terminar, y el botón de enviar es un ícono. "Asistente" sale de las barras de navegación y `/asistente` abre el panel sobre el listado. El visitante ve el botón y el panel lo invita a ingresar.
 
 ### Corregido

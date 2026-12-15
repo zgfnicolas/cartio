@@ -123,20 +123,20 @@ function setupTools(onToolError: (tool: AssistantToolName, error: unknown) => vo
 }
 
 describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () => {
-  it('busca productos visibles por distancia y ordena candidatos por RN-15', async () => {
+  it('busca productos visibles dentro del precio y ordena por relevancia, con RN-15 como desempate', async () => {
     const merchant = await createTestMerchant({
       name: 'Parrilla del Centro',
       scoreSum: 500,
       reviewCount: 100,
     });
-    await createTestMenuItem(merchant.id, {
+    const mostRelevant = await createTestMenuItem(merchant.id, {
       name: 'Asado muy parecido',
       priceCents: 4000,
       scoreSum: 18,
       reviewCount: 5,
       embedding: queryVector,
     });
-    const adjustedWinner = await createTestMenuItem(merchant.id, {
+    await createTestMenuItem(merchant.id, {
       name: 'Asado mejor puntuado',
       priceCents: 5000,
       scoreSum: 25,
@@ -180,10 +180,11 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
       result: {
         results: [
           {
-            menuItemId: adjustedWinner.id,
-            name: 'Asado mejor puntuado',
-            priceCents: 5000,
-            adjustedScore: 4.65,
+            // Parecido por significado y por palabras: gana aunque el otro tenga mejor puntaje.
+            menuItemId: mostRelevant.id,
+            name: 'Asado muy parecido',
+            priceCents: 4000,
+            adjustedScore: 3.95,
           },
         ],
       },
