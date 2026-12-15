@@ -6,6 +6,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Corregido
 - En el celular, el compositor del asistente ya no tapa la conversación (#259): campo y botón van en una fila, el encabezado ocupa menos y al enviar la pantalla sube hasta la pregunta. La cancelación queda en la tarjeta pendiente y el ejemplo del campo pasa a "Plato, precio o zona".
+- El panel del dueño ya no desborda en el celular: el perfil se ajusta al ancho de la pantalla y en el menú el nombre del producto ya no queda en una columna angosta (#258).
+- La barra inferior del dueño pasa a cuatro lugares (Menú · Sellos · Caja · Más), con Empleados dentro de "Más", y en pantallas táctiles se oculta mientras se escribe para no tapar el botón del formulario (#258).
 - El asistente ya no falla en la respuesta final cuando el modelo intenta seguir buscando (#256). El paso final recibe los resultados de las herramientas en un solo mensaje de datos, sin el historial de llamadas.
 - Un `400 tool_use_failed` de Groq se reintenta una vez con el modelo de respaldo en lugar de mostrar "no disponible" (#256).
 - El asistente ya no responde "no disponible" cuando el modelo omite un argumento opcional de una herramienta (#254). El esquema que se manda a Groq ya no exige los campos que tienen un valor por defecto (`near`, `openNow`, `limit`). Groq rechazaba esas llamadas con `400 tool_use_failed`.

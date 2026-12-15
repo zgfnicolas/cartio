@@ -71,6 +71,16 @@ describe('navigationFor', () => {
     expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
   });
 
+  it('#258 la barra inferior no pasa de 4 lugares contando la cuenta', () => {
+    for (const status of ['visitor', 'authenticated'] as const) {
+      const role = status === 'authenticated' ? 'customer' : undefined;
+      const navigation = navigationFor({ status, role, pathname: '/' });
+      expect(navigation.bottom.length + 1).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it.todo('#258 con Inicio encendido serían 5 lugares: falta decidir si se fusiona con Comercios');
+
   it('rn27 el admin no ve destinos de cliente', () => {
     const navigation = navigationFor(
       { status: 'authenticated', role: 'admin', pathname: '/' },

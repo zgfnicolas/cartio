@@ -38,6 +38,8 @@ export const viewport: Viewport = {
   themeColor: '#fff6e9',
   // Sin esto `env(safe-area-inset-bottom)` vale 0 y la barra inferior queda bajo la barra de gestos.
   viewportFit: 'cover',
+  // Chrome en Android achica la página con el teclado, así el campo enfocado queda a la vista.
+  interactiveWidget: 'resizes-content',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

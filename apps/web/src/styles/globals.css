@@ -63,6 +63,40 @@
   --input: var(--color-ink);
   --ring: var(--color-blue);
   --radius: 12px;
+
+  /* Lo que ocupa la barra inferior del celular: 60 px, el borde y la zona segura de la PWA. */
+  --bottom-nav-offset: calc(3.875rem + env(safe-area-inset-bottom));
+}
+
+/*
+ * Con el teclado en pantalla, la barra inferior se corre para que no tape el botón del formulario
+ * (#258). Se decide por el foco y no por el alto: en horizontal dejaría sin navegación. Solo en
+ * pantallas táctiles y en campos que abren el teclado o el selector.
+ */
+@media (pointer: coarse) {
+  body:has(
+    :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='file'],
+        [type='range'],
+        [type='color'],
+        [type='button'],
+        [type='submit'],
+        [type='reset'],
+        [readonly]
+      ),
+      textarea:not([readonly]),
+      select
+    ):focus
+  ) {
+    --bottom-nav-offset: 0px;
+
+    .bottom-nav {
+      translate: 0 100%;
+    }
+  }
 }
 
 @layer base {
