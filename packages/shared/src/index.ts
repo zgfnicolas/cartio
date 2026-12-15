@@ -278,6 +278,10 @@ export {
   type AdminReviewFlagListResponse,
   type CreateReviewFlagRequest,
   type HideReviewRequest,
+  adminModerationQuerySchema,
+  adminModerationResponseSchema,
+  type AdminModerationQuery,
+  type AdminModerationItem,
 } from './review-flags.ts';
 export {
   createRewardRequestSchema,

@@ -129,6 +129,31 @@ function renderSection(props?: Parameters<typeof ReviewsHarness>[0], tab: Tab = 
 const screenTimeout = { timeout: 15_000 };
 
 describe('MerchantReviewsSection', screenTimeout, () => {
+  it('rn16 permite al administrador ocultar desde la ficha y actualiza la lista pública', async () => {
+    const tab = createTab();
+    tab.session.setAccessToken(fakeAccessToken('admin'));
+    serveProfile(buildProfile({ role: 'admin' }));
+    let visible = true;
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () =>
+        pageResponse(visible ? [reviewFull] : [], null),
+      ),
+      http.post(`*/api/v1/admin/reviews/${reviewFull.id}/hide`, async ({ request }) => {
+        expect(await request.json()).toEqual({ reason: 'Contenido indebido' });
+        visible = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderSection(undefined, tab);
+    await user.click(await screen.findByRole('button', { name: /^Ocultar reseña/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Motivo (opcional)'), 'Contenido indebido');
+    await user.click(dialog.getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByText('Reseña ocultada.')).toBeTruthy();
+    expect(await screen.findByText('Todavía no hay reseñas')).toBeTruthy();
+  });
+
   it('no muestra la acción a visitantes, clientes sin verificar ni administradores', async () => {
     const cases = [
       { token: false, profile: buildProfile() },

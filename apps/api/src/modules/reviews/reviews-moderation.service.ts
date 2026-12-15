@@ -1,4 +1,8 @@
-import type { AdminReviewFlagListQuery, AdminReviewFlagListResponse } from '@cartio/shared';
+import type {
+  AdminModerationQuery,
+  AdminReviewFlagListQuery,
+  AdminReviewFlagListResponse,
+} from '@cartio/shared';
 import type {
   ReviewModerationRepository,
   ReviewModerationTransaction,
@@ -35,6 +39,17 @@ type ModerationLogger = {
 };
 
 type LockedReview = NonNullable<Awaited<ReturnType<ReviewModerationTransaction['lockReview']>>>;
+
+function readCursor(raw?: string) {
+  if (raw === undefined) return undefined;
+  try {
+    return decodeReviewFlagCursor(raw);
+  } catch (error) {
+    if (error instanceof InvalidReviewFlagCursorError)
+      throw new ReviewModerationError('invalid_cursor');
+    throw error;
+  }
+}
 
 export function createReviewModerationService(deps: {
   repository: ReviewModerationRepository;
@@ -83,19 +98,56 @@ export function createReviewModerationService(deps: {
   }
 
   return {
+    async listModerationReviews(query: AdminModerationQuery) {
+      const cursor = readCursor(query.cursor);
+      const { rows, flags, counts } = await deps.repository.listModerationReviews(
+        query.view,
+        query.limit + 1,
+        cursor,
+      );
+      const page = rows.slice(0, query.limit);
+      const last = page.at(-1);
+      const flagsByReview = new Map<string, Array<Omit<(typeof flags)[number], 'reviewId'>>>();
+      for (const { reviewId, ...flag } of flags) {
+        const group = flagsByReview.get(reviewId) ?? [];
+        group.push(flag);
+        flagsByReview.set(reviewId, group);
+      }
+      return {
+        items: page.flatMap((row) => {
+          const reviewFlags = flagsByReview.get(row.id) ?? [];
+          if (query.view === 'open' && reviewFlags.length === 0) return [];
+          return [
+            {
+              id: row.id,
+              merchantId: row.merchantId,
+              merchantName: row.merchantName,
+              authorName: row.authorName,
+              overall: row.overall,
+              title: row.deletedAt ? null : row.title,
+              body: row.deletedAt ? null : row.body,
+              status: row.status,
+              deleted: row.deletedAt !== null,
+              hiddenByFlag: row.hiddenByFlag,
+              visitVoided: row.visitVoided,
+              voidReason: row.voidReason,
+              hiddenReason: row.hiddenReason,
+              createdAt: row.createdAt.toISOString(),
+              hiddenAt: row.hiddenAt?.toISOString() ?? null,
+              flags: reviewFlags,
+            },
+          ];
+        }),
+        counts,
+        nextCursor:
+          rows.length > query.limit && last
+            ? encodeReviewFlagCursor({ createdAt: last.sortAt, id: last.id })
+            : null,
+      };
+    },
     // Cola FIFO de denuncias abiertas con la reseña embebida (RN-16).
     async listOpenFlags(query: AdminReviewFlagListQuery): Promise<AdminReviewFlagListResponse> {
-      let cursor;
-      if (query.cursor !== undefined) {
-        try {
-          cursor = decodeReviewFlagCursor(query.cursor);
-        } catch (error) {
-          if (error instanceof InvalidReviewFlagCursorError) {
-            throw new ReviewModerationError('invalid_cursor');
-          }
-          throw error;
-        }
-      }
+      const cursor = readCursor(query.cursor);
       const rows = await deps.repository.listOpenFlags({
         ...(cursor && { cursor }),
         limit: query.limit + 1,
@@ -185,11 +237,13 @@ export function createReviewModerationService(deps: {
     async restoreReview(adminId: string, reviewId: string) {
       const at = now();
       const review = await deps.repository.transaction(async (tx) => {
+        // RN-25: comparte el bloqueo de la visita con la anulación antes de tocar la reseña.
+        const visit = await tx.lockReviewVisit(reviewId);
         const review = await tx.lockReview(reviewId);
         if (!review || review.deletedAt !== null)
           throw new ReviewModerationError('review_not_found');
         if (review.status === 'published') throw new ReviewModerationError('review_not_hidden');
-        if (await tx.isVisitVoided(review.visitId)) {
+        if (!visit || visit.voided) {
           throw new ReviewModerationError('review_not_restorable');
         }
         await addScores(tx, review, at);

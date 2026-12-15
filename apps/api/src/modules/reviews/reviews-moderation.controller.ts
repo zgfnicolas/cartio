@@ -1,5 +1,7 @@
 import {
   acceptReviewFlagResponseSchema,
+  adminModerationQuerySchema,
+  adminModerationResponseSchema,
   adminReviewFlagListQuerySchema,
   adminReviewFlagListResponseSchema,
   hideReviewRequestSchema,
@@ -51,6 +53,11 @@ function toApiError(error: unknown): never {
 
 export function createReviewModerationController(service: ReviewModerationService) {
   return {
+    async listModerationReviews(query: unknown, res: Response) {
+      const input = adminModerationQuerySchema.parse(query);
+      const page = await service.listModerationReviews(input).catch(toApiError);
+      res.status(200).json(adminModerationResponseSchema.parse(page));
+    },
     async list(query: unknown, res: Response) {
       const parsed = adminReviewFlagListQuerySchema.parse(query);
       const page = await service.listOpenFlags(parsed).catch(toApiError);

@@ -7,6 +7,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ReviewFlagSheet } from '@/components/merchant-profile/review-flag-sheet';
+import { ReviewModerationAction } from '@/components/admin/review-moderation-action';
 import {
   Dialog,
   DialogContent,
@@ -36,9 +37,14 @@ function Dot() {
 export type MerchantReviewCardProps = {
   review: PublicReview;
   ownerReplyActions?: ReactNode;
+  onModerationNotice?: (message: string) => void;
 };
 
-export function MerchantReviewCard({ review, ownerReplyActions }: MerchantReviewCardProps) {
+export function MerchantReviewCard({
+  review,
+  ownerReplyActions,
+  onModerationNotice,
+}: MerchantReviewCardProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<PublicReviewPhoto | null>(null);
   const { status } = useSession();
   const currentUser = useCurrentUser();
@@ -215,6 +221,15 @@ export function MerchantReviewCard({ review, ownerReplyActions }: MerchantReview
 
         {ownerReplyActions}
         {canFlag && <ReviewFlagSheet reviewId={review.id} authorName={review.authorName} />}
+        {status === 'authenticated' &&
+          !currentUser.isError &&
+          currentUser.data?.role === 'admin' && (
+            <ReviewModerationAction
+              action={{ kind: 'hide', reviewId: review.id }}
+              subject={`Reseña de ${review.authorName}`}
+              {...(onModerationNotice && { onNotice: onModerationNotice })}
+            />
+          )}
 
         <Dialog
           open={selectedPhoto !== null}
