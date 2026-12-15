@@ -60,6 +60,10 @@ export type MenuAssistantMenuItem = {
   adjustedScore: number;
 };
 
+// Peso de una coincidencia en la categoría frente a una en el nombre del plato (#276).
+const CATEGORY_WEIGHT = 0.3;
+const CATEGORY_WEIGHT_TRIGRAM = 0.9;
+
 const productAverage = sql`(
   SELECT COALESCE(SUM(mi.score_sum)::float8 / NULLIF(SUM(mi.review_count), 0), 0)
   FROM menu_items AS mi
@@ -126,19 +130,30 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
           .select(columns)
           .from(menuItems)
           .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
+          .innerJoin(menuCategories, eq(menuCategories.id, menuItems.categoryId))
           .where(and(...conditions, ...where));
 
       const hasText = filters.text.length > 0;
       const tsQuery = anyWordTsQuery(filters.text);
-      const textRank = sql`ts_rank_cd(${menuItems.searchTsv}, ${tsQuery})`;
-      const similarity = trigramSimilarity(filters.text, sql`${menuItems.name}`);
+      // El plato también se encuentra por su categoría (#276: "hamburgesa" → categoría
+      // "Hamburguesas"), pero una coincidencia en el nombre vale más que una en la categoría.
+      const textRank = sql`(
+        ts_rank_cd(${menuItems.searchTsv}, ${tsQuery})
+        + ${CATEGORY_WEIGHT}::float8 * ts_rank_cd(${menuCategories.searchTsv}, ${tsQuery})
+      )`;
+      const similarity = sql<number>`GREATEST(
+        ${trigramSimilarity(filters.text, sql`${menuItems.name}`)},
+        ${CATEGORY_WEIGHT_TRIGRAM}::float8 * ${trigramSimilarity(filters.text, sql`${menuCategories.name}`)}
+      )`;
 
       const [semantic, lexical, fuzzy] = await Promise.all([
         search([isNotNull(menuItems.embedding)])
           .orderBy(distance, desc(adjustedProductScore), menuItems.id)
           .limit(filters.candidateLimit),
         hasText
-          ? search([sql`${menuItems.searchTsv} @@ ${tsQuery}`])
+          ? search([
+              sql`(${menuItems.searchTsv} @@ ${tsQuery} OR ${menuCategories.searchTsv} @@ ${tsQuery})`,
+            ])
               .orderBy(desc(textRank), desc(adjustedProductScore), menuItems.id)
               .limit(filters.candidateLimit)
           : Promise.resolve([]),

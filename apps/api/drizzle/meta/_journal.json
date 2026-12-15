@@ -50,6 +50,13 @@
       "when": 1797352502281,
       "tag": "0006_search_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797371171689,
+      "tag": "0007_category_search",
+      "breakpoints": true
     }
   ]
 }

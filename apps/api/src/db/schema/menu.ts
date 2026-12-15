@@ -23,6 +23,11 @@ export const menuCategories = pgTable(
     merchantId: uuid().notNull(),
     name: text().notNull(),
     sortOrder: smallint().notNull().default(0),
+    // Búsqueda por palabras del asistente (#276): el plato también se encuentra por su categoría
+    // ("hamburgesa" está en la categoría "Hamburguesas", no en el nombre "Smash clásica").
+    searchTsv: tsvector()
+      .notNull()
+      .generatedAlwaysAs(sql`to_tsvector('spanish', f_unaccent(coalesce(name, '')))`),
   },
   (t) => [
     primaryKey({ name: 'pk_menu_categories', columns: [t.id] }),
@@ -33,6 +38,9 @@ export const menuCategories = pgTable(
     }).onDelete('restrict'),
     unique('uq_menu_categories_merchant_name').on(t.merchantId, t.name),
     unique('uq_menu_categories_id_merchant').on(t.id, t.merchantId), // para la FK compuesta de menu_items
+    index('ix_menu_categories_search').using('gin', t.searchTsv),
+    // Errores de tipeo en la categoría: trigramas sin tildes ni mayúsculas.
+    index('ix_menu_categories_name_trgm').using('gin', sql`f_unaccent(lower(name)) gin_trgm_ops`),
     check('ck_menu_categories_name_length', sql`char_length(name) BETWEEN 1 AND 60`),
   ],
 );

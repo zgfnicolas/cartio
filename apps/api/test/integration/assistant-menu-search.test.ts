@@ -31,10 +31,11 @@ async function createDish(
   merchant: typeof merchants.$inferSelect,
   name: string,
   overrides: Partial<typeof menuItems.$inferInsert> = {},
+  categoryName = `Categoría ${randomUUID()}`,
 ) {
   const [category] = await db
     .insert(menuCategories)
-    .values({ merchantId: merchant.id, name: `Categoría ${randomUUID()}` })
+    .values({ merchantId: merchant.id, name: categoryName })
     .returning({ id: menuCategories.id });
   if (!category) throw new Error('No se pudo crear la categoría de prueba');
   const [item] = await db
@@ -72,6 +73,23 @@ describe('búsqueda de platos del asistente en PostgreSQL', () => {
     });
 
     expect(await names('milanesa')).toEqual(['Milanesa napolitana', 'Medialuna de manteca']);
+  });
+
+  it('encuentra un plato por el nombre de su categoría, con falta de ortografía ("hamburgesa")', async () => {
+    const merchant = await createMerchant(db);
+    await createDish(merchant, 'Smash clásica', {}, 'Hamburguesas');
+    await createDish(merchant, 'Pizza muzzarella', {}, 'Pizzas');
+
+    expect(await names('hamburgesa')).toEqual(['Smash clásica']);
+    expect(await names('hamburguesas')).toEqual(['Smash clásica']);
+  });
+
+  it('un plato cuyo nombre coincide pesa más que uno que solo coincide por la categoría', async () => {
+    const merchant = await createMerchant(db);
+    await createDish(merchant, 'Smash clásica', {}, 'Hamburguesas');
+    await createDish(merchant, 'Hamburguesa completa', {}, 'Platos');
+
+    expect(await names('hamburguesa')).toEqual(['Hamburguesa completa', 'Smash clásica']);
   });
 
   it('encuentra "Café" escribiendo "cafe" sin tilde', async () => {

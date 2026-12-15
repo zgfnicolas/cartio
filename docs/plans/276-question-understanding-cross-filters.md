@@ -43,7 +43,7 @@ Al terminar cada fase me detengo para que se revise.
    HTTP ni cuota). Mide exactitud, abstenciones correctas, tiempo al primer estado, tiempo
    total, llamadas a Groq y tokens, por tipo de pregunta. Corrida contra el código actual:
    resultado en "Línea de base".
-2. **Categoría.** Migración de `menu_categories` (columna generada `search_tsv` e índice de
+2. **Categoría (hecha).** Migración de `menu_categories` (columna generada `search_tsv` e índice de
    trigramas), búsqueda de platos por categoría, tests y `eval:search`.
 3. **Filtros cruzados.** Esquemas de las herramientas, servicios, composición en el módulo
    `assistant`, regla de día y hora, tests por filtro.
@@ -90,3 +90,24 @@ la capa gratuita de Groq (cada pregunta gasta unos 3000 tokens). Se arregló el 
   `search_merchants` y `search_menu_items` y no devolvió ninguna recomendación. Hay que ver en
   la corrida completa si se repite y por qué (resultado vacío de la búsqueda o respuesta del
   modelo).
+
+## Resultado de la fase 2 (categoría)
+
+Migración `0007_category_search` (solo `ADD COLUMN` de la columna generada `menu_categories.search_tsv` y
+dos `CREATE INDEX`; sin `DROP` ni `CASCADE`). La búsqueda de platos ahora también acepta un plato por su
+categoría (palabras y trigramas); el nombre del plato pesa más (0,3 en palabras y 0,9 en trigramas para
+la categoría). Los embeddings no cambian.
+
+`eval:search` (seed de demo), antes de #276 → ahora:
+
+| Herramienta | Recall@5 | MRR |
+|---|---|---|
+| Platos | 83 % → 91 % | 0,91 → 0,97 |
+| Comercios | 87 % → 87 % | 1,00 → 1,00 |
+| Reseñas | 92 % → 92 % | 1,00 → 1,00 |
+| **Total** | **85 % → 90 %** | **0,95 → 0,98** |
+
+Faltas de ortografía: 68 % → 82 %. "hamburgesa": 0 → 4 aciertos de 5.
+
+Sin aplicar todavía en `cartio-dev` ni `cartio-prod` (lo hace una persona, con el pooler en modo sesión, antes
+de desplegar la API).
