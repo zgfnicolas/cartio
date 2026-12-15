@@ -13,7 +13,7 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core';
-import { createdAt, id, timestamptz, updatedAt } from './columns.ts';
+import { createdAt, id, timestamptz, tsvector, updatedAt } from './columns.ts';
 import { merchants } from './merchants.ts';
 
 export const menuCategories = pgTable(
@@ -59,6 +59,12 @@ export const menuItems = pgTable(
     scoreSum: integer().notNull().default(0),
     reviewCount: integer().notNull().default(0),
     embedding: vector({ dimensions: 384 }), // multilingual-e5-small
+    // Búsqueda por palabras del asistente (#275): nombre (peso A) y descripción (peso C).
+    searchTsv: tsvector()
+      .notNull()
+      .generatedAlwaysAs(
+        sql`setweight(to_tsvector('spanish', f_unaccent(coalesce(name, ''))), 'A') || setweight(to_tsvector('spanish', f_unaccent(coalesce(description, ''))), 'C')`,
+      ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -78,6 +84,9 @@ export const menuItems = pgTable(
     unique('uq_menu_items_id_merchant').on(t.id, t.merchantId), // para FKs compuestas
     index('ix_menu_items_merchant_category_order').on(t.merchantId, t.categoryId, t.sortOrder),
     index('ix_menu_items_embedding').using('hnsw', t.embedding.op('vector_cosine_ops')),
+    index('ix_menu_items_search').using('gin', t.searchTsv),
+    // Errores de tipeo en el nombre ("milaneza"): trigramas sin tildes ni mayúsculas.
+    index('ix_menu_items_name_trgm').using('gin', sql`f_unaccent(lower(name)) gin_trgm_ops`),
     check('ck_menu_items_name_length', sql`char_length(name) BETWEEN 1 AND 80`),
     check('ck_menu_items_price_cents', sql`price_cents >= 0`),
     check('ck_menu_items_review_count', sql`review_count >= 0`),

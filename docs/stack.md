@@ -32,6 +32,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | Imagen local | `postgis/postgis:17-3.7` | Los tags `17-3.5` y `17-3.6` quedaron congelados. Trae Debian trixie; ya no incluye `postgis_tiger_geocoder` ni `address_standardizer`, que no usamos |
 | PostGIS | 3.7 local · 3.3.7 en Supabase | Confirmado **3.3.7** en el proyecto de producción de Supabase (#31). **Regla:** solo se usan funciones que existen en la 3.3 (`ST_DWithin`, KNN `<->`, `&&`, cast a `geography`) |
 | pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | Confirmado **0.8.2** en el proyecto de producción de Supabase (#31) |
+| `unaccent` y `pg_trgm` | extensiones de `contrib` de PostgreSQL 17 | Búsqueda del asistente sin tildes y con faltas de ortografía (#275, migración `0005`). Vienen con la imagen local y Supabase las ofrece. **Confirmadas el 2026-12-15** en `cartio-dev` y `cartio-prod`: `pg_trgm` 1.6 y `unaccent` 1.1, y las migraciones `0005` y `0006` aplicadas en los dos |
 
 ## API (`apps/api`)
 

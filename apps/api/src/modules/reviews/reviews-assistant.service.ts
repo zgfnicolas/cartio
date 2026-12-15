@@ -1,3 +1,5 @@
+import { normalizeSearchText } from '../../lib/search-text.ts';
+import { rankReviews } from './reviews-assistant.rules.ts';
 import type { ReviewsAssistantRepository } from './reviews-assistant.repository.ts';
 
 export type ReviewsAssistantSearchInput = {
@@ -19,19 +21,17 @@ export function createReviewsAssistantService({ repository, embedQuery }: Depend
   return {
     async search(input: ReviewsAssistantSearchInput) {
       const embedding = await embedQuery(input.query);
-      const rows = await repository.findPublishedCandidates({
+      const rankings = await repository.findPublishedCandidates({
         embedding,
+        text: normalizeSearchText(input.query),
         ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
-        limit: input.limit,
+        candidateLimit: Math.max(input.limit * 2, 10),
       });
 
       return {
-        results: rows
-          .toSorted(
-            (first, second) =>
-              first.cosineDistance - second.cosineDistance ||
-              first.reviewId.localeCompare(second.reviewId),
-          )
+        // La relevancia manda: por significado y por palabras, fusionados con RRF.
+        results: rankReviews(rankings)
+          .slice(0, input.limit)
           .map((row) => ({
             reviewId: row.reviewId,
             merchantId: row.merchantId,

@@ -6,19 +6,22 @@ const location = { longitude: -58.8348, latitude: -27.4672 };
 describe('createMerchantAssistantService', () => {
   it('aplica filtros de catálogo, horario argentino y cercanía sin devolver coordenadas', async () => {
     const repository = {
-      searchActive: vi.fn().mockResolvedValue([
-        {
-          merchantId: 'merchant-id',
-          slug: 'cafe',
-          name: 'Café',
-          typeSlug: 'cafe',
-          scoreSum: 32,
-          reviewCount: 8,
-          adjustedScore: 4.2,
-          distanceMeters: 650,
-          openingHours: [{ dayOfWeek: 4, opensAt: '11:00', closesAt: '18:00' }],
-        },
-      ]),
+      searchActive: vi.fn().mockResolvedValue({
+        fuzzy: [],
+        primary: [
+          {
+            merchantId: 'merchant-id',
+            slug: 'cafe',
+            name: 'Café',
+            typeSlug: 'cafe',
+            scoreSum: 32,
+            reviewCount: 8,
+            adjustedScore: 4.2,
+            distanceMeters: 650,
+            openingHours: [{ dayOfWeek: 4, opensAt: '11:00', closesAt: '18:00' }],
+          },
+        ],
+      }),
       findPublicSummaryById: vi.fn(),
     };
     const service = createMerchantAssistantService({
@@ -33,7 +36,7 @@ describe('createMerchantAssistantService', () => {
     );
 
     expect(repository.searchActive).toHaveBeenCalledWith({
-      query: 'café',
+      text: 'café',
       type: 'cafe',
       openAtWeekMinute: 6480,
       location: { longitude: -58.835, latitude: -27.467 },
@@ -86,30 +89,33 @@ describe('createMerchantAssistantService', () => {
 
   it('reordena por RN-15 los candidatos cercanos tomados por KNN', async () => {
     const repository = {
-      searchActive: vi.fn().mockResolvedValue([
-        {
-          merchantId: 'nearest',
-          slug: 'nearest',
-          name: 'Cercano',
-          typeSlug: 'cafe',
-          scoreSum: 20,
-          reviewCount: 5,
-          adjustedScore: 4,
-          distanceMeters: 100,
-          openingHours: [],
-        },
-        {
-          merchantId: 'best-score',
-          slug: 'best-score',
-          name: 'Mejor puntuación',
-          typeSlug: 'cafe',
-          scoreSum: 25,
-          reviewCount: 5,
-          adjustedScore: 4.8,
-          distanceMeters: 700,
-          openingHours: [],
-        },
-      ]),
+      searchActive: vi.fn().mockResolvedValue({
+        fuzzy: [],
+        primary: [
+          {
+            merchantId: 'nearest',
+            slug: 'nearest',
+            name: 'Cercano',
+            typeSlug: 'cafe',
+            scoreSum: 20,
+            reviewCount: 5,
+            adjustedScore: 4,
+            distanceMeters: 100,
+            openingHours: [],
+          },
+          {
+            merchantId: 'best-score',
+            slug: 'best-score',
+            name: 'Mejor puntuación',
+            typeSlug: 'cafe',
+            scoreSum: 25,
+            reviewCount: 5,
+            adjustedScore: 4.8,
+            distanceMeters: 700,
+            openingHours: [],
+          },
+        ],
+      }),
       findPublicSummaryById: vi.fn(),
     };
     const service = createMerchantAssistantService({ repository });
@@ -120,6 +126,54 @@ describe('createMerchantAssistantService', () => {
       expect.objectContaining({ candidateLimit: 20 }),
     );
     expect(result.results.map(({ merchantId }) => merchantId)).toEqual(['best-score']);
+  });
+
+  it('con texto, la relevancia manda y RN-15 solo desempata', async () => {
+    const merchant = (merchantId: string, adjustedScore: number) => ({
+      merchantId,
+      slug: merchantId,
+      name: merchantId,
+      typeSlug: 'cafe',
+      scoreSum: 25,
+      reviewCount: 5,
+      adjustedScore,
+      openingHours: [],
+    });
+    const repository = {
+      searchActive: vi.fn().mockResolvedValue({
+        primary: [merchant('por-palabra', 3.1)],
+        fuzzy: [merchant('por-palabra', 3.1), merchant('con-falta', 4.9)],
+      }),
+      findPublicSummaryById: vi.fn(),
+    };
+    const service = createMerchantAssistantService({ repository });
+
+    const result = await service.search(
+      { query: '  ¿Fogon?  ', openNow: false, near: false, limit: 5 },
+      undefined,
+    );
+
+    expect(repository.searchActive).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Fogon', candidateLimit: 20 }),
+    );
+    expect(result.results.map(({ merchantId }) => merchantId)).toEqual([
+      'por-palabra',
+      'con-falta',
+    ]);
+  });
+
+  it('sin texto usa el puntaje y no pide búsqueda por palabras', async () => {
+    const repository = {
+      searchActive: vi.fn().mockResolvedValue({ primary: [], fuzzy: [] }),
+      findPublicSummaryById: vi.fn(),
+    };
+    const service = createMerchantAssistantService({ repository });
+
+    await service.search({ query: '¿?', openNow: false, near: false, limit: 3 }, undefined);
+
+    expect(repository.searchActive).toHaveBeenCalledWith(
+      expect.not.objectContaining({ text: expect.anything() as unknown }),
+    );
   });
 
   it('devuelve null si el comercio no existe o está desactivado', async () => {

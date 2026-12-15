@@ -6,7 +6,9 @@ import {
   type MerchantLocation,
 } from '@cartio/shared';
 import type { z } from 'zod';
+import { normalizeSearchText } from '../../lib/search-text.ts';
 import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
+import { rankMerchantsByText } from './merchants-assistant.rules.ts';
 import type { MerchantAssistantRepository } from './merchants-assistant.repository.ts';
 
 export type MerchantAssistantSearchInput = {
@@ -32,8 +34,9 @@ export function createMerchantAssistantService({
     async search(input: MerchantAssistantSearchInput, location?: MerchantLocation) {
       const clock = wallClockAt(now(), timeZone);
       const roundedLocation = input.near && location ? roundLocationTo100m(location) : undefined;
-      const rows = await repository.searchActive({
-        ...(input.query !== undefined && { query: input.query }),
+      const text = input.query === undefined ? '' : normalizeSearchText(input.query);
+      const { primary, fuzzy } = await repository.searchActive({
+        ...(text !== '' && { text }),
         ...(input.type !== undefined && { type: input.type }),
         ...(input.openNow && {
           openAtWeekMinute: clock.dayOfWeek * 24 * 60 + clock.minutes,
@@ -41,17 +44,22 @@ export function createMerchantAssistantService({
         ...(roundedLocation && { location: roundedLocation }),
         radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
         limit: input.limit,
-        candidateLimit: input.near ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,
+        candidateLimit:
+          input.near || text !== '' ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,
       });
-      const rankedRows = input.near
-        ? rows.toSorted(
-            (first, second) =>
-              second.adjustedScore - first.adjustedScore ||
-              (first.distanceMeters ?? Number.POSITIVE_INFINITY) -
-                (second.distanceMeters ?? Number.POSITIVE_INFINITY) ||
-              first.merchantId.localeCompare(second.merchantId),
-          )
-        : rows;
+      // Con texto manda la relevancia (RN-15 desempata); sin texto, el puntaje ajustado.
+      const rankedRows =
+        text !== ''
+          ? rankMerchantsByText({ primary, fuzzy })
+          : input.near
+            ? primary.toSorted(
+                (first, second) =>
+                  second.adjustedScore - first.adjustedScore ||
+                  (first.distanceMeters ?? Number.POSITIVE_INFINITY) -
+                    (second.distanceMeters ?? Number.POSITIVE_INFINITY) ||
+                  first.merchantId.localeCompare(second.merchantId),
+              )
+            : primary;
 
       return {
         results: rankedRows.slice(0, input.limit).map((row) => ({

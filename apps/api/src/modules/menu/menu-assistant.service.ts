@@ -4,10 +4,9 @@ import {
   toScoreSummary,
   type MerchantLocation,
 } from '@cartio/shared';
-import type {
-  MenuAssistantCandidate,
-  MenuAssistantRepository,
-} from './menu-assistant.repository.ts';
+import { normalizeSearchText } from '../../lib/search-text.ts';
+import { rankCandidates } from './menu-assistant.rules.ts';
+import type { MenuAssistantRepository } from './menu-assistant.repository.ts';
 
 const MENU_ITEMS_LIMIT = 50;
 
@@ -23,30 +22,23 @@ type Dependencies = {
   embedQuery: (text: string) => Promise<number[]>;
 };
 
-function compareCandidates(first: MenuAssistantCandidate, second: MenuAssistantCandidate) {
-  return (
-    second.adjustedScore - first.adjustedScore ||
-    first.cosineDistance - second.cosineDistance ||
-    first.menuItemId.localeCompare(second.menuItemId)
-  );
-}
-
 export function createMenuAssistantService({ repository, embedQuery }: Dependencies) {
   return {
     async searchItems(input: MenuAssistantSearchInput, location?: MerchantLocation) {
       const embedding = await embedQuery(input.query);
       const roundedLocation = input.near && location ? roundLocationTo100m(location) : undefined;
-      const candidates = await repository.findAvailableCandidates({
+      const rankings = await repository.findAvailableCandidates({
         embedding,
+        text: normalizeSearchText(input.query),
         ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
         ...(roundedLocation && { location: roundedLocation }),
         radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
         candidateLimit: Math.min(Math.max(input.limit * 4, 20), 40),
       });
 
+      // La relevancia manda; el puntaje ajustado (RN-15) desempata entre los relevantes.
       return {
-        results: candidates
-          .sort(compareCandidates)
+        results: rankCandidates(rankings)
           .slice(0, input.limit)
           .map((candidate) => ({
             menuItemId: candidate.menuItemId,
@@ -58,7 +50,8 @@ export function createMenuAssistantService({ repository, embedQuery }: Dependenc
             priceCents: candidate.priceCents,
             ...toScoreSummary(candidate.scoreSum, candidate.reviewCount),
             adjustedScore: candidate.adjustedScore,
-            similarity: 1 - candidate.cosineDistance,
+            // Sin embedding (plato recién creado) no hay similitud por significado.
+            similarity: candidate.cosineDistance === null ? 0 : 1 - candidate.cosineDistance,
             ...(candidate.distanceMeters !== undefined && {
               distanceMeters: candidate.distanceMeters,
             }),
