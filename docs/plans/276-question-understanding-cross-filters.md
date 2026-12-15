@@ -47,7 +47,7 @@ Al terminar cada fase me detengo para que se revise.
    trigramas), búsqueda de platos por categoría, tests y `eval:search`.
 3. **Filtros cruzados (hecha).** Esquemas de las herramientas, servicios, composición en el módulo
    `assistant`, regla de día y hora, tests por filtro.
-4. **Plan y bucle.** Esquema y reglas del plan, la llamada de plan, 3 rondas y 6 llamadas,
+4. **Plan y bucle (hecha).** Esquema y reglas del plan, la llamada de plan, 3 rondas y 6 llamadas,
    prompt y orden por `sort`. Tests por intención y del bucle.
 5. **Cierre.** Corrida del set después y comparación, docs (RN-31, `sad.md`,
    `data_model.md`, ADR 0006, CHANGELOG) y `/evaluate`.
@@ -123,3 +123,19 @@ de desplegar la API).
   Las tarjetas de plato usan esos datos.
 - `sort` reordena todos los platos relevantes antes de cortar la lista.
 - Sin migración nueva. `eval:search` sigue cumpliendo sus pisos. Todavía no se usa desde el plan (fase 4).
+
+## Resultado de la fase 4 (plan y bucle)
+
+- La primera llamada a Groq devuelve un plan validado con Zod (`assistant-plan.schema.ts`): intención, consulta,
+  nombre del comercio, filtros, orden y cercanía. Un plan inválido no es un error: el modelo elige las
+  herramientas como antes.
+- `planToToolCall` (`assistant-plan.rules.ts`) traduce el plan a la herramienta que ejecuta el servidor, que
+  cuenta como la primera ronda. `out_of_scope` se abstiene con una sola llamada y sin herramientas.
+- Con resultados, se responde sin otra ronda del modelo (una llamada menos). Solo se afina con las rondas que
+  quedan si la búsqueda no trajo nada, falló, o la pregunta es sobre un comercio puntual.
+- RN-31: 3 rondas y 6 llamadas a herramientas (antes 2 y 4). Llamadas a Groq por pregunta: 2 en el caso común
+  (plan + respuesta), 1 fuera de tema, hasta 5 en el peor caso.
+- El prompt explica comercio frente a plato y las franjas horarias. Las tarjetas se ordenan según `plan.sort`;
+  la expresión sobre la pregunta queda solo como respaldo sin plan.
+- Sin Groq real: tests del bucle con cliente falso, de las reglas del plan y de la presentación.
+  Falta la corrida del set de preguntas (fase 5).

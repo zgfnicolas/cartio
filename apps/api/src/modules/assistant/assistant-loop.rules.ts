@@ -4,13 +4,15 @@ import {
   type AssistantModelAnswer,
 } from './assistant-answer.schema.ts';
 
-export const MAX_TOOL_ROUNDS = 2;
-export const MAX_TOOL_CALLS = 4;
+// RN-31 (#276): la ronda del plan que ejecuta el servidor cuenta como la primera de las tres.
+export const MAX_TOOL_ROUNDS = 3;
+export const MAX_TOOL_CALLS = 6;
 export const MAX_CALLS_PER_ROUND = 2;
 export const MAX_ARGUMENT_BYTES = 4_096;
 export const MAX_TOOL_RESULT_BYTES = 6_144;
 export const MAX_CONTEXT_BYTES = 32_768;
 export const TOOL_COMPLETION_TOKENS = 400;
+export const PLAN_COMPLETION_TOKENS = 500;
 export const FINAL_COMPLETION_TOKENS = 800;
 export const REPAIR_COMPLETION_TOKENS = 600;
 // gpt-oss razona dentro de max_completion_tokens: con esfuerzo bajo le sobra para escribir el JSON.

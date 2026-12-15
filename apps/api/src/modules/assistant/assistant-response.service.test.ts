@@ -227,6 +227,74 @@ describe('buildAssistantPresentation', () => {
     }
   });
 
+  describe('orden según el plan de la pregunta (#276)', () => {
+    const dish = (
+      merchantId: string,
+      menuItemId: string,
+      priceCents: number,
+    ): AssistantToolExecution => ({
+      ok: true,
+      tool: 'search_menu_items',
+      result: {
+        results: [
+          {
+            menuItemId,
+            merchantId,
+            merchantSlug: merchantId,
+            merchantName: merchantId,
+            name: 'Plato',
+            description: null,
+            priceCents,
+            averageScore: 4,
+            reviewCount: 5,
+            isNew: false,
+            adjustedScore: 4,
+            similarity: 0.9,
+          },
+        ],
+      },
+    });
+    const MENU_B = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';
+    const answer = modelAnswer([
+      { merchantId: MERCHANT_A, menuItemId: MENU_A, reviewIds: [], reason: 'a' },
+      { merchantId: MERCHANT_B, menuItemId: MENU_B, reviewIds: [], reason: 'b' },
+    ]);
+    const results = [dish(MERCHANT_A, MENU_A, 3000), dish(MERCHANT_B, MENU_B, 1000)];
+    const order = (
+      question: string,
+      plan: Parameters<typeof buildAssistantPresentation>[0]['plan'],
+    ) => {
+      const presentation = buildAssistantPresentation({
+        question,
+        answer,
+        toolResults: results,
+        plan,
+      });
+      return presentation.event === 'reply'
+        ? presentation.data.recommendations.map(({ merchantId }) => merchantId)
+        : [];
+    };
+    const plan = (sort: 'relevance' | 'price_asc' | 'price_desc' | 'score') => ({
+      intent: 'dish' as const,
+      filters: {},
+      sort,
+      near: false,
+    });
+
+    it('ordena por precio, ascendente y descendente', () => {
+      expect(order('el más barato', plan('price_asc'))).toEqual([MERCHANT_B, MERCHANT_A]);
+      expect(order('el más caro', plan('price_desc'))).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+
+    it('con plan y "relevance" respeta el orden del modelo aunque la pregunta diga "mejor"', () => {
+      expect(order('el mejor plato', plan('relevance'))).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+
+    it('sin plan usa la expresión sobre la pregunta como respaldo', () => {
+      expect(order('el mejor plato', undefined)).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+  });
+
   it('rn30 usa abstención fija si el modelo no tiene evidencia para responder', () => {
     const result = buildAssistantPresentation({
       question: '¿Dónde hay sushi?',

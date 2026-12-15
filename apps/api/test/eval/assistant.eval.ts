@@ -219,6 +219,7 @@ function setupAssistant() {
           question: question.question,
           answer: run.answer,
           toolResults: run.toolResults,
+          plan: run.plan,
         });
         const cards = presentation.event === 'reply' ? presentation.data.recommendations : [];
         const outcome: Outcome = presentation.event === 'reply' ? 'recommend' : 'abstain';

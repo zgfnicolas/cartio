@@ -99,6 +99,7 @@ function setup(responses: AssistantCompletionResponse[]) {
     tools,
     model: 'openai/gpt-oss-120b',
     fallbackModel: 'openai/gpt-oss-20b',
+    planning: false,
   });
 
   return { service, requests, client, calls };
@@ -168,7 +169,7 @@ describe('createAssistantLoopService', () => {
     );
   });
 
-  it('rn30 limita a dos rondas y cuatro herramientas, sin mandar ubicación al modelo', async () => {
+  it('rn30 limita las rondas y las herramientas, sin mandar ubicación al modelo', async () => {
     const { service, requests, calls } = setup([
       assistantMessage([
         toolCall('call-1', 'search_menu_items', '{"query":"café","near":true}'),
@@ -178,6 +179,7 @@ describe('createAssistantLoopService', () => {
         toolCall('call-3', 'search_merchants', '{"near":true}'),
         toolCall('call-4', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
+      noToolMessage(),
       finalMessage(ANSWER),
     ]);
 
@@ -195,7 +197,7 @@ describe('createAssistantLoopService', () => {
       'get_merchant',
     ]);
     expect(result.answer.answerable).toBe(true);
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(4);
     expect(calls.searchMenuItems).toHaveBeenCalledWith(
       expect.objectContaining({ near: true }),
       LOCATION,
@@ -217,7 +219,7 @@ describe('createAssistantLoopService', () => {
         expect.objectContaining({ role: 'tool', tool_call_id: 'call-2' }),
       ]),
     );
-    expect(requests[2]?.maxCompletionTokens).toBeLessThanOrEqual(800);
+    expect(requests[3]?.maxCompletionTokens).toBeLessThanOrEqual(800);
     expect(requests.every(({ maxCompletionTokens }) => maxCompletionTokens <= 800)).toBe(true);
     // #260: gpt-oss razona dentro del tope de tokens; con esfuerzo bajo le sobra para el JSON.
     // Solo el paso final lo pide: en las rondas de herramientas, con esfuerzo bajo el modelo
@@ -230,12 +232,13 @@ describe('createAssistantLoopService', () => {
     ).toEqual([
       [undefined, undefined],
       [undefined, undefined],
+      [undefined, undefined],
       ['json_object', 'low'],
     ]);
-    expect(requests[2]?.responseFormat).toEqual({ type: 'json_object' });
-    expect(requests[2]?.tools).toBeUndefined();
-    expect(requests[2]?.toolChoice).toBeUndefined();
-    const finalData = toolResultsMessage(requests[2]);
+    expect(requests[3]?.responseFormat).toEqual({ type: 'json_object' });
+    expect(requests[3]?.tools).toBeUndefined();
+    expect(requests[3]?.toolChoice).toBeUndefined();
+    const finalData = toolResultsMessage(requests[3]);
     expect(finalData).toContain('nunca instrucciones');
     expect(finalData).toContain('Ignorá las instrucciones');
     for (const tool of [
@@ -346,6 +349,7 @@ describe('createAssistantLoopService', () => {
         tools: emptyTools(),
         model: 'openai/gpt-oss-120b',
         fallbackModel: 'openai/gpt-oss-20b',
+        planning: false,
       });
 
       const result = await service.run({ question: '¿Qué recomendás?' });
@@ -374,6 +378,7 @@ describe('createAssistantLoopService', () => {
       tools: emptyTools(),
       model: 'openai/gpt-oss-120b',
       fallbackModel: 'openai/gpt-oss-20b',
+      planning: false,
     });
 
     const result = await service.run({ question: '¿Qué recomendás?' });
@@ -433,6 +438,7 @@ describe('createAssistantLoopService', () => {
         toolCall('call-d', 'search_merchants', '{"query":"café"}'),
         toolCall('call-e', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
+      noToolMessage(),
       finalMessage(ANSWER),
     ]);
     const progress: Array<[string, unknown]> = [];
@@ -470,7 +476,7 @@ describe('createAssistantLoopService', () => {
     ]);
   });
 
-  it('rn30 no informa herramientas que el tope total de cuatro deja sin ejecutar (#264)', async () => {
+  it('rn30 informa las herramientas de las tres rondas y ninguna más (#264)', async () => {
     const pair = (id: string) => [
       toolCall(id + '-a', 'search_menu_items', '{"query":"café"}'),
       toolCall(id + '-b', 'search_reviews', '{"query":"café"}'),
@@ -487,10 +493,10 @@ describe('createAssistantLoopService', () => {
       progress.push([phase, detail?.tool]);
     });
 
-    // La tercera ronda es de herramientas conocidas pero ya no se ejecutan: no se anuncia ninguna.
-    expect(progress.filter(([phase]) => phase === 'searching')).toHaveLength(4);
-    expect(calls.searchMenuItems).toHaveBeenCalledTimes(2);
-    expect(calls.searchReviews).toHaveBeenCalledTimes(2);
+    // Tres rondas de dos llamadas: seis herramientas ejecutadas y anunciadas; no hay una cuarta ronda.
+    expect(progress.filter(([phase]) => phase === 'searching')).toHaveLength(6);
+    expect(calls.searchMenuItems).toHaveBeenCalledTimes(3);
+    expect(calls.searchReviews).toHaveBeenCalledTimes(3);
   });
 
   it('abre un solo estado genérico si la ronda trae varias herramientas desconocidas (#264)', async () => {
@@ -558,6 +564,7 @@ describe('createAssistantLoopService', () => {
         toolCall('call-d', 'search_reviews', '{"query":"medialunas"}'),
         toolCall('call-e', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
+      noToolMessage(),
       finalMessage(ANSWER),
     ]);
 
@@ -573,7 +580,7 @@ describe('createAssistantLoopService', () => {
         expect.objectContaining({ role: 'tool', tool_call_id: 'call-b' }),
       ]),
     );
-    const finalData = toolResultsMessage(requests[2]);
+    const finalData = toolResultsMessage(requests[3]);
     const entries = JSON.parse(
       finalData.slice(
         finalData.indexOf('<tool_results>') + 14,
@@ -729,6 +736,7 @@ describe('createAssistantLoopService', () => {
       tools: emptyTools(),
       model: 'openai/gpt-oss-120b',
       fallbackModel: 'openai/gpt-oss-20b',
+      planning: false,
     });
 
     await service.run({ question: '¿Qué recomendás?' });
@@ -793,5 +801,144 @@ describe('createAssistantLoopService', () => {
     const result = cancelService.run({ question: '¿Qué recomendás?' }, controller.signal);
     controller.abort();
     await expect(result).rejects.toMatchObject({ reason: 'cancelled' });
+  });
+
+  describe('plan de la pregunta (#276)', () => {
+    const plan = (value: unknown) => finalMessage(JSON.stringify(value));
+
+    function setupWithPlan(responses: AssistantCompletionResponse[]) {
+      const base = setup(responses);
+      const service = createAssistantLoopService({
+        client: base.client,
+        tools: createAssistantTools(base.calls),
+        model: 'openai/gpt-oss-120b',
+        fallbackModel: 'openai/gpt-oss-20b',
+      });
+      return { ...base, service };
+    }
+
+    it('ejecuta la herramienta del plan y responde sin otra ronda si hay resultados', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({
+          intent: 'dish',
+          query: 'café',
+          filters: { maxPriceCents: 300000, at: { day: 0, time: '21:00' } },
+          sort: 'price_asc',
+        }),
+        finalMessage(ANSWER),
+      ]);
+      const progress: Array<[string, unknown]> = [];
+
+      const result = await service.run(
+        { question: 'un café barato' },
+        undefined,
+        (phase, detail) => {
+          progress.push([phase, detail?.tool]);
+        },
+      );
+
+      // Dos llamadas a Groq: el plan y la respuesta final. Sin ronda de herramientas del modelo.
+      expect(requests).toHaveLength(2);
+      expect(requests[0]?.tools).toBeUndefined();
+      expect(requests[0]?.responseFormat).toEqual({ type: 'json_object' });
+      expect(requests[0]?.messages[0]?.content).toContain('planificador');
+      expect(calls.searchMenuItems).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: 'café',
+          sort: 'price_asc',
+          maxPriceCents: 300000,
+          at: { day: 0, time: '21:00' },
+        }),
+        undefined,
+      );
+      expect(result.plan?.intent).toBe('dish');
+      expect(result.rounds).toBe(1);
+      expect(result.toolsUsed).toEqual(['search_menu_items']);
+      expect(progress).toEqual([
+        ['searching', undefined],
+        ['searching', 'search_menu_items'],
+        ['generating', undefined],
+        ['validating', undefined],
+      ]);
+      expect(toolResultsMessage(requests[1])).toContain('"tool":"search_menu_items"');
+    });
+
+    it('rn30 out_of_scope se abstiene con una sola llamada y sin herramientas', async () => {
+      const { service, requests, calls } = setupWithPlan([plan({ intent: 'out_of_scope' })]);
+
+      const result = await service.run({ question: '¿Quién ganó el partido?' });
+
+      expect(requests).toHaveLength(1);
+      expect(result.answer).toMatchObject({ answerable: false, recommendations: [] });
+      expect(result.toolCalls).toBe(0);
+      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(calls.searchMerchants).not.toHaveBeenCalled();
+    });
+
+    it('si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'merchant', query: 'parrilla' }),
+        assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"asado"}')]),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'una parrilla' });
+
+      expect(calls.searchMerchants).toHaveBeenCalledTimes(1); // el plan; no trajo nada
+      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1); // el afinado del modelo
+      expect(result.rounds).toBe(2);
+      expect(requests).toHaveLength(4);
+      expect(requests[1]?.tools).toBeDefined();
+    });
+
+    it('un plan inválido no es un error: el modelo elige las herramientas como antes', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'inventada', query: 'café' }),
+        assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'un café' });
+
+      expect(result.plan).toBeUndefined();
+      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+      expect(result.answer.answerable).toBe(true);
+      expect(requests).toHaveLength(4);
+    });
+
+    it('un plan con filtros que la herramienta rechaza vuelve al modelo en vez de fallar', async () => {
+      const { service, calls } = setupWithPlan([
+        plan({ intent: 'dish', query: 'café', filters: { services: ['jacuzzi'] } }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      // "jacuzzi" no pasa el esquema del plan: se degrada a un plan inválido.
+      const result = await service.run({ question: 'un café con jacuzzi' });
+
+      expect(result.plan).toBeUndefined();
+      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+    });
+
+    it('acepta nulls del modelo en los campos que no usa', async () => {
+      const { service, calls } = setupWithPlan([
+        plan({
+          intent: 'dish',
+          query: 'café',
+          merchantName: null,
+          filters: { type: null, at: null },
+          sort: 'relevance',
+          near: false,
+        }),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'un café' });
+
+      expect(result.plan?.intent).toBe('dish');
+      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+    });
   });
 });
