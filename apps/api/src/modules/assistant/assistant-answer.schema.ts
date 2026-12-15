@@ -10,7 +10,8 @@ const recommendationSchema = z.strictObject({
 export const assistantModelAnswerSchema = z
   .strictObject({
     answerable: z.boolean(),
-    // El servidor descarta `message` y arma su propio texto: puede venir vacío (#260).
+    // RN-30: el servidor descarta `message` y arma su propio texto con datos de las herramientas,
+    // así que puede venir vacío (#260). La barrera de RN-30 son los ids y la coherencia de abajo.
     message: z.string().trim().max(400),
     recommendations: z.array(recommendationSchema).max(3),
   })
