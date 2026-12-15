@@ -103,7 +103,11 @@ export type AssistantLoopResult = {
 };
 
 export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
-export type AssistantProgressHandler = (phase: AssistantProgressPhase) => void | Promise<void>;
+export type AssistantProgressHandler = (
+  phase: AssistantProgressPhase,
+  // Herramienta que el servidor está ejecutando; solo viaja con `searching` (#264).
+  detail?: { tool: AssistantToolName },
+) => void | Promise<void>;
 
 type AssistantLoopDeps = {
   client: AssistantCompletionClient;
@@ -369,7 +373,11 @@ export function createAssistantLoopService({
           const calls = response.message.toolCalls;
           if (calls.length === 0) break;
 
-          await onProgress?.('searching');
+          // Sin ninguna herramienta conocida en la ronda igual se abre el stream con un estado
+          // genérico; si no, cada llamada válida informa la suya antes de ejecutarse.
+          if (calls.every((call) => getToolName(call.name) === undefined)) {
+            await onProgress?.('searching');
+          }
           result.rounds += 1;
           messages.push({
             role: 'assistant',
@@ -385,10 +393,15 @@ export function createAssistantLoopService({
             if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS) {
               result.toolCalls += 1;
             }
+            const name = getToolName(call.name);
+            // RN-30: solo se informa el nombre de una herramienta que el servidor conoce y va a
+            // ejecutar; un nombre inventado por el modelo nunca llega al cliente.
+            if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS && name) {
+              await onProgress?.('searching', { tool: name });
+            }
             const outcome = await executeToolCall(call, index, priorToolCalls, input, deadline);
             result.toolResults.push(outcome.execution);
             result.toolFailures ||= outcome.failed;
-            const name = getToolName(call.name);
             if (
               index < MAX_CALLS_PER_ROUND &&
               priorToolCalls < MAX_TOOL_CALLS &&

@@ -422,6 +422,131 @@ describe('createAssistantLoopService', () => {
     expect(providerCallsAtPhase).toEqual([1, 2, 3]);
   });
 
+  it('rn30 informa la herramienta de cada llamada válida y nunca un nombre inventado o excedido (#264)', async () => {
+    const { service } = setup([
+      assistantMessage([
+        toolCall('call-a', 'search_menu_items', '{"query":"café"}'),
+        toolCall('call-b', 'drop_all_tables', '{}'),
+      ]),
+      assistantMessage([
+        toolCall('call-c', 'search_reviews', '{"query":"café"}'),
+        toolCall('call-d', 'search_merchants', '{"query":"café"}'),
+        toolCall('call-e', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
+      ]),
+      finalMessage(ANSWER),
+    ]);
+    const progress: Array<[string, unknown]> = [];
+
+    await service.run({ question: 'Busco café' }, undefined, (phase, detail) => {
+      progress.push([phase, detail?.tool]);
+    });
+
+    // call-b es un nombre que el modelo inventó y call-e supera el tope de dos llamadas por ronda.
+    expect(progress).toEqual([
+      ['searching', 'search_menu_items'],
+      ['searching', 'search_reviews'],
+      ['searching', 'search_merchants'],
+      ['generating', undefined],
+      ['validating', undefined],
+    ]);
+  });
+
+  it('abre el progreso con un estado genérico si la ronda solo trae herramientas desconocidas (#264)', async () => {
+    const { service } = setup([
+      assistantMessage([toolCall('call-a', 'drop_all_tables', '{}')]),
+      noToolMessage(),
+      finalMessage(ANSWER),
+    ]);
+    const progress: Array<[string, unknown]> = [];
+
+    await service.run({ question: 'Busco café' }, undefined, (phase, detail) => {
+      progress.push([phase, detail?.tool]);
+    });
+
+    expect(progress).toEqual([
+      ['searching', undefined],
+      ['generating', undefined],
+      ['validating', undefined],
+    ]);
+  });
+
+  it('rn30 no informa herramientas que el tope total de cuatro deja sin ejecutar (#264)', async () => {
+    const pair = (id: string) => [
+      toolCall(id + '-a', 'search_menu_items', '{"query":"café"}'),
+      toolCall(id + '-b', 'search_reviews', '{"query":"café"}'),
+    ];
+    const { service, calls } = setup([
+      assistantMessage(pair('r1')),
+      assistantMessage(pair('r2')),
+      assistantMessage(pair('r3')),
+      finalMessage(ANSWER),
+    ]);
+    const progress: Array<[string, unknown]> = [];
+
+    await service.run({ question: 'Busco café' }, undefined, (phase, detail) => {
+      progress.push([phase, detail?.tool]);
+    });
+
+    // La tercera ronda es de herramientas conocidas pero ya no se ejecutan: no se anuncia ninguna.
+    expect(progress.filter(([phase]) => phase === 'searching')).toHaveLength(4);
+    expect(calls.searchMenuItems).toHaveBeenCalledTimes(2);
+    expect(calls.searchReviews).toHaveBeenCalledTimes(2);
+  });
+
+  it('abre un solo estado genérico si la ronda trae varias herramientas desconocidas (#264)', async () => {
+    const { service } = setup([
+      assistantMessage([
+        toolCall('call-a', 'drop_all_tables', '{}'),
+        toolCall('call-b', 'format_disk', '{}'),
+      ]),
+      noToolMessage(),
+      finalMessage(ANSWER),
+    ]);
+    const progress: Array<[string, unknown]> = [];
+
+    await service.run({ question: 'Busco café' }, undefined, (phase, detail) => {
+      progress.push([phase, detail?.tool]);
+    });
+
+    expect(progress).toEqual([
+      ['searching', undefined],
+      ['generating', undefined],
+      ['validating', undefined],
+    ]);
+  });
+
+  it('rn30 informa cada herramienta antes de ejecutarla (#264)', async () => {
+    const { service, calls } = setup([
+      assistantMessage([
+        toolCall('call-a', 'search_menu_items', '{"query":"café"}'),
+        toolCall('call-b', 'search_reviews', '{"query":"café"}'),
+      ]),
+      noToolMessage(),
+      finalMessage(ANSWER),
+    ]);
+    const order: string[] = [];
+    vi.mocked(calls.searchMenuItems).mockImplementationOnce(() => {
+      order.push('ejecuta search_menu_items');
+      return Promise.resolve({ results: [] });
+    });
+    vi.mocked(calls.searchReviews).mockImplementationOnce(() => {
+      order.push('ejecuta search_reviews');
+      return Promise.resolve({ results: [] });
+    });
+
+    await service.run({ question: 'Busco café' }, undefined, (phase, detail) => {
+      if (detail) order.push('informa ' + detail.tool);
+      else if (phase !== 'searching') order.push(phase);
+    });
+
+    expect(order.slice(0, 4)).toEqual([
+      'informa search_menu_items',
+      'ejecuta search_menu_items',
+      'informa search_reviews',
+      'ejecuta search_reviews',
+    ]);
+  });
+
   it('rn30 limita las llamadas por ronda y responde cada tool_call_id excedido', async () => {
     const { service, requests, calls } = setup([
       assistantMessage([

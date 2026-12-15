@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Mientras el asistente busca, la pantalla dice qué está haciendo de verdad (#264): "Buscando platos en los menús…", "Buscando comercios…", "Leyendo reseñas de clientes…" o "Revisando la ficha del comercio…". El evento `status` del SSE suma `tool` solo en la búsqueda, con el nombre de la herramienta que ejecuta el servidor (nunca texto del modelo, RN-30). Las tarjetas de la respuesta entran de a una, sin animación con movimiento reducido. Para desplegarlo: primero la web (Vercel) y después la API (Render).
+
 ### Corregido
 - El asistente ya no muestra "no disponible" cuando la respuesta final de Groq viene con `message` vacío o se queda sin tokens (#260). Se acepta `message` vacío (el servidor arma su propio texto), el paso final y la reparación piden `reasoning_effort: low`, suben los topes del paso final y la reparación, y un `400 json_validate_failed` se reintenta con el modelo de respaldo.
 - En el celular, el compositor del asistente ya no tapa la conversación (#259): campo y botón van en una fila, el encabezado ocupa menos y al enviar la pantalla sube hasta la pregunta. La cancelación queda en la tarjeta pendiente y el ejemplo del campo pasa a "Plato, precio o zona".

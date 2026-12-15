@@ -492,7 +492,7 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 **`10-asistente-desktop`.** Barra superior con "Asistente" activa. Columna central de unos 520 px con borde `stroke` a los lados: encabezado con "Asistente", "Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa." y la nota estática "Hasta 20 consultas por día". Los comercios citados van en **tres tarjetas en fila**. El compositor dice "Preguntar" con texto.
 
-**Estados sin diseño, resueltos en #102:** conversación vacía, progreso con fases reales del SSE (sin texto token por token), cancelación, errores previos o terminales con reintento manual, visitante redirigido al ingreso, rol no permitido y email sin verificar. No se persisten preguntas; al enviar solo viaja la pregunta actual, sin ubicación.
+**Estados sin diseño, resueltos en #102:** conversación vacía, progreso con fases reales del SSE (sin texto token por token) y, mientras busca, la herramienta que usa el servidor (#264: "Buscando platos en los menús…", "Buscando comercios…", "Leyendo reseñas de clientes…", "Revisando la ficha del comercio…"); las tarjetas de la respuesta entran de a una, sin animación si el sistema pide menos movimiento, cancelación, errores previos o terminales con reintento manual, visitante redirigido al ingreso, rol no permitido y email sin verificar. No se persisten preguntas; al enviar solo viaja la pregunta actual, sin ubicación.
 
 ### HU-12 — Escanear el QR del cliente (empleado)
 
