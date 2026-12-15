@@ -1,4 +1,5 @@
 import { fuseRankings } from '../../lib/search-ranking.ts';
+import { wallClockAt } from './merchants-hours.rules.ts';
 
 // Reglas puras de la búsqueda de comercios del asistente (#275).
 
@@ -30,4 +31,39 @@ export function rankMerchantsByText<Merchant extends RankableMerchant>({
         first.item.merchantId.localeCompare(second.item.merchantId),
     )
     .map(({ item }) => item);
+}
+
+/** Momento pedido por el usuario: día (hoy, mañana o 0 = domingo … 6 = sábado) y hora HH:mm. */
+export type AssistantMoment = { day: 'today' | 'tomorrow' | number; time: string };
+
+const MINUTES_PER_DAY = 24 * 60;
+
+/**
+ * Minuto de la semana en hora de negocio (día × 1440 + minutos) por el que se filtra "abierto".
+ * RN-40: el día y la hora salen de la zona de negocio, nunca del reloj del servidor ni de UTC.
+ * RN-41: sin momento, "abierto ahora" usa el instante actual; sin ninguno de los dos, no se filtra.
+ */
+export function resolveOpenAtWeekMinute({
+  moment,
+  openNow,
+  now,
+  timeZone,
+}: {
+  moment?: AssistantMoment | undefined;
+  openNow: boolean;
+  now: Date;
+  timeZone: string;
+}): number | undefined {
+  if (!moment && !openNow) return undefined;
+  const clock = wallClockAt(now, timeZone);
+  if (!moment) return clock.dayOfWeek * MINUTES_PER_DAY + clock.minutes;
+
+  const dayOfWeek =
+    moment.day === 'today'
+      ? clock.dayOfWeek
+      : moment.day === 'tomorrow'
+        ? (clock.dayOfWeek + 1) % 7
+        : moment.day;
+  const [hours = 0, minutes = 0] = moment.time.split(':').map(Number);
+  return dayOfWeek * MINUTES_PER_DAY + hours * 60 + minutes;
 }

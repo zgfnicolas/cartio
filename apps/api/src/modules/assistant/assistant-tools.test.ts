@@ -36,7 +36,7 @@ describe('createAssistantTools', () => {
       result: { results: [] },
     });
     expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'asado', limit: 5, near: false },
+      { query: 'asado', limit: 5, near: false, openNow: false, sort: 'relevance' },
       undefined,
     );
   });
@@ -127,7 +127,7 @@ describe('createAssistantTools', () => {
     );
 
     expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'sin TACC', limit: 5, near: true },
+      { query: 'sin TACC', limit: 5, near: true, openNow: false, sort: 'relevance' },
       merchantLocation,
     );
   });

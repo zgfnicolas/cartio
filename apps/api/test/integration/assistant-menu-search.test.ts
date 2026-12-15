@@ -176,4 +176,68 @@ describe('búsqueda de platos del asistente en PostgreSQL', () => {
     expect(results.map((row) => row.reviewCount)).toEqual([3, 3]);
     expect(results[0]?.adjustedScore).toBeGreaterThan(results[1]?.adjustedScore ?? Infinity);
   });
+
+  it('filtra por precio mínimo y máximo', async () => {
+    const merchant = await createMerchant(db);
+    await createDish(merchant, 'Milanesa chica', { priceCents: 800_000 });
+    await createDish(merchant, 'Milanesa común', { priceCents: 1_400_000 });
+    await createDish(merchant, 'Milanesa XL', { priceCents: 2_500_000 });
+
+    const search = async (extra: { minPriceCents?: number; maxPriceCents?: number }) =>
+      (await service.searchItems({ query: 'milanesa', near: false, limit: 10, ...extra })).results
+        .map((row) => row.name)
+        .toSorted();
+
+    expect(await search({ minPriceCents: 1_000_000 })).toEqual(['Milanesa XL', 'Milanesa común']);
+    expect(await search({ minPriceCents: 1_000_000, maxPriceCents: 2_000_000 })).toEqual([
+      'Milanesa común',
+    ]);
+  });
+
+  it('solo trae platos de los comercios elegibles; una lista vacía no trae ninguno', async () => {
+    const first = await createMerchant(db);
+    const second = await createMerchant(db);
+    await createDish(first, 'Milanesa del primero');
+    await createDish(second, 'Milanesa del segundo');
+
+    const search = async (merchantIds: string[]) =>
+      (
+        await service.searchItems({ query: 'milanesa', near: false, limit: 10, merchantIds })
+      ).results.map((row) => row.name);
+
+    expect(await search([second.id])).toEqual(['Milanesa del segundo']);
+    expect(await search([])).toEqual([]);
+  });
+
+  it('filtra por categoría, también con falta de ortografía', async () => {
+    const merchant = await createMerchant(db);
+    await createDish(merchant, 'Milanesa dulce de leche', {}, 'Postres');
+    await createDish(merchant, 'Milanesa con papas', {}, 'Platos principales');
+
+    const search = async (category: string) =>
+      (
+        await service.searchItems({ query: 'milanesa', category, near: false, limit: 10 })
+      ).results.map((row) => row.name);
+
+    expect(await search('postres')).toEqual(['Milanesa dulce de leche']);
+    expect(await search('postre')).toEqual(['Milanesa dulce de leche']);
+    expect(await search('postrez')).toEqual(['Milanesa dulce de leche']);
+    expect(await search('platos')).toEqual(['Milanesa con papas']);
+  });
+
+  it('ordena por precio los platos relevantes antes de cortar la lista', async () => {
+    const merchant = await createMerchant(db);
+    await createDish(merchant, 'Milanesa napolitana', { priceCents: 3_000_000 });
+    await createDish(merchant, 'Milanesa simple', { priceCents: 1_000_000 });
+    await createDish(merchant, 'Milanesa completa', { priceCents: 2_000_000 });
+
+    const { results } = await service.searchItems({
+      query: 'milanesa',
+      near: false,
+      limit: 2,
+      sort: 'price_asc',
+    });
+
+    expect(results.map((row) => row.name)).toEqual(['Milanesa simple', 'Milanesa completa']);
+  });
 });

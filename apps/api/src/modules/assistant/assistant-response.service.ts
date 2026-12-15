@@ -57,6 +57,13 @@ function merchantEvidenceFromMenu(result: AssistantMenuItemResult): MerchantEvid
     slug: result.merchantSlug,
     name: result.merchantName,
     href: `/comercios/${encodeURIComponent(result.merchantSlug)}`,
+    ...(result.merchant && {
+      typeSlug: result.merchant.typeSlug,
+      averageScore: result.merchant.averageScore,
+      reviewCount: result.merchant.reviewCount,
+      isNew: result.merchant.isNew,
+      openNow: result.merchant.openNow,
+    }),
     ...(result.distanceMeters !== undefined && { distanceMeters: result.distanceMeters }),
   };
 }

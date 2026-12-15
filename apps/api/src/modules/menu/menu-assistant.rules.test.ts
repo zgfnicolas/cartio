@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEMANTIC_MIN_SIMILARITY, rankCandidates } from './menu-assistant.rules.ts';
+import { SEMANTIC_MIN_SIMILARITY, rankCandidates, sortMenuItems } from './menu-assistant.rules.ts';
 
 function candidate(menuItemId: string, adjustedScore: number, cosineDistance: number | null) {
   return { menuItemId, adjustedScore, cosineDistance };
@@ -89,5 +89,48 @@ describe('rankCandidates', () => {
     });
 
     expect(ranked.map((item) => item.menuItemId)).toEqual(['a', 'b']);
+  });
+});
+
+describe('sortMenuItems', () => {
+  const item = (
+    menuItemId: string,
+    priceCents: number,
+    adjustedScore: number,
+    distance?: number,
+  ) => ({
+    menuItemId,
+    priceCents,
+    adjustedScore,
+    ...(distance !== undefined && { distanceMeters: distance }),
+  });
+  const items = [item('a', 3000, 3.5, 900), item('b', 1000, 4.5, 200), item('c', 2000, 4.9)];
+  const ids = (sorted: { menuItemId: string }[]) => sorted.map((row) => row.menuItemId);
+
+  it('"relevance" respeta el orden de la búsqueda', () => {
+    expect(ids(sortMenuItems(items, 'relevance'))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('ordena por precio, ascendente y descendente', () => {
+    expect(ids(sortMenuItems(items, 'price_asc'))).toEqual(['b', 'c', 'a']);
+    expect(ids(sortMenuItems(items, 'price_desc'))).toEqual(['a', 'c', 'b']);
+  });
+
+  it('rn15 ordena por puntaje ajustado', () => {
+    expect(ids(sortMenuItems(items, 'score'))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('ordena por cercanía y deja al final los que no tienen distancia', () => {
+    expect(ids(sortMenuItems(items, 'distance'))).toEqual(['b', 'a', 'c']);
+  });
+
+  it('un empate se desempata por puntaje ajustado y después por id', () => {
+    const tied = [item('x', 1000, 3), item('y', 1000, 4), item('w', 1000, 4)];
+    expect(ids(sortMenuItems(tied, 'price_asc'))).toEqual(['w', 'y', 'x']);
+  });
+
+  it('no modifica la lista original', () => {
+    sortMenuItems(items, 'price_asc');
+    expect(ids(items)).toEqual(['a', 'b', 'c']);
   });
 });

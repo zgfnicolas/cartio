@@ -1,3 +1,4 @@
+import { NEARBY_DEFAULT_RADIUS_METERS } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createMerchantAssistantService } from './merchants-assistant.service.ts';
 
@@ -23,6 +24,8 @@ describe('createMerchantAssistantService', () => {
         ],
       }),
       findPublicSummaryById: vi.fn(),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
     };
     const service = createMerchantAssistantService({
       repository,
@@ -59,6 +62,8 @@ describe('createMerchantAssistantService', () => {
   it('devuelve una ficha pública por id solo cuando el comercio está activo', async () => {
     const repository = {
       searchActive: vi.fn(),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
       findPublicSummaryById: vi.fn().mockResolvedValue({
         merchantId: 'merchant-id',
         slug: 'cafe',
@@ -117,6 +122,8 @@ describe('createMerchantAssistantService', () => {
         ],
       }),
       findPublicSummaryById: vi.fn(),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
     };
     const service = createMerchantAssistantService({ repository });
 
@@ -145,6 +152,8 @@ describe('createMerchantAssistantService', () => {
         fuzzy: [merchant('por-palabra', 3.1), merchant('con-falta', 4.9)],
       }),
       findPublicSummaryById: vi.fn(),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
     };
     const service = createMerchantAssistantService({ repository });
 
@@ -166,6 +175,8 @@ describe('createMerchantAssistantService', () => {
     const repository = {
       searchActive: vi.fn().mockResolvedValue({ primary: [], fuzzy: [] }),
       findPublicSummaryById: vi.fn(),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
     };
     const service = createMerchantAssistantService({ repository });
 
@@ -180,9 +191,81 @@ describe('createMerchantAssistantService', () => {
     const repository = {
       searchActive: vi.fn(),
       findPublicSummaryById: vi.fn().mockResolvedValue(undefined),
+      findEligibleIds: vi.fn(),
+      findPublicSummariesByIds: vi.fn(),
     };
     const service = createMerchantAssistantService({ repository });
 
     await expect(service.getPublicSummary('merchant-id')).resolves.toBeNull();
+  });
+});
+
+describe('filtros cruzados del comercio (#276)', () => {
+  const base = {
+    searchActive: vi.fn(),
+    findPublicSummaryById: vi.fn(),
+    findPublicSummariesByIds: vi.fn(),
+  };
+  const now = () => new Date('2026-12-13T18:00:00.000Z'); // domingo 15:00 en Argentina
+
+  it('pasa precio, servicios, medios de pago y puntaje al repositorio', async () => {
+    const findEligibleIds = vi.fn().mockResolvedValue(['a', 'b']);
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds },
+      now,
+    });
+
+    const ids = await service.findEligibleMerchantIds({
+      type: 'cafe',
+      openNow: false,
+      near: false,
+      priceRanges: [1, 2],
+      services: ['wifi'],
+      paymentMethods: ['debit'],
+      minScore: 4,
+    });
+
+    expect(ids).toEqual(['a', 'b']);
+    expect(findEligibleIds).toHaveBeenCalledWith(
+      {
+        type: 'cafe',
+        minScore: 4,
+        priceRanges: [1, 2],
+        services: ['wifi'],
+        paymentMethods: ['debit'],
+        radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+      },
+      200,
+    );
+  });
+
+  it('rn41 "el domingo a la noche" filtra por el minuto de la semana pedido', async () => {
+    const findEligibleIds = vi.fn().mockResolvedValue([]);
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds },
+      now,
+    });
+
+    await service.findEligibleMerchantIds({
+      openNow: false,
+      near: false,
+      at: { day: 0, time: '21:00' },
+    });
+
+    expect(findEligibleIds).toHaveBeenCalledWith(
+      expect.objectContaining({ openAtWeekMinute: 21 * 60 }),
+      200,
+    );
+  });
+
+  it('sin filtros del comercio no restringe los platos (undefined)', async () => {
+    const findEligibleIds = vi.fn();
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds },
+      now,
+    });
+
+    expect(await service.findEligibleMerchantIds({ openNow: false, near: false })).toBeUndefined();
+    expect(findEligibleIds).not.toHaveBeenCalled();
   });
 });

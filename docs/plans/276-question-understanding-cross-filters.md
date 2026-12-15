@@ -45,7 +45,7 @@ Al terminar cada fase me detengo para que se revise.
    resultado en "Línea de base".
 2. **Categoría (hecha).** Migración de `menu_categories` (columna generada `search_tsv` e índice de
    trigramas), búsqueda de platos por categoría, tests y `eval:search`.
-3. **Filtros cruzados.** Esquemas de las herramientas, servicios, composición en el módulo
+3. **Filtros cruzados (hecha).** Esquemas de las herramientas, servicios, composición en el módulo
    `assistant`, regla de día y hora, tests por filtro.
 4. **Plan y bucle.** Esquema y reglas del plan, la llamada de plan, 3 rondas y 6 llamadas,
    prompt y orden por `sort`. Tests por intención y del bucle.
@@ -111,3 +111,15 @@ Faltas de ortografía: 68 % → 82 %. "hamburgesa": 0 → 4 aciertos de 5.
 
 Sin aplicar todavía en `cartio-dev` ni `cartio-prod` (lo hace una persona, con el pooler en modo sesión, antes
 de desplegar la API).
+
+## Resultado de la fase 3 (filtros cruzados)
+
+- `search_merchants` y `search_menu_items` aceptan `priceRanges`, `services`, `paymentMethods`, `minScore`,
+  `type`, `openNow` y `at` (día y hora). Los platos suman `minPriceCents`, `category` y `sort`
+  (`relevance`, `price_asc`, `price_desc`, `score`, `distance`). Todo se resuelve en SQL.
+- `at` se convierte con la zona de negocio (`resolveOpenAtWeekMinute`, RN-40/RN-41); el modelo no calcula fechas.
+- `assistant-search.service.ts` compone los servicios de menú y de comercios: primero los comercios elegibles,
+  después los platos solo en ellos, y cada plato trae los datos de su comercio (tipo, rango, abierto, puntaje).
+  Las tarjetas de plato usan esos datos.
+- `sort` reordena todos los platos relevantes antes de cortar la lista.
+- Sin migración nueva. `eval:search` sigue cumpliendo sus pisos. Todavía no se usa desde el plan (fase 4).

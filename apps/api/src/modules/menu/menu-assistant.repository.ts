@@ -6,6 +6,7 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -21,6 +22,11 @@ export type MenuAssistantSearchFilters = {
   /** Texto de la consulta ya normalizado (`normalizeSearchText`): va a la búsqueda por palabras y a los trigramas. */
   text: string;
   maxPriceCents?: number;
+  minPriceCents?: number;
+  /** Solo platos de estos comercios (ya filtrados por tipo, horario, servicios…). */
+  merchantIds?: readonly string[];
+  /** Categoría pedida ("postres"), normalizada: coincide por palabras o por trigramas. */
+  category?: string;
   location?: MerchantLocation;
   radiusMeters: number;
   candidateLimit: number;
@@ -89,6 +95,23 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
       ];
       if (filters.maxPriceCents !== undefined) {
         conditions.push(lte(menuItems.priceCents, filters.maxPriceCents));
+      }
+
+      if (filters.minPriceCents !== undefined) {
+        conditions.push(gte(menuItems.priceCents, filters.minPriceCents));
+      }
+      if (filters.merchantIds) {
+        // Sin comercios elegibles no hay platos: inArray vacío no es válido en SQL.
+        conditions.push(
+          filters.merchantIds.length > 0
+            ? inArray(menuItems.merchantId, [...filters.merchantIds])
+            : sql`false`,
+        );
+      }
+      if (filters.category) {
+        conditions.push(
+          sql`(${menuCategories.searchTsv} @@ ${anyWordTsQuery(filters.category)} OR ${gte(trigramSimilarity(filters.category, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
+        );
       }
 
       const origin = filters.location
