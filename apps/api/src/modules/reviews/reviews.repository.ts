@@ -6,7 +6,7 @@ import type {
   UpdateReviewRequest,
   WaitTime,
 } from '@cartio/shared';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   menuItems,
@@ -486,7 +486,10 @@ export function createReviewsRepository(db: Db) {
       return review;
     },
 
-    async listReviewsMissingEmbeddings(limit: number): Promise<ReviewEmbeddingSource[]> {
+    async listReviewsMissingEmbeddings(
+      limit: number,
+      afterId?: string,
+    ): Promise<ReviewEmbeddingSource[]> {
       return db
         .select({ id: reviews.id, title: reviews.title, body: reviews.body })
         .from(reviews)
@@ -495,6 +498,7 @@ export function createReviewsRepository(db: Db) {
             isNull(reviews.embedding),
             eq(reviews.status, 'published'),
             isNull(reviews.deletedAt),
+            afterId === undefined ? undefined : gt(reviews.id, afterId),
           ),
         )
         .orderBy(asc(reviews.id))
