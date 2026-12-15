@@ -423,20 +423,20 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
   const questionLength = useWatch({ control, name: 'question' })?.length ?? 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-[32.5rem] flex-1 flex-col border-ink px-4 py-6 md:border-x-2 md:px-6 md:py-8">
-      <header className="flex flex-col gap-2 border-b-2 border-ink pb-4">
+    <main className="mx-auto flex w-full max-w-[32.5rem] flex-1 flex-col border-ink px-4 py-4 md:border-x-2 md:px-6 md:py-8">
+      <header className="flex flex-col gap-1 border-b-2 border-ink pb-3 md:gap-2 md:pb-4">
         <ScreenHeading focusOnMount>Asistente</ScreenHeading>
         <p className="text-sm text-ink-muted">
           Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa.
+          <span className="block font-mono text-xs md:mt-2">Hasta 20 consultas por día</span>
         </p>
-        <p className="font-mono text-xs text-ink-muted">Hasta 20 consultas por día</p>
       </header>
 
       <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
         {announcement}
       </div>
 
-      <section aria-label="Conversación" className="flex flex-1 flex-col gap-5 py-5">
+      <section aria-label="Conversación" className="flex flex-1 flex-col gap-5 py-4 md:py-5">
         {visibleTurns.length === 0 && profile?.role === 'customer' && !user.isError && (
           <div className="flex flex-1 items-center justify-center">
             <EmptyState
