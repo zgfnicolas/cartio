@@ -184,7 +184,7 @@ function TerminalView({
     return (
       <div className="flex flex-col gap-4">
         <p className="break-words">{turn.message}</p>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
           {turn.recommendations.map((card, index) => (
             <AssistantRecommendationCard key={card.merchantId} card={card} index={index} />
           ))}
