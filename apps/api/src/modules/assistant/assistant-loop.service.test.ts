@@ -817,7 +817,7 @@ describe('createAssistantLoopService', () => {
       return { ...base, service };
     }
 
-    it('ejecuta la herramienta del plan y responde sin otra ronda si hay resultados', async () => {
+    it('rn31 ejecuta la herramienta del plan y responde sin otra ronda si hay resultados', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({
           intent: 'dish',
@@ -875,7 +875,7 @@ describe('createAssistantLoopService', () => {
       expect(calls.searchMerchants).not.toHaveBeenCalled();
     });
 
-    it('si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
+    it('rn31 si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({ intent: 'merchant', query: 'parrilla' }),
         assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"asado"}')]),
@@ -892,7 +892,7 @@ describe('createAssistantLoopService', () => {
       expect(requests[1]?.tools).toBeDefined();
     });
 
-    it('un plan inválido no es un error: el modelo elige las herramientas como antes', async () => {
+    it('rn30 un plan inválido no es un error: el modelo elige las herramientas como antes', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({ intent: 'inventada', query: 'café' }),
         assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
@@ -908,7 +908,7 @@ describe('createAssistantLoopService', () => {
       expect(requests).toHaveLength(4);
     });
 
-    it('un plan con filtros que la herramienta rechaza vuelve al modelo en vez de fallar', async () => {
+    it('rn30 un plan con filtros inválidos no ejecuta la herramienta y vuelve al modelo', async () => {
       const { service, calls } = setupWithPlan([
         plan({ intent: 'dish', query: 'café', filters: { services: ['jacuzzi'] } }),
         noToolMessage(),

@@ -269,3 +269,56 @@ describe('filtros cruzados del comercio (#276)', () => {
     expect(findEligibleIds).not.toHaveBeenCalled();
   });
 });
+
+describe('getSummaries (#276)', () => {
+  const row = (
+    merchantId: string,
+    openingHours: Array<{ dayOfWeek: number; opensAt: string; closesAt: string }>,
+    reviewCount: number,
+  ) => ({
+    merchantId,
+    slug: merchantId,
+    name: merchantId,
+    typeSlug: 'restaurant',
+    description: null,
+    address: 'Calle 1',
+    priceRange: 2,
+    services: [],
+    paymentMethods: [],
+    scoreSum: reviewCount * 4,
+    reviewCount,
+    adjustedScore: 4,
+    openingHours,
+  });
+
+  it('rn41 arma tipo, rango, abierto ahora y puntaje de cada comercio con el reloj de Argentina', async () => {
+    const findPublicSummariesByIds = vi
+      .fn()
+      .mockResolvedValue([
+        row('abierto', [{ dayOfWeek: 0, opensAt: '11:00', closesAt: '23:00' }], 8),
+        row('cerrado', [{ dayOfWeek: 0, opensAt: '19:00', closesAt: '23:00' }], 1),
+      ]);
+    const service = createMerchantAssistantService({
+      repository: {
+        searchActive: vi.fn(),
+        findPublicSummaryById: vi.fn(),
+        findEligibleIds: vi.fn(),
+        findPublicSummariesByIds,
+      },
+      now: () => new Date('2026-12-13T18:00:00.000Z'), // domingo 15:00 en Argentina
+    });
+
+    const summaries = await service.getSummaries(['abierto', 'cerrado']);
+
+    expect(findPublicSummariesByIds).toHaveBeenCalledWith(['abierto', 'cerrado']);
+    expect(summaries.get('abierto')).toMatchObject({
+      typeSlug: 'restaurant',
+      priceRange: 2,
+      openNow: true,
+      averageScore: 4,
+      reviewCount: 8,
+      isNew: false,
+    });
+    expect(summaries.get('cerrado')).toMatchObject({ openNow: false, isNew: true });
+  });
+});

@@ -32,6 +32,8 @@ export type MerchantAssistantSearchInput = MerchantAssistantFilterInput & {
   limit: number;
 };
 
+// Tope de comercios elegibles para cruzar con platos. Si un filtro deja más, el corte es por id:
+// con el catálogo actual sobra; si crece, hay que paginar o pasar el filtro a la consulta de platos.
 const ELIGIBLE_MERCHANTS_LIMIT = 200;
 
 type Dependencies = {

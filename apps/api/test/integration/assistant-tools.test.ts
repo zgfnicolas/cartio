@@ -328,6 +328,76 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     expect(await search({ priceRanges: [4] })).toEqual([]);
   });
 
+  it('filtra comercios por puntaje mínimo, con el borde exacto y sin contar los "Nuevo"', async () => {
+    await createTestMerchant({ name: 'Justo en el borde', scoreSum: 12, reviewCount: 3 }); // 4,0
+    await createTestMerchant({ name: 'Por debajo', scoreSum: 11, reviewCount: 3 }); // 3,7
+    await createTestMerchant({ name: 'Nuevo con buen puntaje', scoreSum: 10, reviewCount: 2 });
+
+    const response = await setupTools().execute('search_merchants', { minScore: 4, limit: 10 });
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_merchants' });
+    if (response.ok && response.tool === 'search_merchants') {
+      expect(response.result.results.map((row) => row.name)).toEqual(['Justo en el borde']);
+    }
+  });
+
+  it('los platos cercanos solo salen de comercios dentro del radio, con los filtros del comercio', async () => {
+    const nearby = await createTestMerchant({
+      name: 'Cerca',
+      services: ['wifi'],
+      location: { x: -58.834, y: -27.467 },
+    });
+    const far = await createTestMerchant({
+      name: 'Lejos',
+      services: ['wifi'],
+      location: { x: -58.6, y: -27.467 },
+    });
+    for (const merchant of [nearby, far]) {
+      await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });
+    }
+
+    const response = await setupTools().execute(
+      'search_menu_items',
+      { query: 'asado', near: true, services: ['wifi'] },
+      { location: { longitude: -58.834, latitude: -27.467 } },
+    );
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
+    if (response.ok && response.tool === 'search_menu_items') {
+      expect(response.result.results.map((row) => row.merchantName)).toEqual(['Cerca']);
+    }
+  });
+
+  it('los resúmenes del comercio no incluyen comercios desactivados y traen sus horarios', async () => {
+    const active = await createTestMerchant({ name: 'Activo' });
+    const inactive = await createTestMerchant({ name: 'Inactivo', active: false });
+    await db.insert(openingHours).values({
+      merchantId: active.id,
+      dayOfWeek: 4,
+      opensAt: '11:00',
+      closesAt: '18:00',
+    });
+    const repository = createMerchantAssistantRepository(db);
+
+    const rows = await repository.findPublicSummariesByIds([active.id, inactive.id]);
+
+    expect(rows.map((row) => row.name)).toEqual(['Activo']);
+    expect(rows[0]?.openingHours).toHaveLength(1);
+    expect(await repository.findPublicSummariesByIds([])).toEqual([]);
+  });
+
+  it('con más comercios elegibles que el tope, los ids salen en un orden determinista', async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      ids.push((await createTestMerchant({ name: `Comercio ${index}` })).id);
+    }
+    const repository = createMerchantAssistantRepository(db);
+
+    const limited = await repository.findEligibleIds({ radiusMeters: 1000 }, 2);
+
+    expect(limited).toEqual(ids.toSorted().slice(0, 2));
+  });
+
   it('un filtro del comercio sin ningún comercio elegible no devuelve platos', async () => {
     const merchant = await createTestMerchant({ services: ['wifi'] });
     await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });

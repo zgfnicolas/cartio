@@ -457,6 +457,7 @@ export function createAssistantLoopService({
             result.answer = { answerable: false, message: '', recommendations: [] };
             return result;
           }
+          // RN-31: esta es la primera de las tres rondas; la ejecuta el servidor, no el modelo.
           const call = {
             id: 'plan-1',
             name: planned.name,

@@ -30,6 +30,7 @@ export function parsePlan(content: string | null): AssistantPlan | undefined {
 
 export type PlannedToolCall = { name: string; arguments: Record<string, unknown> };
 
+// RN-30: el plan del modelo solo elige herramienta y filtros; los datos salen de la herramienta.
 /**
  * Traduce el plan a la herramienta que ejecuta el servidor. Los argumentos igual pasan por el
  * esquema de la herramienta: un plan con filtros inválidos se rechaza ahí, no acá.
@@ -88,6 +89,7 @@ export function planToToolCall(plan: AssistantPlan, question: string): PlannedTo
   }
 }
 
+// RN-31: define cuándo se gastan las rondas 2 y 3 (máximo tres rondas en total).
 /**
  * Después de la herramienta del plan, ¿el modelo puede afinar con más rondas? Solo si hace falta:
  * una pregunta sobre un comercio (sigue con `get_merchant`) o una búsqueda que no trajo nada

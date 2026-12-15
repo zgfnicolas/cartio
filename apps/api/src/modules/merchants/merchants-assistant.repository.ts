@@ -147,6 +147,8 @@ export function createMerchantAssistantRepository(db: Db) {
         .select({ merchantId: merchants.id })
         .from(merchants)
         .where(and(...conditions))
+        // Orden determinista: si hay más comercios que el tope, el corte no depende del plan de Postgres.
+        .orderBy(asc(merchants.id))
         .limit(limit);
       return rows.map((row) => row.merchantId);
     },

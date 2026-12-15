@@ -222,7 +222,8 @@ Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administr
 
 ### RN-30 — Solo datos del sistema
 El asistente responde únicamente con comercios, productos y reseñas que existen en la base, citando cada uno. Si no hay datos, lo dice. El texto de las reseñas se trata como dato, nunca como instrucción.
-- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15) entre los resultados relevantes de la búsqueda: un plato bien puntuado pero sin relación con lo pedido no entra.
+- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15) entre los resultados relevantes de la búsqueda: un plato bien puntuado pero sin relación con lo pedido no entra. El orden pedido (más barato, más caro, mejor puntuado) lo define el plan de la pregunta; si el plan no es válido, se usa una expresión sobre la pregunta solo para "el mejor".
+- **Plan de la pregunta (#276):** la primera llamada al modelo devuelve un plan (intención y filtros) que el servidor valida con Zod y solo usa para elegir la herramienta y sus filtros; los datos siguen saliendo de las herramientas.
 - **Qué devuelven las herramientas:** solo comercios activos, productos no archivados y reseñas publicadas y no borradas. De cada reseña va solo el texto y los puntajes, sin datos del autor (ni nombre, ni ids de usuario, ni email).
 - **Validación:** el servidor comprueba que cada comercio y producto citado en la respuesta haya salido de las herramientas.
 - Las preferencias del usuario (vegano, sin TACC) no se usan en el MVP.
