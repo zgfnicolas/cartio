@@ -18,8 +18,9 @@ import { cashierPath, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 /**
- * Barra inferior del panel en el celular (`07-menu-editor-mobile`): Menú · Sellos · Caja ·
- * Empleados · Más. "Más" no está diseñado: abre el resto de los destinos del panel.
+ * Barra inferior del panel en el celular: Menú · Sellos · Caja · Más. El tablero
+ * `07-menu-editor-mobile` dibuja además "Empleados", que con cinco lugares quedaba apretado y se
+ * recortaba en pantallas angostas (#258). "Más" no está diseñado: abre el resto de los destinos del panel.
  */
 export function OwnerBottomNav({
   merchantId,
@@ -32,16 +33,13 @@ export function OwnerBottomNav({
   const find = (id: string) => items.find((item) => item.id === id);
   const menu = find('owner-menu');
   const program = find('owner-program');
-  const staff = find('owner-staff');
-  const rest = items.filter((item) => ![menu, program, staff].includes(item));
+  const rest = items.filter((item) => ![menu, program].includes(item));
   const bar = [
     menu,
     program && { ...program, label: 'Sellos' },
     { id: 'owner-cashier', label: 'Caja', href: cashierPath(merchantId), icon: QrCode },
-    staff,
   ].flatMap((item) => (item ? [{ current: false, ...item }] : []));
-  const links = [
-    ...rest,
+  const exits = [
     { id: 'switch-merchant', label: 'Cambiar de comercio', href: routes.ownerPanel },
     { id: 'profile', label: 'Volver a mi perfil', href: routes.profile },
   ];
@@ -57,7 +55,7 @@ export function OwnerBottomNav({
           )}
         >
           <Ellipsis aria-hidden="true" className="size-6" />
-          Más
+          <span className="max-w-full truncate">Más</span>
         </BottomSheetTrigger>
       </BottomNav>
       <BottomSheetContent aria-describedby={undefined}>
@@ -66,12 +64,29 @@ export function OwnerBottomNav({
         </BottomSheetHeader>
         <BottomSheetBody>
           <ul className="flex flex-col gap-2">
-            {links.map((link) => (
+            {rest.map(({ id, href, label, icon: Icon, current }) => (
+              <li key={id}>
+                <Link
+                  href={href}
+                  aria-current={current ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center gap-3 rounded-md px-3 font-semibold',
+                    current && 'bg-blue-soft',
+                  )}
+                  onClick={() => setOpen(false)}
+                >
+                  <Icon aria-hidden="true" className="size-6 shrink-0" />
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-2 flex flex-col gap-2 border-t-2 border-line-muted pt-2">
+            {exits.map((link) => (
               <li key={link.id}>
                 <Link
                   href={link.href}
-                  aria-current={'current' in link && link.current ? 'page' : undefined}
-                  className="flex min-h-11 items-center font-semibold"
+                  className="flex min-h-11 items-center px-3 font-semibold"
                   onClick={() => setOpen(false)}
                 >
                   {link.label}
