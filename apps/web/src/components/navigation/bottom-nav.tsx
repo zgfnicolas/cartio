@@ -15,10 +15,10 @@ export type BottomNavProps = {
 };
 
 /**
- * Lo que la barra inferior le deja libre al contenido: 60 px más el borde y la zona segura de la
- * PWA instalada. El layout lo usa como `padding-bottom` para que la barra no tape nada.
+ * Lo que la barra inferior le deja libre al contenido. El layout lo usa como `padding-bottom` para
+ * que la barra no tape nada; vale 0 mientras la barra está oculta por el teclado (`globals.css`).
  */
-export const bottomNavOffsetClass = 'pb-[calc(3.875rem+env(safe-area-inset-bottom))] md:pb-0';
+export const bottomNavOffsetClass = 'pb-(--bottom-nav-offset) md:pb-0';
 
 function BottomNavLink({
   href,
@@ -58,7 +58,8 @@ export function BottomNav({ items, account, children }: BottomNavProps) {
     <nav
       aria-label="Principal, barra inferior"
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-paper md:hidden',
+        'bottom-nav fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-paper md:hidden',
+        'motion-safe:transition-[translate] motion-safe:duration-150',
         'pb-[env(safe-area-inset-bottom)]',
       )}
     >

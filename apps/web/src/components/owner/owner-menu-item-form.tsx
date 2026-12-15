@@ -272,7 +272,7 @@ export function OwnerMenuItemForm({
               {saveError}
             </p>
           )}
-          <div className="fixed inset-x-0 bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap gap-2 border-t-2 border-ink bg-paper px-4 py-2 md:bottom-0 xl:static xl:border-0 xl:px-0">
+          <div className="fixed inset-x-0 bottom-(--bottom-nav-offset) z-30 flex flex-wrap gap-2 border-t-2 border-ink bg-paper px-4 py-2 md:bottom-0 xl:static xl:border-0 xl:px-0">
             <Button type="submit" loading={busy}>
               Guardar producto
             </Button>
