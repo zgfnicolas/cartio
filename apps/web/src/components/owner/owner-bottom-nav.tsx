@@ -19,8 +19,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * Barra inferior del panel en el celular: Menú · Sellos · Caja · Más. El tablero
- * `07-menu-editor-mobile` dibuja además "Empleados", que con cinco lugares no entraba en 320 px
- * (#258). "Más" no está diseñado: abre el resto de los destinos del panel.
+ * `07-menu-editor-mobile` dibuja además "Empleados", que con cinco lugares quedaba apretado y se
+ * recortaba en pantallas angostas (#258). "Más" no está diseñado: abre el resto de los destinos del panel.
  */
 export function OwnerBottomNav({
   merchantId,

@@ -146,7 +146,7 @@ Es la que implementa [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.
 
 Detalles de cada barra:
 
-- **Barra inferior:** `paper`, borde superior `stroke`, hasta cuatro lugares (contando la cuenta o "Más") en grilla de igual ancho, de 60 px de alto. En pantallas táctiles se oculta mientras un campo tiene el foco, para que el teclado no deje el botón del formulario tapado (fila 57). Encender Inicio daría cinco lugares al cliente: **decisión abierta** (fusionarlo con Comercios o dejarlo solo en la barra superior). Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px. El destino actual lleva fondo `blue-soft` y `aria-current="page"`. Íconos que se ven en los tableros: Inicio (casa), Comercios (tienda), Asistente (destellos), Mis sellos (cartón), Perfil (persona); en el panel: Menú (documento), Sellos (tilde en círculo), Caja (QR), Empleados (personas), Más (tres puntos).
+- **Barra inferior:** `paper`, borde superior `stroke`, hasta cuatro lugares (contando la cuenta o "Más") en grilla de igual ancho, de 60 px de alto. En pantallas táctiles se oculta mientras un campo tiene el foco, para que el teclado no deje el botón del formulario tapado (fila 57). El cliente hoy muestra cuatro porque Inicio está apagado; encenderlo daría cinco: **decisión abierta** (fusionarlo con Comercios o dejarlo solo en la barra superior). Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px. El destino actual lleva fondo `blue-soft` y `aria-current="page"`. Íconos que se ven en los tableros: Inicio (casa), Comercios (tienda), Asistente (destellos), Mis sellos (cartón), Perfil (persona); en el panel: Menú (documento), Sellos (tilde en círculo), Caja (QR), Más (tres puntos); dentro de "Más", Empleados (personas).
 - **Barra superior del cliente:** `paper`, borde inferior `stroke`, 72 px de alto. Logo a la izquierda, destinos centrados en Inter 500 de 15 px y el avatar a la derecha. El destino actual es una píldora `blue-soft` con borde `stroke` (`02-home-desktop`, `04-carton-desktop`, `05-sello-desktop`).
 - **Panel lateral:** columna `paper` de unos 250 px con borde derecho `stroke`. Destinos en `body`, con el actual en una caja con fondo de color, borde `stroke` y `shadow-sm`. El color del actual no es igual en todos los tableros (ver [Inconsistencias](#inconsistencias-dentro-del-artefacto)).
 - **Cómo quedó (#186):** ver [`design.md`](design.md) › Navegación. Diferencias con los tableros:
@@ -873,7 +873,7 @@ Decidido en [#258](https://github.com/zgfnicolas/cartio/issues/258). Hay que pas
 
 | # | Diferencia | Artefacto | Web hoy | Resolución |
 | --- | --- | --- | --- | --- |
-| 56 | Destinos de la barra del dueño | `07-menu-editor-mobile` dibuja cinco: Menú · Sellos · Caja · Empleados · Más | Cuatro: Empleados pasa a "Más" | Resuelta a favor de la web: con cinco, las etiquetas no entraban a 320 px |
+| 56 | Destinos de la barra del dueño | `07-menu-editor-mobile` dibuja cinco: Menú · Sellos · Caja · Empleados · Más | Cuatro: Empleados pasa a "Más" | Resuelta a favor de la web: con cinco quedaban 59 px por lugar a 320 px y "Empleados" se recortaba en pantallas más angostas |
 | 57 | Barra inferior con el teclado abierto | Sin diseño | En pantallas táctiles se corre fuera de la vista mientras un campo tiene el foco | Resuelta en #258: tapaba el botón del formulario |
 
 ## Tableros por historia

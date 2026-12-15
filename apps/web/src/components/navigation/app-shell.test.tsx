@@ -205,9 +205,10 @@ describe('AppShell', () => {
     renderSignedInAt('/favoritos');
 
     await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    // La clase es el enganche con `globals.css`, que la corre mientras se escribe (#258).
     expect(
-      screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
-    ).toBeTruthy();
+      screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }).classList,
+    ).toContain('bottom-nav');
     expect(screen.getByRole('banner', { hidden: true }).parentElement!.className).not.toContain(
       'hidden',
     );

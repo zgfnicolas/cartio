@@ -53,7 +53,10 @@ it('en el celular lleva Menú, Sellos y Caja, y el resto en "Más"', async () =>
       .getAllByRole('link')
       .map((link) => link.textContent),
   ).toEqual(['Menú', 'Sellos', 'Caja']);
-  await userEvent.click(within(bar).getByRole('button', { name: 'Más' }));
+  const more = within(bar).getByRole('button', { name: 'Más' });
+  // La pantalla actual es Empleados, que vive dentro de "Más".
+  expect(more.classList.contains('bg-blue-soft')).toBe(true);
+  await userEvent.click(more);
   const sheet = within(await screen.findByRole('dialog', { name: 'Más del panel' }));
   expect(sheet.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Perfil y horarios',

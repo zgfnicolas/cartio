@@ -112,6 +112,18 @@ formulario.
   de Inicio junto a la línea 142.
 - `CHANGELOG.md`: entrada en "Sin publicar › Corregido".
 
+## Cambios respecto del plan
+
+- **Decisión 4 y fase 3:** el ocultamiento solo aplica en pantallas táctiles (`pointer: coarse`),
+  para que en una ventana angosta de computadora la barra no desaparezca. El CSS quedó suelto en
+  `globals.css`, no en `@layer base`; usa `translate: 0 100%`, excluye los campos `readonly` y no
+  incluye `contenteditable`.
+- **Fase 3:** los botones fijos de `owner-menu-item-form.tsx` usan `--bottom-nav-offset`.
+- **Fase 5:** a 320 px el nombre de un producto quedaba aplastado en `owner-menu-screen.tsx`; se le
+  dio un ancho base para que los botones bajen de línea.
+- **Pendiente:** probar en un celular real que la barra se oculte y que "Guardar producto" responda
+  al primer toque. El compositor del asistente lo resuelve #259.
+
 ## Verificación
 
 Por fase: `npm run lint:changed`, `npm run typecheck -w apps/web`,
