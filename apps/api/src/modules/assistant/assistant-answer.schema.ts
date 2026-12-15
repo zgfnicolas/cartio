@@ -10,7 +10,8 @@ const recommendationSchema = z.strictObject({
 export const assistantModelAnswerSchema = z
   .strictObject({
     answerable: z.boolean(),
-    message: z.string().trim().min(1).max(400),
+    // El servidor descarta `message` y arma su propio texto: puede venir vacío (#260).
+    message: z.string().trim().max(400),
     recommendations: z.array(recommendationSchema).max(3),
   })
   .refine(

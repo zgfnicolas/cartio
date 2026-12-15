@@ -216,8 +216,21 @@ describe('createAssistantLoopService', () => {
         expect.objectContaining({ role: 'tool', tool_call_id: 'call-2' }),
       ]),
     );
-    expect(requests[2]?.maxCompletionTokens).toBeLessThanOrEqual(600);
-    expect(requests.every(({ maxCompletionTokens }) => maxCompletionTokens <= 600)).toBe(true);
+    expect(requests[2]?.maxCompletionTokens).toBeLessThanOrEqual(800);
+    expect(requests.every(({ maxCompletionTokens }) => maxCompletionTokens <= 800)).toBe(true);
+    // #260: gpt-oss razona dentro del tope de tokens; con esfuerzo bajo le sobra para el JSON.
+    // Solo el paso final lo pide: en las rondas de herramientas, con esfuerzo bajo el modelo
+    // intentaba llamar a una herramienta inexistente (`json`).
+    expect(
+      requests.map(({ responseFormat, reasoningEffort }) => [
+        responseFormat?.type,
+        reasoningEffort,
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+      ['json_object', 'low'],
+    ]);
     expect(requests[2]?.responseFormat).toEqual({ type: 'json_object' });
     expect(requests[2]?.tools).toBeUndefined();
     expect(requests[2]?.toolChoice).toBeUndefined();
@@ -470,6 +483,29 @@ describe('createAssistantLoopService', () => {
 
     expect(result.answer.answerable).toBe(true);
     expect(requests).toHaveLength(3);
+    // #260: la reparación también razona dentro del tope; con 300 quedaba cortada.
+    expect(requests[2]?.maxCompletionTokens).toBeGreaterThanOrEqual(600);
+  });
+
+  it('rn30 acepta una respuesta con message vacío porque el servidor arma su propio texto', async () => {
+    // #260: gpt-oss devolvía message "" y se rechazaba una respuesta buena por un campo que se descarta.
+    const { service, requests } = setup([
+      noToolMessage(),
+      finalMessage(
+        JSON.stringify({
+          answerable: true,
+          message: '',
+          recommendations: [
+            { merchantId: MERCHANT_ID, reviewIds: [], reason: 'Tiene buen asado.' },
+          ],
+        }),
+      ),
+    ]);
+
+    const result = await service.run({ question: '¿Dónde como asado?' });
+
+    expect(result.answer.answerable).toBe(true);
+    expect(requests).toHaveLength(2);
   });
 
   it('rn30 falla con una respuesta inválida después de una reparación', async () => {

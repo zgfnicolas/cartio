@@ -31,6 +31,7 @@ import {
   parseAnswer,
   parseToolArguments,
   PROVIDER_TIMEOUT_MS,
+  REASONING_EFFORT,
   REPAIR_COMPLETION_TOKENS,
   serializeToolResult,
   TOOL_COMPLETION_TOKENS,
@@ -73,6 +74,7 @@ export type AssistantCompletionRequest = {
   toolChoice?: 'auto' | 'none';
   parallelToolCalls?: boolean;
   responseFormat?: { type: 'json_object' };
+  reasoningEffort?: 'low' | 'medium' | 'high';
 };
 
 export type AssistantCompletionResponse = {
@@ -291,6 +293,9 @@ export function createAssistantLoopService({
         messages,
         maxCompletionTokens: FINAL_COMPLETION_TOKENS,
         responseFormat: { type: 'json_object' },
+        // Solo acá: en las rondas de herramientas, con esfuerzo bajo el modelo intentaba llamar a una
+        // herramienta inexistente (`json`) y Groq la rechazaba (#260).
+        reasoningEffort: REASONING_EFFORT,
       },
       state,
       deadline,
@@ -307,6 +312,7 @@ export function createAssistantLoopService({
         messages,
         maxCompletionTokens: REPAIR_COMPLETION_TOKENS,
         responseFormat: { type: 'json_object' },
+        reasoningEffort: REASONING_EFFORT,
       },
       state,
       deadline,

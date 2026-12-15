@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Corregido
+- El asistente ya no muestra "no disponible" cuando la respuesta final de Groq viene con `message` vacío o se queda sin tokens (#260). Se acepta `message` vacío (el servidor arma su propio texto), el paso final y la reparación piden `reasoning_effort: low`, suben los topes del paso final y la reparación, y un `400 json_validate_failed` se reintenta con el modelo de respaldo.
 - El asistente ya no falla en la respuesta final cuando el modelo intenta seguir buscando (#256). El paso final recibe los resultados de las herramientas en un solo mensaje de datos, sin el historial de llamadas.
 - Un `400 tool_use_failed` de Groq se reintenta una vez con el modelo de respaldo en lugar de mostrar "no disponible" (#256).
 - El asistente ya no responde "no disponible" cuando el modelo omite un argumento opcional de una herramienta (#254). El esquema que se manda a Groq ya no exige los campos que tienen un valor por defecto (`near`, `openNow`, `limit`). Groq rechazaba esas llamadas con `400 tool_use_failed`.

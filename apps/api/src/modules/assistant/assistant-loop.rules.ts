@@ -11,8 +11,10 @@ export const MAX_ARGUMENT_BYTES = 4_096;
 export const MAX_TOOL_RESULT_BYTES = 6_144;
 export const MAX_CONTEXT_BYTES = 32_768;
 export const TOOL_COMPLETION_TOKENS = 400;
-export const FINAL_COMPLETION_TOKENS = 600;
-export const REPAIR_COMPLETION_TOKENS = 300;
+export const FINAL_COMPLETION_TOKENS = 800;
+export const REPAIR_COMPLETION_TOKENS = 600;
+// gpt-oss razona dentro de max_completion_tokens: con esfuerzo bajo le sobra para escribir el JSON.
+export const REASONING_EFFORT = 'low';
 export const PROVIDER_TIMEOUT_MS = 8_000;
 export const MIN_FALLBACK_BUDGET_MS = 500;
 

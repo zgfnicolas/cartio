@@ -54,6 +54,7 @@ const request: AssistantCompletionRequest = {
   ],
   toolChoice: 'auto',
   parallelToolCalls: false,
+  reasoningEffort: 'low',
 };
 
 describe('createGroqCompletionClient', () => {
@@ -84,6 +85,7 @@ describe('createGroqCompletionClient', () => {
       max_completion_tokens: 300,
       tool_choice: 'auto',
       parallel_tool_calls: false,
+      reasoning_effort: 'low',
     });
     expect(JSON.stringify(body)).not.toContain('"max_tokens"');
     expect(result).toMatchObject({
@@ -125,9 +127,10 @@ describe('createGroqCompletionClient', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('rnf08 trata un 400 tool_use_failed como transitorio y cualquier otro 400 como no disponible', async () => {
+  it('rnf08 trata un 400 tool_use_failed o json_validate_failed como transitorio y cualquier otro 400 como no disponible', async () => {
     // #256: Groq rechaza con 400 tool_use_failed una llamada a herramienta mal generada por el
-    // modelo; otra generación (o el modelo de respaldo) puede salir bien.
+    // modelo, y json_validate_failed una respuesta JSON cortada o inválida (#260); otra generación
+    // (o el modelo de respaldo) puede salir bien.
     const respond = (error: Record<string, string>) =>
       vi.fn(() =>
         Promise.resolve(
@@ -153,6 +156,16 @@ describe('createGroqCompletionClient', () => {
         message: 'Tool choice is none, but model called a tool',
         type: 'invalid_request_error',
         code: 'tool_use_failed',
+      }),
+    );
+    await expect(call()).rejects.toMatchObject({ reason: 'transient', cause: { status: 400 } });
+
+    vi.stubGlobal(
+      'fetch',
+      respond({
+        message: 'Failed to validate JSON',
+        type: 'invalid_request_error',
+        code: 'json_validate_failed',
       }),
     );
     await expect(call()).rejects.toMatchObject({ reason: 'transient', cause: { status: 400 } });

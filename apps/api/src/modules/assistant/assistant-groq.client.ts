@@ -19,8 +19,10 @@ function mapOpenAiError(error: unknown): AssistantProviderError {
         error.status === 409 ||
         error.status >= 500 ||
         // Groq rechaza con 400 una llamada a herramienta mal generada por el modelo; otra
-        // generación, con el modelo de respaldo, puede salir bien (#256).
-        (error.status === 400 && error.code === 'tool_use_failed')))
+        // generación, con el modelo de respaldo, puede salir bien (#256). json_validate_failed es
+        // una respuesta JSON cortada o inválida, p. ej. sin tokens para terminar de escribirla (#260).
+        (error.status === 400 &&
+          (error.code === 'tool_use_failed' || error.code === 'json_validate_failed'))))
   ) {
     return new AssistantProviderError('transient', { cause: error });
   }
@@ -66,6 +68,9 @@ export function createGroqCompletionClient(
             ...(request.responseFormat === undefined
               ? {}
               : { response_format: request.responseFormat }),
+            ...(request.reasoningEffort === undefined
+              ? {}
+              : { reasoning_effort: request.reasoningEffort }),
             temperature: 0,
           },
           { signal: options.signal, timeout: options.timeout, maxRetries: 0 },
