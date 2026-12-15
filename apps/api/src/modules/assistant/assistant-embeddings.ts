@@ -25,6 +25,11 @@ export type EmbeddingTaskQueue = {
   enqueue(key: string, task: () => Promise<void>): boolean;
 };
 
+/** La cola con la que se reconcilian pendientes: además de encolar, avisa cuándo queda libre. */
+export type ReconcilableEmbeddingTaskQueue = EmbeddingTaskQueue & {
+  whenIdle(): Promise<void>;
+};
+
 type EmbeddingTaskQueueOptions = {
   maxPending?: number;
   onTaskError: (key: string, error: unknown) => void;
@@ -47,11 +52,17 @@ export function createEmbeddingTaskQueue({
 }: EmbeddingTaskQueueOptions) {
   const pending = new Map<string, () => Promise<void>>();
   let running = false;
+  let idleWaiters: Array<() => void> = [];
 
   function runNext() {
     if (running) return;
     const next = pending.entries().next().value as [string, () => Promise<void>] | undefined;
-    if (!next) return;
+    if (!next) {
+      const waiters = idleWaiters;
+      idleWaiters = [];
+      for (const resolve of waiters) resolve();
+      return;
+    }
 
     const [key, task] = next;
     pending.delete(key);
@@ -79,7 +90,11 @@ export function createEmbeddingTaskQueue({
       runNext();
       return true;
     },
-  } satisfies EmbeddingTaskQueue;
+    whenIdle() {
+      if (!running && pending.size === 0) return Promise.resolve();
+      return new Promise<void>((resolve) => idleWaiters.push(resolve));
+    },
+  } satisfies ReconcilableEmbeddingTaskQueue;
 }
 
 export function buildMenuItemEmbeddingText(item: MenuItemEmbeddingInput): string {
@@ -107,18 +122,22 @@ async function loadModelExtractor(): Promise<EmbeddingExtractor> {
 export function createPassageEmbedder(loadExtractor: ExtractorLoader = loadModelExtractor) {
   let extractorPromise: Promise<EmbeddingExtractor> | undefined;
 
+  async function getExtractor(): Promise<EmbeddingExtractor> {
+    extractorPromise ??= loadExtractor();
+    try {
+      return await extractorPromise;
+    } catch (error) {
+      // Un fallo no se guarda: el próximo uso vuelve a intentar la carga.
+      extractorPromise = undefined;
+      throw error;
+    }
+  }
+
   async function embed(text: string, prefix: 'query' | 'passage'): Promise<number[]> {
     const content = text.trim();
     if (!content) throw new Error('No se puede generar un embedding con texto vacío');
 
-    extractorPromise ??= loadExtractor();
-    let extractor: EmbeddingExtractor;
-    try {
-      extractor = await extractorPromise;
-    } catch (error) {
-      extractorPromise = undefined;
-      throw error;
-    }
+    const extractor = await getExtractor();
 
     const output = await extractor(`${prefix}: ${content}`);
     if (
@@ -140,6 +159,10 @@ export function createPassageEmbedder(loadExtractor: ExtractorLoader = loadModel
   }
 
   return {
+    /** Carga el modelo sin generar nada; comparte la carga con el primer uso. */
+    async preload(): Promise<void> {
+      await getExtractor();
+    },
     embedMenuItem(item: MenuItemEmbeddingInput) {
       return embed(buildMenuItemEmbeddingText(item), 'passage');
     },

@@ -1,4 +1,4 @@
-import type { MerchantLocation } from '@cartio/shared';
+import type { AssistantToolName, MerchantLocation } from '@cartio/shared';
 import { merchantTypeSchema } from '@cartio/shared';
 import { z } from 'zod';
 
@@ -115,8 +115,8 @@ export type AssistantToolServices = {
   getMerchantMenu(this: void, merchantId: string): Promise<AssistantMerchantMenu>;
 };
 
-export type AssistantToolName =
-  'search_menu_items' | 'search_merchants' | 'search_reviews' | 'get_merchant';
+// Una sola definición: el contrato del SSE vive en shared (#264).
+export type { AssistantToolName };
 
 export const ASSISTANT_TOOL_DEFINITIONS = [
   {

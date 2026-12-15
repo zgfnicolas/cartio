@@ -108,6 +108,31 @@ describe('createPassageEmbedder', () => {
     expect(loadExtractor).toHaveBeenCalledTimes(2);
   });
 
+  it('precarga el modelo una sola vez y lo comparte con el primer uso (#266)', async () => {
+    const extractor = vi.fn().mockResolvedValue({ dims: [1, 384], data: fixedVector });
+    const loadExtractor = vi.fn<() => Promise<typeof extractor>>().mockResolvedValue(extractor);
+    const embedder = createPassageEmbedder(loadExtractor);
+
+    await Promise.all([embedder.preload(), embedder.preload()]);
+    await embedder.embedQuery('milanesas');
+
+    expect(loadExtractor).toHaveBeenCalledOnce();
+    expect(extractor).toHaveBeenCalledOnce();
+  });
+
+  it('si la precarga falla, el primer uso vuelve a intentar la carga (#266)', async () => {
+    const extractor = vi.fn().mockResolvedValue({ dims: [1, 384], data: fixedVector });
+    const loadExtractor = vi
+      .fn<() => Promise<typeof extractor>>()
+      .mockRejectedValueOnce(new Error('modelo no disponible'))
+      .mockResolvedValueOnce(extractor);
+    const embedder = createPassageEmbedder(loadExtractor);
+
+    await expect(embedder.preload()).rejects.toThrow('modelo no disponible');
+    await expect(embedder.embedQuery('milanesas')).resolves.toEqual(fixedVector);
+    expect(loadExtractor).toHaveBeenCalledTimes(2);
+  });
+
   it('rechaza texto vacío, dimensiones incorrectas y valores no finitos', async () => {
     const extractor = vi
       .fn()
@@ -188,5 +213,61 @@ describe('createEmbeddingTaskQueue', () => {
 
     await vi.waitFor(() => expect(completed).toHaveBeenCalledOnce());
     expect(onTaskError).toHaveBeenCalledWith('review:failed', expect.any(Error));
+  });
+
+  it('whenIdle se resuelve enseguida con la cola vacía y después de la última tarea (#266)', async () => {
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const completed: string[] = [];
+    const queue = createEmbeddingTaskQueue({ onTaskError: vi.fn() });
+
+    await queue.whenIdle();
+
+    queue.enqueue('first', () => firstGate);
+    queue.enqueue('second', () =>
+      Promise.resolve().then(() => {
+        completed.push('second');
+      }),
+    );
+    const idle = queue.whenIdle().then(() => completed.push('idle'));
+    releaseFirst();
+    await idle;
+
+    expect(completed).toEqual(['second', 'idle']);
+  });
+
+  it('whenIdle también se resuelve si la última tarea falla (#266)', async () => {
+    const queue = createEmbeddingTaskQueue({ onTaskError: vi.fn() });
+
+    queue.enqueue('review:failed', () => Promise.reject(new Error('inference failed')));
+
+    await expect(queue.whenIdle()).resolves.toBeUndefined();
+  });
+
+  it('whenIdle resuelve a todos los que esperan y puede usarse otra vez después (#266)', async () => {
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const queue = createEmbeddingTaskQueue({ onTaskError: vi.fn() });
+    const resolved: string[] = [];
+
+    queue.enqueue('first', () => firstGate);
+    const waiters = ['a', 'b', 'c'].map((name) =>
+      queue.whenIdle().then(() => {
+        resolved.push(name);
+      }),
+    );
+    await Promise.resolve();
+    expect(resolved).toEqual([]);
+
+    releaseFirst();
+    await Promise.all(waiters);
+    expect(resolved).toEqual(['a', 'b', 'c']);
+
+    queue.enqueue('second', () => Promise.resolve());
+    await expect(queue.whenIdle()).resolves.toBeUndefined();
   });
 });

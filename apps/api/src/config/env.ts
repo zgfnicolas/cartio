@@ -15,6 +15,7 @@ export type Env = {
   LLM_API_KEY: string | undefined;
   LLM_MODEL: string;
   LLM_FALLBACK_MODEL: string;
+  EMBEDDINGS_PRELOAD: boolean;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
@@ -67,6 +68,14 @@ function checkLlmBaseUrl(raw: string | undefined): { value: string; problem?: st
   } catch {
     return { value: DEFAULT_LLM_BASE_URL, problem: 'tiene que ser una URL HTTPS válida' };
   }
+}
+
+// Precarga del modelo de embeddings y reconciliación de pendientes al arrancar (#266).
+function checkEmbeddingsPreload(raw: string | undefined): { value: boolean; problem?: string } {
+  const value = raw?.trim().toLowerCase();
+  if (value === undefined || value === '' || value === 'true') return { value: true };
+  if (value === 'false') return { value: false };
+  return { value: true, problem: 'tiene que ser true o false' };
 }
 
 function checkLlmModel(
@@ -130,6 +139,10 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
   if (llmModel.value === llmFallbackModel.value) {
     problems.push('- LLM_FALLBACK_MODEL: tiene que ser distinto de LLM_MODEL');
   }
+
+  const embeddingsPreload = checkEmbeddingsPreload(source.EMBEDDINGS_PRELOAD);
+  if (embeddingsPreload.problem)
+    problems.push(`- EMBEDDINGS_PRELOAD: ${embeddingsPreload.problem}`);
 
   // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
   const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
@@ -211,5 +224,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     LLM_API_KEY: llmApiKey,
     LLM_MODEL: llmModel.value,
     LLM_FALLBACK_MODEL: llmFallbackModel.value,
+    EMBEDDINGS_PRELOAD: embeddingsPreload.value,
   };
 }

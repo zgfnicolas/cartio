@@ -11,6 +11,7 @@ import {
   ASSISTANT_FINAL_INSTRUCTIONS,
   ASSISTANT_REPAIR_INSTRUCTIONS,
   ASSISTANT_SYSTEM_PROMPT,
+  ASSISTANT_TOOL_RESULTS_INTRO,
 } from './assistant-prompt.ts';
 import {
   createAssistantDeadline,
@@ -30,6 +31,7 @@ import {
   parseAnswer,
   parseToolArguments,
   PROVIDER_TIMEOUT_MS,
+  REASONING_EFFORT,
   REPAIR_COMPLETION_TOKENS,
   serializeToolResult,
   TOOL_COMPLETION_TOKENS,
@@ -72,6 +74,7 @@ export type AssistantCompletionRequest = {
   toolChoice?: 'auto' | 'none';
   parallelToolCalls?: boolean;
   responseFormat?: { type: 'json_object' };
+  reasoningEffort?: 'low' | 'medium' | 'high';
 };
 
 export type AssistantCompletionResponse = {
@@ -100,7 +103,11 @@ export type AssistantLoopResult = {
 };
 
 export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
-export type AssistantProgressHandler = (phase: AssistantProgressPhase) => void | Promise<void>;
+export type AssistantProgressHandler = (
+  phase: AssistantProgressPhase,
+  // Herramienta que el servidor está ejecutando; solo viaja con `searching` (#264).
+  detail?: { tool: AssistantToolName },
+) => void | Promise<void>;
 
 type AssistantLoopDeps = {
   client: AssistantCompletionClient;
@@ -123,9 +130,51 @@ const modelTools = ASSISTANT_TOOL_DEFINITIONS.map((definition) => ({
   function: {
     name: definition.name,
     description: definition.description,
-    parameters: z.toJSONSchema(definition.parameters),
+    // Esquema de entrada: los campos con `.default()` no van en `required`. Groq valida los
+    // argumentos contra este esquema y rechaza con `tool_use_failed` si falta alguno (#254).
+    parameters: z.toJSONSchema(definition.parameters, { io: 'input' }),
   },
 }));
+
+function parseToolContent(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    return content;
+  }
+}
+
+// El paso final no lleva el historial de tool_calls: con él, gpt-oss intenta otra llamada y Groq
+// la rechaza con 400 porque el pedido ya no trae herramientas (#256). Los resultados van en un
+// solo mensaje de datos (RN-30); el `<` se escapa para que una reseña no cierre el bloque.
+function toFinalMessages(
+  messages: AssistantCompletionRequest['messages'],
+): AssistantCompletionRequest['messages'] {
+  const toolNames = new Map<string, string>();
+  const results: Array<{ tool: string; result: unknown }> = [];
+  const conversation: AssistantCompletionRequest['messages'] = [];
+  for (const message of messages) {
+    if (message.role === 'assistant' && message.tool_calls) {
+      for (const call of message.tool_calls) toolNames.set(call.id, call.function.name);
+    } else if (message.role === 'tool') {
+      results.push({
+        // Defensa: el bucle solo agrega un mensaje tool después de su tool_call.
+        tool: toolNames.get(message.tool_call_id) ?? 'unknown',
+        result: parseToolContent(message.content),
+      });
+    } else {
+      conversation.push(message);
+    }
+  }
+  if (results.length > 0) {
+    const data = JSON.stringify(results).replaceAll('<', '\\u003c');
+    conversation.push({
+      role: 'user',
+      content: `${ASSISTANT_TOOL_RESULTS_INTRO}\n<tool_results>\n${data}\n</tool_results>`,
+    });
+  }
+  return conversation;
+}
 
 function getToolName(name: string): AssistantToolName | undefined {
   return ASSISTANT_TOOL_DEFINITIONS.find((definition) => definition.name === name)?.name;
@@ -248,6 +297,9 @@ export function createAssistantLoopService({
         messages,
         maxCompletionTokens: FINAL_COMPLETION_TOKENS,
         responseFormat: { type: 'json_object' },
+        // Solo acá: en las rondas de herramientas, con esfuerzo bajo el modelo intentaba llamar a una
+        // herramienta inexistente (`json`) y Groq la rechazaba (#260).
+        reasoningEffort: REASONING_EFFORT,
       },
       state,
       deadline,
@@ -264,6 +316,7 @@ export function createAssistantLoopService({
         messages,
         maxCompletionTokens: REPAIR_COMPLETION_TOKENS,
         responseFormat: { type: 'json_object' },
+        reasoningEffort: REASONING_EFFORT,
       },
       state,
       deadline,
@@ -320,7 +373,11 @@ export function createAssistantLoopService({
           const calls = response.message.toolCalls;
           if (calls.length === 0) break;
 
-          await onProgress?.('searching');
+          // Sin ninguna herramienta conocida en la ronda igual se abre el stream con un estado
+          // genérico; si no, cada llamada válida informa la suya antes de ejecutarse.
+          if (calls.every((call) => getToolName(call.name) === undefined)) {
+            await onProgress?.('searching');
+          }
           result.rounds += 1;
           messages.push({
             role: 'assistant',
@@ -336,10 +393,15 @@ export function createAssistantLoopService({
             if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS) {
               result.toolCalls += 1;
             }
+            const name = getToolName(call.name);
+            // RN-30: solo se informa el nombre de una herramienta que el servidor conoce y va a
+            // ejecutar; un nombre inventado por el modelo nunca llega al cliente.
+            if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS && name) {
+              await onProgress?.('searching', { tool: name });
+            }
             const outcome = await executeToolCall(call, index, priorToolCalls, input, deadline);
             result.toolResults.push(outcome.execution);
             result.toolFailures ||= outcome.failed;
-            const name = getToolName(call.name);
             if (
               index < MAX_CALLS_PER_ROUND &&
               priorToolCalls < MAX_TOOL_CALLS &&
@@ -366,9 +428,12 @@ export function createAssistantLoopService({
           }
         }
 
-        if (!fitsContext({ messages })) throw new AssistantLoopError('context_too_large');
+        const finalMessages = toFinalMessages(messages);
+        if (!fitsContext({ messages: finalMessages })) {
+          throw new AssistantLoopError('context_too_large');
+        }
         await onProgress?.('generating');
-        result.answer = await generateAnswer(messages, state, deadline, result.usage);
+        result.answer = await generateAnswer(finalMessages, state, deadline, result.usage);
         await onProgress?.('validating');
         return result;
       } catch (error) {

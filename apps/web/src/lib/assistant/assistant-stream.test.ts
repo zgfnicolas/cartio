@@ -60,6 +60,30 @@ describe('lector SSE del asistente', () => {
     });
   });
 
+  it('rn30 entrega la herramienta del estado de búsqueda y rechaza una desconocida o fuera de fase (#264)', async () => {
+    const abstention = eventFrame('abstention', { message: 'No encontré eso en Cartio' });
+    const tools: Array<string | undefined> = [];
+
+    await readAssistantStream(
+      responseFromText(
+        `${eventFrame('status', { phase: 'searching', tool: 'search_reviews' })}${eventFrame('status', { phase: 'generating' })}${abstention}`,
+      ),
+      (event) => tools.push(event.data.tool),
+    );
+
+    expect(tools).toEqual(['search_reviews', undefined]);
+    await expect(
+      readAssistantStream(
+        responseFromText(eventFrame('status', { phase: 'searching', tool: 'drop_all_tables' })),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+    await expect(
+      readAssistantStream(
+        responseFromText(eventFrame('status', { phase: 'generating', tool: 'search_reviews' })),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
   it('rechaza un Content-Type que no es SSE', async () => {
     await expect(
       readAssistantStream(responseFromText('{}', 'application/json')),

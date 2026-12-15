@@ -5,6 +5,7 @@ import {
   type AssistantRecommendationCard as Recommendation,
   type AssistantStreamEvent,
   type AssistantQueryRequest,
+  type AssistantToolName,
 } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Sparkles } from 'lucide-react';
@@ -34,7 +35,13 @@ type AssistantErrorInfo = {
 };
 
 type AssistantTurn =
-  | { id: string; question: string; state: 'pending'; phase?: StatusEvent['data']['phase'] }
+  | {
+      id: string;
+      question: string;
+      state: 'pending';
+      phase?: StatusEvent['data']['phase'];
+      tool?: AssistantToolName | undefined;
+    }
   | {
       id: string;
       question: string;
@@ -50,6 +57,14 @@ const phaseMessages: Record<StatusEvent['data']['phase'], string> = {
   searching: 'Buscando en comercios, platos y reseñas de Cartio…',
   generating: 'Preparando una respuesta con esos resultados…',
   validating: 'Verificando las referencias…',
+};
+
+// Qué está haciendo el servidor de verdad mientras busca (#264); sin herramienta, el texto genérico.
+const toolMessages: Record<AssistantToolName, string> = {
+  search_menu_items: 'Buscando platos en los menús…',
+  search_merchants: 'Buscando comercios…',
+  search_reviews: 'Leyendo reseñas de clientes…',
+  get_merchant: 'Revisando la ficha del comercio…',
 };
 
 const starterQuestions = ['¿Dónde hay milanesas?', '¿Qué platos veganos ofrecen?'] as const;
@@ -148,8 +163,12 @@ function errorInfoFrom(error: unknown): AssistantErrorInfo {
   return assistantErrorInfo('assistant_unavailable');
 }
 
-function phaseMessage(phase: StatusEvent['data']['phase'] | undefined): string {
-  return phase ? phaseMessages[phase] : 'Conectando con el asistente…';
+function phaseMessage(
+  phase: StatusEvent['data']['phase'] | undefined,
+  tool?: AssistantToolName,
+): string {
+  if (!phase) return 'Conectando con el asistente…';
+  return phase === 'searching' && tool ? toolMessages[tool] : phaseMessages[phase];
 }
 
 function TerminalView({
@@ -166,8 +185,8 @@ function TerminalView({
       <div className="flex flex-col gap-4">
         <p className="break-words">{turn.message}</p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {turn.recommendations.map((card) => (
-            <AssistantRecommendationCard key={card.merchantId} card={card} />
+          {turn.recommendations.map((card, index) => (
+            <AssistantRecommendationCard key={card.merchantId} card={card} index={index} />
           ))}
         </div>
         <p className="text-xs text-ink-muted">Los datos de precios y puntajes salen de Cartio.</p>
@@ -214,7 +233,7 @@ function TurnView({
   onUseQuestion: (question: string) => void;
 }) {
   return (
-    <li className="flex flex-col gap-3">
+    <li className="flex scroll-mt-4 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[90%] rounded-md border-2 border-ink bg-ink px-4 py-3 text-white">
         <p className="sr-only">Tu pregunta</p>
         <p className="break-words">{turn.question}</p>
@@ -226,7 +245,7 @@ function TurnView({
       >
         {turn.state === 'pending' && (
           <>
-            <p>{phaseMessage(turn.phase)}</p>
+            <p>{phaseMessage(turn.phase, turn.tool)}</p>
             <Button variant="secondary" onClick={onCancel}>
               Cancelar consulta
             </Button>
@@ -279,6 +298,7 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const mountedRef = useRef(false);
+  const scrollToTurnRef = useRef<string | null>(null);
   const activeRequestRef = useRef<{ turnId: string; controller: AbortController } | null>(null);
   const {
     formState: { errors },
@@ -307,6 +327,20 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
     setTurns((current) => current.map((turn) => (turn.id === id ? update(turn) : turn)));
   };
 
+  // Al enviar (o reintentar), la pregunta sube al inicio para que se vea el comienzo de la
+  // respuesta. Las fases y la respuesta no vuelven a mover la pantalla.
+  useEffect(() => {
+    const turnId = scrollToTurnRef.current;
+    if (!turnId) return;
+    scrollToTurnRef.current = null;
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector(`[data-turn-id="${turnId}"]`)
+      ?.scrollIntoView?.({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [turns]);
+
   async function sendQuestion(question: string, retryTurnId?: string): Promise<void> {
     const turnId = retryTurnId ?? crypto.randomUUID();
     const profileId = user.data?.id;
@@ -320,6 +354,7 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
       }
       return [...current, { id: turnId, question, state: 'pending' }];
     });
+    scrollToTurnRef.current = turnId;
     setActiveTurnId(turnId);
     setAnnouncement('Enviando la pregunta al asistente.');
 
@@ -337,10 +372,13 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
         response,
         (event) => {
           if (!mountedRef.current) return;
+          // Sin `tool` (otra fase, o una API que todavía no lo manda) se limpia el anterior.
           updateTurn(turnId, (turn) =>
-            turn.state === 'pending' ? { ...turn, phase: event.data.phase } : turn,
+            turn.state === 'pending'
+              ? { ...turn, phase: event.data.phase, tool: event.data.tool }
+              : turn,
           );
-          setAnnouncement(phaseMessages[event.data.phase]);
+          setAnnouncement(phaseMessage(event.data.phase, event.data.tool));
         },
         signal,
       );
@@ -407,20 +445,20 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
   const questionLength = useWatch({ control, name: 'question' })?.length ?? 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-[32.5rem] flex-1 flex-col border-ink px-4 py-6 md:border-x-2 md:px-6 md:py-8">
-      <header className="flex flex-col gap-2 border-b-2 border-ink pb-4">
+    <main className="mx-auto flex w-full max-w-[32.5rem] flex-1 flex-col border-ink px-4 py-4 md:border-x-2 md:px-6 md:py-8">
+      <header className="flex flex-col gap-1 border-b-2 border-ink pb-3 md:gap-2 md:pb-4">
         <ScreenHeading focusOnMount>Asistente</ScreenHeading>
         <p className="text-sm text-ink-muted">
           Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa.
+          <span className="block font-mono text-xs md:mt-2">Hasta 20 consultas por día</span>
         </p>
-        <p className="font-mono text-xs text-ink-muted">Hasta 20 consultas por día</p>
       </header>
 
       <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
         {announcement}
       </div>
 
-      <section aria-label="Conversación" className="flex flex-1 flex-col gap-5 py-5">
+      <section aria-label="Conversación" className="flex flex-1 flex-col gap-5 py-4 md:py-5">
         {visibleTurns.length === 0 && profile?.role === 'customer' && !user.isError && (
           <div className="flex flex-1 items-center justify-center">
             <EmptyState
@@ -499,8 +537,8 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
       </section>
 
       {profile?.role === 'customer' && (
-        <div className="sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-10 -mx-4 border-t-2 border-ink bg-cream px-4 pt-4 pb-2 md:bottom-0 md:mx-0 md:px-0 md:pt-4">
-          <p className="mb-3 text-xs text-ink-muted">
+        <div className="sticky bottom-[var(--bottom-nav-offset,calc(3.875rem+env(safe-area-inset-bottom)))] z-10 -mx-4 border-t-2 border-ink bg-cream px-4 pt-3 pb-2 md:bottom-0 md:mx-0 md:px-0 md:pt-4">
+          <p className="mb-2 text-xs leading-snug text-ink-muted">
             Tus preguntas las procesa Groq, un proveedor externo de IA. No compartas datos
             personales.{' '}
             <Link
@@ -512,17 +550,17 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
           </p>
 
           {!profile.emailVerified && (
-            <p className="mb-2 text-sm text-ink-muted">
+            <p className="mb-1 text-xs text-ink-muted">
               Verificá tu email para enviar una pregunta.
             </p>
           )}
 
           {dailyLimitReached && (
-            <p className="mb-2 text-sm font-semibold">El límite diario ya se alcanzó.</p>
+            <p className="mb-1 text-xs font-semibold">El límite diario ya se alcanzó.</p>
           )}
 
           <form
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
             noValidate
             onSubmit={(event) => {
               void handleSubmit(({ question }) => {
@@ -532,62 +570,57 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
               })(event);
             }}
           >
-            <label className="font-sans text-sm font-semibold" htmlFor={fieldId}>
-              Tu pregunta
-            </label>
-            <p className="text-xs text-ink-muted" id={hintId}>
+            <div className="flex items-baseline justify-between gap-3">
+              <label className="font-sans text-sm font-semibold" htmlFor={fieldId}>
+                Tu pregunta
+              </label>
+              <span className="font-mono text-xs text-ink-muted">{questionLength}/500</span>
+            </div>
+            <p className="hidden text-xs text-ink-muted md:block" id={hintId}>
               Preguntá por un plato, un comercio o una reseña. Enter envía; Shift+Enter agrega una
               línea.
             </p>
-            <textarea
-              {...register('question')}
-              aria-describedby={`${hintId}${questionError ? ` ${errorId}` : ''}`}
-              aria-invalid={questionError ? true : undefined}
-              className="min-h-11 resize-y rounded-sm border-2 border-ink bg-paper px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-muted"
-              disabled={!profile.emailVerified || dailyLimitReached}
-              id={fieldId}
-              maxLength={500}
-              placeholder="Preguntá por un plato, precio o zona"
-              readOnly={isBusy}
-              rows={2}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing &&
-                  !isBusy
-                ) {
-                  event.preventDefault();
-                  void handleSubmit(({ question }) => {
-                    if (profile.emailVerified && !dailyLimitReached) {
-                      void sendQuestion(question.trim());
-                    }
-                  })();
-                }
-              }}
-            />
+            <div className="flex items-end gap-2">
+              <textarea
+                {...register('question')}
+                aria-describedby={`${hintId}${questionError ? ` ${errorId}` : ''}`}
+                aria-invalid={questionError ? true : undefined}
+                className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-sm border-2 border-ink bg-paper px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-muted"
+                disabled={!profile.emailVerified || dailyLimitReached}
+                id={fieldId}
+                maxLength={500}
+                placeholder="Plato, precio o zona"
+                readOnly={isBusy}
+                rows={1}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    !isBusy
+                  ) {
+                    event.preventDefault();
+                    void handleSubmit(({ question }) => {
+                      if (profile.emailVerified && !dailyLimitReached) {
+                        void sendQuestion(question.trim());
+                      }
+                    })();
+                  }
+                }}
+              />
+              <Button
+                type="submit"
+                loading={isBusy}
+                disabled={!profile.emailVerified || dailyLimitReached}
+              >
+                Preguntar
+              </Button>
+            </div>
             {questionError && (
               <p className="text-sm text-error" id={errorId} role="alert">
                 {questionError}
               </p>
             )}
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-mono text-xs text-ink-muted">{questionLength}/500</span>
-              <div className="flex items-center gap-2">
-                {isBusy && (
-                  <Button variant="secondary" onClick={cancelActiveTurn}>
-                    Cancelar
-                  </Button>
-                )}
-                <Button
-                  type="submit"
-                  loading={isBusy}
-                  disabled={!profile.emailVerified || dailyLimitReached}
-                >
-                  Preguntar
-                </Button>
-              </div>
-            </div>
           </form>
         </div>
       )}

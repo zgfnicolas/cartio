@@ -63,13 +63,29 @@ const assistantStreamErrorSchema = z.strictObject({
   retryAfterSeconds: z.int().positive().optional(),
 });
 
+export const assistantToolNameSchema = z.enum([
+  'search_menu_items',
+  'search_merchants',
+  'search_reviews',
+  'get_merchant',
+]);
+
+export type AssistantToolName = z.infer<typeof assistantToolNameSchema>;
+
 export const assistantStreamEventSchema = z.discriminatedUnion('event', [
   z.strictObject({
     id: z.uuid(),
     event: z.literal('status'),
-    data: z.strictObject({
-      phase: z.enum(['searching', 'generating', 'validating']),
-    }),
+    data: z
+      .strictObject({
+        phase: z.enum(['searching', 'generating', 'validating']),
+        // Nombre de la herramienta que el servidor ejecuta de verdad; nunca texto del modelo (RN-30).
+        tool: assistantToolNameSchema.optional(),
+      })
+      .refine((data) => data.tool === undefined || data.phase === 'searching', {
+        message: 'tool solo se informa mientras se busca',
+        path: ['tool'],
+      }),
   }),
   z.strictObject({
     id: z.uuid(),

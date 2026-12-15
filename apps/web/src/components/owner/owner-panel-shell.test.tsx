@@ -45,23 +45,28 @@ it('muestra al dueño el panel lateral con el destino actual y el acceso a la ca
   expect(screen.getByRole('heading', { name: 'Pantalla del dueño' })).toBeTruthy();
 });
 
-it('en el celular lleva Menú, Sellos, Caja y Empleados, y el resto en "Más"', async () => {
+it('en el celular lleva Menú, Sellos y Caja, y el resto en "Más"', async () => {
   setup('owner');
   const bar = await screen.findByRole('navigation', { name: 'Principal, barra inferior' });
   expect(
     within(bar)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Menú', 'Sellos', 'Caja', 'Empleados']);
-  await userEvent.click(within(bar).getByRole('button', { name: 'Más' }));
+  ).toEqual(['Menú', 'Sellos', 'Caja']);
+  const more = within(bar).getByRole('button', { name: 'Más' });
+  // La pantalla actual es Empleados, que vive dentro de "Más".
+  expect(more.classList.contains('bg-blue-soft')).toBe(true);
+  await userEvent.click(more);
   const sheet = within(await screen.findByRole('dialog', { name: 'Más del panel' }));
   expect(sheet.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Perfil y horarios',
     'Reseñas',
+    'Empleados',
     'Métricas y visitas',
     'Cambiar de comercio',
     'Volver a mi perfil',
   ]);
+  expect(sheet.getByRole('link', { name: 'Empleados' }).getAttribute('aria-current')).toBe('page');
 });
 
 it('no tiene violaciones de accesibilidad, tampoco con "Más" abierto', async () => {

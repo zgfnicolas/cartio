@@ -1,5 +1,6 @@
 import type { AssistantRecommendationCard as Recommendation } from '@cartio/shared';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 
 import { Card, CardTitle } from '@/components/ui/card';
 import { formatPriceArs, formatScore } from '@/lib/merchant-profile/format';
@@ -30,13 +31,20 @@ function RecommendationScore({ card }: { card: Recommendation }) {
   );
 }
 
-export function AssistantRecommendationCard({ card }: { card: Recommendation }) {
+export function AssistantRecommendationCard({
+  card,
+  index = 0,
+}: {
+  card: Recommendation;
+  /** Posición en la respuesta: escalona la entrada de las tarjetas (#264). */
+  index?: number;
+}) {
   const typeLabel = card.typeSlug ? MERCHANT_TYPE_LABELS[card.typeSlug] : undefined;
   const avatarTone = card.merchantId.charCodeAt(0) % 2 === 0 ? avatarTones[0] : avatarTones[1];
 
   return (
-    <Card asChild className="h-full min-w-0 gap-3 p-3">
-      <article>
+    <Card asChild className="cartio-card-in h-full min-w-0 gap-3 p-3">
+      <article style={{ '--card-index': index } as CSSProperties}>
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"

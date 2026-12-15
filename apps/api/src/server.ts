@@ -15,6 +15,8 @@ import {
   createEmbeddingTaskQueue,
   passageEmbedder,
 } from './modules/assistant/assistant-embeddings.ts';
+import { reconcileMissingEmbeddings } from './modules/assistant/assistant-embeddings-reconcile.ts';
+import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
 import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
 import {
@@ -245,7 +247,7 @@ const menuService = createMenuService({
   },
 });
 const reviewsRepository = createReviewsRepository(db);
-function enqueueReviewEmbedding(reviewId: string) {
+function enqueueReviewEmbedding(reviewId: string): boolean {
   const enqueued = embeddingQueue.enqueue(`review:${reviewId}`, async () => {
     const source = await reviewsRepository.findReviewEmbeddingSource(reviewId);
     if (!source) return;
@@ -258,11 +260,16 @@ function enqueueReviewEmbedding(reviewId: string) {
       'La cola de embeddings está llena',
     );
   }
+  return enqueued;
 }
 const reviewsService = createReviewsService({
   repository: reviewsRepository,
-  onReviewPublished: enqueueReviewEmbedding,
-  onReviewEdited: enqueueReviewEmbedding,
+  onReviewPublished: (reviewId) => {
+    enqueueReviewEmbedding(reviewId);
+  },
+  onReviewEdited: (reviewId) => {
+    enqueueReviewEmbedding(reviewId);
+  },
   storage,
   logger,
 });
@@ -588,7 +595,44 @@ server.headersTimeout = 66_000;
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'API escuchando');
+  void preloadEmbeddings();
 });
+
+/**
+ * Calienta el modelo de embeddings y completa los pendientes, en segundo plano y sin demorar el
+ * arranque ni el health check (#266). El apagado corta la reconciliación entre tandas.
+ */
+function preloadEmbeddings() {
+  return runEmbeddingsStartup({
+    enabled: env.EMBEDDINGS_PRELOAD,
+    preload: () => passageEmbedder.preload(),
+    logger,
+    reconcile: () =>
+      reconcileMissingEmbeddings({
+        queue: embeddingQueue,
+        logger,
+        signal: assistantShutdown.signal,
+        entities: [
+          {
+            entity: 'menu_item',
+            listMissingIds: async (limit, afterId) =>
+              (await menuRepository.listMenuItemsMissingEmbeddings(limit, afterId)).map(
+                ({ id }) => id,
+              ),
+            enqueue: (itemId) => menuService.enqueueEmbedding(itemId),
+          },
+          {
+            entity: 'review',
+            listMissingIds: async (limit, afterId) =>
+              (await reviewsRepository.listReviewsMissingEmbeddings(limit, afterId)).map(
+                ({ id }) => id,
+              ),
+            enqueue: enqueueReviewEmbedding,
+          },
+        ],
+      }),
+  });
+}
 
 let shuttingDown = false;
 process.once('SIGTERM', () => {

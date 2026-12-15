@@ -798,4 +798,36 @@ describe('reseñas públicas y Puntuación', () => {
     expect(stored?.embedding).toEqual(vector);
     expect(onReviewEdited).toHaveBeenCalledOnce();
   });
+
+  it('lista las reseñas publicadas sin embedding por keyset con afterId y excluye las borradas (#266)', async () => {
+    const context = setup();
+    const merchant = await createTestMerchant();
+    const staff = await createUser(db, { emailVerifiedAt: context.clock.now() });
+    const created = [];
+    for (const businessDate of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) {
+      const customer = await createUser(db, { emailVerifiedAt: context.clock.now() });
+      created.push(
+        await context.publishReview({
+          customer,
+          merchantId: merchant.id,
+          staffId: staff.id,
+          businessDate,
+          overall: 4,
+          items: [{ customName: 'Plato del día', score: 4, recommends: true }],
+        }),
+      );
+    }
+    const [deleted, ...kept] = created;
+    await db.update(reviews).set({ deletedAt: new Date() }).where(eq(reviews.id, deleted!.id));
+    const expected = kept.map(({ id }) => id).sort();
+    const repository = createReviewsRepository(db);
+    const ids = (rows: Array<{ id: string }>) => rows.map(({ id }) => id);
+
+    const first = await repository.listReviewsMissingEmbeddings(2);
+    const second = await repository.listReviewsMissingEmbeddings(2, ids(first)[1]);
+
+    expect(ids(first)).toEqual(expected.slice(0, 2));
+    expect(ids(second)).toEqual(expected.slice(2));
+    expect(ids(first)).not.toContain(deleted!.id);
+  });
 });

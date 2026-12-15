@@ -252,8 +252,8 @@ function OwnerProfileForm({
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       <form id="owner-profile-form" onSubmit={(event) => void handleSubmit(save)(event)}>
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Card>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card className="min-w-0">
             <h2 className="font-display text-xl font-bold">Imágenes</h2>
             <p>JPG, PNG o WebP de hasta 2 MB.</p>
             {(['logo', 'cover'] as const).map((kind) => (
@@ -293,6 +293,7 @@ function OwnerProfileForm({
                 <input
                   id={`owner-image-${kind}`}
                   type="file"
+                  className="w-full min-w-0"
                   accept="image/jpeg,image/png,image/webp"
                   disabled={busy}
                   onChange={(event) => {
@@ -361,7 +362,7 @@ function OwnerProfileForm({
                 onChange={(e) => setValue('instagram', e.target.value, { shouldDirty: true })}
               />
             </label>
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend>Servicios</legend>
               {services.map(([value, label]) => (
                 <label key={value} className="flex gap-2">
@@ -382,7 +383,7 @@ function OwnerProfileForm({
                 </label>
               ))}
             </fieldset>
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend>Medios de pago</legend>
               {payments.map(([value, label]) => (
                 <label key={value} className="flex gap-2">
@@ -404,11 +405,11 @@ function OwnerProfileForm({
               ))}
             </fieldset>
           </Card>
-          <Card>
+          <Card className="min-w-0">
             <h2 className="font-display text-xl font-bold">Horarios</h2>
             <p>Una franja puede pasar la medianoche. Para abrir 24 horas, cargá 00:00 a 00:00.</p>
             {days.map((day, dayOfWeek) => (
-              <fieldset key={day}>
+              <fieldset key={day} className="min-w-0">
                 <legend className="font-bold">{day}</legend>
                 {hours.map(
                   (slot, index) =>
