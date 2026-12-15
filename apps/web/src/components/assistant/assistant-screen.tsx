@@ -5,6 +5,7 @@ import {
   type AssistantRecommendationCard as Recommendation,
   type AssistantStreamEvent,
   type AssistantQueryRequest,
+  type AssistantToolName,
 } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Sparkles } from 'lucide-react';
@@ -34,7 +35,13 @@ type AssistantErrorInfo = {
 };
 
 type AssistantTurn =
-  | { id: string; question: string; state: 'pending'; phase?: StatusEvent['data']['phase'] }
+  | {
+      id: string;
+      question: string;
+      state: 'pending';
+      phase?: StatusEvent['data']['phase'];
+      tool?: AssistantToolName | undefined;
+    }
   | {
       id: string;
       question: string;
@@ -50,6 +57,14 @@ const phaseMessages: Record<StatusEvent['data']['phase'], string> = {
   searching: 'Buscando en comercios, platos y reseñas de Cartio…',
   generating: 'Preparando una respuesta con esos resultados…',
   validating: 'Verificando las referencias…',
+};
+
+// Qué está haciendo el servidor de verdad mientras busca (#264); sin herramienta, el texto genérico.
+const toolMessages: Record<AssistantToolName, string> = {
+  search_menu_items: 'Buscando platos en los menús…',
+  search_merchants: 'Buscando comercios…',
+  search_reviews: 'Leyendo reseñas de clientes…',
+  get_merchant: 'Revisando la ficha del comercio…',
 };
 
 const starterQuestions = ['¿Dónde hay milanesas?', '¿Qué platos veganos ofrecen?'] as const;
@@ -148,8 +163,12 @@ function errorInfoFrom(error: unknown): AssistantErrorInfo {
   return assistantErrorInfo('assistant_unavailable');
 }
 
-function phaseMessage(phase: StatusEvent['data']['phase'] | undefined): string {
-  return phase ? phaseMessages[phase] : 'Conectando con el asistente…';
+function phaseMessage(
+  phase: StatusEvent['data']['phase'] | undefined,
+  tool?: AssistantToolName,
+): string {
+  if (!phase) return 'Conectando con el asistente…';
+  return phase === 'searching' && tool ? toolMessages[tool] : phaseMessages[phase];
 }
 
 function TerminalView({
@@ -166,8 +185,8 @@ function TerminalView({
       <div className="flex flex-col gap-4">
         <p className="break-words">{turn.message}</p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {turn.recommendations.map((card) => (
-            <AssistantRecommendationCard key={card.merchantId} card={card} />
+          {turn.recommendations.map((card, index) => (
+            <AssistantRecommendationCard key={card.merchantId} card={card} index={index} />
           ))}
         </div>
         <p className="text-xs text-ink-muted">Los datos de precios y puntajes salen de Cartio.</p>
@@ -226,7 +245,7 @@ function TurnView({
       >
         {turn.state === 'pending' && (
           <>
-            <p>{phaseMessage(turn.phase)}</p>
+            <p>{phaseMessage(turn.phase, turn.tool)}</p>
             <Button variant="secondary" onClick={onCancel}>
               Cancelar consulta
             </Button>
@@ -353,10 +372,13 @@ function AssistantConversation({ user }: { user: ReturnType<typeof useCurrentUse
         response,
         (event) => {
           if (!mountedRef.current) return;
+          // Sin `tool` (otra fase, o una API que todavía no lo manda) se limpia el anterior.
           updateTurn(turnId, (turn) =>
-            turn.state === 'pending' ? { ...turn, phase: event.data.phase } : turn,
+            turn.state === 'pending'
+              ? { ...turn, phase: event.data.phase, tool: event.data.tool }
+              : turn,
           );
-          setAnnouncement(phaseMessages[event.data.phase]);
+          setAnnouncement(phaseMessage(event.data.phase, event.data.tool));
         },
         signal,
       );

@@ -186,6 +186,30 @@ describe('createAssistantController', () => {
     expect(logs).not.toContain('-34.6037');
   });
 
+  it('rn30 incluye la herramienta en el status de búsqueda y la omite en las demás fases (#264)', async () => {
+    const ask: AssistantService['ask'] = async (_id, _input, callbacks) => {
+      await callbacks.onProgress('searching', { tool: 'search_reviews' });
+      await callbacks.onProgress('generating');
+      await callbacks.onProgress('validating');
+      return reply;
+    };
+    const response = new FakeResponse();
+
+    await createHandler(ask)(
+      CUSTOMER_ID,
+      INPUT,
+      response as unknown as Response,
+      new FakeRequest() as unknown as Request,
+    );
+
+    const frames = parseFrames(response);
+    expect(frames[0]).toMatch(
+      /^id: [0-9a-f-]+\nevent: status\ndata: \{"phase":"searching","tool":"search_reviews"\}$/,
+    );
+    expect(frames[1]).toMatch(/\ndata: \{"phase":"generating"\}$/);
+    expect(frames[2]).toMatch(/\ndata: \{"phase":"validating"\}$/);
+  });
+
   it('HTTP entrega el primer chunk antes de resolver la respuesta final', async () => {
     let release: (() => void) | undefined;
     let finalized = false;

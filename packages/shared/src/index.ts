@@ -46,9 +46,11 @@ export {
   assistantQueryRequestSchema,
   assistantRecommendationCardSchema,
   assistantStreamEventSchema,
+  assistantToolNameSchema,
   type AssistantQueryRequest,
   type AssistantRecommendationCard,
   type AssistantStreamEvent,
+  type AssistantToolName,
 } from './assistant.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export { problemDetailsSchema, type ProblemDetails } from './problem.ts';

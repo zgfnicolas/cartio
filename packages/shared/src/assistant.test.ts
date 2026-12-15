@@ -44,6 +44,19 @@ describe('assistantStreamEventSchema', () => {
   const eventId = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
   const merchantId = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 
+  it('rn30 acepta la herramienta solo mientras se busca y solo si el servidor la conoce', () => {
+    const status = (data: unknown) =>
+      assistantStreamEventSchema.safeParse({ id: eventId, event: 'status', data }).success;
+
+    assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), true);
+    assert.equal(status({ phase: 'searching' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'delete_everything' }), false);
+    assert.equal(status({ phase: 'generating', tool: 'search_reviews' }), false);
+    assert.equal(status({ phase: 'validating', tool: 'search_merchants' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'search_reviews', extra: 1 }), false);
+  });
+
   it('valida el framing tipado de estado y respuesta del servidor', () => {
     assert.equal(
       assistantStreamEventSchema.safeParse({

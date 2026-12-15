@@ -288,12 +288,16 @@ export function createAssistantController({
     };
     const callbacks: AssistantRequestCallbacks = {
       signal: clientAbort.signal,
-      onProgress: async (phase) => {
+      onProgress: async (phase, detail) => {
         if (!streamOpened) {
           heartbeat = openStream(response, writeAbort.signal, heartbeatMs, abortForWriteFailure);
           streamOpened = true;
         }
-        await writeEvent(response, { event: 'status', data: { phase } }, writeAbort.signal);
+        await writeEvent(
+          response,
+          { event: 'status', data: detail ? { phase, tool: detail.tool } : { phase } },
+          writeAbort.signal,
+        );
       },
     };
 
