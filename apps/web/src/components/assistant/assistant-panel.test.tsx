@@ -148,6 +148,16 @@ describe('AssistantPanel · apertura', () => {
     );
   });
 
+  it('el panel no se puede desplazar por código: la pregunta nueva no corre el encabezado', async () => {
+    installProfile();
+    await openPanel();
+
+    // `scrollIntoView` mueve a todos los contenedores `overflow: hidden`; `clip` no se desplaza.
+    const panel = screen.getByRole('dialog', { name: 'Asistente' });
+    expect(panel.classList).toContain('overflow-clip');
+    expect(panel.classList).not.toContain('overflow-hidden');
+  });
+
   it('cierra con Escape', async () => {
     installProfile();
     const { user } = await openPanel();

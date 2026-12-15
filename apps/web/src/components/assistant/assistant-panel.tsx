@@ -91,7 +91,9 @@ export function AssistantPanel() {
             if (desktop) event.preventDefault();
           }}
           className={cn(
-            'fixed z-50 flex flex-col overflow-hidden border-2 border-ink bg-cream text-ink shadow-lg',
+            // `overflow-clip` y no `hidden`: `scrollIntoView` de la conversación también desplaza a los
+            // contenedores `hidden`, y el encabezado se iba hacia arriba dejando el compositor a mitad.
+            'fixed z-50 flex flex-col overflow-clip border-2 border-ink bg-cream text-ink shadow-lg',
             // Celular: hoja alta, pegada abajo, sin borde inferior.
             'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg border-b-0',
             // La conversación ocupa el alto entero; la invitación al visitante, solo lo que necesita.
