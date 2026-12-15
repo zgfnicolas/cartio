@@ -76,6 +76,9 @@ type SetupOptions = {
   beforeStampLock?: () => void;
   afterStampLock?: () => Promise<void>;
   failFlag?: boolean;
+  beforeVoidVisitLock?: () => void;
+  beforeRestoreVisitLock?: () => void;
+  afterRestoreVisitLock?: () => Promise<void>;
 };
 
 async function setup(options: SetupOptions = {}) {
@@ -113,6 +116,10 @@ async function setup(options: SetupOptions = {}) {
         return run({
           visits: {
             ...visitTx,
+            lockVisit(...args) {
+              options.beforeVoidVisitLock?.();
+              return visitTx.lockVisit(...args);
+            },
             async lockStamp(visitId) {
               options.beforeStampLock?.();
               const row = await visitTx.lockStamp(visitId);
@@ -142,6 +149,7 @@ async function setup(options: SetupOptions = {}) {
     timeZone,
     now,
   });
+  const moderation = createReviewModerationRepository(db);
   const http = request(
     createApp({
       env: { TRUST_PROXY_HOPS: 0, PROXY_SECRET: undefined },
@@ -156,7 +164,21 @@ async function setup(options: SetupOptions = {}) {
       ),
       reviewModeration: createReviewModerationRouter(
         createReviewModerationService({
-          repository: createReviewModerationRepository(db),
+          repository: {
+            ...moderation,
+            transaction: (run) =>
+              moderation.transaction((tx) =>
+                run({
+                  ...tx,
+                  async lockReviewVisit(reviewId) {
+                    options.beforeRestoreVisitLock?.();
+                    const visit = await tx.lockReviewVisit(reviewId);
+                    await options.afterRestoreVisitLock?.();
+                    return visit;
+                  },
+                }),
+              ),
+          },
           now,
           logger: { info: vi.fn() },
         }),
@@ -474,6 +496,65 @@ describe('anulación de visitas', () => {
     await voidRequest().expect(200);
     expect(await db.select().from(reviewFlags)).toEqual([]);
   });
+
+  it.each(['restore', 'void'] as const)(
+    'rn16 y rn25 serializan restaurar y anular cuando %s toma el bloqueo primero',
+    async (first) => {
+      const held = Promise.withResolvers<void>();
+      const attempted = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const pause = () => {
+        held.resolve();
+        return release.promise;
+      };
+      const { http, voidRequest, visit, clock, tokenFor } = await setup(
+        first === 'restore'
+          ? { afterRestoreVisitLock: pause, beforeVoidVisitLock: attempted.resolve }
+          : { afterStampLock: pause, beforeRestoreVisitLock: attempted.resolve },
+      );
+      const review = await addReview(visit);
+      const admin = await createUser(db, { role: 'admin', emailVerifiedAt: clock.now() });
+      await db
+        .update(reviews)
+        .set({ status: 'hidden', hiddenAt: clock.now(), hiddenBy: admin.id })
+        .where(eq(reviews.id, review.id));
+      const token = await tokenFor(admin);
+      const restore = () =>
+        http
+          .post(`/api/v1/admin/reviews/${review.id}/restore`)
+          .auth(token, { type: 'bearer' })
+          .then((response) => response);
+      const cancel = () => voidRequest().then((response) => response);
+      const firstRequest = first === 'restore' ? restore() : cancel();
+      try {
+        await Promise.race([
+          held.promise,
+          firstRequest.then(() => {
+            throw new Error('La primera operación terminó antes de tomar el bloqueo');
+          }),
+        ]);
+        const secondRequest = first === 'restore' ? cancel() : restore();
+        await Promise.race([
+          attempted.promise,
+          secondRequest.then(() => {
+            throw new Error('La segunda operación terminó antes de concurrir');
+          }),
+        ]);
+        release.resolve();
+        const [a, b] = await Promise.all([firstRequest, secondRequest]);
+        expect([a.status, b.status]).toEqual(first === 'restore' ? [204, 200] : [200, 409]);
+        const [saved] = await db.select().from(reviews).where(eq(reviews.id, review.id));
+        const flags = await db
+          .select()
+          .from(reviewFlags)
+          .where(eq(reviewFlags.reviewId, review.id));
+        expect(saved?.status).toBe(first === 'restore' ? 'published' : 'hidden');
+        expect(flags.map(({ status }) => status)).toEqual(first === 'restore' ? ['open'] : []);
+      } finally {
+        release.resolve();
+      }
+    },
+  );
 
   it('rn25 no denuncia una reseña borrada ni reabre una denuncia resuelta sobre ella', async () => {
     const { voidRequest, visit, owner, clock } = await setup();

@@ -97,6 +97,8 @@ import {
   reviewReplyResponseSchema,
   acceptReviewFlagResponseSchema,
   adminReviewFlagListQuerySchema,
+  adminModerationQuerySchema,
+  adminModerationResponseSchema,
   adminReviewFlagListResponseSchema,
   createReviewFlagRequestSchema,
   hideReviewRequestSchema,
@@ -2118,6 +2120,25 @@ registry.registerPath({
       content: { 'application/json': { schema: adminReviewFlagListResponseSchema } },
     },
     400: { description: 'El cursor no es válido' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewModerationPaths.base}${reviewModerationPaths.moderation}`,
+  description:
+    'Denuncias abiertas agrupadas por reseña o reseñas ocultas. Solo administradores (RN-16).',
+  security: [{ bearerToken: [] }],
+  request: { query: adminModerationQuerySchema },
+  responses: {
+    200: {
+      description: 'Página y totales de moderación',
+      content: { 'application/json': { schema: adminModerationResponseSchema } },
+    },
+    400: { description: 'La vista o el cursor no son válidos' },
     401: profileUnauthorized,
     403: adminForbidden,
     503: sessionsUnavailable,

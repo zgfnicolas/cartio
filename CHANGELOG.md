@@ -6,6 +6,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Evaluación de la búsqueda del asistente: `npm run eval:search -w apps/api` mide Recall@5 y MRR de platos, comercios y reseñas sobre un set versionado de consultas (#275). Corre fuera del CI y necesita Docker y el modelo de embeddings local.
+- Panel web de denuncias y reseñas ocultas para administrar la moderación y ocultar reseñas desde la ficha del comercio (#93, RN-16 y RN-25).
 - Panel web para administrar comercios: listado, alta, edición, transferencia y cambio de estado (#92, HU-20 y HU-26). El listado administrativo agrega contadores; desplegar primero la API y después la web.
 - Panel del dueño para responder y denunciar reseñas y consultar las métricas de los últimos 30 días (#91, HU-18 y HU-19).
 - La API carga el modelo de embeddings al arrancar, en segundo plano, y completa sola los platos y reseñas con embedding pendiente (#266). La primera pregunta al asistente después de un despertar o un deploy ya no paga la carga del modelo, y el backfill manual queda solo para cargas grandes. `EMBEDDINGS_PRELOAD=false` lo desactiva.

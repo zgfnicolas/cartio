@@ -1,6 +1,7 @@
 'use client';
 
 import { MessageSquareText, Star } from 'lucide-react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ export function MerchantReviewsSection({
   isNew,
   reviewsQuery,
 }: MerchantReviewsSectionProps) {
+  const [moderationNotice, setModerationNotice] = useState('');
   // RN-14: la Puntuación del comercio es visible desde 3 reseñas; antes figura como "Nuevo".
   const hasScore = !isNew && averageScore !== null;
   const reviews = reviewsQuery.data?.pages.flatMap((page) => page.items) ?? [];
@@ -43,6 +45,8 @@ export function MerchantReviewsSection({
         </h2>
         <p className="text-xs text-ink-muted">Más nuevas primero</p>
       </div>
+
+      {moderationNotice && <p role="status">{moderationNotice}</p>}
 
       {hasScore ? (
         <p className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink">
@@ -100,7 +104,7 @@ export function MerchantReviewsSection({
           <ul className="flex flex-col gap-4">
             {reviews.map((review) => (
               <li key={review.id}>
-                <MerchantReviewCard review={review} />
+                <MerchantReviewCard review={review} onModerationNotice={setModerationNotice} />
               </li>
             ))}
           </ul>

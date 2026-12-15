@@ -74,6 +74,38 @@ export const rejectReviewFlagResponseSchema = z.strictObject({
   resolvedCount: z.int().nonnegative(),
 });
 
+export const adminModerationQuerySchema = adminReviewFlagListQuerySchema.extend({
+  view: z.enum(['open', 'hidden']),
+});
+
+export const adminModerationResponseSchema = z.strictObject({
+  items: z.array(
+    adminFlaggedReviewSchema.extend({
+      body: z.string().nullable(),
+      deleted: z.boolean(),
+      hiddenByFlag: z.boolean(),
+      hiddenAt: z.iso.datetime().nullable(),
+      hiddenReason: z.string().nullable(),
+      visitVoided: z.boolean(),
+      voidReason: z.string().nullable(),
+      flags: z.array(
+        z.strictObject({
+          id: z.uuid(),
+          reason: z.string(),
+          reporterName: z.string(),
+          reporterIsOwner: z.boolean(),
+          reporterVoidedVisit: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+  counts: z.strictObject({ open: z.int().nonnegative(), hidden: z.int().nonnegative() }),
+});
+
+export type AdminModerationQuery = z.infer<typeof adminModerationQuerySchema>;
+export type AdminModerationItem = z.infer<typeof adminModerationResponseSchema>['items'][number];
+
 export type CreateReviewFlagRequest = z.infer<typeof createReviewFlagRequestSchema>;
 export type ReviewFlagResponse = z.infer<typeof reviewFlagResponseSchema>;
 export type HideReviewRequest = z.infer<typeof hideReviewRequestSchema>;
