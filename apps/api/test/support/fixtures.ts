@@ -78,6 +78,10 @@ export async function createMenuItem(
   const [category] = await db
     .insert(menuCategories)
     .values({ merchantId, name: 'Platos de prueba' })
+    .onConflictDoUpdate({
+      target: [menuCategories.merchantId, menuCategories.name],
+      set: { name: 'Platos de prueba' },
+    })
     .returning();
   if (!category) throw new Error('No se pudo crear la categoría de prueba');
   const [item] = await db

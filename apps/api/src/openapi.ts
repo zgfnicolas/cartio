@@ -767,7 +767,8 @@ const adminMerchantDetailContent = {
 registry.registerPath({
   method: 'get',
   path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
-  description: 'Lista comercios para administración, incluidos los desactivados (HU-26).',
+  description:
+    'Lista comercios para administración, incluidos los desactivados (HU-26). Busca por nombre, slug o dirección; los contadores por estado corresponden a la búsqueda completa, sin aplicar el estado ni el cursor.',
   security: [{ bearerToken: [] }],
   request: { query: adminMerchantListQuerySchema },
   responses: {

@@ -26,6 +26,7 @@ const routesWithoutNavigation = [
   routes.verifyEmail,
   routes.cashier,
   routes.ownerPanel,
+  '/admin',
 ] as const;
 
 /**
