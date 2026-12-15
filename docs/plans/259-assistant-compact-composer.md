@@ -1,7 +1,7 @@
 # Plan de implementación: #259 - Compositor compacto del asistente
 
 Rama: `fix/259-asistente-compositor-compacto` desde `develop`. PR a `develop`
-con `Closes #259`. Estado: pendiente de aprobación.
+con `Closes #259`. Estado: fases 1, 2, 3 y 5 hechas; la 4 quedó afuera.
 
 ## Objetivo y límites
 
@@ -108,3 +108,15 @@ probablemente ninguno cambie). Nuevo test de scroll en la fase 2.
 ## Commits
 
 Uno por fase, `fix(asistente): ...`, con `Closes #259` en el último.
+
+## Resultado y desvíos
+
+- A 360×740 el compositor mide 133 px (antes 282). A 320 px, 168 px sin desborde horizontal.
+- El aviso de Groq usa 11 px en celular para entrar en dos líneas; el texto no cambia.
+- El ejemplo del campo pasó a "Plato, precio o zona" (`docs/screens.md` actualizado).
+- La nota de 20 consultas queda en su propio renglón: a 360 px no entra junto a la descripción.
+- Se sacó el "Cancelar" del compositor; queda el de la tarjeta pendiente.
+- Revisión a mano con API simulada: vacío, espera, respuesta, abstención, error, límite diario y
+  email sin verificar. Falta probarlo en un celular real.
+- Con email sin verificar, el aviso global empuja el estado vacío detrás del compositor; se
+  alcanza con scroll.
