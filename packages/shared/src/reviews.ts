@@ -288,6 +288,19 @@ export const publicReviewListResponseSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 
+export const managedReviewListQuerySchema = publicReviewListQuerySchema.extend({
+  filter: z.enum(['all', 'unanswered']).default('unanswered'),
+});
+
+export const managedReviewListResponseSchema = publicReviewListResponseSchema.extend({
+  counts: z.strictObject({
+    all: z.int().nonnegative(),
+    unanswered: z.int().nonnegative(),
+  }),
+});
+
+export type ManagedReviewListQuery = z.infer<typeof managedReviewListQuerySchema>;
+
 export type ReviewStatus = z.infer<typeof reviewStatusSchema>;
 export type MealTime = z.infer<typeof mealTimeSchema>;
 export type ServiceMode = z.infer<typeof serviceModeSchema>;

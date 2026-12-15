@@ -171,6 +171,7 @@ describe('panelItems', () => {
       ['Menú', '/panel/abc/menu', false],
       ['Programa de sellos', '/panel/abc/programa', false],
       ['Empleados', '/panel/abc/empleados', true],
+      ['Reseñas', '/panel/abc/resenas', false],
       ['Métricas y visitas', '/panel/abc/metricas', false],
     ]);
   });

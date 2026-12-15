@@ -226,6 +226,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
 - **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
 
+### Reseñas del dueño (#91)
+
+- `GET /api/v1/merchants/:merchantId/reviews/management` exige dueño verificado de un comercio activo y devuelve `Cache-Control: no-store`. El filtro y la paginación se aplican en el servidor. Los totales y la página se leen en la misma instantánea de PostgreSQL y comparten la proyección pública de la reseña.
+
 ### Listado público de comercios (#47)
 
 - **Ruta:** `GET /api/v1/merchants`, pública. Filtros opcionales y combinables: `type`, `openNow=true`, `minScore` (de 1 a 5 en pasos de 0,5), `priceRange` y `tags` (listas separadas por coma), más `cursor` y `limit` (de 1 a 50, 20 por defecto). Un parámetro desconocido o inválido responde `400 validation_failed`; un cursor manipulado, `400 invalid_cursor`.

@@ -114,7 +114,10 @@ import { createMerchantAssistantRepository } from './modules/merchants/merchants
 import { createMerchantAssistantService } from './modules/merchants/merchants-assistant.service.ts';
 import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
-import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
+import {
+  createManagedReviewsService,
+  createPublicReviewsService,
+} from './modules/reviews/reviews-public.service.ts';
 import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
 import { createReviewFlagsRouter } from './modules/reviews/reviews-flags.routes.ts';
 import { createReviewFlagsService } from './modules/reviews/reviews-flags.service.ts';
@@ -553,6 +556,11 @@ const app = createApp({
       repository: createPublicReviewsRepository(db),
       storage,
     }),
+    {
+      list: createManagedReviewsService(createPublicReviewsRepository(db), storage),
+      authenticate: authenticate ?? authUnavailable,
+      findMembership: (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    },
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
   reviewFlags: createReviewFlagsRouter(

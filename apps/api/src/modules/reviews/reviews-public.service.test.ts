@@ -8,6 +8,7 @@ import {
 } from './reviews-public.rules.ts';
 import {
   PublicReviewsMerchantNotFoundError,
+  createManagedReviewsService,
   createPublicReviewsService,
 } from './reviews-public.service.ts';
 
@@ -83,6 +84,31 @@ function setup() {
     storage,
   };
 }
+
+it('hu18 conserva los totales y la proyección pública y rechaza un permiso revocado', async () => {
+  const { storage } = setup();
+  const row = makeReviewRow({ reply: null });
+  const readManagedPage = vi
+    .fn<PublicReviewsRepository['readManagedPage']>()
+    .mockResolvedValueOnce({ rows: [row], counts: { all: 6, unanswered: 2 } })
+    .mockResolvedValueOnce(undefined);
+  const list = createManagedReviewsService({ readManagedPage }, storage);
+  const query = { filter: 'unanswered', limit: 20 } as const;
+  const result = await list('owner', merchantId, query);
+  expect(readManagedPage).toHaveBeenCalledWith('owner', merchantId, {
+    cursor: undefined,
+    limit: 20,
+    unanswered: true,
+  });
+  expect(result).toMatchObject({
+    counts: { all: 6, unanswered: 2 },
+    items: [{ id: row.id, authorName: 'Facundo', reply: null }],
+    nextCursor: null,
+  });
+  await expect(list('owner', merchantId, query)).rejects.toBeInstanceOf(
+    PublicReviewsMerchantNotFoundError,
+  );
+});
 
 describe('listado público de reseñas', () => {
   it('hu04 y rn23 expone nombre de pila, conserva "Usuario dado de baja", resuelve ítems, fotos y respuesta', async () => {

@@ -1,9 +1,21 @@
 import type { MealTime, Occasion, ServiceMode, WaitTime } from '@cartio/shared';
-import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
   menuItems,
   merchants,
+  merchantMembers,
   reviewMenuItems,
   reviewPhotos,
   reviewReplies,
@@ -62,7 +74,15 @@ export type PublicReviewRow = {
   reply: PublicReviewReplyRow | null;
 };
 
-export function createPublicReviewsRepository(db: Db) {
+function publishedReviewConditions(merchantId: string): SQL[] {
+  return [
+    eq(reviews.merchantId, merchantId),
+    eq(reviews.status, 'published'),
+    isNull(reviews.deletedAt),
+  ];
+}
+
+function reviewReads(db: Pick<Db, 'select'>, inTransaction = false) {
   return {
     async findActiveMerchantIdBySlug(slug: string): Promise<string | undefined> {
       // RN-24: un comercio desactivado o inexistente no expone sus reseñas públicas.
@@ -75,14 +95,20 @@ export function createPublicReviewsRepository(db: Db) {
 
     async listPublishedByMerchant(
       merchantId: string,
-      options: { cursor?: PublicReviewCursor | undefined; limit: number },
+      options: { cursor?: PublicReviewCursor | undefined; limit: number; unanswered?: boolean },
     ): Promise<PublicReviewRow[]> {
       // Solo reseñas publicadas y no borradas (RN-13, RN-16, RN-23), de la más nueva a la más vieja.
-      const conditions: SQL[] = [
-        eq(reviews.merchantId, merchantId),
-        eq(reviews.status, 'published'),
-        isNull(reviews.deletedAt),
-      ];
+      const conditions = publishedReviewConditions(merchantId);
+      if (options.unanswered) {
+        conditions.push(
+          notExists(
+            db
+              .select({ id: reviewReplies.reviewId })
+              .from(reviewReplies)
+              .where(eq(reviewReplies.reviewId, reviews.id)),
+          ),
+        );
+      }
       if (options.cursor) {
         const cursorIso = options.cursor.createdAt.toISOString();
         conditions.push(
@@ -125,43 +151,45 @@ export function createPublicReviewsRepository(db: Db) {
       const reviewIds = reviewRows.map((row) => row.id);
 
       // Carga en lote sin N+1: productos (LEFT JOIN para conservar nombres de productos archivados), fotos y respuestas.
-      const [itemRows, photoRows, replyRows] = await Promise.all([
-        db
-          .select({
-            id: reviewMenuItems.id,
-            reviewId: reviewMenuItems.reviewId,
-            menuItemId: reviewMenuItems.menuItemId,
-            menuItemName: menuItems.name,
-            customName: reviewMenuItems.customName,
-            score: reviewMenuItems.score,
-            tags: reviewMenuItems.tags,
-            comment: reviewMenuItems.comment,
-            recommends: reviewMenuItems.recommends,
-          })
-          .from(reviewMenuItems)
-          .leftJoin(menuItems, eq(menuItems.id, reviewMenuItems.menuItemId))
-          .where(inArray(reviewMenuItems.reviewId, reviewIds))
-          .orderBy(asc(reviewMenuItems.id)),
-        db
-          .select({
-            id: reviewPhotos.id,
-            reviewId: reviewPhotos.reviewId,
-            path: reviewPhotos.url,
-            sortOrder: reviewPhotos.sortOrder,
-          })
-          .from(reviewPhotos)
-          .where(inArray(reviewPhotos.reviewId, reviewIds))
-          .orderBy(asc(reviewPhotos.sortOrder), asc(reviewPhotos.id)),
-        db
-          .select({
-            reviewId: reviewReplies.reviewId,
-            body: reviewReplies.body,
-            createdAt: reviewReplies.createdAt,
-            editedAt: reviewReplies.editedAt,
-          })
-          .from(reviewReplies)
-          .where(inArray(reviewReplies.reviewId, reviewIds)),
-      ]);
+      const itemQuery = db
+        .select({
+          id: reviewMenuItems.id,
+          reviewId: reviewMenuItems.reviewId,
+          menuItemId: reviewMenuItems.menuItemId,
+          menuItemName: menuItems.name,
+          customName: reviewMenuItems.customName,
+          score: reviewMenuItems.score,
+          tags: reviewMenuItems.tags,
+          comment: reviewMenuItems.comment,
+          recommends: reviewMenuItems.recommends,
+        })
+        .from(reviewMenuItems)
+        .leftJoin(menuItems, eq(menuItems.id, reviewMenuItems.menuItemId))
+        .where(inArray(reviewMenuItems.reviewId, reviewIds))
+        .orderBy(asc(reviewMenuItems.id));
+      const photoQuery = db
+        .select({
+          id: reviewPhotos.id,
+          reviewId: reviewPhotos.reviewId,
+          path: reviewPhotos.url,
+          sortOrder: reviewPhotos.sortOrder,
+        })
+        .from(reviewPhotos)
+        .where(inArray(reviewPhotos.reviewId, reviewIds))
+        .orderBy(asc(reviewPhotos.sortOrder), asc(reviewPhotos.id));
+      const replyQuery = db
+        .select({
+          reviewId: reviewReplies.reviewId,
+          body: reviewReplies.body,
+          createdAt: reviewReplies.createdAt,
+          editedAt: reviewReplies.editedAt,
+        })
+        .from(reviewReplies)
+        .where(inArray(reviewReplies.reviewId, reviewIds));
+      // Una transacción comparte conexión entre las tres lecturas.
+      const [itemRows, photoRows, replyRows] = inTransaction
+        ? ([await itemQuery, await photoQuery, await replyQuery] as const)
+        : await Promise.all([itemQuery, photoQuery, replyQuery]);
 
       // Agrupación O(n) con Map por reviewId.
       const itemsByReview = new Map<string, PublicReviewItemRow[]>();
@@ -189,6 +217,52 @@ export function createPublicReviewsRepository(db: Db) {
         photos: photosByReview.get(row.id) ?? [],
         reply: replyByReview.get(row.id) ?? null,
       }));
+    },
+  };
+}
+
+export function createPublicReviewsRepository(db: Db) {
+  return {
+    ...reviewReads(db),
+    async readManagedPage(
+      userId: string,
+      merchantId: string,
+      options: { cursor?: PublicReviewCursor | undefined; limit: number; unanswered: boolean },
+    ) {
+      return db.transaction(
+        async (tx) => {
+          const [owner] = await tx
+            .select({ id: merchants.id })
+            .from(merchants)
+            .innerJoin(merchantMembers, eq(merchantMembers.merchantId, merchants.id))
+            .innerJoin(users, eq(users.id, merchantMembers.userId))
+            .where(
+              and(
+                eq(merchants.id, merchantId),
+                eq(merchants.active, true),
+                eq(merchantMembers.userId, userId),
+                eq(merchantMembers.role, 'owner'),
+                eq(users.role, 'customer'),
+                isNull(users.deactivatedAt),
+                isNotNull(users.emailVerifiedAt),
+              ),
+            );
+          if (!owner) return undefined;
+          const [counts] = await tx
+            .select({
+              all: sql<number>`count(*)::int`,
+              unanswered: sql<number>`(count(*) filter (where ${reviewReplies.reviewId} is null))::int`,
+            })
+            .from(reviews)
+            .leftJoin(reviewReplies, eq(reviewReplies.reviewId, reviews.id))
+            .where(and(...publishedReviewConditions(merchantId)));
+          return {
+            counts: counts ?? { all: 0, unanswered: 0 },
+            rows: await reviewReads(tx, true).listPublishedByMerchant(merchantId, options),
+          };
+        },
+        { isolationLevel: 'repeatable read', accessMode: 'read only' },
+      );
     },
   };
 }
