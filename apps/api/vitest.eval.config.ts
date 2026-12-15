@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 // local. Uso: `npm run eval:search -w apps/api`.
 export default defineConfig({
   test: {
-    include: ['test/eval/**/*.eval.ts'],
+    include: ['test/eval/search.eval.ts'],
     environment: 'node',
     globalSetup: ['./test/integration/global-setup.ts'],
     fileParallelism: false,

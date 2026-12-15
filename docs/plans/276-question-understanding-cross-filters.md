@@ -1,0 +1,92 @@
+# Plan de implementación: #276 · Comprensión de la pregunta y herramientas con filtros cruzados
+
+Rama: `feat/276-comprension-y-filtros-cruzados` desde `origin/develop`. Spec: #274
+(17). PR futuro a `develop` con `Closes #276` y `Closes #103`.
+
+## Objetivo y alcance
+
+Después de #275 la búsqueda encuentra lo que existe, pero el asistente todavía no entiende
+qué se le pide ni puede combinar condiciones. Este ticket hace que:
+
+1. El modelo devuelva primero un **plan validado con Zod**: intención (`dish`, `merchant`,
+   `reviews`, `merchant_info`, `out_of_scope`) y filtros.
+2. El servidor ejecute las herramientas de ese plan, con filtros cruzados resueltos en SQL:
+   precio, tipo, categoría, horario (día y hora de Argentina, RN-40), servicios, medios de
+   pago, puntaje mínimo, cercanía y orden.
+3. El modelo pueda afinar hasta en dos rondas más y redacte la respuesta (RN-31 pasa de 2 a
+   3 rondas y de 4 a 6 llamadas).
+
+Lo estructurado (precio, horario, tipo, servicios, puntaje, distancia) sale siempre de SQL,
+nunca del modelo (RN-30).
+
+Fuera de alcance: motivos explicados y validación parcial (#277), conversación y límites
+de cuota (#278), pedir la ubicación con permiso (#279) y embeddings con categoría.
+
+## Decisiones (2026-12-15)
+
+- El set de preguntas de #103 se arma como **fase 1 de este ticket**; el PR cierra #103 y #276.
+- "hamburgesa" se resuelve buscando también por el **nombre de la categoría**, por palabras y
+  trigramas, sin tocar los embeddings (la palabra está en la categoría "Hamburguesas", no en
+  el nombre del plato "Smash clásica").
+- La medición del asistente completo usa Groq real y es no determinista: no hay pisos de
+  regresión, se anota la línea de base y el después.
+
+## Fases
+
+Al terminar cada fase me detengo para que se revise.
+
+1. **Set de preguntas y línea de base (#103).** `apps/api/test/eval/assistant-questions.ts`
+   (35 preguntas sobre el seed: simples, con faltas, vagas, cruzadas, sobre un comercio,
+   fuera de tema e inyección) y `assistant.eval.ts`, con `npm run eval:assistant -w apps/api`.
+   Levanta PostgreSQL con Testcontainers, carga el seed y los embeddings locales, y hace cada
+   pregunta contra Groq real con el mismo bucle, herramientas y presentación que la API (sin
+   HTTP ni cuota). Mide exactitud, abstenciones correctas, tiempo al primer estado, tiempo
+   total, llamadas a Groq y tokens, por tipo de pregunta. Corrida contra el código actual:
+   resultado en "Línea de base".
+2. **Categoría.** Migración de `menu_categories` (columna generada `search_tsv` e índice de
+   trigramas), búsqueda de platos por categoría, tests y `eval:search`.
+3. **Filtros cruzados.** Esquemas de las herramientas, servicios, composición en el módulo
+   `assistant`, regla de día y hora, tests por filtro.
+4. **Plan y bucle.** Esquema y reglas del plan, la llamada de plan, 3 rondas y 6 llamadas,
+   prompt y orden por `sort`. Tests por intención y del bucle.
+5. **Cierre.** Corrida del set después y comparación, docs (RN-31, `sad.md`,
+   `data_model.md`, ADR 0006, CHANGELOG) y `/evaluate`.
+
+## Cómo correr la evaluación del asistente
+
+La clave de Groq nunca va en un archivo del repo ni en el chat. En PowerShell, desde la raíz:
+
+```powershell
+$env:LLM_API_KEY = Read-Host "Clave de Groq"
+npm run eval:assistant -w apps/api
+Remove-Item Env:LLM_API_KEY
+```
+
+- Necesita Docker y el modelo de embeddings local (`apps/api/.cache`).
+- Una corrida completa son 120 a 150 llamadas a Groq (unos 100 mil tokens) y tarda unos 20 a 25
+  minutos. La capa gratuita limita los tokens por minuto (8000 para `gpt-oss-120b`): después de
+  cada pregunta el script espera lo que haga falta para no pasarlo (`EVAL_TPM`, 6000 por
+  defecto, y `EVAL_PAUSE_MS`, 8 s como mínimo) y, si Groq igual responde 429, espera el
+  `retry-after` y reintenta hasta 3 veces. Los tiempos que informa son los del último intento.
+- Revisá también tu cuota diaria de tokens en la consola de Groq antes de correrla dos veces.
+- Para gastar menos: `EVAL_ONLY=c01,typo` corre solo esas preguntas (ids o tipos).
+- "Abierto ahora" se evalúa el domingo 13/12/2026 a las 15:00 de Argentina, no con el reloj real.
+- Sin `LLM_API_KEY` el script se saltea.
+
+## Línea de base
+
+_Pendiente: corrida completa de la fase 1. Se agotó la cuota diaria de tokens de Groq con las corridas de
+prueba, así que se corre después **sobre el commit de la fase 1** (`git checkout <commit>`), antes de
+que los cambios de las fases 2 a 4 modifiquen el comportamiento. Si la cuota no alcanza para las 35
+preguntas, se parte con `EVAL_ONLY` (el script, al agotarse la cuota, corta e imprime qué falta)._
+
+Primera corrida (2026-12-15), **no válida**: 31 de 35 preguntas terminaron en
+`provider_rate_limited` porque la pausa fija de 8 s no alcanzaba para los tokens por minuto de
+la capa gratuita de Groq (cada pregunta gasta unos 3000 tokens). Se arregló el ritmo del script
+(ver arriba). Las 4 que sí se respondieron adelantan un hallazgo para la línea de base:
+
+- "¿Dónde hay milanesas?", "¿Dónde puedo comer un buen asado?" y "¿Hay heladerías?": bien.
+- **"Quiero una pizza": se abstuvo**, aunque hay pizzerías en el seed. El modelo llamó a
+  `search_merchants` y `search_menu_items` y no devolvió ninguna recomendación. Hay que ver en
+  la corrida completa si se repite y por qué (resultado vacío de la búsqueda o respuesta del
+  modelo).
