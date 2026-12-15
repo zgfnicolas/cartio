@@ -7,6 +7,7 @@ import type { ReviewModerationService } from './reviews-moderation.service.ts';
 export const reviewModerationPaths = {
   base: '/api/v1/admin',
   flags: '/review-flags',
+  moderation: '/review-moderation',
   flagAccept: '/review-flags/:flagId/accept',
   flagReject: '/review-flags/:flagId/reject',
   hide: '/reviews/:reviewId/hide',
@@ -27,6 +28,10 @@ export function createReviewModerationRouter(
   };
 
   // RN-16: la moderación es solo del admin (roles.md); el servicio valida estados y reglas.
+  router.get(reviewModerationPaths.moderation, noStore, ...adminOnly, async (req, res) => {
+    await controller.listModerationReviews(req.query, res);
+  });
+
   router.get(reviewModerationPaths.flags, noStore, ...adminOnly, async (req, res) => {
     await controller.list(req.query, res);
   });

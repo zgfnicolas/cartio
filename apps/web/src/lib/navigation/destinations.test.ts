@@ -158,10 +158,11 @@ describe('isCurrent', () => {
 });
 
 describe('panelItems', () => {
-  it('muestra los destinos del panel disponibles y deja denuncias para su ticket', () => {
+  it('muestra Comercios, Nuevo comercio y Denuncias en el panel administrador', () => {
     expect(panelItems(adminPanelDestinations, '/admin/comercios').map((item) => item.id)).toEqual([
       'admin-merchants',
       'admin-new-merchant',
+      'admin-flags',
     ]);
   });
 

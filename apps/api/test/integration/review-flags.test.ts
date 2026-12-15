@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   acceptReviewFlagResponseSchema,
+  adminModerationResponseSchema,
   adminReviewFlagListResponseSchema,
   ownReviewResponseSchema,
   reviewFlagResponseSchema,
@@ -192,6 +193,91 @@ async function fixture(context: ReturnType<typeof setup>) {
 }
 
 describe('denunciar una reseña (RN-16)', () => {
+  it('rn16 pagina por reseña y conserva todos sus motivos, con totales y visitas anuladas', async () => {
+    const context = setup();
+    const { admin, author, flagger, merchant, item, staff, review, visit } = await fixture(context);
+    const other = await createUser(db, { emailVerifiedAt: context.clock.now() });
+    const another = await publishReview(context, {
+      customerId: other.id,
+      merchantId: merchant.id,
+      staffId: staff.id,
+      itemId: item.id,
+    });
+    const adminToken = await context.tokenFor(admin);
+    const path = `${adminRoot}/review-moderation`;
+    const get = (view: string, cursor?: string) =>
+      context.http
+        .get(path)
+        .query({ view, limit: 1, ...(cursor && { cursor }) })
+        .auth(adminToken, { type: 'bearer' });
+    await context.http.get(path).query({ view: 'open' }).expect(401);
+    await context.http
+      .get(path)
+      .query({ view: 'open' })
+      .auth(await context.tokenFor(author), { type: 'bearer' })
+      .expect(403);
+    await context
+      .flag(await context.tokenFor(flagger), review.id, { reason: 'Primer motivo' })
+      .expect(201);
+    context.clock.advance(1000);
+    await context
+      .flag(await context.tokenFor(other), review.id, { reason: 'Segundo motivo' })
+      .expect(201);
+    context.clock.advance(1000);
+    await context
+      .flag(await context.tokenFor(flagger), another.review.id, { reason: 'Otra reseña' })
+      .expect(201);
+    const response = await get('open').expect(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const first = adminModerationResponseSchema.parse(response.body);
+    expect(first.counts).toEqual({ open: 2, hidden: 0 });
+    expect(first.items[0]).toMatchObject({
+      id: review.id,
+      flags: [{ reason: 'Primer motivo' }, { reason: 'Segundo motivo' }],
+    });
+    expect(first.nextCursor).toBeTruthy();
+    const second = adminModerationResponseSchema.parse(
+      (await get('open', first.nextCursor ?? '').expect(200)).body,
+    );
+    expect(second.items.map(({ id }) => id)).toEqual([another.review.id]);
+    await context.hide(adminToken, review.id).expect(204);
+    await db
+      .update(visits)
+      .set({
+        voided: true,
+        voidedBy: staff.id,
+        voidedAt: context.clock.now(),
+        voidReason: 'Motivo de la anulación',
+      })
+      .where(eq(visits.id, visit.id));
+    const hidden = adminModerationResponseSchema.parse((await get('hidden').expect(200)).body);
+    expect(hidden.counts.hidden).toBe(1);
+    expect(hidden.items[0]?.hiddenByFlag).toBe(false);
+    expect(hidden.items[0]).toMatchObject({
+      id: review.id,
+      visitVoided: true,
+      voidReason: 'Motivo de la anulación',
+    });
+    await context.restore(adminToken, review.id).expect(409);
+    await db
+      .update(reviews)
+      .set({ deletedAt: context.clock.now() })
+      .where(eq(reviews.id, review.id));
+    const deleted = adminModerationResponseSchema.parse((await get('open').expect(200)).body);
+    expect(deleted.items[0]).toMatchObject({
+      id: review.id,
+      deleted: true,
+      title: null,
+      body: null,
+    });
+    expect(deleted.items[0]?.flags).toHaveLength(2);
+    const secondFlagId = second.items[0]?.flags[0]?.id;
+    expect(secondFlagId).toBeTruthy();
+    await context.accept(adminToken, secondFlagId ?? '').expect(200);
+    const accepted = adminModerationResponseSchema.parse((await get('hidden').expect(200)).body);
+    expect(accepted.items[0]).toMatchObject({ id: another.review.id, hiddenByFlag: true });
+  });
+
   it('rn16 crea la denuncia y la cola la muestra con la reseña embebida en orden FIFO', async () => {
     const context = setup();
     const { merchant, admin, flagger, review } = await fixture(context);

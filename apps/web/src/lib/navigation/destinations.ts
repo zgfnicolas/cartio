@@ -255,7 +255,7 @@ export const adminPanelDestinations = [
     icon: Plus,
     ready: true,
   },
-  { id: 'admin-flags', label: 'Denuncias', href: '/admin/denuncias', icon: Flag, ready: false },
+  { id: 'admin-flags', label: 'Denuncias', href: '/admin/denuncias', icon: Flag, ready: true },
 ] as const satisfies readonly PanelDestination[];
 
 /**
