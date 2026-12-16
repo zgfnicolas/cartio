@@ -49,7 +49,7 @@ Al terminar cada fase me detengo para que se revise.
    `assistant`, regla de día y hora, tests por filtro.
 4. **Plan y bucle (hecha).** Esquema y reglas del plan, la llamada de plan, 3 rondas y 6 llamadas,
    prompt y orden por `sort`. Tests por intención y del bucle.
-5. **Cierre.** Corrida del set después y comparación, docs (RN-31, `sad.md`,
+5. **Cierre.** (código y docs hechos; la medición completa queda pendiente por la cuota de Groq) Corrida del set después y comparación, docs (RN-31, `sad.md`,
    `data_model.md`, ADR 0006, CHANGELOG) y `/evaluate`.
 
 ## Cómo correr la evaluación del asistente
@@ -75,10 +75,26 @@ Remove-Item Env:LLM_API_KEY
 
 ## Línea de base
 
-_Pendiente: corrida completa de la fase 1. Se agotó la cuota diaria de tokens de Groq con las corridas de
-prueba, así que se corre después **sobre el commit de la fase 1** (`git checkout <commit>`), antes de
-que los cambios de las fases 2 a 4 modifiquen el comportamiento. Si la cuota no alcanza para las 35
-preguntas, se parte con `EVAL_ONLY` (el script, al agotarse la cuota, corta e imprime qué falta)._
+_Parcial: 6 de 35 preguntas._ La capa gratuita de Groq agota la cuota diaria de tokens después de unas 6
+preguntas, y una segunda tanda el mismo día cortó en la primera (`provider_rate_limited`). La corrida
+completa queda **pendiente** (ticket #103) y se hace sobre el commit de la fase 1 (`6fb7e39`) cuando se
+renueve la cuota, por tandas con `EVAL_ONLY`; el script corta solo e imprime qué falta.
+
+Corrida del 2026-12-15 sobre `6fb7e39` (código previo a #276), modelo `openai/gpt-oss-120b`:
+
+| Pregunta | Resultado |
+|---|---|
+| `s01` "¿Dónde hay milanesas?", `s02` "¿Dónde puedo comer un buen asado?", `s05` "Busco empanadas" | OK |
+| `s03` "Quiero una pizza" | NO: se abstuvo; la herramienta devolvió 3 comercios y el modelo igual no recomendó |
+| `s04` "¿Hay heladerías?" | NO: `invalid_response` (el modelo no devolvió un JSON válido) |
+| `t01` "donde hay milaneza" | NO: el modelo citó ids que las herramientas no devolvieron; el servidor descartó la respuesta |
+
+3 de 6 correctas (50 %), 3,3 llamadas a Groq y unos 3000 tokens por pregunta, primer estado p50 de 1,0 s y
+total p50 de 4,0 s. Son fallos de comprensión del modelo y no de búsqueda, que es lo que ataca el plan de la
+pregunta. Con 6 preguntas no es una medición válida, y una sola pasada es ruidosa. Nota: se mide el primer
+estado SSE y no el primer fragmento de texto de #103.
+
+Corrida "después" (rama con las fases 1 a 4): **pendiente**, por la misma cuota.
 
 Primera corrida (2026-12-15), **no válida**: 31 de 35 preguntas terminaron en
 `provider_rate_limited` porque la pausa fija de 8 s no alcanzaba para los tokens por minuto de
