@@ -1,3 +1,7 @@
+import {
+  assistantClarificationAnswerSchema,
+  assistantClarificationDimensionSchema,
+} from '@cartio/shared';
 import { z } from 'zod';
 import {
   ASSISTANT_MENU_SORTS,
@@ -17,6 +21,25 @@ export const ASSISTANT_PLAN_INTENTS = [
 ] as const;
 
 const { shape } = searchMenuItemsToolInputSchema;
+
+// Repregunta del plan (#278): una dimensión cerrada y de 2 a 4 valores. Cada valor se valida contra
+// el esquema de shared para esa dimensión; el texto de la pregunta lo arma la web (RN-30).
+const planClarificationSchema = z
+  .strictObject({
+    dimension: assistantClarificationDimensionSchema,
+    options: z
+      .array(z.union([z.string().max(40), z.int()]))
+      .min(2)
+      .max(4),
+  })
+  .refine(
+    ({ dimension, options }) =>
+      new Set(options).size === options.length &&
+      options.every(
+        (value) => assistantClarificationAnswerSchema.safeParse({ dimension, value }).success,
+      ),
+    { message: 'las opciones tienen que ser valores válidos y distintos de la dimensión' },
+  );
 
 export const assistantPlanSchema = z.strictObject({
   intent: z.enum(ASSISTANT_PLAN_INTENTS),
@@ -40,6 +63,7 @@ export const assistantPlanSchema = z.strictObject({
     .default({}),
   sort: z.enum(ASSISTANT_MENU_SORTS).default('relevance'),
   near: z.boolean().default(false),
+  clarification: planClarificationSchema.optional(),
 });
 
 export type AssistantPlan = z.output<typeof assistantPlanSchema>;

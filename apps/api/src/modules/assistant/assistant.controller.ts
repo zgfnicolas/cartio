@@ -254,6 +254,17 @@ function logResult(request: Request, result: Awaited<ReturnType<AssistantService
     );
     return;
   }
+  if (presentation.event === 'clarification') {
+    request.log?.info(
+      {
+        event: 'assistant.clarified',
+        dimension: presentation.data.dimension,
+        durationMs: metrics.durationMs,
+      },
+      'El asistente repreguntó',
+    );
+    return;
+  }
   request.log?.info(
     {
       event: 'assistant.responded',

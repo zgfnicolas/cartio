@@ -190,6 +190,27 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
       return { semantic, lexical, fuzzy };
     },
 
+    // Platos del contexto de la conversación (#278): solo los que siguen visibles (RN-30).
+    async findAvailableByIds(menuItemIds: readonly string[]) {
+      if (menuItemIds.length === 0) return [];
+      return db
+        .select({
+          menuItemId: menuItems.id,
+          merchantId: menuItems.merchantId,
+          name: menuItems.name,
+        })
+        .from(menuItems)
+        .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
+        .where(
+          and(
+            inArray(menuItems.id, [...menuItemIds]),
+            eq(merchants.active, true),
+            isNull(menuItems.archivedAt),
+            eq(menuItems.available, true),
+          ),
+        );
+    },
+
     async findAvailableByMerchant(
       merchantId: string,
       limit: number,

@@ -213,6 +213,14 @@ function clarificationOptions<Dimension extends keyof typeof clarificationValueS
   });
 }
 
+export const assistantClarificationDataSchema = z.discriminatedUnion('dimension', [
+  clarificationOptions('sort'),
+  clarificationOptions('service'),
+  clarificationOptions('type'),
+  clarificationOptions('moment'),
+  clarificationOptions('price_range'),
+]);
+
 export const assistantStreamEventSchema = z.discriminatedUnion('event', [
   z.strictObject({
     id: z.uuid(),
@@ -249,13 +257,7 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
   z.strictObject({
     id: z.uuid(),
     event: z.literal('clarification'),
-    data: z.discriminatedUnion('dimension', [
-      clarificationOptions('sort'),
-      clarificationOptions('service'),
-      clarificationOptions('type'),
-      clarificationOptions('moment'),
-      clarificationOptions('price_range'),
-    ]),
+    data: assistantClarificationDataSchema,
   }),
   z.strictObject({
     id: z.uuid(),

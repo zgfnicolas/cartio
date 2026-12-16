@@ -31,6 +31,7 @@ import { createAssistantQuotaRepository } from './modules/assistant/assistant-qu
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
 import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantContextService } from './modules/assistant/assistant-context.service.ts';
 import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
 import {
@@ -346,6 +347,10 @@ const assistantService = createAssistantService({
     tools: assistantTools,
     model: env.LLM_MODEL,
     fallbackModel: env.LLM_FALLBACK_MODEL,
+  }),
+  context: createAssistantContextService({
+    merchants: merchantAssistantService,
+    menu: menuAssistantService,
   }),
   logger,
 });

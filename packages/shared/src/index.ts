@@ -48,6 +48,7 @@ export {
   ASSISTANT_HISTORY_MAX_TURNS,
   ASSISTANT_REFINEMENTS,
   assistantClarificationAnswerSchema,
+  assistantClarificationDataSchema,
   assistantClarificationDimensionSchema,
   assistantHighlightSchema,
   assistantQueryRequestSchema,

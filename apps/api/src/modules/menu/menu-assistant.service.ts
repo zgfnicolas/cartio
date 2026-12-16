@@ -23,7 +23,10 @@ export type MenuAssistantSearchInput = {
 };
 
 type Dependencies = {
-  repository: Pick<MenuAssistantRepository, 'findAvailableCandidates' | 'findAvailableByMerchant'>;
+  repository: Pick<
+    MenuAssistantRepository,
+    'findAvailableCandidates' | 'findAvailableByMerchant' | 'findAvailableByIds'
+  >;
   embedQuery: (text: string) => Promise<number[]>;
 };
 
@@ -66,6 +69,10 @@ export function createMenuAssistantService({ repository, embedQuery }: Dependenc
             }),
           })),
       };
+    },
+
+    async getAvailableByIds(menuItemIds: readonly string[]) {
+      return repository.findAvailableByIds(menuItemIds);
     },
 
     async getAvailableByMerchant(merchantId: string) {

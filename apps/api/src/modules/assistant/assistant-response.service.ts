@@ -1,4 +1,8 @@
-import type { AssistantRecommendationCard, AssistantStreamEvent } from '@cartio/shared';
+import {
+  assistantClarificationDataSchema,
+  type AssistantRecommendationCard,
+  type AssistantStreamEvent,
+} from '@cartio/shared';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
 import type { AssistantPlan } from './assistant-plan.schema.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
@@ -25,6 +29,11 @@ type Evidence = {
   reviews: Map<string, AssistantReviewResult>;
 };
 
+export type AssistantClarification = Extract<
+  AssistantStreamEvent,
+  { event: 'clarification' }
+>['data'];
+
 export type AssistantPresentation =
   | {
       event: 'reply';
@@ -38,6 +47,12 @@ export type AssistantPresentation =
       data: Extract<AssistantStreamEvent, { event: 'abstention' }>['data'];
       invalidCitations: boolean;
       discardedRecommendations: number;
+    }
+  | {
+      event: 'clarification';
+      data: AssistantClarification;
+      invalidCitations: false;
+      discardedRecommendations: 0;
     };
 
 function merchantEvidenceFromSearch(result: AssistantMerchantResult): MerchantEvidence {
@@ -268,12 +283,27 @@ export function buildAssistantPresentation({
   answer,
   toolResults,
   plan,
+  clarification,
 }: {
   question: string;
   answer: AssistantModelAnswer;
   toolResults: readonly AssistantToolExecution[];
   plan?: AssistantPlan | undefined;
+  /** Repregunta del bucle (#278): ya viene validada, sin texto del modelo (RN-30). */
+  clarification?: { dimension: string; options: Array<string | number> } | undefined;
 }): AssistantPresentation {
+  // Defensa: aunque el bucle ya filtró las opciones, lo que sale al cliente pasa por el esquema.
+  const validClarification = clarification
+    ? assistantClarificationDataSchema.safeParse(clarification)
+    : undefined;
+  if (validClarification?.success) {
+    return {
+      event: 'clarification',
+      data: validClarification.data,
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    };
+  }
   if (!answer.answerable) return abstention(0);
 
   const evidence = collectEvidence(toolResults);
