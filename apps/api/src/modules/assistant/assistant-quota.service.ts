@@ -18,7 +18,8 @@ export type AssistantQuotaFailure =
   | 'request_limit'
   | 'minute_limit'
   | 'in_progress'
-  | 'server_busy';
+  | 'server_busy'
+  | 'customer_token_limit';
 
 export type AssistantReservation = {
   reservationId: string;
@@ -91,10 +92,7 @@ export function createAssistantQuotaService({
       reservationId: string,
       answer: string,
       toolsUsed: readonly string[],
-      { kind, usage }: AssistantCompletion = {
-        kind: 'reply',
-        usage: { promptTokens: 0, completionTokens: 0 },
-      },
+      { kind, usage }: AssistantCompletion,
     ): Promise<{ remainingToday: number } | undefined> {
       return repository.transaction(async (tx) => {
         if (!(await tx.lockVerifiedCustomer(customerId))) return undefined;

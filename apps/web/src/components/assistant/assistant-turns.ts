@@ -129,6 +129,21 @@ export function assistantErrorInfo(code: string, status = 500): AssistantErrorIn
         canRetry: false,
         dailyLimit: true,
       };
+    case 'assistant_token_limit':
+      return {
+        code,
+        message:
+          'Llegaste al máximo de uso del asistente de hoy. Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros.',
+        canRetry: false,
+        dailyLimit: true,
+      };
+    case 'assistant_server_busy':
+      return {
+        code,
+        message:
+          'El asistente llegó a su límite de hoy. Volvé a probar mañana. Tu pregunta no se descontó de las 20 del día.',
+        canRetry: false,
+      };
     case 'assistant_minute_limit':
       return {
         code,

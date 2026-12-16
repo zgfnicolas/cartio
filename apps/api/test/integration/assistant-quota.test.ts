@@ -29,7 +29,12 @@ afterAll(async () => db.$client.end());
 
 async function complete(question: string) {
   const { reservationId } = await service.reserve(customerId, question);
-  expect(await service.complete(customerId, reservationId, 'respuesta', [])).toBeDefined();
+  expect(
+    await service.complete(customerId, reservationId, 'respuesta', [], {
+      kind: 'reply',
+      usage: { promptTokens: 0, completionTokens: 0 },
+    }),
+  ).toBeDefined();
   return reservationId;
 }
 
@@ -159,21 +164,29 @@ describe('conversación y límites nuevos de RN-31 (#278)', () => {
     expect(rows).toEqual([{ tokens: 1_000 }]);
   });
 
-  it('rn31 rechaza el pedido 41 del día aunque haya menos de 20 respuestas', async () => {
-    const values = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({
+  // Respuestas y repreguntas mezcladas, siempre menos de 20 respuestas: solo el tope técnico corta.
+  const seedToday = (count: number) =>
+    db.insert(assistantQueries).values(
+      Array.from({ length: count }, (_, index): typeof assistantQueries.$inferInsert => ({
         customerId,
         question: `pedido ${index}`,
         answer: 'r',
         kind: index % 4 === 0 ? 'reply' : 'clarification',
         createdAt: today(60 + index),
-      }));
-    await db.insert(assistantQueries).values(values(39));
-    const accepted = await service.reserve(customerId, 'pedido 40');
-    expect(await service.release(customerId, accepted.reservationId)).toBe(true);
-    await db.delete(assistantQueries).where(eq(assistantQueries.answer, 'r'));
+      })),
+    );
 
-    await db.insert(assistantQueries).values(values(40));
+  it('rn31 el pedido 40 del día todavía entra', async () => {
+    await seedToday(39);
+
+    const accepted = await service.reserve(customerId, 'pedido 40');
+
+    expect(await service.release(customerId, accepted.reservationId)).toBe(true);
+  });
+
+  it('rn31 rechaza el pedido 41 del día aunque haya menos de 20 respuestas', async () => {
+    await seedToday(40);
+
     await expect(service.reserve(customerId, 'pedido 41')).rejects.toMatchObject({
       reason: 'request_limit',
     });
@@ -211,6 +224,23 @@ describe('conversación y límites nuevos de RN-31 (#278)', () => {
       .from(assistantQueries)
       .where(eq(assistantQueries.customerId, customerId));
     expect(rows).toEqual([]);
+  });
+
+  it('rn31 un cliente que gastó su tope de tokens no entra aunque el servidor tenga lugar', async () => {
+    await db.insert(assistantQueries).values({
+      customerId,
+      question: 'cara',
+      answer: 'r',
+      promptTokens: 20_000,
+      completionTokens: 5_000,
+      createdAt: today(30),
+    });
+    const other = await createUser(db, { emailVerifiedAt: now });
+
+    await expect(service.reserve(customerId, 'otra')).rejects.toMatchObject({
+      reason: 'customer_token_limit',
+    });
+    await expect(service.reserve(other.id, 'otra')).resolves.toBeDefined();
   });
 
   it('rn31 los tokens de ayer no cuentan para el tope de hoy', async () => {

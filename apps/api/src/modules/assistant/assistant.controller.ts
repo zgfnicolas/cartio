@@ -41,8 +41,15 @@ function asError(error: unknown): ApiError {
       case 'server_busy':
         return new ApiError(
           503,
-          'assistant_provider_rate_limited',
-          'El asistente está ocupado, probá en un minuto',
+          'assistant_server_busy',
+          'El asistente llegó a su límite de hoy. Volvé a probar mañana',
+          error.retryAfterSeconds,
+        );
+      case 'customer_token_limit':
+        return new ApiError(
+          429,
+          'assistant_token_limit',
+          'Alcanzaste el máximo de uso del asistente por hoy',
           error.retryAfterSeconds,
         );
       case 'minute_limit':

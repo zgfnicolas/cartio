@@ -6,6 +6,8 @@ export const ASSISTANT_DAILY_REQUEST_LIMIT = 40;
 export const ASSISTANT_MAX_CONSECUTIVE_CLARIFICATIONS = 2;
 // Cerca del tope diario gratuito de Groq para gpt-oss-120b (~200.000 tokens): deja margen.
 export const ASSISTANT_DAILY_TOKEN_LIMIT = 150_000;
+// Tope por cliente (#278): un solo cliente no puede gastar el tope del servidor.
+export const ASSISTANT_CUSTOMER_DAILY_TOKEN_LIMIT = 25_000;
 export const ASSISTANT_MINUTE_LIMIT = 3;
 export const ASSISTANT_RESERVATION_TTL_MS = 2 * 60_000;
 export const ASSISTANT_RETENTION_MS = 30 * 24 * 60 * 60_000;
@@ -16,10 +18,18 @@ export type AssistantQuotaQuery = {
   createdAt: Date;
   answer: string | null;
   kind: AssistantQueryKind;
+  /** Tokens que gastó la consulta (prompt + respuesta). */
+  tokens?: number;
 };
 
 export type AssistantQuotaBlock = {
-  reason: 'daily_limit' | 'request_limit' | 'minute_limit' | 'in_progress' | 'server_busy';
+  reason:
+    | 'daily_limit'
+    | 'request_limit'
+    | 'minute_limit'
+    | 'in_progress'
+    | 'server_busy'
+    | 'customer_token_limit';
   retryAfterSeconds: number;
 };
 
@@ -182,6 +192,14 @@ export function evaluateAssistantQuota({
   if (today.filter(isAnswer).length >= ASSISTANT_DAILY_LIMIT) {
     return {
       reason: 'daily_limit',
+      retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),
+    };
+  }
+  // RN-31: tope de tokens del cliente, para que uno solo no agote el del servidor.
+  const customerTokens = today.reduce((sum, { tokens = 0 }) => sum + tokens, 0);
+  if (customerTokens >= ASSISTANT_CUSTOMER_DAILY_TOKEN_LIMIT) {
+    return {
+      reason: 'customer_token_limit',
       retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),
     };
   }

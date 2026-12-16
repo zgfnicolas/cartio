@@ -48,7 +48,7 @@ export const assistantQueries = pgTable(
     toolsUsed: jsonb().notNull().default([]),
     answer: text(),
     // Tipo de respuesta (#278): una repregunta no descuenta de las 20 consultas con respuesta (RN-31).
-    kind: text().notNull().default('reply'),
+    kind: text().$type<'reply' | 'abstention' | 'clarification'>().notNull().default('reply'),
     // Tokens de Groq de la consulta, para el tope diario por servidor (RN-31).
     promptTokens: integer().notNull().default(0),
     completionTokens: integer().notNull().default(0),

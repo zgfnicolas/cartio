@@ -46,6 +46,7 @@ import {
   parsePlan,
   planToToolCall,
   usableClarification,
+  type PlannedClarification,
 } from './assistant-plan.rules.ts';
 import {
   AssistantLoopError,
@@ -108,7 +109,7 @@ export type AssistantLoopResult = {
   /** Plan de la pregunta (#276); falta si el modelo no devolvió uno válido o no se planifica. */
   plan?: AssistantPlan;
   /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
-  clarification?: ReturnType<typeof usableClarification>;
+  clarification?: PlannedClarification;
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;

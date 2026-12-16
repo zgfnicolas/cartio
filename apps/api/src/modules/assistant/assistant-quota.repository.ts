@@ -54,12 +54,12 @@ function createAssistantQuotaTransaction(db: TransactionDb) {
           createdAt: assistantQueries.createdAt,
           answer: assistantQueries.answer,
           kind: assistantQueries.kind,
+          tokens: sql<number>`(${assistantQueries.promptTokens} + ${assistantQueries.completionTokens})::int`,
         })
         .from(assistantQueries)
         .where(
           and(eq(assistantQueries.customerId, customerId), gte(assistantQueries.createdAt, since)),
-        )
-        .then((rows) => rows.map((row) => ({ ...row, kind: row.kind as AssistantQueryKind })));
+        );
     },
 
     // Tokens de todo el servidor desde `since` (tope diario de RN-31).

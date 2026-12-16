@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { resolveDatabaseUrl } from '../db/database-url.ts';
+import { ASSISTANT_DAILY_TOKEN_LIMIT } from '../modules/assistant/assistant-quota.rules.ts';
 
 export type Env = {
   NODE_ENV: 'development' | 'test' | 'production';
@@ -80,7 +81,7 @@ function checkEmbeddingsPreload(raw: string | undefined): { value: boolean; prob
 }
 
 // Tope diario de tokens del servidor para el asistente (RN-31, #278): cerca del límite gratuito de Groq.
-const DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT = 150_000;
+const DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT = ASSISTANT_DAILY_TOKEN_LIMIT;
 
 function checkAssistantDailyTokenLimit(raw: string | undefined): {
   value: number;

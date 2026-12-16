@@ -312,6 +312,8 @@ describe('getSummaries (#276)', () => {
 
     expect(findPublicSummariesByIds).toHaveBeenCalledWith(['abierto', 'cerrado']);
     expect(summaries.get('abierto')).toMatchObject({
+      // RN-30: el nombre del contexto de la conversación sale de la base.
+      name: 'abierto',
       typeSlug: 'restaurant',
       priceRange: 2,
       openNow: true,

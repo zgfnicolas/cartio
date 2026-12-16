@@ -282,7 +282,8 @@ describe('createAssistantController', () => {
     expect(frames).toHaveLength(1);
     expect(frames[0]).toMatch(/^id: [0-9a-f-]+\nevent: clarification\ndata: /);
     expect(frames[0]).toContain('"options":["price_asc","score"]');
-    expect(JSON.stringify(request.logs)).toContain('assistant.clarified');
+    const clarified = request.logs.find((entry) => entry.fields['event'] === 'assistant.clarified');
+    expect(clarified).toMatchObject({ level: 'info', fields: { dimension: 'sort' } });
     expect(JSON.stringify(request.logs)).not.toContain(INPUT.question);
   });
 
@@ -317,7 +318,25 @@ describe('createAssistantController', () => {
       ),
     ).rejects.toMatchObject({
       status: 503,
-      code: 'assistant_provider_rate_limited',
+      code: 'assistant_server_busy',
+      retryAfterSeconds: 900,
+    });
+  });
+
+  it('rn31 el tope de tokens del cliente responde 429 con su propio código', async () => {
+    const ask: AssistantService['ask'] = () =>
+      Promise.reject(new AssistantQuotaError('customer_token_limit', 900));
+
+    await expect(
+      createHandler(ask)(
+        CUSTOMER_ID,
+        INPUT,
+        new FakeResponse() as unknown as Response,
+        new FakeRequest() as unknown as Request,
+      ),
+    ).rejects.toMatchObject({
+      status: 429,
+      code: 'assistant_token_limit',
       retryAfterSeconds: 900,
     });
   });

@@ -6,6 +6,9 @@ import type {
 } from './assistant-quota.repository.ts';
 import { AssistantQuotaError, createAssistantQuotaService } from './assistant-quota.service.ts';
 
+// Lo que el servicio de la consulta le pasa a `complete`: el tipo y los tokens.
+const REPLY = { kind: 'reply', usage: { promptTokens: 0, completionTokens: 0 } } as const;
+
 const CUSTOMER_ID = 'customer-1';
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 
@@ -48,7 +51,12 @@ function setup({ dailyTokenLimit }: { dailyTokenLimit?: number } = {}) {
           .filter(
             (row) => row.customerId === customerId && row.createdAt.getTime() >= since.getTime(),
           )
-          .map(({ createdAt, answer, kind }) => ({ createdAt, answer, kind })),
+          .map(({ createdAt, answer, kind, promptTokens, completionTokens }) => ({
+            createdAt,
+            answer,
+            kind,
+            tokens: promptTokens + completionTokens,
+          })),
       ),
     sumTokensSince: (since) =>
       Promise.resolve(
@@ -149,10 +157,14 @@ describe('createAssistantQuotaService', () => {
     const { service, rows } = setup();
     const { reservationId } = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
 
-    expect(await service.complete(CUSTOMER_ID, reservationId, 'respuesta segura', [])).toEqual({
+    expect(
+      await service.complete(CUSTOMER_ID, reservationId, 'respuesta segura', [], REPLY),
+    ).toEqual({
       remainingToday: 19,
     });
-    expect(await service.complete(CUSTOMER_ID, reservationId, 'duplicada', [])).toBeUndefined();
+    expect(
+      await service.complete(CUSTOMER_ID, reservationId, 'duplicada', [], REPLY),
+    ).toBeUndefined();
     expect(rows[0]).toMatchObject({ answer: 'respuesta segura', toolsUsed: [] });
   });
 
@@ -198,6 +210,8 @@ describe('createAssistantQuotaService', () => {
 
 describe('conversación y límites nuevos de RN-31 (#278)', () => {
   const USAGE = { promptTokens: 1_000, completionTokens: 500 };
+  // Para los tests de volumen: que no choquen con el tope de tokens del cliente.
+  const LIGHT = { promptTokens: 10, completionTokens: 10 };
 
   async function answer(
     context: ReturnType<typeof setup>,
@@ -223,7 +237,7 @@ describe('conversación y límites nuevos de RN-31 (#278)', () => {
 
   it('rn31 veinte repreguntas no agotan las 20 consultas con respuesta', async () => {
     const context = setup();
-    for (let count = 0; count < 20; count += 1) await answer(context, 'clarification');
+    for (let count = 0; count < 20; count += 1) await answer(context, 'clarification', LIGHT);
 
     const reservation = await context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?');
     expect(reservation.reservationId).toBeDefined();
@@ -238,7 +252,7 @@ describe('conversación y límites nuevos de RN-31 (#278)', () => {
   it('rn31 rechaza el pedido 41 del día aunque haya menos de 20 respuestas', async () => {
     const context = setup();
     for (let count = 0; count < 40; count += 1) {
-      await answer(context, count % 3 === 0 ? 'reply' : 'clarification');
+      await answer(context, count % 3 === 0 ? 'reply' : 'clarification', LIGHT);
     }
 
     await expect(context.service.reserve(CUSTOMER_ID, 'pedido 41')).rejects.toMatchObject({

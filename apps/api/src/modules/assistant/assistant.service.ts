@@ -11,6 +11,7 @@ import type { AssistantContextService } from './assistant-context.service.ts';
 import type { AssistantQuotaService } from './assistant-quota.service.ts';
 import {
   buildAssistantPresentation,
+  withRemainingToday,
   type AssistantPresentation,
 } from './assistant-response.service.ts';
 
@@ -150,10 +151,7 @@ async function runAndComplete(
   );
   if (!completed) throw new AssistantServiceError();
   // RN-31: cuántas consultas con respuesta le quedan hoy; la web lo avisa desde 5.
-  const withRemaining = {
-    ...presentation,
-    data: { ...presentation.data, remainingToday: completed.remainingToday },
-  } as AssistantPresentation;
+  const withRemaining = withRemainingToday(presentation, completed.remainingToday);
 
   if (presentation.invalidCitations) {
     dependencies.logger.warn(

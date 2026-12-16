@@ -151,6 +151,27 @@ describe('límites de la conversación (#278)', () => {
     ).toBeNull();
   });
 
+  it('rn40 el tope técnico cruza la medianoche de Argentina al segundo', () => {
+    const at = (instant: string) =>
+      Array.from({ length: 40 }, () => query(instant, 'r', 'clarification'));
+
+    // 23:59:59 en Argentina es del día anterior; 00:00:00 ya es de hoy.
+    expect(
+      evaluateAssistantQuota({
+        now: new Date('2026-12-06T03:01:30.000Z'),
+        timeZone: ARGENTINA,
+        queries: at('2026-12-06T02:59:59.000Z'),
+      }),
+    ).toBeNull();
+    expect(
+      evaluateAssistantQuota({
+        now: new Date('2026-12-06T03:00:59.000Z'),
+        timeZone: ARGENTINA,
+        queries: at('2026-12-06T03:00:00.000Z'),
+      }),
+    ).toMatchObject({ reason: 'request_limit' });
+  });
+
   it('rn31 las repreguntas cuentan para los 3 por minuto', () => {
     const result = evaluateAssistantQuota({
       now: NOW,
@@ -198,6 +219,29 @@ describe('límites de la conversación (#278)', () => {
     ];
 
     expect(allowClarification(queries, NOW, ARGENTINA)).toBe(true);
+  });
+
+  it('rn31 el tope de tokens del cliente corta antes que el del servidor', () => {
+    const heavy = { ...query('2026-12-06T14:00:00.000Z'), tokens: 25_000 };
+
+    expect(
+      evaluateAssistantQuota({ now: NOW, timeZone: ARGENTINA, queries: [heavy] }),
+    ).toMatchObject({ reason: 'customer_token_limit' });
+    expect(
+      evaluateAssistantQuota({
+        now: NOW,
+        timeZone: ARGENTINA,
+        queries: [{ ...heavy, tokens: 24_999 }],
+      }),
+    ).toBeNull();
+  });
+
+  it('rn31 los tokens de ayer no cuentan para el tope del cliente', () => {
+    const yesterday = { ...query('2026-12-05T14:00:00.000Z'), tokens: 40_000 };
+
+    expect(
+      evaluateAssistantQuota({ now: NOW, timeZone: ARGENTINA, queries: [yesterday] }),
+    ).toBeNull();
   });
 
   it('rn31 el tope de tokens del servidor responde ocupado hasta el día siguiente', () => {

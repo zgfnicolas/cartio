@@ -278,6 +278,21 @@ function abstention(discardedRecommendations: number): AssistantPresentation {
   };
 }
 
+/** Suma las consultas que le quedan al cliente al evento terminal, sin perder el tipo de cada evento (RN-31). */
+export function withRemainingToday(
+  presentation: AssistantPresentation,
+  remainingToday: number,
+): AssistantPresentation {
+  switch (presentation.event) {
+    case 'reply':
+      return { ...presentation, data: { ...presentation.data, remainingToday } };
+    case 'abstention':
+      return { ...presentation, data: { ...presentation.data, remainingToday } };
+    case 'clarification':
+      return { ...presentation, data: { ...presentation.data, remainingToday } };
+  }
+}
+
 export function buildAssistantPresentation({
   question,
   answer,

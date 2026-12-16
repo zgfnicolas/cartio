@@ -196,6 +196,16 @@ describe('turnLabel (#278)', () => {
 });
 
 describe('assistantErrorInfo (#278)', () => {
+  it('rn31 el tope de tokens del cliente y el de "ocupado" tienen su propio aviso', () => {
+    expect(assistantErrorInfo('assistant_token_limit', 429)).toMatchObject({
+      canRetry: false,
+      dailyLimit: true,
+    });
+    const busy = assistantErrorInfo('assistant_server_busy', 503);
+    expect(busy).toMatchObject({ canRetry: false });
+    expect(busy.message).not.toContain('un minuto');
+  });
+
   it('rn31 el tope técnico de pedidos no se confunde con las 20 consultas', () => {
     const info = assistantErrorInfo('assistant_request_limit', 429);
 
