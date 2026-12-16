@@ -257,13 +257,12 @@ export function createAssistantTools(
         case 'search_menu_items': {
           const input = searchMenuItemsToolInputSchema.safeParse(rawArguments);
           if (!input.success) return { ok: false, error: 'invalid_arguments' };
-          if (input.data.near && !context.location) {
+          if ((input.data.near || input.data.sort === 'distance') && !context.location) {
             return { ok: false, error: 'location_unavailable' };
           }
           return executeSafely(
             name,
-            () =>
-              services.searchMenuItems(input.data, input.data.near ? context.location : undefined),
+            () => services.searchMenuItems(input.data, context.location),
             (result) => ({ ok: true, tool: name, result }),
           );
         }
@@ -275,8 +274,7 @@ export function createAssistantTools(
           }
           return executeSafely(
             name,
-            () =>
-              services.searchMerchants(input.data, input.data.near ? context.location : undefined),
+            () => services.searchMerchants(input.data, context.location),
             (result) => ({ ok: true, tool: name, result }),
           );
         }

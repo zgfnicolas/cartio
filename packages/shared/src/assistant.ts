@@ -250,7 +250,11 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
     id: z.uuid(),
     event: z.literal('abstention'),
     data: z.strictObject({
-      message: z.literal('No encontré eso en Cartio'),
+      message: z.enum([
+        'No encontré eso en Cartio',
+        'Necesito tu ubicación para buscar cerca tuyo',
+      ]),
+      reason: z.literal('location_required').optional(),
       remainingToday: assistantRemainingTodaySchema.optional(),
     }),
   }),

@@ -43,6 +43,7 @@ describe('createMerchantAssistantService', () => {
       type: 'cafe',
       openAtWeekMinute: 6480,
       location: { longitude: -58.835, latitude: -27.467 },
+      near: true,
       radiusMeters: 10_000,
       limit: 5,
       candidateLimit: 20,
@@ -258,15 +259,68 @@ describe('filtros cruzados del comercio (#276)', () => {
     );
   });
 
-  it('sin filtros del comercio no restringe los platos (undefined)', async () => {
+  it('rnf09 sin filtros del comercio no restringe los platos (undefined), incluso con ubicación si near es false', async () => {
     const findEligibleIds = vi.fn();
     const service = createMerchantAssistantService({
       repository: { ...base, findEligibleIds },
       now,
     });
 
-    expect(await service.findEligibleMerchantIds({ openNow: false, near: false })).toBeUndefined();
+    expect(
+      await service.findEligibleMerchantIds({ openNow: false, near: false }, location),
+    ).toBeUndefined();
     expect(findEligibleIds).not.toHaveBeenCalled();
+  });
+
+  it('rnf09 con otro filtro activo y near=false no pasa location a findEligibleIds', async () => {
+    const findEligibleIds = vi.fn().mockResolvedValue(['a']);
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds },
+      now,
+    });
+
+    await service.findEligibleMerchantIds({ type: 'cafe', openNow: false, near: false }, location);
+
+    expect(findEligibleIds).toHaveBeenCalledWith(
+      { type: 'cafe', radiusMeters: NEARBY_DEFAULT_RADIUS_METERS },
+      200,
+    );
+  });
+
+  it('rnf09 con near=true y ubicación sí restringe los comercios elegibles por radio redondeado (#279)', async () => {
+    const findEligibleIds = vi.fn().mockResolvedValue(['a']);
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds },
+      now,
+    });
+
+    await expect(
+      service.findEligibleMerchantIds({ openNow: false, near: true }, location),
+    ).resolves.toEqual(['a']);
+    expect(findEligibleIds).toHaveBeenCalledWith(
+      {
+        location: { longitude: -58.835, latitude: -27.467 },
+        radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+      },
+      200,
+    );
+  });
+
+  it('rnf09 pasa la ubicación redondeada con near=false en search para calcular distancias sin filtrar por radio (#279)', async () => {
+    const searchActive = vi.fn().mockResolvedValue({ primary: [], fuzzy: [] });
+    const service = createMerchantAssistantService({
+      repository: { ...base, findEligibleIds: vi.fn(), searchActive },
+      now,
+    });
+
+    await service.search({ query: 'café', openNow: false, near: false, limit: 5 }, location);
+
+    expect(searchActive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        location: { longitude: -58.835, latitude: -27.467 },
+        near: false,
+      }),
+    );
   });
 });
 

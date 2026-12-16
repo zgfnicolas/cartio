@@ -254,6 +254,26 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     }
   });
 
+  it('rnf09 con near=false y ubicación calcula distanceMeters en PostGIS sin filtrar por radio (#279)', async () => {
+    const far = await createTestMerchant({
+      name: 'Café Lejano',
+      typeSlug: 'cafe',
+      location: { x: -58.6, y: -27.467 },
+    });
+
+    const response = await setupTools().execute(
+      'search_merchants',
+      { query: 'café', type: 'cafe', near: false, limit: 5 },
+      { location: { longitude: -58.834, latitude: -27.467 } },
+    );
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_merchants' });
+    if (response.ok && response.tool === 'search_merchants') {
+      expect(response.result.results.map((row) => row.merchantId)).toEqual([far.id]);
+      expect(response.result.results[0]?.distanceMeters).toBeGreaterThan(10_000);
+    }
+  });
+
   it('cruza platos con los filtros del comercio: servicios, medios de pago, precio y horario del domingo a la noche', async () => {
     const matching = await createTestMerchant({
       name: 'Parrilla abierta de noche',
@@ -365,6 +385,27 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
     if (response.ok && response.tool === 'search_menu_items') {
       expect(response.result.results.map((row) => row.merchantName)).toEqual(['Cerca']);
+    }
+  });
+
+  it('rnf09 los platos con near=false y ubicación incluyen comercios fuera del radio con distanceMeters (#279)', async () => {
+    const far = await createTestMerchant({
+      name: 'Lejos',
+      services: ['wifi'],
+      location: { x: -58.6, y: -27.467 },
+    });
+    await createTestMenuItem(far.id, { name: 'Asado de tira', embedding: queryVector });
+
+    const response = await setupTools().execute(
+      'search_menu_items',
+      { query: 'asado', near: false, services: ['wifi'] },
+      { location: { longitude: -58.834, latitude: -27.467 } },
+    );
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
+    if (response.ok && response.tool === 'search_menu_items') {
+      expect(response.result.results.map((row) => row.merchantName)).toEqual(['Lejos']);
+      expect(response.result.results[0]?.distanceMeters).toBeGreaterThan(10_000);
     }
   });
 

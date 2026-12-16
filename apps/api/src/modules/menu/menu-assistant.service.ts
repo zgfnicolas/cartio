@@ -34,7 +34,8 @@ export function createMenuAssistantService({ repository, embedQuery }: Dependenc
   return {
     async searchItems(input: MenuAssistantSearchInput, location?: MerchantLocation) {
       const embedding = await embedQuery(input.query);
-      const roundedLocation = input.near && location ? roundLocationTo100m(location) : undefined;
+      // RNF-09: redondeamos a 100 m antes de consultar PostGIS.
+      const roundedLocation = location ? roundLocationTo100m(location) : undefined;
       const rankings = await repository.findAvailableCandidates({
         embedding,
         text: normalizeSearchText(input.query),
@@ -42,7 +43,7 @@ export function createMenuAssistantService({ repository, embedQuery }: Dependenc
         ...(input.minPriceCents !== undefined && { minPriceCents: input.minPriceCents }),
         ...(input.merchantIds && { merchantIds: input.merchantIds }),
         ...(input.category && { category: normalizeSearchText(input.category) }),
-        ...(roundedLocation && { location: roundedLocation }),
+        ...(roundedLocation && { location: roundedLocation, near: input.near }),
         radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
         candidateLimit: Math.min(Math.max(input.limit * 4, 20), 40),
       });

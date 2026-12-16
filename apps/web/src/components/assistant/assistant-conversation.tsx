@@ -2,16 +2,17 @@
 
 import { assistantQueryRequestSchema, type AssistantQueryRequest } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowUp, Sparkles } from 'lucide-react';
+import { ArrowUp, MapPin, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { AssistantProgress } from '@/components/assistant/assistant-progress';
 import { AssistantRecommendationCard } from '@/components/assistant/assistant-recommendation-card';
+import { LocationPermissionDialog } from '@/components/merchants/location-permission-dialog';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { chipVariants } from '@/components/ui/chip';
+import { Chip, chipVariants } from '@/components/ui/chip';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   answerLabel,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/assistant/assistant-clarification';
 import { formatCriteria } from '@/lib/assistant/assistant-explanation';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
+import type { LocationErrorReason, UserLocationState } from '@/lib/merchants/use-user-location';
 import { routes } from '@/lib/routes';
 
 import { useAssistant, type SendOptions } from './assistant-provider';
@@ -39,6 +41,17 @@ const REMAINING_NOTICE_FROM = 5;
 
 const textLink =
   'inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+
+function assistantLocationErrorMessage(reason: LocationErrorReason): string {
+  switch (reason) {
+    case 'timeout':
+      return 'Tardamos demasiado en obtener tu ubicación. Podés seguir preguntando sin cercanía.';
+    case 'unavailable':
+      return 'No pudimos obtener tu ubicación ahora. Podés seguir preguntando sin cercanía.';
+    case 'insecure':
+      return 'Tu navegador solo permite usar la ubicación en conexiones seguras (HTTPS). Podés seguir preguntando sin cercanía.';
+  }
+}
 
 function StarterQuestions({ onUse }: { onUse: (question: string) => void }) {
   return (
@@ -93,22 +106,29 @@ function TurnView({
   turn,
   isLast,
   isBusy,
+  locationState,
   onRetry,
-  onCancel,
   onFollowUp,
+  onCancel,
   onUseQuestion,
+  onRequestLocation,
+  onRetryWithLocation,
   onNavigate,
 }: {
   turn: AssistantTurn;
   isLast: boolean;
   isBusy: boolean;
+  locationState: UserLocationState;
   onRetry: (turn: AssistantTurn) => void;
   onFollowUp: (turn: AssistantTurn, followUp: FollowUp) => void;
   onCancel: () => void;
   onUseQuestion: (question: string) => void;
+  onRequestLocation: () => void;
+  onRetryWithLocation: (turn: AssistantTurn) => void;
   onNavigate: () => void;
 }) {
   const criteriaSummary = turn.state === 'reply' ? formatCriteria(turn.criteria) : undefined;
+  const locationStatus = locationState.status;
   return (
     <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[85%] rounded-md border-2 border-ink bg-ink px-3 py-2 text-white">
@@ -156,7 +176,7 @@ function TurnView({
                 label="Afinar la respuesta"
                 disabled={isBusy}
                 onChoose={(followUp) => onFollowUp(turn, followUp)}
-                options={availableRefinements(turn).map((refine) => ({
+                options={availableRefinements(turn, locationStatus === 'ready').map((refine) => ({
                   key: refine,
                   text: REFINEMENT_LABELS[refine],
                   followUp: { kind: 'refine', refine },
@@ -191,11 +211,67 @@ function TurnView({
         {turn.state === 'abstention' && (
           <>
             <p className="font-semibold">{turn.message}</p>
-            <p>No te voy a recomendar lugares que no están en el sistema.</p>
-            <StarterQuestions onUse={onUseQuestion} />
-            <Link href={routes.home} className={textLink} onClick={onNavigate}>
-              Buscar con filtros
-            </Link>
+            {turn.reason === 'location_required' ? (
+              locationStatus === 'denied' ? (
+                <p className="text-sm text-ink-muted">
+                  No tenemos permiso de ubicación. Habilitalo desde la configuración del navegador o
+                  preguntá sin cercanía.
+                </p>
+              ) : locationStatus === 'unsupported' ? (
+                <p className="text-sm text-ink-muted">
+                  Tu navegador no permite usar la ubicación. Podés seguir preguntando sin cercanía.
+                </p>
+              ) : locationState.status === 'error' && locationState.reason === 'insecure' ? (
+                <p className="text-sm text-ink-muted">
+                  Tu navegador solo permite usar la ubicación en conexiones seguras (HTTPS). Podés
+                  seguir preguntando sin cercanía.
+                </p>
+              ) : locationStatus === 'ready' ? (
+                isLast ? (
+                  <>
+                    <p className="text-sm text-ink-muted">
+                      Ya tenemos tu ubicación aproximada. Podés volver a buscar ahora.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="secondary"
+                        disabled={isBusy}
+                        onClick={() => onRetryWithLocation(turn)}
+                      >
+                        Buscar cerca mío
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-ink-muted">
+                    Activaste la ubicación. Podés repetir la pregunta si querés buscar cerca tuyo.
+                  </p>
+                )
+              ) : (
+                <>
+                  <p className="text-sm text-ink-muted">
+                    Activala para buscar comercios cerca tuyo, o preguntá sin cercanía.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={locationStatus === 'locating'}
+                      onClick={onRequestLocation}
+                    >
+                      {locationStatus === 'locating' ? 'Ubicando…' : 'Usar mi ubicación'}
+                    </Button>
+                  </div>
+                </>
+              )
+            ) : (
+              <>
+                <p>No te voy a recomendar lugares que no están en el sistema.</p>
+                <StarterQuestions onUse={onUseQuestion} />
+                <Link href={routes.home} className={textLink} onClick={onNavigate}>
+                  Buscar con filtros
+                </Link>
+              </>
+            )}
           </>
         )}
 
@@ -236,8 +312,9 @@ function TurnView({
  */
 export function AssistantConversation({ onNavigate }: { onNavigate: () => void }) {
   const user = useCurrentUser();
-  const { turns, isBusy, dailyLimitReached, remainingToday, announcement, send, cancel } =
+  const { turns, isBusy, dailyLimitReached, remainingToday, announcement, location, send, cancel } =
     useAssistant();
+  const [permissionDialogOpen, setPermissionDialogOpen] = useState(false);
   const fieldId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -302,6 +379,14 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
   const questionLength = useWatch({ control, name: 'question' })?.length ?? 0;
   const canSend = profile?.role === 'customer' && profile.emailVerified && !dailyLimitReached;
 
+  const handleRequestLocation = () => {
+    if (location.hasGrantedPermission) {
+      location.requestLocation();
+      return;
+    }
+    setPermissionDialogOpen(true);
+  };
+
   return (
     <>
       <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
@@ -330,9 +415,19 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
               <TurnView
                 key={turn.id}
                 turn={turn}
+                locationState={location.state}
                 onCancel={cancel}
                 onNavigate={onNavigate}
                 onUseQuestion={fillQuestion}
+                onRequestLocation={handleRequestLocation}
+                onRetryWithLocation={(failedTurn) => {
+                  if (!isBusy && canSend) {
+                    submit(failedTurn.question, {
+                      retryTurnId: failedTurn.id,
+                      followUp: failedTurn.followUp,
+                    });
+                  }
+                }}
                 isLast={turn.id === turns.at(-1)?.id}
                 isBusy={isBusy || !canSend}
                 // Un chip repite la pregunta original: el servidor aplica el cambio sobre su plan.
@@ -379,6 +474,46 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
 
       {profile?.role === 'customer' && (
         <div className="shrink-0 border-t-2 border-ink bg-cream px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {location.state.status !== 'unsupported' && location.state.status !== 'denied' && (
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              {location.state.status === 'ready' ? (
+                <Chip selected={true} className="min-h-11" onClick={location.clearLocation}>
+                  <MapPin aria-hidden="true" />
+                  Ubicación activa
+                </Chip>
+              ) : location.state.status === 'locating' ? (
+                <Chip
+                  selected={false}
+                  aria-busy={true}
+                  className="min-h-11"
+                  onClick={location.clearLocation}
+                >
+                  Ubicando…
+                </Chip>
+              ) : (
+                <Chip selected={false} className="min-h-11" onClick={handleRequestLocation}>
+                  <MapPin aria-hidden="true" />
+                  Usar mi ubicación
+                </Chip>
+              )}
+            </div>
+          )}
+          {location.state.status === 'denied' && (
+            <p className="mb-2 text-xs text-ink-muted">
+              Sin permiso de ubicación. El asistente sigue funcionando igual; si querés buscar cerca
+              tuyo, habilitalo en la configuración del navegador.
+            </p>
+          )}
+          {location.state.status === 'error' && (
+            <Banner tone="error" title="No pudimos ubicarte" className="mb-2">
+              <p className="text-sm">{assistantLocationErrorMessage(location.state.reason)}</p>
+              {location.state.reason !== 'insecure' && (
+                <Button variant="secondary" onClick={location.requestLocation}>
+                  Reintentar
+                </Button>
+              )}
+            </Banner>
+          )}
           {!profile.emailVerified && (
             <p className="mb-1 text-xs text-ink-muted">
               Verificá tu email para enviar una pregunta.
@@ -468,6 +603,13 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
           </form>
         </div>
       )}
+
+      <LocationPermissionDialog
+        open={permissionDialogOpen}
+        onOpenChange={setPermissionDialogOpen}
+        description="La usamos solo para buscar comercios cerca tuyo y mostrarte la distancia en las recomendaciones. Se redondea a unos 100 metros, viaja solo con tu pregunta y no se guarda ni se registra."
+        onConfirm={location.requestLocation}
+      />
     </>
   );
 }

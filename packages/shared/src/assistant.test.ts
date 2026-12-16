@@ -213,15 +213,38 @@ describe('assistantStreamEventSchema', () => {
       assert.equal(reply({ recommendations: [card(), card(), card()] }), true);
     });
 
-    it('la abstención solo acepta el mensaje fijo', () => {
-      const abstention = (message: string) =>
+    it('rn30 la abstención solo acepta los mensajes fijos y motivos conocidos', () => {
+      const abstention = (data: Record<string, unknown>) =>
         assistantStreamEventSchema.safeParse({
           id: eventId,
           event: 'abstention',
-          data: { message },
+          data,
         }).success;
-      assert.equal(abstention('No encontré eso en Cartio'), true);
-      assert.equal(abstention('Otro texto del modelo'), false);
+
+      assert.equal(abstention({ message: 'No encontré eso en Cartio' }), true);
+      assert.equal(
+        abstention({
+          message: 'Necesito tu ubicación para buscar cerca tuyo',
+          reason: 'location_required',
+        }),
+        true,
+      );
+      assert.equal(
+        abstention({
+          message: 'Necesito tu ubicación para buscar cerca tuyo',
+          reason: 'location_required',
+          remainingToday: 5,
+        }),
+        true,
+      );
+      assert.equal(abstention({ message: 'Otro texto del modelo' }), false);
+      assert.equal(
+        abstention({
+          message: 'Necesito tu ubicación para buscar cerca tuyo',
+          reason: 'otro_motivo',
+        }),
+        false,
+      );
     });
   });
 

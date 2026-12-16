@@ -391,6 +391,6 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
+| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | La pregunta se envía a Groq; las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |
