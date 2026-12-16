@@ -27,11 +27,13 @@ beforeEach(async () => {
 
 afterAll(async () => db.$client.end());
 
+let categorySeq = 0;
+
 async function createDish(
   merchant: typeof merchants.$inferSelect,
   name: string,
   overrides: Partial<typeof menuItems.$inferInsert> = {},
-  categoryName = `Categoría ${randomUUID()}`,
+  categoryName = `Categoría ${++categorySeq}`,
 ) {
   const [category] = await db
     .insert(menuCategories)
