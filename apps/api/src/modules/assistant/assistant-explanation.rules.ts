@@ -31,7 +31,10 @@ function impliedByPlan(plan: AssistantPlan | undefined): AssistantHighlight[] {
   return implied;
 }
 
-// Un motivo se muestra solo si hay un dato verificado en la tarjeta que lo respalde.
+// Un motivo se muestra solo si hay un dato verificado en la tarjeta que lo respalde. `match` es la
+// excepción: es la coincidencia con lo pedido, que ya resolvió la búsqueda y no tiene otro dato.
+// formatHighlights (apps/web/src/lib/assistant/assistant-explanation.ts) repite estas condiciones
+// como defensa en profundidad: tienen que ir parejas.
 function hasEvidence(highlight: AssistantHighlight, card: AssistantRecommendationCard): boolean {
   switch (highlight) {
     case 'price':

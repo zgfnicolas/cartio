@@ -20,3 +20,12 @@ En `buildAssistantPresentation`, un solo id inválido o repetido descarta toda l
 2. **API (hecha).** Respuesta del modelo, prompt, validación parcial, motivos, criterios y orden por distancia.
 3. **Web (hecha).** Resumen, línea de motivos y formateadores. `planCriteria` solo informa los filtros que el servidor aplicó.
 4. **Cierre (hecha, salvo la medición).** Docs (RN-30, `sad.md`, `screens.md`) y CHANGELOG. Quedan `eval:assistant` por tandas (lo corre el usuario, con su clave) y `/evaluate`.
+
+## Medición (#103)
+Con Groq real (`openai/gpt-oss-120b`), `EVAL_ONLY=t01` después de #277:
+
+| Pregunta | Esperado | Resultado | Tarjetas | Total | Llamadas | Reintentos |
+|---|---|---|---|---|---|---|
+| t01 "donde hay milaneza" | recommend | recommend | 3 | 2,4 s | 2 | 0 |
+
+Es una sola pregunta, así que no reemplaza la medición completa: el resto del set (35 preguntas) queda pendiente en #103 por la cuota diaria de Groq.

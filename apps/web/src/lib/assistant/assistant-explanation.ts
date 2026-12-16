@@ -59,7 +59,7 @@ function momentPhrase(at: NonNullable<AssistantSearchCriteria['at']>): string {
       ? 'hoy'
       : at.day === 'tomorrow'
         ? 'mañana'
-        : `el ${DAY_OF_WEEK_LABELS[at.day]?.toLocaleLowerCase('es-AR') ?? ''}`;
+        : `el ${(DAY_OF_WEEK_LABELS[at.day] ?? '').toLocaleLowerCase('es-AR')}`;
   return `abiertos ${day} a las ${at.time}`;
 }
 

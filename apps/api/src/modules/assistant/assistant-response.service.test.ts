@@ -407,6 +407,75 @@ describe('buildAssistantPresentation', () => {
     });
   });
 
+  it('rn30 adjunta los motivos que respalda la tarjeta y los criterios del plan', () => {
+    const result = buildAssistantPresentation({
+      question: 'Un café barato abierto ahora',
+      answer: modelAnswer([
+        {
+          merchantId: MERCHANT_A,
+          menuItemId: MENU_A,
+          reviewIds: [REVIEW_A],
+          // "distance" no tiene dato en la tarjeta: no se muestra aunque el modelo lo elija.
+          reasons: ['reviews', 'distance'],
+        },
+      ]),
+      toolResults,
+      plan: {
+        intent: 'dish',
+        query: 'café',
+        filters: { maxPriceCents: 300_000, openNow: true },
+        sort: 'price_asc',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.highlights).toEqual(['price', 'reviews', 'open_now']);
+      expect(result.data.criteria).toEqual({
+        kind: 'dish',
+        maxPriceCents: 300_000,
+        openNow: true,
+        sort: 'price_asc',
+      });
+      expect(JSON.stringify(result.data.criteria)).not.toContain('café');
+    }
+  });
+
+  it('rn30 sin plan no hay criterios y solo cuentan los motivos que eligió el modelo', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [], reasons: ['open_now'] }]),
+      toolResults,
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.criteria).toBeUndefined();
+      expect(result.data.recommendations[0]?.highlights).toEqual(['open_now']);
+    }
+  });
+
+  it('rn30 una búsqueda de comercios ordenada por precio no muestra el precio como motivo', () => {
+    const result = buildAssistantPresentation({
+      question: 'Una cafetería barata',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [] }]),
+      toolResults,
+      plan: {
+        intent: 'merchant',
+        filters: { maxPriceCents: 300_000 },
+        sort: 'price_asc',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.highlights).toBeUndefined();
+      expect(result.data.criteria).toEqual({ kind: 'merchant' });
+    }
+  });
+
   it('rn30 usa abstención fija si el modelo no tiene evidencia para responder', () => {
     const result = buildAssistantPresentation({
       question: '¿Dónde hay sushi?',

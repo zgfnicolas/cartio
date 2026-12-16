@@ -7,7 +7,9 @@ const recommendationSchema = z.strictObject({
   reviewIds: z.array(z.uuid()).max(3),
   // Motivos de una lista cerrada (#277): el servidor solo muestra los que tienen un dato verificado.
   reasons: z.array(assistantHighlightSchema).max(3).default([]),
-  // Texto libre que el modelo todavía puede mandar: el servidor lo descarta (RN-30).
+  // Transitorio: el formato anterior pedía un texto libre. Se acepta para no rechazar una respuesta
+  // válida y el servidor lo descarta siempre (RN-30). Se puede quitar cuando el golden set (#103)
+  // muestre que el modelo ya no lo manda.
   reason: z.string().trim().max(240).optional(),
 });
 

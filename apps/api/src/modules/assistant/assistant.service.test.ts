@@ -201,6 +201,43 @@ describe('createAssistantService', () => {
     expect(quota.complete).not.toHaveBeenCalled();
   });
 
+  it('rn30 una respuesta parcial se entrega, se registra el descarte y se cobra la consulta', async () => {
+    const partial = {
+      ...loopResult,
+      answer: assistantModelAnswerSchema.parse({
+        answerable: true,
+        message: 'No debe mostrarse.',
+        recommendations: [
+          { merchantId: MERCHANT_ID, reviewIds: [] },
+          { merchantId: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2', reviewIds: [] },
+        ],
+      }),
+    };
+    const { service, logger, quota } = setup(partial);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: '¿Dónde hay café?' },
+      { signal: new AbortController().signal, onProgress: () => {} },
+    );
+
+    expect(result.presentation).toMatchObject({
+      event: 'reply',
+      invalidCitations: true,
+      discardedRecommendations: 1,
+    });
+    expect(quota.complete).toHaveBeenCalledOnce();
+    expect(quota.release).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'assistant.invalid_citations',
+        discardedRecommendations: 1,
+        answered: true,
+      }),
+      expect.any(String),
+    );
+  });
+
   it('rn30 registra citas inválidas y persiste solo la abstención segura', async () => {
     const invalid = {
       ...loopResult,
