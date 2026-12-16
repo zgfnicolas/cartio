@@ -1,11 +1,20 @@
-import type {
-  AssistantRecommendationCard as Recommendation,
-  AssistantSearchCriteria,
-  AssistantStreamEvent,
-  AssistantToolName,
+import {
+  ASSISTANT_HISTORY_MAX_TURNS,
+  type AssistantClarificationAnswer,
+  type AssistantHistoryTurn,
+  type AssistantRefinement,
+  type AssistantRecommendationCard as Recommendation,
+  type AssistantSearchCriteria,
+  type AssistantStreamEvent,
+  type AssistantToolName,
 } from '@cartio/shared';
 
 import { ApiError } from '@/lib/api/api-error';
+import {
+  answerLabel,
+  REFINEMENT_LABELS,
+  type ClarificationData,
+} from '@/lib/assistant/assistant-clarification';
 
 export type StatusEvent = Extract<AssistantStreamEvent, { event: 'status' }>;
 export type AssistantPhase = StatusEvent['data']['phase'];
@@ -23,20 +32,29 @@ export type AssistantStep = { key: string; label: string };
 /** Lo que el servidor contó que hizo: los pasos en orden y las herramientas que usó. */
 type Trace = { steps: AssistantStep[]; tools: AssistantToolName[] };
 
+/**
+ * Una vuelta que sale de tocar un chip (#278): la pregunta original viaja igual y el servidor aplica
+ * el cambio sobre su plan. En pantalla se muestra el texto del chip.
+ */
+export type FollowUp =
+  | { kind: 'refine'; refine: AssistantRefinement }
+  | { kind: 'answer'; answer: AssistantClarificationAnswer };
+
+type Base = { id: string; question: string; followUp?: FollowUp | undefined };
+
 export type AssistantTurn =
-  | ({ id: string; question: string; state: 'pending' } & Trace)
-  | ({
-      id: string;
-      question: string;
+  | (Base & { state: 'pending' } & Trace)
+  | (Base & {
       state: 'reply';
       message: string;
       recommendations: Recommendation[];
       /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
       criteria?: AssistantSearchCriteria | undefined;
     } & Trace)
-  | ({ id: string; question: string; state: 'abstention'; message: string } & Trace)
-  | { id: string; question: string; state: 'error'; error: AssistantErrorInfo }
-  | { id: string; question: string; state: 'cancelled' };
+  | (Base & { state: 'abstention'; message: string } & Trace)
+  | (Base & { state: 'clarification'; clarification: ClarificationData } & Trace)
+  | (Base & { state: 'error'; error: AssistantErrorInfo })
+  | (Base & { state: 'cancelled' });
 
 const phaseMessages: Record<AssistantPhase, string> = {
   searching: 'Buscando en comercios, platos y reseñas de Cartio…',
@@ -100,6 +118,14 @@ export function assistantErrorInfo(code: string, status = 500): AssistantErrorIn
         code,
         message:
           'Llegaste a las 20 consultas de hoy. Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros.',
+        canRetry: false,
+        dailyLimit: true,
+      };
+    case 'assistant_request_limit':
+      return {
+        code,
+        message:
+          'Llegaste al máximo de pedidos de hoy al asistente. Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros.',
         canRetry: false,
         dailyLimit: true,
       };
@@ -185,4 +211,54 @@ export function errorInfoFrom(error: unknown): AssistantErrorInfo {
     return assistantErrorInfo('assistant_timeout', 504);
   }
   return assistantErrorInfo('assistant_unavailable');
+}
+
+/** Lo que se ve en la burbuja del cliente: el texto del chip o la pregunta que escribió. */
+export function turnLabel(turn: Pick<AssistantTurn, 'question' | 'followUp'>): string {
+  if (turn.followUp?.kind === 'refine') return REFINEMENT_LABELS[turn.followUp.refine];
+  if (turn.followUp?.kind === 'answer') return answerLabel(turn.followUp.answer);
+  return turn.question;
+}
+
+/**
+ * Las últimas vueltas terminadas de la conversación (#278), de las más viejas a las más nuevas. Solo
+ * lleva ids y criterios que salieron del servidor: el servidor vuelve a validar cada id (RN-30) y lo
+ * trata como dato.
+ */
+export function buildHistory(turns: readonly AssistantTurn[]): AssistantHistoryTurn[] {
+  const history: AssistantHistoryTurn[] = [];
+  for (const turn of turns) {
+    if (turn.state === 'reply') {
+      const menuItemIds = turn.recommendations.flatMap((card) =>
+        card.menuItem ? [card.menuItem.menuItemId] : [],
+      );
+      history.push({
+        question: turn.question,
+        outcome: 'reply',
+        merchantIds: turn.recommendations.map((card) => card.merchantId).slice(0, 3),
+        ...(menuItemIds.length > 0 && { menuItemIds: menuItemIds.slice(0, 3) }),
+        ...(turn.criteria && { criteria: turn.criteria }),
+      });
+    } else if (turn.state === 'abstention') {
+      history.push({ question: turn.question, outcome: 'abstention' });
+    } else if (turn.state === 'clarification') {
+      history.push({
+        question: turn.question,
+        outcome: 'clarification',
+        dimension: turn.clarification.dimension,
+      });
+    }
+  }
+  return history.slice(-ASSISTANT_HISTORY_MAX_TURNS);
+}
+
+/** Los chips que se ofrecen debajo de una respuesta: se oculta el que ya se aplicó. "Cerca mío" llega con la ubicación (#279). */
+export function availableRefinements(
+  turn: Extract<AssistantTurn, { state: 'reply' }>,
+): AssistantRefinement[] {
+  const applied = turn.followUp?.kind === 'refine' ? turn.followUp.refine : undefined;
+  const refinements: AssistantRefinement[] = [];
+  if (applied !== 'cheaper' && turn.criteria?.sort !== 'price_asc') refinements.push('cheaper');
+  if (applied !== 'open_now' && turn.criteria?.openNow !== true) refinements.push('open_now');
+  return refinements;
 }

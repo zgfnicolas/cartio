@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { addStatus, phaseMessage, searchSummary } from './assistant-turns';
+import {
+  addStatus,
+  assistantErrorInfo,
+  availableRefinements,
+  buildHistory,
+  phaseMessage,
+  searchSummary,
+  turnLabel,
+  type AssistantTurn,
+} from './assistant-turns';
 
 const empty = { steps: [], tools: [] };
 
@@ -63,5 +72,135 @@ describe('phaseMessage', () => {
     expect(phaseMessage('generating', 'search_reviews')).toBe(
       'Preparando una respuesta con esos resultados…',
     );
+  });
+});
+
+const MERCHANT = '11111111-1111-4111-8111-111111111111';
+const ITEM = '33333333-3333-4333-8333-333333333333';
+
+const replyTurn = (
+  id: string,
+  overrides: Partial<Extract<AssistantTurn, { state: 'reply' }>> = {},
+): Extract<AssistantTurn, { state: 'reply' }> => ({
+  id,
+  question: `pregunta ${id}`,
+  state: 'reply',
+  message: 'Listo',
+  recommendations: [
+    {
+      merchantId: MERCHANT,
+      slug: 'cafe-sur',
+      name: 'Café Sur',
+      href: '/comercios/cafe-sur',
+      reviews: [],
+      menuItem: {
+        menuItemId: ITEM,
+        name: 'Café',
+        description: null,
+        priceCents: 1000,
+        averageScore: null,
+        reviewCount: 0,
+        adjustedScore: 3,
+      },
+    },
+  ],
+  steps: [],
+  tools: [],
+  ...overrides,
+});
+
+describe('buildHistory (#278)', () => {
+  it('lleva solo las vueltas terminadas, con ids y criterios del servidor', () => {
+    const history = buildHistory([
+      replyTurn('1', { criteria: { kind: 'dish', openNow: true } }),
+      { id: '2', question: 'algo', state: 'error', error: assistantErrorInfo('network_error') },
+      {
+        id: '3',
+        question: 'otra',
+        state: 'abstention',
+        message: 'No encontré eso en Cartio',
+        steps: [],
+        tools: [],
+      },
+      { id: '4', question: 'algo para comer', state: 'cancelled' },
+    ]);
+
+    expect(history).toEqual([
+      {
+        question: 'pregunta 1',
+        outcome: 'reply',
+        merchantIds: [MERCHANT],
+        menuItemIds: [ITEM],
+        criteria: { kind: 'dish', openNow: true },
+      },
+      { question: 'otra', outcome: 'abstention' },
+    ]);
+  });
+
+  it('recuerda la dimensión de una repregunta', () => {
+    const history = buildHistory([
+      {
+        id: '1',
+        question: 'algo para comer',
+        state: 'clarification',
+        clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
+        steps: [],
+        tools: [],
+      },
+    ]);
+
+    expect(history).toEqual([
+      { question: 'algo para comer', outcome: 'clarification', dimension: 'sort' },
+    ]);
+  });
+
+  it('se queda con las últimas 3 vueltas, de la más vieja a la más nueva', () => {
+    const history = buildHistory(['1', '2', '3', '4', '5'].map((id) => replyTurn(id)));
+
+    expect(history.map((turn) => turn.question)).toEqual([
+      'pregunta 3',
+      'pregunta 4',
+      'pregunta 5',
+    ]);
+  });
+});
+
+describe('availableRefinements (#278)', () => {
+  it('ofrece los dos refinamientos sobre una respuesta sin filtros', () => {
+    expect(availableRefinements(replyTurn('1'))).toEqual(['cheaper', 'open_now']);
+  });
+
+  it('oculta el que ya se aplicó, por los criterios o por el chip tocado', () => {
+    expect(
+      availableRefinements(replyTurn('1', { criteria: { kind: 'dish', sort: 'price_asc' } })),
+    ).toEqual(['open_now']);
+    expect(
+      availableRefinements(replyTurn('1', { followUp: { kind: 'refine', refine: 'open_now' } })),
+    ).toEqual(['cheaper']);
+  });
+});
+
+describe('turnLabel (#278)', () => {
+  it('muestra el texto del chip y, sin chip, la pregunta escrita', () => {
+    expect(turnLabel({ question: 'un café' })).toBe('un café');
+    expect(
+      turnLabel({ question: 'un café', followUp: { kind: 'refine', refine: 'cheaper' } }),
+    ).toBe('Más barato');
+    expect(
+      turnLabel({
+        question: 'algo',
+        followUp: { kind: 'answer', answer: { dimension: 'type', value: 'cafe' } },
+      }),
+    ).toBe('Cafetería');
+  });
+});
+
+describe('assistantErrorInfo (#278)', () => {
+  it('rn31 el tope técnico de pedidos no se confunde con las 20 consultas', () => {
+    const info = assistantErrorInfo('assistant_request_limit', 429);
+
+    expect(info).toMatchObject({ canRetry: false, dailyLimit: true });
+    expect(info.message).toContain('máximo de pedidos de hoy');
+    expect(info.message).not.toContain('20 consultas');
   });
 });

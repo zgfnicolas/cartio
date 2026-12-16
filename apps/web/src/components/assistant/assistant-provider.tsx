@@ -3,20 +3,24 @@
 import { assistantQueryRequestSchema } from '@cartio/shared';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ApiError } from '@/lib/api/api-error';
 import { readAssistantStream } from '@/lib/assistant/assistant-stream';
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 
+import { clarificationQuestion } from '@/lib/assistant/assistant-clarification';
+
 import {
   addStatus,
   assistantErrorInfo,
+  buildHistory,
   errorInfoFrom,
   phaseMessage,
   type AssistantTurn,
+  type FollowUp,
 } from './assistant-turns';
 
-export type SendOutcome = 'reply' | 'abstention' | 'error' | 'cancelled' | 'skipped';
+export type SendOutcome =
+  'reply' | 'abstention' | 'clarification' | 'error' | 'cancelled' | 'skipped';
 
 type AssistantContextValue = {
   /** Si el panel está abierto. */
@@ -25,10 +29,19 @@ type AssistantContextValue = {
   turns: AssistantTurn[];
   isBusy: boolean;
   dailyLimitReached: boolean;
+  /** Consultas con respuesta que le quedan hoy, según el último evento terminal (RN-31); `null` si no se sabe. */
+  remainingToday: number | null;
   /** Lo que lee la región `aria-live` del panel. */
   announcement: string;
-  send: (question: string, retryTurnId?: string) => Promise<SendOutcome>;
+  send: (question: string, options?: SendOptions) => Promise<SendOutcome>;
   cancel: () => void;
+};
+
+export type SendOptions = {
+  /** El turno fallido que se reintenta: se reemplaza en su lugar. */
+  retryTurnId?: string | undefined;
+  /** Un chip: la repregunta que se contesta o el refinamiento de la respuesta anterior (#278). */
+  followUp?: FollowUp | undefined;
 };
 
 const AssistantContext = createContext<AssistantContextValue | null>(null);
@@ -50,6 +63,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
+  const [remainingToday, setRemainingToday] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const activeRequestRef = useRef<{ turnId: string; controller: AbortController } | null>(null);
   const mountedRef = useRef(false);
@@ -64,6 +78,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setTurns([]);
     setActiveTurnId(null);
     setDailyLimitReached(false);
+    setRemainingToday(null);
     setAnnouncement('');
     setOpen(false);
   } else if (owner === undefined && userId !== undefined) {
@@ -89,10 +104,21 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setTurns((current) => current.map((turn) => (turn.id === id ? update(turn) : turn)));
   };
 
-  async function send(question: string, retryTurnId?: string): Promise<SendOutcome> {
+  async function send(question: string, options: SendOptions = {}): Promise<SendOutcome> {
     if (!userId || activeRequestRef.current) return 'skipped';
+    const { retryTurnId, followUp } = options;
     const turnId = retryTurnId ?? crypto.randomUUID();
-    const pending: AssistantTurn = { id: turnId, question, state: 'pending', steps: [], tools: [] };
+    const pending: AssistantTurn = {
+      id: turnId,
+      question,
+      followUp,
+      state: 'pending',
+      steps: [],
+      tools: [],
+    };
+    // Las vueltas que vinieron antes de esta (al reintentar, las anteriores al turno que falló).
+    const retryIndex = retryTurnId ? turns.findIndex((turn) => turn.id === retryTurnId) : -1;
+    const history = buildHistory(retryIndex >= 0 ? turns.slice(0, retryIndex) : turns);
 
     setTurns((current) =>
       retryTurnId
@@ -109,7 +135,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     try {
       const response = await client.postStream('/assistant/queries', {
         request: assistantQueryRequestSchema,
-        body: { question },
+        body: {
+          question,
+          ...(history.length > 0 && { history }),
+          ...(followUp?.kind === 'answer' && { clarificationAnswer: followUp.answer }),
+          ...(followUp?.kind === 'refine' && { refine: followUp.refine }),
+        },
         signal,
       });
       const terminal = await readAssistantStream(
@@ -125,9 +156,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       );
 
       if (!mountedRef.current) return 'cancelled';
+      if (terminal.event !== 'error' && terminal.data.remainingToday !== undefined) {
+        setRemainingToday(terminal.data.remainingToday);
+      }
       if (terminal.event === 'error') {
         const error = assistantErrorInfo(terminal.data.code, terminal.data.status);
-        updateTurn(turnId, () => ({ id: turnId, question, state: 'error', error }));
+        updateTurn(turnId, () => ({ id: turnId, question, followUp, state: 'error', error }));
         setAnnouncement(error.dailyLimit ? error.message : '');
         if (error.dailyLimit) setDailyLimitReached(true);
         return 'error';
@@ -140,6 +174,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         updateTurn(turnId, (turn) => ({
           id: turnId,
           question,
+          followUp,
           state: 'reply',
           message: terminal.data.message,
           recommendations: terminal.data.recommendations,
@@ -149,11 +184,23 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setAnnouncement('Llegó una respuesta con referencias de Cartio.');
         return 'reply';
       }
-      // Transitorio (#278, fase 1): la repregunta todavía no se muestra; la fase 4 la convierte en un turno.
-      if (terminal.event === 'clarification') throw new ApiError(502, 'invalid_response');
+      if (terminal.event === 'clarification') {
+        const clarification = terminal.data;
+        updateTurn(turnId, (turn) => ({
+          id: turnId,
+          question,
+          followUp,
+          state: 'clarification',
+          clarification,
+          ...trace(turn),
+        }));
+        setAnnouncement(clarificationQuestion(clarification));
+        return 'clarification';
+      }
       updateTurn(turnId, (turn) => ({
         id: turnId,
         question,
+        followUp,
         state: 'abstention',
         message: terminal.data.message,
         ...trace(turn),
@@ -163,7 +210,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (!mountedRef.current || controller.signal.aborted) return 'cancelled';
       const info = errorInfoFrom(error);
-      updateTurn(turnId, () => ({ id: turnId, question, state: 'error', error: info }));
+      updateTurn(turnId, () => ({
+        id: turnId,
+        question,
+        followUp,
+        state: 'error',
+        error: info,
+      }));
       setAnnouncement(info.dailyLimit ? info.message : '');
       if (info.dailyLimit) setDailyLimitReached(true);
       return 'error';
@@ -178,7 +231,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     if (!active) return;
     updateTurn(active.turnId, (turn) =>
       turn.state === 'pending'
-        ? { id: turn.id, question: turn.question, state: 'cancelled' }
+        ? { id: turn.id, question: turn.question, followUp: turn.followUp, state: 'cancelled' }
         : turn,
     );
     setAnnouncement('Cancelaste la consulta.');
@@ -193,6 +246,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         turns,
         isBusy: activeTurnId !== null,
         dailyLimitReached,
+        remainingToday,
         announcement,
         send,
         cancel,
