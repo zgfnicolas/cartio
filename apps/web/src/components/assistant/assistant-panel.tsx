@@ -1,6 +1,6 @@
 'use client';
 
-import { MessageCircle, X } from 'lucide-react';
+import { MessageCircle, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 
@@ -110,8 +110,9 @@ export function AssistantPanel() {
           />
           <header className="flex shrink-0 items-start gap-3 border-b-2 border-ink bg-paper px-4 pt-2 pb-3 md:pt-3">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="font-display text-2xl font-bold">
-                Asistente
+              <DialogPrimitive.Title className="flex items-center gap-2 font-display text-2xl font-bold">
+                <Sparkles aria-hidden="true" className="size-6 shrink-0 text-ink" />
+                <span>Asistente de IA</span>
               </DialogPrimitive.Title>
               <p className="text-xs text-ink-muted">
                 Responde solo con comercios, platos y reseñas de Cartio.

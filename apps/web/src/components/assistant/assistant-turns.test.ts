@@ -7,6 +7,10 @@ import {
   buildHistory,
   phaseMessage,
   searchSummary,
+  STARTER_BATCH_COUNT,
+  STARTER_QUESTIONS_VISIBLE,
+  starterQuestionBatch,
+  starterQuestions,
   turnLabel,
   type AssistantTurn,
 } from './assistant-turns';
@@ -225,5 +229,23 @@ describe('assistantErrorInfo (#278)', () => {
     expect(info).toMatchObject({ canRetry: false, dailyLimit: true });
     expect(info.message).toContain('máximo de pedidos de hoy');
     expect(info.message).not.toContain('20 consultas');
+  });
+});
+
+describe('starterQuestionBatch (#286)', () => {
+  it('agrupa las 12 preguntas de ejemplo en 4 tandas de 3 y cicla al pasar el final', () => {
+    expect(starterQuestions).toHaveLength(12);
+    expect(STARTER_QUESTIONS_VISIBLE).toBe(3);
+    expect(STARTER_BATCH_COUNT).toBe(4);
+
+    const seen = new Set<string>();
+    for (let index = 0; index < STARTER_BATCH_COUNT; index += 1) {
+      const batch = starterQuestionBatch(index);
+      expect(batch).toHaveLength(3);
+      for (const question of batch) seen.add(question);
+    }
+    expect(seen.size).toBe(12);
+    expect(starterQuestionBatch(4)).toEqual(starterQuestionBatch(0));
+    expect(starterQuestionBatch(-1)).toEqual(starterQuestionBatch(3));
   });
 });

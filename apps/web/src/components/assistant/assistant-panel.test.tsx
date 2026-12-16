@@ -1,5 +1,5 @@
 import { profileResponseSchema } from '@cartio/shared';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { server } from '../../../test/msw-server';
 import { apiUrl, createTab, fakeAccessToken, renderWithSession } from '../../../test/session';
 import { AssistantPanel } from './assistant-panel';
 import { AssistantProvider } from './assistant-provider';
+import { STARTER_ROTATION_MS, starterQuestionBatch } from './assistant-turns';
 
 const customerProfile = profileResponseSchema.parse({
   id: '6f1a2c3e-8b4d-4e5f-9a0b-1c2d3e4f5a6b',
@@ -109,7 +110,7 @@ async function openPanel(tab = signedInTab()) {
     tab,
   );
   await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
-  await screen.findByRole('dialog', { name: 'Asistente' });
+  await screen.findByRole('dialog', { name: 'Asistente de IA' });
   return { user, ...view };
 }
 
@@ -153,7 +154,7 @@ describe('AssistantPanel · apertura', () => {
     await openPanel();
 
     // `scrollIntoView` mueve a todos los contenedores `overflow: hidden`; `clip` no se desplaza.
-    const panel = screen.getByRole('dialog', { name: 'Asistente' });
+    const panel = screen.getByRole('dialog', { name: 'Asistente de IA' });
     expect(panel.classList).toContain('overflow-clip');
     expect(panel.classList).not.toContain('overflow-hidden');
   });
@@ -721,7 +722,7 @@ describe('AssistantPanel · cuenta y sesión', () => {
       tab.queryClient.clear();
     });
 
-    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Asistente de IA' })).toBeTruthy();
     expect(screen.getByText('Encontré una opción en Cartio.')).toBeTruthy();
     expect(screen.getByText('¿Dónde hay milanesas?')).toBeTruthy();
   });
@@ -780,7 +781,7 @@ describe('AssistantPanel · escritorio', () => {
 
     expect(document.querySelector('[data-slot="dialog-overlay"]')).toBeNull();
     await user.click(document.body);
-    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Asistente de IA' })).toBeTruthy();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -798,7 +799,7 @@ describe('AssistantPanel · escritorio', () => {
     await ask(user, '¿Hay sushi?');
 
     await user.click(await screen.findByRole('link', { name: 'Buscar con filtros' }));
-    expect(screen.getByRole('dialog', { name: 'Asistente' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Asistente de IA' })).toBeTruthy();
     restore();
   });
 
@@ -1025,6 +1026,137 @@ describe('AssistantPanel · conversación (#278)', () => {
     await waitFor(() => expect(bodies).toHaveLength(3));
     expect(bodies[2]).toMatchObject({ question: '¿Dónde hay café?', refine: 'cheaper' });
     expect(bodies[2]?.history).toHaveLength(1);
+  });
+});
+
+describe('encabezado y sugerencias rotativas (#286)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('muestra "Asistente de IA", rota con "Otras ideas" anunciando el cambio, pasa axe y deja 3 fijas al abstenerse', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () =>
+        sse(sseEvent('abstention', { message: 'No encontré eso en Cartio' })),
+      ),
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user, baseElement } = await openPanel();
+
+    const dialog = screen.getByRole('dialog', { name: 'Asistente de IA' });
+    expect(within(dialog).getByRole('heading', { name: 'Asistente de IA' })).toBeTruthy();
+    await screen.findByRole('button', { name: starterQuestionBatch(0)[0] ?? '' });
+    for (const question of starterQuestionBatch(0)) {
+      expect(screen.getByRole('button', { name: question })).toBeTruthy();
+    }
+    await expectNoAxeViolations(baseElement);
+
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }));
+    for (const question of starterQuestionBatch(1)) {
+      expect(screen.getByRole('button', { name: question })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: starterQuestionBatch(0)[0] ?? '' })).toBeNull();
+    expect(screen.getByText('Mostrando otras 3 preguntas de ejemplo.')).toBeTruthy();
+
+    // Al elegir manualmente con "Otras ideas", se detiene la rotación automática (WCAG 2.2.2).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS * 2);
+    });
+    expect(screen.getByRole('button', { name: starterQuestionBatch(1)[0] ?? '' })).toBeTruthy();
+
+    await ask(user, '¿Dónde hay sushi?');
+    expect((await screen.findAllByText('No encontré eso en Cartio')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Otras ideas' })).toBeNull();
+    for (const question of starterQuestionBatch(0)) {
+      expect(screen.getByRole('button', { name: question })).toBeTruthy();
+    }
+
+    // En abstención las 3 sugerencias quedan fijas aunque pase el intervalo.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS * 2);
+    });
+    for (const question of starterQuestionBatch(0)) {
+      expect(screen.getByRole('button', { name: question })).toBeTruthy();
+    }
+  });
+
+  it('rota automáticamente cada 8 s y pausa en hover y foco sin pisarse entre sí', async () => {
+    installProfile();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user } = await openPanel();
+
+    const first = starterQuestionBatch(0)[0] ?? '';
+    const second = starterQuestionBatch(1)[0] ?? '';
+    const third = starterQuestionBatch(2)[0] ?? '';
+    await screen.findByRole('button', { name: first });
+
+    // Rotación inicial desde el montaje.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS);
+    });
+    expect(screen.getByRole('button', { name: second })).toBeTruthy();
+
+    // Pausa por hover y reanudación al salir.
+    const chipSecond = screen.getByRole('button', { name: second });
+    const listContainer = chipSecond.closest('div');
+    if (!listContainer) throw new Error('Se esperaba el contenedor de sugerencias');
+    fireEvent.mouseEnter(listContainer);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS);
+    });
+    expect(screen.getByRole('button', { name: second })).toBeTruthy();
+
+    // Si además está enfocado un chip, mouseLeave no debe despausar ni perder el foco.
+    fireEvent.focus(chipSecond);
+    fireEvent.mouseLeave(listContainer);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS);
+    });
+    expect(screen.getByRole('button', { name: second })).toBeTruthy();
+
+    // Mover el foco dentro del mismo contenedor (a "Otras ideas") mantiene la pausa.
+    const moreButton = screen.getByRole('button', { name: 'Otras ideas' });
+    fireEvent.blur(chipSecond, { relatedTarget: moreButton });
+    fireEvent.focus(moreButton);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS);
+    });
+    expect(screen.getByRole('button', { name: second })).toBeTruthy();
+
+    // Al salir el foco hacia el campo de pregunta, se reanuda la rotación.
+    const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tu pregunta/ });
+    fireEvent.blur(moreButton, { relatedTarget: textbox });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS);
+    });
+    expect(screen.getByRole('button', { name: third })).toBeTruthy();
+
+    vi.useRealTimers();
+    await user.click(screen.getByRole('button', { name: third }));
+    expect(textbox.value).toBe(third);
+  });
+
+  it('con prefers-reduced-motion no rota automáticamente desde el montaje', async () => {
+    installProfile();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion: reduce'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    await openPanel();
+    const first = starterQuestionBatch(0)[0] ?? '';
+    await screen.findByRole('button', { name: first });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTER_ROTATION_MS * 2);
+    });
+    expect(screen.getByRole('button', { name: first })).toBeTruthy();
   });
 });
 
