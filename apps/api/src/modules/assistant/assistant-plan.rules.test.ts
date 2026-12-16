@@ -168,7 +168,7 @@ describe('needsRefinement', () => {
 });
 
 describe('repregunta y parches del plan (#278)', () => {
-  it('acepta una repregunta con opciones válidas de su dimensión', () => {
+  it('rn30 acepta una repregunta con opciones válidas de su dimensión', () => {
     const parsed = plan({
       intent: 'dish',
       clarification: { dimension: 'service', options: ['dine_in', 'takeaway'] },
@@ -191,14 +191,14 @@ describe('repregunta y parches del plan (#278)', () => {
     expect(parsePlan(JSON.stringify({ intent: 'dish', clarification }))).toBeUndefined();
   });
 
-  it('sin ubicación descarta la opción "más cerca" y sin dos opciones no repregunta', () => {
+  it('rn30 sin ubicación descarta la opción "más cerca" y sin dos opciones no repregunta', () => {
     const clarification = { dimension: 'sort' as const, options: ['score', 'distance'] };
 
     expect(usableClarification(clarification, true)?.options).toEqual(['score', 'distance']);
     expect(usableClarification(clarification, false)).toBeUndefined();
   });
 
-  it('aplica la opción elegida y no deja la repregunta en el plan', () => {
+  it('rn31 aplica la opción elegida y no deja la repregunta en el plan', () => {
     const base = plan({
       intent: 'dish',
       query: 'algo',
@@ -219,13 +219,13 @@ describe('repregunta y parches del plan (#278)', () => {
     [{ dimension: 'type', value: 'cafe' }, { type: 'cafe' }],
     [{ dimension: 'moment', value: 'open_now' }, { openNow: true }],
     [{ dimension: 'price_range', value: 3 }, { priceRanges: [3] }],
-  ] as const)('cada dimensión (%j) toca solo su filtro', (answer, expected) => {
+  ] as const)('rn31 cada dimensión (%j) toca solo su filtro', (answer, expected) => {
     const patched = applyPlanPatch(plan({ intent: 'dish' }), { clarificationAnswer: answer });
 
     expect(patched.filters).toEqual(expected);
   });
 
-  it('"para comer ahí" y "cuando sea" quitan el filtro en vez de agregarlo', () => {
+  it('rn31 "para comer ahí" y "cuando sea" quitan el filtro en vez de agregarlo', () => {
     const base = plan({
       intent: 'dish',
       filters: { services: ['delivery'], openNow: true },
@@ -241,7 +241,21 @@ describe('repregunta y parches del plan (#278)', () => {
     ).toBeUndefined();
   });
 
-  it('ordenar por distancia activa la cercanía', () => {
+  it('rn31 ordenar por precio una búsqueda de comercios pasa a buscar el plato', () => {
+    const patched = applyPlanPatch(plan({ intent: 'merchant', query: 'algo para comer' }), {
+      clarificationAnswer: { dimension: 'sort', value: 'price_asc' },
+    });
+
+    expect(patched).toMatchObject({ intent: 'dish', sort: 'price_asc', query: 'algo para comer' });
+    // Ordenar por puntaje sí se puede con comercios: no cambia la intención.
+    expect(
+      applyPlanPatch(plan({ intent: 'merchant' }), {
+        clarificationAnswer: { dimension: 'sort', value: 'score' },
+      }).intent,
+    ).toBe('merchant');
+  });
+
+  it('rn31 ordenar por distancia activa la cercanía', () => {
     const patched = applyPlanPatch(plan({ intent: 'dish' }), {
       clarificationAnswer: { dimension: 'sort', value: 'distance' },
     });
@@ -249,14 +263,14 @@ describe('repregunta y parches del plan (#278)', () => {
     expect(patched).toMatchObject({ sort: 'distance', near: true });
   });
 
-  it('"más barato" ordena un plato por precio y limita un comercio a los rangos 1 y 2', () => {
+  it('rn31 "más barato" ordena un plato por precio y limita un comercio a los rangos 1 y 2', () => {
     expect(applyPlanPatch(plan({ intent: 'dish' }), { refine: 'cheaper' }).sort).toBe('price_asc');
     expect(
       applyPlanPatch(plan({ intent: 'merchant' }), { refine: 'cheaper' }).filters.priceRanges,
     ).toEqual([1, 2]);
   });
 
-  it('"abierto ahora" y "cerca mío" ponen su filtro', () => {
+  it('rn31 "abierto ahora" y "cerca mío" ponen su filtro', () => {
     const base = plan({ intent: 'dish', filters: { at: { day: 0, time: '21:00' } } });
 
     const open = applyPlanPatch(base, { refine: 'open_now' });
@@ -265,7 +279,7 @@ describe('repregunta y parches del plan (#278)', () => {
     expect(applyPlanPatch(base, { refine: 'near' }).near).toBe(true);
   });
 
-  it('el plan mínimo busca un plato con la pregunta', () => {
+  it('rn31 el plan mínimo busca un plato con la pregunta', () => {
     expect(fallbackPlan('una milanesa')).toMatchObject({ intent: 'dish', query: 'una milanesa' });
   });
 });

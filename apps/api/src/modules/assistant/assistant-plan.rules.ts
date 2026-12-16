@@ -130,6 +130,8 @@ export function applyPlanPatch(plan: AssistantPlan, patch: PlanPatch): Assistant
     switch (answer.dimension) {
       case 'sort':
         next.sort = answer.value;
+        // El precio es de los platos: ordenar comercios por precio no hace nada, se busca el plato.
+        if (answer.value === 'price_asc' && next.intent === 'merchant') next.intent = 'dish';
         if (answer.value === 'distance') next.near = true;
         break;
       case 'service':
@@ -171,6 +173,11 @@ export function applyPlanPatch(plan: AssistantPlan, patch: PlanPatch): Assistant
   return next;
 }
 
+export type PlannedClarification = {
+  dimension: AssistantClarificationDimension;
+  options: Array<string | number>;
+};
+
 /**
  * Opciones de la repregunta que el servidor puede ofrecer: "más cerca" necesita ubicación. Con menos
  * de dos opciones no hay repregunta.
@@ -178,7 +185,7 @@ export function applyPlanPatch(plan: AssistantPlan, patch: PlanPatch): Assistant
 export function usableClarification(
   clarification: NonNullable<AssistantPlan['clarification']>,
   hasLocation: boolean,
-): { dimension: AssistantClarificationDimension; options: Array<string | number> } | undefined {
+): PlannedClarification | undefined {
   const options = clarification.options.filter(
     (value) => hasLocation || !(clarification.dimension === 'sort' && value === 'distance'),
   );
