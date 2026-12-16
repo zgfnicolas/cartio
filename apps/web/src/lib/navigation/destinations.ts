@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Plus,
   QrCode,
-  Sparkles,
   Stamp,
   Store,
   Users,
@@ -69,15 +68,6 @@ export const clientDestinations = [
     audience: ['visitor', 'customer', 'admin'],
     ready: true,
     prefixes: ['/comercios'],
-  },
-  {
-    id: 'assistant',
-    label: 'Asistente',
-    href: routes.assistant,
-    icon: Sparkles,
-    placement: 'both',
-    audience: customer,
-    ready: true,
   },
   {
     id: 'stamp-cards',
@@ -237,7 +227,7 @@ export function ownerPanelDestinations(merchantId: string): PanelDestination[] {
       label: 'Reseñas',
       href: ownerPanelPath(merchantId, 'resenas'),
       icon: MessageSquareText,
-      ready: false,
+      ready: true,
     },
     {
       id: 'owner-metrics',
@@ -256,17 +246,16 @@ export const adminPanelDestinations = [
     label: 'Comercios',
     href: '/admin/comercios',
     icon: Store,
-    ready: false,
-    // `/admin/comercios/nuevo` es su propio destino: el prefijo no lo incluye.
+    ready: true,
   },
   {
     id: 'admin-new-merchant',
     label: 'Nuevo comercio',
     href: '/admin/comercios/nuevo',
     icon: Plus,
-    ready: false,
+    ready: true,
   },
-  { id: 'admin-flags', label: 'Denuncias', href: '/admin/denuncias', icon: Flag, ready: false },
+  { id: 'admin-flags', label: 'Denuncias', href: '/admin/denuncias', icon: Flag, ready: true },
 ] as const satisfies readonly PanelDestination[];
 
 /**

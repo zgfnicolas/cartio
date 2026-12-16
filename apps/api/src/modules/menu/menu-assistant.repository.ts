@@ -1,13 +1,34 @@
 import type { MerchantLocation } from '@cartio/shared';
 import { ADJUSTED_SCORE_PRIOR_WEIGHT } from '@cartio/shared';
-import { and, cosineDistance, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  cosineDistance,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
+import { anyWordTsQuery, TRIGRAM_MIN_SIMILARITY, trigramSimilarity } from '../../db/text-search.ts';
 import { menuCategories, menuItems, merchants } from '../../db/schema/index.ts';
 
 export type MenuAssistantSearchFilters = {
   embedding: number[];
+  /** Texto de la consulta ya normalizado (`normalizeSearchText`): va a la búsqueda por palabras y a los trigramas. */
+  text: string;
   maxPriceCents?: number;
+  minPriceCents?: number;
+  /** Solo platos de estos comercios (ya filtrados por tipo, horario, servicios…). */
+  merchantIds?: readonly string[];
+  /** Categoría pedida ("postres"), normalizada: coincide por palabras o por trigramas. */
+  category?: string;
   location?: MerchantLocation;
+  near?: boolean;
   radiusMeters: number;
   candidateLimit: number;
 };
@@ -23,8 +44,16 @@ export type MenuAssistantCandidate = {
   scoreSum: number;
   reviewCount: number;
   adjustedScore: number;
-  cosineDistance: number;
+  /** `null` si el plato todavía no tiene embedding (entra igual por palabras). */
+  cosineDistance: number | null;
   distanceMeters?: number;
+};
+
+/** Los tres rankings de la búsqueda, cada uno ordenado por su propio criterio. */
+export type MenuAssistantCandidateRankings = {
+  semantic: MenuAssistantCandidate[];
+  lexical: MenuAssistantCandidate[];
+  fuzzy: MenuAssistantCandidate[];
 };
 
 export type MenuAssistantMenuItem = {
@@ -38,6 +67,10 @@ export type MenuAssistantMenuItem = {
   adjustedScore: number;
 };
 
+// Peso de una coincidencia en la categoría frente a una en el nombre del plato (#276).
+const CATEGORY_WEIGHT = 0.3;
+const CATEGORY_WEIGHT_TRIGRAM = 0.9;
+
 const productAverage = sql`(
   SELECT COALESCE(SUM(mi.score_sum)::float8 / NULLIF(SUM(mi.review_count), 0), 0)
   FROM menu_items AS mi
@@ -50,17 +83,36 @@ const adjustedProductScore = sql<number>`(
 
 export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
   return {
+    // Tres rankings sobre el mismo conjunto visible (comercio activo, plato no archivado y
+    // disponible): por significado (pgvector), por palabras (texto completo en español) y por
+    // trigramas (faltas de ortografía). El servicio los fusiona (menu-assistant.rules.ts).
     async findAvailableCandidates(
       filters: MenuAssistantSearchFilters,
-    ): Promise<MenuAssistantCandidate[]> {
-      const conditions = [
+    ): Promise<MenuAssistantCandidateRankings> {
+      const conditions: SQL[] = [
         eq(merchants.active, true),
         isNull(menuItems.archivedAt),
         eq(menuItems.available, true),
-        isNotNull(menuItems.embedding),
       ];
       if (filters.maxPriceCents !== undefined) {
         conditions.push(lte(menuItems.priceCents, filters.maxPriceCents));
+      }
+
+      if (filters.minPriceCents !== undefined) {
+        conditions.push(gte(menuItems.priceCents, filters.minPriceCents));
+      }
+      if (filters.merchantIds) {
+        // Sin comercios elegibles no hay platos: inArray vacío no es válido en SQL.
+        conditions.push(
+          filters.merchantIds.length > 0
+            ? inArray(menuItems.merchantId, [...filters.merchantIds])
+            : sql`false`,
+        );
+      }
+      if (filters.category) {
+        conditions.push(
+          sql`(${menuCategories.searchTsv} @@ ${anyWordTsQuery(filters.category)} OR ${gte(trigramSimilarity(filters.category, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
+        );
       }
 
       const origin = filters.location
@@ -69,39 +121,95 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
             4326
           )::geography`
         : undefined;
-      if (origin) {
+      if (origin && (filters.near ?? true)) {
         conditions.push(
           sql`ST_DWithin((${merchants.location}::geography), ${origin}, ${filters.radiusMeters})`,
         );
       }
 
-      const distance = cosineDistance(menuItems.embedding, filters.embedding).mapWith(Number);
-      const rows = await db
+      const distance = cosineDistance(menuItems.embedding, filters.embedding);
+      const columns = {
+        menuItemId: menuItems.id,
+        merchantId: merchants.id,
+        merchantSlug: merchants.slug,
+        merchantName: merchants.name,
+        name: menuItems.name,
+        description: menuItems.description,
+        priceCents: menuItems.priceCents,
+        scoreSum: menuItems.scoreSum,
+        reviewCount: menuItems.reviewCount,
+        adjustedScore: adjustedProductScore.mapWith(Number),
+        // NULL <=> vector da NULL: el plato sin embedding no tiene distancia.
+        cosineDistance: distance.mapWith((value: unknown) =>
+          value === null ? null : Number(value),
+        ),
+        ...(origin && {
+          distanceMeters: sql<number>`
+            round(ST_Distance((${merchants.location}::geography), ${origin}))::int
+          `.mapWith(Number),
+        }),
+      };
+      const search = (where: SQL[]) =>
+        db
+          .select(columns)
+          .from(menuItems)
+          .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
+          .innerJoin(menuCategories, eq(menuCategories.id, menuItems.categoryId))
+          .where(and(...conditions, ...where));
+
+      const hasText = filters.text.length > 0;
+      const tsQuery = anyWordTsQuery(filters.text);
+      // El plato también se encuentra por su categoría (#276: "hamburgesa" → categoría
+      // "Hamburguesas"), pero una coincidencia en el nombre vale más que una en la categoría.
+      const textRank = sql`(
+        ts_rank_cd(${menuItems.searchTsv}, ${tsQuery})
+        + ${CATEGORY_WEIGHT}::float8 * ts_rank_cd(${menuCategories.searchTsv}, ${tsQuery})
+      )`;
+      const similarity = sql<number>`GREATEST(
+        ${trigramSimilarity(filters.text, sql`${menuItems.name}`)},
+        ${CATEGORY_WEIGHT_TRIGRAM}::float8 * ${trigramSimilarity(filters.text, sql`${menuCategories.name}`)}
+      )`;
+
+      const [semantic, lexical, fuzzy] = await Promise.all([
+        search([isNotNull(menuItems.embedding)])
+          .orderBy(distance, desc(adjustedProductScore), menuItems.id)
+          .limit(filters.candidateLimit),
+        hasText
+          ? search([
+              sql`(${menuItems.searchTsv} @@ ${tsQuery} OR ${menuCategories.searchTsv} @@ ${tsQuery})`,
+            ])
+              .orderBy(desc(textRank), desc(adjustedProductScore), menuItems.id)
+              .limit(filters.candidateLimit)
+          : Promise.resolve([]),
+        hasText
+          ? search([gte(similarity, TRIGRAM_MIN_SIMILARITY)])
+              .orderBy(desc(similarity), desc(adjustedProductScore), menuItems.id)
+              .limit(filters.candidateLimit)
+          : Promise.resolve([]),
+      ]);
+
+      return { semantic, lexical, fuzzy };
+    },
+
+    // Platos del contexto de la conversación (#278): solo los que siguen visibles (RN-30).
+    async findAvailableByIds(menuItemIds: readonly string[]) {
+      if (menuItemIds.length === 0) return [];
+      return db
         .select({
           menuItemId: menuItems.id,
-          merchantId: merchants.id,
-          merchantSlug: merchants.slug,
-          merchantName: merchants.name,
+          merchantId: menuItems.merchantId,
           name: menuItems.name,
-          description: menuItems.description,
-          priceCents: menuItems.priceCents,
-          scoreSum: menuItems.scoreSum,
-          reviewCount: menuItems.reviewCount,
-          adjustedScore: adjustedProductScore.mapWith(Number),
-          cosineDistance: distance,
-          ...(origin && {
-            distanceMeters: sql<number>`
-              round(ST_Distance((${merchants.location}::geography), ${origin}))::int
-            `.mapWith(Number),
-          }),
         })
         .from(menuItems)
         .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
-        .where(and(...conditions))
-        .orderBy(distance)
-        .limit(filters.candidateLimit);
-
-      return rows;
+        .where(
+          and(
+            inArray(menuItems.id, [...menuItemIds]),
+            eq(merchants.active, true),
+            isNull(menuItems.archivedAt),
+            eq(menuItems.available, true),
+          ),
+        );
     },
 
     async findAvailableByMerchant(

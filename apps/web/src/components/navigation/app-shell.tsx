@@ -3,6 +3,8 @@
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { AssistantPanel } from '@/components/assistant/assistant-panel';
+import { AssistantProvider } from '@/components/assistant/assistant-provider';
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
@@ -26,6 +28,7 @@ const routesWithoutNavigation = [
   routes.verifyEmail,
   routes.cashier,
   routes.ownerPanel,
+  '/admin',
 ] as const;
 
 /**
@@ -61,8 +64,19 @@ export function hasNavigation(pathname: string): boolean {
  * barras con la cuenta en esqueleto, así nada salta al llegar. Las rutas de flujo (`flowRoutes`)
  * van sin barras en el celular y sin pie en ningún tamaño. Los paneles del dueño y del
  * administrador la reemplazan cuando existan sus pantallas.
+ *
+ * También guarda la conversación del asistente (#269), por encima de las pantallas: sobrevive a los
+ * cambios de pantalla y `/asistente` puede abrir el panel.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <AssistantProvider>
+      <Shell>{children}</Shell>
+    </AssistantProvider>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { status } = useSession();
   const user = useCurrentUser();
@@ -77,6 +91,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
   const inFlow = isFlowRoute(pathname);
+  // El asistente (#269) es para Clientes; el visitante ve el botón y se le pide ingresar. No va en
+  // los flujos ni para el administrador (RN-27).
+  const showAssistant =
+    !inFlow &&
+    (status === 'visitor' || (status === 'authenticated' && user.data?.role === 'customer'));
 
   return (
     // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
@@ -102,6 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!inFlow && <AppFooter pathname={pathname} />}
       </div>
       {!inFlow && <BottomNav items={bottom} account={account} />}
+      {showAssistant && <AssistantPanel />}
     </div>
   );
 }

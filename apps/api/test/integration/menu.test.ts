@@ -198,10 +198,29 @@ describe('menú del comercio', () => {
         description: null,
         priceCents: 2500,
         tags: ['vegetarian'],
+        available: false,
       })
       .expect(201);
     const itemId = (created.body as { id: string }).id;
-    expect(created.body).toMatchObject({ name: 'Café', available: true, photoUrl: null });
+    expect(created.body).toMatchObject({ name: 'Café', available: false, photoUrl: null });
+
+    await context.http
+      .patch(`${path}/items/${itemId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ priceCents: 2800 })
+      .expect(200)
+      .expect(({ body }: { body: unknown }) =>
+        expect(body).toMatchObject({ priceCents: 2800, available: false }),
+      );
+
+    await context.http
+      .patch(`${path}/items/${itemId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ priceCents: 2900, available: true })
+      .expect(200)
+      .expect(({ body }: { body: unknown }) =>
+        expect(body).toMatchObject({ priceCents: 2900, available: true }),
+      );
 
     const availability = await context.http
       .patch(`${path}/items/${itemId}/availability`)
@@ -372,5 +391,28 @@ describe('menú del comercio', () => {
     ).resolves.toBe(false);
     [stored] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
     expect(stored?.embedding).toBeNull();
+  });
+
+  it('lista los platos sin embedding por keyset con afterId, en orden y con el límite (#266)', async () => {
+    const merchant = await createTestMerchant();
+    const pending = [
+      await createMenuItem(db, merchant.id, { name: 'Plato A' }),
+      await createMenuItem(db, merchant.id, { name: 'Plato B' }),
+      await createMenuItem(db, merchant.id, { name: 'Plato C' }),
+    ].sort((a, b) => a.id.localeCompare(b.id));
+    await createMenuItem(db, merchant.id, {
+      name: 'Plato con vector',
+      embedding: Array.from({ length: 384 }, () => 0.1),
+    });
+    const repository = createMenuRepository(db);
+    const ids = (rows: Array<{ id: string }>) => rows.map(({ id }) => id);
+
+    const first = await repository.listMenuItemsMissingEmbeddings(2);
+    const second = await repository.listMenuItemsMissingEmbeddings(2, ids(first)[1]);
+    const none = await repository.listMenuItemsMissingEmbeddings(2, pending[2]?.id);
+
+    expect(ids(first)).toEqual([pending[0]?.id, pending[1]?.id]);
+    expect(ids(second)).toEqual([pending[2]?.id]);
+    expect(none).toEqual([]);
   });
 });

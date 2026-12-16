@@ -17,6 +17,15 @@
         ],
         "createdAt": "2026-12-13T06:15:25.318Z",
         "reason": "Diseño intencional según docs/screens.md:613: las respuestas del comercio se muestran en una caja sunken con borde izquierdo ink para distinguirlas de la reseña."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "apps/web/src/components/assistant/assistant-panel.tsx"
+        ],
+        "createdAt": "2026-12-15T13:37:45.725Z",
+        "reason": "Claude: md:border-b-2 restores the panel's full 2px ink border on desktop (the mobile sheet drops it); docs/design.md defines stroke 2px + radius-lg for panels, not an accent bar"
       }
     ]
   }

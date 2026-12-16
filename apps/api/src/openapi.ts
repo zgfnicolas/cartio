@@ -82,6 +82,8 @@ import {
   reviewPhotoResponseSchema,
   profileResponseSchema,
   publicReviewListQuerySchema,
+  managedReviewListQuerySchema,
+  managedReviewListResponseSchema,
   publicReviewListResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
@@ -95,6 +97,8 @@ import {
   reviewReplyResponseSchema,
   acceptReviewFlagResponseSchema,
   adminReviewFlagListQuerySchema,
+  adminModerationQuerySchema,
+  adminModerationResponseSchema,
   adminReviewFlagListResponseSchema,
   createReviewFlagRequestSchema,
   hideReviewRequestSchema,
@@ -765,7 +769,8 @@ const adminMerchantDetailContent = {
 registry.registerPath({
   method: 'get',
   path: `${adminMerchantPaths.base}${adminMerchantPaths.merchants}`,
-  description: 'Lista comercios para administración, incluidos los desactivados (HU-26).',
+  description:
+    'Lista comercios para administración, incluidos los desactivados (HU-26). Busca por nombre, slug o dirección; los contadores por estado corresponden a la búsqueda completa, sin aplicar el estado ni el cursor.',
   security: [{ bearerToken: [] }],
   request: { query: adminMerchantListQuerySchema },
   responses: {
@@ -1062,6 +1067,7 @@ registry.registerPath({
     200: {
       description: 'Recompensas del comercio',
       content: { 'application/json': { schema: managedRewardsResponseSchema } },
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
     },
     ...rewardOwnerErrors,
   },
@@ -1801,6 +1807,29 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: `${publicReviewPaths.base}/{merchantId}/reviews/management`,
+  description:
+    'Lista reseñas publicadas y sus totales para el dueño verificado de un comercio activo (HU-18).',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: z.object({ merchantId: z.uuid() }),
+    query: managedReviewListQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Página privada de reseñas y totales por filtro',
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
+      content: { 'application/json': { schema: managedReviewListResponseSchema } },
+    },
+    400: { description: 'Identificador, filtro o cursor inválido' },
+    401: { description: 'Iniciá sesión' },
+    403: { description: 'Se requiere dueño con email verificado' },
+    404: merchantNotFoundResponse,
+  },
+});
+
+registry.registerPath({
   method: 'post',
   path: reviewPaths.base,
   description:
@@ -2091,6 +2120,25 @@ registry.registerPath({
       content: { 'application/json': { schema: adminReviewFlagListResponseSchema } },
     },
     400: { description: 'El cursor no es válido' },
+    401: profileUnauthorized,
+    403: adminForbidden,
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${reviewModerationPaths.base}${reviewModerationPaths.moderation}`,
+  description:
+    'Denuncias abiertas agrupadas por reseña o reseñas ocultas. Solo administradores (RN-16).',
+  security: [{ bearerToken: [] }],
+  request: { query: adminModerationQuerySchema },
+  responses: {
+    200: {
+      description: 'Página y totales de moderación',
+      content: { 'application/json': { schema: adminModerationResponseSchema } },
+    },
+    400: { description: 'La vista o el cursor no son válidos' },
     401: profileUnauthorized,
     403: adminForbidden,
     503: sessionsUnavailable,

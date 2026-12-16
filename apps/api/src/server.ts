@@ -15,6 +15,8 @@ import {
   createEmbeddingTaskQueue,
   passageEmbedder,
 } from './modules/assistant/assistant-embeddings.ts';
+import { reconcileMissingEmbeddings } from './modules/assistant/assistant-embeddings-reconcile.ts';
+import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
 import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
 import {
@@ -29,6 +31,8 @@ import { createAssistantQuotaRepository } from './modules/assistant/assistant-qu
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
 import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantContextService } from './modules/assistant/assistant-context.service.ts';
+import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
 import {
   createAdminMerchantRepository,
@@ -112,7 +116,10 @@ import { createMerchantAssistantRepository } from './modules/merchants/merchants
 import { createMerchantAssistantService } from './modules/merchants/merchants-assistant.service.ts';
 import { createPublicReviewsRepository } from './modules/reviews/reviews-public.repository.ts';
 import { createPublicReviewsRouter } from './modules/reviews/reviews-public.routes.ts';
-import { createPublicReviewsService } from './modules/reviews/reviews-public.service.ts';
+import {
+  createManagedReviewsService,
+  createPublicReviewsService,
+} from './modules/reviews/reviews-public.service.ts';
 import { createReviewPhotosRepository } from './modules/reviews/reviews-photos.repository.ts';
 import { createReviewFlagsRouter } from './modules/reviews/reviews-flags.routes.ts';
 import { createReviewFlagsService } from './modules/reviews/reviews-flags.service.ts';
@@ -242,7 +249,7 @@ const menuService = createMenuService({
   },
 });
 const reviewsRepository = createReviewsRepository(db);
-function enqueueReviewEmbedding(reviewId: string) {
+function enqueueReviewEmbedding(reviewId: string): boolean {
   const enqueued = embeddingQueue.enqueue(`review:${reviewId}`, async () => {
     const source = await reviewsRepository.findReviewEmbeddingSource(reviewId);
     if (!source) return;
@@ -255,11 +262,16 @@ function enqueueReviewEmbedding(reviewId: string) {
       'La cola de embeddings está llena',
     );
   }
+  return enqueued;
 }
 const reviewsService = createReviewsService({
   repository: reviewsRepository,
-  onReviewPublished: enqueueReviewEmbedding,
-  onReviewEdited: enqueueReviewEmbedding,
+  onReviewPublished: (reviewId) => {
+    enqueueReviewEmbedding(reviewId);
+  },
+  onReviewEdited: (reviewId) => {
+    enqueueReviewEmbedding(reviewId);
+  },
   storage,
   logger,
 });
@@ -293,29 +305,13 @@ const reviewsAssistantService = createReviewsAssistantService({
   repository: createReviewsAssistantRepository(db),
   embedQuery: (query) => passageEmbedder.embedQuery(query),
 });
+const assistantSearchService = createAssistantSearchService({
+  menu: menuAssistantService,
+  merchants: merchantAssistantService,
+});
 const assistantTools = createAssistantTools(
   {
-    searchMenuItems: (input, location) =>
-      menuAssistantService.searchItems(
-        {
-          query: input.query,
-          near: input.near,
-          limit: input.limit,
-          ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
-        },
-        location,
-      ),
-    searchMerchants: (input, location) =>
-      merchantAssistantService.search(
-        {
-          openNow: input.openNow,
-          near: input.near,
-          limit: input.limit,
-          ...(input.query !== undefined && { query: input.query }),
-          ...(input.type !== undefined && { type: input.type }),
-        },
-        location,
-      ),
+    ...assistantSearchService,
     searchReviews: (input) =>
       reviewsAssistantService.search({
         query: input.query,
@@ -344,12 +340,17 @@ const assistantService = createAssistantService({
   quota: createAssistantQuotaService({
     repository: createAssistantQuotaRepository(db),
     timeZone: env.BUSINESS_TZ,
+    dailyTokenLimit: env.ASSISTANT_DAILY_TOKEN_LIMIT,
   }),
   loop: createAssistantLoopService({
     client: completionClient,
     tools: assistantTools,
     model: env.LLM_MODEL,
     fallbackModel: env.LLM_FALLBACK_MODEL,
+  }),
+  context: createAssistantContextService({
+    merchants: merchantAssistantService,
+    menu: menuAssistantService,
   }),
   logger,
 });
@@ -510,14 +511,16 @@ const app = createApp({
       merchantService.findMembership(userId, merchantId),
     ),
     createRewardRouter(
-      createRewardService((run) =>
-        db.transaction((tx) =>
-          run({
-            rewards: createRewardRepository(tx),
-            lockVerifiedOwner: async ({ userId, merchantId }) =>
-              Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
-          }),
-        ),
+      createRewardService(
+        (run) =>
+          db.transaction((tx) =>
+            run({
+              rewards: createRewardRepository(tx),
+              lockVerifiedOwner: async ({ userId, merchantId }) =>
+                Boolean(await lockOwnedMerchant(tx, userId, merchantId)),
+            }),
+          ),
+        createRewardRepository(db).listForOwner,
       ),
       authenticate ?? authUnavailable,
       (userId, merchantId) => merchantService.findMembership(userId, merchantId),
@@ -544,6 +547,11 @@ const app = createApp({
       repository: createPublicReviewsRepository(db),
       storage,
     }),
+    {
+      list: createManagedReviewsService(createPublicReviewsRepository(db), storage),
+      authenticate: authenticate ?? authUnavailable,
+      findMembership: (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    },
   ),
   reviews: createReviewsRouter(reviewsService, authenticate ?? authUnavailable),
   reviewFlags: createReviewFlagsRouter(
@@ -578,7 +586,44 @@ server.headersTimeout = 66_000;
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'API escuchando');
+  void preloadEmbeddings();
 });
+
+/**
+ * Calienta el modelo de embeddings y completa los pendientes, en segundo plano y sin demorar el
+ * arranque ni el health check (#266). El apagado corta la reconciliación entre tandas.
+ */
+function preloadEmbeddings() {
+  return runEmbeddingsStartup({
+    enabled: env.EMBEDDINGS_PRELOAD,
+    preload: () => passageEmbedder.preload(),
+    logger,
+    reconcile: () =>
+      reconcileMissingEmbeddings({
+        queue: embeddingQueue,
+        logger,
+        signal: assistantShutdown.signal,
+        entities: [
+          {
+            entity: 'menu_item',
+            listMissingIds: async (limit, afterId) =>
+              (await menuRepository.listMenuItemsMissingEmbeddings(limit, afterId)).map(
+                ({ id }) => id,
+              ),
+            enqueue: (itemId) => menuService.enqueueEmbedding(itemId),
+          },
+          {
+            entity: 'review',
+            listMissingIds: async (limit, afterId) =>
+              (await reviewsRepository.listReviewsMissingEmbeddings(limit, afterId)).map(
+                ({ id }) => id,
+              ),
+            enqueue: enqueueReviewEmbedding,
+          },
+        ],
+      }),
+  });
+}
 
 let shuttingDown = false;
 process.once('SIGTERM', () => {

@@ -7,15 +7,19 @@ import type {
   AssistantLoopService,
   AssistantProgressHandler,
 } from './assistant-loop.service.ts';
+import type { AssistantContextService } from './assistant-context.service.ts';
 import type { AssistantQuotaService } from './assistant-quota.service.ts';
 import {
   buildAssistantPresentation,
+  withRemainingToday,
   type AssistantPresentation,
 } from './assistant-response.service.ts';
 
 type AssistantServiceDependencies = {
   quota: Pick<AssistantQuotaService, 'reserve' | 'complete' | 'release'>;
   loop: Pick<AssistantLoopService, 'run'>;
+  /** Contexto de la conversación (#278); sin él cada pregunta va sola. */
+  context?: Pick<AssistantContextService, 'build'>;
   logger: Pick<Logger, 'warn' | 'error'>;
   deadlineMs?: number;
   now?: () => number;
@@ -63,8 +67,11 @@ function countToolResults(results: AssistantLoopResult['toolResults']): number {
   }, 0);
 }
 
+// Lo que queda guardado en la cuota: el mensaje, o la dimensión si fue una repregunta (sin texto libre).
 function completionAnswer(presentation: AssistantPresentation): string {
-  return presentation.data.message;
+  return presentation.event === 'clarification'
+    ? `clarification:${presentation.data.dimension}`
+    : presentation.data.message;
 }
 
 async function releaseReservation(
@@ -87,18 +94,43 @@ async function releaseReservation(
   }
 }
 
+// El contexto es una ayuda: si falla la lectura, la pregunta se responde igual, sin él.
+async function buildContext(
+  dependencies: AssistantServiceDependencies,
+  input: AssistantQueryRequest,
+): Promise<string | undefined> {
+  if (!dependencies.context) return undefined;
+  try {
+    return await dependencies.context.build(input.history);
+  } catch (error) {
+    dependencies.logger.warn(
+      {
+        event: 'assistant.context_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'No se pudo armar el contexto de la conversación',
+    );
+    return undefined;
+  }
+}
+
 async function runAndComplete(
   dependencies: AssistantServiceDependencies,
   deadline: AssistantDeadline,
   customerId: string,
   reservationId: string,
   input: AssistantQueryRequest,
+  allowClarification: boolean,
   callbacks: AssistantRequestCallbacks,
   startedAt: number,
   now: () => number,
 ): Promise<AssistantServiceResult> {
   deadline.assertActive();
-  const result = await dependencies.loop.run(input, deadline.signal, callbacks.onProgress);
+  const contextBlock = await buildContext(dependencies, input);
+  const result = await dependencies.loop.run(input, deadline.signal, callbacks.onProgress, {
+    contextBlock,
+    allowClarification,
+  });
   deadline.assertActive();
   if (result.toolFailures) throw new AssistantLoopError('tool_unavailable');
 
@@ -106,6 +138,8 @@ async function runAndComplete(
     question: input.question,
     answer: result.answer,
     toolResults: result.toolResults,
+    plan: result.plan,
+    clarification: result.clarification,
   });
   deadline.assertActive();
   const completed = await dependencies.quota.complete(
@@ -113,8 +147,11 @@ async function runAndComplete(
     reservationId,
     completionAnswer(presentation),
     result.toolsUsed,
+    { kind: presentation.event, usage: result.usage },
   );
   if (!completed) throw new AssistantServiceError();
+  // RN-31: cuántas consultas con respuesta le quedan hoy; la web lo avisa desde 5.
+  const withRemaining = withRemainingToday(presentation, completed.remainingToday);
 
   if (presentation.invalidCitations) {
     dependencies.logger.warn(
@@ -123,13 +160,15 @@ async function runAndComplete(
         customerId,
         tools: result.toolsUsed,
         rounds: result.rounds,
+        discardedRecommendations: presentation.discardedRecommendations,
+        answered: presentation.event === 'reply',
       },
-      'El asistente intentó citar evidencia no disponible',
+      'El asistente descartó recomendaciones con evidencia no disponible',
     );
   }
 
   return {
-    presentation,
+    presentation: withRemaining,
     metrics: {
       durationMs: Math.max(0, Math.round(now() - startedAt)),
       toolsUsed: result.toolsUsed,
@@ -145,6 +184,7 @@ async function runAndComplete(
 export function createAssistantService({
   quota,
   loop,
+  context,
   logger,
   deadlineMs = 20_000,
   now = () => performance.now(),
@@ -162,13 +202,15 @@ export function createAssistantService({
 
       try {
         deadline.assertActive();
-        reservationId = await quota.reserve(customerId, input.question);
+        const reservation = await quota.reserve(customerId, input.question);
+        reservationId = reservation.reservationId;
         const result = await runAndComplete(
-          { quota, loop, logger, deadlineMs, now },
+          { quota, loop, ...(context && { context }), logger, deadlineMs, now },
           deadline,
           customerId,
           reservationId,
           input,
+          reservation.allowClarification,
           callbacks,
           startedAt,
           now,

@@ -31,6 +31,27 @@ function asError(error: unknown): ApiError {
           'Alcanzaste el límite diario del asistente',
           error.retryAfterSeconds,
         );
+      case 'request_limit':
+        return new ApiError(
+          429,
+          'assistant_request_limit',
+          'Alcanzaste el máximo de pedidos de hoy al asistente',
+          error.retryAfterSeconds,
+        );
+      case 'server_busy':
+        return new ApiError(
+          503,
+          'assistant_server_busy',
+          'El asistente llegó a su límite de hoy. Volvé a probar mañana',
+          error.retryAfterSeconds,
+        );
+      case 'customer_token_limit':
+        return new ApiError(
+          429,
+          'assistant_token_limit',
+          'Alcanzaste el máximo de uso del asistente por hoy',
+          error.retryAfterSeconds,
+        );
       case 'minute_limit':
         return new ApiError(
           429,
@@ -240,6 +261,17 @@ function logResult(request: Request, result: Awaited<ReturnType<AssistantService
     );
     return;
   }
+  if (presentation.event === 'clarification') {
+    request.log?.info(
+      {
+        event: 'assistant.clarified',
+        dimension: presentation.data.dimension,
+        durationMs: metrics.durationMs,
+      },
+      'El asistente repreguntó',
+    );
+    return;
+  }
   request.log?.info(
     {
       event: 'assistant.responded',
@@ -288,12 +320,16 @@ export function createAssistantController({
     };
     const callbacks: AssistantRequestCallbacks = {
       signal: clientAbort.signal,
-      onProgress: async (phase) => {
+      onProgress: async (phase, detail) => {
         if (!streamOpened) {
           heartbeat = openStream(response, writeAbort.signal, heartbeatMs, abortForWriteFailure);
           streamOpened = true;
         }
-        await writeEvent(response, { event: 'status', data: { phase } }, writeAbort.signal);
+        await writeEvent(
+          response,
+          { event: 'status', data: detail ? { phase, tool: detail.tool } : { phase } },
+          writeAbort.signal,
+        );
       },
     };
 

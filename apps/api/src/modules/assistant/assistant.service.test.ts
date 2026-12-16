@@ -50,11 +50,11 @@ function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
   const quota: Pick<AssistantQuotaService, 'reserve' | 'complete' | 'release'> = {
     reserve: vi.fn(() => {
       order.push('reserve');
-      return Promise.resolve('reservation-1');
+      return Promise.resolve({ reservationId: 'reservation-1', allowClarification: true });
     }),
     complete: vi.fn((_customerId, _reservationId, answer) => {
       order.push(`complete:${answer}`);
-      return Promise.resolve(true);
+      return Promise.resolve({ remainingToday: 19 });
     }),
     release: vi.fn(() => {
       order.push('release');
@@ -110,6 +110,7 @@ describe('createAssistantService', () => {
       'reservation-1',
       'Soy la IA de Cartio. Encontré estas opciones para vos.',
       ['search_merchants'],
+      { kind: 'reply', usage: { promptTokens: 100, completionTokens: 50 } },
     );
     expect(result.presentation.event).toBe('reply');
     expect(result.metrics).toMatchObject({ toolsUsed: ['search_merchants'], rounds: 1 });
@@ -201,6 +202,43 @@ describe('createAssistantService', () => {
     expect(quota.complete).not.toHaveBeenCalled();
   });
 
+  it('rn30 una respuesta parcial se entrega, se registra el descarte y se cobra la consulta', async () => {
+    const partial = {
+      ...loopResult,
+      answer: assistantModelAnswerSchema.parse({
+        answerable: true,
+        message: 'No debe mostrarse.',
+        recommendations: [
+          { merchantId: MERCHANT_ID, reviewIds: [] },
+          { merchantId: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2', reviewIds: [] },
+        ],
+      }),
+    };
+    const { service, logger, quota } = setup(partial);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: '¿Dónde hay café?' },
+      { signal: new AbortController().signal, onProgress: () => {} },
+    );
+
+    expect(result.presentation).toMatchObject({
+      event: 'reply',
+      invalidCitations: true,
+      discardedRecommendations: 1,
+    });
+    expect(quota.complete).toHaveBeenCalledOnce();
+    expect(quota.release).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'assistant.invalid_citations',
+        discardedRecommendations: 1,
+        answered: true,
+      }),
+      expect.any(String),
+    );
+  });
+
   it('rn30 registra citas inválidas y persiste solo la abstención segura', async () => {
     const invalid = {
       ...loopResult,
@@ -226,14 +264,16 @@ describe('createAssistantService', () => {
 
     expect(result.presentation).toEqual({
       event: 'abstention',
-      data: { message: 'No encontré eso en Cartio' },
+      data: { message: 'No encontré eso en Cartio', remainingToday: 19 },
       invalidCitations: true,
+      discardedRecommendations: 1,
     });
     expect(quota.complete).toHaveBeenCalledWith(
       CUSTOMER_ID,
       'reservation-1',
       'No encontré eso en Cartio',
       ['search_merchants'],
+      { kind: 'abstention', usage: { promptTokens: 100, completionTokens: 50 } },
     );
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'assistant.invalid_citations' }),
@@ -243,7 +283,7 @@ describe('createAssistantService', () => {
 
   it('rn31 libera si la reserva desaparece antes de completarse', async () => {
     const { service, quota } = setup();
-    vi.mocked(quota.complete).mockResolvedValueOnce(false);
+    vi.mocked(quota.complete).mockResolvedValueOnce(undefined);
 
     await expect(
       service.ask(
@@ -257,5 +297,123 @@ describe('createAssistantService', () => {
     ).rejects.toMatchObject({ reason: 'reservation_lost' });
 
     expect(quota.release).toHaveBeenCalledOnce();
+  });
+
+  it('rn31 informa cuántas consultas con respuesta le quedan en el evento terminal', async () => {
+    const { service } = setup();
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: '¿Dónde hay café?' },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation.data).toMatchObject({ remainingToday: 19 });
+  });
+
+  it('rn31 una repregunta se guarda como tal, sin texto libre, y informa lo que queda', async () => {
+    const clarifying: AssistantLoopResult = {
+      ...loopResult,
+      answer: { answerable: false, message: '', recommendations: [] },
+      toolResults: [],
+      toolsUsed: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
+    };
+    const { service, quota } = setup(clarifying);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: 'algo para comer' },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation).toMatchObject({
+      event: 'clarification',
+      data: { dimension: 'sort', options: ['price_asc', 'score'], remainingToday: 19 },
+    });
+    expect(quota.complete).toHaveBeenCalledWith(
+      CUSTOMER_ID,
+      'reservation-1',
+      'clarification:sort',
+      [],
+      { kind: 'clarification', usage: { promptTokens: 100, completionTokens: 50 } },
+    );
+  });
+
+  it('rn30 una repregunta con opciones inválidas no sale: se trata como abstención', async () => {
+    const invalid: AssistantLoopResult = {
+      ...loopResult,
+      answer: { answerable: false, message: '', recommendations: [] },
+      toolResults: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'takeaway'] },
+    };
+    const { service } = setup(invalid);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: 'algo para comer' },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation.event).toBe('abstention');
+  });
+
+  it('rn31 pasa al bucle si la vuelta puede repreguntar y el contexto ya validado', async () => {
+    const { quota, loop } = setup();
+    vi.mocked(quota.reserve).mockResolvedValueOnce({
+      reservationId: 'reservation-1',
+      allowClarification: false,
+    });
+    const build = vi.fn().mockResolvedValue('<conversation_context>…</conversation_context>');
+    const service = createAssistantService({
+      quota,
+      loop,
+      context: { build },
+      logger: { warn: vi.fn(), error: vi.fn() },
+      now: () => 100,
+    });
+    const history = [{ question: 'algo para comer', outcome: 'clarification' as const }];
+
+    await service.ask(
+      CUSTOMER_ID,
+      { question: 'algo para comer', history },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(build).toHaveBeenCalledWith(history);
+    expect(loop.run).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'algo para comer' }),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      { contextBlock: '<conversation_context>…</conversation_context>', allowClarification: false },
+    );
+  });
+
+  it('si falla el contexto igual responde, sin él, y lo registra', async () => {
+    const { quota, loop } = setup();
+    const logger = { warn: vi.fn(), error: vi.fn() };
+    const service = createAssistantService({
+      quota,
+      loop,
+      context: { build: vi.fn().mockRejectedValue(new Error('base caída')) },
+      logger,
+      now: () => 100,
+    });
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: '¿Dónde hay café?', history: [{ question: 'hola', outcome: 'reply' }] },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation.event).toBe('reply');
+    expect(loop.run).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), {
+      contextBlock: undefined,
+      allowClarification: true,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.context_failed' }),
+      expect.any(String),
+    );
   });
 });

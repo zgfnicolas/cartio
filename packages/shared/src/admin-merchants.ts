@@ -74,6 +74,10 @@ export const adminMerchantSummarySchema = z.strictObject({
 export const adminMerchantListResponseSchema = z.strictObject({
   items: z.array(adminMerchantSummarySchema),
   nextCursor: z.string().nullable(),
+  counts: z.strictObject({
+    active: z.number().int().nonnegative(),
+    inactive: z.number().int().nonnegative(),
+  }),
 });
 
 export const adminMerchantDetailSchema = z.strictObject({

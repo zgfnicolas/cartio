@@ -60,6 +60,57 @@ describe('lector SSE del asistente', () => {
     });
   });
 
+  it('rn30 entrega la herramienta del estado de búsqueda y rechaza una desconocida o fuera de fase (#264)', async () => {
+    const abstention = eventFrame('abstention', { message: 'No encontré eso en Cartio' });
+    const tools: Array<string | undefined> = [];
+
+    await readAssistantStream(
+      responseFromText(
+        `${eventFrame('status', { phase: 'searching', tool: 'search_reviews' })}${eventFrame('status', { phase: 'generating' })}${abstention}`,
+      ),
+      (event) => tools.push(event.data.tool),
+    );
+
+    expect(tools).toEqual(['search_reviews', undefined]);
+    await expect(
+      readAssistantStream(
+        responseFromText(eventFrame('status', { phase: 'searching', tool: 'drop_all_tables' })),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+    await expect(
+      readAssistantStream(
+        responseFromText(eventFrame('status', { phase: 'generating', tool: 'search_reviews' })),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
+  it('rn30 acepta los motivos y los criterios y rechaza texto libre en los criterios (#277)', async () => {
+    const reply = (criteria: unknown) =>
+      eventFrame('reply', {
+        message: 'Encontré esto en Cartio.',
+        criteria,
+        recommendations: [
+          {
+            merchantId,
+            slug: 'cafe-sur',
+            name: 'Café Sur',
+            href: '/comercios/cafe-sur',
+            highlights: ['price', 'open_now'],
+            reviews: [],
+          },
+        ],
+      });
+
+    const accepted = await readAssistantStream(
+      responseFromText(reply({ kind: 'dish', maxPriceCents: 1_000_000, openNow: true })),
+    );
+    expect(accepted.event === 'reply' && accepted.data.criteria?.maxPriceCents).toBe(1_000_000);
+
+    await expect(
+      readAssistantStream(responseFromText(reply({ kind: 'dish', query: 'milanesa' }))),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('rechaza un Content-Type que no es SSE', async () => {
     await expect(
       readAssistantStream(responseFromText('{}', 'application/json')),

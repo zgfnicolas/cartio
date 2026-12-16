@@ -4,10 +4,12 @@ import {
   createMenuItemRequestSchema,
   imageContentTypeSchema,
   type ManagedMenuResponse,
+  type menuItemResponseSchema,
 } from '@cartio/shared';
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { maxImageBytes } from '@/lib/images/prepare-image';
@@ -24,6 +26,10 @@ const tagLabels = {
 const tags = Object.keys(tagLabels) as MenuItem['tags'];
 const fieldClass = 'w-full rounded-md border-2 border-ink bg-paper p-2';
 const inputPrice = new Intl.NumberFormat('es-AR', { useGrouping: false, maximumFractionDigits: 2 });
+
+function focusEditor(heading: HTMLHeadingElement | null) {
+  heading?.focus();
+}
 
 function priceInCents(value: string) {
   const price = value.trim().replace(',', '.');
@@ -48,6 +54,7 @@ export function OwnerMenuItemForm({
   run,
   close,
   onSaved,
+  saveError,
 }: {
   categories: ManagedMenuResponse['categories'];
   item: MenuItem | null;
@@ -55,9 +62,11 @@ export function OwnerMenuItemForm({
   busy: boolean;
   run: (action: () => Promise<void>) => Promise<void>;
   close: () => void;
-  onSaved: (name: string, available: boolean) => void;
+  onSaved: (saved: z.infer<typeof menuItemResponseSchema>, created: boolean) => void;
+  saveError: string;
 }) {
   const savedId = useRef(item?.id);
+  const savedAvailability = useRef(item?.available);
   const [photo, setPhoto] = useState<File>();
   const [photoUrl, setPhotoUrl] = useState(item?.photoUrl);
   const [photoError, setPhotoError] = useState('');
@@ -84,6 +93,7 @@ export function OwnerMenuItemForm({
       tags: fields.tags || [],
       description: fields.description || null,
       priceCents: priceInCents(price),
+      available: available !== savedAvailability.current ? available : undefined,
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -111,11 +121,7 @@ export function OwnerMenuItemForm({
     await run(async () => {
       const saved = await api.saveItem(parsed.data, savedId.current);
       savedId.current = saved.id;
-      try {
-        if (saved.available !== available) await api.setAvailability(saved.id, available);
-      } catch {
-        throw new Error('El producto se guardó. Reintentá para actualizar su disponibilidad.');
-      }
+      savedAvailability.current = available;
       if (photo) {
         try {
           const result = await api.uploadPhoto(saved.id, photo);
@@ -125,17 +131,22 @@ export function OwnerMenuItemForm({
           throw new Error('El producto se guardó. Reintentá para completar la subida de la foto.');
         }
       }
-      onSaved(saved.name, available);
+      onSaved(saved, !item);
     });
   }
 
   return (
     <Card className="self-start shadow-lg">
-      <h2 className="font-display text-xl font-bold">
-        {item ? 'Editar producto' : 'Nuevo producto'}
-      </h2>
+      <header className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" disabled={busy} onClick={close} className="xl:hidden">
+          Cancelar
+        </Button>
+        <h2 tabIndex={-1} ref={focusEditor} className="font-display text-xl font-bold">
+          {item ? 'Editar producto' : 'Nuevo producto'}
+        </h2>
+      </header>
       <form noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
-        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 pb-16 xl:pb-0">
           <label>
             Nombre{' '}
             <input
@@ -256,11 +267,16 @@ export function OwnerMenuItemForm({
             <input type="checkbox" role="switch" {...register('available')} /> Disponible
           </label>
           <p>Si lo apagás, el producto se muestra como agotado.</p>
-          <div className="flex flex-wrap gap-2">
+          {saveError && (
+            <p role="alert" className="rounded-md border-2 border-error bg-paper p-3">
+              {saveError}
+            </p>
+          )}
+          <div className="fixed inset-x-0 bottom-(--bottom-nav-offset) z-30 flex flex-wrap gap-2 border-t-2 border-ink bg-paper px-4 py-2 md:bottom-0 xl:static xl:border-0 xl:px-0">
             <Button type="submit" loading={busy}>
               Guardar producto
             </Button>
-            <Button variant="secondary" onClick={close}>
+            <Button variant="secondary" onClick={close} className="hidden xl:inline-flex">
               Cancelar
             </Button>
           </div>

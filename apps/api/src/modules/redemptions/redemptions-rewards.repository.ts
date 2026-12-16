@@ -1,7 +1,7 @@
 import type { UpdateRewardRequest } from '@cartio/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { menuItems, rewards } from '../../db/schema/index.ts';
+import { menuItems, merchantMembers, merchants, rewards, users } from '../../db/schema/index.ts';
 
 const fields = {
   id: rewards.id,
@@ -15,12 +15,27 @@ const fields = {
 
 export function createRewardRepository(db: Pick<Db, 'select' | 'insert' | 'update'>) {
   return {
-    async list(merchantId: string) {
-      return db
-        .select(fields)
-        .from(rewards)
-        .where(eq(rewards.merchantId, merchantId))
+    async listForOwner(this: void, { merchantId, userId }: { merchantId: string; userId: string }) {
+      const rows = await db
+        .select({ reward: fields })
+        .from(merchants)
+        .innerJoin(merchantMembers, eq(merchantMembers.merchantId, merchants.id))
+        .innerJoin(users, eq(users.id, merchantMembers.userId))
+        .leftJoin(rewards, eq(rewards.merchantId, merchants.id))
+        .where(
+          and(
+            eq(merchants.id, merchantId),
+            eq(merchants.active, true),
+            eq(merchantMembers.userId, userId),
+            eq(merchantMembers.role, 'owner'),
+            eq(users.role, 'customer'),
+            isNull(users.deactivatedAt),
+            isNotNull(users.emailVerifiedAt),
+          ),
+        )
         .orderBy(rewards.name, rewards.id);
+      if (rows.length === 0) return undefined;
+      return rows.map(({ reward }) => reward).filter((reward) => reward !== null);
     },
     async findMenuItemId(merchantId: string, rewardId: string) {
       const [reward] = await db

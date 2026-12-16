@@ -102,7 +102,7 @@ Depende de la **Fase 3a**, la parte mínima de la Fase 3: `app.ts`, `server.ts`,
 El esqueleto se despliega desde `develop` al entorno de **producción**, solo esta vez y antes de que exista contenido real. Cuando llegue la primera release, producción pasa a desplegar desde `main` (ADR 0010).
 - [x] API mínima con `GET /api/health` y `GET /api/health/ready` (consulta a la base) desplegada en Render (`https://cartio-api.onrender.com`), con **Node `26.14.0`** confirmado
 - [x] Supabase: proyecto `cartio-prod` (East US - North Virginia) con Data API desactivada, migraciones aplicadas, RLS activo y versiones confirmadas: **PostGIS `3.3.7`** y **pgvector `0.8.2`**
-- [x] Vercel: proyecto `cartio-web` (`https://cartio-web-six.vercel.app`) con `apps/web/skeleton/`, rewrite `/api/*` vía `apps/web/vercel.json` (sin `@vercel/config`) y header `X-Proxy-Secret`
+- [x] Vercel: proyecto `cartio-web` (`https://cartio-web-six.vercel.app`, reemplazado por `cartio-ar.vercel.app` en #206) con `apps/web/skeleton/`, rewrite `/api/*` vía `apps/web/vercel.json` (sin `@vercel/config`) y header `X-Proxy-Secret`
 - [x] Un mail de prueba enviado por la API de Mailjet desde Render (`202 Accepted`, llega a spam con remitente Gmail)
 - [x] Prueba de SSE a través del rewrite de Vercel (streaming en vivo de a 1 evento/s)
 - [x] Medición de la memoria de la API con el modelo de embeddings `q8` cargado (37,9 s carga inicial, RSS pico 436,2 MB, estable 422,6 MB en 512 MB)
@@ -151,7 +151,7 @@ Criterio: los tests de auth en verde; un refresh reutilizado revoca todas las se
 
 Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesión.
 
-### Fase 6b — CI y despliegue completo · Back 2 · Estado: En curso (entorno de prueba hecho en #205; falta el CI, #105, y producción en `main`, #206)
+### Fase 6b — CI y despliegue completo · Back 2 · Estado: En curso (entorno de prueba hecho en #205 y producción en `main` en #206; falta el CI, #105)
 - [ ] GitHub Actions: `npm ci`, lint, typecheck, tests (con Testcontainers) y `npm run agents:check` en cada PR a `develop` y a `main`, con un check agregador
 - [ ] GitHub:
   - el check del CI pasa a ser obligatorio en `main` y en `develop`;
@@ -159,7 +159,7 @@ Criterio: un usuario se registra, verifica el email desde Mailpit e inicia sesi�
   - `develop` ya es la rama por defecto, y las dos ramas ya están protegidas sin push directo ni force push.
 - [x] Supabase: proyecto de prueba `cartio-dev` (el segundo gratuito, #205); en los dos, Data API desactivada, RLS en todas las tablas y migraciones aplicadas a mano (`docs/deployment.md`)
 - [x] Render: segundo Web Service `cartio-api-dev` (#205), que despliega desde `develop` contra la base de prueba; las dos APIs duermen
-- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* hecho en #205; *Production* en #206; sin ella la foto de perfil no se sube, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31; Preview hecho en #205); vistas previas sin login y con `noindex` (Hobby no permite miembros)
+- [ ] Vercel: cargar `STORAGE_ORIGIN` (*Preview* hecho en #205; *Production* hecho en #206; sin ella la foto de perfil no se sube, #74), y `API_ORIGIN` y `PROXY_SECRET` del entorno *Preview* hacia la API de prueba sobre `apps/web/vercel.json` (sin `vercel.ts` ni `@vercel/config`, hallazgo de #31; Preview hecho en #205); vistas previas sin login y con `noindex` (Hobby no permite miembros)
 - [ ] `docs/deployment.md` completo: variables de cada entorno y flujo de release
 
 Criterio: registro y login funcionan desde un celular en la URL de producción de Vercel y en una vista previa contra la API de prueba.

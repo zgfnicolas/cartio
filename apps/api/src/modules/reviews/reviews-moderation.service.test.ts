@@ -51,7 +51,7 @@ function setup(
           : { id: flagId, reviewId, reason: 'Contenido ofensivo', status: 'open' },
       ),
     lockReview: vi.fn().mockResolvedValue('review' in options ? options.review : baseReview()),
-    isVisitVoided: vi.fn().mockResolvedValue(options.voided ?? false),
+    lockReviewVisit: vi.fn().mockResolvedValue({ voided: options.voided ?? false }),
     resolveOpenFlags: vi.fn().mockResolvedValue(3),
     hideReview: vi.fn().mockResolvedValue(undefined),
     restoreReview: vi.fn().mockResolvedValue(undefined),
@@ -65,6 +65,7 @@ function setup(
   };
   const logger = { info: vi.fn() };
   const repository = {
+    listModerationReviews: vi.fn(),
     transaction: async <T>(operation: (transaction: ReviewModerationTransaction) => Promise<T>) =>
       operation(tx),
     listOpenFlags: vi.fn().mockResolvedValue(

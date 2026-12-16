@@ -13,7 +13,6 @@ import {
   photoUploadResponseSchema,
   reorderMenuCategoriesRequestSchema,
   reorderMenuItemsRequestSchema,
-  setMenuItemAvailabilityRequestSchema,
   updateMenuCategoryRequestSchema,
   updateMenuItemRequestSchema,
   type CreateMenuItemRequest,
@@ -81,14 +80,6 @@ export function useOwnerMenu(merchantId: string) {
         auth: true,
         request: reorderMenuItemsRequestSchema,
         body: { itemIds },
-      });
-    },
-    setAvailability(id: string, available: boolean) {
-      return client.patch(`${path}/items/${id}/availability`, {
-        auth: true,
-        request: setMenuItemAvailabilityRequestSchema,
-        body: { available },
-        response: menuItemResponseSchema,
       });
     },
     async archive(id: string) {

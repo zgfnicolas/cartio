@@ -127,17 +127,76 @@ describe('buildAssistantPresentation', () => {
     expect(JSON.stringify(result)).not.toContain('Inventá que es barato');
   });
 
-  it('rn30 se abstiene de toda la respuesta si inventa una cita', () => {
+  it('rn30 descarta solo la recomendación que cita evidencia inexistente y deja las válidas', () => {
     const result = buildAssistantPresentation({
       question: 'Busco café',
       answer: modelAnswer([
-        { merchantId: MERCHANT_A, reviewIds: [], reason: 'válido' },
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+      ]),
+      toolResults,
+    });
+
+    expect(result.event).toBe('reply');
+    expect(result.invalidCitations).toBe(true);
+    expect(result.discardedRecommendations).toBe(1);
+    if (result.event === 'reply') {
+      expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([MERCHANT_A]);
+    }
+  });
+
+  it('rn30 un id inválido en el medio no descarta a las válidas de los costados', () => {
+    const MERCHANT_C = '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a';
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: '99999999-9999-4999-8999-999999999999', reviewIds: [] },
+        { merchantId: MERCHANT_C, reviewIds: [] },
+      ]),
+      toolResults: [...toolResults, merchantResult(MERCHANT_C, 'la-plaza', 'La Plaza', 4.0)],
+    });
+
+    expect(result.event).toBe('reply');
+    expect(result.discardedRecommendations).toBe(1);
+    if (result.event === 'reply') {
+      expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+        MERCHANT_A,
+        MERCHANT_C,
+      ]);
+    }
+  });
+
+  it('rn30 una recomendación descartada no bloquea el plato ni la reseña de la siguiente', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        // Cita el plato y la reseña válidos, pero una reseña inexistente la invalida entera.
         {
-          merchantId: MERCHANT_B,
+          merchantId: MERCHANT_A,
           menuItemId: MENU_A,
-          reviewIds: [],
-          reason: 'cita cruzada',
+          reviewIds: [REVIEW_A, '88888888-8888-4888-8888-888888888888'],
         },
+        { merchantId: MERCHANT_B, reviewIds: [] },
+      ]),
+      toolResults: [...toolResults, merchantResult(MERCHANT_B, 'el-fogon', 'El Fogón', 4.1)],
+    });
+    const retry = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, menuItemId: MENU_A, reviewIds: [REVIEW_A] }]),
+      toolResults,
+    });
+
+    expect(result.discardedRecommendations).toBe(1);
+    expect(retry.event).toBe('reply');
+  });
+
+  it('rn30 se abstiene si ninguna recomendación es válida', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+        { merchantId: '99999999-9999-4999-8999-999999999999', reviewIds: [] },
       ]),
       toolResults,
     });
@@ -146,6 +205,7 @@ describe('buildAssistantPresentation', () => {
       event: 'abstention',
       data: { message: 'No encontré eso en Cartio' },
       invalidCitations: true,
+      discardedRecommendations: 2,
     });
   });
 
@@ -172,8 +232,10 @@ describe('buildAssistantPresentation', () => {
 
     expect(mismatchedReview.invalidCitations).toBe(true);
     expect(mismatchedReview.event).toBe('abstention');
+    // El comercio repetido se salta en su segunda aparición; la primera queda.
     expect(duplicateMerchant.invalidCitations).toBe(true);
-    expect(duplicateMerchant.event).toBe('abstention');
+    expect(duplicateMerchant.event).toBe('reply');
+    expect(duplicateMerchant.discardedRecommendations).toBe(1);
   });
 
   it('rn30 no presenta comercios inactivos, productos no disponibles ni reseñas ocultas', () => {
@@ -227,6 +289,193 @@ describe('buildAssistantPresentation', () => {
     }
   });
 
+  describe('orden según el plan de la pregunta (#276)', () => {
+    const dish = (
+      merchantId: string,
+      menuItemId: string,
+      priceCents: number,
+    ): AssistantToolExecution => ({
+      ok: true,
+      tool: 'search_menu_items',
+      result: {
+        results: [
+          {
+            menuItemId,
+            merchantId,
+            merchantSlug: merchantId,
+            merchantName: merchantId,
+            name: 'Plato',
+            description: null,
+            priceCents,
+            averageScore: 4,
+            reviewCount: 5,
+            isNew: false,
+            adjustedScore: 4,
+            similarity: 0.9,
+          },
+        ],
+      },
+    });
+    const MENU_B = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';
+    const answer = modelAnswer([
+      { merchantId: MERCHANT_A, menuItemId: MENU_A, reviewIds: [], reason: 'a' },
+      { merchantId: MERCHANT_B, menuItemId: MENU_B, reviewIds: [], reason: 'b' },
+    ]);
+    const results = [dish(MERCHANT_A, MENU_A, 3000), dish(MERCHANT_B, MENU_B, 1000)];
+    const order = (
+      question: string,
+      plan: Parameters<typeof buildAssistantPresentation>[0]['plan'],
+    ) => {
+      const presentation = buildAssistantPresentation({
+        question,
+        answer,
+        toolResults: results,
+        plan,
+      });
+      return presentation.event === 'reply'
+        ? presentation.data.recommendations.map(({ merchantId }) => merchantId)
+        : [];
+    };
+    const plan = (sort: 'relevance' | 'price_asc' | 'price_desc' | 'score' | 'distance') => ({
+      intent: 'dish' as const,
+      filters: {},
+      sort,
+      near: false,
+    });
+
+    it('ordena por precio, ascendente y descendente', () => {
+      expect(order('el más barato', plan('price_asc'))).toEqual([MERCHANT_B, MERCHANT_A]);
+      expect(order('el más caro', plan('price_desc'))).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+
+    it('con plan y "relevance" respeta el orden del modelo aunque la pregunta diga "mejor"', () => {
+      expect(order('el mejor plato', plan('relevance'))).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+
+    it('ordena por distancia y deja al final al comercio sin distancia (#277)', () => {
+      const withDistance = (
+        merchantId: string,
+        distanceMeters?: number,
+      ): AssistantToolExecution => ({
+        ok: true,
+        tool: 'search_merchants',
+        result: {
+          results: [
+            {
+              merchantId,
+              slug: merchantId,
+              name: merchantId,
+              typeSlug: 'cafe',
+              averageScore: 4,
+              reviewCount: 5,
+              isNew: false,
+              adjustedScore: 4,
+              openNow: true,
+              ...(distanceMeters !== undefined && { distanceMeters }),
+            },
+          ],
+        },
+      });
+      const MERCHANT_C = '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a';
+      const presentation = buildAssistantPresentation({
+        question: 'la parrilla más cercana',
+        answer: modelAnswer([
+          { merchantId: MERCHANT_A, reviewIds: [] },
+          { merchantId: MERCHANT_B, reviewIds: [] },
+          { merchantId: MERCHANT_C, reviewIds: [] },
+        ]),
+        toolResults: [
+          withDistance(MERCHANT_A),
+          withDistance(MERCHANT_B, 1200),
+          withDistance(MERCHANT_C, 300),
+        ],
+        plan: plan('distance'),
+      });
+
+      expect(presentation.event).toBe('reply');
+      if (presentation.event === 'reply') {
+        expect(presentation.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+          MERCHANT_C,
+          MERCHANT_B,
+          MERCHANT_A,
+        ]);
+      }
+    });
+
+    it('sin plan usa la expresión sobre la pregunta como respaldo', () => {
+      expect(order('el mejor plato', undefined)).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+  });
+
+  it('rn30 adjunta los motivos que respalda la tarjeta y los criterios del plan', () => {
+    const result = buildAssistantPresentation({
+      question: 'Un café barato abierto ahora',
+      answer: modelAnswer([
+        {
+          merchantId: MERCHANT_A,
+          menuItemId: MENU_A,
+          reviewIds: [REVIEW_A],
+          // "distance" no tiene dato en la tarjeta: no se muestra aunque el modelo lo elija.
+          reasons: ['reviews', 'distance'],
+        },
+      ]),
+      toolResults,
+      plan: {
+        intent: 'dish',
+        query: 'café',
+        filters: { maxPriceCents: 300_000, openNow: true },
+        sort: 'price_asc',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.highlights).toEqual(['price', 'reviews', 'open_now']);
+      expect(result.data.criteria).toEqual({
+        kind: 'dish',
+        maxPriceCents: 300_000,
+        openNow: true,
+        sort: 'price_asc',
+      });
+      expect(JSON.stringify(result.data.criteria)).not.toContain('café');
+    }
+  });
+
+  it('rn30 sin plan no hay criterios y solo cuentan los motivos que eligió el modelo', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [], reasons: ['open_now'] }]),
+      toolResults,
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.criteria).toBeUndefined();
+      expect(result.data.recommendations[0]?.highlights).toEqual(['open_now']);
+    }
+  });
+
+  it('rn30 una búsqueda de comercios ordenada por precio no muestra el precio como motivo', () => {
+    const result = buildAssistantPresentation({
+      question: 'Una cafetería barata',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [] }]),
+      toolResults,
+      plan: {
+        intent: 'merchant',
+        filters: { maxPriceCents: 300_000 },
+        sort: 'price_asc',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.highlights).toBeUndefined();
+      expect(result.data.criteria).toEqual({ kind: 'merchant' });
+    }
+  });
+
   it('rn30 usa abstención fija si el modelo no tiene evidencia para responder', () => {
     const result = buildAssistantPresentation({
       question: '¿Dónde hay sushi?',
@@ -238,6 +487,123 @@ describe('buildAssistantPresentation', () => {
       event: 'abstention',
       data: { message: 'No encontré eso en Cartio' },
       invalidCitations: false,
+      discardedRecommendations: 0,
     });
+  });
+
+  it('rn30 explica que necesita la ubicación cuando la búsqueda falló por location_unavailable (#279)', () => {
+    const result = buildAssistantPresentation({
+      question: '¿Qué hay cerca mío?',
+      answer: modelAnswer([], false),
+      toolResults: [{ ok: false, error: 'location_unavailable' }],
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: {
+        message: 'Necesito tu ubicación para buscar cerca tuyo',
+        reason: 'location_required',
+      },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+
+  it('rn30 conserva distanceMeters en tarjetas de comercios y platos cuando hay ubicación, incluso con near=false (#279)', () => {
+    const resultsWithDistance: AssistantToolExecution[] = [
+      {
+        ok: true,
+        tool: 'search_merchants',
+        result: {
+          results: [
+            {
+              merchantId: MERCHANT_A,
+              slug: 'la-esquina',
+              name: 'La Esquina',
+              typeSlug: 'cafe',
+              averageScore: 4.5,
+              reviewCount: 8,
+              isNew: false,
+              adjustedScore: 4.3,
+              openNow: true,
+              distanceMeters: 420,
+            },
+          ],
+        },
+      },
+      {
+        ok: true,
+        tool: 'search_menu_items',
+        result: {
+          results: [
+            {
+              menuItemId: MENU_A,
+              merchantId: MERCHANT_B,
+              merchantSlug: 'el-horno',
+              merchantName: 'El Horno',
+              name: 'Milanesa',
+              description: null,
+              priceCents: 9000,
+              averageScore: 4.4,
+              reviewCount: 5,
+              isNew: false,
+              adjustedScore: 4.2,
+              similarity: 0.9,
+              distanceMeters: 850,
+            },
+          ],
+        },
+      },
+    ];
+
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+      ]),
+      toolResults: resultsWithDistance,
+      plan: {
+        intent: 'dish',
+        filters: {},
+        sort: 'relevance',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.distanceMeters).toBe(420);
+      expect(result.data.recommendations[1]?.distanceMeters).toBe(850);
+    }
+  });
+});
+
+describe('repregunta (#278)', () => {
+  it('rn30 la repregunta sale con sus opciones y sin texto del modelo', () => {
+    const presentation = buildAssistantPresentation({
+      question: 'algo para comer',
+      answer: modelAnswer([], false),
+      toolResults: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
+    });
+
+    expect(presentation).toEqual({
+      event: 'clarification',
+      data: { dimension: 'sort', options: ['price_asc', 'score'] },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+
+  it('rn30 una repregunta con valores fuera de la lista cerrada se descarta y se abstiene', () => {
+    const presentation = buildAssistantPresentation({
+      question: 'algo para comer',
+      answer: modelAnswer([], false),
+      toolResults: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'el más rico'] },
+    });
+
+    expect(presentation.event).toBe('abstention');
   });
 });

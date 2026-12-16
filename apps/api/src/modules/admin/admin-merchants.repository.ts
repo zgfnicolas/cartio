@@ -240,7 +240,11 @@ export function createAdminMerchantRepository(db: Db) {
           and(
             filters.active === undefined ? undefined : eq(merchants.active, filters.active),
             pattern
-              ? or(ilike(merchants.name, pattern), ilike(merchants.slug, pattern))
+              ? or(
+                  ilike(merchants.name, pattern),
+                  ilike(merchants.slug, pattern),
+                  ilike(merchants.address, pattern),
+                )
               : undefined,
             filters.cursor
               ? sql`(${merchants.createdAt}, ${merchants.id}) < (${filters.cursor.createdAt}::timestamptz, ${filters.cursor.id}::uuid)`
@@ -259,6 +263,25 @@ export function createAdminMerchantRepository(db: Db) {
       }));
     },
 
+    async counts(search?: string) {
+      const pattern = search ? `%${escapeLike(search)}%` : undefined;
+      const [row] = await db
+        .select({
+          active: sql<number>`count(*) filter (where ${merchants.active})::int`,
+          inactive: sql<number>`count(*) filter (where not ${merchants.active})::int`,
+        })
+        .from(merchants)
+        .where(
+          pattern
+            ? or(
+                ilike(merchants.name, pattern),
+                ilike(merchants.slug, pattern),
+                ilike(merchants.address, pattern),
+              )
+            : undefined,
+        );
+      return row ?? { active: 0, inactive: 0 };
+    },
     findById: (merchantId: string) => findDetailById(db, merchantId),
   };
 }

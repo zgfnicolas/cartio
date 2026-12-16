@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe('AppShell', () => {
-  it('el visitante ve Comercios, Asistente e Ingresar con el login de retorno', async () => {
+  it('el visitante ve Comercios e Ingresar con el login de retorno, y el botón del asistente', async () => {
     const { container } = renderAt('/favoritos');
     await flushSession();
 
@@ -72,8 +72,9 @@ describe('AppShell', () => {
       hidden: true,
     });
     const links = within(nav).getAllByRole('link', { hidden: true });
-    expect(links.map((link) => link.textContent)).toEqual(['Comercios', 'Asistente', 'Ingresar']);
-    expect(links[2]?.getAttribute('href')).toBe('/ingresar?next=%2Ffavoritos');
+    expect(links.map((link) => link.textContent)).toEqual(['Comercios', 'Ingresar']);
+    expect(links[1]?.getAttribute('href')).toBe('/ingresar?next=%2Ffavoritos');
+    expect(await screen.findByRole('button', { name: 'Preguntar al asistente' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Contenido' })).toBeTruthy();
     await expectNoAxeViolations(container);
   });
@@ -91,7 +92,7 @@ describe('AppShell', () => {
       within(bottom)
         .getAllByRole('link', { hidden: true })
         .map((link) => link.textContent),
-    ).toEqual(['Comercios', 'Asistente', 'Mis sellos', 'Perfil']);
+    ).toEqual(['Comercios', 'Mis sellos', 'Perfil']);
     const current = within(bottom).getByRole('link', { name: 'Comercios', hidden: true });
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: /admin/i, hidden: true })).toBeNull();
@@ -110,6 +111,7 @@ describe('AppShell', () => {
       .getAllByRole('link', { hidden: true })
       .map((link) => link.textContent);
     expect(labels).toEqual(['Comercios', 'Perfil']);
+    expect(screen.queryByRole('button', { name: 'Preguntar al asistente' })).toBeNull();
     for (const clientOnly of ['Inicio', 'Asistente', 'Mis sellos', 'Mi QR', 'Escanear']) {
       expect(screen.queryByRole('link', { name: clientOnly, hidden: true })).toBeNull();
     }
@@ -158,6 +160,8 @@ describe('AppShell', () => {
       '/recuperar-contrasena',
       '/definir-contrasena',
       '/verificar-email',
+      '/caja',
+      '/panel/11111111-1111-4111-8111-111111111111',
     ]) {
       navigation.pathname = path;
       const { unmount } = renderWithSession(
@@ -168,6 +172,8 @@ describe('AppShell', () => {
         </AppShell>,
       );
       expect(screen.queryByRole('navigation', { hidden: true }), path).toBeNull();
+      // El asistente (#269) tampoco: el ingreso, el Modo caja y el panel del dueño van de corrido.
+      expect(screen.queryByRole('button', { name: 'Preguntar al asistente' }), path).toBeNull();
       expect(screen.getByRole('heading', { name: 'Contenido' })).toBeTruthy();
       unmount();
     }
@@ -197,17 +203,29 @@ describe('AppShell', () => {
       expect([...topBar.classList]).toEqual(expect.arrayContaining(['hidden', 'md:block']));
       const frame = screen.getByRole('main').parentElement!.parentElement!;
       expect(frame.className).not.toContain(bottomNavOffsetClass);
+      expect(screen.queryByRole('button', { name: 'Preguntar al asistente' })).toBeNull();
       await expectNoAxeViolations(container);
     },
   );
+
+  it('#269 el cliente tiene el asistente en un botón flotante, enganchado a globals.css', async () => {
+    renderSignedInAt('/comercios/cafe-anden');
+
+    const launcher = await screen.findByRole('button', { name: 'Preguntar al asistente' });
+    // La clase la usa `globals.css` para ocultarlo con el teclado abierto y subirlo sobre el mapa.
+    expect(launcher.classList).toContain('assistant-launcher');
+    expect(launcher.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('link', { name: 'Asistente', hidden: true })).toBeNull();
+  });
 
   it('fuera de los flujos la barra superior se ve siempre y la inferior se monta', async () => {
     renderSignedInAt('/favoritos');
 
     await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    // La clase es el enganche con `globals.css`, que la corre mientras se escribe (#258).
     expect(
-      screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
-    ).toBeTruthy();
+      screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }).classList,
+    ).toContain('bottom-nav');
     expect(screen.getByRole('banner', { hidden: true }).parentElement!.className).not.toContain(
       'hidden',
     );

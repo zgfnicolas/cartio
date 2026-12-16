@@ -139,24 +139,26 @@ Es la que implementa [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.
 | Rol | Celular | Escritorio |
 | --- | --- | --- |
 | Visitante | Sin barra de navegación en el ingreso. En el menú público, encabezado con "←", el logo y "Ingresar" como enlace a la derecha (`03-menu-mobile`). Qué barra ve en Comercios: **sin diseño** (los tableros `09a` y `09e` muestran la barra del cliente y no dicen si hay sesión) | En el ingreso, solo el logo y "Ver el menú sin cuenta" a la derecha (`01-login-desktop`). En el resto: **sin diseño** |
-| Cliente | **Barra inferior:** Inicio · Comercios · Asistente · Mis sellos · Perfil. Sumar un sello (escanear o mostrar el QR) se abre desde "Mis sellos" (#220) y desde el inicio; Favoritos, Mi QR y Mis reseñas, desde el perfil | **Barra superior:** logo · Inicio · Comercios · Asistente · Mis sellos · Mi QR · avatar (enlace al perfil) |
-| Dueño | **Barra inferior del panel:** Menú · Sellos · Caja · Empleados · Más (`07-menu-editor-mobile`). "Más" lleva al resto del panel: **sin diseño** | **Panel lateral:** logo, nombre del comercio, "Panel del dueño" y los destinos Perfil y horarios · Menú · Programa de sellos · Empleados · Reseñas · Métricas y visitas. Al pie, el botón Secundario "Abrir Modo caja" |
+| Cliente | **Barra inferior:** Inicio · Comercios · Mis sellos · Perfil. El asistente no es un destino: es un botón flotante en todas las pantallas (#269, HU-11). Sumar un sello (escanear o mostrar el QR) se abre desde "Mis sellos" (#220) y desde el inicio; Favoritos, Mi QR y Mis reseñas, desde el perfil | **Barra superior:** logo · Inicio · Comercios · Mis sellos · Mi QR · avatar (enlace al perfil) |
+| Dueño | **Barra inferior del panel:** Menú · Sellos · Caja · Más (fila 56). "Más" lleva al resto del panel, con Empleados: **sin diseño** | **Panel lateral:** logo, nombre del comercio, "Panel del dueño" y los destinos Perfil y horarios · Menú · Programa de sellos · Empleados · Reseñas · Métricas y visitas. Al pie, el botón Secundario "Abrir Modo caja" |
 | Empleado | Solo el Modo caja, con su encabezado `ink` y "Salir" | Sin diseño (el Modo caja se diseñó para el celular y la tablet) |
 | Administrador | Sin diseño | **Panel lateral:** logo, "Administración", "<nombre> · admin" y los destinos Comercios · Nuevo comercio · Denuncias. Al pie, en `caption` `ink-muted`: "El administrador no puede ser dueño ni empleado de un comercio." |
 
 Detalles de cada barra:
 
-- **Barra inferior:** `paper`, borde superior `stroke`, cinco destinos en grilla de igual ancho, de 60 px de alto. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px. El destino actual lleva fondo `blue-soft` y `aria-current="page"`. Íconos que se ven en los tableros: Inicio (casa), Comercios (tienda), Asistente (destellos), Mis sellos (cartón), Perfil (persona); en el panel: Menú (documento), Sellos (tilde en círculo), Caja (QR), Empleados (personas), Más (tres puntos).
+- **Barra inferior:** `paper`, borde superior `stroke`, hasta cuatro lugares (contando la cuenta o "Más") en grilla de igual ancho, de 60 px de alto. En pantallas táctiles se oculta mientras un campo tiene el foco, para que el teclado no deje el botón del formulario tapado (fila 57). El cliente hoy muestra tres (Comercios, Mis sellos y Perfil): Inicio está apagado y el asistente pasó a un botón flotante (#269), así que encender Inicio deja cuatro y la decisión de los cinco lugares ya no hace falta. Cada uno con ícono de lucide de 24 px arriba y la etiqueta en Inter 600 de 11 px. El destino actual lleva fondo `blue-soft` y `aria-current="page"`. Íconos que se ven en los tableros: Inicio (casa), Comercios (tienda), Mis sellos (cartón), Perfil (persona); en el panel: Menú (documento), Sellos (tilde en círculo), Caja (QR), Más (tres puntos); dentro de "Más", Empleados (personas).
 - **Barra superior del cliente:** `paper`, borde inferior `stroke`, 72 px de alto. Logo a la izquierda, destinos centrados en Inter 500 de 15 px y el avatar a la derecha. El destino actual es una píldora `blue-soft` con borde `stroke` (`02-home-desktop`, `04-carton-desktop`, `05-sello-desktop`).
 - **Panel lateral:** columna `paper` de unos 250 px con borde derecho `stroke`. Destinos en `body`, con el actual en una caja con fondo de color, borde `stroke` y `shadow-sm`. El color del actual no es igual en todos los tableros (ver [Inconsistencias](#inconsistencias-dentro-del-artefacto)).
 - **Cómo quedó (#186):** ver [`design.md`](design.md) › Navegación. Diferencias con los tableros:
-  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. Las dos barras muestran Comercios y Asistente; para clientes con sesión, también Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)). Mi QR va además en la barra superior, como en `05-sello-desktop`; la barra inferior no lo lleva ([#220](https://github.com/zgfnicolas/cartio/issues/220), fila 46).
+  - **Asistente fuera de las barras ([#269](https://github.com/zgfnicolas/cartio/issues/269)):** el asistente ya no es un destino. Es un botón flotante abajo a la derecha que abre un panel sobre la pantalla actual (ver HU-11), así la barra inferior le deja el lugar a Inicio cuando se encienda y la **decisión abierta** de los cinco lugares ya no hace falta.
+  - **Inicio apagado:** Inicio (`/inicio`, `02-home-mobile`) todavía espera su pantalla propia; mientras, el listado vive en `/`. Las dos barras muestran Comercios; para clientes con sesión, también Mis sellos (`/mis-sellos`, encendido en [#81](https://github.com/zgfnicolas/cartio/issues/81)). Mi QR va además en la barra superior, como en `05-sello-desktop`; la barra inferior no lo lleva ([#220](https://github.com/zgfnicolas/cartio/issues/220), fila 46).
   - **Escanear y Mi QR (#208):** en el celular van sin barra superior ni inferior, como en los tableros: el encabezado "✕ Sumar sello" (`FlowHeader`, el mismo en las dos pantallas desde #220) las reemplaza. En escritorio queda la barra superior, como en `05-sello-desktop`, y el "✕" se oculta.
   - **Un solo flujo "Sumar sello" ([#220](https://github.com/zgfnicolas/cartio/issues/220)):** "Mis sellos" tiene un solo botón "Sumar sello" (en el celular abre `/escanear` y desde `md`, `/mi-qr`), y las dos pantallas llevan debajo del encabezado el selector "Escanear \| Mi QR" (filas 48 a 51).
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen.
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
-  - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla (todos menos Reseñas, de [#91](https://github.com/zgfnicolas/cartio/issues/91)). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
-  - **Panel del administrador:** ninguna ruta lo monta todavía; el administrador ve la barra pública sin destinos de cliente (RN-27).
+  - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla, incluido Reseñas desde [#91](https://github.com/zgfnicolas/cartio/issues/91). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Reseñas, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
+  - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla (todos menos Reseñas, de [#91](https://github.com/zgfnicolas/cartio/issues/91)). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Más; "Más" abre una hoja con Perfil y horarios, Empleados, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
+  - **Panel del administrador:** `/admin/comercios`, sus rutas de alta y edición, y `/admin/denuncias` montan el panel. Se accede desde Perfil. La API controla el rol (RN-27).
 - **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen. No está en la barra inferior (#220).
 
 ## Decisiones de diseño
@@ -168,7 +170,7 @@ Tomadas de `00-indice` › Decisiones y de `Main` › Decisiones y supuestos.
 3. **Sucursales:** no hay selector de sucursal. Cada sucursal es un comercio con su propio cartón ("Cafetería Andén — Centro" y "— Barrio Norte"). La ficha avisa "También en Barrio Norte: …, con su propio cartón."
 4. **Reseña en 3 pasos (RN-10):** paso 1, puntuación general y al menos un producto puntuado; paso 2, detalles opcionales; paso 3, texto de 80 a 2000 caracteres, etiquetas, "¿Volverías?" y hasta 3 fotos. Se puede saltear y vale 7 días (RN-12). `05e-resena-mobile` es la versión corta original: la que vale es `13a` a `13c`.
 5. **"Nuevo" hasta 3 reseñas:** la Puntuación se muestra desde 3 reseñas; antes, el badge "Nuevo" (RN-14). El filtro de puntuación mínima deja afuera a los "Nuevo" y lo dice.
-6. **Límite del asistente:** responde solo con datos del sistema y tiene 20 consultas por día (RN-30, RN-31). El contador "4/20" se ve siempre; una respuesta "ocupado" no se descuenta.
+6. **Límite del asistente:** responde solo con datos del sistema y tiene 20 consultas por día (RN-30, RN-31). El contador "Te quedan N consultas hoy" aparece desde 5 restantes (#278); una repregunta y una respuesta "ocupado" no se descuentan.
 7. **Motivo de denuncia en texto libre:** los documentos no fijan una lista de motivos.
 8. **Vocabulario del glosario:** comercio (no "local"), recompensa (no "premio"), código de canje (no "PIN").
 9. **Registro:** nombre, email, contraseña de 10 caracteres o más y aceptar términos; exige verificar el email para sumar sellos, canjear y reseñar (HU-01, RN-22).
@@ -469,30 +471,52 @@ Los errores usan la [pantalla de resultado](#pantalla-de-resultado), con el enca
 
 ### HU-11 — Preguntarle al asistente dónde comer algo
 
-- **Tableros:** `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop`.
-- **Reglas:** RN-30 (solo datos del sistema), RN-31 (20 consultas por día; "ocupado" no descuenta).
-- **Ticket:** [#102](https://github.com/zgfnicolas/cartio/issues/102) (13.4). La API se implementó en [#99](https://github.com/zgfnicolas/cartio/issues/99) a [#101](https://github.com/zgfnicolas/cartio/issues/101).
+- **Tableros:** `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop`. Dibujan el asistente como una pantalla con su pestaña. **Desde #269 manda el bloque "Cómo quedó: un panel en lugar de una pantalla"**, más abajo; los tableros siguen valiendo para los textos y los estados (sin datos, límite, ocupado).
+- **Reglas:** RN-30 (solo datos del sistema), RN-31 (20 consultas por día; una repregunta y "ocupado" no descuentan; tope de 40 pedidos por día).
+- **Ticket:** [#102](https://github.com/zgfnicolas/cartio/issues/102) (13.4); el panel flotante, [#269](https://github.com/zgfnicolas/cartio/issues/269). La API se implementó en [#99](https://github.com/zgfnicolas/cartio/issues/99) a [#101](https://github.com/zgfnicolas/cartio/issues/101).
 
 **`10a-asistente-mobile` — Respuesta con comercios.**
-1. Encabezado `paper`: `h1` "Asistente", debajo "Responde solo con comercios, platos y reseñas de Cartio" en `caption`, y la nota "Hasta 20 consultas por día". No hay un contador de uso disponible.
+1. Encabezado `paper`: `h1` "Asistente", debajo "Responde solo con comercios, platos y reseñas de Cartio" en `caption`, y la nota "Hasta 20 consultas por día". El tablero no dibuja un contador; desde #278 el panel avisa "Te quedan N consultas hoy" desde 5 restantes.
 2. Conversación:
    - **Pregunta del usuario:** burbuja `ink` con texto blanco, alineada a la derecha.
    - **Respuesta:** burbuja `paper` con borde `stroke`, alineada a la izquierda.
    - **Comercios citados:** debajo de la respuesta, una tarjeta por comercio con logo de iniciales, nombre, tipo y solo el estado/distancia que devuelva el servidor, producto y precio en `mono`, puntaje y cantidad de reseñas, citas sin autor y el enlace "Ver comercio".
    - **Fuente:** "Los datos de precios y puntajes salen de Cartio." en `caption`, sin inventar una hora de actualización.
-   - **Sugerencias:** botones con preguntas completas ("¿Dónde hay milanesas?", "¿Qué platos veganos ofrecen?"); no suponen historial.
-3. Compositor fijo abajo: campo "Tu pregunta" (ejemplo "Preguntá por un plato, precio o zona") y botón Primario "Preguntar". Enter envía y Shift+Enter agrega una línea. Debajo, en `caption`: "Tus preguntas las procesa un proveedor externo de IA. No compartas datos personales."
+   - **Sugerencias:** botones con preguntas completas ("¿Dónde hay milanesas?", "¿Qué platos veganos ofrecen?"); son preguntas completas.
+3. Compositor fijo abajo: campo "Tu pregunta" (ejemplo "Plato, precio o zona") y botón Primario "Preguntar". El campo y el botón van en la misma fila, con el contador `n/500` junto a la etiqueta. Enter envía y Shift+Enter agrega una línea; la ayuda de teclado se muestra solo desde `md`. Durante la espera se cancela desde la tarjeta pendiente ("Cancelar consulta"). Al enviar o reintentar, la pantalla sube hasta la pregunta. En `caption`: "Tus preguntas las procesa un proveedor externo de IA. No compartas datos personales."
 4. Barra inferior con "Asistente" activa.
 
 **`10b-asistente-sin-datos-mobile` — Sin datos (RN-30).** La API envía "No encontré eso en Cartio". La pantalla no inventa por qué faltan resultados y agrega "No te voy a recomendar lugares que no están en el sistema." Debajo, botones con preguntas completas ("¿Dónde hay milanesas?", "¿Qué platos veganos ofrecen?") y el enlace "Buscar con filtros".
 
-**`10c-asistente-limite-mobile` — Límite diario (RN-31).** Solo cuando la API devuelve `assistant_daily_limit`, la respuesta explica: "**Llegaste a las 20 consultas de hoy** Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros." y ofrece "Ver comercios". El compositor queda deshabilitado; no se muestra un contador antes de alcanzar el límite.
+**`10c-asistente-limite-mobile` — Límite diario (RN-31).** Solo cuando la API devuelve `assistant_daily_limit`, la respuesta explica: "**Llegaste a las 20 consultas de hoy** Mañana vas a poder volver a preguntar. Mientras tanto, buscá comercios con los filtros." y ofrece "Ver comercios". El compositor queda deshabilitado. Antes de alcanzarlo, desde 5 restantes, el panel avisa "Te quedan N consultas hoy" (#278). El tope técnico de 40 pedidos (`assistant_request_limit`) se muestra con el mismo estado y su propio texto: "Llegaste al máximo de pedidos de hoy al asistente".
 
-**`10d-asistente-ocupado-mobile` — Ocupado (RN-31).** La respuesta es un banner de error: "**El asistente está ocupado, probá en un minuto** Tu pregunta no se descontó de las 20 del día." con el Secundario "Reintentar".
+**`10d-asistente-ocupado-mobile` — Ocupado (RN-31).** La respuesta es un banner de error: "**El asistente está ocupado, probá en un minuto** Tu pregunta no se descontó de las 20 del día." con el Secundario "Reintentar". Cuando el servidor llegó a su tope diario de tokens (`assistant_server_busy`), el aviso dice "El asistente llegó a su límite de hoy. Volvé a probar mañana." y no ofrece reintentar; con el tope de tokens del cliente (`assistant_token_limit`) se ve como el límite diario (#278).
 
 **`10-asistente-desktop`.** Barra superior con "Asistente" activa. Columna central de unos 520 px con borde `stroke` a los lados: encabezado con "Asistente", "Responde solo con comercios, platos y reseñas de Cartio. Nunca inventa." y la nota estática "Hasta 20 consultas por día". Los comercios citados van en **tres tarjetas en fila**. El compositor dice "Preguntar" con texto.
 
-**Estados sin diseño, resueltos en #102:** conversación vacía, progreso con fases reales del SSE (sin texto token por token), cancelación, errores previos o terminales con reintento manual, visitante redirigido al ingreso, rol no permitido y email sin verificar. No se persisten preguntas; al enviar solo viaja la pregunta actual, sin ubicación.
+**Cómo quedó: un panel en lugar de una pantalla ([#269](https://github.com/zgfnicolas/cartio/issues/269)).** Los tableros dibujan una pantalla con su pestaña; para una tarea corta eso sacaba al cliente de lo que estaba mirando. Desde #269:
+- **Botón flotante:** abajo a la derecha, por encima de la barra inferior, en todas las pantallas del cliente y del visitante salvo el ingreso, Escanear y Mi QR, el panel del dueño y el Modo caja. No se muestra al administrador (RN-27). En el celular es un círculo `orange` de 56 px con el ícono de chat (`aria-label` "Preguntar al asistente"); desde `md` lleva además el texto "Preguntar". Con el mapa en pantalla sube para no tapar la atribución de OpenStreetMap, y con el teclado abierto se oculta.
+- **Panel:** en el celular, hoja inferior modal del 85 % del alto, con manija, fondo de tinta y foco atrapado. Desde `md`, panel flotante no modal de 400 px de ancho abajo a la derecha (hasta 620 px de alto): se puede seguir usando la página, y tocar afuera no lo cierra. En los dos se cierra con ✕ o con Escape, y el foco vuelve al botón.
+- **Encabezado:** `h2` "Asistente de IA" con el ícono de destellos a la izquierda ([#286](https://github.com/zgfnicolas/cartio/issues/286)) y "Responde solo con comercios, platos y reseñas de Cartio." en `caption`.
+- **Conversación:** vive mientras dura la pestaña: cerrar el panel o cambiar de pantalla no la borra ni corta una consulta en curso; cambiar de cuenta la vacía. No se guarda en ningún lado.
+- **Recomendaciones:** una lista vertical numerada del 1 al 3, en el orden del servidor. Cada comercio es una tarjeta-fila que es entera un enlace a la ficha: número, iniciales, nombre, tipo, estado y distancia si vienen, plato y precio en `mono`, estrella con puntaje y reseñas y una cita recortada a dos líneas con su nota (por ejemplo "5/5"). Muestra una sola cita por comercio: el puntaje del plato y las demás reseñas están en la ficha. En el celular, tocarla cierra el panel; en escritorio queda abierto.
+- **Criterios y motivos ([#277](https://github.com/zgfnicolas/cartio/issues/277)):** debajo del mensaje y arriba de la lista, una línea en `ink-muted` con los filtros con los que buscó ("Busqué platos de menos de $ 10.000 abiertos ahora"); no aparece si no hay filtros. Cada tarjeta suma una línea "Por qué: $ 8.500 · 4,6 en 5 reseñas · Abierto ahora · A 600 m", con solo los motivos que el servidor puede respaldar con datos. Los textos salen de códigos y filtros del servidor, nunca de texto del modelo.
+- **Progreso:** reemplaza la tarjeta pendiente. Una línea `sunken` sin borde ni sombra, con un indicador que gira, el texto de lo que hace el servidor en `ink-muted` y "Cancelar" como enlace. "Ver pasos" despliega los pasos reales del SSE (hecho y en curso). Al terminar queda como resumen de una línea, por ejemplo "Buscó en menús y reseñas", armado solo con las herramientas que informó el servidor.
+- **Conversación corta ([#278](https://github.com/zgfnicolas/cartio/issues/278)):** el panel manda las últimas 3 vueltas como contexto (solo en memoria; el servidor vuelve a validar los ids). Cada pregunta nueva puede apoyarse en la anterior ("y algo más barato").
+- **Repregunta:** si la pregunta es muy abierta ("algo para comer") el asistente puede aclarar antes de recomendar. La pregunta y los chips los arma la web desde valores cerrados ("¿Priorizo precio o puntaje?" con "Más barato" y "Mejor puntuado"); tocar un chip manda la respuesta directo, sin llenar el campo, y la burbuja del cliente muestra el texto del chip. Los chips quedan solo en la última vuelta. Como máximo 2 repreguntas seguidas: la tercera vuelta recomienda o se abstiene.
+- **Chips de refinamiento:** debajo de la última respuesta, "Más barato" y "Abierto ahora"; y "Cerca mío" cuando la ubicación aproximada está activa ([#279](https://github.com/zgfnicolas/cartio/issues/279)). Se oculta el que la búsqueda ya aplicó. Repiten la pregunta original con el cambio y cuentan como una consulta con respuesta.
+- **Ubicación con permiso ([#279](https://github.com/zgfnicolas/cartio/issues/279), RNF-09):**
+  - Arriba del compositor hay un chip `"Usar mi ubicación"` (oculto si el navegador no soporta geolocalización o el permiso fue denegado; pasa a `"Ubicando…"` o `"Ubicación activa"` para desactivarla).
+  - Antes de pedir permiso al navegador abre el diálogo explicando que se redondea a ~100 m, viaja solo con la pregunta y no se guarda ni se registra (si el permiso ya estaba concedido, pide la ubicación directo).
+  - Con la ubicación activa, las tarjetas muestran la distancia aunque la pregunta no filtre por cercanía.
+  - Ante permiso negado o error de GPS, muestra un aviso/alerta no bloqueante (con `"Reintentar"` en errores transitorios) y el asistente sigue funcionando igual.
+  - Si la pregunta pide cercanía sin ubicación, responde `"Necesito tu ubicación para buscar cerca tuyo"` (`reason: 'location_required'`) en lugar de abstenerse sin explicar, y ofrece activarla si el navegador lo permite.
+- **Compositor:** etiqueta "Tu pregunta" con el contador `n/500`, el campo y un botón de ícono (flecha, `aria-label` "Preguntar"). Debajo, en `caption`, "Hasta 20 consultas por día" y el aviso de Groq. Desde 5 restantes se suma "Te quedan N consultas hoy".
+- **Sugerencias ([#286](https://github.com/zgfnicolas/cartio/issues/286)):** en el estado vacío, un catálogo de 12 preguntas de ejemplo (platos, dieta, presupuesto, horario, puntaje, servicios, medios de pago, reseñas y preguntas abiertas) mostradas de a 3, que rotan cada 8 s (pausando en hover/foco y sin rotación automática con `prefers-reduced-motion`) junto al botón `"Otras ideas"`, que avanza el grupo, lo anuncia a lectores de pantalla y detiene la rotación automática. En la abstención quedan 3 sugerencias fijas.
+- **Visitante:** el panel explica el asistente y ofrece "Ingresar" y "Crear cuenta". Solo el ingreso vuelve a `/asistente`, que abre el panel sobre el listado de comercios: el registro no inicia sesión (la cuenta se activa al verificar el email), así que "Crear cuenta" no tiene a dónde volver.
+- **`/asistente`:** ya no es una pantalla. Abre el panel y cambia la URL por `/`.
+
+**Estados sin diseño, resueltos en #102 y #279:** conversación vacía, progreso con fases reales del SSE (sin texto token por token) y, mientras busca, la herramienta que usa el servidor (#264: "Buscando platos en los menús…", "Buscando comercios…", "Leyendo reseñas de clientes…", "Revisando la ficha del comercio…"); las tarjetas de la respuesta entran de a una, sin animación si el sistema pide menos movimiento, cancelación, errores previos o terminales con reintento manual, visitante invitado a ingresar (#269), rol no permitido y email sin verificar. No se persisten preguntas ni coordenadas: al enviar viaja la pregunta actual, las últimas 3 vueltas de la pestaña (#278, solo en memoria) y, si el cliente activó su ubicación, las coordenadas redondeadas a 100 m (#279, sin guardarse ni loguearse).
 
 ### HU-12 — Escanear el QR del cliente (empleado)
 
@@ -620,7 +644,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 2. **Reseña respondida:** la respuesta en caja `sunken` con borde izquierdo `ink`, "Tu respuesta · hace 1 día" y los enlaces "Editar" (`blue`) y "Borrar" (`error`).
 3. Error: banner "**La respuesta supera los 1000 caracteres** Acortala antes de publicarla."
 
-**Estados sin diseño:** sin reseñas, confirmación al borrar la respuesta y versión de celular.
+**Estados implementados en #91:** listado en una columna en el celular, avisos distintos para comercio sin reseñas y filtro sin resultados, y diálogo de confirmación al borrar. Los filtros muestran los totales del servidor. El botón «Responder» abre y enfoca el editor. Si ya se publicó una respuesta desde otra sesión, el panel conserva el borrador y abre «Todas» para revisar la respuesta existente.
 
 ### HU-19 — Ver métricas de visitas, canjes y puntuación (dueño)
 
@@ -632,7 +656,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 1. Cuatro tarjetas en fila, con el título en `caption`, el número en `mono` de 28 px y una bajada: "Visitas 438 · Promedio de 14,6 por día", "Canjes entregados 31 · Recompensas que se llevaron", "Puntuación de 30 días 4,5 · 12 reseñas publicadas en el período" y "Puntuación acumulada 4,6 · 38 reseñas en total".
 2. "Visitas por día" con el rango "8/11 a 7/12": barras `ink` por día y la de hoy en `orange`, con las fechas de los extremos y "Hoy".
 
-**Estados sin diseño:** comercio sin visitas y Puntuación con menos de 3 reseñas.
+**Estados implementados en #91:** el detalle diario se presenta en una tabla desplegable accesible. Cero visitas se muestra como 0, el promedio del período sin reseñas como «Sin reseñas» y la Puntuación acumulada de menos de 3 reseñas como «Nuevo».
 
 ### HU-20 — Dar de alta un comercio y su dueño (administrador)
 
@@ -647,6 +671,8 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 4. "Cancelar" y "Crear y publicar".
 
 Al crear, vuelve a la lista con el banner "**Creaste Gelato Fiore** Quedó publicado con su programa de sellos (vencimiento de 180 días). Le mandamos a bruno.c@correo.com un enlace para definir su contraseña, que vence en 24 h."
+
+**Implementación #92:** el plan aprobado utiliza campos de latitud y longitud. La API no confirma la entrega del correo, por eso la pantalla no la afirma. El alta muestra los errores con enlaces a los campos y, al crear, vuelve al listado con la confirmación y el vencimiento informado por la API.
 
 ### HU-21 — Revisar las reseñas denunciadas (administrador)
 
@@ -729,7 +755,7 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 3. "Motivo" (área de texto).
 4. "Cancelar" y "Anular visita" (Destructivo).
 
-**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas` sin las métricas, que suma [#91](https://github.com/zgfnicolas/cartio/issues/91); hasta entonces la bajada del `h1` es "Visitas de tu comercio.".
+**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas`, debajo de las métricas de [#91](https://github.com/zgfnicolas/cartio/issues/91).
 
 ### HU-26 — Desactivar o reactivar un comercio y transferir su dueño (administrador)
 
@@ -867,6 +893,15 @@ Decidido en [#239](https://github.com/zgfnicolas/cartio/issues/239). Hay que pas
 | 54 | Ubicación denegada, no disponible o sin HTTPS | Solo el banner "No tenemos tu ubicación" de `09e` | Un banner visible en la lista y en el mapa, con su motivo: permiso denegado, tiempo agotado, ubicación no disponible o conexión sin HTTPS (el navegador solo da la ubicación en HTTPS). Antes "Cerca tuyo" y "Centrar en mi ubicación" desaparecían en silencio | Resuelta en #239. Si la ubicación aproximada falla, se reintenta una vez con GPS antes de mostrar el error. La ubicación sigue solo en memoria (RNF-09) |
 | 55 | "Cerca tuyo" en el mapa | El punto `blue` con aro del cliente | Además, el mapa se recentra en el cliente, dibuja el círculo del radio cercano y, si en esa zona no hay comercios, ofrece "Ver la zona con comercios" (vuelve al centro configurado del mapa) | Resuelta en #239 |
 
+### Barra inferior del panel y teclado (#258)
+
+Decidido en [#258](https://github.com/zgfnicolas/cartio/issues/258). Hay que pasarlo al artefacto.
+
+| # | Diferencia | Artefacto | Web hoy | Resolución |
+| --- | --- | --- | --- | --- |
+| 56 | Destinos de la barra del dueño | `07-menu-editor-mobile` dibuja cinco: Menú · Sellos · Caja · Empleados · Más | Cuatro: Empleados pasa a "Más" | Resuelta a favor de la web: con cinco quedaban 59 px por lugar a 320 px y "Empleados" se recortaba en pantallas más angostas |
+| 57 | Barra inferior con el teclado abierto | Sin diseño | En pantallas táctiles se corre fuera de la vista mientras un campo tiene el foco | Resuelta en #258: tapaba el botón del formulario |
+
 ## Tableros por historia
 
 Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
@@ -883,7 +918,7 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-08 | cliente | `04-carton-mobile`, `04b-carton-progreso-mobile`, `04c-carton-completo-mobile`, `04-carton-desktop`, `02-home-mobile`, `02b-home-vacio-mobile` | #81 |
 | HU-09 | cliente | `04c-carton-completo-mobile`, `04d-canje-mobile`, `04e-canjeado-mobile` | #82 |
 | HU-10 | cliente | `13a-resena-paso1-mobile`, `13b-resena-paso2-mobile`, `13c-resena-paso3-mobile`, `13d-resena-errores-mobile`, `05f-resena-enviada-mobile`, `13e-mis-resenas-mobile`, `13f-denunciar-mobile` | #83, #84 |
-| HU-11 | cliente | `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop` | #102 |
+| HU-11 | cliente | `10a-asistente-mobile`, `10b-asistente-sin-datos-mobile`, `10c-asistente-limite-mobile`, `10d-asistente-ocupado-mobile`, `10-asistente-desktop` | #102, #269, #279, #286 |
 | HU-12 | empleado | `06-caja-mobile`, `06d-qr-cliente-mobile`, `06c-sello-sumado-mobile`, `06-error-ya-sumo-mobile`, `06-error-miembro-mobile` | #85 |
 | HU-13 | empleado | `06b-cobrar-mobile`, `06c-sello-sumado-mobile`, `06-caja-errores-mobile` | #86 |
 | HU-14 | empleado | `06e-codigo-canje-mobile`, `06f-canje-encontrado-mobile`, `06-error-canje-invalido-mobile`, `06-error-canje-usado-mobile` | #87 |

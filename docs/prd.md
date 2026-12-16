@@ -65,7 +65,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Sucursales: cada una es un comercio independiente, con sus propios sellos.
 - Feriados y cierres temporales en los horarios.
 - Preferencias del usuario (vegano, sin TACC) para el asistente.
-- Historial de conversación con el asistente.
+- Historial persistente de conversaciones con el asistente (hay un contexto corto de la pestaña, solo en memoria: #278, RN-31).
 - Invitaciones de empleados sin cuenta, cambio de email y suspensión de cuentas por el admin.
 - Funcionamiento sin conexión.
 
@@ -177,8 +177,12 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Dada la pregunta "¿Dónde se come el mejor asado?", cuando hay reseñas de asado, entonces responde con hasta 3 comercios del sistema ordenados por Puntaje ajustado. Cada uno lleva producto, precio, Puntuación, cantidad de reseñas y un enlace a su ficha.
 - Dado que no hay datos para responder, entonces lo dice y no inventa comercios (RN-30).
 - Dado un cliente que ya obtuvo 20 respuestas en el día, que ya tiene una consulta en curso o que hizo 3 en el último minuto, entonces se rechaza con un 429 (RN-31, RNF-08).
-- Dado que el proveedor de IA está saturado, entonces ve "El asistente está ocupado, probá en un minuto" y la consulta no se descuenta.
-- La pantalla avisa que las preguntas las procesa un proveedor externo de IA.
+- Dado que el proveedor de IA está saturado, o que el servidor llegó a su tope diario de tokens, entonces ve que el asistente llegó a su límite y la consulta no se descuenta. Un cliente que gasta 25.000 tokens en el día recibe un 429 (RN-31).
+- Dada una pregunta muy abierta ("algo para comer"), cuando el asistente necesita aclarar, entonces repregunta con 2 a 4 opciones cerradas que se tocan como chips; la repregunta no descuenta de las 20 consultas, y después de 2 repreguntas seguidas tiene que recomendar o abstenerse (RN-31).
+- Dada una respuesta, cuando toco "Más barato", "Abierto ahora" o "Cerca mío" (si activé la ubicación), entonces el asistente repite la búsqueda con ese cambio y cuenta como una consulta con respuesta (RN-31, #279).
+- Dado el asistente, cuando activo "Usar mi ubicación" tras la explicación previa, entonces la ubicación aproximada (~100 m, solo en memoria) viaja con la pregunta y las tarjetas muestran la distancia; si la niego o falla el GPS, el asistente sigue funcionando igual y, si pregunto por cercanía sin ubicación, responde que la necesita en lugar de abstenerse sin explicar (#279, RNF-09).
+- Dado un cliente con 5 consultas con respuesta o menos por usar hoy, entonces ve "Te quedan N consultas hoy"; con 40 pedidos en el día, contando las repreguntas, se rechaza con un 429 (RN-31).
+- El asistente avisa que las preguntas las procesa un proveedor externo de IA.
 
 **HU-12 — Confirmar la visita escaneando el QR del cliente**
 - Dado un miembro en el Modo caja de su comercio, cuando escanea un QR del cliente válido, entonces ve el nombre de pila del cliente y un botón "Confirmar".
@@ -272,7 +276,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | RNF-05 | Accesibilidad | WCAG 2.2 AA; además, áreas táctiles de 44 px o más como regla propia |
 | RNF-06 | Compatibilidad | Funciona como PWA instalable en Chrome para Android y Safari para iOS de los últimos 2 años |
 | RNF-07 | Costo | Todo el despliegue funciona en planes gratuitos |
-| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; registro, 5 por hora por IP; recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto y una consulta por vez por cliente; mails, 150 por día en total (al llegar, solo salen las verificaciones); cuerpo JSON, 100 kB como máximo |
+| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; registro, 5 por hora por IP; recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto, una consulta por vez por cliente y 40 pedidos por día (RN-31); mails, 150 por día en total (al llegar, solo salen las verificaciones); cuerpo JSON, 100 kB como máximo |
 | RNF-09 | Privacidad | Términos y política de privacidad aceptados al registrarse. La política informa, según la Ley 25.326: qué datos se tratan y para qué; los destinatarios y la transferencia internacional (Supabase, Render, Vercel, Groq, Mailjet); cómo pedir acceso, rectificación y supresión; y que la AAIP es la autoridad de control. La ubicación del cliente no se guarda ni viaja en las URL; las consultas al asistente se borran a los 30 días; la baja anonimiza la cuenta y deja elegir si se borran las reseñas (RN-23) |
 | RNF-10 | Disponibilidad | Si la API tarda en despertar, la web muestra "Estamos despertando el servidor…" a los 3 s y reintenta; nada del dominio funciona sin conexión |
 

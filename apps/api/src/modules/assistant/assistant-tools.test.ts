@@ -36,7 +36,7 @@ describe('createAssistantTools', () => {
       result: { results: [] },
     });
     expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'asado', limit: 5, near: false },
+      { query: 'asado', limit: 5, near: false, openNow: false, sort: 'relevance' },
       undefined,
     );
   });
@@ -67,7 +67,36 @@ describe('createAssistantTools', () => {
       ok: false,
       error: 'location_unavailable',
     });
+    await expect(
+      tools.execute('search_menu_items', { query: 'asado', near: true }, {}),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'location_unavailable',
+    });
+    await expect(
+      tools.execute('search_menu_items', { query: 'asado', sort: 'distance' }, {}),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'location_unavailable',
+    });
     expect(mocks.searchMerchants).not.toHaveBeenCalled();
+    expect(mocks.searchMenuItems).not.toHaveBeenCalled();
+  });
+
+  it('pasa la ubicación aunque near sea false para calcular la distancia en las tarjetas (#279)', async () => {
+    const { mocks, tools } = setup();
+
+    await tools.execute('search_menu_items', { query: 'milanesa' }, { location: merchantLocation });
+    await tools.execute('search_merchants', { query: 'café' }, { location: merchantLocation });
+
+    expect(mocks.searchMenuItems).toHaveBeenCalledWith(
+      { query: 'milanesa', limit: 5, near: false, openNow: false, sort: 'relevance' },
+      merchantLocation,
+    );
+    expect(mocks.searchMerchants).toHaveBeenCalledWith(
+      { query: 'café', limit: 5, near: false, openNow: false },
+      merchantLocation,
+    );
   });
 
   it('combina la ficha pública con su menú solo si el comercio está activo', async () => {
@@ -127,7 +156,7 @@ describe('createAssistantTools', () => {
     );
 
     expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'sin TACC', limit: 5, near: true },
+      { query: 'sin TACC', limit: 5, near: true, openNow: false, sort: 'relevance' },
       merchantLocation,
     );
   });

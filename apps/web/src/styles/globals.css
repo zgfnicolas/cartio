@@ -63,6 +63,57 @@
   --input: var(--color-ink);
   --ring: var(--color-blue);
   --radius: 12px;
+
+  /* Lo que ocupa la barra inferior del celular: 60 px, el borde y la zona segura de la PWA. */
+  --bottom-nav-offset: calc(3.875rem + env(safe-area-inset-bottom));
+}
+
+/*
+ * Con el teclado en pantalla, la barra inferior se corre para que no tape el botón del formulario
+ * (#258). Se decide por el foco y no por el alto: en horizontal dejaría sin navegación. Solo en
+ * pantallas táctiles y en campos que abren el teclado o el selector.
+ */
+@media (pointer: coarse) {
+  body:has(
+    :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='file'],
+        [type='range'],
+        [type='color'],
+        [type='button'],
+        [type='submit'],
+        [type='reset'],
+        [readonly]
+      ),
+      textarea:not([readonly]),
+      select
+    ):focus
+  ) {
+    --bottom-nav-offset: 0px;
+
+    .bottom-nav {
+      translate: 0 100%;
+    }
+
+    /* El botón del asistente (#269) tampoco queda flotando sobre el teclado. */
+    .assistant-launcher {
+      display: none;
+    }
+  }
+}
+
+/*
+ * Con un mapa en pantalla, el botón del asistente (#269) sube para no tapar la atribución de
+ * OpenStreetMap, que va abajo a la derecha del mapa.
+ */
+body:has(.leaflet-container) .assistant-launcher {
+  bottom: calc(var(--bottom-nav-offset) + 2.75rem);
+
+  @media (width >= 48rem) {
+    bottom: 3.25rem;
+  }
 }
 
 @layer base {
@@ -91,6 +142,30 @@
 }
 
 @layer components {
+  /*
+   * Las tarjetas de una respuesta del asistente entran de a una (#264), escalonadas por
+   * --card-index. Solo si el sistema permite movimiento: con prefers-reduced-motion aparecen ya
+   * en su lugar, sin demora.
+   */
+  @keyframes cartio-card-in {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cartio-card-in {
+      animation: cartio-card-in 200ms ease-out both;
+      animation-delay: calc(var(--card-index, 0) * 80ms);
+    }
+  }
+
   /*
    * Los marcadores del mapa usan L.divIcon con clases propias: sacamos la caja blanca por defecto
    * de Leaflet para que solo se vea el pin o grupo diseñado.

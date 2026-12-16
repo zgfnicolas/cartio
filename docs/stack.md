@@ -32,6 +32,7 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | Imagen local | `postgis/postgis:17-3.7` | Los tags `17-3.5` y `17-3.6` quedaron congelados. Trae Debian trixie; ya no incluye `postgis_tiger_geocoder` ni `address_standardizer`, que no usamos |
 | PostGIS | 3.7 local · 3.3.7 en Supabase | Confirmado **3.3.7** en el proyecto de producción de Supabase (#31). **Regla:** solo se usan funciones que existen en la 3.3 (`ST_DWithin`, KNN `<->`, `&&`, cast a `geography`) |
 | pgvector | 0.8.x (paquete `postgresql-17-pgvector`) | Confirmado **0.8.2** en el proyecto de producción de Supabase (#31) |
+| `unaccent` y `pg_trgm` | extensiones de `contrib` de PostgreSQL 17 | Búsqueda del asistente sin tildes y con faltas de ortografía (#275, migración `0005`). Vienen con la imagen local y Supabase las ofrece. **Confirmadas el 2026-12-15** en `cartio-dev` y `cartio-prod`: `pg_trgm` 1.6 y `unaccent` 1.1, y las migraciones `0005` y `0006` aplicadas en los dos |
 
 ## API (`apps/api`)
 
@@ -156,7 +157,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @vitejs/plugin-basic-ssl | `next dev --experimental-https` (`npm run dev:https`) |
 | @tailwindcss/vite | Next usa PostCSS: `@tailwindcss/postcss` |
 | @fontsource-variable/bricolage-grotesque, @fontsource-variable/inter, @fontsource/space-mono | `next/font/google`, servidas desde el propio sitio |
-| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial (RN-31). Lector propio del SSE (ADR 0013) |
+| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
 | eslint-config-next | Ver `@next/eslint-plugin-next` |
 | Jest (`next/jest`) | Vitest ya está en la API |
 | @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |
@@ -166,7 +167,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 1. ~~**PostGIS en Supabase:**~~ **Cerrado (#31):** confirmados PostGIS `3.3.7` y pgvector `0.8.2` en `cartio-prod`.
 2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
 3. ~~**`barcode-detector`:**~~ **Decidido (#141):** el `.wasm` se copia a `public/` en el build de la web.
-4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo bajo demanda en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
+4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo (desde #266, al arrancar y en segundo plano) en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.
 6. ~~**Node 26 en Render:**~~ **Cerrado (#31):** confirmado Node `26.14.0` vía `NODE_VERSION=26`.
 7. **Alertas de Dependabot apagadas:** al 2026-12-01, el repo no tiene activadas *Dependabot alerts* ni *Dependabot security updates*. Con el cooldown de 30 días, un parche de seguridad solo llega rápido si están activas (#113).

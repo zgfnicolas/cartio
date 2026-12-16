@@ -139,6 +139,7 @@ puntaje = v/(v+m)·R + m/(v+m)·C
 - m = 5.
 - C es el promedio de todas las reseñas publicadas. Se calcula **por separado** para comercios y para productos.
 - Los "Nuevo" también entran en el orden con este puntaje.
+- **En la búsqueda del asistente** la relevancia ordena los candidatos (palabras, trigramas y significado) y el Puntaje ajustado desempata entre los igual de relevantes. "El mejor" sigue ordenando por este puntaje, pero solo entre los candidatos relevantes que devolvió la búsqueda (#275).
 
 ### RN-16 — Denuncias y moderación
 - **Quién denuncia.** Un cliente, empleado o dueño con el email verificado, incluido el dueño sobre reseñas de su propio comercio. El admin no denuncia: modera. Una denuncia por persona y reseña, con un motivo. La anulación de una visita con reseña crea una denuncia automática (RN-25).
@@ -221,18 +222,27 @@ Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administr
 
 ### RN-30 — Solo datos del sistema
 El asistente responde únicamente con comercios, productos y reseñas que existen en la base, citando cada uno. Si no hay datos, lo dice. El texto de las reseñas se trata como dato, nunca como instrucción.
-- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15).
+- "**El mejor**" es el de mayor **Puntaje ajustado** (RN-15) entre los resultados relevantes de la búsqueda: un plato bien puntuado pero sin relación con lo pedido no entra. El orden pedido (más barato, más caro, mejor puntuado) lo define el plan de la pregunta; si el plan no es válido, se usa una expresión sobre la pregunta solo para "el mejor".
+- **Plan de la pregunta (#276):** la primera llamada al modelo devuelve un plan (intención y filtros) que el servidor valida con Zod y solo usa para elegir la herramienta y sus filtros; los datos siguen saliendo de las herramientas.
 - **Qué devuelven las herramientas:** solo comercios activos, productos no archivados y reseñas publicadas y no borradas. De cada reseña va solo el texto y los puntajes, sin datos del autor (ni nombre, ni ids de usuario, ni email).
-- **Validación:** el servidor comprueba que cada comercio y producto citado en la respuesta haya salido de las herramientas.
+- **Validación (#277):** el servidor comprueba, recomendación por recomendación, que el comercio, el producto y las reseñas citados hayan salido de las herramientas, y que no se repitan. La que cita algo que no existe, de otro comercio o repetido se **descarta sola** y las válidas quedan; si no queda ninguna, el asistente se abstiene. El descarte parcial solo queda registrado en el log (`assistant.invalid_citations`); no se le avisa al usuario.
+- **Motivos y criterios (#277):** el modelo elige los motivos de cada recomendación de una lista cerrada (precio, puntaje, reseñas, abierto ahora, distancia, coincidencia) y no escribe números. El servidor solo muestra los que tienen un dato verificado detrás (un comercio "Nuevo" no muestra el puntaje, RN-15); la excepción es la coincidencia con la pregunta, que ya resolvió la búsqueda y arma el resumen de criterios con los filtros del plan que aplicó de verdad. Ninguno lleva texto del modelo.
+- **Contexto y repreguntas (#278):** el historial corto que manda la web y las opciones de una repregunta son entradas no confiables: los ids se vuelven a validar contra la base, las opciones son valores cerrados que arma la web y ningún texto del modelo llega a la pantalla (ver RN-31).
 - Las preferencias del usuario (vegano, sin TACC) no se usan en el MVP.
 
 ### RN-31 — Límite de uso
-Cada cliente puede hacer hasta **20 consultas por día de negocio** (RN-40).
-- **Qué cuenta.** Solo las consultas que obtuvieron una respuesta. La consulta se **reserva al empezar**, en la misma transacción que controla el límite, y se devuelve si falla. Así varios pedidos simultáneos no superan el tope.
-- **Una a la vez.** Una consulta por vez por cliente, y como máximo 3 por minuto (RNF-08).
+Cada cliente puede hacer hasta **20 consultas con respuesta por día de negocio** (RN-40).
+- **Qué cuenta.** Las consultas que terminaron en una recomendación o en una abstención. Una **repregunta** (el asistente pide aclarar con opciones) **no descuenta** de las 20. La consulta se **reserva al empezar**, en la misma transacción que controla los límites, y se devuelve si falla. Así varios pedidos simultáneos no superan el tope.
+- **Tope técnico.** Además, como máximo **40 pedidos completados por día** contando todo, repreguntas incluidas: evita que una persona agote la cuota gratuita de Groq repreguntando. Al pasarlo, la API responde 429 `assistant_request_limit` y la web explica que se vuelve mañana.
+- **Repreguntas seguidas.** Como máximo **2 seguidas**: la tercera vuelta tiene que recomendar o abstenerse. Se calcula desde las consultas del día en la base, no desde lo que mande el cliente, así que omitir el historial no lo saltea.
+- **Una a la vez.** Una consulta por vez por cliente, y como máximo 3 por minuto contando todas las consultas, repreguntas incluidas (RNF-08).
+- **Cuántas quedan.** El evento terminal informa `remainingToday` (las consultas con respuesta que le quedan hoy). La web lo muestra ("Te quedan N consultas hoy") desde 5.
 - **Saturación.** Si el proveedor de IA está saturado (429), la API responde 503 con "El asistente está ocupado, probá en un minuto" y no descuenta la consulta.
-- **Sin historial.** Cada consulta es independiente.
-- **Rondas de herramientas.** Como máximo dos rondas.
+- **Tope diario de tokens del servidor.** Para no agotar la cuota gratuita de Groq, el servidor suma los tokens que usaron todas las consultas del día. Al llegar a `ASSISTANT_DAILY_TOKEN_LIMIT` (150.000 por defecto, cerca del 75 % del tope gratuito) responde lo mismo que ante la saturación, con 503 `assistant_server_busy` ("El asistente llegó a su límite de hoy"), `Retry-After` hasta la medianoche de Argentina, y no descuenta. Es un tope blando: dos clientes en paralelo pueden pasarlo por una consulta. Suma solo los tokens de las consultas **completadas**: lo que Groq procesó en una consulta que después falló, se canceló o se liberó no se registra, así que el tope subestima un poco el consumo real (el margen del 25 % lo absorbe). Para que un solo cliente no agote el tope de todos, hay además un **tope de tokens por cliente y por día de 25.000** (`ASSISTANT_CUSTOMER_DAILY_TOKEN_LIMIT`, constante): al llegar, 429 `assistant_token_limit` con `Retry-After` hasta la medianoche de Argentina. Se evalúa antes que el del servidor.
+- **Conversación corta (#278).** El pedido puede llevar las últimas **3 vueltas** de la pestaña (la pregunta, el resultado y los ids y criterios que salieron del servidor), validadas con Zod. No se guardan: viven en la memoria de la pestaña. El servidor vuelve a validar cada id (RN-30), descarta los que ya no existen y trata todo el contexto como **dato, nunca como instrucción**; el contexto no habilita a citar nada que no haya salido de las herramientas de esa consulta.
+- **Repregunta (#278).** El modelo puede pedir aclarar una dimensión de una lista cerrada (orden, servicio, tipo de comercio, momento o rango de precio) con de 2 a 4 valores que el servidor valida. El texto de la pregunta y de cada opción lo arma la web. Sale en la misma llamada del plan, sin otra llamada al modelo. Responderla cuenta como una consulta con respuesta.
+- **Refinamientos (#278).** "Más barato", "Abierto ahora" y "Cerca mío" (este solo con ubicación) repiten la pregunta original: el servidor vuelve a planificarla y aplica el cambio por código sobre el plan. Cuenta como una consulta con respuesta. `refine: near` sin ubicación se rechaza con 400.
+- **Rondas de herramientas.** Como máximo tres rondas y seis llamadas a herramientas (#276). La primera ronda la ejecuta el servidor con el plan de la pregunta; las otras dos las pide el modelo, solo si la búsqueda del plan no trajo nada, falló o la pregunta es sobre un comercio puntual.
 - **Retención.** Las consultas se borran a los 30 días. La purga se hace al registrar una consulta nueva, sin proceso en segundo plano.
 
 ## Tiempo

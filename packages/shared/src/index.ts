@@ -43,12 +43,30 @@ export {
   type FavoriteMerchantParams,
 } from './favorites.ts';
 export {
+  ASSISTANT_CLARIFICATION_DIMENSIONS,
+  ASSISTANT_HIGHLIGHTS,
+  ASSISTANT_HISTORY_MAX_TURNS,
+  ASSISTANT_REFINEMENTS,
+  assistantClarificationAnswerSchema,
+  assistantClarificationDataSchema,
+  assistantClarificationDimensionSchema,
+  assistantHighlightSchema,
   assistantQueryRequestSchema,
   assistantRecommendationCardSchema,
+  assistantRefinementSchema,
+  assistantSearchCriteriaSchema,
   assistantStreamEventSchema,
+  assistantToolNameSchema,
+  type AssistantClarificationAnswer,
+  type AssistantClarificationDimension,
+  type AssistantHighlight,
+  type AssistantHistoryTurn,
   type AssistantQueryRequest,
   type AssistantRecommendationCard,
+  type AssistantRefinement,
+  type AssistantSearchCriteria,
   type AssistantStreamEvent,
+  type AssistantToolName,
 } from './assistant.ts';
 export { healthResponseSchema, type HealthResponse } from './health.ts';
 export { problemDetailsSchema, type ProblemDetails } from './problem.ts';
@@ -140,6 +158,9 @@ export {
   mealTimeSchema,
   occasionSchema,
   publicReviewListQuerySchema,
+  managedReviewListQuerySchema,
+  managedReviewListResponseSchema,
+  type ManagedReviewListQuery,
   publicReviewListResponseSchema,
   publicReviewMenuItemSchema,
   publicReviewPhotoSchema,
@@ -273,6 +294,10 @@ export {
   type AdminReviewFlagListResponse,
   type CreateReviewFlagRequest,
   type HideReviewRequest,
+  adminModerationQuerySchema,
+  adminModerationResponseSchema,
+  type AdminModerationQuery,
+  type AdminModerationItem,
 } from './review-flags.ts';
 export {
   createRewardRequestSchema,

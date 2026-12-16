@@ -11,7 +11,8 @@ Spec 11 (#24). Depende de #85 y reutiliza el panel de #88, las rutas de menú de
 
 - Crear, renombrar y ordenar categorías. Crear, editar y ordenar sus productos.
 - Usar la subida firmada para fotos. Mantener el estado agotado separado del archivado y confirmar el archivado antes de enviarlo.
-- Reintentar la foto o la disponibilidad sobre el producto guardado si un paso posterior falla.
+- Guardar la disponibilidad junto con los datos del producto. Reintentar la foto sobre el producto guardado si la subida falla.
+- En celular, llevar el foco al formulario y mantener la acción de guardado visible. Resaltar el producto y su categoría después del alta.
 
 ## Fase 3 · Recompensas (HU-16, RN-26)
 

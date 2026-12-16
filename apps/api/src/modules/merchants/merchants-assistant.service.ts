@@ -6,19 +6,41 @@ import {
   type MerchantLocation,
 } from '@cartio/shared';
 import type { z } from 'zod';
+import { normalizeSearchText } from '../../lib/search-text.ts';
 import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
+import {
+  rankMerchantsByText,
+  resolveOpenAtWeekMinute,
+  type AssistantMoment,
+} from './merchants-assistant.rules.ts';
 import type { MerchantAssistantRepository } from './merchants-assistant.repository.ts';
 
-export type MerchantAssistantSearchInput = {
-  query?: string;
+/** Filtros del comercio que también usa la búsqueda de platos (#276). */
+export type MerchantAssistantFilterInput = {
   type?: z.infer<typeof merchantTypeSchema>;
   openNow: boolean;
+  at?: AssistantMoment;
+  minScore?: number;
+  priceRanges?: readonly number[];
+  services?: readonly string[];
+  paymentMethods?: readonly string[];
   near: boolean;
+};
+
+export type MerchantAssistantSearchInput = MerchantAssistantFilterInput & {
+  query?: string;
   limit: number;
 };
 
+// Tope de comercios elegibles para cruzar con platos. Si un filtro deja más, el corte es por id:
+// con el catálogo actual sobra; si crece, hay que paginar o pasar el filtro a la consulta de platos.
+const ELIGIBLE_MERCHANTS_LIMIT = 200;
+
 type Dependencies = {
-  repository: Pick<MerchantAssistantRepository, 'searchActive' | 'findPublicSummaryById'>;
+  repository: Pick<
+    MerchantAssistantRepository,
+    'searchActive' | 'findPublicSummaryById' | 'findEligibleIds' | 'findPublicSummariesByIds'
+  >;
   now?: () => Date;
   timeZone?: string;
 };
@@ -28,30 +50,82 @@ export function createMerchantAssistantService({
   now = () => new Date(),
   timeZone = 'America/Argentina/Buenos_Aires',
 }: Dependencies) {
+  // Los filtros del comercio, ya en la forma del repositorio. RN-40/RN-41 para el horario y RNF-09 para ubicación.
+  function catalogFilters(input: MerchantAssistantFilterInput, location?: MerchantLocation) {
+    const roundedLocation = location ? roundLocationTo100m(location) : undefined;
+    const openAtWeekMinute = resolveOpenAtWeekMinute({
+      moment: input.at,
+      openNow: input.openNow,
+      now: now(),
+      timeZone,
+    });
+    return {
+      ...(input.type !== undefined && { type: input.type }),
+      ...(openAtWeekMinute !== undefined && { openAtWeekMinute }),
+      ...(input.minScore !== undefined && { minScore: input.minScore }),
+      ...(input.priceRanges?.length && { priceRanges: input.priceRanges }),
+      ...(input.services?.length && { services: input.services }),
+      ...(input.paymentMethods?.length && { paymentMethods: input.paymentMethods }),
+      ...(roundedLocation && { location: roundedLocation }),
+      radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+    };
+  }
+
   return {
+    // `undefined` = la pregunta no pide ningún filtro del comercio (no hay que restringir platos).
+    async findEligibleMerchantIds(
+      input: MerchantAssistantFilterInput,
+      location?: MerchantLocation,
+    ): Promise<string[] | undefined> {
+      const filters = catalogFilters(input, input.near ? location : undefined);
+      const restricts = Object.keys(filters).some((key) => key !== 'radiusMeters');
+      if (!restricts) return undefined;
+      return repository.findEligibleIds(filters, ELIGIBLE_MERCHANTS_LIMIT);
+    },
+
+    // Datos estructurados del comercio de cada plato, para cruzar sin pedir cada ficha.
+    async getSummaries(merchantIds: readonly string[]) {
+      const clock = wallClockAt(now(), timeZone);
+      const rows = await repository.findPublicSummariesByIds(merchantIds);
+      return new Map(
+        rows.map((row) => [
+          row.merchantId,
+          {
+            name: row.name,
+            typeSlug: merchantTypeSchema.parse(row.typeSlug),
+            priceRange: row.priceRange,
+            openNow: isOpenNow(row.openingHours, clock),
+            ...toScoreSummary(row.scoreSum, row.reviewCount),
+          },
+        ]),
+      );
+    },
+
     async search(input: MerchantAssistantSearchInput, location?: MerchantLocation) {
       const clock = wallClockAt(now(), timeZone);
-      const roundedLocation = input.near && location ? roundLocationTo100m(location) : undefined;
-      const rows = await repository.searchActive({
-        ...(input.query !== undefined && { query: input.query }),
-        ...(input.type !== undefined && { type: input.type }),
-        ...(input.openNow && {
-          openAtWeekMinute: clock.dayOfWeek * 24 * 60 + clock.minutes,
-        }),
-        ...(roundedLocation && { location: roundedLocation }),
-        radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+      const filters = catalogFilters(input, location);
+      const text = input.query === undefined ? '' : normalizeSearchText(input.query);
+      const { primary, fuzzy } = await repository.searchActive({
+        ...(text !== '' && { text }),
+        ...filters,
+        near: input.near,
         limit: input.limit,
-        candidateLimit: input.near ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,
+        candidateLimit:
+          input.near || text !== '' ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,
       });
-      const rankedRows = input.near
-        ? rows.toSorted(
-            (first, second) =>
-              second.adjustedScore - first.adjustedScore ||
-              (first.distanceMeters ?? Number.POSITIVE_INFINITY) -
-                (second.distanceMeters ?? Number.POSITIVE_INFINITY) ||
-              first.merchantId.localeCompare(second.merchantId),
-          )
-        : rows;
+      // Con texto manda la relevancia (RN-15 desempata); sin texto, el puntaje ajustado.
+      const rankedRows =
+        text !== ''
+          ? rankMerchantsByText({ primary, fuzzy })
+          : input.near
+            ? primary.toSorted(
+                (first, second) =>
+                  second.adjustedScore - first.adjustedScore ||
+                  (first.distanceMeters ?? Number.POSITIVE_INFINITY) -
+                    (second.distanceMeters ?? Number.POSITIVE_INFINITY) ||
+                  first.merchantId.localeCompare(second.merchantId),
+              )
+            : primary;
 
       return {
         results: rankedRows.slice(0, input.limit).map((row) => ({

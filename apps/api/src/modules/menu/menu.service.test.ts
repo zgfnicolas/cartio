@@ -195,6 +195,23 @@ describe('menú del comercio', () => {
     );
   });
 
+  it('enqueueEmbedding usa una clave por plato y avisa si no se pudo encolar (#266)', () => {
+    const { service, enqueue } = setup(true, { withEmbedding: true });
+    const otherItemId = '99999999-9999-4999-8999-999999999999';
+
+    expect(service.enqueueEmbedding(itemId)).toBe(true);
+    expect(service.enqueueEmbedding(otherItemId)).toBe(true);
+    enqueue.mockReturnValueOnce(false);
+    expect(service.enqueueEmbedding(itemId)).toBe(false);
+
+    expect(enqueue.mock.calls.map(([key]) => key)).toEqual([
+      'menu_item:' + itemId,
+      'menu_item:' + otherItemId,
+      'menu_item:' + itemId,
+    ]);
+    expect(setup(true).service.enqueueEmbedding(itemId)).toBe(false);
+  });
+
   it('un cambio solo de precio no invalida ni recalcula el embedding', async () => {
     const { service, enqueue } = setup(true, { embeddingTextChanged: false, withEmbedding: true });
 

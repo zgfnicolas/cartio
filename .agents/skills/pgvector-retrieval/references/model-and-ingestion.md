@@ -7,7 +7,7 @@ import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transform
 
 let extractor: Promise<FeatureExtractionPipeline> | undefined;
 
-/** Carga perezosa y única: el modelo vive en memoria todo el proceso (ADR 0006). */
+/** Carga única y compartida: el modelo vive en memoria todo el proceso (ADR 0006). */
 function getExtractor(): Promise<FeatureExtractionPipeline> {
   extractor ??= pipeline("feature-extraction", env.EMBEDDINGS_MODEL);   // Xenova/multilingual-e5-small
   return extractor;
@@ -21,7 +21,7 @@ async function embed(text: string): Promise<number[]> {
 export const embedQuery = (question: string) => embed(`query: ${question.trim()}`);
 export const embedPasaje = (text: string) => embed(`passage: ${text.trim()}`);
 ```
-- Se carga al arrancar (o en la primera consulta) y nunca por request. Si medís que embeber muchos textos traba el event loop, eso va a un worker (`node-backend-engineering`).
+- Se carga al arrancar, en segundo plano y después de `listen` (`preload()`, #266); si falla, el primer uso reintenta la carga, y con `EMBEDDINGS_PRELOAD=false` queda solo la carga en la primera consulta. Nunca por request. Al terminar, la API reconcilia por tandas los embeddings en NULL (`assistant-embeddings-reconcile.ts`). Si medís que embeber muchos textos traba el event loop, eso va a un worker (`node-backend-engineering`).
 - El texto de entrada se recorta: e5-small admite hasta 512 tokens y lo que sobra se pierde.
 
 ## Qué texto se embebe

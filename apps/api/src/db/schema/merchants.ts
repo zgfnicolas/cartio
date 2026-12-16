@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.ts';
-import { createdAt, id, updatedAt } from './columns.ts';
+import { createdAt, id, tsvector, updatedAt } from './columns.ts';
 import { merchantRole } from './enums.ts';
 
 // Lista cerrada de tipos de comercio. El slug va en inglés; name es el texto en español.
@@ -65,6 +65,12 @@ export const merchants = pgTable(
     scoreSum: integer().notNull().default(0),
     reviewCount: integer().notNull().default(0),
     active: boolean().notNull().default(true),
+    // Búsqueda por palabras del asistente (#275): nombre (peso A) y descripción (peso C).
+    searchTsv: tsvector()
+      .notNull()
+      .generatedAlwaysAs(
+        sql`setweight(to_tsvector('spanish', f_unaccent(coalesce(name, ''))), 'A') || setweight(to_tsvector('spanish', f_unaccent(coalesce(description, ''))), 'C')`,
+      ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -79,6 +85,9 @@ export const merchants = pgTable(
     index('ix_merchants_location').using('gist', t.location),
     // El cast a geography no usa el índice de geometry: las consultas en metros repiten esta expresión.
     index('ix_merchants_location_geography').using('gist', sql`(location::geography)`),
+    index('ix_merchants_search').using('gin', t.searchTsv),
+    // Errores de tipeo en el nombre ("fogon"): trigramas sin tildes ni mayúsculas.
+    index('ix_merchants_name_trgm').using('gin', sql`f_unaccent(lower(name)) gin_trgm_ops`),
     index('ix_merchants_type_active')
       .on(t.typeSlug)
       .where(sql`active`),

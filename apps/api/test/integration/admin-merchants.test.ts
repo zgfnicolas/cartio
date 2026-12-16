@@ -437,6 +437,7 @@ describe('administración de comercios (#48)', () => {
     expect(all.items).toHaveLength(1);
     expect(all.items[0]?.id).toBe(second.id);
     expect(all.nextCursor).toBeTruthy();
+    expect(all.counts).toEqual({ active: 1, inactive: 1 });
 
     const next = adminMerchantListResponseSchema.parse(
       (
@@ -449,6 +450,7 @@ describe('administración de comercios (#48)', () => {
     expect(next.items.map((item) => item.id)).toEqual([first.id]);
     expect(next.items[0]?.active).toBe(false);
     expect(next.nextCursor).toBeNull();
+    expect(next.counts).toEqual(all.counts);
 
     const onlyInactive = adminMerchantListResponseSchema.parse(
       (
@@ -460,6 +462,17 @@ describe('administración de comercios (#48)', () => {
     );
     expect(onlyInactive.items).toHaveLength(1);
     expect(onlyInactive.items[0]?.id).toBe(first.id);
+    expect(onlyInactive.counts).toEqual({ active: 0, inactive: 1 });
+    const byAddress = adminMerchantListResponseSchema.parse(
+      (
+        await context.http
+          .get(`/api/v1/admin/merchants?search=${encodeURIComponent(input.address)}&active=false`)
+          .set('Authorization', `Bearer ${admin}`)
+          .expect(200)
+      ).body,
+    );
+    expect(byAddress.items.map((item) => item.id)).toEqual([first.id]);
+    expect(byAddress.counts).toEqual({ active: 1, inactive: 1 });
   });
 
   it('hu26 permite ver el detalle y editar un comercio incluso desactivado con auditoría', async () => {

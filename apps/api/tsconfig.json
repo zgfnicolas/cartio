@@ -12,5 +12,12 @@
     "erasableSyntaxOnly": true,
     "noEmit": true
   },
-  "include": ["src", "test", "vitest.config.ts", "drizzle.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts",
+    "vitest.eval.config.ts",
+    "vitest.eval-assistant.config.ts",
+    "drizzle.config.ts"
+  ]
 }

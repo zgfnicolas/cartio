@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OwnerMetrics } from '@/components/owner/owner-metrics';
 import { OwnerRecentVisits } from '@/components/owner/owner-recent-visits';
 
 export const metadata: Metadata = {
@@ -16,8 +17,8 @@ export default async function OwnerMetricsPage({
     <>
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-bold">Métricas y visitas</h1>
-        <p className="text-ink-muted">Visitas de tu comercio.</p>
       </header>
+      <OwnerMetrics merchantId={merchantId} />
       <OwnerRecentVisits merchantId={merchantId} />
     </>
   );

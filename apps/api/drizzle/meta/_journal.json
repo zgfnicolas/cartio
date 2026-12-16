@@ -36,6 +36,34 @@
       "when": 1796064798358,
       "tag": "0004_score_sum",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797351976110,
+      "tag": "0005_search_extensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797352502281,
+      "tag": "0006_search_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797371171689,
+      "tag": "0007_category_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797397610184,
+      "tag": "0008_assistant_conversation",
+      "breakpoints": true
     }
   ]
 }

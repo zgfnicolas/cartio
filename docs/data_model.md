@@ -86,7 +86,7 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - el plato de una reseña.
   - La reseña y el sello usan además `(visit_id, customer_id, merchant_id)`, para que la visita sea de ese cliente en ese comercio (RN-10 en `fk_reviews_visit_same_customer_merchant`, RN-01 en `fk_stamps_visit_same_customer_merchant`).
   - El sello también se ata a su canje con `(redemption_id, customer_id, merchant_id)`.
-- **Extensiones:** la migración `0000_enable_extensions` habilita `postgis` y `vector` antes del esquema. Es una migración `--custom`, porque Drizzle no genera extensiones.
+- **Extensiones:** la migración `0000_enable_extensions` habilita `postgis` y `vector` antes del esquema, y `0005_search_extensions` (#275) suma `unaccent` y `pg_trgm` y la función `f_unaccent(text)`. Son migraciones `--custom`, porque Drizzle no genera extensiones ni funciones. `f_unaccent` envuelve `unaccent` como `IMMUTABLE` (la original es `STABLE` y no entra en una columna generada ni en un índice) y fija `search_path = public, extensions`, porque en Supabase las extensiones viven en el esquema `extensions` y en local, en `public`.
 - **PostGIS:** en local corre la 3.7, y Supabase ofrece la 3.3. Solo se usan funciones disponibles en la 3.3: `ST_DWithin`, el operador KNN `<->`, `&&` y el cast a `geography`.
 - **Tokens QR:**
   - `ck_qr_tokens_max_ttl` impide guardar un token que viva más de 60 s (RN-03).
@@ -104,6 +104,12 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
     - sobre `menu_items`, filtran `archived_at IS NULL` y el comercio activo.
   - Una consulta sobre `reviews` repite el mismo predicado del índice parcial, para que lo use y no devuelva filas excluidas.
   - El embedding se recalcula cuando cambia el texto: alta y edición de reseñas y de productos.
+- **Búsqueda por palabras del asistente (#275):**
+  - `menu_items`, `merchants` y `reviews` llevan una columna generada `search_tsv` (`tsvector`, `GENERATED ALWAYS AS … STORED`, nunca se escribe desde la API): `to_tsvector('spanish', f_unaccent(…))` con el nombre (peso A) y la descripción (C) en platos y comercios, y el título (A) y el cuerpo (B) en reseñas. Sin tildes ni mayúsculas, y con el stemmer en español: "milanesas" y "Milanésa" dan el mismo lexema. Las `tags` quedan afuera: son slugs en inglés y siguen en el embedding.
+  - Índices GIN sobre `search_tsv` (`ix_menu_items_search`, `ix_merchants_search` y `ix_reviews_search`, este último parcial como el de embeddings: publicadas y no borradas) y GIN de trigramas sobre `f_unaccent(lower(name))` (`ix_menu_items_name_trgm`, `ix_merchants_name_trgm`) para los errores de ortografía.
+  - `menu_categories` también lleva `search_tsv` (`to_tsvector('spanish', f_unaccent(name))`, #276), con su GIN (`ix_menu_categories_search`) y su índice de trigramas (`ix_menu_categories_name_trgm`): un plato se encuentra además por el nombre de su categoría ("hamburgesa" → "Hamburguesas"). Una coincidencia en el nombre del plato pesa más que una en la categoría.
+  - Si cambia la expresión de `search_tsv`, una columna generada no se recalcula sola: se hace con una migración que crea la columna nueva, copia y borra la vieja (expand/contract).
+  - Los índices de trigramas existen, pero el filtro por `word_similarity(...) >= umbral` no los usa; con el catálogo actual no importa. Si crece, hay que pasar al operador `<%` con `pg_trgm.word_similarity_threshold` fijado en la transacción.
 - **Tipos de comercio:** `merchant_types.slug` va en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.
 - **Puntuación cacheada (RN-14):** `score_sum` + `review_count` guardan siempre la suma y la cantidad de reseñas publicadas. La **Puntuación** es `score_sum / review_count`. "Nuevo" (menos de 3) se decide al mostrar. El **Puntaje ajustado** de RN-15 se calcula al consultar. Lo mantiene el servicio en la misma transacción que cambia la reseña.
 - **Auditoría:** el MVP no tiene tabla de auditoría. Las acciones de admin, dueño y caja quedan como eventos de log con nombre estable (`docs/sad.md`).
@@ -193,6 +199,7 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | price_range | SMALLINT 1–4 | No | Rango de precio |
 | score_sum, review_count | INTEGER | No | Suma y cantidad de la puntuación general de las reseñas publicadas (RN-14) |
 | active | BOOLEAN | No | `false` = **Comercio desactivado** (RN-24) |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (nombre y descripción) |
 
 ### `menu_items`
 
@@ -206,6 +213,7 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | sort_order | SMALLINT | No | Orden dentro de la categoría |
 | score_sum, review_count | INTEGER | No | Suma y cantidad del puntaje del producto dentro de las reseñas publicadas (`review_menu_items.score`, RN-14) |
 | embedding | vector(384) | Sí | Para el asistente |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (nombre y descripción) |
 
 ### `rewards`
 
@@ -306,6 +314,7 @@ Hay un único pendiente por cliente y comercio: `UNIQUE (customer_id, merchant_i
 | hidden_at, hidden_by, hidden_reason | TIMESTAMPTZ, UUID (FK users), TEXT | Sí | Quién la ocultó, cuándo y por qué |
 | deleted_at | TIMESTAMPTZ | Sí | Borrada por su autor o por su baja (RN-13, RN-23): no se ve ni cuenta. Sigue ocupando su visita (RN-11) |
 | embedding | vector(384) | Sí | Para el asistente; se recalcula al editar |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (título y cuerpo) |
 | created_at, edited_at | TIMESTAMPTZ | No / Sí | RN-12, RN-13 |
 
 El servicio garantiza, porque la base no puede, que haya al menos un producto reseñado por reseña y que se respeten las ventanas de 7 días y de 48 h.
@@ -336,13 +345,15 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 | `customer_id` | UUID (FK `users`, RESTRICT) | No | Cliente que hizo la consulta |
 | `question` | TEXT (1..500 caracteres) | No | Pregunta, enviada a Groq y no registrada en los logs |
 | `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
-| `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa |
+| `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa. En una repregunta guarda `clarification:<dimensión>` |
+| `kind` | TEXT (`reply`, `abstention` o `clarification`) | No | Cómo terminó la consulta; las filas anteriores a #278 quedan como `reply` (CHECK `ck_assistant_queries_kind`) |
+| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens de Groq que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
 | `created_at` | TIMESTAMPTZ | No | Momento en que se reservó la consulta |
 
-- La cuota cuenta hasta 20 respuestas por día de negocio argentino, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una falla libera la reserva y no consume cupo.
+- La cuota cuenta hasta 20 respuestas (`reply` o `abstention`) por día de negocio argentino, un tope técnico de 40 filas completadas por día contando las repreguntas, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una repregunta no descuenta de las 20; una falla libera la reserva y no consume cupo.
 - Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
 - Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
-- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha. La ubicación no se guarda en esta tabla.
+- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día de todo el servidor (tope `ASSISTANT_DAILY_TOKEN_LIMIT`). La ubicación no se guarda en esta tabla.
 
 ## Políticas referenciales
 
@@ -380,6 +391,6 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja en búsquedas y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
+| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | La pregunta se envía a Groq; las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

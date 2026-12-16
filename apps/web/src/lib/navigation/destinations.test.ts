@@ -28,15 +28,15 @@ describe('navigationFor', () => {
   it('al visitante le muestra Comercios y ofrece ingresar volviendo a la ruta actual', () => {
     const navigation = navigationFor({ status: 'visitor', role: undefined, pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'assistant']);
-    expect(ids(navigation.top)).toEqual(['merchants', 'assistant']);
+    expect(ids(navigation.bottom)).toEqual(['merchants']);
+    expect(ids(navigation.top)).toEqual(['merchants']);
     expect(navigation.account).toEqual({ kind: 'visitor', href: '/ingresar?next=%2F' });
   });
 
   it('al cliente le muestra sus destinos listos y la cuenta lleva al perfil', () => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname: '/' });
 
-    expect(ids(navigation.bottom)).toEqual(['merchants', 'assistant', 'stamp-cards']);
+    expect(ids(navigation.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(navigation.account).toEqual({ kind: 'user', href: '/perfil', current: false });
   });
 
@@ -53,13 +53,13 @@ describe('navigationFor', () => {
     });
     const visitor = navigationFor({ status: 'visitor', role: undefined, pathname: '/' });
 
-    expect(ids(customer.top)).toEqual(['merchants', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(ids(customer.top)).toEqual(['merchants', 'stamp-cards', 'my-qr']);
     expect(customer.top.find((item) => item.id === 'my-qr')?.current).toBe(true);
-    expect(ids(customer.bottom)).toEqual(['merchants', 'assistant', 'stamp-cards']);
+    expect(ids(customer.bottom)).toEqual(['merchants', 'stamp-cards']);
     expect(stamps.bottom.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
     expect(stamps.top.find((item) => item.id === 'stamp-cards')?.current).toBe(true);
-    expect(ids(visitor.top)).toEqual(['merchants', 'assistant']);
-    expect(ids(visitor.bottom)).toEqual(['merchants', 'assistant']);
+    expect(ids(visitor.top)).toEqual(['merchants']);
+    expect(ids(visitor.bottom)).toEqual(['merchants']);
   });
 
   it('con todos los destinos encendidos, el cliente ve los suyos y Mi QR solo arriba', () => {
@@ -67,9 +67,19 @@ describe('navigationFor', () => {
       { status: 'authenticated', role: 'customer', pathname: '/' },
       allReady,
     );
-    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards']);
-    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'assistant', 'stamp-cards', 'my-qr']);
+    expect(ids(navigation.bottom)).toEqual(['home', 'merchants', 'stamp-cards']);
+    expect(ids(navigation.top)).toEqual(['home', 'merchants', 'stamp-cards', 'my-qr']);
   });
+
+  it('#258 la barra inferior no pasa de 4 lugares contando la cuenta', () => {
+    for (const status of ['visitor', 'authenticated'] as const) {
+      const role = status === 'authenticated' ? 'customer' : undefined;
+      const navigation = navigationFor({ status, role, pathname: '/' });
+      expect(navigation.bottom.length + 1).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it.todo('#258 con Inicio encendido serían 5 lugares: falta decidir si se fusiona con Comercios');
 
   it('rn27 el admin no ve destinos de cliente', () => {
     const navigation = navigationFor(
@@ -116,7 +126,6 @@ describe('navigationFor', () => {
   it.each([
     ['/', 'merchants'],
     ['/comercios/cafe-anden', 'merchants'],
-    ['/asistente', 'assistant'],
     ['/mis-sellos', 'stamp-cards'],
   ])('en %s marca %s como actual', (pathname, id) => {
     const navigation = navigationFor({ status: 'authenticated', role: 'customer', pathname });
@@ -149,8 +158,12 @@ describe('isCurrent', () => {
 });
 
 describe('panelItems', () => {
-  it('no muestra destinos del panel mientras no existen sus pantallas', () => {
-    expect(panelItems(adminPanelDestinations, '/admin/comercios')).toEqual([]);
+  it('muestra Comercios, Nuevo comercio y Denuncias en el panel administrador', () => {
+    expect(panelItems(adminPanelDestinations, '/admin/comercios').map((item) => item.id)).toEqual([
+      'admin-merchants',
+      'admin-new-merchant',
+      'admin-flags',
+    ]);
   });
 
   it('arma el panel del dueño con el comercio de la URL y solo las pantallas que existen', () => {
@@ -161,6 +174,7 @@ describe('panelItems', () => {
       ['Menú', '/panel/abc/menu', false],
       ['Programa de sellos', '/panel/abc/programa', false],
       ['Empleados', '/panel/abc/empleados', true],
+      ['Reseñas', '/panel/abc/resenas', false],
       ['Métricas y visitas', '/panel/abc/metricas', false],
     ]);
   });

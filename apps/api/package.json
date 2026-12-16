@@ -17,6 +17,8 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "eval:search": "vitest run --config vitest.eval.config.ts",
+    "eval:assistant": "vitest run --config vitest.eval-assistant.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",

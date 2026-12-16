@@ -15,7 +15,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.ts';
-import { createdAt, id, timestamptz } from './columns.ts';
+import { createdAt, id, timestamptz, tsvector } from './columns.ts';
 import {
   mealTime,
   occasion,
@@ -61,6 +61,12 @@ export const reviews = pgTable(
     hiddenReason: text(),
     deletedAt: timestamptz(), // borrada por su autor o por su baja (RN-13, RN-23)
     embedding: vector({ dimensions: 384 }),
+    // Búsqueda por palabras del asistente (#275): título (peso A) y cuerpo (peso B).
+    searchTsv: tsvector()
+      .notNull()
+      .generatedAlwaysAs(
+        sql`setweight(to_tsvector('spanish', f_unaccent(coalesce(title, ''))), 'A') || setweight(to_tsvector('spanish', f_unaccent(body)), 'B')`,
+      ),
     createdAt: createdAt(),
     editedAt: timestamptz(), // solo dentro de las 48 h (RN-13)
   },
@@ -84,6 +90,9 @@ export const reviews = pgTable(
       .where(sql`status = 'published'`),
     index('ix_reviews_customer').on(t.customerId),
     // Solo lo que el asistente puede citar (RN-30).
+    index('ix_reviews_search')
+      .using('gin', t.searchTsv)
+      .where(sql`status = 'published' AND deleted_at IS NULL`),
     index('ix_reviews_embedding')
       .using('hnsw', t.embedding.op('vector_cosine_ops'))
       .where(sql`status = 'published' AND deleted_at IS NULL`),

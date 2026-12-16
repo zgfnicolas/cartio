@@ -7,6 +7,7 @@ import {
 } from '@cartio/shared';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
+import { merchantMetricsKey } from './use-merchant-metrics';
 
 /** Las visitas de las últimas 24 h del comercio, que son las que se pueden anular (RN-25). */
 export function useMerchantVisits(merchantId: string) {
@@ -39,6 +40,7 @@ export function useMerchantVisits(merchantId: string) {
       }),
     // También si falla: el rechazo suele decir que la visita cambió.
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: merchantMetricsKey(merchantId) }),
   });
 
   return { list, voidVisit };

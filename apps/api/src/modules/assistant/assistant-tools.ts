@@ -1,21 +1,55 @@
-import type { MerchantLocation } from '@cartio/shared';
-import { merchantTypeSchema } from '@cartio/shared';
+import type { AssistantToolName, MerchantLocation } from '@cartio/shared';
+import {
+  merchantPaymentMethodSchema,
+  merchantServiceSchema,
+  merchantTypeSchema,
+} from '@cartio/shared';
 import { z } from 'zod';
 
 const toolLimitSchema = z.int().min(1).max(10).default(5);
 const toolQuerySchema = z.string().trim().min(2).max(200);
 
+// Momento pedido ("el domingo a la noche"): día de la semana (0 = domingo) u hoy/mañana, y hora.
+// El servidor lo convierte con la zona de negocio (RN-40); el modelo no calcula fechas.
+export const assistantMomentSchema = z.strictObject({
+  day: z.union([z.literal('today'), z.literal('tomorrow'), z.int().min(0).max(6)]),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+});
+
+// Filtros del comercio, comunes a la búsqueda de comercios y a la de platos (#276). Todos se
+// resuelven en SQL: lo estructurado no sale del modelo (RN-30).
+const merchantFiltersShape = {
+  type: merchantTypeSchema.optional(),
+  openNow: z.boolean().default(false),
+  at: assistantMomentSchema.optional(),
+  priceRanges: z.array(z.int().min(1).max(4)).min(1).max(4).optional(),
+  services: z.array(merchantServiceSchema).min(1).max(6).optional(),
+  paymentMethods: z.array(merchantPaymentMethodSchema).min(1).max(4).optional(),
+  minScore: z.number().min(1).max(5).optional(),
+};
+
+export const ASSISTANT_MENU_SORTS = [
+  'relevance',
+  'price_asc',
+  'price_desc',
+  'score',
+  'distance',
+] as const;
+
 export const searchMenuItemsToolInputSchema = z.strictObject({
   query: toolQuerySchema,
   maxPriceCents: z.int().nonnegative().optional(),
+  minPriceCents: z.int().nonnegative().optional(),
+  category: z.string().trim().min(2).max(60).optional(),
+  sort: z.enum(ASSISTANT_MENU_SORTS).default('relevance'),
+  ...merchantFiltersShape,
   near: z.boolean().default(false),
   limit: toolLimitSchema,
 });
 
 export const searchMerchantsToolInputSchema = z.strictObject({
   query: toolQuerySchema.optional(),
-  type: merchantTypeSchema.optional(),
-  openNow: z.boolean().default(false),
+  ...merchantFiltersShape,
   near: z.boolean().default(false),
   limit: toolLimitSchema,
 });
@@ -48,6 +82,15 @@ export type AssistantMenuItemResult = {
   adjustedScore: number;
   similarity: number;
   distanceMeters?: number;
+  /** Datos del comercio del plato, del servidor, para cruzar sin pedir la ficha (#276). */
+  merchant?: {
+    typeSlug: z.infer<typeof merchantTypeSchema>;
+    priceRange: number;
+    openNow: boolean;
+    averageScore: number | null;
+    reviewCount: number;
+    isNew: boolean;
+  };
 };
 
 export type AssistantMerchantResult = {
@@ -115,18 +158,20 @@ export type AssistantToolServices = {
   getMerchantMenu(this: void, merchantId: string): Promise<AssistantMerchantMenu>;
 };
 
-export type AssistantToolName =
-  'search_menu_items' | 'search_merchants' | 'search_reviews' | 'get_merchant';
+// Una sola definición: el contrato del SSE vive en shared (#264).
+export type { AssistantToolName };
 
 export const ASSISTANT_TOOL_DEFINITIONS = [
   {
     name: 'search_menu_items',
-    description: 'Busca productos disponibles del menú que coinciden con la consulta.',
+    description:
+      'Busca platos disponibles del menú. Acepta precio mínimo y máximo, categoría, orden y los filtros del comercio (tipo, abierto ahora o en un día y hora, rango de precios, servicios, medios de pago, puntaje mínimo).',
     parameters: searchMenuItemsToolInputSchema,
   },
   {
     name: 'search_merchants',
-    description: 'Busca comercios activos por nombre, tipo, horario o cercanía.',
+    description:
+      'Busca comercios activos por nombre, tipo, horario (ahora o un día y hora), rango de precios, servicios, medios de pago, puntaje mínimo o cercanía.',
     parameters: searchMerchantsToolInputSchema,
   },
   {
@@ -212,13 +257,12 @@ export function createAssistantTools(
         case 'search_menu_items': {
           const input = searchMenuItemsToolInputSchema.safeParse(rawArguments);
           if (!input.success) return { ok: false, error: 'invalid_arguments' };
-          if (input.data.near && !context.location) {
+          if ((input.data.near || input.data.sort === 'distance') && !context.location) {
             return { ok: false, error: 'location_unavailable' };
           }
           return executeSafely(
             name,
-            () =>
-              services.searchMenuItems(input.data, input.data.near ? context.location : undefined),
+            () => services.searchMenuItems(input.data, context.location),
             (result) => ({ ok: true, tool: name, result }),
           );
         }
@@ -230,8 +274,7 @@ export function createAssistantTools(
           }
           return executeSafely(
             name,
-            () =>
-              services.searchMerchants(input.data, input.data.near ? context.location : undefined),
+            () => services.searchMerchants(input.data, context.location),
             (result) => ({ ok: true, tool: name, result }),
           );
         }

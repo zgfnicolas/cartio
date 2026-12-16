@@ -50,6 +50,7 @@
 | Gestionar recompensas y el vencimiento de los sellos (verificado, RN-06, RN-22, RN-26) | | | | ✓ | |
 | Agregar, listar y quitar empleados (verificado, RN-21) | | | | ✓ | |
 | Responder reseñas y editar o borrar las respuestas de su comercio (verificado, RN-18, RN-22) | | | | ✓ | |
+| Consultar el listado privado de reseñas y sus totales para su comercio activo (verificado, HU-18, RN-22, RN-24) | | | | ✓ | |
 | Ver métricas del comercio (verificado) | | | | ✓ | |
 | Dar de alta comercios y dueños (RN-20) | | | | | ✓ |
 | Editar cualquier comercio y transferir el dueño | | | | | ✓ |

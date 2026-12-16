@@ -63,6 +63,53 @@ describe('createAssistantRouter', () => {
     expect(called).toBe(false);
   });
 
+  it.each([
+    [
+      'refine=near sin ubicación',
+      {
+        question: 'una milanesa',
+        refine: 'near',
+        history: [{ question: 'una milanesa', outcome: 'reply' }],
+      },
+    ],
+    ['refine sin historial', { question: 'una milanesa', refine: 'cheaper' }],
+    [
+      'más de tres vueltas de historial',
+      {
+        question: 'una milanesa',
+        history: Array.from({ length: 4 }, () => ({ question: 'hola', outcome: 'reply' })),
+      },
+    ],
+    [
+      'un id de contexto que no es uuid',
+      {
+        question: 'una milanesa',
+        history: [{ question: 'hola', outcome: 'reply', merchantIds: ['no-es-uuid'] }],
+      },
+    ],
+    [
+      'una respuesta de repregunta de otra dimensión',
+      {
+        question: 'una milanesa',
+        history: [{ question: 'hola', outcome: 'clarification' }],
+        clarificationAnswer: { dimension: 'sort', value: 'takeaway' },
+      },
+    ],
+  ])('rechaza con 400 %s antes de invocar al controlador', async (_name, body) => {
+    let called = false;
+    const handler: AssistantQueryHandler = (_customerId, _input, res) => {
+      called = true;
+      res.sendStatus(204);
+      return Promise.resolve();
+    };
+
+    const response = await createHttp(verifiedCustomer, handler).post(root).send(body);
+
+    expect(response.status).toBe(400);
+    expect((response.body as { code: string }).code).toBe('validation_failed');
+    expect(called).toBe(false);
+  });
+
   it('pasa al controlador solo el id autenticado y la entrada validada', async () => {
     let received: { customerId: string; question: string } | undefined;
     const handler: AssistantQueryHandler = (customerId, input, res) => {
