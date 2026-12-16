@@ -39,7 +39,15 @@ import {
   TOOL_COMPLETION_TOKENS,
 } from './assistant-loop.rules.ts';
 import type { AssistantPlan } from './assistant-plan.schema.ts';
-import { needsRefinement, parsePlan, planToToolCall } from './assistant-plan.rules.ts';
+import {
+  applyPlanPatch,
+  fallbackPlan,
+  needsRefinement,
+  parsePlan,
+  planToToolCall,
+  usableClarification,
+  type PlannedClarification,
+} from './assistant-plan.rules.ts';
 import {
   AssistantLoopError,
   mapProviderError,
@@ -100,12 +108,22 @@ export type AssistantLoopResult = {
   answer: AssistantModelAnswer;
   /** Plan de la pregunta (#276); falta si el modelo no devolvió uno válido o no se planifica. */
   plan?: AssistantPlan;
+  /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
+  clarification?: PlannedClarification;
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;
   rounds: number;
   toolCalls: number;
   usage: { promptTokens: number; completionTokens: number };
+};
+
+/** Conversación corta de la pestaña (#278). */
+export type AssistantConversation = {
+  /** Bloque de datos con el contexto ya validado por el servidor (RN-30). */
+  contextBlock?: string | undefined;
+  /** `false` cuando ya hubo dos repreguntas seguidas (RN-31): la vuelta tiene que resolver. */
+  allowClarification?: boolean | undefined;
 };
 
 export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
@@ -338,6 +356,7 @@ export function createAssistantLoopService({
 
   async function requestPlan(
     question: string,
+    contextBlock: string | undefined,
     state: ModelState,
     deadline: AssistantDeadline,
     result: AssistantLoopResult,
@@ -346,6 +365,7 @@ export function createAssistantLoopService({
       {
         messages: [
           { role: 'system', content: ASSISTANT_PLAN_PROMPT },
+          ...(contextBlock ? [{ role: 'user' as const, content: contextBlock }] : []),
           { role: 'user', content: question },
         ],
         maxCompletionTokens: PLAN_COMPLETION_TOKENS,
@@ -421,10 +441,13 @@ export function createAssistantLoopService({
       input: AssistantQueryRequest,
       signal?: AbortSignal,
       onProgress?: AssistantProgressHandler,
+      conversation: AssistantConversation = {},
     ): Promise<AssistantLoopResult> {
       const deadline = createAssistantDeadline(signal, now, deadlineMs);
+      const { contextBlock, allowClarification = true } = conversation;
       const messages: AssistantCompletionRequest['messages'] = [
         { role: 'system', content: ASSISTANT_SYSTEM_PROMPT },
+        ...(contextBlock ? [{ role: 'user' as const, content: contextBlock }] : []),
         { role: 'user', content: input.question },
       ];
       const state: ModelState = { model, fallbackUsed: false };
@@ -444,10 +467,26 @@ export function createAssistantLoopService({
 
       try {
         let firstModelRound = 0;
-        const plan = planning
-          ? await requestPlan(input.question, state, deadline, result)
+        const patch = { clarificationAnswer: input.clarificationAnswer, refine: input.refine };
+        const hasPatch = patch.clarificationAnswer !== undefined || patch.refine !== undefined;
+        const requested = planning
+          ? await requestPlan(input.question, contextBlock, state, deadline, result)
           : undefined;
+        // Con un parche (respuesta a una repregunta o refinamiento) siempre hay plan: si el modelo no
+        // devolvió uno válido se usa el mínimo, para que el filtro elegido igual se aplique.
+        const base = requested ?? (planning && hasPatch ? fallbackPlan(input.question) : undefined);
+        const plan = base && hasPatch ? applyPlanPatch(base, patch) : base;
         if (plan) result.plan = plan;
+        // RN-31: se repregunta solo si la cuota lo permite y no se está contestando otra repregunta.
+        const clarification =
+          requested?.clarification && allowClarification && !hasPatch
+            ? usableClarification(requested.clarification, input.location !== undefined)
+            : undefined;
+        if (clarification) {
+          await onProgress?.('searching');
+          result.clarification = clarification;
+          return result;
+        }
         if (plan) {
           const planned = planToToolCall(plan, input.question);
           // Se abre el stream recién con el plan aceptado (como con cualquier respuesta del proveedor).

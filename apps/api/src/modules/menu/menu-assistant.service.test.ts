@@ -43,6 +43,7 @@ describe('createMenuAssistantService', () => {
         fuzzy: [],
       }),
       findAvailableByMerchant: vi.fn().mockResolvedValue([]),
+      findAvailableByIds: vi.fn().mockResolvedValue([]),
     };
     const embedQuery = vi.fn().mockResolvedValue(queryVector);
     const service = createMenuAssistantService({ repository, embedQuery });
@@ -76,6 +77,7 @@ describe('createMenuAssistantService', () => {
     const repository = {
       findAvailableCandidates: vi.fn().mockResolvedValue({ semantic: [], lexical: [], fuzzy: [] }),
       findAvailableByMerchant: vi.fn().mockResolvedValue([]),
+      findAvailableByIds: vi.fn().mockResolvedValue([]),
     };
     const service = createMenuAssistantService({
       repository,
@@ -111,6 +113,7 @@ describe('createMenuAssistantService', () => {
         fuzzy: [],
       }),
       findAvailableByMerchant: vi.fn().mockResolvedValue([]),
+      findAvailableByIds: vi.fn().mockResolvedValue([]),
     };
     const service = createMenuAssistantService({
       repository,
@@ -126,6 +129,7 @@ describe('createMenuAssistantService', () => {
     const repository = {
       findAvailableCandidates: vi.fn().mockResolvedValue({ semantic: [], lexical: [], fuzzy: [] }),
       findAvailableByMerchant: vi.fn().mockResolvedValue([]),
+      findAvailableByIds: vi.fn().mockResolvedValue([]),
     };
     const service = createMenuAssistantService({
       repository,
@@ -153,6 +157,7 @@ describe('createMenuAssistantService', () => {
     const repository = {
       findAvailableCandidates: vi.fn().mockResolvedValue({ semantic: [], lexical: [], fuzzy: [] }),
       findAvailableByMerchant: vi.fn().mockResolvedValue(rows),
+      findAvailableByIds: vi.fn().mockResolvedValue([]),
     };
     const service = createMenuAssistantService({
       repository,
@@ -200,6 +205,7 @@ describe('createMenuAssistantService', () => {
           .fn()
           .mockResolvedValue({ semantic: candidates, lexical: candidates, fuzzy: [] }),
         findAvailableByMerchant: vi.fn(),
+        findAvailableByIds: vi.fn().mockResolvedValue([]),
       };
       const service = createMenuAssistantService({
         repository,
@@ -259,5 +265,26 @@ describe('createMenuAssistantService', () => {
 
       expect(results.map((row) => row.menuItemId)).toEqual(['barato']);
     });
+  });
+});
+
+describe('getAvailableByIds (#278)', () => {
+  it('rn30 devuelve solo los platos que el repositorio todavía considera visibles', async () => {
+    const findAvailableByIds = vi
+      .fn()
+      .mockResolvedValue([{ menuItemId: 'a', merchantId: 'm', name: 'Milanesa' }]);
+    const service = createMenuAssistantService({
+      repository: {
+        findAvailableCandidates: vi.fn(),
+        findAvailableByMerchant: vi.fn(),
+        findAvailableByIds,
+      },
+      embedQuery: vi.fn(),
+    });
+
+    await expect(service.getAvailableByIds(['a', 'borrado'])).resolves.toEqual([
+      { menuItemId: 'a', merchantId: 'm', name: 'Milanesa' },
+    ]);
+    expect(findAvailableByIds).toHaveBeenCalledWith(['a', 'borrado']);
   });
 });

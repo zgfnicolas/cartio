@@ -30,7 +30,8 @@ Ajustes por los límites de los planes gratuitos:
   - Se descarga en el build y se carga al arrancar, en segundo plano, después de `listen` (#266); si esa carga falla, se reintenta en la primera consulta. `EMBEDDINGS_PRELOAD=false` vuelve a la carga en la primera consulta.
   - Si la memoria medida en el primer deploy no alcanza, los embeddings se calculan fuera de la API (en el seed y al guardar) y la búsqueda de la consulta pasa a texto completo de PostgreSQL.
 - **Groq:** el plan gratuito permite unos 8.000 tokens por minuto y 1.000 pedidos por día para `openai/gpt-oss-120b` (https://console.groq.com/docs/rate-limits). Por eso el asistente:
-  - no guarda historial;
+  - no guarda historial: lleva solo un contexto corto de las últimas 3 vueltas de la pestaña, en memoria, que el servidor vuelve a validar (RN-30, RN-31; #278);
+  - corta con "ocupado" al llegar a un tope diario de tokens del servidor (`ASSISTANT_DAILY_TOKEN_LIMIT`, 150.000 por defecto, cerca del 75 % de los 200.000 diarios del plan gratuito), sin descontar la consulta (#278);
   - hace como máximo tres rondas de herramientas (la primera, la del plan de la pregunta, la ejecuta el servidor; #276);
   - acota los tokens de cada respuesta;
   - responde 503 sin descontar la consulta cuando Groq devuelve 429 (RN-31).

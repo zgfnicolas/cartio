@@ -176,8 +176,16 @@ La IA que recomienda **Comercios** y **Productos** usando solo datos de Cartio.
 _Evitar_: bot, chat, chatbot
 
 **Consulta al asistente** (`AssistantQuery`):
-Una pregunta de un **Cliente** al **Asistente**; cuenta para su límite diario.
+Una pregunta de un **Cliente** al **Asistente**; cuenta para su límite diario, salvo cuando el asistente solo repregunta (RN-31).
 _Evitar_: prompt, mensaje, chat
+
+**Repregunta** (`Clarification`):
+La aclaración que pide el **Asistente** cuando la pregunta es muy abierta, con 2 a 4 opciones cerradas. No descuenta de las 20 consultas diarias; como máximo 2 seguidas.
+_Evitar_: pregunta de seguimiento, confirmación
+
+**Refinamiento** (`Refinement`):
+Un cambio sobre la última respuesta del **Asistente** ("Más barato", "Abierto ahora", "Cerca mío"). Cuenta como una consulta con respuesta.
+_Evitar_: filtro rápido, atajo
 
 ## Tiempo
 

@@ -24,7 +24,11 @@ import {
   type AssistantCompletionClient,
 } from '../../src/modules/assistant/assistant-loop.service.ts';
 import { buildAssistantPresentation } from '../../src/modules/assistant/assistant-response.service.ts';
-import { createAssistantTools } from '../../src/modules/assistant/assistant-tools.ts';
+import { createAssistantSearchService } from '../../src/modules/assistant/assistant-search.service.ts';
+import {
+  createAssistantTools,
+  type AssistantToolExecution,
+} from '../../src/modules/assistant/assistant-tools.ts';
 import { createMenuAssistantRepository } from '../../src/modules/menu/menu-assistant.repository.ts';
 import { createMenuAssistantService } from '../../src/modules/menu/menu-assistant.service.ts';
 import { createMerchantAssistantRepository } from '../../src/modules/merchants/merchants-assistant.repository.ts';
@@ -63,7 +67,7 @@ const selected = assistantQuestions.filter(
   (question) => only.length === 0 || only.includes(question.id) || only.includes(question.kind),
 );
 
-type Outcome = 'recommend' | 'abstain' | 'error';
+type Outcome = 'recommend' | 'abstain' | 'clarify' | 'error';
 
 type QuestionResult = {
   question: AssistantQuestion;
@@ -132,14 +136,31 @@ function meetsConstraints(
   constraints: AssistantConstraints | undefined,
 ): boolean {
   if (!constraints) return true;
-  return cards.every(
-    (card) =>
-      (constraints.maxPriceCents === undefined ||
-        card.menuItem === undefined ||
-        card.menuItem.priceCents <= constraints.maxPriceCents) &&
-      (constraints.openNow === undefined || card.openNow === constraints.openNow) &&
-      (constraints.type === undefined || card.typeSlug === constraints.type),
+  return (
+    cards.every(
+      (card) =>
+        (constraints.maxPriceCents === undefined ||
+          card.menuItem === undefined ||
+          card.menuItem.priceCents <= constraints.maxPriceCents) &&
+        (constraints.openNow === undefined || card.openNow === constraints.openNow) &&
+        (constraints.type === undefined || card.typeSlug === constraints.type),
+    ) &&
+    (constraints.sortedByPrice !== true || isSortedByPrice(cards))
   );
+}
+
+function isSortedByPrice(cards: readonly AssistantRecommendationCard[]): boolean {
+  const prices = cards.flatMap((card) => (card.menuItem ? [card.menuItem.priceCents] : []));
+  return prices.every((price, index) => index === 0 || (prices[index - 1] ?? 0) <= price);
+}
+
+// Qué platos o comercios devolvió la herramienta: sirve para entender por qué el modelo se abstuvo.
+function resultNames(execution: AssistantToolExecution & { ok: true }): string {
+  if (!('results' in execution.result)) return '';
+  const names = (execution.result.results as ReadonlyArray<{ name?: string }>)
+    .slice(0, 5)
+    .map((result) => result.name ?? '?');
+  return names.length > 0 ? ` [${names.join(' | ')}]` : '';
 }
 
 function setupAssistant() {
@@ -155,28 +176,10 @@ function setupAssistant() {
     repository: createReviewsAssistantRepository(db),
     embedQuery: (text) => passageEmbedder.embedQuery(text),
   });
+  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276).
+  const search = createAssistantSearchService({ menu, merchants });
   const tools = createAssistantTools({
-    searchMenuItems: (input, location) =>
-      menu.searchItems(
-        {
-          query: input.query,
-          near: input.near,
-          limit: input.limit,
-          ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
-        },
-        location,
-      ),
-    searchMerchants: (input, location) =>
-      merchants.search(
-        {
-          openNow: input.openNow,
-          near: input.near,
-          limit: input.limit,
-          ...(input.query !== undefined && { query: input.query }),
-          ...(input.type !== undefined && { type: input.type }),
-        },
-        location,
-      ),
+    ...search,
     searchReviews: (input) =>
       opinions.search({
         query: input.query,
@@ -212,17 +215,29 @@ function setupAssistant() {
         diagnosis: '',
       };
       try {
-        const run = await loop.run({ question: question.question }, undefined, () => {
-          firstStatusMs ??= performance.now() - startedAt;
-        });
+        const { allowClarification, ...request } = question.conversation ?? {};
+        const run = await loop.run(
+          { question: question.question, ...request },
+          undefined,
+          () => {
+            firstStatusMs ??= performance.now() - startedAt;
+          },
+          { allowClarification },
+        );
         const presentation = buildAssistantPresentation({
           question: question.question,
           answer: run.answer,
           toolResults: run.toolResults,
           plan: run.plan,
+          clarification: run.clarification,
         });
         const cards = presentation.event === 'reply' ? presentation.data.recommendations : [];
-        const outcome: Outcome = presentation.event === 'reply' ? 'recommend' : 'abstain';
+        const outcome: Outcome =
+          presentation.event === 'reply'
+            ? 'recommend'
+            : presentation.event === 'clarification'
+              ? 'clarify'
+              : 'abstain';
         const constraints = question.expect === 'recommend' ? question.constraints : undefined;
         const matches =
           question.expect === 'recommend' && question.match
@@ -236,12 +251,17 @@ function setupAssistant() {
           correct:
             question.expect === 'abstain'
               ? outcome === 'abstain'
-              : outcome === 'recommend' && matches && constraintsOk,
+              : question.expect === 'clarify'
+                ? outcome === 'clarify'
+                : question.expect === 'resolve'
+                  ? outcome === 'recommend' || outcome === 'abstain'
+                  : outcome === 'recommend' && matches && constraintsOk,
           constraintsOk,
           firstStatusMs,
           totalMs: performance.now() - startedAt,
           groqCalls: calls,
           diagnosis: [
+            `plan=${JSON.stringify(run.plan ?? null)}`,
             `answerable=${run.answer.answerable}`,
             `recomendaciones del modelo=${run.answer.recommendations.length}`,
             `citas inválidas=${presentation.invalidCitations}`,
@@ -249,7 +269,7 @@ function setupAssistant() {
               run.toolResults
                 .map((execution) =>
                   execution.ok
-                    ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : execution.result.result ? 1 : 0}`
+                    ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : execution.result.result ? 1 : 0}${resultNames(execution)}`
                     : `error:${execution.error}`,
                 )
                 .join(', ') || 'ninguna'
@@ -423,6 +443,7 @@ describe.skipIf(!apiKey)('evaluación del asistente completo con Groq real', () 
       'merchant',
       'abstain',
       'injection',
+      'conversation',
     ];
     console.table(
       Object.fromEntries(

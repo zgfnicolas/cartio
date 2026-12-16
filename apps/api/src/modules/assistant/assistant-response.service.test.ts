@@ -491,3 +491,32 @@ describe('buildAssistantPresentation', () => {
     });
   });
 });
+
+describe('repregunta (#278)', () => {
+  it('rn30 la repregunta sale con sus opciones y sin texto del modelo', () => {
+    const presentation = buildAssistantPresentation({
+      question: 'algo para comer',
+      answer: modelAnswer([], false),
+      toolResults: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
+    });
+
+    expect(presentation).toEqual({
+      event: 'clarification',
+      data: { dimension: 'sort', options: ['price_asc', 'score'] },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+
+  it('rn30 una repregunta con valores fuera de la lista cerrada se descarta y se abstiene', () => {
+    const presentation = buildAssistantPresentation({
+      question: 'algo para comer',
+      answer: modelAnswer([], false),
+      toolResults: [],
+      clarification: { dimension: 'sort', options: ['price_asc', 'el más rico'] },
+    });
+
+    expect(presentation.event).toBe('abstention');
+  });
+});

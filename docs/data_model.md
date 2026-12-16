@@ -345,13 +345,15 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 | `customer_id` | UUID (FK `users`, RESTRICT) | No | Cliente que hizo la consulta |
 | `question` | TEXT (1..500 caracteres) | No | Pregunta, enviada a Groq y no registrada en los logs |
 | `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
-| `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa |
+| `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa. En una repregunta guarda `clarification:<dimensión>` |
+| `kind` | TEXT (`reply`, `abstention` o `clarification`) | No | Cómo terminó la consulta; las filas anteriores a #278 quedan como `reply` (CHECK `ck_assistant_queries_kind`) |
+| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens de Groq que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
 | `created_at` | TIMESTAMPTZ | No | Momento en que se reservó la consulta |
 
-- La cuota cuenta hasta 20 respuestas por día de negocio argentino, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una falla libera la reserva y no consume cupo.
+- La cuota cuenta hasta 20 respuestas (`reply` o `abstention`) por día de negocio argentino, un tope técnico de 40 filas completadas por día contando las repreguntas, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una repregunta no descuenta de las 20; una falla libera la reserva y no consume cupo.
 - Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
 - Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
-- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha. La ubicación no se guarda en esta tabla.
+- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día de todo el servidor (tope `ASSISTANT_DAILY_TOKEN_LIMIT`). La ubicación no se guarda en esta tabla.
 
 ## Políticas referenciales
 

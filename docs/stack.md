@@ -157,7 +157,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @vitejs/plugin-basic-ssl | `next dev --experimental-https` (`npm run dev:https`) |
 | @tailwindcss/vite | Next usa PostCSS: `@tailwindcss/postcss` |
 | @fontsource-variable/bricolage-grotesque, @fontsource-variable/inter, @fontsource/space-mono | `next/font/google`, servidas desde el propio sitio |
-| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial (RN-31). Lector propio del SSE (ADR 0013) |
+| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
 | eslint-config-next | Ver `@next/eslint-plugin-next` |
 | Jest (`next/jest`) | Vitest ya está en la API |
 | @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |

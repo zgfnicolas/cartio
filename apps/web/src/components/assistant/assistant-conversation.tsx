@@ -13,17 +13,29 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { chipVariants } from '@/components/ui/chip';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  answerLabel,
+  clarificationAnswers,
+  clarificationQuestion,
+  REFINEMENT_LABELS,
+} from '@/lib/assistant/assistant-clarification';
 import { formatCriteria } from '@/lib/assistant/assistant-explanation';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { routes } from '@/lib/routes';
 
-import { useAssistant } from './assistant-provider';
+import { useAssistant, type SendOptions } from './assistant-provider';
 import {
+  availableRefinements,
   phaseMessage,
   searchSummary,
   starterQuestions,
+  turnLabel,
   type AssistantTurn,
+  type FollowUp,
 } from './assistant-turns';
+
+// RN-31: desde acá la web avisa cuántas consultas con respuesta quedan hoy.
+const REMAINING_NOTICE_FROM = 5;
 
 const textLink =
   'inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
@@ -46,15 +58,52 @@ function StarterQuestions({ onUse }: { onUse: (question: string) => void }) {
   );
 }
 
+// Opciones de una repregunta o refinamientos de una respuesta: botones de acción, no filtros que se
+// alternan (por eso no llevan `aria-pressed`).
+function FollowUpChips({
+  label,
+  options,
+  disabled,
+  onChoose,
+}: {
+  label: string;
+  options: Array<{ key: string; text: string; followUp: FollowUp }>;
+  disabled: boolean;
+  onChoose: (followUp: FollowUp) => void;
+}) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((option) => (
+        <li key={option.key}>
+          <button
+            type="button"
+            className={chipVariants({ selected: false, className: 'min-h-11' })}
+            disabled={disabled}
+            onClick={() => onChoose(option.followUp)}
+          >
+            {option.text}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TurnView({
   turn,
+  isLast,
+  isBusy,
   onRetry,
   onCancel,
+  onFollowUp,
   onUseQuestion,
   onNavigate,
 }: {
   turn: AssistantTurn;
+  isLast: boolean;
+  isBusy: boolean;
   onRetry: (turn: AssistantTurn) => void;
+  onFollowUp: (turn: AssistantTurn, followUp: FollowUp) => void;
   onCancel: () => void;
   onUseQuestion: (question: string) => void;
   onNavigate: () => void;
@@ -64,7 +113,7 @@ function TurnView({
     <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[85%] rounded-md border-2 border-ink bg-ink px-3 py-2 text-white">
         <p className="sr-only">Tu pregunta</p>
-        <p className="break-words">{turn.question}</p>
+        <p className="break-words">{turnLabel(turn)}</p>
       </div>
 
       <div aria-busy={turn.state === 'pending'} className="flex flex-col gap-3">
@@ -102,6 +151,40 @@ function TurnView({
             <p className="text-xs text-ink-muted">
               Los datos de precios y puntajes salen de Cartio.
             </p>
+            {isLast && (
+              <FollowUpChips
+                label="Afinar la respuesta"
+                disabled={isBusy}
+                onChoose={(followUp) => onFollowUp(turn, followUp)}
+                options={availableRefinements(turn).map((refine) => ({
+                  key: refine,
+                  text: REFINEMENT_LABELS[refine],
+                  followUp: { kind: 'refine', refine },
+                }))}
+              />
+            )}
+          </>
+        )}
+
+        {turn.state === 'clarification' && (
+          <>
+            <AssistantProgress
+              steps={turn.steps}
+              status={{ kind: 'done', summary: searchSummary(turn.tools) }}
+            />
+            <p className="font-semibold break-words">{clarificationQuestion(turn.clarification)}</p>
+            {isLast && (
+              <FollowUpChips
+                label="Opciones"
+                disabled={isBusy}
+                onChoose={(followUp) => onFollowUp(turn, followUp)}
+                options={clarificationAnswers(turn.clarification).map((answer) => ({
+                  key: String(answer.value),
+                  text: answerLabel(answer),
+                  followUp: { kind: 'answer', answer },
+                }))}
+              />
+            )}
           </>
         )}
 
@@ -153,7 +236,8 @@ function TurnView({
  */
 export function AssistantConversation({ onNavigate }: { onNavigate: () => void }) {
   const user = useCurrentUser();
-  const { turns, isBusy, dailyLimitReached, announcement, send, cancel } = useAssistant();
+  const { turns, isBusy, dailyLimitReached, remainingToday, announcement, send, cancel } =
+    useAssistant();
   const fieldId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -190,10 +274,13 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
       ?.scrollIntoView?.({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [turns]);
 
-  function submit(question: string, retryTurnId?: string) {
-    if (retryTurnId) scrollToTurnRef.current = retryTurnId;
-    void send(question, retryTurnId).then((outcome) => {
-      if (outcome === 'reply' && getValues('question').trim() === question) {
+  function submit(question: string, options: SendOptions = {}) {
+    if (options.retryTurnId) scrollToTurnRef.current = options.retryTurnId;
+    void send(question, options).then((outcome) => {
+      if (
+        (outcome === 'reply' || outcome === 'clarification') &&
+        getValues('question').trim() === question
+      ) {
         reset({ question: '' });
       }
     });
@@ -230,7 +317,8 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
             <Sparkles aria-hidden="true" className="size-6 text-ink" />
             <h3 className="font-display text-xl font-bold">¿Qué querés encontrar?</h3>
             <p className="text-sm text-ink-muted">
-              Preguntá por comercios, platos o reseñas. Cada pregunta se responde por separado.
+              Preguntá por comercios, platos o reseñas. Después podés afinar la respuesta o
+              contestar lo que te repregunte.
             </p>
             <StarterQuestions onUse={fillQuestion} />
           </div>
@@ -245,9 +333,18 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
                 onCancel={cancel}
                 onNavigate={onNavigate}
                 onUseQuestion={fillQuestion}
+                isLast={turn.id === turns.at(-1)?.id}
+                isBusy={isBusy || !canSend}
+                // Un chip repite la pregunta original: el servidor aplica el cambio sobre su plan.
+                onFollowUp={(base, followUp) => {
+                  if (!isBusy && canSend) submit(base.question, { followUp });
+                }}
                 onRetry={(failedTurn) => {
                   if (failedTurn.state === 'error' && failedTurn.error.canRetry && !isBusy) {
-                    submit(failedTurn.question, failedTurn.id);
+                    submit(failedTurn.question, {
+                      retryTurnId: failedTurn.id,
+                      followUp: failedTurn.followUp,
+                    });
                   }
                 }}
               />
@@ -290,6 +387,16 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
           {dailyLimitReached && (
             <p className="mb-1 text-xs font-semibold">El límite diario ya se alcanzó.</p>
           )}
+          {!dailyLimitReached &&
+            remainingToday !== null &&
+            remainingToday > 0 &&
+            remainingToday <= REMAINING_NOTICE_FROM && (
+              <p className="mb-1 text-xs font-semibold">
+                {remainingToday === 1
+                  ? 'Te queda 1 consulta hoy.'
+                  : `Te quedan ${remainingToday} consultas hoy.`}
+              </p>
+            )}
 
           <form
             className="flex flex-col gap-1.5"

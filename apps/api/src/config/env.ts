@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { resolveDatabaseUrl } from '../db/database-url.ts';
+import { ASSISTANT_DAILY_TOKEN_LIMIT } from '../modules/assistant/assistant-quota.rules.ts';
 
 export type Env = {
   NODE_ENV: 'development' | 'test' | 'production';
@@ -16,6 +17,7 @@ export type Env = {
   LLM_MODEL: string;
   LLM_FALLBACK_MODEL: string;
   EMBEDDINGS_PRELOAD: boolean;
+  ASSISTANT_DAILY_TOKEN_LIMIT: number;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
@@ -76,6 +78,31 @@ function checkEmbeddingsPreload(raw: string | undefined): { value: boolean; prob
   if (value === undefined || value === '' || value === 'true') return { value: true };
   if (value === 'false') return { value: false };
   return { value: true, problem: 'tiene que ser true o false' };
+}
+
+// Tope diario de tokens del servidor para el asistente (RN-31, #278): cerca del límite gratuito de Groq.
+const DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT = ASSISTANT_DAILY_TOKEN_LIMIT;
+
+function checkAssistantDailyTokenLimit(raw: string | undefined): {
+  value: number;
+  problem?: string;
+} {
+  const text = raw?.trim();
+  if (text === undefined || text === '') return { value: DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT };
+  if (!isDigits(text)) {
+    return {
+      value: DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT,
+      problem: 'tiene que ser un número entero',
+    };
+  }
+  const limit = Number(text);
+  if (limit < 10_000 || limit > 100_000_000) {
+    return {
+      value: DEFAULT_ASSISTANT_DAILY_TOKEN_LIMIT,
+      problem: 'tiene que ser un número entre 10000 y 100000000',
+    };
+  }
+  return { value: limit };
 }
 
 function checkLlmModel(
@@ -143,6 +170,11 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
   const embeddingsPreload = checkEmbeddingsPreload(source.EMBEDDINGS_PRELOAD);
   if (embeddingsPreload.problem)
     problems.push(`- EMBEDDINGS_PRELOAD: ${embeddingsPreload.problem}`);
+
+  const assistantTokenLimit = checkAssistantDailyTokenLimit(source.ASSISTANT_DAILY_TOKEN_LIMIT);
+  if (assistantTokenLimit.problem) {
+    problems.push(`- ASSISTANT_DAILY_TOKEN_LIMIT: ${assistantTokenLimit.problem}`);
+  }
 
   // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
   const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
@@ -225,5 +257,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     LLM_MODEL: llmModel.value,
     LLM_FALLBACK_MODEL: llmFallbackModel.value,
     EMBEDDINGS_PRELOAD: embeddingsPreload.value,
+    ASSISTANT_DAILY_TOKEN_LIMIT: assistantTokenLimit.value,
   };
 }

@@ -24,6 +24,25 @@ describe('loadEnv', () => {
     assert.equal(env.LLM_MODEL, 'openai/gpt-oss-120b');
     assert.equal(env.LLM_FALLBACK_MODEL, 'openai/gpt-oss-20b');
     assert.equal(env.EMBEDDINGS_PRELOAD, true);
+    assert.equal(env.ASSISTANT_DAILY_TOKEN_LIMIT, 150_000);
+  });
+
+  it('ASSISTANT_DAILY_TOKEN_LIMIT acepta un entero dentro del rango y rechaza lo demás sin exponerlo (#278)', () => {
+    assert.equal(
+      loadEnv({ ASSISTANT_DAILY_TOKEN_LIMIT: '90000' }).ASSISTANT_DAILY_TOKEN_LIMIT,
+      90_000,
+    );
+    assert.equal(loadEnv({ ASSISTANT_DAILY_TOKEN_LIMIT: '' }).ASSISTANT_DAILY_TOKEN_LIMIT, 150_000);
+    for (const invalid of ['mucho', '12.5', '-1', '9999', '100000001']) {
+      assert.throws(
+        () => loadEnv({ ASSISTANT_DAILY_TOKEN_LIMIT: invalid }),
+        (error: Error) => {
+          assert.match(error.message, /- ASSISTANT_DAILY_TOKEN_LIMIT: /);
+          assert.ok(!error.message.includes(invalid));
+          return true;
+        },
+      );
+    }
   });
 
   it('EMBEDDINGS_PRELOAD acepta false para desactivar la precarga y rechaza otro valor sin exponerlo (#266)', () => {

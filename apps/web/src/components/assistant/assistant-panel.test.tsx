@@ -814,3 +814,216 @@ describe('AssistantPanel · escritorio', () => {
     restore();
   });
 });
+
+/** Responde a cada pedido con el siguiente cuerpo SSE y guarda lo que mandó la web. */
+function installQueue(responses: string[]) {
+  const bodies: Array<Record<string, unknown>> = [];
+  server.use(
+    http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return sse(responses[Math.min(bodies.length, responses.length) - 1] ?? '');
+    }),
+  );
+  return bodies;
+}
+
+const cafeReply = (extra: Record<string, unknown> = {}) =>
+  sseEvent('reply', {
+    message: 'Encontré una opción en Cartio.',
+    recommendations: [
+      {
+        ...card(merchantId, 'Café Sur'),
+        typeSlug: 'cafe',
+        menuItem: {
+          menuItemId: menuItemId,
+          name: 'Café con leche',
+          description: null,
+          priceCents: 350000,
+          averageScore: 4.5,
+          reviewCount: 8,
+          adjustedScore: 4.4,
+        },
+      },
+    ],
+    criteria: { kind: 'dish' },
+    ...extra,
+  });
+
+const menuItemId = '33333333-3333-4333-8333-333333333333';
+
+describe('AssistantPanel · conversación (#278)', () => {
+  it('rn30 la segunda pregunta lleva las últimas vueltas con los ids que salieron del servidor', async () => {
+    installProfile();
+    const bodies = installQueue([cafeReply(), cafeReply()]);
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+    await screen.findByText('Encontré una opción en Cartio.');
+    await ask(user, 'Y algo dulce');
+    await waitFor(() => expect(bodies).toHaveLength(2));
+
+    expect(bodies[0]).toEqual({ question: '¿Dónde hay café?' });
+    expect(bodies[1]).toEqual({
+      question: 'Y algo dulce',
+      history: [
+        {
+          question: '¿Dónde hay café?',
+          outcome: 'reply',
+          merchantIds: [merchantId],
+          menuItemIds: [menuItemId],
+          criteria: { kind: 'dish' },
+        },
+      ],
+    });
+  });
+
+  it('hu11 "Más barato" repite la pregunta original con el refinamiento y muestra el chip como burbuja', async () => {
+    installProfile();
+    const bodies = installQueue([
+      cafeReply(),
+      cafeReply({ criteria: { kind: 'dish', sort: 'price_asc' } }),
+    ]);
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+    await screen.findByText('Encontré una opción en Cartio.');
+    const chips = screen.getByRole('list', { name: 'Afinar la respuesta' });
+    expect(
+      within(chips)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Más barato', 'Abierto ahora']);
+    await user.click(within(chips).getByRole('button', { name: 'Más barato' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toMatchObject({ question: '¿Dónde hay café?', refine: 'cheaper' });
+    expect(bodies[1]?.history).toHaveLength(1);
+    // La burbuja del cliente dice lo que tocó, no repite la pregunta.
+    expect(await screen.findAllByText('Más barato')).not.toHaveLength(0);
+    // Los chips quedan solo debajo de la última respuesta, y el que ya se aplicó se oculta.
+    await waitFor(() =>
+      expect(screen.getAllByRole('list', { name: 'Afinar la respuesta' })).toHaveLength(1),
+    );
+    const remaining = within(screen.getByRole('list', { name: 'Afinar la respuesta' }));
+    expect(remaining.queryByRole('button', { name: 'Más barato' })).toBeNull();
+    expect(remaining.getByRole('button', { name: 'Abierto ahora' })).toBeTruthy();
+  });
+
+  it('oculta el refinamiento que la búsqueda ya aplicó', async () => {
+    installProfile();
+    installQueue([cafeReply({ criteria: { kind: 'dish', openNow: true } })]);
+    const { user } = await openPanel();
+
+    await ask(user, 'Café abierto');
+
+    const chips = within(await screen.findByRole('list', { name: 'Afinar la respuesta' }));
+    expect(chips.queryByRole('button', { name: 'Abierto ahora' })).toBeNull();
+    expect(chips.getByRole('button', { name: 'Más barato' })).toBeTruthy();
+  });
+
+  it('rn30 la repregunta arma el texto y los chips con valores cerrados y pasa axe', async () => {
+    installProfile();
+    installQueue([
+      sseEvent('clarification', {
+        dimension: 'sort',
+        options: ['price_asc', 'score'],
+        remainingToday: 20,
+      }),
+    ]);
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, 'algo para comer');
+
+    // Una vez en la conversación y otra en la región que lee el lector de pantalla.
+    expect(await screen.findAllByText('¿Priorizo precio o puntaje?')).toHaveLength(2);
+    const options = within(screen.getByRole('list', { name: 'Opciones' }));
+    expect(options.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Más barato',
+      'Mejor puntuado',
+    ]);
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('tocar una opción manda la respuesta con la pregunta original y deja los chips solo en la última vuelta', async () => {
+    installProfile();
+    const bodies = installQueue([
+      sseEvent('clarification', { dimension: 'sort', options: ['price_asc', 'score'] }),
+      cafeReply(),
+    ]);
+    const { user } = await openPanel();
+
+    await ask(user, 'algo para comer');
+    await user.click(await screen.findByRole('button', { name: 'Mejor puntuado' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toEqual({
+      question: 'algo para comer',
+      history: [{ question: 'algo para comer', outcome: 'clarification', dimension: 'sort' }],
+      clarificationAnswer: { dimension: 'sort', value: 'score' },
+    });
+    await screen.findByText('Encontré una opción en Cartio.');
+    expect(screen.queryByRole('list', { name: 'Opciones' })).toBeNull();
+  });
+
+  it.each([
+    [5, 'Te quedan 5 consultas hoy.'],
+    [1, 'Te queda 1 consulta hoy.'],
+  ])('rn31 con %i restantes avisa "%s"', async (remainingToday, notice) => {
+    installProfile();
+    installQueue([cafeReply({ remainingToday })]);
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+
+    expect(await screen.findByText(notice)).toBeTruthy();
+  });
+
+  it('rn31 con más de 5 restantes no muestra el contador', async () => {
+    installProfile();
+    installQueue([cafeReply({ remainingToday: 6 })]);
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+    await screen.findByText('Encontré una opción en Cartio.');
+
+    expect(screen.queryByText(/Te quedan|Te queda/)).toBeNull();
+  });
+
+  it('rn31 el tope técnico de pedidos explica que se vuelve mañana y bloquea el envío', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () => problem(429, 'assistant_request_limit')),
+    );
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+
+    expect((await screen.findAllByText(/máximo de pedidos de hoy/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('textbox', { name: /Tu pregunta/ }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  it('reintentar un refinamiento que falló conserva el refinamiento y el contexto', async () => {
+    installProfile();
+    let calls = 0;
+    const bodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        calls += 1;
+        if (calls === 2) return problem(503, 'assistant_provider_rate_limited');
+        return sse(cafeReply());
+      }),
+    );
+    const { user } = await openPanel();
+
+    await ask(user, '¿Dónde hay café?');
+    await user.click(await screen.findByRole('button', { name: 'Más barato' }));
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(3));
+    expect(bodies[2]).toMatchObject({ question: '¿Dónde hay café?', refine: 'cheaper' });
+    expect(bodies[2]?.history).toHaveLength(1);
+  });
+});

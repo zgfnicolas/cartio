@@ -1,3 +1,8 @@
+import type {
+  AssistantClarificationAnswer,
+  AssistantClarificationDimension,
+  AssistantRefinement,
+} from '@cartio/shared';
 import { byteLength } from './assistant-loop.rules.ts';
 import { assistantPlanSchema, type AssistantPlan } from './assistant-plan.schema.ts';
 
@@ -101,4 +106,88 @@ export function needsRefinement(
   failed: boolean,
 ): boolean {
   return plan.intent === 'merchant_info' || failed || resultCount === 0;
+}
+
+export type PlanPatch = {
+  clarificationAnswer?: AssistantClarificationAnswer | undefined;
+  refine?: AssistantRefinement | undefined;
+};
+
+/** Plan mínimo cuando el modelo no devolvió uno válido pero hay un parche que aplicar. */
+export function fallbackPlan(question: string): AssistantPlan {
+  return assistantPlanSchema.parse({ intent: 'dish', query: question.slice(0, 200) });
+}
+
+// #278: el parche lo decide el servidor, no el modelo. Cada respuesta a una repregunta o refinamiento
+// toca solo el filtro que nombra.
+/** Aplica la opción elegida o el refinamiento sobre el plan. No modifica el plan recibido. */
+export function applyPlanPatch(plan: AssistantPlan, patch: PlanPatch): AssistantPlan {
+  const next: AssistantPlan = { ...plan, filters: { ...plan.filters } };
+  delete next.clarification;
+
+  const answer = patch.clarificationAnswer;
+  if (answer) {
+    switch (answer.dimension) {
+      case 'sort':
+        next.sort = answer.value;
+        // El precio es de los platos: ordenar comercios por precio no hace nada, se busca el plato.
+        if (answer.value === 'price_asc' && next.intent === 'merchant') next.intent = 'dish';
+        if (answer.value === 'distance') next.near = true;
+        break;
+      case 'service':
+        // "dine_in" es "para comer ahí": no filtra.
+        if (answer.value === 'dine_in') delete next.filters.services;
+        else next.filters.services = [answer.value];
+        break;
+      case 'type':
+        next.filters.type = answer.value;
+        break;
+      case 'moment':
+        if (answer.value === 'open_now') next.filters.openNow = true;
+        else {
+          delete next.filters.openNow;
+          delete next.filters.at;
+        }
+        break;
+      case 'price_range':
+        next.filters.priceRanges = [answer.value];
+        break;
+    }
+  }
+
+  switch (patch.refine) {
+    case 'cheaper':
+      if (plan.intent === 'merchant') next.filters.priceRanges = [1, 2];
+      else next.sort = 'price_asc';
+      break;
+    case 'open_now':
+      next.filters.openNow = true;
+      delete next.filters.at;
+      break;
+    case 'near':
+      next.near = true;
+      break;
+    case undefined:
+      break;
+  }
+  return next;
+}
+
+export type PlannedClarification = {
+  dimension: AssistantClarificationDimension;
+  options: Array<string | number>;
+};
+
+/**
+ * Opciones de la repregunta que el servidor puede ofrecer: "más cerca" necesita ubicación. Con menos
+ * de dos opciones no hay repregunta.
+ */
+export function usableClarification(
+  clarification: NonNullable<AssistantPlan['clarification']>,
+  hasLocation: boolean,
+): PlannedClarification | undefined {
+  const options = clarification.options.filter(
+    (value) => hasLocation || !(clarification.dimension === 'sort' && value === 'distance'),
+  );
+  return options.length >= 2 ? { dimension: clarification.dimension, options } : undefined;
 }

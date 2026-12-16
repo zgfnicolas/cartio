@@ -875,6 +875,127 @@ describe('createAssistantLoopService', () => {
       expect(calls.searchMerchants).not.toHaveBeenCalled();
     });
 
+    describe('conversación (#278)', () => {
+      const clarifying = {
+        intent: 'dish',
+        query: 'algo',
+        clarification: { dimension: 'sort', options: ['price_asc', 'score', 'distance'] },
+      };
+
+      it('rn31 una repregunta corta con una sola llamada, sin herramientas ni redacción', async () => {
+        const { service, requests, calls } = setupWithPlan([plan(clarifying)]);
+
+        const result = await service.run({ question: 'algo para comer' });
+
+        expect(requests).toHaveLength(1);
+        expect(result.clarification).toEqual({
+          dimension: 'sort',
+          options: ['price_asc', 'score'], // sin ubicación no se ofrece "más cerca"
+        });
+        expect(result.toolCalls).toBe(0);
+        expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      });
+
+      it('con ubicación ofrece también la opción de distancia', async () => {
+        const { service } = setupWithPlan([plan(clarifying)]);
+
+        const result = await service.run({ question: 'algo para comer', location: LOCATION });
+
+        expect(result.clarification?.options).toEqual(['price_asc', 'score', 'distance']);
+      });
+
+      it('rn31 si no se permite repreguntar, busca con la intención del plan', async () => {
+        const { service, calls } = setupWithPlan([
+          plan(clarifying),
+          noToolMessage(),
+          finalMessage(ANSWER),
+        ]);
+
+        const result = await service.run({ question: 'algo para comer' }, undefined, undefined, {
+          allowClarification: false,
+        });
+
+        expect(result.clarification).toBeUndefined();
+        expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+      });
+
+      it('rn31 responder una repregunta no abre otra: aplica la opción al plan y busca', async () => {
+        const { service, calls } = setupWithPlan([
+          plan(clarifying),
+          noToolMessage(),
+          finalMessage(ANSWER),
+        ]);
+
+        const result = await service.run({
+          question: 'algo para comer',
+          history: [{ question: 'algo para comer', outcome: 'clarification' }],
+          clarificationAnswer: { dimension: 'sort', value: 'price_asc' },
+        });
+
+        expect(result.clarification).toBeUndefined();
+        expect(result.plan?.sort).toBe('price_asc');
+        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
+          sort: 'price_asc',
+        });
+      });
+
+      it('refinar con "más barato" re-planifica y ordena por precio', async () => {
+        const { service, calls } = setupWithPlan([
+          plan({ intent: 'dish', query: 'milanesa', sort: 'score' }),
+          noToolMessage(),
+          finalMessage(ANSWER),
+        ]);
+
+        await service.run({
+          question: 'una milanesa',
+          history: [{ question: 'una milanesa', outcome: 'reply' }],
+          refine: 'cheaper',
+        });
+
+        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
+          query: 'milanesa',
+          sort: 'price_asc',
+        });
+      });
+
+      it('si el plan del modelo no es válido, el refinamiento igual se aplica sobre un plan mínimo', async () => {
+        const { service, calls } = setupWithPlan([
+          finalMessage('esto no es JSON'),
+          noToolMessage(),
+          finalMessage(ANSWER),
+        ]);
+
+        await service.run({
+          question: 'una milanesa',
+          history: [{ question: 'una milanesa', outcome: 'reply' }],
+          refine: 'open_now',
+        });
+
+        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
+          openNow: true,
+        });
+      });
+
+      it('rn30 el contexto viaja como dato antes de la pregunta, en el plan y en la búsqueda', async () => {
+        const { service, requests } = setupWithPlan([
+          plan({ intent: 'dish', query: 'milanesa' }),
+          noToolMessage(),
+          finalMessage(ANSWER),
+        ]);
+        const contextBlock = '<conversation_context>[]</conversation_context>';
+
+        await service.run({ question: 'y más barato' }, undefined, undefined, { contextBlock });
+
+        const planMessages = requests[0]?.messages ?? [];
+        expect(planMessages.map((message) => message.role)).toEqual(['system', 'user', 'user']);
+        expect(planMessages[1]?.content).toBe(contextBlock);
+        expect(planMessages[2]?.content).toBe('y más barato');
+        expect(requests.at(-1)?.messages.some((message) => message.content === contextBlock)).toBe(
+          true,
+        );
+      });
+    });
+
     it('rn31 si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({ intent: 'merchant', query: 'parrilla' }),

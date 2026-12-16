@@ -91,6 +91,7 @@ export function createMerchantAssistantService({
         rows.map((row) => [
           row.merchantId,
           {
+            name: row.name,
             typeSlug: merchantTypeSchema.parse(row.typeSlug),
             priceRange: row.priceRange,
             openNow: isOpenNow(row.openingHours, clock),

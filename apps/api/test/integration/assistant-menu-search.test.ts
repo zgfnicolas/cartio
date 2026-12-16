@@ -240,4 +240,26 @@ describe('búsqueda de platos del asistente en PostgreSQL', () => {
 
     expect(results.map((row) => row.name)).toEqual(['Milanesa simple', 'Milanesa completa']);
   });
+
+  it('rn30 el contexto de la conversación solo recupera los platos que siguen visibles (#278)', async () => {
+    const merchant = await createMerchant(db);
+    const inactive = await createMerchant(db, { active: false });
+    const visible = await createDish(merchant, 'Milanesa visible');
+    const archived = await createDish(merchant, 'Milanesa archivada', { archivedAt: new Date() });
+    const soldOut = await createDish(merchant, 'Milanesa agotada', { available: false });
+    const ofInactive = await createDish(inactive, 'Milanesa de comercio desactivado');
+
+    const found = await service.getAvailableByIds([
+      visible.id,
+      archived.id,
+      soldOut.id,
+      ofInactive.id,
+      randomUUID(),
+    ]);
+
+    expect(found).toEqual([
+      { menuItemId: visible.id, merchantId: merchant.id, name: 'Milanesa visible' },
+    ]);
+    expect(await service.getAvailableByIds([])).toEqual([]);
+  });
 });
