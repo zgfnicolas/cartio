@@ -17,6 +17,6 @@ En `buildAssistantPresentation`, un solo id inválido o repetido descarta toda l
 
 ## Fases
 1. **Contrato (hecha).** Esquemas, exportaciones y tests en `packages/shared`.
-2. **API.** Respuesta del modelo, prompt, validación parcial, motivos, criterios y orden por distancia.
-3. **Web.** Resumen, línea de motivos y formateadores.
-4. **Cierre.** Docs, CHANGELOG, `eval:assistant` (por tandas), `/evaluate`, commit y PR.
+2. **API (hecha).** Respuesta del modelo, prompt, validación parcial, motivos, criterios y orden por distancia.
+3. **Web (hecha).** Resumen, línea de motivos y formateadores. `planCriteria` solo informa los filtros que el servidor aplicó.
+4. **Cierre (hecha, salvo la medición).** Docs (RN-30, `sad.md`, `screens.md`) y CHANGELOG. Quedan `eval:assistant` por tandas (lo corre el usuario, con su clave) y `/evaluate`.
