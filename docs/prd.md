@@ -179,7 +179,8 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Dado un cliente que ya obtuvo 20 respuestas en el día, que ya tiene una consulta en curso o que hizo 3 en el último minuto, entonces se rechaza con un 429 (RN-31, RNF-08).
 - Dado que el proveedor de IA está saturado, o que el servidor llegó a su tope diario de tokens, entonces ve que el asistente llegó a su límite y la consulta no se descuenta. Un cliente que gasta 25.000 tokens en el día recibe un 429 (RN-31).
 - Dada una pregunta muy abierta ("algo para comer"), cuando el asistente necesita aclarar, entonces repregunta con 2 a 4 opciones cerradas que se tocan como chips; la repregunta no descuenta de las 20 consultas, y después de 2 repreguntas seguidas tiene que recomendar o abstenerse (RN-31).
-- Dada una respuesta, cuando toco "Más barato" o "Abierto ahora", entonces el asistente repite la búsqueda con ese cambio y cuenta como una consulta con respuesta (RN-31). "Cerca mío" se suma con la ubicación (#279).
+- Dada una respuesta, cuando toco "Más barato", "Abierto ahora" o "Cerca mío" (si activé la ubicación), entonces el asistente repite la búsqueda con ese cambio y cuenta como una consulta con respuesta (RN-31, #279).
+- Dado el asistente, cuando activo "Usar mi ubicación" tras la explicación previa, entonces la ubicación aproximada (~100 m, solo en memoria) viaja con la pregunta y las tarjetas muestran la distancia; si la niego o falla el GPS, el asistente sigue funcionando igual y, si pregunto por cercanía sin ubicación, responde que la necesita en lugar de abstenerse sin explicar (#279, RNF-09).
 - Dado un cliente con 5 consultas con respuesta o menos por usar hoy, entonces ve "Te quedan N consultas hoy"; con 40 pedidos en el día, contando las repreguntas, se rechaza con un 429 (RN-31).
 - El asistente avisa que las preguntas las procesa un proveedor externo de IA.
 

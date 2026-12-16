@@ -50,9 +50,9 @@ export function createMerchantAssistantService({
   now = () => new Date(),
   timeZone = 'America/Argentina/Buenos_Aires',
 }: Dependencies) {
-  // Los filtros del comercio, ya en la forma del repositorio. RN-40/RN-41 para el horario.
+  // Los filtros del comercio, ya en la forma del repositorio. RN-40/RN-41 para el horario y RNF-09 para ubicación.
   function catalogFilters(input: MerchantAssistantFilterInput, location?: MerchantLocation) {
-    const roundedLocation = input.near && location ? roundLocationTo100m(location) : undefined;
+    const roundedLocation = location ? roundLocationTo100m(location) : undefined;
     const openAtWeekMinute = resolveOpenAtWeekMinute({
       moment: input.at,
       openNow: input.openNow,
@@ -77,7 +77,7 @@ export function createMerchantAssistantService({
       input: MerchantAssistantFilterInput,
       location?: MerchantLocation,
     ): Promise<string[] | undefined> {
-      const filters = catalogFilters(input, location);
+      const filters = catalogFilters(input, input.near ? location : undefined);
       const restricts = Object.keys(filters).some((key) => key !== 'radiusMeters');
       if (!restricts) return undefined;
       return repository.findEligibleIds(filters, ELIGIBLE_MERCHANTS_LIMIT);
@@ -108,6 +108,7 @@ export function createMerchantAssistantService({
       const { primary, fuzzy } = await repository.searchActive({
         ...(text !== '' && { text }),
         ...filters,
+        near: input.near,
         limit: input.limit,
         candidateLimit:
           input.near || text !== '' ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,

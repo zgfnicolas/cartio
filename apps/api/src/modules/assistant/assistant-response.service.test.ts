@@ -490,6 +490,93 @@ describe('buildAssistantPresentation', () => {
       discardedRecommendations: 0,
     });
   });
+
+  it('rn30 explica que necesita la ubicación cuando la búsqueda falló por location_unavailable (#279)', () => {
+    const result = buildAssistantPresentation({
+      question: '¿Qué hay cerca mío?',
+      answer: modelAnswer([], false),
+      toolResults: [{ ok: false, error: 'location_unavailable' }],
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: {
+        message: 'Necesito tu ubicación para buscar cerca tuyo',
+        reason: 'location_required',
+      },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+
+  it('rn30 conserva distanceMeters en tarjetas de comercios y platos cuando hay ubicación, incluso con near=false (#279)', () => {
+    const resultsWithDistance: AssistantToolExecution[] = [
+      {
+        ok: true,
+        tool: 'search_merchants',
+        result: {
+          results: [
+            {
+              merchantId: MERCHANT_A,
+              slug: 'la-esquina',
+              name: 'La Esquina',
+              typeSlug: 'cafe',
+              averageScore: 4.5,
+              reviewCount: 8,
+              isNew: false,
+              adjustedScore: 4.3,
+              openNow: true,
+              distanceMeters: 420,
+            },
+          ],
+        },
+      },
+      {
+        ok: true,
+        tool: 'search_menu_items',
+        result: {
+          results: [
+            {
+              menuItemId: MENU_A,
+              merchantId: MERCHANT_B,
+              merchantSlug: 'el-horno',
+              merchantName: 'El Horno',
+              name: 'Milanesa',
+              description: null,
+              priceCents: 9000,
+              averageScore: 4.4,
+              reviewCount: 5,
+              isNew: false,
+              adjustedScore: 4.2,
+              similarity: 0.9,
+              distanceMeters: 850,
+            },
+          ],
+        },
+      },
+    ];
+
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+      ]),
+      toolResults: resultsWithDistance,
+      plan: {
+        intent: 'dish',
+        filters: {},
+        sort: 'relevance',
+        near: false,
+      },
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      expect(result.data.recommendations[0]?.distanceMeters).toBe(420);
+      expect(result.data.recommendations[1]?.distanceMeters).toBe(850);
+    }
+  });
 });
 
 describe('repregunta (#278)', () => {

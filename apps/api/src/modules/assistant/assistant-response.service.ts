@@ -16,6 +16,7 @@ import type {
 
 const REPLY_MESSAGE = 'Soy la IA de Cartio. Encontré estas opciones para vos.';
 const ABSTENTION_MESSAGE = 'No encontré eso en Cartio';
+const LOCATION_REQUIRED_MESSAGE = 'Necesito tu ubicación para buscar cerca tuyo';
 
 type MerchantEvidence = Omit<AssistantRecommendationCard, 'menuItem' | 'reviews'>;
 type MenuItemEvidence = {
@@ -269,6 +270,12 @@ function shouldRankByScore(question: string): boolean {
   return /\b(?:mejor(?:es)?|más puntuad[oa]s?)\b/iu.test(question);
 }
 
+function hasLocationUnavailable(toolResults: readonly AssistantToolExecution[]): boolean {
+  return toolResults.some(
+    (execution) => !execution.ok && execution.error === 'location_unavailable',
+  );
+}
+
 function abstention(discardedRecommendations: number): AssistantPresentation {
   return {
     event: 'abstention',
@@ -319,7 +326,18 @@ export function buildAssistantPresentation({
       discardedRecommendations: 0,
     };
   }
-  if (!answer.answerable) return abstention(0);
+  // RN-30: si la búsqueda falló por falta de ubicación, explicamos el motivo con texto fijo del servidor.
+  if (!answer.answerable) {
+    if (hasLocationUnavailable(toolResults)) {
+      return {
+        event: 'abstention',
+        data: { message: LOCATION_REQUIRED_MESSAGE, reason: 'location_required' },
+        invalidCitations: false,
+        discardedRecommendations: 0,
+      };
+    }
+    return abstention(0);
+  }
 
   const evidence = collectEvidence(toolResults);
   const merchantIds = new Set<string>();

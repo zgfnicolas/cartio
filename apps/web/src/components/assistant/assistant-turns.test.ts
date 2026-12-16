@@ -182,6 +182,16 @@ describe('availableRefinements (#278)', () => {
       availableRefinements(replyTurn('1', { followUp: { kind: 'refine', refine: 'open_now' } })),
     ).toEqual(['cheaper']);
   });
+
+  it('rn31 ofrece "near" solo cuando hay ubicación activa y no se buscó por cercanía (#279)', () => {
+    expect(availableRefinements(replyTurn('1'), true)).toEqual(['cheaper', 'open_now', 'near']);
+    expect(
+      availableRefinements(replyTurn('1', { criteria: { kind: 'merchant', near: true } }), true),
+    ).toEqual(['cheaper', 'open_now']);
+    expect(
+      availableRefinements(replyTurn('1', { followUp: { kind: 'refine', refine: 'near' } }), true),
+    ).toEqual(['cheaper', 'open_now']);
+  });
 });
 
 describe('turnLabel (#278)', () => {
@@ -190,6 +200,9 @@ describe('turnLabel (#278)', () => {
     expect(
       turnLabel({ question: 'un café', followUp: { kind: 'refine', refine: 'cheaper' } }),
     ).toBe('Más barato');
+    expect(turnLabel({ question: 'un café', followUp: { kind: 'refine', refine: 'near' } })).toBe(
+      'Cerca mío',
+    );
     expect(
       turnLabel({
         question: 'algo',

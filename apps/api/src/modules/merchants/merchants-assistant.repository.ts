@@ -31,6 +31,7 @@ export type MerchantAssistantSearchFilters = {
   services?: readonly string[];
   paymentMethods?: readonly string[];
   location?: MerchantLocation;
+  near?: boolean;
   radiusMeters: number;
   limit: number;
   candidateLimit: number;
@@ -69,10 +70,11 @@ export function createMerchantAssistantRepository(db: Db) {
       const origin = filters.location
         ? sql`ST_SetSRID(ST_MakePoint(${filters.location.longitude}, ${filters.location.latitude}), 4326)::geography`
         : undefined;
-      const distanceKnn = origin
+      const filterByRadius = origin !== undefined && (filters.near ?? true);
+      const distanceKnn = filterByRadius
         ? sql`(${merchants.location}::geography) <-> ${origin}`
         : undefined;
-      if (origin) {
+      if (filterByRadius) {
         conditions.push(
           sql`ST_DWithin((${merchants.location}::geography), ${origin}, ${filters.radiusMeters})`,
         );

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
 };
 
-const lastUpdated = { iso: '2026-12-13', label: '13 de diciembre de 2026' };
+const lastUpdated = { iso: '2026-12-16', label: '16 de diciembre de 2026' };
 
 const sections = [
   { id: 'responsable', title: 'Quién es responsable de tus datos' },
@@ -124,13 +124,14 @@ export default function TermsPage() {
           El texto de tu pregunta y los datos públicos necesarios para responder se envían a{' '}
           <strong>Groq</strong>. No enviamos tu nombre, email ni tus coordenadas. Si usás una
           búsqueda cercana, Groq puede recibir la distancia calculada hasta los Comercios; la API
-          usa tu ubicación solo para esa búsqueda y no la guarda. No detectamos automáticamente los
+          usa tu ubicación solo para esa consulta y no la guarda. No detectamos automáticamente los
           datos personales que escribas, así que evitá incluir información que no quieras compartir.
         </p>
         <p>
-          <strong>Tu ubicación</strong> se usa solo para ordenar los Comercios por cercanía y para
-          validar la visita cuando escaneás el QR del Comercio. No la guardamos y nunca viaja en las
-          direcciones (URL) de la app.
+          <strong>Tu ubicación</strong> se usa solo cuando la activás para ordenar los Comercios por
+          cercanía, buscar en el asistente y mostrar distancias, o para validar la visita cuando
+          escaneás el QR del Comercio. No la guardamos y nunca viaja en las direcciones (URL) de la
+          app.
         </p>
       </Section>
 

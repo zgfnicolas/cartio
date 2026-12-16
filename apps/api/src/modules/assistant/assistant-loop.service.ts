@@ -202,6 +202,39 @@ function toFinalMessages(
   return conversation;
 }
 
+function shouldExposeDistanceToModel(name: AssistantToolName, rawArgs: unknown): boolean {
+  if (typeof rawArgs !== 'object' || rawArgs === null) return false;
+  const record = rawArgs as Record<string, unknown>;
+  if (name === 'search_merchants') return record.near === true;
+  if (name === 'search_menu_items') return record.near === true || record.sort === 'distance';
+  return false;
+}
+
+function omitDistance<T extends { distanceMeters?: number }>(row: T): Omit<T, 'distanceMeters'> {
+  const copy = { ...row };
+  delete copy.distanceMeters;
+  return copy;
+}
+
+// RNF-09: Groq solo recibe distancias cuando la búsqueda filtra u ordena por cercanía;
+// las tarjetas del servidor conservan `distanceMeters` en `result.toolResults`.
+function stripDistanceForModel(execution: AssistantToolExecution): AssistantToolExecution {
+  if (!execution.ok) return execution;
+  if (execution.tool === 'search_merchants') {
+    return {
+      ...execution,
+      result: { results: execution.result.results.map(omitDistance) },
+    };
+  }
+  if (execution.tool === 'search_menu_items') {
+    return {
+      ...execution,
+      result: { results: execution.result.results.map(omitDistance) },
+    };
+  }
+  return execution;
+}
+
 function getToolName(name: string): AssistantToolName | undefined {
   return ASSISTANT_TOOL_DEFINITIONS.find((definition) => definition.name === name)?.name;
 }
@@ -304,7 +337,10 @@ export function createAssistantLoopService({
       };
     }
 
-    const modelContent = serializeToolResult(execution);
+    const modelExecution = shouldExposeDistanceToModel(name, args.value)
+      ? execution
+      : stripDistanceForModel(execution);
+    const modelContent = serializeToolResult(modelExecution);
     if (byteLength(modelContent) > MAX_TOOL_RESULT_BYTES) {
       const bounded = createErrorToolResult('result_too_large');
       return { execution: bounded, modelContent: serializeToolResult(bounded), failed: false };
@@ -477,6 +513,14 @@ export function createAssistantLoopService({
         const base = requested ?? (planning && hasPatch ? fallbackPlan(input.question) : undefined);
         const plan = base && hasPatch ? applyPlanPatch(base, patch) : base;
         if (plan) result.plan = plan;
+        // RN-30, RN-31: si el plan pide cercanía o distancia y falta la ubicación, cortamos antes
+        // de repreguntar o gastar más rondas en Groq.
+        if (plan && (plan.near || plan.sort === 'distance') && !input.location) {
+          await onProgress?.('searching');
+          result.toolResults.push(createErrorToolResult('location_unavailable'));
+          result.answer = { answerable: false, message: '', recommendations: [] };
+          return result;
+        }
         // RN-31: se repregunta solo si la cuota lo permite y no se está contestando otra repregunta.
         const clarification =
           requested?.clarification && allowClarification && !hasPatch

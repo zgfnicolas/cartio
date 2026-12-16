@@ -1061,5 +1061,91 @@ describe('createAssistantLoopService', () => {
       expect(result.plan?.intent).toBe('dish');
       expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
     });
+
+    it('rn31 corta temprano sin gastar rondas cuando el plan pide near=true y falta ubicación (#279)', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'merchant', near: true, sort: 'relevance' }),
+      ]);
+
+      const result = await service.run({ question: 'cafés cerca mío' });
+
+      expect(requests).toHaveLength(1);
+      expect(calls.searchMerchants).not.toHaveBeenCalled();
+      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(result.toolFailures).toBe(false);
+      expect(result.toolResults).toEqual([{ ok: false, error: 'location_unavailable' }]);
+      expect(result.answer.answerable).toBe(false);
+    });
+
+    it('rn31 corta temprano sin gastar rondas cuando el plan pide sort=distance y falta ubicación (#279)', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({
+          intent: 'dish',
+          query: 'café',
+          near: false,
+          sort: 'distance',
+          clarification: { dimension: 'type', options: ['cafe', 'bakery'] },
+        }),
+      ]);
+
+      const result = await service.run({ question: 'café más cerca' });
+
+      expect(requests).toHaveLength(1);
+      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(result.clarification).toBeUndefined();
+      expect(result.toolResults).toEqual([{ ok: false, error: 'location_unavailable' }]);
+    });
+
+    it('rnf09 cuando near=false y sort!=distance omite distanceMeters hacia Groq pero lo conserva en toolResults (#279)', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'merchant', near: false, sort: 'relevance' }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchMerchants).mockResolvedValueOnce({
+        results: [
+          {
+            merchantId: MERCHANT_ID,
+            slug: 'la-esquina',
+            name: 'La Esquina',
+            typeSlug: 'cafe',
+            averageScore: 4.5,
+            reviewCount: 8,
+            isNew: false,
+            adjustedScore: 4.3,
+            openNow: true,
+            distanceMeters: 650,
+          },
+        ],
+      });
+
+      const result = await service.run({ question: '¿Dónde hay café?', location: LOCATION });
+
+      expect(result.toolResults[0]).toMatchObject({
+        ok: true,
+        tool: 'search_merchants',
+        result: { results: [expect.objectContaining({ distanceMeters: 650 })] },
+      });
+      const lastRequest = requests.at(-1);
+      expect(JSON.stringify(lastRequest)).not.toContain('distanceMeters');
+      expect(JSON.stringify(lastRequest)).not.toContain('650');
+    });
+
+    it('rnf09 con ubicación y near=true ejecuta la herramienta con location sin incluir coordenadas en los mensajes a Groq (#279)', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'merchant', near: true, sort: 'distance' }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      await service.run({ question: 'cafés cerca mío', location: LOCATION });
+
+      expect(calls.searchMerchants).toHaveBeenCalledWith(
+        expect.objectContaining({ near: true }),
+        LOCATION,
+      );
+      expect(JSON.stringify(requests)).not.toContain(String(LOCATION.longitude));
+      expect(JSON.stringify(requests)).not.toContain(String(LOCATION.latitude));
+    });
   });
 });

@@ -1159,3 +1159,265 @@ describe('encabezado y sugerencias rotativas (#286)', () => {
     expect(screen.getByRole('button', { name: first })).toBeTruthy();
   });
 });
+
+describe('ubicación con permiso (#279)', () => {
+  const originalGeolocation = Object.getOwnPropertyDescriptor(Navigator.prototype, 'geolocation');
+  const originalPermissions = Object.getOwnPropertyDescriptor(Navigator.prototype, 'permissions');
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalGeolocation) {
+      Object.defineProperty(navigator, 'geolocation', originalGeolocation);
+    } else {
+      Reflect.deleteProperty(navigator, 'geolocation');
+    }
+    if (originalPermissions) {
+      Object.defineProperty(navigator, 'permissions', originalPermissions);
+    } else {
+      Reflect.deleteProperty(navigator, 'permissions');
+    }
+  });
+
+  function installGeolocationMock(getCurrentPosition: ReturnType<typeof vi.fn>) {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: undefined,
+    });
+  }
+
+  function installReplyWithDistance() {
+    const bodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return sse(
+          sseEvent('status', { phase: 'searching', tool: 'search_merchants' }) +
+            sseEvent('reply', {
+              message: 'Soy la IA de Cartio. Encontré estas opciones para vos.',
+              recommendations: [
+                {
+                  ...card(merchantId, 'Café Sur'),
+                  typeSlug: 'cafe',
+                  averageScore: 4.5,
+                  reviewCount: 8,
+                  distanceMeters: 650,
+                },
+              ],
+            }),
+        );
+      }),
+    );
+    return bodies;
+  }
+
+  it('rnf09 explica antes de pedir permiso, redondea a 100 m, muestra distancia, permite refinar con "Cerca mío", desactivar y no guarda en storage', async () => {
+    installProfile();
+    const bodies = installReplyWithDistance();
+    const storageWrites: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key) => {
+      storageWrites.push(key);
+    });
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success({
+        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
+    });
+    installGeolocationMock(getCurrentPosition);
+
+    const { user, baseElement } = await openPanel();
+    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
+
+    const permissionDialog = await screen.findByRole('dialog', {
+      name: 'Usar tu ubicación aproximada',
+    });
+    expect(within(permissionDialog).getByText(/viaja solo con tu pregunta/)).toBeTruthy();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await expectNoAxeViolations(baseElement);
+
+    await user.click(within(permissionDialog).getByRole('button', { name: 'Activar ubicación' }));
+    expect(getCurrentPosition).toHaveBeenCalledOnce();
+    await screen.findByRole('button', { name: 'Ubicación activa' });
+
+    await ask(user, '¿Dónde hay café?');
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]?.location).toEqual({ longitude: -58.835, latitude: -27.467 });
+    expect(await screen.findByText('650 m')).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
+
+    await user.click(screen.getByRole('button', { name: 'Cerca mío' }));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toMatchObject({
+      question: '¿Dónde hay café?',
+      refine: 'near',
+      location: { longitude: -58.835, latitude: -27.467 },
+    });
+    expect(bodies[1]?.history).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Cerca mío' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ubicación activa' }));
+    await screen.findByRole('button', { name: 'Usar mi ubicación' });
+    await ask(user, '¿Dónde hay medialunas?');
+    await waitFor(() => expect(bodies).toHaveLength(3));
+    expect(bodies[2]).not.toHaveProperty('location');
+    expect(storageWrites).toEqual([]);
+  }, 15_000);
+
+  it('si el usuario niega el permiso, sigue funcionando y explica cuando falta ubicación', async () => {
+    installProfile();
+    const bodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return sse(
+          sseEvent('abstention', {
+            message: 'Necesito tu ubicación para buscar cerca tuyo',
+            reason: 'location_required',
+          }),
+        );
+      }),
+    );
+    const getCurrentPosition = vi.fn(
+      (_success: PositionCallback, error?: PositionErrorCallback) => {
+        error?.({ code: 1, message: 'denied' } as GeolocationPositionError);
+      },
+    );
+    installGeolocationMock(getCurrentPosition);
+
+    const { user } = await openPanel();
+    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
+
+    expect(await screen.findByText(/Sin permiso de ubicación/)).toBeTruthy();
+    await ask(user, 'cafés cerca mío');
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('location');
+    expect(
+      (await screen.findAllByText('Necesito tu ubicación para buscar cerca tuyo')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/Habilitalo desde la configuración del navegador/)).toBeTruthy();
+  });
+
+  it('ante un error de GPS muestra Banner con Reintentar y permite recuperar con "Buscar cerca mío"', async () => {
+    installProfile();
+    const bodies: Array<Record<string, unknown>> = [];
+    let shouldFail = true;
+    server.use(
+      http.post(apiUrl('/assistant/queries'), async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        if (!body.location) {
+          return sse(
+            sseEvent('abstention', {
+              message: 'Necesito tu ubicación para buscar cerca tuyo',
+              reason: 'location_required',
+            }),
+          );
+        }
+        return sse(
+          sseEvent('reply', {
+            message: 'Soy la IA de Cartio. Encontré estas opciones para vos.',
+            recommendations: [{ ...card(merchantId, 'Café Sur'), distanceMeters: 300 }],
+          }),
+        );
+      }),
+    );
+    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
+      if (shouldFail) {
+        error?.({ code: 2, message: 'unavailable' } as GeolocationPositionError);
+        return;
+      }
+      success({
+        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
+    });
+    installGeolocationMock(getCurrentPosition);
+
+    const { user } = await openPanel();
+    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(/No pudimos ubicarte/)).toBeTruthy();
+    expect(within(alert).getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+
+    await ask(user, 'cafés cerca mío');
+    expect(
+      (await screen.findAllByText('Necesito tu ubicación para buscar cerca tuyo')).length,
+    ).toBeGreaterThan(0);
+
+    shouldFail = false;
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+    await screen.findByRole('button', { name: 'Ubicación activa' });
+
+    await user.click(await screen.findByRole('button', { name: 'Buscar cerca mío' }));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]?.location).toEqual({ longitude: -58.835, latitude: -27.467 });
+    expect(await screen.findByText('300 m')).toBeTruthy();
+  });
+
+  it('rnf09 limpia la ubicación al cerrar sesión para no filtrarla a otra cuenta', async () => {
+    installProfile();
+    const bodies = installReplyWithDistance();
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success({
+        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
+    });
+    installGeolocationMock(getCurrentPosition);
+
+    const tab = signedInTab();
+    const { user } = await openPanel(tab);
+    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
+    await screen.findByRole('button', { name: 'Ubicación activa' });
+
+    act(() => {
+      tab.session.clearSession();
+      tab.queryClient.clear();
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    act(() => {
+      tab.session.setAccessToken(fakeAccessToken('otra-cuenta'));
+    });
+    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    expect(await screen.findByRole('button', { name: 'Usar mi ubicación' })).toBeTruthy();
+
+    await ask(user, '¿Dónde hay café?');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('location');
+  });
+
+  it('si el navegador no soporta geolocalización oculta el botón y explica ante location_required', async () => {
+    installProfile();
+    server.use(
+      http.post(apiUrl('/assistant/queries'), () =>
+        sse(
+          sseEvent('abstention', {
+            message: 'Necesito tu ubicación para buscar cerca tuyo',
+            reason: 'location_required',
+          }),
+        ),
+      ),
+    );
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
+
+    const { user } = await openPanel();
+    expect(screen.queryByRole('button', { name: 'Usar mi ubicación' })).toBeNull();
+
+    await ask(user, 'cafés cerca mío');
+    expect(await screen.findByText(/Tu navegador no permite usar la ubicación/)).toBeTruthy();
+  });
+});
