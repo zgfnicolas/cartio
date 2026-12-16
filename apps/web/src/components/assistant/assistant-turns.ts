@@ -1,5 +1,6 @@
 import type {
   AssistantRecommendationCard as Recommendation,
+  AssistantSearchCriteria,
   AssistantStreamEvent,
   AssistantToolName,
 } from '@cartio/shared';
@@ -30,6 +31,8 @@ export type AssistantTurn =
       state: 'reply';
       message: string;
       recommendations: Recommendation[];
+      /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
+      criteria?: AssistantSearchCriteria | undefined;
     } & Trace)
   | ({ id: string; question: string; state: 'abstention'; message: string } & Trace)
   | { id: string; question: string; state: 'error'; error: AssistantErrorInfo }

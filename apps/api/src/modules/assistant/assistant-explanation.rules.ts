@@ -67,14 +67,25 @@ export function cardHighlights(
 /**
  * Criterios con los que se buscó, para mostrarlos arriba de la lista. Salen del plan ya validado y
  * solo llevan valores cerrados o numéricos: `query` y `category` las escribió el modelo y no viajan.
+ * Solo informa lo que el servidor aplicó de verdad: una búsqueda de reseñas o de un comercio puntual
+ * no aplica filtros, y el precio solo cuenta para los platos (planToToolCall).
  */
 export function planCriteria(plan: AssistantPlan | undefined): AssistantSearchCriteria | undefined {
   if (!plan || plan.intent === 'out_of_scope') return undefined;
+  if (plan.intent === 'reviews' || plan.intent === 'merchant_info') return { kind: plan.intent };
+
   const { filters } = plan;
+  const isDish = plan.intent === 'dish';
+  // Los platos se ordenan por precio; un comercio solo por puntaje o cercanía.
+  const sort =
+    plan.sort === 'relevance' ||
+    (!isDish && (plan.sort === 'price_asc' || plan.sort === 'price_desc'))
+      ? undefined
+      : plan.sort;
   return {
     kind: plan.intent,
-    ...(filters.maxPriceCents !== undefined && { maxPriceCents: filters.maxPriceCents }),
-    ...(filters.minPriceCents !== undefined && { minPriceCents: filters.minPriceCents }),
+    ...(isDish && filters.maxPriceCents !== undefined && { maxPriceCents: filters.maxPriceCents }),
+    ...(isDish && filters.minPriceCents !== undefined && { minPriceCents: filters.minPriceCents }),
     ...(filters.priceRanges !== undefined && { priceRanges: filters.priceRanges }),
     ...(filters.minScore !== undefined && { minScore: filters.minScore }),
     ...(filters.type !== undefined && { type: filters.type }),
@@ -83,6 +94,6 @@ export function planCriteria(plan: AssistantPlan | undefined): AssistantSearchCr
     ...(filters.openNow === true && { openNow: true }),
     ...(filters.at !== undefined && { at: filters.at }),
     ...(plan.near && { near: true }),
-    ...(plan.sort !== 'relevance' && { sort: plan.sort }),
+    ...(sort && { sort }),
   };
 }

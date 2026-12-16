@@ -130,6 +130,24 @@ describe('planCriteria', () => {
     expect(planCriteria(plan({ filters: { openNow: false } }))).toEqual({ kind: 'dish' });
   });
 
+  it('solo informa lo que se aplicó: el precio no cuenta para un comercio ni hay filtros en una reseña', () => {
+    expect(
+      planCriteria(
+        plan({
+          intent: 'merchant',
+          sort: 'price_asc',
+          filters: { maxPriceCents: 500_000, type: 'cafe' },
+        }),
+      ),
+    ).toEqual({ kind: 'merchant', type: 'cafe' });
+    expect(
+      planCriteria(plan({ intent: 'reviews', filters: { openNow: true }, sort: 'score' })),
+    ).toEqual({ kind: 'reviews' });
+    expect(planCriteria(plan({ intent: 'merchant_info', near: true }))).toEqual({
+      kind: 'merchant_info',
+    });
+  });
+
   it('no hay criterios sin plan o con una pregunta fuera de tema', () => {
     expect(planCriteria(undefined)).toBeUndefined();
     expect(planCriteria(plan({ intent: 'out_of_scope' }))).toBeUndefined();
