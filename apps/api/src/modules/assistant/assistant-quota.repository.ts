@@ -1,11 +1,18 @@
-import { and, eq, gte, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { assistantQueries, users } from '../../db/schema/index.ts';
 import {
   ASSISTANT_RESERVATION_TTL_MS,
   ASSISTANT_RETENTION_MS,
+  type AssistantQueryKind,
   type AssistantQuotaQuery,
 } from './assistant-quota.rules.ts';
+
+export type AssistantCompletionOutcome = {
+  kind: AssistantQueryKind;
+  promptTokens: number;
+  completionTokens: number;
+};
 
 type TransactionDb = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -46,11 +53,24 @@ function createAssistantQuotaTransaction(db: TransactionDb) {
         .select({
           createdAt: assistantQueries.createdAt,
           answer: assistantQueries.answer,
+          kind: assistantQueries.kind,
         })
         .from(assistantQueries)
         .where(
           and(eq(assistantQueries.customerId, customerId), gte(assistantQueries.createdAt, since)),
-        );
+        )
+        .then((rows) => rows.map((row) => ({ ...row, kind: row.kind as AssistantQueryKind })));
+    },
+
+    // Tokens de todo el servidor desde `since` (tope diario de RN-31).
+    async sumTokensSince(since: Date): Promise<number> {
+      const [row] = await db
+        .select({
+          total: sql<number>`COALESCE(SUM(${assistantQueries.promptTokens} + ${assistantQueries.completionTokens}), 0)::int`,
+        })
+        .from(assistantQueries)
+        .where(gte(assistantQueries.createdAt, since));
+      return row?.total ?? 0;
     },
 
     async createReservation(customerId: string, question: string, now: Date) {
@@ -67,10 +87,17 @@ function createAssistantQuotaTransaction(db: TransactionDb) {
       reservationId: string,
       answer: string,
       toolsUsed: readonly string[],
+      outcome: AssistantCompletionOutcome,
     ) {
       const [completed] = await db
         .update(assistantQueries)
-        .set({ answer, toolsUsed: [...toolsUsed] })
+        .set({
+          answer,
+          toolsUsed: [...toolsUsed],
+          kind: outcome.kind,
+          promptTokens: outcome.promptTokens,
+          completionTokens: outcome.completionTokens,
+        })
         .where(
           and(
             eq(assistantQueries.id, reservationId),

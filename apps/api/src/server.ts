@@ -339,6 +339,7 @@ const assistantService = createAssistantService({
   quota: createAssistantQuotaService({
     repository: createAssistantQuotaRepository(db),
     timeZone: env.BUSINESS_TZ,
+    dailyTokenLimit: env.ASSISTANT_DAILY_TOKEN_LIMIT,
   }),
   loop: createAssistantLoopService({
     client: completionClient,

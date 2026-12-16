@@ -31,6 +31,20 @@ function asError(error: unknown): ApiError {
           'Alcanzaste el límite diario del asistente',
           error.retryAfterSeconds,
         );
+      case 'request_limit':
+        return new ApiError(
+          429,
+          'assistant_request_limit',
+          'Alcanzaste el máximo de pedidos de hoy al asistente',
+          error.retryAfterSeconds,
+        );
+      case 'server_busy':
+        return new ApiError(
+          503,
+          'assistant_provider_rate_limited',
+          'El asistente está ocupado, probá en un minuto',
+          error.retryAfterSeconds,
+        );
       case 'minute_limit':
         return new ApiError(
           429,

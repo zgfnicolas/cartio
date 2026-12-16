@@ -57,6 +57,13 @@
       "when": 1797371171689,
       "tag": "0007_category_search",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797397610184,
+      "tag": "0008_assistant_conversation",
+      "breakpoints": true
     }
   ]
 }

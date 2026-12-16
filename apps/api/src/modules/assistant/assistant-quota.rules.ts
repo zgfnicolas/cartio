@@ -1,17 +1,25 @@
 import { businessDateAt } from '../../lib/business-date.ts';
 
 export const ASSISTANT_DAILY_LIMIT = 20;
+// Tope técnico (#278): cuenta todo lo que se completó en el día, repreguntas incluidas.
+export const ASSISTANT_DAILY_REQUEST_LIMIT = 40;
+export const ASSISTANT_MAX_CONSECUTIVE_CLARIFICATIONS = 2;
+// Cerca del tope diario gratuito de Groq para gpt-oss-120b (~200.000 tokens): deja margen.
+export const ASSISTANT_DAILY_TOKEN_LIMIT = 150_000;
 export const ASSISTANT_MINUTE_LIMIT = 3;
 export const ASSISTANT_RESERVATION_TTL_MS = 2 * 60_000;
 export const ASSISTANT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
+export type AssistantQueryKind = 'reply' | 'abstention' | 'clarification';
+
 export type AssistantQuotaQuery = {
   createdAt: Date;
   answer: string | null;
+  kind: AssistantQueryKind;
 };
 
 export type AssistantQuotaBlock = {
-  reason: 'daily_limit' | 'minute_limit' | 'in_progress';
+  reason: 'daily_limit' | 'request_limit' | 'minute_limit' | 'in_progress' | 'server_busy';
   retryAfterSeconds: number;
 };
 
@@ -19,6 +27,9 @@ type EvaluateAssistantQuotaInput = {
   now: Date;
   timeZone: string;
   queries: readonly AssistantQuotaQuery[];
+  /** Tokens de todo el servidor desde el inicio del día de negocio (tope blando, #278). */
+  serverTokensToday?: number;
+  serverTokenLimit?: number;
 };
 
 type ZonedParts = {
@@ -57,9 +68,10 @@ function zonedParts(instant: Date, timeZone: string): ZonedParts {
   return result;
 }
 
-function secondsUntilBusinessDayReset(now: Date, timeZone: string): number {
+// Instante (en ms) en que empieza el día de negocio, `dayOffset` días después del actual.
+function businessDayBoundary(now: Date, timeZone: string, dayOffset: number): number {
   const current = zonedParts(now, timeZone);
-  const nextDate = new Date(Date.UTC(current.year, current.month - 1, current.day + 1));
+  const nextDate = new Date(Date.UTC(current.year, current.month - 1, current.day + dayOffset));
   const targetUtc = Date.UTC(
     nextDate.getUTCFullYear(),
     nextDate.getUTCMonth(),
@@ -82,16 +94,68 @@ function secondsUntilBusinessDayReset(now: Date, timeZone: string): number {
     candidate = corrected;
   }
 
-  return Math.max(1, Math.ceil((candidate - now.getTime()) / 1000));
+  return candidate;
+}
+
+function secondsUntilBusinessDayReset(now: Date, timeZone: string): number {
+  return Math.max(1, Math.ceil((businessDayBoundary(now, timeZone, 1) - now.getTime()) / 1000));
+}
+
+/** Instante en que empezó el día de negocio de `now` (RN-40). */
+export function businessDayStart(now: Date, timeZone: string): Date {
+  return new Date(businessDayBoundary(now, timeZone, 0));
 }
 
 const retryAfter = (availableAt: number, now: Date) =>
   Math.max(1, Math.ceil((availableAt - now.getTime()) / 1000));
 
+const isAnswer = ({ kind }: Pick<AssistantQuotaQuery, 'kind'>) => kind !== 'clarification';
+
+function completedToday(
+  queries: readonly AssistantQuotaQuery[],
+  now: Date,
+  timeZone: string,
+): AssistantQuotaQuery[] {
+  const today = businessDateAt(now, timeZone);
+  return queries.filter(
+    ({ answer, createdAt }) =>
+      answer !== null &&
+      createdAt.getTime() <= now.getTime() &&
+      businessDateAt(createdAt, timeZone) === today,
+  );
+}
+
+/** Consultas con respuesta que le quedan hoy: una repregunta no descuenta (RN-31). */
+export function remainingToday(
+  queries: readonly AssistantQuotaQuery[],
+  now: Date,
+  timeZone: string,
+): number {
+  const answered = completedToday(queries, now, timeZone).filter(isAnswer).length;
+  return Math.max(0, ASSISTANT_DAILY_LIMIT - answered);
+}
+
+/** Después de dos repreguntas seguidas, la tercera vuelta tiene que recomendar o abstenerse. */
+export function allowClarification(
+  queries: readonly AssistantQuotaQuery[],
+  now: Date,
+  timeZone: string,
+): boolean {
+  const latest = completedToday(queries, now, timeZone)
+    .toSorted((first, second) => second.createdAt.getTime() - first.createdAt.getTime())
+    .slice(0, ASSISTANT_MAX_CONSECUTIVE_CLARIFICATIONS);
+  return !(
+    latest.length === ASSISTANT_MAX_CONSECUTIVE_CLARIFICATIONS &&
+    latest.every(({ kind }) => kind === 'clarification')
+  );
+}
+
 export function evaluateAssistantQuota({
   now,
   timeZone,
   queries,
+  serverTokensToday = 0,
+  serverTokenLimit = ASSISTANT_DAILY_TOKEN_LIMIT,
 }: EvaluateAssistantQuotaInput): AssistantQuotaBlock | null {
   const nowMs = now.getTime();
   const activeReservation = queries.find(
@@ -113,13 +177,18 @@ export function evaluateAssistantQuota({
   const completed = queries.filter(
     ({ answer, createdAt }) => answer !== null && createdAt.getTime() <= nowMs,
   );
-  const today = businessDateAt(now, timeZone);
-  const completedToday = completed.filter(
-    ({ createdAt }) => businessDateAt(createdAt, timeZone) === today,
-  );
-  if (completedToday.length >= ASSISTANT_DAILY_LIMIT) {
+  const today = completedToday(queries, now, timeZone);
+  // RN-31: las 20 son consultas con respuesta; una repregunta no descuenta.
+  if (today.filter(isAnswer).length >= ASSISTANT_DAILY_LIMIT) {
     return {
       reason: 'daily_limit',
+      retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),
+    };
+  }
+  // RN-31: tope técnico que cuenta todo, repreguntas incluidas.
+  if (today.length >= ASSISTANT_DAILY_REQUEST_LIMIT) {
+    return {
+      reason: 'request_limit',
       retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),
     };
   }
@@ -133,6 +202,15 @@ export function evaluateAssistantQuota({
     return {
       reason: 'minute_limit',
       retryAfterSeconds: retryAfter(oldest + 60_000, now),
+    };
+  }
+
+  // RN-31: tope diario de tokens del servidor, cerca del límite de Groq. Es blando: dos clientes en
+  // paralelo pueden pasarlo por una consulta, porque el lock es por cliente.
+  if (serverTokensToday >= serverTokenLimit) {
+    return {
+      reason: 'server_busy',
+      retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),
     };
   }
 

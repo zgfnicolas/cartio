@@ -165,7 +165,7 @@ export function createAssistantService({
 
       try {
         deadline.assertActive();
-        reservationId = await quota.reserve(customerId, input.question);
+        ({ reservationId } = await quota.reserve(customerId, input.question));
         const result = await runAndComplete(
           { quota, loop, logger, deadlineMs, now },
           deadline,

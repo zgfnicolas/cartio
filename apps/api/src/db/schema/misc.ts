@@ -3,6 +3,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -46,6 +47,11 @@ export const assistantQueries = pgTable(
     question: text().notNull(),
     toolsUsed: jsonb().notNull().default([]),
     answer: text(),
+    // Tipo de respuesta (#278): una repregunta no descuenta de las 20 consultas con respuesta (RN-31).
+    kind: text().notNull().default('reply'),
+    // Tokens de Groq de la consulta, para el tope diario por servidor (RN-31).
+    promptTokens: integer().notNull().default(0),
+    completionTokens: integer().notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
@@ -56,7 +62,10 @@ export const assistantQueries = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     index('ix_assistant_queries_customer_created').on(t.customerId, t.createdAt.desc()),
+    index('ix_assistant_queries_created').on(t.createdAt),
     check('ck_assistant_queries_question_length', sql`char_length(question) BETWEEN 1 AND 500`),
+    check('ck_assistant_queries_kind', sql`kind IN ('reply', 'abstention', 'clarification')`),
+    check('ck_assistant_queries_tokens', sql`prompt_tokens >= 0 AND completion_tokens >= 0`),
   ],
 );
 

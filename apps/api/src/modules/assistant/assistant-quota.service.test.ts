@@ -9,7 +9,7 @@ import { AssistantQuotaError, createAssistantQuotaService } from './assistant-qu
 const CUSTOMER_ID = 'customer-1';
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 
-function setup() {
+function setup({ dailyTokenLimit }: { dailyTokenLimit?: number } = {}) {
   let currentNow = NOW;
   let customerAvailable = true;
   let nextId = 0;
@@ -20,6 +20,9 @@ function setup() {
     createdAt: Date;
     answer: string | null;
     toolsUsed: readonly string[];
+    kind: 'reply' | 'abstention' | 'clarification';
+    promptTokens: number;
+    completionTokens: number;
   }> = [];
 
   const transaction: AssistantQuotaTransaction = {
@@ -45,14 +48,30 @@ function setup() {
           .filter(
             (row) => row.customerId === customerId && row.createdAt.getTime() >= since.getTime(),
           )
-          .map(({ createdAt, answer }) => ({ createdAt, answer })),
+          .map(({ createdAt, answer, kind }) => ({ createdAt, answer, kind })),
+      ),
+    sumTokensSince: (since) =>
+      Promise.resolve(
+        rows
+          .filter((row) => row.createdAt.getTime() >= since.getTime())
+          .reduce((total, row) => total + row.promptTokens + row.completionTokens, 0),
       ),
     createReservation: (customerId, question, createdAt) => {
       const id = `reservation-${++nextId}`;
-      rows.push({ id, customerId, question, createdAt, answer: null, toolsUsed: [] });
+      rows.push({
+        id,
+        customerId,
+        question,
+        createdAt,
+        answer: null,
+        toolsUsed: [],
+        kind: 'reply',
+        promptTokens: 0,
+        completionTokens: 0,
+      });
       return Promise.resolve(id);
     },
-    completeReservation: (customerId, reservationId, answer, toolsUsed) => {
+    completeReservation: (customerId, reservationId, answer, toolsUsed, outcome) => {
       const row = rows.find(
         ({ id, customerId: owner, answer: currentAnswer }) =>
           id === reservationId && owner === customerId && currentAnswer === null,
@@ -60,6 +79,9 @@ function setup() {
       if (!row) return Promise.resolve(false);
       row.answer = answer;
       row.toolsUsed = [...toolsUsed];
+      row.kind = outcome.kind;
+      row.promptTokens = outcome.promptTokens;
+      row.completionTokens = outcome.completionTokens;
       return Promise.resolve(true);
     },
     releaseReservation: (customerId, reservationId) => {
@@ -78,11 +100,13 @@ function setup() {
   const service = createAssistantQuotaService({
     repository,
     now: () => currentNow,
+    ...(dailyTokenLimit !== undefined && { dailyTokenLimit }),
   });
 
   return {
     service,
     rows,
+    now: () => currentNow,
     setNow: (instant: Date) => {
       currentNow = instant;
     },
@@ -96,7 +120,7 @@ describe('createAssistantQuotaService', () => {
   it('rn31 reserva antes de gastar una consulta y la retiene como pendiente', async () => {
     const { service, rows } = setup();
 
-    const reservationId = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
+    const { reservationId } = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -109,28 +133,32 @@ describe('createAssistantQuotaService', () => {
 
   it('rn31 serializa una consulta por cliente hasta que se completa o libera', async () => {
     const { service, rows } = setup();
-    const reservationId = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
+    const { reservationId } = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
 
     await expect(service.reserve(CUSTOMER_ID, '¿Dónde hay pizza?')).rejects.toMatchObject({
       reason: 'in_progress',
     });
     expect(await service.release(CUSTOMER_ID, reservationId)).toBe(true);
-    await expect(service.reserve(CUSTOMER_ID, '¿Dónde hay pizza?')).resolves.toBe('reservation-2');
+    await expect(service.reserve(CUSTOMER_ID, '¿Dónde hay pizza?')).resolves.toMatchObject({
+      reservationId: 'reservation-2',
+    });
     expect(rows).toHaveLength(1);
   });
 
   it('rn31 cuenta una respuesta completada y solo una vez', async () => {
     const { service, rows } = setup();
-    const reservationId = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
+    const { reservationId } = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
 
-    expect(await service.complete(CUSTOMER_ID, reservationId, 'respuesta segura', [])).toBe(true);
-    expect(await service.complete(CUSTOMER_ID, reservationId, 'duplicada', [])).toBe(false);
+    expect(await service.complete(CUSTOMER_ID, reservationId, 'respuesta segura', [])).toEqual({
+      remainingToday: 19,
+    });
+    expect(await service.complete(CUSTOMER_ID, reservationId, 'duplicada', [])).toBeUndefined();
     expect(rows[0]).toMatchObject({ answer: 'respuesta segura', toolsUsed: [] });
   });
 
   it('rn31 devuelve la reserva si el proveedor falla', async () => {
     const { service, rows } = setup();
-    const reservationId = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
+    const { reservationId } = await service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?');
 
     expect(await service.release(CUSTOMER_ID, reservationId)).toBe(true);
     expect(await service.release(CUSTOMER_ID, reservationId)).toBe(false);
@@ -156,11 +184,156 @@ describe('createAssistantQuotaService', () => {
       createdAt: new Date('2026-12-05T01:00:00.000Z'),
       answer: 'respuesta anterior',
       toolsUsed: [],
+      kind: 'reply',
+      promptTokens: 0,
+      completionTokens: 0,
     });
     setNow(new Date('2026-12-06T02:30:00.000Z'));
 
-    await expect(service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?')).resolves.toBe(
-      'reservation-1',
-    );
+    await expect(service.reserve(CUSTOMER_ID, '¿Dónde hay buen café?')).resolves.toMatchObject({
+      reservationId: 'reservation-1',
+    });
+  });
+});
+
+describe('conversación y límites nuevos de RN-31 (#278)', () => {
+  const USAGE = { promptTokens: 1_000, completionTokens: 500 };
+
+  async function answer(
+    context: ReturnType<typeof setup>,
+    kind: 'reply' | 'abstention' | 'clarification',
+    usage = USAGE,
+  ) {
+    const { reservationId } = await context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?');
+    const completed = await context.service.complete(CUSTOMER_ID, reservationId, 'respuesta', [], {
+      kind,
+      usage,
+    });
+    context.setNow(new Date(context.now().getTime() + 61_000));
+    return completed;
+  }
+
+  it('rn31 una repregunta no descuenta de las 20 consultas con respuesta', async () => {
+    const context = setup();
+
+    expect(await answer(context, 'reply')).toEqual({ remainingToday: 19 });
+    expect(await answer(context, 'clarification')).toEqual({ remainingToday: 19 });
+    expect(await answer(context, 'abstention')).toEqual({ remainingToday: 18 });
+  });
+
+  it('rn31 veinte repreguntas no agotan las 20 consultas con respuesta', async () => {
+    const context = setup();
+    for (let count = 0; count < 20; count += 1) await answer(context, 'clarification');
+
+    const reservation = await context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?');
+    expect(reservation.reservationId).toBeDefined();
+    expect(
+      await context.service.complete(CUSTOMER_ID, reservation.reservationId, 'r', [], {
+        kind: 'reply',
+        usage: USAGE,
+      }),
+    ).toEqual({ remainingToday: 19 });
+  });
+
+  it('rn31 rechaza el pedido 41 del día aunque haya menos de 20 respuestas', async () => {
+    const context = setup();
+    for (let count = 0; count < 40; count += 1) {
+      await answer(context, count % 3 === 0 ? 'reply' : 'clarification');
+    }
+
+    await expect(context.service.reserve(CUSTOMER_ID, 'pedido 41')).rejects.toMatchObject({
+      reason: 'request_limit',
+    });
+  });
+
+  it('rn31 después de dos repreguntas seguidas la tercera vuelta no puede repreguntar', async () => {
+    const context = setup();
+    const first = await context.service.reserve(CUSTOMER_ID, 'algo para comer');
+    expect(first.allowClarification).toBe(true);
+    await context.service.complete(CUSTOMER_ID, first.reservationId, 'r', [], {
+      kind: 'clarification',
+      usage: USAGE,
+    });
+    context.setNow(new Date(context.now().getTime() + 61_000));
+
+    const second = await context.service.reserve(CUSTOMER_ID, 'algo para comer');
+    expect(second.allowClarification).toBe(true);
+    await context.service.complete(CUSTOMER_ID, second.reservationId, 'r', [], {
+      kind: 'clarification',
+      usage: USAGE,
+    });
+    context.setNow(new Date(context.now().getTime() + 61_000));
+
+    const third = await context.service.reserve(CUSTOMER_ID, 'algo para comer');
+    expect(third.allowClarification).toBe(false);
+  });
+
+  it('rn31 una respuesta entre dos repreguntas corta la racha', async () => {
+    const context = setup();
+    await answer(context, 'clarification');
+    await answer(context, 'reply');
+    await answer(context, 'clarification');
+
+    const next = await context.service.reserve(CUSTOMER_ID, 'otra pregunta');
+    expect(next.allowClarification).toBe(true);
+  });
+
+  it('rn31 guarda los tokens y el tipo de cada consulta', async () => {
+    const context = setup();
+    await answer(context, 'clarification', { promptTokens: 700, completionTokens: 300 });
+
+    expect(context.rows[0]).toMatchObject({
+      kind: 'clarification',
+      promptTokens: 700,
+      completionTokens: 300,
+    });
+  });
+
+  it('rn31 el tope de tokens del servidor responde ocupado sin crear la reserva', async () => {
+    const context = setup({ dailyTokenLimit: 3_000 });
+    await answer(context, 'reply');
+    await answer(context, 'reply');
+
+    await expect(context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?')).rejects.toMatchObject({
+      reason: 'server_busy',
+    });
+    expect(context.rows).toHaveLength(2);
+  });
+
+  it('rn31 los tokens de otro cliente también cuentan para el tope del servidor', async () => {
+    const context = setup({ dailyTokenLimit: 3_000 });
+    context.rows.push({
+      id: 'other',
+      customerId: 'customer-2',
+      question: 'otra',
+      createdAt: NOW,
+      answer: 'r',
+      toolsUsed: [],
+      kind: 'reply',
+      promptTokens: 2_000,
+      completionTokens: 1_000,
+    });
+
+    await expect(context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?')).rejects.toMatchObject({
+      reason: 'server_busy',
+    });
+  });
+
+  it('rn31 los tokens de ayer no cuentan para el tope de hoy', async () => {
+    const context = setup({ dailyTokenLimit: 3_000 });
+    context.rows.push({
+      id: 'yesterday',
+      customerId: 'customer-2',
+      question: 'ayer',
+      createdAt: new Date('2026-12-05T20:00:00.000Z'),
+      answer: 'r',
+      toolsUsed: [],
+      kind: 'reply',
+      promptTokens: 2_000,
+      completionTokens: 1_000,
+    });
+    context.setNow(new Date('2026-12-06T15:00:00.000Z'));
+
+    await expect(context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?')).resolves.toBeDefined();
   });
 });

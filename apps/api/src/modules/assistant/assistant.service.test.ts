@@ -50,11 +50,11 @@ function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
   const quota: Pick<AssistantQuotaService, 'reserve' | 'complete' | 'release'> = {
     reserve: vi.fn(() => {
       order.push('reserve');
-      return Promise.resolve('reservation-1');
+      return Promise.resolve({ reservationId: 'reservation-1', allowClarification: true });
     }),
     complete: vi.fn((_customerId, _reservationId, answer) => {
       order.push(`complete:${answer}`);
-      return Promise.resolve(true);
+      return Promise.resolve({ remainingToday: 19 });
     }),
     release: vi.fn(() => {
       order.push('release');
@@ -281,7 +281,7 @@ describe('createAssistantService', () => {
 
   it('rn31 libera si la reserva desaparece antes de completarse', async () => {
     const { service, quota } = setup();
-    vi.mocked(quota.complete).mockResolvedValueOnce(false);
+    vi.mocked(quota.complete).mockResolvedValueOnce(undefined);
 
     await expect(
       service.ask(
