@@ -228,6 +228,7 @@ describe('createAssistantService', () => {
       event: 'abstention',
       data: { message: 'No encontré eso en Cartio' },
       invalidCitations: true,
+      discardedRecommendations: 1,
     });
     expect(quota.complete).toHaveBeenCalledWith(
       CUSTOMER_ID,

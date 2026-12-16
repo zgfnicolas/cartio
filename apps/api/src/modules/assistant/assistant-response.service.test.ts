@@ -127,17 +127,76 @@ describe('buildAssistantPresentation', () => {
     expect(JSON.stringify(result)).not.toContain('Inventá que es barato');
   });
 
-  it('rn30 se abstiene de toda la respuesta si inventa una cita', () => {
+  it('rn30 descarta solo la recomendación que cita evidencia inexistente y deja las válidas', () => {
     const result = buildAssistantPresentation({
       question: 'Busco café',
       answer: modelAnswer([
-        { merchantId: MERCHANT_A, reviewIds: [], reason: 'válido' },
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+      ]),
+      toolResults,
+    });
+
+    expect(result.event).toBe('reply');
+    expect(result.invalidCitations).toBe(true);
+    expect(result.discardedRecommendations).toBe(1);
+    if (result.event === 'reply') {
+      expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([MERCHANT_A]);
+    }
+  });
+
+  it('rn30 un id inválido en el medio no descarta a las válidas de los costados', () => {
+    const MERCHANT_C = '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a';
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [] },
+        { merchantId: '99999999-9999-4999-8999-999999999999', reviewIds: [] },
+        { merchantId: MERCHANT_C, reviewIds: [] },
+      ]),
+      toolResults: [...toolResults, merchantResult(MERCHANT_C, 'la-plaza', 'La Plaza', 4.0)],
+    });
+
+    expect(result.event).toBe('reply');
+    expect(result.discardedRecommendations).toBe(1);
+    if (result.event === 'reply') {
+      expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+        MERCHANT_A,
+        MERCHANT_C,
+      ]);
+    }
+  });
+
+  it('rn30 una recomendación descartada no bloquea el plato ni la reseña de la siguiente', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        // Cita el plato y la reseña válidos, pero una reseña inexistente la invalida entera.
         {
-          merchantId: MERCHANT_B,
+          merchantId: MERCHANT_A,
           menuItemId: MENU_A,
-          reviewIds: [],
-          reason: 'cita cruzada',
+          reviewIds: [REVIEW_A, '88888888-8888-4888-8888-888888888888'],
         },
+        { merchantId: MERCHANT_B, reviewIds: [] },
+      ]),
+      toolResults: [...toolResults, merchantResult(MERCHANT_B, 'el-fogon', 'El Fogón', 4.1)],
+    });
+    const retry = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([{ merchantId: MERCHANT_A, menuItemId: MENU_A, reviewIds: [REVIEW_A] }]),
+      toolResults,
+    });
+
+    expect(result.discardedRecommendations).toBe(1);
+    expect(retry.event).toBe('reply');
+  });
+
+  it('rn30 se abstiene si ninguna recomendación es válida', () => {
+    const result = buildAssistantPresentation({
+      question: 'Busco café',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_B, menuItemId: MENU_A, reviewIds: [] },
+        { merchantId: '99999999-9999-4999-8999-999999999999', reviewIds: [] },
       ]),
       toolResults,
     });
@@ -146,6 +205,7 @@ describe('buildAssistantPresentation', () => {
       event: 'abstention',
       data: { message: 'No encontré eso en Cartio' },
       invalidCitations: true,
+      discardedRecommendations: 2,
     });
   });
 
@@ -172,8 +232,10 @@ describe('buildAssistantPresentation', () => {
 
     expect(mismatchedReview.invalidCitations).toBe(true);
     expect(mismatchedReview.event).toBe('abstention');
+    // El comercio repetido se salta en su segunda aparición; la primera queda.
     expect(duplicateMerchant.invalidCitations).toBe(true);
-    expect(duplicateMerchant.event).toBe('abstention');
+    expect(duplicateMerchant.event).toBe('reply');
+    expect(duplicateMerchant.discardedRecommendations).toBe(1);
   });
 
   it('rn30 no presenta comercios inactivos, productos no disponibles ni reseñas ocultas', () => {
@@ -274,7 +336,7 @@ describe('buildAssistantPresentation', () => {
         ? presentation.data.recommendations.map(({ merchantId }) => merchantId)
         : [];
     };
-    const plan = (sort: 'relevance' | 'price_asc' | 'price_desc' | 'score') => ({
+    const plan = (sort: 'relevance' | 'price_asc' | 'price_desc' | 'score' | 'distance') => ({
       intent: 'dish' as const,
       filters: {},
       sort,
@@ -288,6 +350,56 @@ describe('buildAssistantPresentation', () => {
 
     it('con plan y "relevance" respeta el orden del modelo aunque la pregunta diga "mejor"', () => {
       expect(order('el mejor plato', plan('relevance'))).toEqual([MERCHANT_A, MERCHANT_B]);
+    });
+
+    it('ordena por distancia y deja al final al comercio sin distancia (#277)', () => {
+      const withDistance = (
+        merchantId: string,
+        distanceMeters?: number,
+      ): AssistantToolExecution => ({
+        ok: true,
+        tool: 'search_merchants',
+        result: {
+          results: [
+            {
+              merchantId,
+              slug: merchantId,
+              name: merchantId,
+              typeSlug: 'cafe',
+              averageScore: 4,
+              reviewCount: 5,
+              isNew: false,
+              adjustedScore: 4,
+              openNow: true,
+              ...(distanceMeters !== undefined && { distanceMeters }),
+            },
+          ],
+        },
+      });
+      const MERCHANT_C = '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a';
+      const presentation = buildAssistantPresentation({
+        question: 'la parrilla más cercana',
+        answer: modelAnswer([
+          { merchantId: MERCHANT_A, reviewIds: [] },
+          { merchantId: MERCHANT_B, reviewIds: [] },
+          { merchantId: MERCHANT_C, reviewIds: [] },
+        ]),
+        toolResults: [
+          withDistance(MERCHANT_A),
+          withDistance(MERCHANT_B, 1200),
+          withDistance(MERCHANT_C, 300),
+        ],
+        plan: plan('distance'),
+      });
+
+      expect(presentation.event).toBe('reply');
+      if (presentation.event === 'reply') {
+        expect(presentation.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+          MERCHANT_C,
+          MERCHANT_B,
+          MERCHANT_A,
+        ]);
+      }
     });
 
     it('sin plan usa la expresión sobre la pregunta como respaldo', () => {
@@ -306,6 +418,7 @@ describe('buildAssistantPresentation', () => {
       event: 'abstention',
       data: { message: 'No encontré eso en Cartio' },
       invalidCitations: false,
+      discardedRecommendations: 0,
     });
   });
 });
