@@ -266,3 +266,176 @@ describe('assistantStreamEventSchema', () => {
     );
   });
 });
+
+describe('conversación del asistente (#278)', () => {
+  const merchantId = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+  const eventId = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
+  const turn = (extra: Record<string, unknown> = {}) => ({
+    question: '¿Dónde hay milanesas?',
+    outcome: 'reply',
+    merchantIds: [merchantId],
+    ...extra,
+  });
+  const request = (extra: Record<string, unknown>) =>
+    assistantQueryRequestSchema.safeParse({ question: 'Algo más barato', ...extra });
+  const location = { longitude: -58.38, latitude: -34.6 };
+
+  describe('pedido con contexto', () => {
+    it('acepta hasta tres vueltas con ids, criterios y dimensión', () => {
+      assert.equal(
+        request({
+          history: [
+            turn({ criteria: { kind: 'dish', maxPriceCents: 1_000_000 } }),
+            turn({ outcome: 'clarification', dimension: 'sort', merchantIds: undefined }),
+            turn({ outcome: 'abstention', merchantIds: undefined }),
+          ],
+        }).success,
+        true,
+      );
+    });
+
+    it('rechaza más de tres vueltas, ids inválidos y campos de más', () => {
+      assert.equal(request({ history: [turn(), turn(), turn(), turn()] }).success, false);
+      assert.equal(request({ history: [turn({ merchantIds: ['no-es-uuid'] })] }).success, false);
+      assert.equal(
+        request({
+          history: [turn({ merchantIds: [merchantId, merchantId, merchantId, merchantId] })],
+        }).success,
+        false,
+      );
+      assert.equal(
+        request({ history: [turn({ answer: 'texto libre del modelo' })] }).success,
+        false,
+      );
+      assert.equal(request({ history: [turn({ outcome: 'inventado' })] }).success, false);
+    });
+
+    it('rn30 el historial no acepta texto libre en los criterios ni preguntas con NUL', () => {
+      assert.equal(
+        request({ history: [turn({ criteria: { kind: 'dish', query: 'milanesa' } })] }).success,
+        false,
+      );
+      assert.equal(request({ history: [turn({ question: 'a\0b' })] }).success, false);
+    });
+  });
+
+  describe('refinar y responder una repregunta', () => {
+    it('acepta refine con la conversación anterior', () => {
+      assert.equal(request({ history: [turn()], refine: 'cheaper' }).success, true);
+      assert.equal(request({ history: [turn()], refine: 'open_now' }).success, true);
+    });
+
+    it('refine sin conversación anterior no es válido', () => {
+      assert.equal(request({ refine: 'cheaper' }).success, false);
+      assert.equal(request({ history: [], refine: 'cheaper' }).success, false);
+    });
+
+    it('rn31 refine=near exige la ubicación', () => {
+      assert.equal(request({ history: [turn()], refine: 'near' }).success, false);
+      assert.equal(request({ history: [turn()], refine: 'near', location }).success, true);
+    });
+
+    it('rechaza un refinamiento desconocido', () => {
+      assert.equal(request({ history: [turn()], refine: 'mas_rico' }).success, false);
+    });
+
+    it('acepta la opción elegida de una repregunta, con dimensión y valor coherentes', () => {
+      const clarification = [turn({ outcome: 'clarification', dimension: 'sort' })];
+      assert.equal(
+        request({
+          history: clarification,
+          clarificationAnswer: { dimension: 'sort', value: 'price_asc' },
+        }).success,
+        true,
+      );
+      assert.equal(
+        request({
+          history: clarification,
+          clarificationAnswer: { dimension: 'price_range', value: 2 },
+        }).success,
+        true,
+      );
+    });
+
+    it('rechaza valores cruzados entre dimensiones y respuestas sin conversación', () => {
+      const history = [turn({ outcome: 'clarification' })];
+      assert.equal(
+        request({ history, clarificationAnswer: { dimension: 'sort', value: 'takeaway' } }).success,
+        false,
+      );
+      assert.equal(
+        request({ history, clarificationAnswer: { dimension: 'price_range', value: 9 } }).success,
+        false,
+      );
+      assert.equal(
+        request({ clarificationAnswer: { dimension: 'sort', value: 'score' } }).success,
+        false,
+      );
+    });
+
+    it('no acepta refine y clarificationAnswer juntos', () => {
+      assert.equal(
+        request({
+          history: [turn()],
+          refine: 'cheaper',
+          clarificationAnswer: { dimension: 'sort', value: 'score' },
+        }).success,
+        false,
+      );
+    });
+  });
+
+  describe('evento clarification', () => {
+    const clarification = (data: unknown) =>
+      assistantStreamEventSchema.safeParse({ id: eventId, event: 'clarification', data }).success;
+
+    it('acepta entre dos y cuatro opciones válidas de la dimensión', () => {
+      assert.equal(clarification({ dimension: 'sort', options: ['price_asc', 'score'] }), true);
+      assert.equal(
+        clarification({
+          dimension: 'service',
+          options: ['dine_in', 'takeaway', 'delivery'],
+          remainingToday: 4,
+        }),
+        true,
+      );
+      assert.equal(clarification({ dimension: 'type', options: ['cafe', 'bakery'] }), true);
+      assert.equal(clarification({ dimension: 'price_range', options: [1, 2, 3, 4] }), true);
+    });
+
+    it('rn30 rechaza una opción, cinco opciones, repetidas o de otra dimensión', () => {
+      assert.equal(clarification({ dimension: 'sort', options: ['score'] }), false);
+      assert.equal(clarification({ dimension: 'price_range', options: [1, 2, 3, 4, 4] }), false);
+      assert.equal(clarification({ dimension: 'sort', options: ['score', 'score'] }), false);
+      assert.equal(clarification({ dimension: 'sort', options: ['takeaway', 'delivery'] }), false);
+      assert.equal(clarification({ dimension: 'inventada', options: ['a', 'b'] }), false);
+    });
+
+    it('no acepta texto libre ni campos de más', () => {
+      assert.equal(
+        clarification({
+          dimension: 'sort',
+          options: ['price_asc', 'score'],
+          question: '¿Priorizo precio o puntaje?',
+        }),
+        false,
+      );
+    });
+  });
+
+  describe('consultas que quedan', () => {
+    it('reply y abstention aceptan remainingToday entre 0 y 20 y rechazan lo demás', () => {
+      const abstention = (remainingToday: number) =>
+        assistantStreamEventSchema.safeParse({
+          id: eventId,
+          event: 'abstention',
+          data: { message: 'No encontré eso en Cartio', remainingToday },
+        }).success;
+      assert.equal(abstention(0), true);
+      assert.equal(abstention(20), true);
+      assert.equal(abstention(21), false);
+      assert.equal(abstention(-1), false);
+      assert.equal(abstention(2.5), false);
+    });
+  });
+});

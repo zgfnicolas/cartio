@@ -3,6 +3,7 @@
 import { assistantQueryRequestSchema } from '@cartio/shared';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { ApiError } from '@/lib/api/api-error';
 import { readAssistantStream } from '@/lib/assistant/assistant-stream';
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
@@ -148,6 +149,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setAnnouncement('Llegó una respuesta con referencias de Cartio.');
         return 'reply';
       }
+      // Transitorio (#278, fase 1): la repregunta todavía no se muestra; la fase 4 la convierte en un turno.
+      if (terminal.event === 'clarification') throw new ApiError(502, 'invalid_response');
       updateTurn(turnId, (turn) => ({
         id: turnId,
         question,
