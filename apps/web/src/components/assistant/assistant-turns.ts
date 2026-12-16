@@ -51,7 +51,11 @@ export type AssistantTurn =
       /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
       criteria?: AssistantSearchCriteria | undefined;
     } & Trace)
-  | (Base & { state: 'abstention'; message: string } & Trace)
+  | (Base & {
+      state: 'abstention';
+      message: string;
+      reason?: 'location_required' | undefined;
+    } & Trace)
   | (Base & { state: 'clarification'; clarification: ClarificationData } & Trace)
   | (Base & { state: 'error'; error: AssistantErrorInfo })
   | (Base & { state: 'cancelled' });
@@ -267,13 +271,15 @@ export function buildHistory(turns: readonly AssistantTurn[]): AssistantHistoryT
   return history.slice(-ASSISTANT_HISTORY_MAX_TURNS);
 }
 
-/** Los chips que se ofrecen debajo de una respuesta: se oculta el que ya se aplicó. "Cerca mío" llega con la ubicación (#279). */
+/** Los chips que se ofrecen debajo de una respuesta: se oculta el que ya se aplicó. */
 export function availableRefinements(
   turn: Extract<AssistantTurn, { state: 'reply' }>,
+  hasLocation = false,
 ): AssistantRefinement[] {
   const applied = turn.followUp?.kind === 'refine' ? turn.followUp.refine : undefined;
   const refinements: AssistantRefinement[] = [];
   if (applied !== 'cheaper' && turn.criteria?.sort !== 'price_asc') refinements.push('cheaper');
   if (applied !== 'open_now' && turn.criteria?.openNow !== true) refinements.push('open_now');
+  if (hasLocation && applied !== 'near' && turn.criteria?.near !== true) refinements.push('near');
   return refinements;
 }

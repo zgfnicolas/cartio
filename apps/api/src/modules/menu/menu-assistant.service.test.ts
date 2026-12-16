@@ -59,6 +59,7 @@ describe('createMenuAssistantService', () => {
       text: 'asado',
       maxPriceCents: 10_000,
       location: { longitude: -58.835, latitude: -27.467 },
+      near: true,
       radiusMeters: 10_000,
       candidateLimit: 20,
     });
@@ -199,7 +200,7 @@ describe('createMenuAssistantService', () => {
       cosineDistance: 0.02,
     });
 
-    function setup(candidates: ReturnType<typeof candidate>[]) {
+    function setup(candidates: Array<ReturnType<typeof candidate> & { distanceMeters?: number }>) {
       const repository = {
         findAvailableCandidates: vi
           .fn()
@@ -264,6 +265,23 @@ describe('createMenuAssistantService', () => {
       });
 
       expect(results.map((row) => row.menuItemId)).toEqual(['barato']);
+    });
+
+    it('rnf09 pasa la ubicación redondeada con near=false y conserva distanceMeters sin filtrar por radio (#279)', async () => {
+      const { repository, service } = setup([{ ...candidate('a', 1000, 4), distanceMeters: 780 }]);
+
+      const { results } = await service.searchItems(
+        { query: 'asado', near: false, limit: 5 },
+        location,
+      );
+
+      expect(repository.findAvailableCandidates).toHaveBeenCalledWith(
+        expect.objectContaining({
+          location: { longitude: -58.835, latitude: -27.467 },
+          near: false,
+        }),
+      );
+      expect(results[0]?.distanceMeters).toBe(780);
     });
   });
 });

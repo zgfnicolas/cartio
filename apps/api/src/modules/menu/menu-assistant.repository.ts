@@ -28,6 +28,7 @@ export type MenuAssistantSearchFilters = {
   /** Categoría pedida ("postres"), normalizada: coincide por palabras o por trigramas. */
   category?: string;
   location?: MerchantLocation;
+  near?: boolean;
   radiusMeters: number;
   candidateLimit: number;
 };
@@ -120,7 +121,7 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
             4326
           )::geography`
         : undefined;
-      if (origin) {
+      if (origin && (filters.near ?? true)) {
         conditions.push(
           sql`ST_DWithin((${merchants.location}::geography), ${origin}, ${filters.radiusMeters})`,
         );

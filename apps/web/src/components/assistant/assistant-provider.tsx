@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { readAssistantStream } from '@/lib/assistant/assistant-stream';
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
+import { useUserLocation, type UseUserLocationResult } from '@/lib/merchants/use-user-location';
 
 import { clarificationQuestion } from '@/lib/assistant/assistant-clarification';
 
@@ -33,6 +34,7 @@ type AssistantContextValue = {
   remainingToday: number | null;
   /** Lo que lee la región `aria-live` del panel. */
   announcement: string;
+  location: UseUserLocationResult;
   send: (question: string, options?: SendOptions) => Promise<SendOutcome>;
   cancel: () => void;
 };
@@ -57,6 +59,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const { status } = useSession();
   const userId = user.data?.id;
+  const location = useUserLocation();
+  const { clearLocation } = location;
 
   const [open, setOpen] = useState(false);
   const [owner, setOwner] = useState(userId);
@@ -81,7 +85,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setRemainingToday(null);
     setAnnouncement('');
     setOpen(false);
-  } else if (owner === undefined && userId !== undefined) {
+  } else if (owner === undefined && userId !== undefined && status !== 'visitor') {
     setOwner(userId);
   }
 
@@ -90,8 +94,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     return () => {
       activeRequestRef.current?.controller.abort();
       activeRequestRef.current = null;
+      clearLocation();
     };
-  }, [owner]);
+  }, [owner, clearLocation]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -132,11 +137,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(75_000)]);
     activeRequestRef.current = { turnId, controller };
 
+    const activeLocation = location.state.status === 'ready' ? location.state.location : undefined;
+
     try {
       const response = await client.postStream('/assistant/queries', {
         request: assistantQueryRequestSchema,
         body: {
           question,
+          ...(activeLocation && { location: activeLocation }),
           ...(history.length > 0 && { history }),
           ...(followUp?.kind === 'answer' && { clarificationAnswer: followUp.answer }),
           ...(followUp?.kind === 'refine' && { refine: followUp.refine }),
@@ -203,6 +211,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         followUp,
         state: 'abstention',
         message: terminal.data.message,
+        ...(terminal.data.reason && { reason: terminal.data.reason }),
         ...trace(turn),
       }));
       setAnnouncement(terminal.data.message);
@@ -248,6 +257,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         dailyLimitReached,
         remainingToday,
         announcement,
+        location,
         send,
         cancel,
       }}
