@@ -84,6 +84,33 @@ describe('lector SSE del asistente', () => {
     ).rejects.toMatchObject({ code: 'invalid_response' });
   });
 
+  it('rn30 acepta los motivos y los criterios y rechaza texto libre en los criterios (#277)', async () => {
+    const reply = (criteria: unknown) =>
+      eventFrame('reply', {
+        message: 'Encontré esto en Cartio.',
+        criteria,
+        recommendations: [
+          {
+            merchantId,
+            slug: 'cafe-sur',
+            name: 'Café Sur',
+            href: '/comercios/cafe-sur',
+            highlights: ['price', 'open_now'],
+            reviews: [],
+          },
+        ],
+      });
+
+    const accepted = await readAssistantStream(
+      responseFromText(reply({ kind: 'dish', maxPriceCents: 1_000_000, openNow: true })),
+    );
+    expect(accepted.event === 'reply' && accepted.data.criteria?.maxPriceCents).toBe(1_000_000);
+
+    await expect(
+      readAssistantStream(responseFromText(reply({ kind: 'dish', query: 'milanesa' }))),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('rechaza un Content-Type que no es SSE', async () => {
     await expect(
       readAssistantStream(responseFromText('{}', 'application/json')),

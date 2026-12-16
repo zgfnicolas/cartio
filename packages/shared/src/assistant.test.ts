@@ -120,6 +120,111 @@ describe('assistantStreamEventSchema', () => {
     assert.equal(result.success, false);
   });
 
+  describe('motivos y criterios de la respuesta (#277)', () => {
+    const card = (extra: Record<string, unknown> = {}) => ({
+      merchantId,
+      slug: 'la-esquina',
+      name: 'La Esquina',
+      href: '/comercios/la-esquina',
+      reviews: [],
+      ...extra,
+    });
+    const reply = (data: Record<string, unknown>) =>
+      assistantStreamEventSchema.safeParse({
+        id: eventId,
+        event: 'reply',
+        data: { message: 'Soy la IA de Cartio. Encontré estas opciones para vos.', ...data },
+      }).success;
+
+    it('acepta motivos de la lista cerrada y criterios con valores cerrados', () => {
+      assert.equal(
+        reply({
+          recommendations: [card({ highlights: ['price', 'score', 'open_now', 'distance'] })],
+          criteria: {
+            kind: 'dish',
+            maxPriceCents: 1_000_000,
+            openNow: true,
+            at: { day: 0, time: '21:00' },
+            services: ['wifi'],
+            paymentMethods: ['debit'],
+            priceRanges: [1, 2],
+            sort: 'price_asc',
+            near: true,
+          },
+        }),
+        true,
+      );
+    });
+
+    it('rn30 rechaza un motivo fuera de la lista, más de cuatro motivos y texto libre en los criterios', () => {
+      assert.equal(reply({ recommendations: [card({ highlights: ['es_el_mejor'] })] }), false);
+      assert.equal(
+        reply({
+          recommendations: [
+            card({ highlights: ['price', 'score', 'reviews', 'open_now', 'distance'] }),
+          ],
+        }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card()],
+          criteria: { kind: 'dish', query: 'milanesa' },
+        }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card()],
+          criteria: { kind: 'dish', sort: 'relevance' },
+        }),
+        false,
+      );
+    });
+
+    it('rechaza criterios con un día, una hora o un servicio inválidos', () => {
+      assert.equal(
+        reply({
+          recommendations: [card()],
+          criteria: { kind: 'merchant', at: { day: 9, time: '21:00' } },
+        }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card()],
+          criteria: { kind: 'merchant', at: { day: 0, time: '25:00' } },
+        }),
+        false,
+      );
+      assert.equal(
+        reply({ recommendations: [card()], criteria: { kind: 'merchant', services: ['jacuzzi'] } }),
+        false,
+      );
+    });
+
+    it('los motivos y los criterios son opcionales: una respuesta sin ellos sigue siendo válida', () => {
+      assert.equal(reply({ recommendations: [card()] }), true);
+    });
+
+    it('la respuesta lleva entre una y tres recomendaciones', () => {
+      assert.equal(reply({ recommendations: [] }), false);
+      assert.equal(reply({ recommendations: [card(), card(), card(), card()] }), false);
+      assert.equal(reply({ recommendations: [card(), card(), card()] }), true);
+    });
+
+    it('la abstención solo acepta el mensaje fijo', () => {
+      const abstention = (message: string) =>
+        assistantStreamEventSchema.safeParse({
+          id: eventId,
+          event: 'abstention',
+          data: { message },
+        }).success;
+      assert.equal(abstention('No encontré eso en Cartio'), true);
+      assert.equal(abstention('Otro texto del modelo'), false);
+    });
+  });
+
   it('valida errores SSE y límites de Retry-After sin aceptar estados HTTP arbitrarios', () => {
     assert.equal(
       assistantStreamEventSchema.safeParse({

@@ -124,8 +124,10 @@ async function runAndComplete(
         customerId,
         tools: result.toolsUsed,
         rounds: result.rounds,
+        discardedRecommendations: presentation.discardedRecommendations,
+        answered: presentation.event === 'reply',
       },
-      'El asistente intentó citar evidencia no disponible',
+      'El asistente descartó recomendaciones con evidencia no disponible',
     );
   }
 

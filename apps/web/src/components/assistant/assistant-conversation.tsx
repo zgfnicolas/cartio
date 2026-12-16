@@ -13,6 +13,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { chipVariants } from '@/components/ui/chip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatCriteria } from '@/lib/assistant/assistant-explanation';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { routes } from '@/lib/routes';
 
@@ -58,6 +59,7 @@ function TurnView({
   onUseQuestion: (question: string) => void;
   onNavigate: () => void;
 }) {
+  const criteriaSummary = turn.state === 'reply' ? formatCriteria(turn.criteria) : undefined;
   return (
     <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[85%] rounded-md border-2 border-ink bg-ink px-3 py-2 text-white">
@@ -87,6 +89,9 @@ function TurnView({
         {turn.state === 'reply' && (
           <>
             <p className="break-words">{turn.message}</p>
+            {criteriaSummary && (
+              <p className="text-sm break-words text-ink-muted">{criteriaSummary}</p>
+            )}
             <ol aria-label="Comercios recomendados" className="flex flex-col gap-3">
               {turn.recommendations.map((card, index) => (
                 <li key={card.merchantId}>

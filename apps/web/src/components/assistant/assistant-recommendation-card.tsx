@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
 import { Card } from '@/components/ui/card';
+import { formatHighlights } from '@/lib/assistant/assistant-explanation';
 import { formatPriceArs, formatScore } from '@/lib/merchant-profile/format';
 import { MERCHANT_TYPE_LABELS } from '@/lib/merchant-labels';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
@@ -41,6 +42,7 @@ export function AssistantRecommendationCard({
   const typeLabel = card.typeSlug ? MERCHANT_TYPE_LABELS[card.typeSlug] : undefined;
   const avatarTone = card.merchantId.charCodeAt(0) % 2 === 0 ? avatarTones[0] : avatarTones[1];
   const review = card.reviews[0];
+  const highlights = formatHighlights(card);
   const details = [
     typeLabel,
     card.openNow === undefined ? undefined : card.openNow ? 'Abierto ahora' : 'Cerrado ahora',
@@ -94,6 +96,18 @@ export function AssistantRecommendationCard({
             <Star aria-hidden="true" className="size-3.5 shrink-0 fill-mustard text-mustard" />
             {scoreText(card)}
           </p>
+
+          {highlights.length > 0 && (
+            <p className="text-xs break-words text-ink-muted">
+              <span className="font-semibold text-ink">Por qué: </span>
+              {highlights.map((item, position) => (
+                <span key={item.key}>
+                  {position > 0 && ' · '}
+                  <span aria-label={item.ariaLabel}>{item.text}</span>
+                </span>
+              ))}
+            </p>
+          )}
 
           {review && (
             <blockquote className="line-clamp-2 text-xs break-words text-ink-muted">

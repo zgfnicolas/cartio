@@ -336,6 +336,60 @@ describe('AssistantPanel · conversación', () => {
     );
   });
 
+  it('rn30 muestra el resumen de criterios y el "Por qué" con los datos verificados y pasa axe', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user, baseElement } = await openPanel();
+    await ask(user, 'Milanesas de menos de $10.000 abiertas ahora');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      criteria: { kind: 'dish', maxPriceCents: 1000000, openNow: true },
+      recommendations: [
+        {
+          ...card(merchantId, 'Bodegón Sur'),
+          typeSlug: 'restaurant',
+          averageScore: 4.6,
+          reviewCount: 5,
+          isNew: false,
+          openNow: true,
+          distanceMeters: 600,
+          highlights: ['price', 'score', 'open_now', 'distance'],
+          menuItem: {
+            menuItemId: '55555555-5555-4555-8555-555555555555',
+            name: 'Milanesa napolitana',
+            description: null,
+            priceCents: 850000,
+            averageScore: 4.6,
+            reviewCount: 5,
+            adjustedScore: 4.4,
+          },
+        },
+      ],
+    });
+    stream.close();
+
+    expect(
+      await screen.findByText('Busqué platos de menos de $ 10.000 abiertos ahora'),
+    ).toBeTruthy();
+    const link = await screen.findByRole('link', { name: /Bodegón Sur/ });
+    expect(link.textContent).toContain(
+      'Por qué: $ 8.500 · 4,6 en 5 reseñas · Abierto ahora · A 600 m',
+    );
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('sin criterios ni motivos no muestra el resumen ni el "Por qué"', async () => {
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde hay café?');
+
+    await screen.findByRole('link', { name: /Café Sur/ });
+    expect(screen.queryByText(/^Busqué/)).toBeNull();
+    expect(screen.queryByText(/Por qué/)).toBeNull();
+  });
+
   it('en el primer uso muestra sugerencias, valida el campo y pasa axe', async () => {
     installProfile();
     const { user, baseElement } = await openPanel();

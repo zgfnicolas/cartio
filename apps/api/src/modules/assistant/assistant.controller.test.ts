@@ -28,6 +28,7 @@ const reply: AssistantServiceResult = {
       ],
     },
     invalidCitations: false,
+    discardedRecommendations: 0,
   },
   metrics: {
     durationMs: 10,

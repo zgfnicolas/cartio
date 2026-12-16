@@ -1,4 +1,5 @@
 import type { AssistantRecommendationCard, AssistantStreamEvent } from '@cartio/shared';
+import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
 import type { AssistantPlan } from './assistant-plan.schema.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import type {
@@ -28,12 +29,15 @@ export type AssistantPresentation =
   | {
       event: 'reply';
       data: Extract<AssistantStreamEvent, { event: 'reply' }>['data'];
-      invalidCitations: false;
+      /** Se descartó alguna recomendación por citar evidencia que no existe (#277). */
+      invalidCitations: boolean;
+      discardedRecommendations: number;
     }
   | {
       event: 'abstention';
       data: Extract<AssistantStreamEvent, { event: 'abstention' }>['data'];
       invalidCitations: boolean;
+      discardedRecommendations: number;
     };
 
 function merchantEvidenceFromSearch(result: AssistantMerchantResult): MerchantEvidence {
@@ -162,6 +166,9 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
   return evidence;
 }
 
+// Arma la tarjeta o devuelve `undefined` si alguna cita no está en la evidencia. Solo marca como
+// vistos el plato y las reseñas cuando la recomendación entera es válida: una descartada no debe
+// bloquear a las que siguen (#277).
 function makeCard(
   recommendation: AssistantModelAnswer['recommendations'][number],
   evidence: Evidence,
@@ -176,17 +183,22 @@ function makeCard(
     const found = evidence.menuItems.get(recommendation.menuItemId);
     if (!found || found.merchantId !== recommendation.merchantId) return undefined;
     if (seenMenuItems.has(recommendation.menuItemId)) return undefined;
-    seenMenuItems.add(recommendation.menuItemId);
     menuItem = found.card;
   }
 
   const reviews: NonNullable<AssistantRecommendationCard['reviews']> = [];
+  const ownReviews = new Set<string>();
   for (const reviewId of recommendation.reviewIds) {
     const review = evidence.reviews.get(reviewId);
-    if (!review || review.merchantId !== recommendation.merchantId || seenReviews.has(reviewId)) {
+    if (
+      !review ||
+      review.merchantId !== recommendation.merchantId ||
+      seenReviews.has(reviewId) ||
+      ownReviews.has(reviewId)
+    ) {
       return undefined;
     }
-    seenReviews.add(reviewId);
+    ownReviews.add(reviewId);
     reviews.push({
       reviewId: review.reviewId,
       title: review.title,
@@ -195,6 +207,8 @@ function makeCard(
     });
   }
 
+  if (recommendation.menuItemId) seenMenuItems.add(recommendation.menuItemId);
+  for (const reviewId of ownReviews) seenReviews.add(reviewId);
   return { ...merchant, ...(menuItem && { menuItem }), reviews };
 }
 
@@ -207,8 +221,8 @@ type PlanSort = AssistantPlan['sort'];
 const byMerchantId = (first: AssistantRecommendationCard, second: AssistantRecommendationCard) =>
   first.merchantId.localeCompare(second.merchantId);
 
-// Ordena las tarjetas según lo que pidió la pregunta. "relevance" y "distance" respetan el orden
-// del modelo: la relevancia ya la resolvió la búsqueda y la distancia no viaja en la tarjeta.
+// Ordena las tarjetas según lo que pidió la pregunta. "relevance" respeta el orden del modelo: la
+// relevancia ya la resolvió la búsqueda. La distancia la pone el servidor en cada tarjeta.
 function sortCards(cards: AssistantRecommendationCard[], sort: PlanSort): void {
   const price = (card: AssistantRecommendationCard, missing: number) =>
     card.menuItem?.priceCents ?? missing;
@@ -226,6 +240,12 @@ function sortCards(cards: AssistantRecommendationCard[], sort: PlanSort): void {
     cards.sort(
       (first, second) => price(second, -1) - price(first, -1) || byMerchantId(first, second),
     );
+  } else if (sort === 'distance') {
+    const distance = (card: AssistantRecommendationCard) =>
+      card.distanceMeters ?? Number.POSITIVE_INFINITY;
+    cards.sort(
+      (first, second) => distance(first) - distance(second) || byMerchantId(first, second),
+    );
   }
 }
 
@@ -234,11 +254,12 @@ function shouldRankByScore(question: string): boolean {
   return /\b(?:mejor(?:es)?|más puntuad[oa]s?)\b/iu.test(question);
 }
 
-function abstention(invalidCitations: boolean): AssistantPresentation {
+function abstention(discardedRecommendations: number): AssistantPresentation {
   return {
     event: 'abstention',
     data: { message: ABSTENTION_MESSAGE },
-    invalidCitations,
+    invalidCitations: discardedRecommendations > 0,
+    discardedRecommendations,
   };
 }
 
@@ -253,29 +274,39 @@ export function buildAssistantPresentation({
   toolResults: readonly AssistantToolExecution[];
   plan?: AssistantPlan | undefined;
 }): AssistantPresentation {
-  if (!answer.answerable) return abstention(false);
+  if (!answer.answerable) return abstention(0);
 
   const evidence = collectEvidence(toolResults);
   const merchantIds = new Set<string>();
   const seenMenuItems = new Set<string>();
   const seenReviews = new Set<string>();
   const recommendations: AssistantRecommendationCard[] = [];
+  let discarded = 0;
 
+  // RN-30: cada recomendación se valida por separado. La que cita evidencia inexistente, de otro
+  // comercio o repetida se descarta sola; las válidas quedan (#277).
   for (const recommendation of answer.recommendations) {
-    if (merchantIds.has(recommendation.merchantId)) return abstention(true);
+    const card = merchantIds.has(recommendation.merchantId)
+      ? undefined
+      : makeCard(recommendation, evidence, seenMenuItems, seenReviews);
+    if (!card) {
+      discarded += 1;
+      continue;
+    }
     merchantIds.add(recommendation.merchantId);
-    const card = makeCard(recommendation, evidence, seenMenuItems, seenReviews);
-    if (!card) return abstention(true);
-    recommendations.push(card);
+    const highlights = cardHighlights(card, recommendation.reasons, plan);
+    recommendations.push(highlights.length > 0 ? { ...card, highlights } : card);
   }
-  if (recommendations.length === 0) return abstention(true);
+  if (recommendations.length === 0) return abstention(Math.max(discarded, 1));
 
   if (plan) sortCards(recommendations, plan.sort);
   else if (shouldRankByScore(question)) sortCards(recommendations, 'score');
 
+  const criteria = planCriteria(plan);
   return {
     event: 'reply',
-    data: { message: REPLY_MESSAGE, recommendations },
-    invalidCitations: false,
+    data: { message: REPLY_MESSAGE, recommendations, ...(criteria && { criteria }) },
+    invalidCitations: discarded > 0,
+    discardedRecommendations: discarded,
   };
 }

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { merchantLocationSchema, merchantSlugSchema, merchantTypeSchema } from './merchants.ts';
+import {
+  merchantLocationSchema,
+  merchantPaymentMethodSchema,
+  merchantServiceSchema,
+  merchantSlugSchema,
+  merchantTypeSchema,
+} from './merchants.ts';
 
 export const assistantQueryRequestSchema = z.strictObject({
   question: z
@@ -32,6 +38,18 @@ const assistantMenuItemCardSchema = z.strictObject({
   adjustedScore: assistantScoreSchema,
 });
 
+// Motivos de una recomendación (#277): una lista cerrada. El modelo elige cuáles importan, pero el
+// servidor solo los muestra si hay un dato verificado detrás; la web arma el texto (RN-30).
+export const ASSISTANT_HIGHLIGHTS = [
+  'price',
+  'score',
+  'reviews',
+  'open_now',
+  'distance',
+  'match',
+] as const;
+export const assistantHighlightSchema = z.enum(ASSISTANT_HIGHLIGHTS);
+
 export const assistantRecommendationCardSchema = z.strictObject({
   merchantId: z.uuid(),
   slug: merchantSlugSchema,
@@ -46,6 +64,29 @@ export const assistantRecommendationCardSchema = z.strictObject({
   distanceMeters: z.int().nonnegative().optional(),
   menuItem: assistantMenuItemCardSchema.optional(),
   reviews: z.array(assistantReviewCitationSchema).max(3),
+  highlights: z.array(assistantHighlightSchema).max(4).optional(),
+});
+
+// Criterios con los que se buscó (#277): los filtros del plan que el servidor aplicó. Solo valores
+// cerrados o numéricos; `query` y `category` no viajan porque las escribió el modelo (RN-30).
+export const assistantSearchCriteriaSchema = z.strictObject({
+  kind: z.enum(['dish', 'merchant', 'reviews', 'merchant_info']),
+  maxPriceCents: z.int().nonnegative().optional(),
+  minPriceCents: z.int().nonnegative().optional(),
+  priceRanges: z.array(z.int().min(1).max(4)).min(1).max(4).optional(),
+  minScore: z.number().min(1).max(5).optional(),
+  type: merchantTypeSchema.optional(),
+  services: z.array(merchantServiceSchema).min(1).max(6).optional(),
+  paymentMethods: z.array(merchantPaymentMethodSchema).min(1).max(4).optional(),
+  openNow: z.boolean().optional(),
+  at: z
+    .strictObject({
+      day: z.union([z.literal('today'), z.literal('tomorrow'), z.int().min(0).max(6)]),
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    })
+    .optional(),
+  near: z.boolean().optional(),
+  sort: z.enum(['price_asc', 'price_desc', 'score', 'distance']).optional(),
 });
 
 const assistantStreamErrorSchema = z.strictObject({
@@ -93,6 +134,7 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
     data: z.strictObject({
       message: z.string().min(1).max(240),
       recommendations: z.array(assistantRecommendationCardSchema).min(1).max(3),
+      criteria: assistantSearchCriteriaSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -109,5 +151,7 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
   }),
 ]);
 
+export type AssistantHighlight = z.infer<typeof assistantHighlightSchema>;
+export type AssistantSearchCriteria = z.infer<typeof assistantSearchCriteriaSchema>;
 export type AssistantRecommendationCard = z.infer<typeof assistantRecommendationCardSchema>;
 export type AssistantStreamEvent = z.infer<typeof assistantStreamEventSchema>;

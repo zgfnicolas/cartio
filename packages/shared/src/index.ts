@@ -43,12 +43,17 @@ export {
   type FavoriteMerchantParams,
 } from './favorites.ts';
 export {
+  ASSISTANT_HIGHLIGHTS,
+  assistantHighlightSchema,
   assistantQueryRequestSchema,
   assistantRecommendationCardSchema,
+  assistantSearchCriteriaSchema,
   assistantStreamEventSchema,
   assistantToolNameSchema,
+  type AssistantHighlight,
   type AssistantQueryRequest,
   type AssistantRecommendationCard,
+  type AssistantSearchCriteria,
   type AssistantStreamEvent,
   type AssistantToolName,
 } from './assistant.ts';
