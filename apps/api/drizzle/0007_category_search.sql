@@ -1,0 +1,3 @@
+ALTER TABLE "menu_categories" ADD COLUMN "search_tsv" "tsvector" GENERATED ALWAYS AS (to_tsvector('spanish', f_unaccent(coalesce(name, '')))) STORED NOT NULL;--> statement-breakpoint
+CREATE INDEX "ix_menu_categories_search" ON "menu_categories" USING gin ("search_tsv");--> statement-breakpoint
+CREATE INDEX "ix_menu_categories_name_trgm" ON "menu_categories" USING gin (f_unaccent(lower(name)) gin_trgm_ops);

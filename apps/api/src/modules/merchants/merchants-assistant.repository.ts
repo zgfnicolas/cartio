@@ -1,5 +1,5 @@
 import type { MerchantLocation } from '@cartio/shared';
-import { and, asc, desc, eq, gte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { merchants } from '../../db/schema/index.ts';
 import { anyWordTsQuery, TRIGRAM_MIN_SIMILARITY, trigramSimilarity } from '../../db/text-search.ts';
@@ -9,11 +9,27 @@ import {
 } from './merchants-listing-filters.repository.ts';
 import { adjustedScore } from './merchants-listing.repository.ts';
 
+export type MerchantAssistantCatalogFilters = Pick<
+  MerchantAssistantSearchFilters,
+  | 'type'
+  | 'openAtWeekMinute'
+  | 'minScore'
+  | 'priceRanges'
+  | 'services'
+  | 'paymentMethods'
+  | 'location'
+  | 'radiusMeters'
+>;
+
 export type MerchantAssistantSearchFilters = {
   /** Texto de la consulta ya normalizado (`normalizeSearchText`); si falta, no se busca por texto. */
   text?: string;
   type?: string;
   openAtWeekMinute?: number;
+  minScore?: number;
+  priceRanges?: readonly number[];
+  services?: readonly string[];
+  paymentMethods?: readonly string[];
   location?: MerchantLocation;
   radiusMeters: number;
   limit: number;
@@ -44,6 +60,10 @@ export function createMerchantAssistantRepository(db: Db) {
       const conditions: SQL[] = buildActiveMerchantFilterConditions(db, {
         type: filters.type,
         openAtWeekMinute: filters.openAtWeekMinute,
+        minScore: filters.minScore,
+        priceRanges: filters.priceRanges,
+        services: filters.services,
+        paymentMethods: filters.paymentMethods,
       });
 
       const origin = filters.location
@@ -104,6 +124,46 @@ export function createMerchantAssistantRepository(db: Db) {
         openingHours: hoursByMerchant.get(row.merchantId) ?? [],
       });
       return { primary: primary.map(withHours), fuzzy: fuzzy.map(withHours) };
+    },
+
+    // Ids de los comercios activos que cumplen los filtros del comercio (#276): el menú los usa
+    // para cruzar "un plato de una parrilla abierta ahora" sin pedir cada comercio por separado.
+    async findEligibleIds(filters: MerchantAssistantCatalogFilters, limit: number) {
+      const conditions: SQL[] = buildActiveMerchantFilterConditions(db, {
+        type: filters.type,
+        openAtWeekMinute: filters.openAtWeekMinute,
+        minScore: filters.minScore,
+        priceRanges: filters.priceRanges,
+        services: filters.services,
+        paymentMethods: filters.paymentMethods,
+      });
+      if (filters.location) {
+        const origin = sql`ST_SetSRID(ST_MakePoint(${filters.location.longitude}, ${filters.location.latitude}), 4326)::geography`;
+        conditions.push(
+          sql`ST_DWithin((${merchants.location}::geography), ${origin}, ${filters.radiusMeters})`,
+        );
+      }
+      const rows = await db
+        .select({ merchantId: merchants.id })
+        .from(merchants)
+        .where(and(...conditions))
+        // Orden determinista: si hay más comercios que el tope, el corte no depende del plan de Postgres.
+        .orderBy(asc(merchants.id))
+        .limit(limit);
+      return rows.map((row) => row.merchantId);
+    },
+
+    async findPublicSummariesByIds(merchantIds: readonly string[]) {
+      if (merchantIds.length === 0) return [];
+      const rows = await db
+        .select(publicSummaryColumns)
+        .from(merchants)
+        .where(and(inArray(merchants.id, [...merchantIds]), eq(merchants.active, true)));
+      const hoursByMerchant = await loadOpeningHoursByMerchant(db, merchantIds);
+      return rows.map((row) => ({
+        ...row,
+        openingHours: hoursByMerchant.get(row.merchantId) ?? [],
+      }));
     },
 
     async findPublicSummaryById(merchantId: string) {

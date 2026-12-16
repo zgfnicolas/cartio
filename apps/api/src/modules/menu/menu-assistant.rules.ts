@@ -57,3 +57,37 @@ export function rankCandidates<Candidate extends RankableCandidate>(
     )
     .map(({ item }) => item);
 }
+
+export const MENU_SORTS = ['relevance', 'price_asc', 'price_desc', 'score', 'distance'] as const;
+export type MenuSort = (typeof MENU_SORTS)[number];
+
+type SortableItem = {
+  menuItemId: string;
+  priceCents: number;
+  adjustedScore: number;
+  distanceMeters?: number | undefined;
+};
+
+/**
+ * Reordena los platos que ya son relevantes (#276). "relevance" deja el orden de la búsqueda.
+ * El puntaje ajustado (RN-15) y el id desempatan para que el resultado no cambie entre corridas.
+ */
+export function sortMenuItems<Item extends SortableItem>(
+  items: readonly Item[],
+  sort: MenuSort,
+): Item[] {
+  if (sort === 'relevance') return [...items];
+  const primary: Record<Exclude<MenuSort, 'relevance'>, (item: Item) => number> = {
+    price_asc: (item) => item.priceCents,
+    price_desc: (item) => -item.priceCents,
+    score: (item) => -item.adjustedScore,
+    distance: (item) => item.distanceMeters ?? Number.POSITIVE_INFINITY,
+  };
+  const key = primary[sort];
+  return items.toSorted(
+    (first, second) =>
+      key(first) - key(second) ||
+      second.adjustedScore - first.adjustedScore ||
+      first.menuItemId.localeCompare(second.menuItemId),
+  );
+}

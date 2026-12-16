@@ -178,4 +178,86 @@ describe('createMenuAssistantService', () => {
       adjustedScore: 0,
     });
   });
+
+  describe('filtros y orden de la búsqueda (#276)', () => {
+    const candidate = (menuItemId: string, priceCents: number, adjustedScore: number) => ({
+      menuItemId,
+      merchantId: `merchant-${menuItemId}`,
+      merchantSlug: menuItemId,
+      merchantName: menuItemId,
+      name: `Asado ${menuItemId}`,
+      description: null,
+      priceCents,
+      scoreSum: 0,
+      reviewCount: 0,
+      adjustedScore,
+      cosineDistance: 0.02,
+    });
+
+    function setup(candidates: ReturnType<typeof candidate>[]) {
+      const repository = {
+        findAvailableCandidates: vi
+          .fn()
+          .mockResolvedValue({ semantic: candidates, lexical: candidates, fuzzy: [] }),
+        findAvailableByMerchant: vi.fn(),
+      };
+      const service = createMenuAssistantService({
+        repository,
+        embedQuery: vi.fn().mockResolvedValue(queryVector),
+      });
+      return { repository, service };
+    }
+
+    it('pasa el precio mínimo, los comercios elegibles y la categoría sin signos al repositorio', async () => {
+      const { repository, service } = setup([candidate('a', 1000, 4)]);
+
+      await service.searchItems({
+        query: 'asado',
+        near: false,
+        limit: 5,
+        minPriceCents: 500,
+        merchantIds: ['m1', 'm2'],
+        category: 'Postres!',
+      });
+
+      expect(repository.findAvailableCandidates).toHaveBeenCalledWith(
+        expect.objectContaining({
+          minPriceCents: 500,
+          merchantIds: ['m1', 'm2'],
+          category: 'Postres',
+        }),
+      );
+    });
+
+    it('sin comercios elegibles ni categoría no manda esos filtros', async () => {
+      const { repository, service } = setup([candidate('a', 1000, 4)]);
+
+      await service.searchItems({ query: 'asado', near: false, limit: 5 });
+
+      const filters = repository.findAvailableCandidates.mock.calls[0]?.[0] as Record<
+        string,
+        unknown
+      >;
+      expect(filters).not.toHaveProperty('merchantIds');
+      expect(filters).not.toHaveProperty('category');
+      expect(filters).not.toHaveProperty('minPriceCents');
+    });
+
+    it('el orden pedido reordena todos los relevantes antes de cortar con el límite', async () => {
+      const { service } = setup([
+        candidate('caro', 3000, 4.9),
+        candidate('medio', 2000, 4.5),
+        candidate('barato', 1000, 3.5),
+      ]);
+
+      const { results } = await service.searchItems({
+        query: 'asado',
+        near: false,
+        limit: 1,
+        sort: 'price_asc',
+      });
+
+      expect(results.map((row) => row.menuItemId)).toEqual(['barato']);
+    });
+  });
 });

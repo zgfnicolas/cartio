@@ -9,6 +9,7 @@ import { ASSISTANT_TOOL_DEFINITIONS } from './assistant-tools.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import {
   ASSISTANT_FINAL_INSTRUCTIONS,
+  ASSISTANT_PLAN_PROMPT,
   ASSISTANT_REPAIR_INSTRUCTIONS,
   ASSISTANT_SYSTEM_PROMPT,
   ASSISTANT_TOOL_RESULTS_INTRO,
@@ -30,12 +31,15 @@ import {
   MIN_FALLBACK_BUDGET_MS,
   parseAnswer,
   parseToolArguments,
+  PLAN_COMPLETION_TOKENS,
   PROVIDER_TIMEOUT_MS,
   REASONING_EFFORT,
   REPAIR_COMPLETION_TOKENS,
   serializeToolResult,
   TOOL_COMPLETION_TOKENS,
 } from './assistant-loop.rules.ts';
+import type { AssistantPlan } from './assistant-plan.schema.ts';
+import { needsRefinement, parsePlan, planToToolCall } from './assistant-plan.rules.ts';
 import {
   AssistantLoopError,
   mapProviderError,
@@ -94,6 +98,8 @@ export type AssistantCompletionClient = {
 
 export type AssistantLoopResult = {
   answer: AssistantModelAnswer;
+  /** Plan de la pregunta (#276); falta si el modelo no devolvió uno válido o no se planifica. */
+  plan?: AssistantPlan;
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;
@@ -116,6 +122,8 @@ type AssistantLoopDeps = {
   fallbackModel: string;
   deadlineMs?: number;
   now?: () => number;
+  /** Primera llamada con el plan de la pregunta (#276). Sin plan, el modelo elige las herramientas. */
+  planning?: boolean;
 };
 
 type ModelState = {
@@ -195,6 +203,7 @@ export function createAssistantLoopService({
   fallbackModel,
   deadlineMs = 20_000,
   now = () => performance.now(),
+  planning = true,
 }: AssistantLoopDeps) {
   async function complete(
     request: CompletionTemplate,
@@ -327,6 +336,86 @@ export function createAssistantLoopService({
     return parsed;
   }
 
+  async function requestPlan(
+    question: string,
+    state: ModelState,
+    deadline: AssistantDeadline,
+    result: AssistantLoopResult,
+  ): Promise<AssistantPlan | undefined> {
+    const response = await complete(
+      {
+        messages: [
+          { role: 'system', content: ASSISTANT_PLAN_PROMPT },
+          { role: 'user', content: question },
+        ],
+        maxCompletionTokens: PLAN_COMPLETION_TOKENS,
+        responseFormat: { type: 'json_object' },
+        reasoningEffort: REASONING_EFFORT,
+      },
+      state,
+      deadline,
+    );
+    addUsage(result.usage, response);
+    // Un plan inválido no es un error: el modelo elige las herramientas como antes.
+    return parsePlan(response.message.content);
+  }
+
+  // Ejecuta una ronda de llamadas (la del modelo o la del plan) y las agrega a la conversación.
+  async function applyToolCalls(
+    calls: AssistantCompletionResponse['message']['toolCalls'],
+    assistantContent: string | null,
+    messages: AssistantCompletionRequest['messages'],
+    result: AssistantLoopResult,
+    input: AssistantQueryRequest,
+    deadline: AssistantDeadline,
+    onProgress: AssistantProgressHandler | undefined,
+  ): Promise<void> {
+    result.rounds += 1;
+    messages.push({
+      role: 'assistant',
+      content: assistantContent,
+      tool_calls: calls.map(({ id, name, arguments: toolArguments }) => ({
+        id,
+        type: 'function',
+        function: { name, arguments: toolArguments },
+      })),
+    });
+    for (const [index, call] of calls.entries()) {
+      const priorToolCalls = result.toolCalls;
+      if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS) {
+        result.toolCalls += 1;
+      }
+      const name = getToolName(call.name);
+      // RN-30: solo se informa el nombre de una herramienta que el servidor conoce y va a
+      // ejecutar; un nombre inventado por el modelo nunca llega al cliente.
+      if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS && name) {
+        await onProgress?.('searching', { tool: name });
+      }
+      const outcome = await executeToolCall(call, index, priorToolCalls, input, deadline);
+      result.toolResults.push(outcome.execution);
+      result.toolFailures ||= outcome.failed;
+      if (
+        index < MAX_CALLS_PER_ROUND &&
+        priorToolCalls < MAX_TOOL_CALLS &&
+        name &&
+        !result.toolsUsed.includes(name)
+      ) {
+        result.toolsUsed.push(name);
+      }
+      const toolMessage = {
+        role: 'tool' as const,
+        tool_call_id: call.id,
+        content: outcome.modelContent,
+      };
+      if (fitsContext({ messages: [...messages, toolMessage], tools: modelTools })) {
+        messages.push(toolMessage);
+      } else {
+        result.toolResults[result.toolResults.length - 1] = createErrorToolResult('context_limit');
+        messages.push({ ...toolMessage, content: '{"error":"context_limit"}' });
+      }
+    }
+  }
+
   return {
     async run(
       input: AssistantQueryRequest,
@@ -354,7 +443,38 @@ export function createAssistantLoopService({
       };
 
       try {
-        for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        let firstModelRound = 0;
+        const plan = planning
+          ? await requestPlan(input.question, state, deadline, result)
+          : undefined;
+        if (plan) result.plan = plan;
+        if (plan) {
+          const planned = planToToolCall(plan, input.question);
+          // Se abre el stream recién con el plan aceptado (como con cualquier respuesta del proveedor).
+          await onProgress?.('searching');
+          if (!planned) {
+            // out_of_scope: abstención sin herramientas ni más llamadas al modelo.
+            result.answer = { answerable: false, message: '', recommendations: [] };
+            return result;
+          }
+          // RN-31: esta es la primera de las tres rondas; la ejecuta el servidor, no el modelo.
+          const call = {
+            id: 'plan-1',
+            name: planned.name,
+            arguments: JSON.stringify(planned.arguments),
+          };
+          await applyToolCalls([call], null, messages, result, input, deadline, onProgress);
+          firstModelRound = result.rounds;
+          // Con resultados no hace falta otra ronda: se ahorra una llamada a Groq.
+          const outcome = result.toolResults.at(-1);
+          const resultCount =
+            outcome?.ok && 'results' in outcome.result ? outcome.result.results.length : 1;
+          if (!needsRefinement(plan, resultCount, result.toolFailures || outcome?.ok === false)) {
+            firstModelRound = MAX_TOOL_ROUNDS;
+          }
+        }
+
+        for (let round = firstModelRound; round < MAX_TOOL_ROUNDS; round += 1) {
           if (!fitsContext({ messages, tools: modelTools })) {
             throw new AssistantLoopError('context_too_large');
           }
@@ -378,54 +498,15 @@ export function createAssistantLoopService({
           if (calls.every((call) => getToolName(call.name) === undefined)) {
             await onProgress?.('searching');
           }
-          result.rounds += 1;
-          messages.push({
-            role: 'assistant',
-            content: response.message.content,
-            tool_calls: calls.map(({ id, name, arguments: toolArguments }) => ({
-              id,
-              type: 'function',
-              function: { name, arguments: toolArguments },
-            })),
-          });
-          for (const [index, call] of calls.entries()) {
-            const priorToolCalls = result.toolCalls;
-            if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS) {
-              result.toolCalls += 1;
-            }
-            const name = getToolName(call.name);
-            // RN-30: solo se informa el nombre de una herramienta que el servidor conoce y va a
-            // ejecutar; un nombre inventado por el modelo nunca llega al cliente.
-            if (index < MAX_CALLS_PER_ROUND && priorToolCalls < MAX_TOOL_CALLS && name) {
-              await onProgress?.('searching', { tool: name });
-            }
-            const outcome = await executeToolCall(call, index, priorToolCalls, input, deadline);
-            result.toolResults.push(outcome.execution);
-            result.toolFailures ||= outcome.failed;
-            if (
-              index < MAX_CALLS_PER_ROUND &&
-              priorToolCalls < MAX_TOOL_CALLS &&
-              name &&
-              !result.toolsUsed.includes(name)
-            ) {
-              result.toolsUsed.push(name);
-            }
-            const toolMessage = {
-              role: 'tool' as const,
-              tool_call_id: call.id,
-              content: outcome.modelContent,
-            };
-            if (fitsContext({ messages: [...messages, toolMessage], tools: modelTools })) {
-              messages.push(toolMessage);
-            } else {
-              result.toolResults[result.toolResults.length - 1] =
-                createErrorToolResult('context_limit');
-              messages.push({
-                ...toolMessage,
-                content: '{"error":"context_limit"}',
-              });
-            }
-          }
+          await applyToolCalls(
+            calls,
+            response.message.content,
+            messages,
+            result,
+            input,
+            deadline,
+            onProgress,
+          );
         }
 
         const finalMessages = toFinalMessages(messages);

@@ -9,6 +9,7 @@ import {
   openingHours,
   reviews,
 } from '../../src/db/schema/index.ts';
+import { createAssistantSearchService } from '../../src/modules/assistant/assistant-search.service.ts';
 import {
   createAssistantTools,
   type AssistantToolName,
@@ -112,9 +113,12 @@ function setupTools(onToolError: (tool: AssistantToolName, error: unknown) => vo
     repository: createReviewsAssistantRepository(db),
     embedQuery: () => Promise.resolve(queryVector),
   });
+  const searchService = createAssistantSearchService({
+    menu: menuService,
+    merchants: merchantService,
+  });
   const services: AssistantToolServices = {
-    searchMenuItems: menuService.searchItems.bind(menuService),
-    searchMerchants: merchantService.search.bind(merchantService),
+    ...searchService,
     searchReviews: reviewService.search.bind(reviewService),
     getMerchantProfile: merchantService.getPublicSummary.bind(merchantService),
     getMerchantMenu: menuService.getAvailableByMerchant.bind(menuService),
@@ -248,6 +252,176 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
       expect(response.result.results[0]).toHaveProperty('distanceMeters');
       expect(response.result.results[0]).not.toHaveProperty('location');
     }
+  });
+
+  it('cruza platos con los filtros del comercio: servicios, medios de pago, precio y horario del domingo a la noche', async () => {
+    const matching = await createTestMerchant({
+      name: 'Parrilla abierta de noche',
+      typeSlug: 'restaurant',
+      priceRange: 2,
+      services: ['wifi', 'delivery'],
+      paymentMethods: ['debit', 'cash'],
+    });
+    await db.insert(openingHours).values({
+      merchantId: matching.id,
+      dayOfWeek: 0,
+      opensAt: '19:00',
+      closesAt: '23:30',
+    });
+    const closedAtNight = await createTestMerchant({
+      name: 'Parrilla de mediodía',
+      typeSlug: 'restaurant',
+      priceRange: 2,
+      services: ['wifi', 'delivery'],
+      paymentMethods: ['debit', 'cash'],
+    });
+    await db.insert(openingHours).values({
+      merchantId: closedAtNight.id,
+      dayOfWeek: 0,
+      opensAt: '11:00',
+      closesAt: '16:00',
+    });
+    const noWifi = await createTestMerchant({
+      name: 'Parrilla sin wifi',
+      typeSlug: 'restaurant',
+      priceRange: 2,
+      services: ['delivery'],
+      paymentMethods: ['debit'],
+    });
+    await db.insert(openingHours).values({
+      merchantId: noWifi.id,
+      dayOfWeek: 0,
+      opensAt: '19:00',
+      closesAt: '23:30',
+    });
+    for (const merchant of [matching, closedAtNight, noWifi]) {
+      await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });
+    }
+    const tools = setupTools();
+    const search = async (filters: Record<string, unknown>) => {
+      const response = await tools.execute('search_menu_items', {
+        query: 'asado',
+        limit: 10,
+        ...filters,
+      });
+      if (!response.ok || response.tool !== 'search_menu_items')
+        throw new Error('falló la búsqueda');
+      return response.result.results;
+    };
+
+    const sundayNight = await search({
+      at: { day: 0, time: '21:00' },
+      services: ['wifi'],
+      paymentMethods: ['debit'],
+      priceRanges: [1, 2],
+      type: 'restaurant',
+    });
+    expect(sundayNight.map((row) => row.merchantName)).toEqual(['Parrilla abierta de noche']);
+    expect(sundayNight[0]?.merchant).toMatchObject({
+      typeSlug: 'restaurant',
+      priceRange: 2,
+      openNow: false, // jueves a mediodía en el reloj del test
+    });
+
+    // Sin el horario aparecen los dos que tienen wifi; con un rango de precio distinto, ninguno.
+    expect((await search({ services: ['wifi'] })).length).toBe(2);
+    expect(await search({ priceRanges: [4] })).toEqual([]);
+  });
+
+  it('filtra comercios por puntaje mínimo, con el borde exacto y sin contar los "Nuevo"', async () => {
+    await createTestMerchant({ name: 'Justo en el borde', scoreSum: 12, reviewCount: 3 }); // 4,0
+    await createTestMerchant({ name: 'Por debajo', scoreSum: 11, reviewCount: 3 }); // 3,7
+    await createTestMerchant({ name: 'Nuevo con buen puntaje', scoreSum: 10, reviewCount: 2 });
+
+    const response = await setupTools().execute('search_merchants', { minScore: 4, limit: 10 });
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_merchants' });
+    if (response.ok && response.tool === 'search_merchants') {
+      expect(response.result.results.map((row) => row.name)).toEqual(['Justo en el borde']);
+    }
+  });
+
+  it('los platos cercanos solo salen de comercios dentro del radio, con los filtros del comercio', async () => {
+    const nearby = await createTestMerchant({
+      name: 'Cerca',
+      services: ['wifi'],
+      location: { x: -58.834, y: -27.467 },
+    });
+    const far = await createTestMerchant({
+      name: 'Lejos',
+      services: ['wifi'],
+      location: { x: -58.6, y: -27.467 },
+    });
+    for (const merchant of [nearby, far]) {
+      await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });
+    }
+
+    const response = await setupTools().execute(
+      'search_menu_items',
+      { query: 'asado', near: true, services: ['wifi'] },
+      { location: { longitude: -58.834, latitude: -27.467 } },
+    );
+
+    expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
+    if (response.ok && response.tool === 'search_menu_items') {
+      expect(response.result.results.map((row) => row.merchantName)).toEqual(['Cerca']);
+    }
+  });
+
+  it('los resúmenes del comercio no incluyen comercios desactivados y traen sus horarios', async () => {
+    const active = await createTestMerchant({ name: 'Activo' });
+    const inactive = await createTestMerchant({ name: 'Inactivo', active: false });
+    await db.insert(openingHours).values({
+      merchantId: active.id,
+      dayOfWeek: 4,
+      opensAt: '11:00',
+      closesAt: '18:00',
+    });
+    const repository = createMerchantAssistantRepository(db);
+
+    const rows = await repository.findPublicSummariesByIds([active.id, inactive.id]);
+
+    expect(rows.map((row) => row.name)).toEqual(['Activo']);
+    expect(rows[0]?.openingHours).toHaveLength(1);
+    expect(await repository.findPublicSummariesByIds([])).toEqual([]);
+  });
+
+  it('con más comercios elegibles que el tope, los ids salen en un orden determinista', async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      ids.push((await createTestMerchant({ name: `Comercio ${index}` })).id);
+    }
+    const repository = createMerchantAssistantRepository(db);
+
+    const limited = await repository.findEligibleIds({ radiusMeters: 1000 }, 2);
+
+    expect(limited).toEqual(ids.toSorted().slice(0, 2));
+  });
+
+  it('un filtro del comercio sin ningún comercio elegible no devuelve platos', async () => {
+    const merchant = await createTestMerchant({ services: ['wifi'] });
+    await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });
+
+    const response = await setupTools().execute('search_menu_items', {
+      query: 'asado',
+      services: ['parking'],
+    });
+
+    expect(response).toMatchObject({ ok: true, result: { results: [] } });
+  });
+
+  it('rechaza un día u hora inválidos del momento pedido', async () => {
+    const tools = setupTools();
+
+    expect(
+      await tools.execute('search_menu_items', {
+        query: 'asado',
+        at: { day: 9, time: '21:00' },
+      }),
+    ).toEqual({ ok: false, error: 'invalid_arguments' });
+    expect(
+      await tools.execute('search_merchants', { at: { day: 'today', time: '25:61' } }),
+    ).toEqual({ ok: false, error: 'invalid_arguments' });
   });
 
   it('solo busca reseñas publicadas y vigentes y no devuelve datos de autor', async () => {

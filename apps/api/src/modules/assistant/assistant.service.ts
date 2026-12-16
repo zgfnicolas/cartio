@@ -106,6 +106,7 @@ async function runAndComplete(
     question: input.question,
     answer: result.answer,
     toolResults: result.toolResults,
+    plan: result.plan,
   });
   deadline.assertActive();
   const completed = await dependencies.quota.complete(

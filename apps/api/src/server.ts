@@ -31,6 +31,7 @@ import { createAssistantQuotaRepository } from './modules/assistant/assistant-qu
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
 import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
 import {
   createAdminMerchantRepository,
@@ -303,29 +304,13 @@ const reviewsAssistantService = createReviewsAssistantService({
   repository: createReviewsAssistantRepository(db),
   embedQuery: (query) => passageEmbedder.embedQuery(query),
 });
+const assistantSearchService = createAssistantSearchService({
+  menu: menuAssistantService,
+  merchants: merchantAssistantService,
+});
 const assistantTools = createAssistantTools(
   {
-    searchMenuItems: (input, location) =>
-      menuAssistantService.searchItems(
-        {
-          query: input.query,
-          near: input.near,
-          limit: input.limit,
-          ...(input.maxPriceCents !== undefined && { maxPriceCents: input.maxPriceCents }),
-        },
-        location,
-      ),
-    searchMerchants: (input, location) =>
-      merchantAssistantService.search(
-        {
-          openNow: input.openNow,
-          near: input.near,
-          limit: input.limit,
-          ...(input.query !== undefined && { query: input.query }),
-          ...(input.type !== undefined && { type: input.type }),
-        },
-        location,
-      ),
+    ...assistantSearchService,
     searchReviews: (input) =>
       reviewsAssistantService.search({
         query: input.query,

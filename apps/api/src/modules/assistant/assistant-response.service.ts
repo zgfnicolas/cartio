@@ -1,4 +1,5 @@
 import type { AssistantRecommendationCard, AssistantStreamEvent } from '@cartio/shared';
+import type { AssistantPlan } from './assistant-plan.schema.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import type {
   AssistantMerchantProfile,
@@ -57,6 +58,13 @@ function merchantEvidenceFromMenu(result: AssistantMenuItemResult): MerchantEvid
     slug: result.merchantSlug,
     name: result.merchantName,
     href: `/comercios/${encodeURIComponent(result.merchantSlug)}`,
+    ...(result.merchant && {
+      typeSlug: result.merchant.typeSlug,
+      averageScore: result.merchant.averageScore,
+      reviewCount: result.merchant.reviewCount,
+      isNew: result.merchant.isNew,
+      openNow: result.merchant.openNow,
+    }),
     ...(result.distanceMeters !== undefined && { distanceMeters: result.distanceMeters }),
   };
 }
@@ -194,6 +202,34 @@ function recommendationScore(card: AssistantRecommendationCard): number {
   return card.menuItem?.adjustedScore ?? card.adjustedScore ?? 0;
 }
 
+type PlanSort = AssistantPlan['sort'];
+
+const byMerchantId = (first: AssistantRecommendationCard, second: AssistantRecommendationCard) =>
+  first.merchantId.localeCompare(second.merchantId);
+
+// Ordena las tarjetas según lo que pidió la pregunta. "relevance" y "distance" respetan el orden
+// del modelo: la relevancia ya la resolvió la búsqueda y la distancia no viaja en la tarjeta.
+function sortCards(cards: AssistantRecommendationCard[], sort: PlanSort): void {
+  const price = (card: AssistantRecommendationCard, missing: number) =>
+    card.menuItem?.priceCents ?? missing;
+  if (sort === 'score') {
+    cards.sort(
+      (first, second) =>
+        recommendationScore(second) - recommendationScore(first) || byMerchantId(first, second),
+    );
+  } else if (sort === 'price_asc') {
+    cards.sort(
+      (first, second) =>
+        price(first, Infinity) - price(second, Infinity) || byMerchantId(first, second),
+    );
+  } else if (sort === 'price_desc') {
+    cards.sort(
+      (first, second) => price(second, -1) - price(first, -1) || byMerchantId(first, second),
+    );
+  }
+}
+
+// Respaldo cuando no hay plan válido de la pregunta (#276): con plan, el orden lo decide el plan.
 function shouldRankByScore(question: string): boolean {
   return /\b(?:mejor(?:es)?|más puntuad[oa]s?)\b/iu.test(question);
 }
@@ -210,10 +246,12 @@ export function buildAssistantPresentation({
   question,
   answer,
   toolResults,
+  plan,
 }: {
   question: string;
   answer: AssistantModelAnswer;
   toolResults: readonly AssistantToolExecution[];
+  plan?: AssistantPlan | undefined;
 }): AssistantPresentation {
   if (!answer.answerable) return abstention(false);
 
@@ -232,13 +270,8 @@ export function buildAssistantPresentation({
   }
   if (recommendations.length === 0) return abstention(true);
 
-  if (shouldRankByScore(question)) {
-    recommendations.sort(
-      (first, second) =>
-        recommendationScore(second) - recommendationScore(first) ||
-        first.merchantId.localeCompare(second.merchantId),
-    );
-  }
+  if (plan) sortCards(recommendations, plan.sort);
+  else if (shouldRankByScore(question)) sortCards(recommendations, 'score');
 
   return {
     event: 'reply',

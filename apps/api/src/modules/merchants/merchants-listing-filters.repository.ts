@@ -14,6 +14,9 @@ export type MerchantCatalogFilters = {
   minScore?: number | undefined;
   priceRanges?: readonly number[] | undefined;
   tags?: readonly string[] | undefined;
+  // El comercio ofrece TODOS los servicios / acepta TODOS los medios de pago pedidos.
+  services?: readonly string[] | undefined;
+  paymentMethods?: readonly string[] | undefined;
 };
 
 // RN-41: la misma regla que `isOpenNow`, en minutos de la semana: la franja nocturna sigue en el
@@ -54,6 +57,12 @@ export function buildActiveMerchantFilterConditions(
           .where(and(eq(openingHours.merchantId, merchants.id), openAt(filters.openAtWeekMinute))),
       ),
     );
+  }
+  if (filters.services?.length) {
+    conditions.push(arrayContains(merchants.services, [...filters.services]));
+  }
+  if (filters.paymentMethods?.length) {
+    conditions.push(arrayContains(merchants.paymentMethods, [...filters.paymentMethods]));
   }
   if (filters.tags?.length) {
     // Un mismo producto del menú (aunque esté agotado) que reúna todas las etiquetas pedidas.
