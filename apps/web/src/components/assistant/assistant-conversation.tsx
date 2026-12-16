@@ -2,9 +2,9 @@
 
 import { assistantQueryRequestSchema, type AssistantQueryRequest } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowUp, Sparkles } from 'lucide-react';
+import { ArrowUp, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { AssistantProgress } from '@/components/assistant/assistant-progress';
@@ -22,13 +22,17 @@ import {
 import { formatCriteria } from '@/lib/assistant/assistant-explanation';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { routes } from '@/lib/routes';
+import { useMediaQuery } from '@/lib/use-media-query';
+import { cn } from '@/lib/utils';
 
 import { useAssistant, type SendOptions } from './assistant-provider';
 import {
   availableRefinements,
   phaseMessage,
   searchSummary,
-  starterQuestions,
+  STARTER_BATCH_COUNT,
+  STARTER_ROTATION_MS,
+  starterQuestionBatch,
   turnLabel,
   type AssistantTurn,
   type FollowUp,
@@ -40,21 +44,81 @@ const REMAINING_NOTICE_FROM = 5;
 const textLink =
   'inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
 
-function StarterQuestions({ onUse }: { onUse: (question: string) => void }) {
+function StarterQuestions({
+  onUse,
+  rotate = false,
+}: {
+  onUse: (question: string) => void;
+  rotate?: boolean;
+}) {
+  const [batch, setBatch] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [manualStopped, setManualStopped] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const paused = hovered || focused || manualStopped || reducedMotion;
+
+  useEffect(() => {
+    if (!rotate || paused) return;
+    const timer = setTimeout(() => {
+      setBatch((current) => (current + 1) % STARTER_BATCH_COUNT);
+    }, STARTER_ROTATION_MS);
+    return () => clearTimeout(timer);
+  }, [rotate, paused, batch]);
+
+  const questions = starterQuestionBatch(rotate ? batch : 0);
+
   return (
-    <ul className="flex flex-wrap gap-2">
-      {starterQuestions.map((question) => (
-        <li key={question}>
-          <button
-            type="button"
-            className={chipVariants({ selected: false, className: 'min-h-11' })}
-            onClick={() => onUse(question)}
-          >
-            {question}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div
+      className="flex flex-col items-start gap-2"
+      onMouseEnter={rotate ? () => setHovered(true) : undefined}
+      onMouseLeave={rotate ? () => setHovered(false) : undefined}
+      onFocus={rotate ? () => setFocused(true) : undefined}
+      onBlur={
+        rotate
+          ? (event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+            }
+          : undefined
+      }
+    >
+      {rotate && (
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+      )}
+      <ul className="flex flex-wrap gap-2">
+        {questions.map((question) => (
+          <li key={question}>
+            <button
+              type="button"
+              className={cn(
+                chipVariants({ selected: false }),
+                'min-h-11 py-2 text-start whitespace-normal',
+              )}
+              onClick={() => onUse(question)}
+            >
+              {question}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rotate && (
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          onClick={() => {
+            setManualStopped(true);
+            setBatch((current) => (current + 1) % STARTER_BATCH_COUNT);
+            setAnnouncement('Mostrando otras 3 preguntas de ejemplo.');
+          }}
+        >
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+          Otras ideas
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -314,13 +378,12 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
       >
         {turns.length === 0 && profile?.role === 'customer' && (
           <div className="flex flex-col gap-3 py-2">
-            <Sparkles aria-hidden="true" className="size-6 text-ink" />
             <h3 className="font-display text-xl font-bold">¿Qué querés encontrar?</h3>
             <p className="text-sm text-ink-muted">
               Preguntá por comercios, platos o reseñas. Después podés afinar la respuesta o
               contestar lo que te repregunte.
             </p>
-            <StarterQuestions onUse={fillQuestion} />
+            <StarterQuestions onUse={fillQuestion} rotate />
           </div>
         )}
 

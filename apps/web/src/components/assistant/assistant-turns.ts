@@ -80,7 +80,37 @@ const toolSources: Record<AssistantToolName, string> = {
 
 export const CONNECTING_MESSAGE = 'Conectando con el asistente…';
 
-export const starterQuestions = ['¿Dónde hay milanesas?', '¿Qué platos veganos ofrecen?'] as const;
+export const STARTER_QUESTIONS_VISIBLE = 3;
+export const STARTER_ROTATION_MS = 8_000;
+
+export const starterQuestions = [
+  // Grupo 1: plato puntual, dieta, presupuesto
+  '¿Dónde hay milanesas?',
+  '¿Qué platos veganos ofrecen?',
+  'Algo para comer por menos de $10.000',
+  // Grupo 2: tipo + horario, puntaje mínimo, mejor puntuado
+  '¿Qué cafeterías están abiertas ahora?',
+  '¿Qué lugares tienen al menos 4 estrellas?',
+  '¿Cuál es la mejor parrilla puntuada?',
+  // Grupo 3: servicios + pagos, reseñas, día y hora
+  'Lugares con delivery que acepten transferencia',
+  '¿Qué dicen las reseñas sobre el café?',
+  '¿Qué heladerías abren el domingo a la noche?',
+  // Grupo 4: rango de precio + servicio, semántica, pregunta abierta
+  'Restaurantes baratos con mesas afuera',
+  'Un lugar tranquilo con wifi para merendar',
+  'Quiero algo dulce para comer',
+] as const;
+
+export const STARTER_BATCH_COUNT = Math.ceil(starterQuestions.length / STARTER_QUESTIONS_VISIBLE);
+
+/** Devuelve el grupo de 3 preguntas de ejemplo para el índice dado (cíclico). */
+export function starterQuestionBatch(batchIndex: number): readonly string[] {
+  const normalized =
+    ((Math.trunc(batchIndex) % STARTER_BATCH_COUNT) + STARTER_BATCH_COUNT) % STARTER_BATCH_COUNT;
+  const start = normalized * STARTER_QUESTIONS_VISIBLE;
+  return starterQuestions.slice(start, start + STARTER_QUESTIONS_VISIBLE);
+}
 
 export function phaseMessage(phase: AssistantPhase | undefined, tool?: AssistantToolName): string {
   if (!phase) return CONNECTING_MESSAGE;
