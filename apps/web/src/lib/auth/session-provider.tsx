@@ -4,7 +4,13 @@
 // `session` (src/lib/api/session.ts); acá se decide si recuperarlo al cargar, se abre y se cierra
 // la sesión, y se avisa a las otras pestañas.
 
-import { loginRequestSchema, sessionResponseSchema, type LoginRequest } from '@cartio/shared';
+import {
+  demoLoginRequestSchema,
+  loginRequestSchema,
+  sessionResponseSchema,
+  type DemoLoginRequest,
+  type LoginRequest,
+} from '@cartio/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -33,6 +39,8 @@ export type SessionContextValue = {
   status: SessionStatus;
   /** Abre la sesión. Rechaza con `ApiError` (`invalid_credentials`, `rate_limited`…). */
   login: (values: LoginRequest) => Promise<void>;
+  /** Inicia sesión en un clic con una cuenta de demo cuando el entorno habilita `DEMO_MODE`. */
+  demoLogin: (values: DemoLoginRequest) => Promise<void>;
   /** Cierra la sesión. Si la API no confirmó, no borra nada y rechaza con el `ApiError`. */
   logout: () => Promise<void>;
   /**
@@ -142,15 +150,11 @@ export function SessionProvider({
     const status: SessionStatus =
       token !== null ? 'authenticated' : restoring ? 'checking' : 'visitor';
 
-    async function login(values: LoginRequest): Promise<void> {
-      // El login también rota la cookie: va con el mismo candado que el refresh, así no se cruza
-      // con el de otra pestaña y la cookie que queda es la del token que se guarda.
+    async function openSession(request: () => Promise<{ accessToken: string }>): Promise<void> {
+      // El login y el modo demo también rotan la cookie: comparten el candado con el refresh, así
+      // no se cruzan con otra pestaña y la cookie que queda es la del token guardado.
       const signIn = async (): Promise<void> => {
-        const { accessToken } = await client.post('/auth/login', {
-          request: loginRequestSchema,
-          body: values,
-          response: sessionResponseSchema,
-        });
+        const { accessToken } = await request();
         // Nada de una sesión anterior (otro Usuario, una que venció) se mezcla con la nueva.
         queryClient.clear();
         session.setAccessToken(accessToken);
@@ -159,6 +163,26 @@ export function SessionProvider({
       const locks: LockManager | undefined = globalThis.navigator?.locks;
       await (locks ? locks.request(refreshLockName, signIn) : signIn());
       channelRef.current?.post('login');
+    }
+
+    function login(values: LoginRequest): Promise<void> {
+      return openSession(() =>
+        client.post('/auth/login', {
+          request: loginRequestSchema,
+          body: values,
+          response: sessionResponseSchema,
+        }),
+      );
+    }
+
+    function demoLogin(values: DemoLoginRequest): Promise<void> {
+      return openSession(() =>
+        client.post('/auth/demo-login', {
+          request: demoLoginRequestSchema,
+          body: values,
+          response: sessionResponseSchema,
+        }),
+      );
     }
 
     function clearLocalSession(): void {
@@ -179,7 +203,7 @@ export function SessionProvider({
       clearLocalSession();
     }
 
-    return { status, login, logout, clearLocalSession, client };
+    return { status, login, demoLogin, logout, clearLocalSession, client };
   }, [token, restoring, client, session, hint, queryClient]);
 
   return <SessionContext value={value}>{children}</SessionContext>;
@@ -191,10 +215,10 @@ function useSessionContext(): InternalContextValue {
   return value;
 }
 
-/** Estado de la sesión, `login`, `logout` y `clearLocalSession`. El perfil se pide aparte con `useCurrentUser`. */
+/** Estado de la sesión, `login`, `demoLogin`, `logout` y `clearLocalSession`. El perfil se pide aparte con `useCurrentUser`. */
 export function useSession(): SessionContextValue {
-  const { status, login, logout, clearLocalSession } = useSessionContext();
-  return { status, login, logout, clearLocalSession };
+  const { status, login, demoLogin, logout, clearLocalSession } = useSessionContext();
+  return { status, login, demoLogin, logout, clearLocalSession };
 }
 
 /** El cliente de la API del provider, para los hooks de este módulo. */

@@ -214,6 +214,8 @@ Acciones: ingresar; pasar a "Crear cuenta"; ir a recuperar la contraseña (HU-23
 
 **Estados:** error de credenciales y errores de campo, dibujados. El enlace de verificación vencido o ya usado: **sin diseño** (el de recuperación sí está, en `12c`). Pantalla de verificación exitosa: **sin diseño**.
 
+- **Acceso rápido de demo (`/demo`, #290):** cuando `NEXT_PUBLIC_DEMO_MODE=true`, `/ingresar` agrega `"Probar demo en un clic"` debajo del envío y el pie suma `"Probar demo"`. La pantalla `/demo` (`noindex`) muestra 4 tarjetas con su acción en un clic (`Cliente` → `/`, `Dueño de comercio` → `/panel`, `Empleado (Modo caja)` → `/caja`, `Administrador` → `/admin/comercios`), bloquea doble envío mientras responde y enfoca el banner de error ante fallos. Si el flag está apagado o ausente, oculta los enlaces, muestra un aviso de modo demo no disponible en `/demo` y ofrece volver a `/ingresar` o `/`.
+
 ### HU-02 — Ver los comercios en una lista con filtros
 
 - **Tableros:** `09a-listado-mobile`, `09b-filtros-mobile`, `09e-sin-resultados-mobile`, `09-descubrir-desktop` y la sección Comercios de `02-home-mobile`.

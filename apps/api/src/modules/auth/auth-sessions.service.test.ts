@@ -21,7 +21,13 @@ const session = {
   revokedAt: null,
 };
 
-function setup() {
+function setup({
+  demoMode,
+  disableTokenSigning = false,
+}: {
+  demoMode?: boolean;
+  disableTokenSigning?: boolean;
+} = {}) {
   const tx = {
     lockActiveUser: vi.fn<AuthSessionTransaction['lockActiveUser']>().mockResolvedValue(user),
     findSession: vi.fn<AuthSessionTransaction['findSession']>().mockResolvedValue(session),
@@ -44,13 +50,21 @@ function setup() {
   const logger = { warn: vi.fn() };
   const service = createAuthSessionsService({
     repository: { transaction: (run) => run(tx), findActiveUserByEmail, findUserIdByRefreshHash },
-    signAccessToken,
+    signAccessToken: disableTokenSigning ? undefined : signAccessToken,
     refreshTokenTtlDays: 7,
     logger,
     now: () => now,
     verifyPassword,
+    ...(demoMode !== undefined && { demoMode }),
   });
-  return { service, tx, findActiveUserByEmail, verifyPassword, signAccessToken, logger };
+  return {
+    service,
+    tx,
+    findActiveUserByEmail,
+    verifyPassword,
+    signAccessToken,
+    logger,
+  };
 }
 
 describe('servicio de sesiones', () => {
@@ -111,5 +125,98 @@ describe('servicio de sesiones', () => {
     const { service, tx } = setup();
     await service.logout(refreshToken);
     expect(tx.revokeFamily).toHaveBeenCalledExactlyOnceWith(user.id, session.familyId, now);
+  });
+
+  it('rechaza el acceso de demo si demoMode está apagado u omitido (#290)', async () => {
+    const { service, findActiveUserByEmail, tx } = setup();
+    await expect(service.demoLogin({ role: 'customer' })).rejects.toMatchObject({
+      code: 'demo_disabled',
+    });
+
+    const disabled = setup({ demoMode: false });
+    await expect(disabled.service.demoLogin({ role: 'owner' })).rejects.toMatchObject({
+      code: 'demo_disabled',
+    });
+    expect(findActiveUserByEmail).not.toHaveBeenCalled();
+    expect(tx.insertSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['customer', 'ana@cartio-demo.invalid', 'customer'],
+    ['staff', 'bruno@cartio-demo.invalid', 'customer'],
+    ['owner', 'carla@cartio-demo.invalid', 'customer'],
+    ['admin', 'admin@cartio-demo.invalid', 'admin'],
+  ] as const)(
+    'resuelve el rol %s al correo fijo %s sin verificar contraseña (#290)',
+    async (role, expectedEmail, expectedGlobalRole) => {
+      const { service, tx, findActiveUserByEmail, verifyPassword, signAccessToken } = setup({
+        demoMode: true,
+      });
+      const demoUser = { ...user, role: expectedGlobalRole, emailVerifiedAt: now };
+      findActiveUserByEmail.mockResolvedValueOnce(demoUser);
+      tx.lockActiveUser.mockResolvedValueOnce(demoUser);
+
+      const result = await service.demoLogin({ role });
+
+      expect(findActiveUserByEmail).toHaveBeenCalledExactlyOnceWith(expectedEmail);
+      expect(verifyPassword).not.toHaveBeenCalled();
+      expect(signAccessToken).toHaveBeenCalledExactlyOnceWith({
+        userId: demoUser.id,
+        role: expectedGlobalRole,
+        emailVerified: true,
+        familyId: tx.insertSession.mock.calls[0]?.[0].familyId,
+      });
+      expect(result.expiresAt).toEqual(new Date('2026-12-11T14:00:00.000Z'));
+      expect(tx.insertSession).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          userId: demoUser.id,
+          refreshTokenHash: hashOpaqueAuthToken(result.refreshToken),
+        }),
+      );
+    },
+  );
+
+  it('rn23 y rn27 rechazan con demo_account_unavailable si falta el usuario o se cruza el rol global (#290)', async () => {
+    const missing = setup({ demoMode: true });
+    missing.findActiveUserByEmail.mockResolvedValueOnce(undefined);
+    await expect(missing.service.demoLogin({ role: 'customer' })).rejects.toMatchObject({
+      code: 'demo_account_unavailable',
+    });
+
+    const vanished = setup({ demoMode: true });
+    vanished.tx.lockActiveUser.mockResolvedValueOnce(undefined);
+    await expect(vanished.service.demoLogin({ role: 'staff' })).rejects.toMatchObject({
+      code: 'demo_account_unavailable',
+    });
+
+    const wrongAdminRole = setup({ demoMode: true });
+    await expect(wrongAdminRole.service.demoLogin({ role: 'admin' })).rejects.toMatchObject({
+      code: 'demo_account_unavailable',
+    });
+    expect(wrongAdminRole.tx.insertSession).not.toHaveBeenCalled();
+
+    const adminUser = { ...user, role: 'admin' as const, emailVerifiedAt: now };
+    for (const nonAdminRole of ['customer', 'staff', 'owner'] as const) {
+      const wrongCustomerRole = setup({ demoMode: true });
+      wrongCustomerRole.findActiveUserByEmail.mockResolvedValueOnce(adminUser);
+      wrongCustomerRole.tx.lockActiveUser.mockResolvedValueOnce(adminUser);
+      await expect(
+        wrongCustomerRole.service.demoLogin({ role: nonAdminRole }),
+      ).rejects.toMatchObject({ code: 'demo_account_unavailable' });
+      expect(wrongCustomerRole.tx.insertSession).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rn22 emite emailVerified en false si la cuenta de demo no tiene email verificado (#290)', async () => {
+    const { service, signAccessToken } = setup({ demoMode: true });
+    await service.demoLogin({ role: 'customer' });
+    expect(signAccessToken).toHaveBeenCalledWith(expect.objectContaining({ emailVerified: false }));
+  });
+
+  it('rechaza con sessions_not_configured si falta signAccessToken en demoLogin (#290)', async () => {
+    const { service } = setup({ demoMode: true, disableTokenSigning: true });
+    await expect(service.demoLogin({ role: 'customer' })).rejects.toMatchObject({
+      code: 'sessions_not_configured',
+    });
   });
 });
