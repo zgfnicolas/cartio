@@ -25,6 +25,8 @@ describe('loadEnv', () => {
     assert.equal(env.LLM_FALLBACK_MODEL, 'openai/gpt-oss-20b');
     assert.equal(env.EMBEDDINGS_PRELOAD, true);
     assert.equal(env.ASSISTANT_DAILY_TOKEN_LIMIT, 150_000);
+    assert.equal(env.DEMO_MODE, false);
+    assert.equal(env.ADMIN_CONTACT_EMAIL, undefined);
   });
 
   it('ASSISTANT_DAILY_TOKEN_LIMIT acepta un entero dentro del rango y rechaza lo demás sin exponerlo (#278)', () => {
@@ -43,6 +45,37 @@ describe('loadEnv', () => {
         },
       );
     }
+  });
+
+  it('ADMIN_CONTACT_EMAIL normaliza un email válido y rechaza valores inválidos sin exponerlos (#291)', () => {
+    assert.equal(
+      loadEnv({ ADMIN_CONTACT_EMAIL: '  Altas@Cartio.Example  ' }).ADMIN_CONTACT_EMAIL,
+      'altas@cartio.example',
+    );
+    assert.equal(loadEnv({ ADMIN_CONTACT_EMAIL: '   ' }).ADMIN_CONTACT_EMAIL, undefined);
+    assert.throws(
+      () => loadEnv({ ADMIN_CONTACT_EMAIL: 'no-es-un-email' }),
+      (error: Error) => {
+        assert.match(error.message, /- ADMIN_CONTACT_EMAIL: /);
+        assert.ok(!error.message.includes('no-es-un-email'));
+        return true;
+      },
+    );
+  });
+
+  it('DEMO_MODE queda apagado por defecto, acepta true/false y rechaza otro valor sin exponerlo (#290)', () => {
+    assert.equal(loadEnv({ DEMO_MODE: 'true' }).DEMO_MODE, true);
+    assert.equal(loadEnv({ DEMO_MODE: 'TRUE' }).DEMO_MODE, true);
+    assert.equal(loadEnv({ DEMO_MODE: 'false' }).DEMO_MODE, false);
+    assert.equal(loadEnv({ DEMO_MODE: '' }).DEMO_MODE, false);
+    assert.throws(
+      () => loadEnv({ DEMO_MODE: 'secreto-raro' }),
+      (error: Error) => {
+        assert.match(error.message, /- DEMO_MODE: /);
+        assert.ok(!error.message.includes('secreto-raro'));
+        return true;
+      },
+    );
   });
 
   it('EMBEDDINGS_PRELOAD acepta false para desactivar la precarga y rechaza otro valor sin exponerlo (#266)', () => {

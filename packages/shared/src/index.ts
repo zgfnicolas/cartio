@@ -19,6 +19,16 @@ export {
   type UpdateAdminMerchantRequest,
 } from './admin-merchants.ts';
 export {
+  ONBOARDING_REQUEST_ACCEPTED_MESSAGE,
+  merchantOnboardingRequestSchema,
+  merchantOnboardingResponseSchema,
+  type MerchantOnboardingRequest,
+  type MerchantOnboardingResponse,
+} from './merchant-onboarding.ts';
+export {
+  DEMO_ROLES,
+  demoLoginRequestSchema,
+  demoRoleSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   loginRequestSchema,
@@ -29,6 +39,8 @@ export {
   resendVerificationRequestSchema,
   sessionResponseSchema,
   verifyEmailRequestSchema,
+  type DemoLoginRequest,
+  type DemoRole,
   type LoginRequest,
   type RegisterRequest,
   type ResetPasswordRequest,

@@ -214,6 +214,9 @@ Acciones: ingresar; pasar a "Crear cuenta"; ir a recuperar la contraseña (HU-23
 
 **Estados:** error de credenciales y errores de campo, dibujados. El enlace de verificación vencido o ya usado: **sin diseño** (el de recuperación sí está, en `12c`). Pantalla de verificación exitosa: **sin diseño**.
 
+- **Acceso rápido de demo (`/demo`, #290):** cuando `NEXT_PUBLIC_DEMO_MODE=true`, `/ingresar` agrega `"Probar demo en un clic"` debajo del envío y el pie suma `"Probar demo"`. La pantalla `/demo` (`noindex`) muestra 4 tarjetas con su acción en un clic (`Cliente` → `/`, `Dueño de comercio` → `/panel`, `Empleado (Modo caja)` → `/caja`, `Administrador` → `/admin/comercios`), bloquea doble envío mientras responde y enfoca el banner de error ante fallos. Si el flag está apagado o ausente, oculta los enlaces, muestra un aviso de modo demo no disponible en `/demo` y ofrece volver a `/ingresar` o `/`.
+- **Solicitud para sumar un comercio (`/sumar-comercio`, #291):** accesible desde `"¿Tenés un comercio? Sumalo a Cartio"` en `/ingresar` y `/registrarse`, y `"Sumá tu comercio"` en el pie común. Sin barras de navegación (`AuthShell`/`AuthFooter`, con enlace a `/terminos-y-privacidad`); prellena nombre y email si el Usuario ya tiene sesión iniciada (salvo Administrador, RN-27) sin pisar ediciones manuales; al enviar `POST /api/v1/merchants/onboarding-requests` (`202`) muestra confirmación enfocada con opción de volver al inicio o enviar otra solicitud, y enfoca `role="alert"` ante `503`/`429`.
+
 ### HU-02 — Ver los comercios en una lista con filtros
 
 - **Tableros:** `09a-listado-mobile`, `09b-filtros-mobile`, `09e-sin-resultados-mobile`, `09-descubrir-desktop` y la sección Comercios de `02-home-mobile`.

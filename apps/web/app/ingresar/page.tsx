@@ -39,7 +39,7 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       </AuthCard>
-      <AuthFooter>
+      <AuthFooter showMerchantOnboardingLink>
         Los menús se ven sin registrarte. La cuenta es para sumar sellos, canjear y reseñar.
       </AuthFooter>
     </AuthShell>

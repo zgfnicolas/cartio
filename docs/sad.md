@@ -121,6 +121,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - refresh token opaco en cookie `__Secure-refresh` con `HttpOnly`, `Secure`, `SameSite=Strict` y `Path=/api/v1/auth`. Se guarda hasheado en `sessions` y rota sin extender el vencimiento absoluto de su familia. Reutilizar un refresh consumido y vigente revoca esa familia;
   - un usuario dado de baja no inicia sesión (RN-23).
 - **Sesiones (#36):** `POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` devuelven `200` con el access token y la cookie de refresh. `POST /api/v1/auth/logout` revoca la familia del dispositivo, limpia la cookie y devuelve `204`. Refresh y logout verifican el origen de la solicitud con `Sec-Fetch-Site` o, si falta ese encabezado, con `Origin` y `WEB_ORIGIN`. Al cerrar sesión, la web descarta el access token en memoria. Los tokens emitidos conservan su vencimiento de 15 minutos y siguen sujetos a `requireAuth`.
+- **Acceso rápido de demo (#290):** `POST /api/v1/auth/demo-login` permanece apagado por defecto (`DEMO_MODE=false` responde `404 not_found`). Con `DEMO_MODE=true`, acepta únicamente `{ role: 'customer' | 'owner' | 'staff' | 'admin' }`, resuelve en el servidor una lista cerrada a los 4 correos `.invalid` del seed, verifica el rol global esperado y emite una sesión real (access token JWT + cookie `__Secure-refresh`) mediante `auth-sessions.service.ts` con límite de 20 pedidos cada 15 minutos por IP (RNF-08), sin exponer contraseñas al frontend.
 - **Sesión en la web (#73):**
   - **Al cargar:** la cookie de refresh es HttpOnly y la web no sabe si existe. Para no hacer un `POST /auth/refresh` por cada visitante (con Render dormido, además, le mostraría el aviso de RNF-10), el login guarda en `localStorage` una marca sin secretos (`cartio:session-hint`) y el arranque refresca solo si está. La borran el logout, un refresh con 401 y `onSessionExpired`. Si la marca miente, el refresh da 401 y la pestaña queda como visitante.
   - **Logout:** la web borra el token, la marca y la caché solo cuando la API confirma (`204`, o `401` si la sesión ya no existía). Ante un error de red o un 5xx no borra nada y muestra el error, porque la cookie seguiría viva.
@@ -156,6 +157,8 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### Abuso y red
 - **Límites (RNF-08):**
   - login: 5 intentos fallidos cada 15 min, por cuenta y por IP;
+  - acceso rápido de demo (`demo-login`, #290): 20 por IP cada 15 min cuando `DEMO_MODE=true`;
+  - solicitud para sumar comercio (`onboarding-requests`, #291): 3 por hora por IP;
   - registro: 5 por hora por IP;
   - escaneo del QR del comercio: 10 por minuto;
   - pedido de canje: 5 por hora;
@@ -342,7 +345,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - Código: `reviews-flags.{repository,service,controller,routes}.ts` y `reviews-moderation.{rules,repository,service,controller,routes}.ts`.
 
 ### Mails
-- **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
+- **Producción y prueba:** la API manda los mails de cuenta (verificación, recuperación de contraseña, bienvenida del dueño) y las solicitudes para sumar comercios (`#291`) por la API HTTPS de Mailjet, con `fetch`, porque Render gratuito bloquea SMTP (ADR 0005).
 - **Local:** SMTP a Mailpit.
 - **Enlaces:**
   - se arman con el `WEB_ORIGIN` del entorno;
@@ -353,7 +356,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - **Adaptador:** `src/lib/mail/` (#34). `sendInBackground` no se espera: arranca con `setImmediate`, después de la respuesta. Sin reintentos: un fallo se loguea y el usuario puede pedir el reenvío.
   - **Logs:** `mail.sent`, `mail.failed` y `mail.skipped_daily_limit`, con el tipo de mail y el transporte; nunca el email, el token ni el mensaje de un error de SMTP, que puede traer la dirección.
 - **Tope diario (RNF-08):** 150 por día UTC, como el cupo de Mailjet; al llegar, solo salen las verificaciones. El contador vive en memoria y se pierde si Render duerme o reinicia; el respaldo es el tope propio de Mailjet (200 por día). Si los mails del día se acercan a 150, el contador pasa a la base.
-- **Plantillas:** el nombre del usuario se escapa en el HTML del mail. Hay cuatro: verificación (24 h), recuperación (1 h), bienvenida del dueño (24 h) y aviso de intento de registro con un email que ya existe (HU-01).
+- **Plantillas:** todos los datos ingresados por personas se escapan en el HTML del mail. Hay cinco: verificación (24 h), recuperación (1 h), bienvenida del dueño (24 h), aviso de intento de registro con un email que ya existe (HU-01) y solicitud para sumar un comercio enviada a `ADMIN_CONTACT_EMAIL` (#291).
 - **Spam:** la interfaz avisa "Si no te llega, revisá spam".
 
 ### Logs y observabilidad
@@ -398,6 +401,11 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - El dueño verificado de un comercio activo agrega y lista empleados en `/api/v1/merchants/:merchantId/staff` y quita una membresía en `/api/v1/merchants/:merchantId/staff/:userId` (RN-21, RN-22, RN-24).
 - La API usa la misma respuesta para una cuenta inexistente, dada de baja, sin verificar o administradora (RN-27). El alta bloquea los usuarios elegibles antes del comercio. La baja borra únicamente la membresía `staff` del comercio solicitado. Los permisos de cada nuevo pedido se consultan en la base.
 - El listado es privado y devuelve identificador, nombre y email. Al agregar un empleado también se cancelan sus canjes pendientes en ese comercio (RN-08, ver [Cancelaciones de canjes por otras reglas (#59)](#cancelaciones-de-canjes-por-otras-reglas-59)). Los eventos `staff.added` y `staff.removed` se registran después de confirmar la transacción y solo incluyen identificadores.
+
+### Solicitudes para sumar comercios (#291)
+
+- `POST /api/v1/merchants/onboarding-requests` recibe de forma pública (`security: []`) los datos mínimos de un comercio y su dueño validados con `merchantOnboardingRequestSchema` (`z.strictObject`), sin crear tablas ni guardar filas en la base de datos.
+- Si falta `ADMIN_CONTACT_EMAIL`, responde `503 onboarding_unavailable`. Si está definida, arma el correo `merchant_onboarding_request` con todos los campos escapados contra HTML, lo encola en segundo plano mediante `mailer.sendInBackground` hacia `ADMIN_CONTACT_EMAIL`, registra un log sin datos personales (`event: 'merchant.onboarding_requested'`, `RNF-09`) y responde `202 Accepted` con un límite de 3 pedidos por hora por IP (`RNF-08`). El equipo administrador da de alta luego el comercio desde `/admin/comercios/nuevo` (HU-20).
 
 ### Modo caja
 

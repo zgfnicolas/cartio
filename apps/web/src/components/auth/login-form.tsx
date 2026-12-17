@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useSession } from '@/lib/auth/session-provider';
+import { isDemoModeEnabled } from '@/lib/demo-mode';
 import { routes, safeNextPath } from '@/lib/routes';
 
 import { FormAlert } from './form-alert';
@@ -84,6 +85,14 @@ export function LoginForm() {
       <Button type="submit" loading={mutation.isPending} className="w-full">
         Iniciar sesión
       </Button>
+
+      {isDemoModeEnabled() && (
+        <div className="border-t border-line-muted pt-4">
+          <Button asChild variant="secondary" className="w-full">
+            <Link href={routes.demo}>Probar demo en un clic</Link>
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

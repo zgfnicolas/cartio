@@ -56,6 +56,20 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
       ]);
     },
 
+    // RNF-08: evita ráfagas automáticas contra el acceso rápido de demo (#290).
+    consumeDemoLogin(ip: string) {
+      consume([
+        { key: `demo-login:ip:${ipKeyGenerator(ip)}`, limit: 20, windowMs: LOGIN_WINDOW_MS },
+      ]);
+    },
+
+    // RNF-08: acota las solicitudes para sumar un comercio por correo (#291).
+    consumeMerchantOnboardingRequest(ip: string) {
+      consume([
+        { key: `merchant-onboarding:ip:${ipKeyGenerator(ip)}`, limit: 3, windowMs: HOUR_WINDOW_MS },
+      ]);
+    },
+
     reserveLogin(ip: string, email: string): () => void {
       const entries = consume([
         { key: `login:ip:${ipKeyGenerator(ip)}`, limit: 5, windowMs: LOGIN_WINDOW_MS },

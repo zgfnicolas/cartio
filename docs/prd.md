@@ -55,10 +55,10 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 ### Fuera de alcance
 
 - Pedidos, pagos y reservas.
-- Autoregistro de comercios y planes pagos.
+- Autoregistro automático de comercios y planes pagos (el formulario público `/sumar-comercio` envía la solicitud por mail al equipo administrador para el alta manual, #291).
 - Sellos por monto gastado o por producto.
 - Recompensas que no sean un producto del menú (descuentos, combos con cantidad).
-- Notificaciones push o por mail, salvo los mails de cuenta.
+- Notificaciones push o por mail, salvo los mails de cuenta y el envío de solicitudes de alta desde `/sumar-comercio` (#291).
 - Apps nativas en las tiendas.
 - Integración con sistemas de caja (POS).
 - Tema oscuro.
@@ -276,7 +276,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | RNF-05 | Accesibilidad | WCAG 2.2 AA; además, áreas táctiles de 44 px o más como regla propia |
 | RNF-06 | Compatibilidad | Funciona como PWA instalable en Chrome para Android y Safari para iOS de los últimos 2 años |
 | RNF-07 | Costo | Todo el despliegue funciona en planes gratuitos |
-| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; registro, 5 por hora por IP; recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto, una consulta por vez por cliente y 40 pedidos por día (RN-31); mails, 150 por día en total (al llegar, solo salen las verificaciones); cuerpo JSON, 100 kB como máximo |
+| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; acceso rápido de demo, 20 cada 15 min por IP (si está activo, #290); registro, 5 por hora por IP; solicitud para sumar comercio, 3 por hora por IP (#291); recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto, una consulta por vez por cliente y 40 pedidos por día (RN-31); mails, 150 por día en total (al llegar, solo salen las verificaciones); cuerpo JSON, 100 kB como máximo |
 | RNF-09 | Privacidad | Términos y política de privacidad aceptados al registrarse. La política informa, según la Ley 25.326: qué datos se tratan y para qué; los destinatarios y la transferencia internacional (Supabase, Render, Vercel, Groq, Mailjet); cómo pedir acceso, rectificación y supresión; y que la AAIP es la autoridad de control. La ubicación del cliente no se guarda ni viaja en las URL; las consultas al asistente se borran a los 30 días; la baja anonimiza la cuenta y deja elegir si se borran las reseñas (RN-23) |
 | RNF-10 | Disponibilidad | Si la API tarda en despertar, la web muestra "Estamos despertando el servidor…" a los 3 s y reintenta; nada del dominio funciona sin conexión |
 

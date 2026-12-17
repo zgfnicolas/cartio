@@ -1,4 +1,5 @@
 import { privacyContactEmail } from '@/lib/contact';
+import { isDemoModeEnabled } from '@/lib/demo-mode';
 import { routes } from '@/lib/routes';
 
 import { isCurrent } from './destinations';
@@ -18,8 +19,21 @@ export type FooterLink = FooterLinkDefinition & {
   current: boolean;
 };
 
+const demoFooterLink: FooterLinkDefinition = {
+  id: 'demo',
+  label: 'Probar demo',
+  href: routes.demo,
+  mailto: false,
+};
+
 /** Enlaces visibles en el footer de todas las pantallas con navegación. */
 const footerLinks = [
+  {
+    id: 'merchant-onboarding',
+    label: 'Sumá tu comercio',
+    href: routes.merchantOnboarding,
+    mailto: false,
+  },
   {
     id: 'terms',
     label: 'Términos y privacidad',
@@ -36,8 +50,13 @@ const footerLinks = [
 ] as const satisfies readonly FooterLinkDefinition[];
 
 /** Devuelve los enlaces del footer con el actual calculado según `pathname`. */
-export function footerLinksFor(pathname: string): FooterLink[] {
-  return footerLinks.map((link: FooterLinkDefinition) => ({
+export function footerLinksFor(pathname: string, options?: { demoMode?: boolean }): FooterLink[] {
+  const demoEnabled = options?.demoMode ?? isDemoModeEnabled();
+  const visibleLinks: readonly FooterLinkDefinition[] = demoEnabled
+    ? [demoFooterLink, ...footerLinks]
+    : footerLinks;
+
+  return visibleLinks.map((link: FooterLinkDefinition) => ({
     ...link,
     current: !link.mailto && isCurrent(pathname, link),
   }));

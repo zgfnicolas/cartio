@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LoginRequest } from '@cartio/shared';
+import type { DemoLoginRequest, DemoRole, LoginRequest } from '@cartio/shared';
 import type { AccessTokenPrincipal } from '../../lib/access-token.ts';
 import { verifyPassword as defaultVerifyPassword } from '../../lib/password-hasher.ts';
 import type { AuthSessionsRepository, AuthSessionTransaction } from './auth-sessions.repository.ts';
@@ -10,7 +10,20 @@ const DUMMY_PASSWORD_HASH =
   '$argon2id$v=19$m=19456,t=2,p=1$C++jxPhTsRDbmVcNuNPoaQ$RzFVxmJE+RmBRpWgnCW+jjyTchHA67XLAVIdUedoodI';
 const DAY_MS = 86_400_000;
 
-type AuthSessionErrorCode = 'invalid_credentials' | 'unauthenticated' | 'sessions_not_configured';
+// Cuentas fijas del seed (docs/demo-data.md). Nunca se acepta un email desde el cliente (#290).
+const DEMO_ACCOUNT_EMAILS: Readonly<Record<DemoRole, string>> = {
+  customer: 'ana@cartio-demo.invalid',
+  staff: 'bruno@cartio-demo.invalid',
+  owner: 'carla@cartio-demo.invalid',
+  admin: 'admin@cartio-demo.invalid',
+};
+
+type AuthSessionErrorCode =
+  | 'invalid_credentials'
+  | 'unauthenticated'
+  | 'sessions_not_configured'
+  | 'demo_disabled'
+  | 'demo_account_unavailable';
 
 export class AuthSessionError extends Error {
   readonly code: AuthSessionErrorCode;
@@ -33,6 +46,7 @@ type AuthSessionsDeps = {
   logger: { warn(fields: { event: 'refresh_reused'; userId: string }, message: string): void };
   now?: () => Date;
   verifyPassword?: typeof defaultVerifyPassword;
+  demoMode?: boolean;
 };
 
 async function issueSession(
@@ -67,6 +81,7 @@ export function createAuthSessionsService({
   logger,
   now = () => new Date(),
   verifyPassword = defaultVerifyPassword,
+  demoMode = false,
 }: AuthSessionsDeps) {
   const refreshTokenTtlMs = refreshTokenTtlDays * DAY_MS;
 
@@ -85,6 +100,27 @@ export function createAuthSessionsService({
         }
         const createdAt = now();
         const expiresAt = new Date(createdAt.getTime() + refreshTokenTtlMs);
+        return issueSession(tx, user, randomUUID(), createdAt, expiresAt, signAccessToken);
+      });
+    },
+
+    async demoLogin({ role }: DemoLoginRequest): Promise<SessionCredentials> {
+      if (!demoMode) throw new AuthSessionError('demo_disabled');
+      if (!signAccessToken) throw new AuthSessionError('sessions_not_configured');
+      const candidate = await repository.findActiveUserByEmail(DEMO_ACCOUNT_EMAILS[role]);
+      if (!candidate) throw new AuthSessionError('demo_account_unavailable');
+
+      return repository.transaction(async (tx) => {
+        // RN-23: solo usuarios activos (sin baja), bloqueados antes de emitir la sesión.
+        const user = await tx.lockActiveUser(candidate.id);
+        // RN-27: el rol global del administrador queda aislado de las cuentas de cliente/comercio.
+        const expectedGlobalRole = role === 'admin' ? 'admin' : 'customer';
+        if (!user || user.role !== expectedGlobalRole) {
+          throw new AuthSessionError('demo_account_unavailable');
+        }
+        const createdAt = now();
+        const expiresAt = new Date(createdAt.getTime() + refreshTokenTtlMs);
+        // RN-22: issueSession conserva emailVerified según emailVerifiedAt sin marcarlo como verificado.
         return issueSession(tx, user, randomUUID(), createdAt, expiresAt, signAccessToken);
       });
     },

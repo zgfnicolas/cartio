@@ -20,6 +20,11 @@ const knownMessages = [
   ],
   ['service_unavailable', 'El servicio no está disponible. Probá de nuevo en un momento'],
   ['sessions_not_configured', 'No se puede iniciar sesión en este momento. Probá más tarde'],
+  ['demo_account_unavailable', 'Esta cuenta de demo no está disponible en este entorno'],
+  [
+    'onboarding_unavailable',
+    'El formulario para sumar comercios no está disponible en este momento',
+  ],
   ['invalid_credentials', 'El email o la contraseña no son correctos'],
   ['invalid_email_verification', 'El enlace de verificación no es válido o venció'],
   ['invalid_password_recovery', 'El enlace para definir la contraseña no es válido o venció'],

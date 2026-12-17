@@ -221,6 +221,9 @@ describe('/registrarse', screenTimeout, () => {
     expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
       '/',
     );
+    const onboarding = screen.getByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' });
+    expect(onboarding.getAttribute('href')).toBe('/sumar-comercio');
+    expect(onboarding.classList).toContain('min-h-11');
     await flushSession();
   });
 

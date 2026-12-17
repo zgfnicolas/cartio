@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import LoginPage from '../../../app/ingresar/page';
+import { routes } from '@/lib/routes';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -26,6 +27,7 @@ afterEach(() => {
   navigation.replace.mockReset();
   navigation.search = '';
   localStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 /** Captura el cuerpo de cada `POST /auth/login` y responde con `respond`. */
@@ -204,6 +206,9 @@ describe('/ingresar', screenTimeout, () => {
     expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
       '/',
     );
+    const onboarding = screen.getByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' });
+    expect(onboarding.getAttribute('href')).toBe(routes.merchantOnboarding);
+    expect(onboarding.classList).toContain('min-h-11');
     await flushSession();
   });
 
@@ -212,5 +217,19 @@ describe('/ingresar', screenTimeout, () => {
 
     screen.getByRole('heading', { level: 1, name: 'Tus sellos, en una sola cuenta' });
     await expectNoAxeViolations(container);
+  });
+
+  it('oculta el acceso de demo por defecto y lo muestra cuando NEXT_PUBLIC_DEMO_MODE=true (#290)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', undefined);
+    const { rerender, container } = renderWithSession(<LoginPage />);
+    expect(screen.queryByRole('link', { name: 'Probar demo en un clic' })).toBeNull();
+
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
+    rerender(<LoginPage />);
+
+    const demoLink = screen.getByRole('link', { name: 'Probar demo en un clic' });
+    expect(demoLink.getAttribute('href')).toBe(routes.demo);
+    await expectNoAxeViolations(container);
+    await flushSession();
   });
 });

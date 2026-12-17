@@ -6,6 +6,7 @@ export const routes = {
   home: '/',
   assistant: '/asistente',
   login: '/ingresar',
+  demo: '/demo',
   favorites: '/favoritos',
   register: '/registrarse',
   terms: '/terminos-y-privacidad',
@@ -18,6 +19,8 @@ export const routes = {
   stamps: '/mis-sellos',
   cashier: '/caja',
   ownerPanel: '/panel',
+  adminMerchants: '/admin/comercios',
+  merchantOnboarding: '/sumar-comercio',
   ...webPaths,
 } as const;
 

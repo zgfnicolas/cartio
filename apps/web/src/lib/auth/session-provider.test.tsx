@@ -195,6 +195,60 @@ describe('login', () => {
   });
 });
 
+describe('demoLogin (#290)', () => {
+  it('cambia de sesión con Web Locks, limpia la caché previa y avisa a las otras pestañas', async () => {
+    const names: string[] = [];
+    vi.stubGlobal('navigator', {
+      locks: {
+        request(name: string, callback: () => Promise<void>) {
+          names.push(name);
+          return callback();
+        },
+      },
+    });
+    let body: unknown;
+    server.use(
+      http.post(apiUrl('/auth/demo-login'), async ({ request }) => {
+        body = await request.json();
+        return sessionResponse('jwt-duenio');
+      }),
+    );
+    const { tab, result } = renderSession(signedInTab());
+    tab.queryClient.setQueryData(['me'], { name: 'Ana' });
+
+    await act(() => result.current.demoLogin({ role: 'owner' }));
+
+    expect(body).toEqual({ role: 'owner' });
+    expect(names).toEqual(['cartio-refresh']);
+    expect(tab.queryClient.getQueryData(['me'])).toBeUndefined();
+    expect(result.current.status).toBe('authenticated');
+    expect(tab.session.getAccessToken()).toBe('jwt-duenio');
+    expect(tab.hint.has()).toBe(true);
+    expect(tab.posted).toEqual(['login']);
+  });
+
+  it('si falla demoLogin conserva intacta la sesión previa y la caché', async () => {
+    server.use(
+      http.post(apiUrl('/auth/demo-login'), () => problem(503, 'demo_account_unavailable')),
+    );
+    const { tab, result } = renderSession(signedInTab());
+    tab.queryClient.setQueryData(['me'], { name: 'Ana' });
+
+    await act(async () => {
+      await expect(result.current.demoLogin({ role: 'admin' })).rejects.toMatchObject({
+        status: 503,
+        code: 'demo_account_unavailable',
+      });
+    });
+
+    expect(result.current.status).toBe('authenticated');
+    expect(tab.session.getAccessToken()).toBe('token-actual');
+    expect(tab.hint.has()).toBe(true);
+    expect(tab.queryClient.getQueryData(['me'])).toEqual({ name: 'Ana' });
+    expect(tab.posted).toEqual([]);
+  });
+});
+
 describe('logout', () => {
   it.each([
     ['204', () => new HttpResponse(null, { status: 204 })],
