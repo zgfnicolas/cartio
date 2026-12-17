@@ -80,7 +80,7 @@ export function RegisterScreen() {
         <AuthTabs current="register" />
         <RegisterForm onRegistered={(email) => setOutcome({ kind: 'sent', email })} />
       </AuthCard>
-      <AuthFooter />
+      <AuthFooter showMerchantOnboardingLink />
     </section>
   );
 }

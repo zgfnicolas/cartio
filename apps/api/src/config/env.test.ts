@@ -26,6 +26,7 @@ describe('loadEnv', () => {
     assert.equal(env.EMBEDDINGS_PRELOAD, true);
     assert.equal(env.ASSISTANT_DAILY_TOKEN_LIMIT, 150_000);
     assert.equal(env.DEMO_MODE, false);
+    assert.equal(env.ADMIN_CONTACT_EMAIL, undefined);
   });
 
   it('ASSISTANT_DAILY_TOKEN_LIMIT acepta un entero dentro del rango y rechaza lo demás sin exponerlo (#278)', () => {
@@ -44,6 +45,22 @@ describe('loadEnv', () => {
         },
       );
     }
+  });
+
+  it('ADMIN_CONTACT_EMAIL normaliza un email válido y rechaza valores inválidos sin exponerlos (#291)', () => {
+    assert.equal(
+      loadEnv({ ADMIN_CONTACT_EMAIL: '  Altas@Cartio.Example  ' }).ADMIN_CONTACT_EMAIL,
+      'altas@cartio.example',
+    );
+    assert.equal(loadEnv({ ADMIN_CONTACT_EMAIL: '   ' }).ADMIN_CONTACT_EMAIL, undefined);
+    assert.throws(
+      () => loadEnv({ ADMIN_CONTACT_EMAIL: 'no-es-un-email' }),
+      (error: Error) => {
+        assert.match(error.message, /- ADMIN_CONTACT_EMAIL: /);
+        assert.ok(!error.message.includes('no-es-un-email'));
+        return true;
+      },
+    );
   });
 
   it('DEMO_MODE queda apagado por defecto, acepta true/false y rechaza otro valor sin exponerlo (#290)', () => {

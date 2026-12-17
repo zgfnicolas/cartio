@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
 };
 
-const lastUpdated = { iso: '2026-12-16', label: '16 de diciembre de 2026' };
+const lastUpdated = { iso: '2026-12-17', label: '17 de diciembre de 2026' };
 
 const sections = [
   { id: 'responsable', title: 'Quién es responsable de tus datos' },
@@ -119,6 +119,12 @@ export default function TermsPage() {
             servicio. Queda en los registros técnicos del servidor por un tiempo limitado, junto con
             datos de tu navegador (como su versión).
           </li>
+          <li>
+            <strong>Solicitudes para sumar un comercio</strong>: si completás el formulario en
+            <code> /sumar-comercio</code>, recibimos los datos del comercio y de contacto (nombre,
+            email y teléfono o notas opcionales) por correo electrónico para evaluar y coordinar el
+            alta manual, sin guardar esa solicitud en la base de datos ni registrarla en los logs.
+          </li>
         </ul>
         <p>
           El texto de tu pregunta y los datos públicos necesarios para responder se envían a{' '}
@@ -170,7 +176,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Mailjet</strong>: manda los mails de tu Usuario (verificación, recuperación de
-            contraseña y avisos).
+            contraseña y avisos) y reenvía al equipo administrador las solicitudes enviadas desde
+            <code> /sumar-comercio</code>.
           </li>
         </ul>
         <p>

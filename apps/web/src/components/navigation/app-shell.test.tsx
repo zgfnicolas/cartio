@@ -156,6 +156,8 @@ describe('AppShell', () => {
   it('no muestra navegación en el ingreso ni en los pasos de la cuenta', () => {
     for (const path of [
       '/ingresar',
+      '/demo',
+      '/sumar-comercio',
       '/registrarse',
       '/recuperar-contrasena',
       '/definir-contrasena',
@@ -276,6 +278,7 @@ describe('AppShell', () => {
     for (const path of [
       routes.login,
       routes.demo,
+      routes.merchantOnboarding,
       routes.register,
       routes.resetPassword,
       routes.setPassword,
@@ -358,6 +361,7 @@ describe('hasNavigation', () => {
     expect(hasNavigation('/perfil')).toBe(true);
     expect(hasNavigation('/comercios/cafe-anden')).toBe(true);
     expect(hasNavigation('/ingresar')).toBe(false);
+    expect(hasNavigation('/sumar-comercio')).toBe(false);
     expect(hasNavigation('/verificar-email')).toBe(false);
   });
 });

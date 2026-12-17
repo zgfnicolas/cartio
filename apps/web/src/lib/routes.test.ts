@@ -11,6 +11,7 @@ describe('routes', () => {
       login: '/ingresar',
       register: '/registrarse',
       terms: '/terminos-y-privacidad',
+      merchantOnboarding: '/sumar-comercio',
       profile: '/perfil',
       myQr: '/mi-qr',
       scan: '/escanear',

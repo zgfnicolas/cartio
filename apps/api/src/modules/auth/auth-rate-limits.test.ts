@@ -98,4 +98,13 @@ describe('límites de la cuenta', () => {
     advance(900_000);
     expect(() => limits.consumeDemoLogin(ip)).not.toThrow();
   });
+
+  it('rnf08 limita las solicitudes para sumar comercio a tres por IP en una hora (#291)', () => {
+    const { limits, advance } = setup();
+    for (let count = 0; count < 3; count += 1) limits.consumeMerchantOnboardingRequest(ip);
+    expect(() => limits.consumeMerchantOnboardingRequest(ip)).toThrow(tooMany(3600));
+    expect(() => limits.consumeMerchantOnboardingRequest('192.0.2.2')).not.toThrow();
+    advance(3_600_000);
+    expect(() => limits.consumeMerchantOnboardingRequest(ip)).not.toThrow();
+  });
 });

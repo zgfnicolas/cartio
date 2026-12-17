@@ -59,6 +59,8 @@ import {
   merchantMapResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
+  merchantOnboardingRequestSchema,
+  merchantOnboardingResponseSchema,
   nearbyMerchantsRequestSchema,
   nearbyMerchantsResponseSchema,
   stampProgramParamsSchema,
@@ -139,6 +141,7 @@ import { merchantListingPaths } from './modules/merchants/merchants-listing.rout
 import { merchantMapPaths } from './modules/merchants/merchants-map.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
 import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes.ts';
+import { merchantOnboardingPaths } from './modules/merchants/merchants-onboarding.routes.ts';
 import { stampProgramPaths } from './modules/stamps/stamps-program.routes.ts';
 import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
@@ -908,6 +911,28 @@ registry.registerPath({
 
 // OpenAPI comparte la plantilla del recurso. Cada método documenta su propio identificador.
 const merchantProfilePath = `${merchantPaths.base}/{merchant}`;
+registry.registerPath({
+  method: 'post',
+  path: `${merchantOnboardingPaths.base}${merchantOnboardingPaths.submit}`,
+  description:
+    'Recibe una solicitud pública para sumar un comercio y la envía por correo al equipo administrador para su alta desde /admin/comercios/nuevo (RNF-08, RNF-09).',
+  security: [],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: merchantOnboardingRequestSchema } },
+    },
+  },
+  responses: {
+    202: {
+      description: 'Solicitud aceptada y encolada para envío por correo',
+      content: { 'application/json': { schema: merchantOnboardingResponseSchema } },
+    },
+    400: { description: 'Revisá los datos enviados' },
+    429: rateLimitResponse,
+    503: { description: 'El formulario no está disponible porque falta ADMIN_CONTACT_EMAIL' },
+  },
+});
 registry.registerPath({
   method: 'get',
   path: merchantListingPaths.base,

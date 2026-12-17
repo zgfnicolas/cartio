@@ -6,10 +6,17 @@ import { routes } from '@/lib/routes';
 import { footerLinksFor } from './footer-links';
 
 describe('footerLinksFor', () => {
-  it('incluye términos y privacidad y el email de contacto con sus href exactos', () => {
-    const links = footerLinksFor('/');
+  it('incluye sumar comercio, términos y privacidad y el email de contacto con sus href exactos', () => {
+    const links = footerLinksFor('/', { demoMode: false });
 
     expect(links).toEqual([
+      {
+        id: 'merchant-onboarding',
+        label: 'Sumá tu comercio',
+        href: routes.merchantOnboarding,
+        mailto: false,
+        current: false,
+      },
       {
         id: 'terms',
         label: 'Términos y privacidad',
@@ -50,6 +57,6 @@ describe('footerLinksFor', () => {
       mailto: false,
       current: true,
     });
-    expect(enabled).toHaveLength(3);
+    expect(enabled).toHaveLength(4);
   });
 });

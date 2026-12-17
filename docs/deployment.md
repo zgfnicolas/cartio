@@ -47,6 +47,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `DB_PORT` (`.env` de la raíz) | opcional, `5432` por defecto: lo usan Docker Compose y la URL local | — | — |
 | `MAIL_TRANSPORT` | `smtp` | `mailjet` | `mailjet` |
 | `MAIL_FROM` | cualquiera | la dirección validada en Mailjet | la dirección validada en Mailjet |
+| `ADMIN_CONTACT_EMAIL` (#291) | opcional (sin ella, `/sumar-comercio` responde `503`) | email del equipo que recibe solicitudes de `/sumar-comercio` | email del equipo que recibe solicitudes de `/sumar-comercio` |
 | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | — | las de Mailjet | las de Mailjet |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | opcionales: sin ellas, Storage responde 503 | las del proyecto de prueba | las del proyecto de producción |
 | `STORAGE_BUCKET` | `images` | `images` | `images` |

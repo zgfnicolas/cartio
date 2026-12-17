@@ -29,6 +29,12 @@ const demoFooterLink: FooterLinkDefinition = {
 /** Enlaces visibles en el footer de todas las pantallas con navegación. */
 const footerLinks = [
   {
+    id: 'merchant-onboarding',
+    label: 'Sumá tu comercio',
+    href: routes.merchantOnboarding,
+    mailto: false,
+  },
+  {
     id: 'terms',
     label: 'Términos y privacidad',
     href: routes.terms,

@@ -5,7 +5,7 @@ import { buildTokenLink, escapeHtml, renderMail, type MailTemplateInput } from '
 const ORIGIN = 'https://cartio.example.test';
 const TOKEN = 'abc_DEF-123';
 
-const inputs: MailTemplateInput[] = [
+const inputs: Array<Exclude<MailTemplateInput, { kind: 'merchant_onboarding_request' }>> = [
   { kind: 'email_verification', to: 'a@example.test', name: 'Ana Pérez', token: TOKEN },
   { kind: 'password_reset', to: 'a@example.test', name: 'Ana Pérez', token: TOKEN },
   {
@@ -50,7 +50,10 @@ describe('renderMail', () => {
   });
 
   it('sin nombre saluda solo con "Hola:"', () => {
-    const mail = renderMail({ ...(inputs[0] as MailTemplateInput), name: '   ' }, ORIGIN);
+    const mail = renderMail(
+      { kind: 'email_verification', to: 'a@example.test', name: '   ', token: TOKEN },
+      ORIGIN,
+    );
     assert.match(mail.text, /^Hola:\n/);
   });
 
@@ -80,5 +83,58 @@ describe('renderMail', () => {
     const mail = renderMail(inputs[3] as MailTemplateInput, ORIGIN);
     assert.ok(!mail.text.includes('#token='));
     assert.ok(!mail.html.includes('#token='));
+  });
+
+  it('arma la solicitud de comercio escapando HTML, sanitizando el asunto y enlazando al panel admin (#291)', () => {
+    const withOptionals = renderMail(
+      {
+        kind: 'merchant_onboarding_request',
+        to: 'admin@cartio.example.test',
+        merchantName: 'Café <script>alert(1)</script>\r\nSur',
+        typeSlug: 'cafe',
+        address: 'Junín & Salta <b>1420</b>',
+        ownerName: 'Lucía "Lu" <Gómez>',
+        ownerEmail: 'lucia@example.test',
+        phone: '+54 379 <4401122>',
+        notes: 'Lunes a sábado & feriados',
+      },
+      ORIGIN,
+    );
+
+    assert.equal(withOptionals.to, 'admin@cartio.example.test');
+    assert.equal(
+      withOptionals.subject,
+      'Nueva solicitud de comercio: Café <script>alert(1)</script> Sur',
+    );
+    assert.ok(!withOptionals.html.includes('<script>'));
+    assert.ok(!withOptionals.html.includes('<b>'));
+    assert.ok(withOptionals.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(withOptionals.html.includes('Junín &amp; Salta &lt;b&gt;1420&lt;/b&gt;'));
+    assert.ok(
+      withOptionals.html.includes('Lucía &quot;Lu&quot; &lt;Gómez&gt; (lucia@example.test)'),
+    );
+    assert.ok(withOptionals.html.includes('Tipo de comercio: Cafetería (cafe)'));
+    assert.ok(withOptionals.html.includes('Teléfono: +54 379 &lt;4401122&gt;'));
+    assert.ok(withOptionals.html.includes('Notas: Lunes a sábado &amp; feriados'));
+    assert.ok(withOptionals.html.includes(`${ORIGIN}/admin/comercios/nuevo`));
+    assert.ok(withOptionals.text.includes('Comercio: Café <script>alert(1)</script>\r\nSur'));
+    assert.ok(withOptionals.text.includes('Tipo de comercio: Cafetería (cafe)'));
+    assert.ok(withOptionals.text.includes('Dirección: Junín & Salta <b>1420</b>'));
+    assert.ok(withOptionals.text.includes('Contacto: Lucía "Lu" <Gómez> (lucia@example.test)'));
+
+    const withoutOptionals = renderMail(
+      {
+        kind: 'merchant_onboarding_request',
+        to: 'admin@cartio.example.test',
+        merchantName: 'Helados Polo',
+        typeSlug: 'ice_cream_shop',
+        address: 'San Martín 500',
+        ownerName: 'Carlos Pérez',
+        ownerEmail: 'carlos@example.test',
+      },
+      ORIGIN,
+    );
+    assert.ok(!withoutOptionals.text.includes('Teléfono:'));
+    assert.ok(!withoutOptionals.text.includes('Notas:'));
   });
 });

@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Formulario público `/sumar-comercio` para solicitar el alta manual de un comercio sin agregar tablas a la base (`#291`, `RNF-08`, `RNF-09`): `POST /api/v1/merchants/onboarding-requests` valida con Zod estricto, limita a 3 envíos por hora por IP, escapa HTML y envía el pedido por mail en segundo plano a `ADMIN_CONTACT_EMAIL` (`202 Accepted`; `503 onboarding_unavailable` si falta configurar), sin persistir ni loguear datos personales. En la web, `/ingresar`, `/registrarse` y el pie común enlazan a `/sumar-comercio` (con prellenado de nombre y email si hay sesión iniciada).
 - Acceso rápido de demo por rol en un clic (`#290`, `RNF-08`, `RN-27`): cuando `DEMO_MODE=true` en la API y `NEXT_PUBLIC_DEMO_MODE=true` en la web (apagados por defecto), `/ingresar` y el pie enlazan a `/demo`, donde se puede entrar en un clic como `Cliente`, `Dueño de comercio`, `Empleado (Modo caja)` o `Administrador` mediante `POST /api/v1/auth/demo-login`. El servidor resuelve únicamente una lista cerrada con los 4 correos `.invalid` del seed, valida el rol global, aplica rate limit de 20 intentos cada 15 minutos por IP y emite una sesión real (JWT + cookie HttpOnly) sin exponer contraseñas.
 
 ## [0.2.0-beta.2] - 2026-12-16

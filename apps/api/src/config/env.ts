@@ -19,6 +19,7 @@ export type Env = {
   EMBEDDINGS_PRELOAD: boolean;
   ASSISTANT_DAILY_TOKEN_LIMIT: number;
   DEMO_MODE: boolean;
+  ADMIN_CONTACT_EMAIL: string | undefined;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
@@ -87,6 +88,18 @@ function checkDemoMode(raw: string | undefined): { value: boolean; problem?: str
   if (value === undefined || value === '' || value === 'false') return { value: false };
   if (value === 'true') return { value: true };
   return { value: false, problem: 'tiene que ser true o false' };
+}
+
+// Destinatario de solicitudes de nuevos comercios (#291). Opcional para arrancar; sin ella el
+// formulario de /sumar-comercio responde 503.
+function checkAdminContactEmail(raw: string | undefined): {
+  value: string | undefined;
+  problem?: string;
+} {
+  if (raw === undefined || raw.trim() === '') return { value: undefined };
+  const parsed = z.string().trim().toLowerCase().pipe(z.email()).safeParse(raw);
+  if (!parsed.success) return { value: undefined, problem: 'tiene que ser un email válido' };
+  return { value: parsed.data };
 }
 
 // Tope diario de tokens del servidor para el asistente (RN-31, #278): cerca del límite gratuito de Groq.
@@ -190,6 +203,11 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     problems.push(`- DEMO_MODE: ${demoMode.problem}`);
   }
 
+  const adminContactEmail = checkAdminContactEmail(source.ADMIN_CONTACT_EMAIL);
+  if (adminContactEmail.problem) {
+    problems.push(`- ADMIN_CONTACT_EMAIL: ${adminContactEmail.problem}`);
+  }
+
   // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
   const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
   try {
@@ -273,5 +291,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     EMBEDDINGS_PRELOAD: embeddingsPreload.value,
     ASSISTANT_DAILY_TOKEN_LIMIT: assistantTokenLimit.value,
     DEMO_MODE: demoMode.value,
+    ADMIN_CONTACT_EMAIL: adminContactEmail.value,
   };
 }
