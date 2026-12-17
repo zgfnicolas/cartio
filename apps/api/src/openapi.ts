@@ -42,6 +42,7 @@ import {
   redemptionResponseSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
+  demoLoginRequestSchema,
   favoriteListResponseSchema,
   favoriteMerchantParamsSchema,
   forgotPasswordRequestSchema,
@@ -400,6 +401,23 @@ registry.registerPath({
     401: { description: 'Email o contraseña incorrectos' },
     429: rateLimitResponse,
     503: { description: 'El servicio de sesión no está disponible' },
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: `${authPaths.base}${authPaths.demoLogin}`,
+  description:
+    'Inicia sesión en un clic con una de las cuentas del seed de demo cuando DEMO_MODE=true.',
+  security: [],
+  request: {
+    body: { required: true, content: { 'application/json': { schema: demoLoginRequestSchema } } },
+  },
+  responses: {
+    200: sessionSuccess,
+    400: { description: 'Revisá los datos enviados' },
+    404: { description: 'El modo demo está desactivado en este entorno' },
+    429: rateLimitResponse,
+    503: { description: 'La cuenta o el servicio de sesión no están disponibles' },
   },
 });
 registry.registerPath({

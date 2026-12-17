@@ -121,6 +121,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - refresh token opaco en cookie `__Secure-refresh` con `HttpOnly`, `Secure`, `SameSite=Strict` y `Path=/api/v1/auth`. Se guarda hasheado en `sessions` y rota sin extender el vencimiento absoluto de su familia. Reutilizar un refresh consumido y vigente revoca esa familia;
   - un usuario dado de baja no inicia sesión (RN-23).
 - **Sesiones (#36):** `POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` devuelven `200` con el access token y la cookie de refresh. `POST /api/v1/auth/logout` revoca la familia del dispositivo, limpia la cookie y devuelve `204`. Refresh y logout verifican el origen de la solicitud con `Sec-Fetch-Site` o, si falta ese encabezado, con `Origin` y `WEB_ORIGIN`. Al cerrar sesión, la web descarta el access token en memoria. Los tokens emitidos conservan su vencimiento de 15 minutos y siguen sujetos a `requireAuth`.
+- **Acceso rápido de demo (#290):** `POST /api/v1/auth/demo-login` permanece apagado por defecto (`DEMO_MODE=false` responde `404 not_found`). Con `DEMO_MODE=true`, acepta únicamente `{ role: 'customer' | 'owner' | 'staff' | 'admin' }`, resuelve en el servidor una lista cerrada a los 4 correos `.invalid` del seed, verifica el rol global esperado y emite una sesión real (access token JWT + cookie `__Secure-refresh`) mediante `auth-sessions.service.ts` con límite de 20 pedidos cada 15 minutos por IP (RNF-08), sin exponer contraseñas al frontend.
 - **Sesión en la web (#73):**
   - **Al cargar:** la cookie de refresh es HttpOnly y la web no sabe si existe. Para no hacer un `POST /auth/refresh` por cada visitante (con Render dormido, además, le mostraría el aviso de RNF-10), el login guarda en `localStorage` una marca sin secretos (`cartio:session-hint`) y el arranque refresca solo si está. La borran el logout, un refresh con 401 y `onSessionExpired`. Si la marca miente, el refresh da 401 y la pestaña queda como visitante.
   - **Logout:** la web borra el token, la marca y la caché solo cuando la API confirma (`204`, o `401` si la sesión ya no existía). Ante un error de red o un 5xx no borra nada y muestra el error, porque la cookie seguiría viva.
@@ -156,6 +157,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### Abuso y red
 - **Límites (RNF-08):**
   - login: 5 intentos fallidos cada 15 min, por cuenta y por IP;
+  - acceso rápido de demo (`demo-login`, #290): 20 por IP cada 15 min cuando `DEMO_MODE=true`;
   - registro: 5 por hora por IP;
   - escaneo del QR del comercio: 10 por minuto;
   - pedido de canje: 5 por hora;

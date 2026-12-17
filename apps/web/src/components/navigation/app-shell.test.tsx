@@ -275,6 +275,7 @@ describe('AppShell', () => {
   it('no muestra el footer en el ingreso, los pasos de la cuenta ni el Modo caja', () => {
     for (const path of [
       routes.login,
+      routes.demo,
       routes.register,
       routes.resetPassword,
       routes.setPassword,

@@ -1,4 +1,5 @@
 import {
+  demoLoginRequestSchema,
   forgotPasswordRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
@@ -25,6 +26,7 @@ export const authPaths = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   login: '/login',
+  demoLogin: '/demo-login',
   refresh: '/refresh',
   logout: '/logout',
 } as const;
@@ -91,6 +93,12 @@ export function createAuthSessionsRouter(deps: AuthSessionsControllerDeps): Rout
   router.post(authPaths.login, async (req, res) => {
     await controller.login(loginRequestSchema.parse(req.body), clientIp(req), res);
   });
+  if (deps.demoMode === true) {
+    // El acceso rápido de demo solo se expone cuando el entorno lo habilita (#290).
+    router.post(authPaths.demoLogin, async (req, res) => {
+      await controller.demoLogin(demoLoginRequestSchema.parse(req.body), clientIp(req), res);
+    });
+  }
   router.post(authPaths.refresh, checkOrigin, async (req, res) => {
     await controller.refresh(readRefreshCookie(req.get('Cookie')), res);
   });

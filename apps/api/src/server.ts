@@ -198,9 +198,11 @@ auth.use(
       signAccessToken: accessTokens && ((principal) => accessTokens.sign(principal)),
       refreshTokenTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
       logger,
+      demoMode: env.DEMO_MODE,
     }),
     webOrigin: mailConfig.webOrigin,
     rateLimits,
+    demoMode: env.DEMO_MODE,
   }),
 );
 const storage = createImageStorage(storageConfig);

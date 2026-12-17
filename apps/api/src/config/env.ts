@@ -18,6 +18,7 @@ export type Env = {
   LLM_FALLBACK_MODEL: string;
   EMBEDDINGS_PRELOAD: boolean;
   ASSISTANT_DAILY_TOKEN_LIMIT: number;
+  DEMO_MODE: boolean;
 };
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']);
@@ -78,6 +79,14 @@ function checkEmbeddingsPreload(raw: string | undefined): { value: boolean; prob
   if (value === undefined || value === '' || value === 'true') return { value: true };
   if (value === 'false') return { value: false };
   return { value: true, problem: 'tiene que ser true o false' };
+}
+
+// Acceso rápido de demo en un clic (#290): apagado por defecto para no exponer sesiones sin clave.
+function checkDemoMode(raw: string | undefined): { value: boolean; problem?: string } {
+  const value = raw?.trim().toLowerCase();
+  if (value === undefined || value === '' || value === 'false') return { value: false };
+  if (value === 'true') return { value: true };
+  return { value: false, problem: 'tiene que ser true o false' };
 }
 
 // Tope diario de tokens del servidor para el asistente (RN-31, #278): cerca del límite gratuito de Groq.
@@ -176,6 +185,11 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     problems.push(`- ASSISTANT_DAILY_TOKEN_LIMIT: ${assistantTokenLimit.problem}`);
   }
 
+  const demoMode = checkDemoMode(source.DEMO_MODE);
+  if (demoMode.problem) {
+    problems.push(`- DEMO_MODE: ${demoMode.problem}`);
+  }
+
   // RN-40: la zona del día de negocio. Intl la valida: una zona que no existe lanza RangeError.
   const businessTz = source.BUSINESS_TZ?.trim() || 'America/Argentina/Buenos_Aires';
   try {
@@ -258,5 +272,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     LLM_FALLBACK_MODEL: llmFallbackModel.value,
     EMBEDDINGS_PRELOAD: embeddingsPreload.value,
     ASSISTANT_DAILY_TOKEN_LIMIT: assistantTokenLimit.value,
+    DEMO_MODE: demoMode.value,
   };
 }

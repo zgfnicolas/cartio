@@ -38,4 +38,18 @@ describe('footerLinksFor', () => {
       expect(links.every((link) => !link.current)).toBe(true);
     }
   });
+
+  it('incluye "Probar demo" al principio solo cuando demoMode está habilitado (#290)', () => {
+    expect(footerLinksFor('/', { demoMode: false }).some((link) => link.id === 'demo')).toBe(false);
+
+    const enabled = footerLinksFor('/demo', { demoMode: true });
+    expect(enabled[0]).toEqual({
+      id: 'demo',
+      label: 'Probar demo',
+      href: routes.demo,
+      mailto: false,
+      current: true,
+    });
+    expect(enabled).toHaveLength(3);
+  });
 });

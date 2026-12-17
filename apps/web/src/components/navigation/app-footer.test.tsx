@@ -1,11 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { privacyContactEmail } from '@/lib/contact';
 import { routes } from '@/lib/routes';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { AppFooter } from './app-footer';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('AppFooter', () => {
   it('muestra el logo, los términos, el contacto y la aclaración del bootcamp', () => {
@@ -64,6 +68,21 @@ describe('AppFooter', () => {
   it('no tiene violaciones de axe', async () => {
     const { container } = render(<AppFooter pathname="/" />);
 
+    await expectNoAxeViolations(container);
+  });
+
+  it('muestra "Probar demo" solo cuando NEXT_PUBLIC_DEMO_MODE está activo (#290)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', undefined);
+    const { rerender, container } = render(<AppFooter pathname="/" />);
+    expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
+
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
+    rerender(<AppFooter pathname="/" />);
+
+    const demoLink = screen.getByRole('link', { name: 'Probar demo' });
+    expect(demoLink.getAttribute('href')).toBe(routes.demo);
+    expect(demoLink.hasAttribute('aria-current')).toBe(false);
+    expect(demoLink.classList).toContain('min-h-11');
     await expectNoAxeViolations(container);
   });
 });

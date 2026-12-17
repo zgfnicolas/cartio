@@ -19,6 +19,9 @@ export {
   type UpdateAdminMerchantRequest,
 } from './admin-merchants.ts';
 export {
+  DEMO_ROLES,
+  demoLoginRequestSchema,
+  demoRoleSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   loginRequestSchema,
@@ -29,6 +32,8 @@ export {
   resendVerificationRequestSchema,
   sessionResponseSchema,
   verifyEmailRequestSchema,
+  type DemoLoginRequest,
+  type DemoRole,
   type LoginRequest,
   type RegisterRequest,
   type ResetPasswordRequest,

@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Acceso rápido de demo por rol en un clic (`#290`, `RNF-08`, `RN-27`): cuando `DEMO_MODE=true` en la API y `NEXT_PUBLIC_DEMO_MODE=true` en la web (apagados por defecto), `/ingresar` y el pie enlazan a `/demo`, donde se puede entrar en un clic como `Cliente`, `Dueño de comercio`, `Empleado (Modo caja)` o `Administrador` mediante `POST /api/v1/auth/demo-login`. El servidor resuelve únicamente una lista cerrada con los 4 correos `.invalid` del seed, valida el rol global, aplica rate limit de 20 intentos cada 15 minutos por IP y emite una sesión real (JWT + cookie HttpOnly) sin exponer contraseñas.
+
 ## [0.2.0-beta.2] - 2026-12-16
 
 ### Agregado

@@ -1,4 +1,4 @@
-import { sessionResponseSchema, type LoginRequest } from '@cartio/shared';
+import { sessionResponseSchema, type DemoLoginRequest, type LoginRequest } from '@cartio/shared';
 import type { Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
 import { REFRESH_COOKIE_NAME, refreshCookieOptions } from './auth-cookie.ts';
@@ -14,18 +14,25 @@ export type AuthSessionsControllerDeps = {
   webOrigin: string;
   rateLimits?: AccountRateLimits;
   now?: () => Date;
+  demoMode?: boolean;
 };
 
 const sessionProblems = {
   invalid_credentials: { status: 401, title: 'Email o contraseña incorrectos' },
   unauthenticated: { status: 401, title: 'Iniciá sesión para continuar' },
   sessions_not_configured: { status: 503, title: 'El servicio de sesión no está disponible' },
+  demo_disabled: { status: 404, title: 'No encontramos esta ruta' },
+  demo_account_unavailable: {
+    status: 503,
+    title: 'La cuenta de demo no está disponible en este entorno',
+  },
 } as const;
 
 function toApiError(error: unknown): never {
   if (!(error instanceof AuthSessionError)) throw error;
   const problem = sessionProblems[error.code];
-  throw new ApiError(problem.status, error.code, problem.title);
+  const code = error.code === 'demo_disabled' ? 'not_found' : error.code;
+  throw new ApiError(problem.status, code, problem.title);
 }
 
 export function createAuthSessionsController({
@@ -53,6 +60,12 @@ export function createAuthSessionsController({
         return toApiError(error);
       });
       release();
+      sendSession(res, session);
+    },
+
+    async demoLogin(input: DemoLoginRequest, ip: string, res: Response) {
+      rateLimits.consumeDemoLogin(ip);
+      const session = await service.demoLogin(input).catch(toApiError);
       sendSession(res, session);
     },
 

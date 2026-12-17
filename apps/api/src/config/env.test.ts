@@ -25,6 +25,7 @@ describe('loadEnv', () => {
     assert.equal(env.LLM_FALLBACK_MODEL, 'openai/gpt-oss-20b');
     assert.equal(env.EMBEDDINGS_PRELOAD, true);
     assert.equal(env.ASSISTANT_DAILY_TOKEN_LIMIT, 150_000);
+    assert.equal(env.DEMO_MODE, false);
   });
 
   it('ASSISTANT_DAILY_TOKEN_LIMIT acepta un entero dentro del rango y rechaza lo demás sin exponerlo (#278)', () => {
@@ -43,6 +44,21 @@ describe('loadEnv', () => {
         },
       );
     }
+  });
+
+  it('DEMO_MODE queda apagado por defecto, acepta true/false y rechaza otro valor sin exponerlo (#290)', () => {
+    assert.equal(loadEnv({ DEMO_MODE: 'true' }).DEMO_MODE, true);
+    assert.equal(loadEnv({ DEMO_MODE: 'TRUE' }).DEMO_MODE, true);
+    assert.equal(loadEnv({ DEMO_MODE: 'false' }).DEMO_MODE, false);
+    assert.equal(loadEnv({ DEMO_MODE: '' }).DEMO_MODE, false);
+    assert.throws(
+      () => loadEnv({ DEMO_MODE: 'secreto-raro' }),
+      (error: Error) => {
+        assert.match(error.message, /- DEMO_MODE: /);
+        assert.ok(!error.message.includes('secreto-raro'));
+        return true;
+      },
+    );
   });
 
   it('EMBEDDINGS_PRELOAD acepta false para desactivar la precarga y rechaza otro valor sin exponerlo (#266)', () => {
