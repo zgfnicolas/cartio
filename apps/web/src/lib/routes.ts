@@ -20,6 +20,7 @@ export const routes = {
   cashier: '/caja',
   ownerPanel: '/panel',
   adminMerchants: '/admin/comercios',
+  merchantOnboarding: '/sumar-comercio',
   ...webPaths,
 } as const;
 

@@ -23,6 +23,7 @@ import { TopNav } from './top-nav';
 const routesWithoutNavigation = [
   routes.login,
   routes.demo,
+  routes.merchantOnboarding,
   routes.register,
   routes.resetPassword,
   routes.setPassword,

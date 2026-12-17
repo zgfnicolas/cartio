@@ -57,16 +57,30 @@ export function AuthTabs({ current }: { current: 'login' | 'register' }) {
   );
 }
 
-/** Al pie de ingreso y registro: seguir sin cuenta. */
-export function AuthFooter({ children }: { children?: ReactNode }) {
+/** Al pie de ingreso y registro: seguir sin cuenta y, opcionalmente, alta de comercio. */
+export function AuthFooter({
+  children,
+  showMerchantOnboardingLink = false,
+}: {
+  children?: ReactNode;
+  showMerchantOnboardingLink?: boolean;
+}) {
   return (
     <footer className="flex flex-col gap-1 border-t border-line-muted pt-4">
       <Link
         href={routes.home}
-        className="self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
+        className="inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
       >
         Ver el menú sin cuenta
       </Link>
+      {showMerchantOnboardingLink && (
+        <Link
+          href={routes.merchantOnboarding}
+          className="inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
+        >
+          ¿Tenés un comercio? Sumalo a Cartio
+        </Link>
+      )}
       <p className="font-sans text-xs text-ink-muted">
         {children ?? 'Los menús se ven sin registrarte. La cuenta es para sumar sellos.'}
       </p>

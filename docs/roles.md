@@ -22,6 +22,7 @@
 | Acción | Visitante | Cliente | Empleado | Dueño | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|
 | Ver comercios activos, menús, reseñas publicadas y el mapa | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Enviar solicitud para sumar un comercio (`/sumar-comercio`, #291) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
 | Verificar el email con el enlace de registro y elegir su contraseña (RN-22) | ✓ | ✓ | ✓ | ✓ | |

@@ -17,6 +17,7 @@ describe('AppFooter', () => {
 
     const footer = screen.getByRole('contentinfo');
     within(footer).getByRole('link', { name: 'Cartio, inicio' });
+    within(footer).getByRole('link', { name: 'Sumá tu comercio' });
     within(footer).getByRole('link', { name: 'Términos y privacidad' });
     within(footer).getByText('Contacto:');
     within(footer).getByRole('link', { name: privacyContactEmail });
@@ -32,6 +33,9 @@ describe('AppFooter', () => {
     expect(within(footer).getByRole('link', { name: 'Cartio, inicio' }).getAttribute('href')).toBe(
       routes.home,
     );
+    expect(
+      within(footer).getByRole('link', { name: 'Sumá tu comercio' }).getAttribute('href'),
+    ).toBe(routes.merchantOnboarding);
     expect(
       within(footer).getByRole('link', { name: 'Términos y privacidad' }).getAttribute('href'),
     ).toBe(routes.terms);

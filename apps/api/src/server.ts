@@ -81,6 +81,8 @@ import { createMerchantMetricsService } from './modules/merchants/merchants-metr
 import { createMerchantNearbyRepository } from './modules/merchants/merchants-nearby.repository.ts';
 import { createMerchantNearbyRouter } from './modules/merchants/merchants-nearby.routes.ts';
 import { createMerchantNearbyService } from './modules/merchants/merchants-nearby.service.ts';
+import { createMerchantOnboardingRouter } from './modules/merchants/merchants-onboarding.routes.ts';
+import { createMerchantOnboardingService } from './modules/merchants/merchants-onboarding.service.ts';
 import { createMerchantStaffTransaction } from './modules/merchants/merchants-staff.repository.ts';
 import { createMerchantStaffRouter } from './modules/merchants/merchants-staff.routes.ts';
 import { createMerchantStaffService } from './modules/merchants/merchants-staff.service.ts';
@@ -466,6 +468,15 @@ const app = createApp({
       timeZone: env.BUSINESS_TZ,
     }),
   ),
+  merchantOnboarding: createMerchantOnboardingRouter({
+    service: createMerchantOnboardingService({
+      mailer,
+      webOrigin: mailConfig.webOrigin,
+      adminContactEmail: env.ADMIN_CONTACT_EMAIL,
+      logger,
+    }),
+    consumeRateLimit: (ip) => rateLimits.consumeMerchantOnboardingRequest(ip),
+  }),
   merchantMetrics: createMerchantMetricsRouter(
     merchantMetricsService,
     authenticate ?? authUnavailable,
