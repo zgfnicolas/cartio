@@ -1,6 +1,18 @@
-import { and, arrayContains, eq, exists, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import type { MerchantFeaturedReward } from '@cartio/shared';
+import {
+  and,
+  arrayContains,
+  asc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNull,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { menuItems, merchants, openingHours } from '../../db/schema/index.ts';
+import { menuItems, merchants, openingHours, rewards } from '../../db/schema/index.ts';
 import type { OpeningHourRange } from './merchants-hours.rules.ts';
 import { MIN_REVIEWS_FOR_SCORE } from './merchants-score.rules.ts';
 
@@ -108,4 +120,40 @@ export async function loadOpeningHoursByMerchant(
     else hoursByMerchant.set(merchantId, [range]);
   }
   return hoursByMerchant;
+}
+
+export async function loadFeaturedRewardsByMerchant(
+  db: Db,
+  merchantIds: readonly string[],
+): Promise<Map<string, MerchantFeaturedReward>> {
+  const rewardsByMerchant = new Map<string, MerchantFeaturedReward>();
+  if (merchantIds.length === 0) return rewardsByMerchant;
+
+  // RN-26: recompensa activa cuyo producto del menú no está archivado, priorizando la de menor costo.
+  const rewardRows = await db
+    .select({
+      merchantId: rewards.merchantId,
+      name: rewards.name,
+      stampCost: rewards.stampCost,
+    })
+    .from(rewards)
+    .innerJoin(
+      menuItems,
+      and(eq(menuItems.id, rewards.menuItemId), eq(menuItems.merchantId, rewards.merchantId)),
+    )
+    .where(
+      and(
+        inArray(rewards.merchantId, [...merchantIds]),
+        eq(rewards.active, true),
+        isNull(menuItems.archivedAt),
+      ),
+    )
+    .orderBy(asc(rewards.stampCost), asc(rewards.createdAt), asc(rewards.id));
+
+  for (const { merchantId, name, stampCost } of rewardRows) {
+    if (!rewardsByMerchant.has(merchantId)) {
+      rewardsByMerchant.set(merchantId, { name, stampCost });
+    }
+  }
+  return rewardsByMerchant;
 }

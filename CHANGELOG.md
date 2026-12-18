@@ -4,6 +4,13 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Recompensa destacada en las tarjetas de los listados públicos (`#296`, `RN-26`): `GET /api/v1/merchants` y `POST /api/v1/merchants/nearby` resuelven en lote sin N+1 (`loadFeaturedRewardsByMerchant`) la recompensa activa de menor costo en sellos cuyo producto del menú no está archivado, y `MerchantCard` la muestra como badge `reward` (`"N sellos · <recompensa>"`).
+- Landing para visitantes en `/` (`#296`, `RNF-05`): cuando no hay sesión iniciada se muestran el Hero compacto con un cartón de sellos ilustrativo y accesos directos a `/demo` (cuando `NEXT_PUBLIC_DEMO_MODE=true`), `#comercios` y `/sumar-comercio`, la banda `"Cómo funciona Cartio"` y la banda `"¿Tenés un comercio gastronómico?"`; con sesión iniciada o mientras verifica se mantiene el acceso directo al directorio `Comercios`.
+
+### Cambiado
+- Barra superior de escritorio (`TopNav`) para visitantes con accesos directos a `"Sumá tu comercio"` y `"Probar demo"` (condicional a `NEXT_PUBLIC_DEMO_MODE=true`), y pie común (`AppFooter`) renovado en 4 columnas con identidad de Cartio y las secciones `Explorar`, `Comercios y demo` y `Legal y contacto` (`#296`, `RNF-05`).
+
 ## [0.2.0-beta.3] - 2026-12-17
 
 Sin cambios ni migraciones en la base de datos. Para habilitar en producción las dos novedades, configurar `DEMO_MODE=true` y `ADMIN_CONTACT_EMAIL` en Render (`cartio-api`) y `NEXT_PUBLIC_DEMO_MODE=true` en Vercel (`Production`).
