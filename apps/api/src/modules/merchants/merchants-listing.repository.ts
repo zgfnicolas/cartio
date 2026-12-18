@@ -3,6 +3,7 @@ import type { Db } from '../../db/client.ts';
 import { merchants } from '../../db/schema/index.ts';
 import {
   buildActiveMerchantFilterConditions,
+  loadFeaturedRewardsByMerchant,
   loadOpeningHoursByMerchant,
   type MerchantCatalogFilters,
 } from './merchants-listing-filters.repository.ts';
@@ -53,12 +54,17 @@ export function createMerchantListingRepository(db: Db) {
 
       if (rows.length === 0) return [];
 
-      const hoursByMerchant = await loadOpeningHoursByMerchant(
-        db,
-        rows.map((row) => row.id),
-      );
+      const merchantIds = rows.map((row) => row.id);
+      const [hoursByMerchant, featuredRewardsByMerchant] = await Promise.all([
+        loadOpeningHoursByMerchant(db, merchantIds),
+        loadFeaturedRewardsByMerchant(db, merchantIds),
+      ]);
 
-      return rows.map((row) => ({ ...row, openingHours: hoursByMerchant.get(row.id) ?? [] }));
+      return rows.map((row) => ({
+        ...row,
+        openingHours: hoursByMerchant.get(row.id) ?? [],
+        featuredReward: featuredRewardsByMerchant.get(row.id) ?? null,
+      }));
     },
   };
 }

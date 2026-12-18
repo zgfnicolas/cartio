@@ -4,7 +4,13 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createDb } from '../../src/db/client.ts';
-import { menuItems, merchantTypes, merchants, openingHours } from '../../src/db/schema/index.ts';
+import {
+  menuItems,
+  merchantTypes,
+  merchants,
+  openingHours,
+  rewards,
+} from '../../src/db/schema/index.ts';
 import { isOpenNow } from '../../src/modules/merchants/merchants-hours.rules.ts';
 import { createMerchantListingRepository } from '../../src/modules/merchants/merchants-listing.repository.ts';
 import { createMerchantListingRouter } from '../../src/modules/merchants/merchants-listing.routes.ts';
@@ -126,6 +132,55 @@ describe('listado público de comercios', () => {
       'resto-medio',
     ]);
     expect(slugs(await context.list({ type: 'cafe', priceRange: '4' }))).toEqual(['cafe-caro']);
+  });
+
+  it('rn26 muestra la recompensa activa más accesible de un producto no archivado', async () => {
+    const context = setup();
+    const withRewards = await merchant('con-recompensas');
+    const noRewards = await merchant('sin-recompensas');
+    const expensiveItem = await createMenuItem(db, withRewards.id, { name: 'Tostado' });
+    const cheaperItem = await createMenuItem(db, withRewards.id, { name: 'Café con leche' });
+    const inactiveItem = await createMenuItem(db, withRewards.id, { name: 'Medialuna' });
+    const archivedItem = await createMenuItem(db, withRewards.id, {
+      name: 'Alfajor',
+      archivedAt: THURSDAY_NOON,
+    });
+
+    await db.insert(rewards).values([
+      {
+        merchantId: withRewards.id,
+        menuItemId: expensiveItem.id,
+        name: 'Tostado gratis',
+        stampCost: 10,
+      },
+      {
+        merchantId: withRewards.id,
+        menuItemId: cheaperItem.id,
+        name: 'Café con leche',
+        stampCost: 5,
+      },
+      {
+        merchantId: withRewards.id,
+        menuItemId: inactiveItem.id,
+        name: 'Medialuna gratis',
+        stampCost: 1,
+        active: false,
+      },
+      {
+        merchantId: withRewards.id,
+        menuItemId: archivedItem.id,
+        name: 'Alfajor gratis',
+        stampCost: 2,
+      },
+    ]);
+
+    const page = await context.list();
+
+    expect(page.items.find((item) => item.slug === withRewards.slug)?.featuredReward).toEqual({
+      name: 'Café con leche',
+      stampCost: 5,
+    });
+    expect(page.items.find((item) => item.slug === noRewards.slug)?.featuredReward).toBeNull();
   });
 
   it('filtra por etiquetas: un mismo producto con todas, aunque esté agotado, y nunca archivado', async () => {

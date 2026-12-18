@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { merchantCardSchema, merchantListQuerySchema } from './merchants-listing.ts';
+import {
+  merchantCardSchema,
+  merchantFeaturedRewardSchema,
+  merchantListQuerySchema,
+} from './index.ts';
 
 test('el listado sin filtros pide 20 comercios', () => {
   assert.deepEqual(merchantListQuerySchema.parse({}), { limit: 20 });
@@ -80,4 +84,49 @@ test('rn14 la tarjeta exige que la Puntuación y "Nuevo" coincidan con la cantid
       .success,
     false,
   );
+});
+
+test('rn26 featuredReward acepta una recompensa válida y rechaza costos fuera de 1 a 50 sellos', () => {
+  assert.deepEqual(merchantFeaturedRewardSchema.parse({ name: 'Café con leche', stampCost: 5 }), {
+    name: 'Café con leche',
+    stampCost: 5,
+  });
+  assert.equal(
+    merchantCardSchema.safeParse({
+      ...card,
+      averageScore: null,
+      reviewCount: 0,
+      isNew: true,
+      featuredReward: { name: 'Café con leche', stampCost: 5 },
+    }).success,
+    true,
+  );
+  assert.equal(
+    merchantCardSchema.safeParse({
+      ...card,
+      averageScore: null,
+      reviewCount: 0,
+      isNew: true,
+      featuredReward: null,
+    }).success,
+    true,
+  );
+  assert.equal(
+    merchantCardSchema.safeParse({
+      ...card,
+      averageScore: null,
+      reviewCount: 0,
+      isNew: true,
+    }).success,
+    true,
+  );
+  for (const invalid of [
+    { name: '', stampCost: 5 },
+    { name: 'Café con leche', stampCost: 0 },
+    { name: 'Café con leche', stampCost: 1.5 },
+    { name: 'Café con leche', stampCost: 51 },
+    { name: 'Café con leche', stampCost: 5, extra: true },
+  ]) {
+    assert.equal(merchantFeaturedRewardSchema.safeParse(invalid).success, false);
+  }
 });

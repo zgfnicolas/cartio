@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { UserAvatar } from '@/components/profile/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isDemoModeEnabled } from '@/lib/demo-mode';
 import type { NavigationAccount, NavigationItem } from '@/lib/navigation/destinations';
+import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { BrandLink } from './brand-link';
@@ -28,10 +30,27 @@ function AccountSlot({
   userFailed,
 }: Pick<TopNavProps, 'account' | 'user' | 'userFailed'>) {
   if (account.kind === 'visitor') {
+    const demoEnabled = isDemoModeEnabled();
     return (
-      <Button asChild variant="secondary">
-        <Link href={account.href}>Ingresar</Link>
-      </Button>
+      <div className="flex items-center gap-2">
+        <Link
+          href={routes.merchantOnboarding}
+          className="inline-flex min-h-11 items-center rounded-md px-3 font-sans text-sm font-semibold text-ink underline-offset-4 hover:underline"
+        >
+          Sumá tu comercio
+        </Link>
+        {demoEnabled && (
+          <Link
+            href={routes.demo}
+            className="inline-flex min-h-11 items-center rounded-md px-3 font-sans text-sm font-semibold text-blue underline underline-offset-4"
+          >
+            Probar demo
+          </Link>
+        )}
+        <Button asChild variant="secondary">
+          <Link href={account.href}>Ingresar</Link>
+        </Button>
+      </div>
     );
   }
   if (account.kind === 'user' && !user && userFailed) {

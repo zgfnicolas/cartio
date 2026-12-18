@@ -139,7 +139,7 @@ export function isCurrent(
  * Quiénes pueden estar mirando. Mientras no se sabe (se recupera la sesión o falta `/me`), todos
  * los posibles: así nunca se muestra un destino que después desaparece (RN-27).
  */
-function possibleAudiences(
+export function navigationAudiencesFor(
   status: SessionStatus,
   role: NavigationInput['role'],
 ): NavigationAudience[] {
@@ -154,7 +154,7 @@ export function navigationFor(
   // Los destinos son un parámetro para probar la regla por rol con destinos ya encendidos.
   destinations: readonly Destination[] = clientDestinations,
 ): Navigation {
-  const audiences = possibleAudiences(status, role);
+  const audiences = navigationAudiencesFor(status, role);
   const visible = destinations.filter(
     (destination) =>
       destination.ready && audiences.every((audience) => destination.audience.includes(audience)),

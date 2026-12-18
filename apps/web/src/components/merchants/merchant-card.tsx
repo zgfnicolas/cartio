@@ -1,5 +1,5 @@
 import type { MerchantCard as MerchantCardData } from '@cartio/shared';
-import { BadgePlus, MapPin, Star } from 'lucide-react';
+import { BadgePlus, Gift, MapPin, Star } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -24,6 +24,8 @@ export type MerchantCardProps = {
   distanceMeters?: number | undefined;
   /** Resalta la tarjeta cuando el comercio está elegido en el mapa (`09-descubrir-desktop`). */
   selected?: boolean | undefined;
+  /** Nivel del título dentro del contexto de la página (en la landing va debajo de `h2`). */
+  titleAs?: 'h2' | 'h3';
 };
 
 /** Separador "·" entre datos de una misma línea; decorativo. */
@@ -44,6 +46,7 @@ export function MerchantCard({
   favoriteAction,
   distanceMeters,
   selected = false,
+  titleAs = 'h2',
 }: MerchantCardProps) {
   // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
   const scoreFormatted =
@@ -64,7 +67,7 @@ export function MerchantCard({
         <div className="flex items-start gap-3 pr-10">
           <MerchantLogo merchant={merchant} priority={priority} />
           <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle as="h2" className="line-clamp-2 text-lg leading-snug">
+            <CardTitle as={titleAs} className="line-clamp-2 text-lg leading-snug">
               {merchant.name}
             </CardTitle>
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-muted">
@@ -95,6 +98,16 @@ export function MerchantCard({
           <Badge variant={merchant.openNow ? 'open' : 'closed'}>
             {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
           </Badge>
+          {merchant.featuredReward && (
+            <Badge variant="reward" className="max-w-full">
+              <Gift aria-hidden="true" />
+              <span className="truncate">
+                {merchant.featuredReward.stampCost}{' '}
+                {merchant.featuredReward.stampCost === 1 ? 'sello' : 'sellos'} ·{' '}
+                {merchant.featuredReward.name}
+              </span>
+            </Badge>
+          )}
         </div>
 
         <div className="mt-auto flex items-center border-t-2 border-line-muted pt-3">

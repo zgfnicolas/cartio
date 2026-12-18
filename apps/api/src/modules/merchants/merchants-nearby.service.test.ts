@@ -28,6 +28,7 @@ function row(index: number, overrides: Partial<Row> = {}): Row {
     distanceMeters: index * 100,
     distanceMetersExact: index * 100 + 0.125,
     openingHours: [],
+    featuredReward: null,
     ...overrides,
   };
 }
@@ -133,9 +134,10 @@ describe('servicio de búsqueda de comercios por cercanía', () => {
     expect(withoutFilter.items[0]?.openNow).toBe(true);
   });
 
-  it('rn14 arma la tarjeta con Puntuación, "Nuevo" e imágenes', async () => {
+  it('rn14 arma la tarjeta y rn26 conserva la recompensa destacada', async () => {
+    const featuredReward = { name: 'Café de especialidad', stampCost: 5 };
     const { service } = setup([
-      row(1, { scoreSum: 14, reviewCount: 3, logoPath: 'merchants/x/logo.png' }),
+      row(1, { scoreSum: 14, reviewCount: 3, logoPath: 'merchants/x/logo.png', featuredReward }),
       row(2, { scoreSum: 9, reviewCount: 2 }),
     ]);
 
@@ -151,12 +153,14 @@ describe('servicio de búsqueda de comercios por cercanía', () => {
       coverUrl: null,
       openNow: false,
       distanceMeters: 100,
+      featuredReward,
     });
     expect(items[1]).toMatchObject({
       averageScore: null,
       reviewCount: 2,
       isNew: true,
       distanceMeters: 200,
+      featuredReward: null,
     });
   });
 

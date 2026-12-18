@@ -243,7 +243,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía y el mapa) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía y el mapa, incluido `loadFeaturedRewardsByMerchant` para resolver en lote sin N+1 la recompensa activa destacada de menor `stampCost` cuyo producto no está archivado según `RN-26`, #296) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
 
 ### Búsqueda por cercanía (#94)
 
@@ -251,7 +251,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Privacidad y redondeo:** la ubicación viaja en el cuerpo, nunca en la URL ni en los logs (redactada en `pino-http`), y nunca se guarda. El servicio aplica `roundLocationTo100m` (3 decimales, en `@cartio/shared`) como defensa en profundidad antes de consultar a PostGIS.
 - **Consulta espacial:** acota con `ST_DWithin` sobre `(location::geography)` y ordena con el operador KNN `<->` sobre la expresión exacta del índice `ix_merchants_location_geography`, con desempate por `id` ascendente y `distanceMeters` redondeado a metros enteros en cada tarjeta (`nearbyMerchantCardSchema`). Compatible con PostGIS 3.3 (Supabase) y 3.7 (local).
 - **Paginación:** keyset sobre `(distancia exacta, id)` con cursor opaco en base64url (`400 invalid_cursor` ante manipulación).
-- **Código:** dentro del módulo `merchants`, en `merchants-nearby.{rules,repository,service,controller,routes}.ts`, compartiendo las condiciones de filtrado de comercios activos y la carga de horarios en lote con el listado en `merchants-listing-filters.repository.ts`.
+- **Código:** dentro del módulo `merchants`, en `merchants-nearby.{rules,repository,service,controller,routes}.ts`, compartiendo las condiciones de filtrado de comercios activos y la carga en lote de horarios y de la recompensa destacada (`featuredReward`, #296) con el listado en `merchants-listing-filters.repository.ts`.
 
 ### Viewport del mapa (#96)
 

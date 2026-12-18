@@ -8,6 +8,12 @@ import {
 } from './merchants.ts';
 import { scoreMatchesReviewCount, scoreMismatchMessage, scoreSummaryFields } from './score.ts';
 
+// Recompensa destacada visible en el catálogo público (la más accesible activa, RN-26).
+export const merchantFeaturedRewardSchema = z.strictObject({
+  name: z.string().min(1),
+  stampCost: z.int().min(1).max(50),
+});
+
 // Tarjeta de un comercio en los listados; Puntuación visible desde 3 reseñas (RN-14).
 export const merchantCardFields = {
   id: z.uuid(),
@@ -19,6 +25,7 @@ export const merchantCardFields = {
   ...merchantImagesResponseSchema.shape,
   ...scoreSummaryFields,
   openNow: z.boolean(),
+  featuredReward: merchantFeaturedRewardSchema.nullable().optional(),
 };
 
 export { scoreMatchesReviewCount, scoreMismatchMessage };
@@ -73,6 +80,7 @@ export const merchantListResponseSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 
+export type MerchantFeaturedReward = z.infer<typeof merchantFeaturedRewardSchema>;
 export type MerchantCard = z.infer<typeof merchantCardSchema>;
 export type MerchantListQuery = z.infer<typeof merchantListQuerySchema>;
 export type MerchantListResponse = z.infer<typeof merchantListResponseSchema>;
