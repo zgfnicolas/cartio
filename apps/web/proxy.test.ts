@@ -166,11 +166,17 @@ describe('proxy: rutas con sesión (#301, ADR 0014)', () => {
   });
 
   it('el redirect lleva la CSP, no se guarda en cachés y no es indexable fuera de producción', () => {
-    const response = visit('/mis-sellos');
+    // Fuera de producción: sin esto el test dependería del `VERCEL_ENV` de quien lo corre.
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    try {
+      const response = visit('/mis-sellos');
 
-    expect(cspOf(response)).toContain("frame-ancestors 'none'");
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+      expect(cspOf(response)).toContain("frame-ancestors 'none'");
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each(['/mis-sellos', '/panel/x/menu', '/admin/denuncias', '/caja', '/perfil/baja'])(
@@ -208,6 +214,16 @@ describe('proxy: rutas con sesión (#301, ADR 0014)', () => {
     expect(visit('/perfiles-publicos').status).toBe(200);
     expect(visit('/panelista').status).toBe(200);
   });
+
+  it.each(['0', 'basura', 'true'])(
+    'es un chequeo optimista: la cookie indicadora con el valor %s también deja pasar (ADR 0014)',
+    (value) => {
+      const response = visit('/mis-sellos', `${sessionIndicatorCookieName}=${value}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Location')).toBeNull();
+    },
+  );
 
   it('otra cookie con otro nombre no alcanza', () => {
     const response = visit('/mis-sellos', '__Secure-refresh=valor; cartio-session=1');

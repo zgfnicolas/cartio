@@ -38,6 +38,7 @@ Opción 3.
 - (+) Una visita sin sesión a una pantalla privada se redirige antes de descargar el HTML y el JavaScript.
 - (+) La lista de pantallas protegidas es un dato verificado por un test.
 - (−) Hay dos cookies que mantener sincronizadas. Si un flujo nuevo cierra sesiones, tiene que usar `clearSessionCookies`.
+- (+) Una cookie de refresh inválida (mal formada, duplicada o demasiado grande) en la renovación o el cierre borra también la indicadora: no queda una sesión fantasma de hasta 7 días.
 - (−) Quien tenía una sesión abierta antes del despliegue no tiene la cookie nueva: en la primera navegación completa a una ruta privada ve el login una vez. **Desplegar primero la API y después la web.**
 - (−) En desarrollo, `__Host-` exige `Secure`: Chrome y Firefox lo aceptan en `localhost` por http, Safari no. La cookie de refresh ya tenía la misma limitación.
 - Este ADR reemplaza, en lo que toca a las rutas, la línea "No se protege ninguna ruta en el servidor" del ADR 0013 y la aclaración de #69 sobre `proxy.ts`.

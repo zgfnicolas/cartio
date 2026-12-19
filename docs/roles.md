@@ -67,7 +67,7 @@
 
 ## Reglas especiales
 
-- La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia la cookie en el navegador.
+- La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia las cookies de sesión del navegador (la de refresh y la indicadora). Una cookie de refresh inválida en la renovación o el cierre devuelve `401` y también las limpia.
 - En la verificación desde el enlace de registro, el token del correo identifica y autoriza la cuenta. La operación se puede completar desde otro dispositivo, sin iniciar sesión.
 - El reenvío de verificación requiere una sesión de cliente. El destinatario sale de la cuenta autenticada.
 - Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.

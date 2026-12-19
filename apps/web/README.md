@@ -165,7 +165,7 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 
 - **Redirect en el servidor (#301, ADR 0014):** `proxy.ts` manda a `/ingresar?next=<ruta>` (307) cualquier pedido a una ruta de `protectedPathPrefixes` (`src/lib/auth/route-protection.ts`) si falta la cookie `__Host-cartio-session`. La emite la API junto con el refresh; no tiene secretos y puede estar vencida: es un chequeo optimista y `RequireSession` y la API siguen decidiendo.
 - **Una pantalla nueva con sesión:** montá `RequireSession` y sumá su prefijo a `protectedPathPrefixes`. `route-protection.test.ts` recorre `app/` y falla si una pantalla con `RequireSession` queda sin cubrir.
-- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`).
+- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`). Safari no acepta cookies `__Host-` en `http://localhost`: ahí usá `npm run dev:https` o Chrome/Firefox.
 
 ## Service worker y headers
 

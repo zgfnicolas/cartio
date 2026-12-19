@@ -13,7 +13,7 @@ Ticket #301 (spec #298, fase 3 de `docs/plans/2026-12-19_course-feedback.md`). R
 1. **API (hecha).** `auth-cookie.ts` (`SESSION_INDICATOR_COOKIE_NAME`, `setSessionIndicatorCookie`, `clearSessionIndicatorCookie`, `clearSessionCookies`); `sendSession` la emite en login, demo-login y refresh; logout, baja, reset de contraseña, verificación de email y refresh con `401` la borran; `openapi.ts` lo documenta. Tests en `auth-session-indicator.test.ts`.
 2. **Web (hecha).** `route-protection.ts` (`protectedPathPrefixes`, `isProtectedPath`, `loginPath`, `sessionIndicatorCookieName`), redirect en `proxy.ts` con CSP y `Cache-Control: no-store`, tests en `proxy.test.ts` y `route-protection.test.ts` (este recorre `app/` y falla si una pantalla con `RequireSession` queda sin cubrir).
 3. **Documentación (hecha).** ADR 0014, notas en los ADR 0004 y 0013, `docs/sad.md`, `apps/web/README.md` y `CHANGELOG.md`.
-4. **Reglas de los agentes (pendiente, con permiso).** `.agents/rules/web.md` dice "no se protegen rutas en el servidor ni con `proxy.ts`": editarlo y correr `npm run agents:sync`. Es configuración de los agentes.
+4. **Reglas de los agentes (hecha en #302).** `.agents/rules/web.md` dice "no se protegen rutas en el servidor ni con `proxy.ts`": editarlo y correr `npm run agents:sync`. Es configuración de los agentes.
 5. **Cierre (pendiente).** `npm run lint:changed`, `npm run typecheck`, `npm run build`, tests de `apps/api` y `apps/web`, `/evaluate`, y probar en `cartio-dev.vercel.app` que la cookie atraviesa el rewrite de Vercel.
 
 ## Despliegue
