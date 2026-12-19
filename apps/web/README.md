@@ -59,8 +59,8 @@ public/              # sw.js (service worker propio), offline.html, icons/ y zxi
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
-- **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
-- **Prohibido:** Server Actions, Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
+- **Servidor y navegador:** el servidor de Next arma el HTML, precarga los datos públicos del inicio y de la ficha (`MerchantsPrefetch`, `MerchantProfilePrefetch`, con `src/lib/api/server-api.ts`, 2 s de tope y respaldo en el navegador) y los metadatos de la ficha. Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components. Las pantallas privadas se protegen de forma optimista en `proxy.ts` (ADR 0014).
+- **Prohibido:** Route Handlers con lógica y más Server Actions que el de `/sumar-comercio` (`app/sumar-comercio/actions.ts`, con `useActionState`; los archivos `'use server'` solo exportan funciones async), el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
 - **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - **`packages/shared`:** la web usa su `dist`. `npm run dev` lo recompila con `tsc -b --watch` al lado de `next dev`.
 

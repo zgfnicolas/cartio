@@ -1,17 +1,14 @@
 'use client';
 
-import {
-  merchantOnboardingRequestSchema,
-  merchantOnboardingResponseSchema,
-  type MerchantOnboardingRequest,
-} from '@cartio/shared';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { useForm } from 'react-hook-form';
+import { useActionState, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 
+import {
+  emptyOnboardingValues,
+  initialOnboardingState,
+  type OnboardingAction,
+} from '@/lib/onboarding/onboarding-state';
 import { Button } from '@/components/ui/button';
 import {
   Field,
@@ -21,29 +18,15 @@ import {
   useFieldControl,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { MERCHANT_TYPES, MERCHANT_TYPE_LABELS } from '@/lib/merchant-labels';
+import { onboardingFields } from '@/lib/onboarding/field-messages';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { AuthCard } from './auth-layout';
 import { FormAlert } from './form-alert';
 import { ScreenHeading } from './screen-heading';
-
-const fieldMessages: Record<string, string> = {
-  merchantName: 'Escribí el nombre del comercio (al menos 2 caracteres)',
-  typeSlug: 'Elegí un tipo de comercio válido',
-  address: 'Escribí la dirección del comercio',
-  ownerName: 'Escribí tu nombre',
-  ownerEmail: 'Ingresá un email válido, como nombre@ejemplo.com',
-  phone: 'Ingresá un teléfono válido (entre 6 y 40 caracteres)',
-  notes: 'Escribí hasta 500 caracteres en comentarios',
-};
-
-const resolver = zodResolver(merchantOnboardingRequestSchema, {
-  error: (issue) => fieldMessages[String(issue.path?.[0])],
-});
 
 const controlClass = cn(
   'min-h-11 w-full rounded-sm border-2 border-ink bg-paper p-3 font-sans text-base text-ink',
@@ -72,58 +55,68 @@ function OnboardingTextarea({ className, ...props }: ComponentProps<'textarea'>)
   );
 }
 
-const defaultValues = {
-  merchantName: '',
-  typeSlug: 'restaurant' as const,
-  address: '',
-  ownerName: '',
-  ownerEmail: '',
-  phone: '',
-  notes: '',
-};
-
 /**
- * Pantalla pública `/sumar-comercio` (#291): recibe los datos del dueño y los envía al equipo
- * administrador para coordinar el alta manual desde `/admin/comercios/nuevo` (HU-20).
+ * Pantalla pública `/sumar-comercio` (#291, #302): recibe los datos del dueño y los envía al equipo
+ * administrador para coordinar el alta manual desde `/admin/comercios/nuevo` (HU-20). El envío es un
+ * Server Action (`action`, por prop para poder probar la pantalla con una acción falsa) que valida
+ * y llama a la API desde el servidor; sin JavaScript el formulario se envía igual.
  */
-export function MerchantOnboardingScreen() {
-  const client = useSessionApiClient();
+export function MerchantOnboardingScreen({ action }: { action: OnboardingAction }) {
+  // Cada envío nuevo remonta el formulario: `useActionState` no se puede reiniciar.
+  const [generation, setGeneration] = useState(0);
+  return (
+    <OnboardingForm
+      key={generation}
+      action={action}
+      onSendAnother={() => setGeneration((value) => value + 1)}
+    />
+  );
+}
+
+function OnboardingForm({
+  action,
+  onSendAnother,
+}: {
+  action: OnboardingAction;
+  onSendAnother: () => void;
+}) {
   const profile = useCurrentUser();
-  const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    getFieldState,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm({ resolver, defaultValues });
+  const [state, formAction, pending] = useActionState(action, initialOnboardingState);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Campos que la persona tocó: el prellenado con la sesión no los pisa.
+  const edited = useRef(new Set<string>());
+
+  const prefillUser = profile.data && profile.data.role !== 'admin' ? profile.data : null;
 
   useEffect(() => {
     // RN-27: un administrador no puede quedar como dueño de un comercio.
-    if (!profile.data || profile.data.role === 'admin') return;
-    if (!getFieldState('ownerName').isDirty) {
-      setValue('ownerName', profile.data.name, { shouldDirty: false });
+    const form = formRef.current;
+    if (!form || !prefillUser) return;
+    const prefill = { ownerName: prefillUser.name, ownerEmail: prefillUser.email };
+    for (const [name, value] of Object.entries(prefill)) {
+      const input = form.elements.namedItem(name);
+      if (input instanceof HTMLInputElement && !edited.current.has(name) && input.value === '') {
+        input.value = value;
+      }
     }
-    if (!getFieldState('ownerEmail').isDirty) {
-      setValue('ownerEmail', profile.data.email, { shouldDirty: false });
-    }
-  }, [profile.data, getFieldState, setValue]);
+  }, [prefillUser]);
 
-  const mutation = useMutation({
-    mutationFn: (body: MerchantOnboardingRequest) =>
-      client.post('/merchants/onboarding-requests', {
-        request: merchantOnboardingRequestSchema,
-        body,
-        response: merchantOnboardingResponseSchema,
-      }),
-    onSuccess: (response) => {
-      setSubmittedMessage(response.message);
-    },
-  });
+  const values = state.status === 'error' ? state.values : emptyOnboardingValues;
+  const fieldErrors = state.status === 'error' ? state.fieldErrors : {};
+  const formError = useMemo(
+    () => (state.status === 'error' && state.message ? new Error(state.message) : null),
+    [state],
+  );
 
-  if (submittedMessage !== null) {
-    const prefillUser = profile.data && profile.data.role !== 'admin' ? profile.data : null;
+  useEffect(() => {
+    if (state.status !== 'error' || state.message) return;
+    // Sin error general, el foco va al primer campo con error (en el orden del formulario).
+    const first = onboardingFields.find((field) => state.fieldErrors[field]);
+    const input = first ? formRef.current?.elements.namedItem(first) : null;
+    if (input instanceof HTMLElement) input.focus();
+  }, [state]);
+
+  if (state.status === 'sent') {
     return (
       <section key="sent" className="flex flex-col items-start gap-4">
         <div
@@ -133,7 +126,7 @@ export function MerchantOnboardingScreen() {
           <CheckCircle2 className="size-8 text-ink" />
         </div>
         <ScreenHeading focusOnMount>Recibimos tu solicitud</ScreenHeading>
-        <p className="text-ink">{submittedMessage}</p>
+        <p className="text-ink">{state.message}</p>
         <p className="text-sm text-ink-muted">
           El equipo administrador revisa los datos y carga tu comercio manualmente en Cartio antes
           de enviarte el enlace para definir tu contraseña.
@@ -142,23 +135,7 @@ export function MerchantOnboardingScreen() {
           <Button asChild>
             <Link href={routes.home}>Volver al inicio</Link>
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              reset(
-                prefillUser
-                  ? {
-                      ...defaultValues,
-                      ownerName: prefillUser.name,
-                      ownerEmail: prefillUser.email,
-                    }
-                  : defaultValues,
-              );
-              mutation.reset();
-              setSubmittedMessage(null);
-            }}
-          >
+          <Button type="button" variant="secondary" onClick={onSendAnother}>
             Enviar otra solicitud
           </Button>
         </div>
@@ -180,22 +157,30 @@ export function MerchantOnboardingScreen() {
 
       <AuthCard>
         <form
-          noValidate
+          ref={formRef}
+          action={formAction}
           aria-label="Solicitar alta de comercio"
-          onSubmit={(event) => void handleSubmit((values) => mutation.mutate(values))(event)}
+          onInput={(event) => {
+            const name = (event.target as HTMLInputElement).name;
+            if (name) edited.current.add(name);
+          }}
           className="flex flex-col gap-4"
         >
-          <FormAlert error={mutation.error} />
+          <FormAlert error={formError} />
 
-          <Field error={errors.merchantName?.message}>
+          <Field error={fieldErrors.merchantName}>
             <FieldLabel>Nombre del comercio</FieldLabel>
-            <Input autoComplete="organization" {...register('merchantName')} />
+            <Input
+              name="merchantName"
+              autoComplete="organization"
+              defaultValue={values.merchantName}
+            />
             <FieldError />
           </Field>
 
-          <Field error={errors.typeSlug?.message}>
+          <Field error={fieldErrors.typeSlug}>
             <FieldLabel>Tipo de comercio</FieldLabel>
-            <OnboardingSelect {...register('typeSlug')}>
+            <OnboardingSelect name="typeSlug" defaultValue={values.typeSlug}>
               {MERCHANT_TYPES.map((typeSlug) => (
                 <option key={typeSlug} value={typeSlug}>
                   {MERCHANT_TYPE_LABELS[typeSlug]}
@@ -205,46 +190,47 @@ export function MerchantOnboardingScreen() {
             <FieldError />
           </Field>
 
-          <Field error={errors.address?.message}>
+          <Field error={fieldErrors.address}>
             <FieldLabel>Dirección</FieldLabel>
-            <Input autoComplete="street-address" {...register('address')} />
+            <Input name="address" autoComplete="street-address" defaultValue={values.address} />
             <FieldDescription>Calle, altura y barrio o ciudad.</FieldDescription>
             <FieldError />
           </Field>
 
-          <Field error={errors.ownerName?.message}>
+          <Field error={fieldErrors.ownerName}>
             <FieldLabel>Tu nombre</FieldLabel>
-            <Input autoComplete="name" {...register('ownerName')} />
+            <Input name="ownerName" autoComplete="name" defaultValue={values.ownerName} />
             <FieldError />
           </Field>
 
-          <Field error={errors.ownerEmail?.message}>
+          <Field error={fieldErrors.ownerEmail}>
             <FieldLabel>Email de contacto</FieldLabel>
             <Input
+              name="ownerEmail"
               type="email"
               inputMode="email"
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
-              {...register('ownerEmail')}
+              defaultValue={values.ownerEmail}
             />
             <FieldError />
           </Field>
 
-          <Field error={errors.phone?.message}>
+          <Field error={fieldErrors.phone}>
             <FieldLabel>Teléfono o WhatsApp (opcional)</FieldLabel>
-            <Input type="tel" autoComplete="tel" {...register('phone')} />
+            <Input name="phone" type="tel" autoComplete="tel" defaultValue={values.phone} />
             <FieldError />
           </Field>
 
-          <Field error={errors.notes?.message}>
+          <Field error={fieldErrors.notes}>
             <FieldLabel>Comentarios (opcional)</FieldLabel>
-            <OnboardingTextarea rows={3} {...register('notes')} />
+            <OnboardingTextarea name="notes" rows={3} defaultValue={values.notes} />
             <FieldDescription>Horarios aproximados o cualquier detalle útil.</FieldDescription>
             <FieldError />
           </Field>
 
-          <Button type="submit" loading={mutation.isPending} className="w-full">
+          <Button type="submit" loading={pending} className="w-full">
             Enviar solicitud
           </Button>
         </form>

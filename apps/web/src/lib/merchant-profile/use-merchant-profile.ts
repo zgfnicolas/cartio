@@ -9,13 +9,10 @@ import {
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '../api/client';
+import { merchantProfileKeys } from './profile-keys';
 
-export const merchantProfileKeys = {
-  all: ['merchant-profile'] as const,
-  detail: (slug: string) => [...merchantProfileKeys.all, 'detail', slug] as const,
-  menu: (slug: string) => [...merchantProfileKeys.all, 'menu', slug] as const,
-  reviews: (slug: string) => [...merchantProfileKeys.all, 'reviews', slug] as const,
-};
+// Las claves viven en `profile-keys.ts` (sin `'use client'`) para que las use el servidor (#302).
+export { merchantProfileKeys };
 
 export function useMerchantProfile(slug: string) {
   return useQuery<MerchantProfileResponse>({

@@ -1,27 +1,14 @@
 'use client';
 
-import {
-  merchantListResponseSchema,
-  type MerchantListResponse,
-  type MerchantLocation,
-} from '@cartio/shared';
+import { merchantListResponseSchema, type MerchantListResponse } from '@cartio/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
 import { apiClient } from '../api/client';
 import { toMerchantListApiQuery, type MerchantFilters } from './filters';
-import type { MapViewport } from './map';
+import { merchantKeys } from './merchant-keys';
 
-export const merchantKeys = {
-  all: ['merchants'] as const,
-  lists: () => [...merchantKeys.all, 'list'] as const,
-  list: (filters: MerchantFilters) => [...merchantKeys.lists(), filters] as const,
-  nearbyLists: () => [...merchantKeys.all, 'nearby'] as const,
-  nearby: (filters: MerchantFilters, location: MerchantLocation | null) =>
-    [...merchantKeys.nearbyLists(), filters, location] as const,
-  mapAreas: () => [...merchantKeys.all, 'map'] as const,
-  map: (filters: MerchantFilters, viewport: MapViewport | null) =>
-    [...merchantKeys.mapAreas(), filters, viewport] as const,
-};
+// Las claves viven en `merchant-keys.ts` (sin `'use client'`) para que las use el servidor (#302).
+export { merchantKeys };
 
 export type UseMerchantsListOptions = {
   enabled?: boolean | undefined;
