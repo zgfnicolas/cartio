@@ -88,7 +88,8 @@ describe('backoffMs', () => {
     // Peor caso: jitter mínimo y cada pedido falla sin demora; solo cuentan las esperas.
     let elapsedMs = 0;
     let attempts = 1;
-    for (;;) {
+    // El tope de iteraciones evita que un bug en el corte cuelgue el test en vez de hacerlo fallar.
+    for (let guard = 0; guard <= maxAttempts; guard += 1) {
       const delay = nextDelayMs({
         attempt: attempts,
         elapsedMs,
@@ -100,6 +101,7 @@ describe('backoffMs', () => {
       attempts += 1;
     }
 
+    expect(attempts).toBeLessThanOrEqual(maxAttempts);
     expect(elapsedMs).toBeGreaterThan(61_000);
     expect(elapsedMs).toBeLessThanOrEqual(maxTotalMs);
   });

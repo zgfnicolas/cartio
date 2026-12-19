@@ -444,7 +444,7 @@ El navegador solo permite la cámara (lector de QR) y la ubicación en contextos
 
 ## 7. Riesgos y deuda técnica
 
-- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda cerca de un minuto en volver. Las dos APIs comparten 750 horas gratis por mes, así que solo la de producción se mantiene despierta, de 08:00 a 24:00 (Argentina), con un ping cada 10 minutos de `.github/workflows/render-keepalive.yml` (#300); de noche duerme. Mitigación: despertarla con `/api/health/ready` antes de la demo, y el mensaje de RNF-10.
+- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda algo más de un minuto en volver. Las dos APIs comparten 750 horas gratis por mes, así que solo la de producción se mantiene despierta, de 08:00 a 24:00 (Argentina), con un ping cada 10 minutos de `.github/workflows/render-keepalive.yml` (#300); de noche duerme. Mitigación: despertarla con `/api/health/ready` antes de la demo, y el mensaje de RNF-10.
 - **Base pausada:** Supabase pausa un proyecto gratuito tras una semana con poca actividad. Mitigación: revisar el panel y despertarla con `/api/health/ready`. **Nunca correr el seed para despertarla:** el seed vacía la base.
 - **Mails:** Render gratuito bloquea SMTP y no hay dominio propio. Mailjet con un remitente validado puede caer en spam. Mitigación: avisar en la interfaz; los usuarios de la demo se crean ya verificados.
 - **Límites de Groq:** unos 8.000 tokens por minuto para toda la app (uno o dos usuarios por minuto) y unos 200.000 por día. Mitigación: contexto de a lo sumo 3 vueltas, rondas y tokens acotados, tope diario de tokens del servidor (RN-31), 503 claro ante un 429, y la demo de a una persona.

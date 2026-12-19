@@ -11,6 +11,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
 import { createApiClient } from './client';
+import { maxAttempts } from './retry';
 import { createSession } from './session';
 
 const url = (path: string) => new URL(`/api/v1${path}`, location.origin).href;
@@ -613,7 +614,7 @@ describe('reintentos', () => {
     expect(sleepSpy.mock.calls.map(([ms]) => ms)).toEqual([
       1000, 2000, 4000, 8000, 15_000, 15_000, 15_000, 15_000, 15_000, 15_000, 15_000,
     ]);
-    expect(handler).toHaveBeenCalledTimes(12);
+    expect(handler).toHaveBeenCalledTimes(maxAttempts);
   });
 
   it('un 503 de la propia API que no se recupera conserva su code', async () => {

@@ -10,7 +10,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Corregido
 - Arranque en frío de Render (`#300`, `RNF-10`): con la API dormida, el primer pedido tardaba más de 60 s y la web se rendía a los 45 s, así que la app publicada no cargaba los comercios. Los reintentos pasan a un presupuesto de 90 s (hasta 12 intentos), con espera máxima de 15 s entre intentos, y el aviso ahora dice `"Estamos despertando el servidor… Puede tardar cerca de un minuto."`. Se agrega el runbook del 502 en `docs/deployment.md`.
-- Ping anti-arranque-en-frío (`#300`): un workflow de GitHub Actions llama a `/api/health/ready` cada 10 minutos, de 08:00 a 24:00 de Argentina, para que la API de producción no duerma en horario de uso.
+- Ping anti-arranque-en-frío (`#300`): un workflow de GitHub Actions llama a `/api/health/ready` cada 10 minutos, de 08:00 a 24:00 de Argentina (mejor esfuerzo), para que la API de producción no duerma en horario de uso.
 
 ### Cambiado
 - Barra superior de escritorio (`TopNav`) para visitantes con accesos directos a `"Sumá tu comercio"` y `"Probar demo"` (condicional a `NEXT_PUBLIC_DEMO_MODE=true`), y pie común (`AppFooter`) renovado en 4 columnas con identidad de Cartio y las secciones `Explorar`, `Comercios y demo` y `Legal y contacto` (`#296`, `RNF-05`).
