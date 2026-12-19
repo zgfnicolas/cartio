@@ -12,6 +12,10 @@ _Evitar_: anónimo, invitado, guest
 Una cuenta registrada en Cartio. Tiene un rol global: **Cliente** o **Administrador**.
 _Evitar_: cuenta, account
 
+**Cookie indicadora de sesión** (`__Host-cartio-session`):
+Cookie sin secretos que la API emite junto con la de refresh para que `proxy.ts` sepa que hay una sesión abierta y redirija al login. No autoriza nada; la API sigue decidiendo (ADR 0014).
+_Evitar_: cookie de sesión (es la de refresh)
+
 **Sesión** (`Session`):
 Un inicio de sesión y su familia de refresh tokens en un dispositivo. Cada rotación deja una fila en `sessions` con el mismo vencimiento absoluto.
 

@@ -59,8 +59,8 @@ public/              # sw.js (service worker propio), offline.html, icons/ y zxi
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
-- **Servidor y navegador:** el servidor de Next arma el HTML, precarga los datos públicos del inicio y de la ficha (`MerchantsPrefetch`, `MerchantProfilePrefetch`, con `src/lib/api/server-api.ts`, 2 s de tope y respaldo en el navegador) y los metadatos de la ficha. Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components. Las pantallas privadas se protegen de forma optimista en `proxy.ts` (ADR 0014).
-- **Prohibido:** Route Handlers con lógica y más Server Actions que el de `/sumar-comercio` (`app/sumar-comercio/actions.ts`, con `useActionState`; los archivos `'use server'` solo exportan funciones async), el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
+- **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
+- **Prohibido:** Server Actions, Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
 - **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - **`packages/shared`:** la web usa su `dist`. `npm run dev` lo recompila con `tsc -b --watch` al lado de `next dev`.
 
@@ -122,8 +122,8 @@ await apiClient.patch('/me', {
 - **`auth: true`:** manda el access token (vive solo en memoria, `session.ts`). Si la API contesta `401 unauthenticated`, renueva la sesión una sola vez y repite el pedido; si el refresh también falla, borra el token y avisa por `session.onSessionExpired`. Un 401 de `/auth/login`, `/auth/refresh` o `/auth/logout` nunca dispara un refresh.
 - **Refresh único:** una rotación usada dos veces cierra todas las sesiones, así que hay un solo refresh en curso por pestaña y, entre pestañas, un candado de Web Locks. La sesión al cargar la recupera `SessionProvider`, solo si hubo un login (ver Sesión): una pantalla no llama a `session.refreshSession()` ni pega a `/auth/refresh`.
 - **Errores:** todo falla con `ApiError` (`status`, `code`, `requestId`; `status` 0 si no hubo respuesta). Mostrá `errorMessage(error.code, error.status)`, nunca el `title` de la API. TanStack Query no reintenta un `ApiError`: ya reintentó el cliente.
-- **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 5 intentos o 45 s, con espera exponencial con jitter, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
-- **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor…" en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
+- **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 90 s en total (el techo es de 12 intentos; cubre el arranque en frío de Render, que tarda más de 60 s, #300), con espera exponencial con jitter y tope de 15 s, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
+- **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor… Puede tardar cerca de un minuto." en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
 - **Un `code` nuevo de la API:** sumalo a `ServerErrorCode` y a `messagesByCode` en `src/lib/api/error-messages.ts` (el compilador lo exige); sin eso se muestra el mensaje genérico de su status.
 
 ## Sesión
@@ -165,7 +165,7 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 
 - **Redirect en el servidor (#301, ADR 0014):** `proxy.ts` manda a `/ingresar?next=<ruta>` (307) cualquier pedido a una ruta de `protectedPathPrefixes` (`src/lib/auth/route-protection.ts`) si falta la cookie `__Host-cartio-session`. La emite la API junto con el refresh; no tiene secretos y puede estar vencida: es un chequeo optimista y `RequireSession` y la API siguen decidiendo.
 - **Una pantalla nueva con sesión:** montá `RequireSession` y sumá su prefijo a `protectedPathPrefixes`. `route-protection.test.ts` recorre `app/` y falla si una pantalla con `RequireSession` queda sin cubrir.
-- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`).
+- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`). Safari no acepta cookies `__Host-` en `http://localhost`: ahí usá `npm run dev:https` o Chrome/Firefox.
 
 ## Service worker y headers
 

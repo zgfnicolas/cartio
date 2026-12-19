@@ -59,9 +59,9 @@ describe('parseRetryAfter', () => {
 });
 
 describe('backoffMs', () => {
-  it('duplica la espera: 1 s, 2 s, 4 s y 8 s sin jitter', () => {
-    expect([1, 2, 3, 4].map((attempt) => backoffMs(attempt, () => 0.5))).toEqual([
-      1000, 2000, 4000, 8000,
+  it('duplica la espera hasta el tope: 1 s, 2 s, 4 s, 8 s y después 15 s sin jitter', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((attempt) => backoffMs(attempt, () => 0.5))).toEqual([
+      1000, 2000, 4000, 8000, 15_000, 15_000, 15_000,
     ]);
   });
 
@@ -74,6 +74,36 @@ describe('backoffMs', () => {
       expect(highest).toBe(base * 1.25);
       expect(highest).toBeLessThan(backoffMs(attempt + 1, () => 0));
     }
+  });
+
+  it('el tope de 15 s se aplica antes del jitter', () => {
+    expect(backoffMs(5, () => 0)).toBe(11_250);
+    expect(backoffMs(5, () => 1)).toBe(18_750);
+    expect(backoffMs(7, () => 0)).toBe(11_250);
+    // El máximo de la espera 4 (8 s + 25 %) sigue por debajo del mínimo de la 5.
+    expect(backoffMs(4, () => 1)).toBeLessThan(backoffMs(5, () => 0));
+  });
+
+  it('rnf10 el presupuesto cubre un arranque en frío de más de 60 s aunque los pedidos fallen al instante', () => {
+    // Peor caso: jitter mínimo y cada pedido falla sin demora; solo cuentan las esperas.
+    let elapsedMs = 0;
+    let attempts = 1;
+    // El tope de iteraciones evita que un bug en el corte cuelgue el test en vez de hacerlo fallar.
+    for (let guard = 0; guard <= maxAttempts; guard += 1) {
+      const delay = nextDelayMs({
+        attempt: attempts,
+        elapsedMs,
+        retryAfterSeconds: undefined,
+        random: () => 0,
+      });
+      if (delay === null) break;
+      elapsedMs += delay;
+      attempts += 1;
+    }
+
+    expect(attempts).toBeLessThanOrEqual(maxAttempts);
+    expect(elapsedMs).toBeGreaterThan(61_000);
+    expect(elapsedMs).toBeLessThanOrEqual(maxTotalMs);
   });
 });
 
@@ -107,8 +137,8 @@ describe('nextDelayMs', () => {
   });
 
   it('un Retry-After más largo que lo que queda de presupuesto no se espera', () => {
-    expect(next({ retryAfterSeconds: 44 })).toBe(44_000);
-    expect(next({ retryAfterSeconds: 46 })).toBeNull();
+    expect(next({ retryAfterSeconds: maxTotalMs / 1000 })).toBe(maxTotalMs);
+    expect(next({ retryAfterSeconds: maxTotalMs / 1000 + 1 })).toBeNull();
   });
 });
 

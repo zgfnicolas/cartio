@@ -23,12 +23,17 @@ function appFiles(dir = appDir): { file: string; urlPath: string }[] {
 }
 
 describe('isProtectedPath', () => {
-  it.each(['/mis-sellos', '/panel', '/panel/abc/menu', '/admin/comercios/nuevo', '/perfil/baja'])(
-    '%s exige sesión',
-    (pathname) => {
-      expect(isProtectedPath(pathname)).toBe(true);
-    },
-  );
+  it.each([
+    '/mis-sellos',
+    '/mis-sellos/',
+    '/panel',
+    '/panel/abc/menu',
+    '/admin/comercios/nuevo',
+    '/admin//x',
+    '/perfil/baja',
+  ])('%s exige sesión', (pathname) => {
+    expect(isProtectedPath(pathname)).toBe(true);
+  });
 
   it.each([
     '/',
@@ -56,8 +61,15 @@ describe('cobertura de las pantallas con sesión (#301)', () => {
     readFileSync(file, 'utf8').includes('RequireSession'),
   );
 
-  it('encuentra las pantallas que montan RequireSession', () => {
-    expect(guarded.length).toBeGreaterThan(10);
+  it('las pantallas que montan RequireSession están bajo exactamente los prefijos protegidos', () => {
+    // Un piso numérico no detectaría un prefijo de más o de menos; la lista exacta sí.
+    const guardedPrefixes = new Set(
+      guarded.map(({ urlPath }) => `/${urlPath.split('/')[1] ?? ''}`),
+    );
+    // `/resenas/nueva` monta `RequireSession` dentro de `ReviewCreateScreen`, no en la página: el
+    // texto no aparece en su archivo, así que se suma a mano.
+    guardedPrefixes.add('/resenas');
+    expect([...guardedPrefixes].sort()).toEqual([...protectedPathPrefixes].sort());
   });
 
   it.each(guarded.map(({ file, urlPath }) => [relative(appDir, file), urlPath] as const))(

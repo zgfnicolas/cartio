@@ -64,6 +64,23 @@ export function readRefreshCookie(header: string | undefined): string | undefine
   return refreshToken;
 }
 
+/**
+ * Lee la cookie de refresh para `refresh` y `logout`. Si está mal formada, duplicada o pasa del
+ * tope, la rechaza con 401 pero antes borra las dos cookies de sesión: una indicadora que sobrevive
+ * a una cookie de refresh inválida le haría creer a `proxy.ts` que hay sesión hasta 7 días (#301).
+ */
+export function readRefreshCookieOrClear(
+  header: string | undefined,
+  res: Response,
+): string | undefined {
+  try {
+    return readRefreshCookie(header);
+  } catch (error) {
+    clearSessionCookies(res);
+    throw error;
+  }
+}
+
 export function requireSessionOrigin(webOrigin: string): RequestHandler {
   return (req, _res, next) => {
     const fetchSite = req.get('Sec-Fetch-Site');
