@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import nextConfig from './next.config';
 import { config, proxy } from './proxy';
+import { sessionIndicatorCookieName } from './src/lib/auth/route-protection';
 
 function cspOf(response: Response): string {
   const csp = response.headers.get('Content-Security-Policy');
@@ -137,13 +138,94 @@ describe('proxy: noindex fuera de producción (#205)', () => {
   });
 });
 
+describe('proxy: rutas con sesión (#301, ADR 0014)', () => {
+  const indicator = `${sessionIndicatorCookieName}=1`;
+  const visit = (path: string, cookie?: string) =>
+    proxy(
+      new NextRequest(`https://cartio.test${path}`, cookie ? { headers: { cookie } } : undefined),
+    );
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['/mis-sellos', '/ingresar?next=%2Fmis-sellos'],
+    ['/panel/9f3b2a10-1111-4222-8333-444455556666/menu', null],
+    ['/admin/comercios?estado=activos', '/ingresar?next=%2Fadmin%2Fcomercios%3Festado%3Dactivos'],
+    ['/perfil/resenas', '/ingresar?next=%2Fperfil%2Fresenas'],
+  ])('sin la cookie indicadora, %s redirige al login con next', (path, expected) => {
+    const response = visit(path);
+
+    expect(response.status).toBe(307);
+    const location = new URL(response.headers.get('Location') ?? '');
+    expect(location.origin).toBe('https://cartio.test');
+    expect(`${location.pathname}${location.search}`).toBe(
+      expected ?? `/ingresar?next=${encodeURIComponent(path)}`,
+    );
+  });
+
+  it('el redirect lleva la CSP, no se guarda en cachés y no es indexable fuera de producción', () => {
+    const response = visit('/mis-sellos');
+
+    expect(cspOf(response)).toContain("frame-ancestors 'none'");
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it.each(['/mis-sellos', '/panel/x/menu', '/admin/denuncias', '/caja', '/perfil/baja'])(
+    'con la cookie indicadora, %s sigue de largo con su CSP',
+    (path) => {
+      const response = visit(path, indicator);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Location')).toBeNull();
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+      expect(nonceOf(cspOf(response))).toBeTruthy();
+    },
+  );
+
+  it.each([
+    '/',
+    '/comercios/la-esquina',
+    '/ingresar',
+    '/registrarse',
+    '/sumar-comercio',
+    '/demo',
+    '/asistente',
+    '/verificar-email',
+    '/recuperar-contrasena',
+    '/definir-contrasena',
+    '/terminos-y-privacidad',
+  ])('%s es pública: pasa sin la cookie', (path) => {
+    const response = visit(path);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Location')).toBeNull();
+  });
+
+  it('no confunde un prefijo con una ruta pública que solo empieza igual', () => {
+    expect(visit('/perfiles-publicos').status).toBe(200);
+    expect(visit('/panelista').status).toBe(200);
+  });
+
+  it('otra cookie con otro nombre no alcanza', () => {
+    const response = visit('/mis-sellos', '__Secure-refresh=valor; cartio-session=1');
+
+    expect(response.status).toBe(307);
+  });
+});
+
 describe('proxy: a qué pedidos se aplica', () => {
   const matches = (url: string, headers?: Record<string, string>) =>
     unstable_doesMiddlewareMatch({ config, nextConfig, url, ...(headers ? { headers } : {}) });
 
-  it.each(['/', '/verificar-email', '/comercios/la-esquina'])('corre en la página %s', (url) => {
-    expect(matches(url)).toBe(true);
-  });
+  it.each(['/', '/verificar-email', '/comercios/la-esquina', '/mis-sellos', '/panel/x/menu'])(
+    'corre en la página %s',
+    (url) => {
+      expect(matches(url)).toBe(true);
+    },
+  );
 
   it.each([
     '/api/health/ready',

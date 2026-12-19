@@ -383,7 +383,8 @@ registry.registerPath({
 });
 
 const sessionSuccess = {
-  description: 'Access token emitido y refresh enviado en una cookie segura',
+  description:
+    'Access token emitido, refresh enviado en una cookie segura (`Path=/api/v1/auth`) y cookie indicadora de sesión sin secretos (`__Host-cartio-session`, `Path=/`, `SameSite=Lax`) que usa el `proxy.ts` de la web para proteger las rutas con sesión (ADR 0014)',
   content: { 'application/json': { schema: sessionResponseSchema } },
   headers: { 'Set-Cookie': { schema: { type: 'string' as const } } },
 };
@@ -442,7 +443,7 @@ registry.registerPath({
   security: [{ refreshCookie: [] }, {}],
   responses: {
     204: {
-      description: 'Sesión cerrada y cookie eliminada',
+      description: 'Sesión cerrada y cookies de refresh e indicadora eliminadas',
       headers: { 'Set-Cookie': { schema: { type: 'string' } } },
     },
     401: { description: 'La cookie de sesión es inválida' },

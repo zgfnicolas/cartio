@@ -9,6 +9,7 @@ import type { Response } from 'express';
 import type { Mailer } from '../../lib/mail/mailer.ts';
 import { renderMail } from '../../lib/mail/templates.ts';
 import { ApiError } from '../../middlewares/problem.ts';
+import { clearSessionCookies } from './auth-cookie.ts';
 import {
   InvalidEmailVerificationError,
   InvalidPasswordRecoveryError,
@@ -47,6 +48,8 @@ export function createAuthController({ service, mailer, webOrigin }: AuthControl
         }
         throw error;
       }
+      // El servicio revocó todas las sesiones de la cuenta: este navegador tampoco queda con una.
+      clearSessionCookies(res);
       res.status(204).end();
     },
     async register(input: RegisterRequest, res: Response) {
@@ -80,6 +83,8 @@ export function createAuthController({ service, mailer, webOrigin }: AuthControl
         }
         throw error;
       }
+      // El servicio revocó todas las sesiones de la cuenta (RN-22): se limpian las de este navegador.
+      clearSessionCookies(res);
       res.status(204).end();
     },
   };

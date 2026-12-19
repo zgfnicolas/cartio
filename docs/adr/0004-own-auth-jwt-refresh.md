@@ -22,3 +22,5 @@ Autenticación propia: contraseñas con argon2id, access token JWT de 15 min en 
 ## Consecuencias
 - (+) Control total sobre roles, permisos y sesiones.
 - (−) Hay que implementar verificación de email y recuperación de contraseña.
+
+> **Nota (#301, ADR 0014):** junto con la cookie de refresh, la API emite una cookie indicadora sin secretos (`__Host-cartio-session`) para que `proxy.ts` redirija al login las pantallas con sesión. No cambia nada de lo decidido acá: el refresh sigue con `Path=/api/v1/auth` y `SameSite=Strict`, y el servidor de Next sigue sin ver ningún token.

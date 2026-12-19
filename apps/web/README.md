@@ -30,7 +30,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── not-found.tsx        # 404 con el estilo de Cartio
 ├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
 └── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
-proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
+proxy.ts             # CSP con nonce por pedido y redirect al login de las rutas con sesión (ADR 0014); no toca /api
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
@@ -128,7 +128,7 @@ await apiClient.patch('/me', {
 
 ## Sesión
 
-La sesión vive solo en el navegador (ADR 0004): el access token en memoria (`src/lib/api/session.ts`) y el refresh en una cookie HttpOnly que la web no puede leer. El servidor de Next no la ve y no protege rutas (plan: docs/plans/73-login-logout-and-recovery.md).
+La sesión vive solo en el navegador (ADR 0004): el access token en memoria (`src/lib/api/session.ts`) y el refresh en una cookie HttpOnly que la web no puede leer. El servidor de Next no la ve; solo mira una cookie indicadora sin secretos para redirigir al login las rutas con sesión (ver Rutas con sesión, ADR 0014; plan: docs/plans/73-login-logout-and-recovery.md).
 
 ```tsx
 import { useSession } from '@/lib/auth/session-provider';
@@ -160,6 +160,12 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 - **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, solo `https:` (`http:` en desarrollo), sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
 - **Mostrar la foto:** con `<img>` (`UserAvatar`), no con `next/image`: la imagen ya llega reducida y así no se usa la optimización de Vercel. Sin foto, o si la URL no carga, se ve la inicial del nombre.
 - **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se sube (se ve igual si está en `*.supabase.co`, que `img-src` ya permite para las fotos públicas desde #75), y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
+
+## Rutas con sesión
+
+- **Redirect en el servidor (#301, ADR 0014):** `proxy.ts` manda a `/ingresar?next=<ruta>` (307) cualquier pedido a una ruta de `protectedPathPrefixes` (`src/lib/auth/route-protection.ts`) si falta la cookie `__Host-cartio-session`. La emite la API junto con el refresh; no tiene secretos y puede estar vencida: es un chequeo optimista y `RequireSession` y la API siguen decidiendo.
+- **Una pantalla nueva con sesión:** montá `RequireSession` y sumá su prefijo a `protectedPathPrefixes`. `route-protection.test.ts` recorre `app/` y falla si una pantalla con `RequireSession` queda sin cubrir.
+- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`).
 
 ## Service worker y headers
 
