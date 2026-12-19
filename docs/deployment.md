@@ -16,7 +16,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 | Datos | seed de demo | seed de demo | el mismo seed de demo: Cartio es una app demo sin usuarios reales, así que producción también lleva datos ficticios |
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
-- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes y no se mantienen despiertas con pings.
+- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes. La de producción se mantiene despierta de 08:00 a 24:00 (Argentina) con `.github/workflows/render-keepalive.yml`, un ping cada 10 min a `/api/health/ready` por el rewrite de Vercel (unas 480 h al mes, para dejar horas a la de prueba); de noche duerme. El workflow corre solo desde `develop` y se puede lanzar a mano (`workflow_dispatch`).
 - **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. Render `cartio-api` (producción) despliega desde `main` desde el 2026-12-14 (#206), y `cartio-api-dev` (prueba), desde `develop`. Cada entorno tiene su API y su base.
 
 ## Acceso del equipo
