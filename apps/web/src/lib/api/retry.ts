@@ -3,11 +3,19 @@
 // Política de reintento ante el arranque en frío de Render (RNF-10): funciones puras, sin red ni
 // reloj, para que se prueben con tablas. El que las usa es `transport.ts`.
 
-/** Intentos en total, el primero incluido. */
-export const maxAttempts = 5;
+// Render gratuito tarda más de 60 s en despertar (medido el 2026-12-19, #300): el presupuesto tiene
+// que cubrir ese arranque en frío, o la primera visita después de un rato sin uso termina en error.
+
+/**
+ * Intentos en total, el primero incluido. Es solo un techo: tiene que ser lo bastante alto para que
+ * mande `maxTotalMs` (con el jitter mínimo caben 12 intentos en 90 s), no la cantidad de intentos.
+ */
+export const maxAttempts = 12;
 /** Tiempo total desde el primer intento: pasado esto no se espera más. */
-export const maxTotalMs = 45_000;
+export const maxTotalMs = 90_000;
 const baseDelayMs = 1_000;
+/** Tope de la espera entre intentos, para seguir preguntando mientras el servidor arranca. */
+const maxDelayMs = 15_000;
 
 /** Lo que falla de forma transitoria: o no hubo respuesta, o la dio el proxy o la API. */
 export type TransientFailure =
@@ -37,9 +45,13 @@ export function parseRetryAfter(header: string | null): number | undefined {
   return Number(header.trim());
 }
 
-/** 1 s, 2 s, 4 s, 8 s, con ±25 % de jitter: cada espera es mayor que la anterior aunque toque el extremo. */
+/**
+ * 1 s, 2 s, 4 s, 8 s y después 15 s, con ±25 % de jitter. Mientras duplica, cada espera es mayor
+ * que la anterior aunque toque el extremo; el tope de 15 s se aplica antes del jitter.
+ */
 export function backoffMs(attempt: number, random: () => number): number {
-  return baseDelayMs * 2 ** (attempt - 1) * (0.75 + random() * 0.5);
+  const base = Math.min(baseDelayMs * 2 ** (attempt - 1), maxDelayMs);
+  return base * (0.75 + random() * 0.5);
 }
 
 /**

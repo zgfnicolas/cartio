@@ -45,15 +45,22 @@ npm run dev                   # web en http://localhost:5173, API en http://loca
 - [Librerías y versiones](docs/stack.md)
 - [Sistema de diseño](docs/design.md)
 - [Decisiones de arquitectura](docs/adr/)
-- [Producto (PRD)](docs/prd.md)
 - [Despliegue y entornos](docs/deployment.md)
+- [Datos de demo](docs/demo-data.md)
 - [Guion de la demo](docs/demo-script.md)
 - [Roadmap](docs/roadmap.md)
 - [Cómo contribuir](CONTRIBUTING.md)
 
 ## Estado
 
-En armado: hoy el repositorio tiene la documentación, la configuración y la base de datos de desarrollo con su esquema. Las apps se construyen siguiendo [docs/plans/2026-11-30_project-foundation.md](docs/plans/2026-11-30_project-foundation.md). Ya funcionan `docker compose up -d` y los scripts `db:*`; `npm run dev`, `npm test`, `npm run lint` y `npm run typecheck` llegan con su fase 1.
+MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-beta.3` (17/12/2026). Lo que cambió en cada versión está en el [CHANGELOG](CHANGELOG.md) y lo que sigue, en el [roadmap](docs/roadmap.md).
+
+- **Producción:** https://cartio-ar.vercel.app (web en Vercel, API en Render y base en Supabase, todo en planes gratuitos).
+- **Prueba:** https://cartio-dev.vercel.app, que sigue a la rama `develop`.
+- **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño de comercio, empleado (Modo caja) o administrador. Los usuarios de demo y qué probar con cada uno están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
+- **Primera carga:** la API en el plan gratuito de Render se duerme sin uso y puede tardar cerca de un minuto en despertar. Mientras tanto, la web avisa y reintenta sola; si no carga, esperá unos segundos y recargá.
+
+Está implementado todo el alcance del MVP ([docs/prd.md](docs/prd.md) › Alcance): registro e inicio de sesión, listado y mapa con filtros, ficha y menú, sellos con los dos QR, recompensas y canjes, reseñas con fotos, asistente de IA, panel del comercio con Modo caja y métricas, y administración. Queda pendiente el CI en GitHub Actions (#105): hoy las verificaciones corren en local con los hooks de husky.
 
 ## Licencia
 

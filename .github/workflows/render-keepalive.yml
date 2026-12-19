@@ -1,0 +1,24 @@
+# Mantiene despierta la API de producción en horario de uso (#300, RNF-10).
+# Render gratuito la apaga a los 15 min sin tráfico y tarda cerca de un minuto en volver.
+# Solo de 08:00 a 23:59 de Argentina (11:00 a 02:59 UTC): las dos APIs comparten 750 horas
+# gratis por mes y las 24 h dejarían sin horas a la de prueba. Es de mejor esfuerzo: GitHub puede
+# demorar o saltarse una ejecución. Si la API está dormida, el 503 del primer ping da una corrida
+# en rojo y es esperable.
+name: render-keepalive
+
+on:
+  schedule:
+    - cron: '*/10 11-23,0-2 * * *'
+  # Para despertarla a mano antes de una demo o una entrega.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      # Pasa por el rewrite de Vercel, así que no lleva el PROXY_SECRET. Sin checkout ni secretos.
+      - name: Despertar la API
+        run: curl --fail --silent --show-error --max-time 100 --retry 2 https://cartio-ar.vercel.app/api/health/ready
