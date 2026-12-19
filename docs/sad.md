@@ -430,7 +430,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 ### PWA y conexión
 - **Instalable:** `app/manifest.ts` y un service worker propio (`public/sw.js`, sin librerías). Guarda `/_next/static/*` al usarlos y una página "Sin conexión" precargada; no intercepta `/api`: los datos de la API van siempre por red, sin nada del dominio offline (ADR 0013).
 - **Sin conexión:** se muestra "Sin conexión".
-- **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente ante 502, 503 o 504 (RNF-10). Los `GET` se reintentan siempre; los demás métodos, solo ante un 502 o 503 sin `problem+json` (el pedido no llegó a la API), porque un 504 o un corte de red pudieron haberse aplicado.
+- **API dormida:** si tarda en responder, a los 3 s aparece "Estamos despertando el servidor…" y se reintenta con espera creciente (1, 2, 4 y 8 s, y después 15 s con ±25 % de jitter) ante 502, 503 o 504, hasta 90 s en total para cubrir el arranque en frío de Render, que tarda más de 60 s (RNF-10, #300). Los `GET` se reintentan siempre; los demás métodos, solo ante un 502 o 503 sin `problem+json` (el pedido no llegó a la API), porque un 504 o un corte de red pudieron haberse aplicado.
 
 ### Cierre
 - **Cierre ordenado:** al recibir `SIGTERM` se terminan los pedidos en curso y se cierra el pool de la base.
@@ -444,7 +444,7 @@ El navegador solo permite la cámara (lector de QR) y la ubicación en contextos
 
 ## 7. Riesgos y deuda técnica
 
-- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda cerca de un minuto en volver. Las dos APIs comparten 750 horas gratis por mes, así que no se mantienen despiertas con pings. Mitigación: despertarla con `/api/health/ready` antes de la demo, y el mensaje de RNF-10.
+- **API dormida:** el plan gratuito de Render la apaga tras 15 min sin tráfico y tarda cerca de un minuto en volver. Las dos APIs comparten 750 horas gratis por mes, así que hoy no se mantienen despiertas con pings (un ping programado cada 14 minutos está propuesto en `docs/plans/300-render-cold-start.md` y queda pendiente de aprobación). Mitigación: despertarla con `/api/health/ready` antes de la demo, y el mensaje de RNF-10.
 - **Base pausada:** Supabase pausa un proyecto gratuito tras una semana con poca actividad. Mitigación: revisar el panel y despertarla con `/api/health/ready`. **Nunca correr el seed para despertarla:** el seed vacía la base.
 - **Mails:** Render gratuito bloquea SMTP y no hay dominio propio. Mailjet con un remitente validado puede caer en spam. Mitigación: avisar en la interfaz; los usuarios de la demo se crean ya verificados.
 - **Límites de Groq:** unos 8.000 tokens por minuto para toda la app (uno o dos usuarios por minuto) y unos 200.000 por día. Mitigación: contexto de a lo sumo 3 vueltas, rondas y tokens acotados, tope diario de tokens del servidor (RN-31), 503 claro ante un 429, y la demo de a una persona.

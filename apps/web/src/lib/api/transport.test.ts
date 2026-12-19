@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
+import { maxAttempts } from './retry';
 import { createSession } from './session';
 import { createTransport } from './transport';
 import { createWakeNotice } from './wake-notice';
@@ -97,7 +98,7 @@ describe('transporte', () => {
     const { transport } = setup();
 
     await expect(transport(url)).rejects.toMatchObject({ status: 0, code: 'network_error' });
-    expect(handler).toHaveBeenCalledTimes(8);
+    expect(handler).toHaveBeenCalledTimes(maxAttempts);
   });
 
   it('con una señal ya cancelada no sale ningún pedido', async () => {

@@ -600,7 +600,7 @@ describe('reintentos', () => {
     expect(sleepSpy.mock.calls.map(([ms]) => ms)).toEqual([1000, 2000]);
   });
 
-  it('un GET que no se recupera termina en server_waking después de 8 intentos', async () => {
+  it('un GET que no se recupera termina en server_waking después de agotar los intentos', async () => {
     const handler = sequence('/me', 'get', [badGateway]);
     const { client, sleepSpy } = setup();
 
@@ -609,10 +609,11 @@ describe('reintentos', () => {
       code: 'server_waking',
       message: 'El servidor todavía se está despertando. Probá de nuevo en un momento',
     });
-    expect(handler).toHaveBeenCalledTimes(8);
+    // Sin jitter y con pedidos instantáneos el reloj casi no avanza: mandan los 12 intentos.
     expect(sleepSpy.mock.calls.map(([ms]) => ms)).toEqual([
-      1000, 2000, 4000, 8000, 15_000, 15_000, 15_000,
+      1000, 2000, 4000, 8000, 15_000, 15_000, 15_000, 15_000, 15_000, 15_000, 15_000,
     ]);
+    expect(handler).toHaveBeenCalledTimes(12);
   });
 
   it('un 503 de la propia API que no se recupera conserva su code', async () => {

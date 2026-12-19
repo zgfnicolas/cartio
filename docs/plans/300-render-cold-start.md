@@ -11,7 +11,7 @@ Ticket #300 (spec #298, fase 2 de `docs/plans/2026-12-19_course-feedback.md`). R
 
 ## Fases
 
-1. **Web (hecha).** `maxAttempts` 8, `maxTotalMs` 90 s y espera máxima de 15 s entre intentos en `apps/web/src/lib/api/retry.ts`; aviso `"Estamos despertando el servidor… Puede tardar hasta un minuto."`; tests de `retry`, `transport`, `client` y `server-wake-notice` actualizados.
+1. **Web (hecha).** `maxAttempts` 12 (solo un techo: manda `maxTotalMs`), `maxTotalMs` 90 s y espera máxima de 15 s entre intentos en `apps/web/src/lib/api/retry.ts`; aviso `"Estamos despertando el servidor… Puede tardar cerca de un minuto."`; tests de `retry`, `transport`, `client` y `server-wake-notice` actualizados.
 2. **Documentación (hecha).** Arranque en frío y runbook del 502 en `docs/deployment.md`, `apps/web/README.md` y `CHANGELOG.md`.
 3. **Ping de mantenimiento (pendiente, con permiso).** Workflow programado de GitHub Actions que llama a `https://cartio-ar.vercel.app/api/health/ready` cada 14 minutos, solo producción. Dos servicios despiertos todo el mes superan las 750 h gratuitas de Render. También evita que Supabase se pause por inactividad. Es configuración de CI.
 4. **Memoria (pendiente, según Render).** Si Events muestra "Ran out of memory", `EMBEDDINGS_PRELOAD=false` en `cartio-api`. Lo cambia el usuario en Render.

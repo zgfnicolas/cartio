@@ -9,7 +9,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Landing para visitantes en `/` (`#296`, `RNF-05`): cuando no hay sesión iniciada se muestran el Hero compacto con un cartón de sellos ilustrativo y accesos directos a `/demo` (cuando `NEXT_PUBLIC_DEMO_MODE=true`), `#comercios` y `/sumar-comercio`, la banda `"Cómo funciona Cartio"` y la banda `"¿Tenés un comercio gastronómico?"`; con sesión iniciada o mientras verifica se mantiene el acceso directo al directorio `Comercios`.
 
 ### Corregido
-- Arranque en frío de Render (`#300`, `RNF-10`): con la API dormida, el primer pedido tardaba más de 60 s y la web se rendía a los 45 s, así que la app publicada no cargaba los comercios. Los reintentos pasan a 8 intentos o 90 s, con espera máxima de 15 s entre intentos, y el aviso ahora dice `"Estamos despertando el servidor… Puede tardar hasta un minuto."`. Se agrega el runbook del 502 en `docs/deployment.md`.
+- Arranque en frío de Render (`#300`, `RNF-10`): con la API dormida, el primer pedido tardaba más de 60 s y la web se rendía a los 45 s, así que la app publicada no cargaba los comercios. Los reintentos pasan a un presupuesto de 90 s (hasta 12 intentos), con espera máxima de 15 s entre intentos, y el aviso ahora dice `"Estamos despertando el servidor… Puede tardar cerca de un minuto."`. Se agrega el runbook del 502 en `docs/deployment.md`.
 
 ### Cambiado
 - Barra superior de escritorio (`TopNav`) para visitantes con accesos directos a `"Sumá tu comercio"` y `"Probar demo"` (condicional a `NEXT_PUBLIC_DEMO_MODE=true`), y pie común (`AppFooter`) renovado en 4 columnas con identidad de Cartio y las secciones `Explorar`, `Comercios y demo` y `Legal y contacto` (`#296`, `RNF-05`).

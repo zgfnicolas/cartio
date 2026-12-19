@@ -6,8 +6,11 @@
 // Render gratuito tarda más de 60 s en despertar (medido el 2026-12-19, #300): el presupuesto tiene
 // que cubrir ese arranque en frío, o la primera visita después de un rato sin uso termina en error.
 
-/** Intentos en total, el primero incluido. */
-export const maxAttempts = 8;
+/**
+ * Intentos en total, el primero incluido. Es solo un techo: tiene que ser lo bastante alto para que
+ * mande `maxTotalMs` (con el jitter mínimo caben 12 intentos en 90 s), no la cantidad de intentos.
+ */
+export const maxAttempts = 12;
 /** Tiempo total desde el primer intento: pasado esto no se espera más. */
 export const maxTotalMs = 90_000;
 const baseDelayMs = 1_000;
