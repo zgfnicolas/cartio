@@ -21,7 +21,7 @@ export function ServerWakeNotice() {
     >
       {visible && (
         <p className="border-ink bg-orange-soft text-ink shadow-md rounded-md border-2 px-4 py-3 text-base font-medium">
-          Estamos despertando el servidor…
+          Estamos despertando el servidor… Puede tardar cerca de un minuto.
         </p>
       )}
     </div>

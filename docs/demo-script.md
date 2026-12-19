@@ -65,7 +65,7 @@ Si se recorta una funcionalidad (`docs/roadmap.md`), el guion y el E2E se ajusta
 
 | Problema | Qué hacer |
 |---|---|
-| "Estamos despertando el servidor…" | Esperar: la API está arrancando (RNF-10) |
+| "Estamos despertando el servidor…" | Esperar hasta un minuto y medio: la API está arrancando (RNF-10) |
 | El iPhone no tiene buena precisión de GPS | Mostrar el mensaje de RN-04 y usar el QR del cliente en el Android |
 | El asistente responde "está ocupado" | Esperar un minuto (límite de Groq) y repetir |
 | La base está pausada | Reanudarla desde el panel de Supabase; tarda unos minutos |
