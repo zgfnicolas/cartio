@@ -29,7 +29,7 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `.agents/rules/web.md`, `docs/
 - Datos externos (respuestas, URL, `localStorage`, el texto que lee el escáner de QR) entran como `unknown` y se validan.
 - Cada lista y pantalla tiene estado de carga, vacío y error (regla web.md).
 - La UI no es autorización: ocultar un botón es UX; la API decide.
-- Sin secretos en el bundle (solo `NEXT_PUBLIC_*`, que es público); sin Server Actions; `dangerouslySetInnerHTML` solo con HTML sanitizado.
+- Sin secretos en el bundle (solo `NEXT_PUBLIC_*`, que es público); sin Server Actions salvo el formulario público `/sumar-comercio` (ADR 0014); `dangerouslySetInnerHTML` solo con HTML sanitizado.
 
 ## 2. Dónde vive cada estado
 | Tipo | Ejemplo en Cartio | Dónde |

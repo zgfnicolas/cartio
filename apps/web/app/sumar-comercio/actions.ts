@@ -7,13 +7,14 @@
 // `onboarding-state.ts`.
 
 import { merchantOnboardingRequestSchema, merchantOnboardingResponseSchema } from '@cartio/shared';
+import { isIP } from 'node:net';
+
 import { headers } from 'next/headers';
 
 import { serverApiPost, SERVER_API_WRITE_TIMEOUT_MS } from '@/lib/api/server-api';
 import {
   fieldMessages,
   isOnboardingField,
-  onboardingFields,
   type OnboardingField,
 } from '@/lib/onboarding/field-messages';
 
@@ -28,19 +29,29 @@ const messages = {
 
 function readValues(formData: FormData): OnboardingValues {
   // Lista explícita: `Object.fromEntries` traería las claves `$ACTION_*` y el esquema es estricto.
-  const values = {} as OnboardingValues;
-  for (const field of onboardingFields) {
-    const value = formData.get(field);
-    values[field] = typeof value === 'string' ? value : '';
-  }
-  return values;
+  const read = (name: OnboardingField) => {
+    const value = formData.get(name);
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    merchantName: read('merchantName'),
+    typeSlug: read('typeSlug'),
+    address: read('address'),
+    ownerName: read('ownerName'),
+    ownerEmail: read('ownerEmail'),
+    phone: read('phone'),
+    notes: read('notes'),
+  };
 }
 
-/** IP del cliente tal como la ve Vercel; sin ella la API vería la del servidor. */
+/**
+ * IP del cliente tal como la ve Vercel (primer valor de `x-forwarded-for`, que Vercel pisa en el
+ * borde); sin ella la API vería la del servidor. Solo se reenvía si es una IP válida.
+ */
 async function clientIp(): Promise<string | undefined> {
   const requestHeaders = await headers();
   const forwarded = requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || requestHeaders.get('x-real-ip')?.trim() || undefined;
+  return forwarded && isIP(forwarded) ? forwarded : undefined;
 }
 
 export async function submitMerchantOnboarding(

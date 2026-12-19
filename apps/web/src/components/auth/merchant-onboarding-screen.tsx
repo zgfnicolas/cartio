@@ -157,12 +157,15 @@ function OnboardingForm({
 
       <AuthCard>
         <form
+          noValidate
           ref={formRef}
           action={formAction}
           aria-label="Solicitar alta de comercio"
           onInput={(event) => {
-            const name = (event.target as HTMLInputElement).name;
-            if (name) edited.current.add(name);
+            const target = event.target;
+            if ('name' in target && typeof target.name === 'string' && target.name) {
+              edited.current.add(target.name);
+            }
           }}
           className="flex flex-col gap-4"
         >

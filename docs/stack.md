@@ -82,7 +82,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
-| next | 16.4.6 | 16.4.5 | Framework: rutas por carpetas de `app/`, build con Turbopack, servidor en Vercel | **Excepción por seguridad:** toda versión sin avisos tiene menos de un mes (16.4.5 es del 2026-11-03). Avisos casi todos los meses desde diciembre de 2025, incluidas ejecuciones remotas de código en RSC, en el optimizador de imágenes y en `next/og`: sin Server Actions, `images.unoptimized: true` y sin `next/og` (ADR 0013) |
+| next | 16.4.6 | 16.4.5 | Framework: rutas por carpetas de `app/`, build con Turbopack, servidor en Vercel | **Excepción por seguridad:** toda versión sin avisos tiene menos de un mes (16.4.5 es del 2026-11-03). Avisos casi todos los meses desde diciembre de 2025, incluidas ejecuciones remotas de código en RSC, en el optimizador de imágenes y en `next/og`: un único Server Action (el formulario público `/sumar-comercio`, ADR 0014), `images.unoptimized: true` y sin `next/og` (ADR 0013) |
 | react, react-dom | 19.3.1 | 19.3.1 | UI | Con App Router sí se usan React Server Components: la 19.3.1 corrige la ejecución remota de código de octubre de 2026 |
 | @tanstack/react-query | 5.107.1 | — | Datos del servidor, pedidos desde el navegador | — |
 | react-hook-form | 7.91.0 | — | Formularios | La 8 está en beta. Instalada el 2026-12-07 (#163): publicada el 2026-10-23, sin avisos y con peer de React 19 |

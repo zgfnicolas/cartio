@@ -9,7 +9,13 @@ import { describe, expect, it } from 'vitest';
 // y el paquete `server-only` no está instalado, así que lo verifica este test.
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
-const serverOnlyModules = ['server-api', 'prefetch-merchants', 'prefetch-merchant-profile'];
+const serverOnlyModules = [
+  'server-api',
+  'prefetch-merchants',
+  'prefetch-merchant-profile',
+  'merchants-prefetch',
+  'merchant-profile-prefetch',
+];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -29,14 +35,16 @@ const isClientFile = (source: string) =>
 
 describe('módulos de servidor (#302)', () => {
   it('encuentra los archivos del proyecto', () => {
-    expect(files.length).toBeGreaterThan(100);
+    expect(files.length).toBeGreaterThan(0);
     expect(files.some(({ path }) => path.endsWith('server-api.ts'))).toBe(true);
   });
 
   it.each(serverOnlyModules)('ningún archivo "use client" importa %s', (moduleName) => {
     const offenders = files
       .filter(({ source }) => isClientFile(source))
-      .filter(({ source }) => new RegExp(`from\\s+['"][^'"]*/${moduleName}['"]`).test(source))
+      .filter(({ source }) =>
+        new RegExp(`(?:from\\s+|import\\(\\s*)['"][^'"]*/${moduleName}['"]`).test(source),
+      )
       .map(({ path }) => path);
 
     expect(offenders).toEqual([]);

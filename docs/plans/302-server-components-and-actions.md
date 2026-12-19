@@ -1,6 +1,6 @@
 # Plan #302: listados desde Server Components y Server Action en `/sumar-comercio`
 
-Ticket #302 (spec #298, fase 4 de `docs/plans/2026-12-19_course-feedback.md`). Rama `feat/302-listados-en-servidor`, apilada sobre `feat/301-proteccion-de-rutas-en-servidor`. PR hacia `develop` con `Closes #302`, después de mergear #301.
+Ticket #302 (spec #298, fase 4 del plan de la devolución del curso). Rama `feat/302-listados-en-servidor`, apilada sobre `feat/301-proteccion-de-rutas-en-servidor`. PR hacia `develop` con `Closes #302`, después de mergear #301.
 
 ## Decisiones
 
@@ -16,8 +16,8 @@ Ticket #302 (spec #298, fase 4 de `docs/plans/2026-12-19_course-feedback.md`). R
 2. **Datos en el servidor (hecha).** `prefetch-merchants.ts`, `prefetch-merchant-profile.ts`, `MerchantsPrefetch`, `MerchantProfilePrefetch`, `app/page.tsx` y `app/comercios/[slug]/page.tsx`, con sus tests. `server-api.guard.test.ts` verifica que ningún `'use client'` importe módulos de servidor.
 3. **Server Action (hecha).** `app/sumar-comercio/actions.ts`, `src/lib/onboarding/{field-messages,onboarding-state}.ts`, `MerchantOnboardingScreen` con `useActionState` (la acción llega por prop), `next.config.ts` con `bodySizeLimit: '20kb'`.
 4. **Documentación (hecha).** ADR 0014 (sección nueva), notas en el ADR 0013, `docs/sad.md`, `apps/web/README.md` y `CHANGELOG.md`.
-5. **Reglas de los agentes (pendiente, con permiso).** `.agents/rules/web.md` dice "Sin Server Actions", "El servidor de Next no pide datos" y "no se protegen rutas en el servidor": editarlo y correr `npm run agents:sync`.
-6. **Cierre (pendiente).** `/evaluate` y las pruebas en `cartio-dev.vercel.app`.
+5. **Reglas de los agentes (hecha).** `.agents/rules/web.md`, la skill `react-interface-engineering` y el agente `security-reviewer`, sincronizados con `npm run agents:sync`.
+6. **Cierre.** `/evaluate` (hecho; hallazgos resueltos en un segundo commit) y las pruebas en `cartio-dev.vercel.app` (pendiente).
 
 ## Aceptación en `cartio-dev` (después de #301)
 

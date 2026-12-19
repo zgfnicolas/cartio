@@ -1,4 +1,6 @@
 import { ONBOARDING_REQUEST_ACCEPTED_MESSAGE } from '@cartio/shared';
+import { readFileSync } from 'node:fs';
+
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,7 +96,7 @@ describe('submitMerchantOnboarding (#302)', () => {
     expect(state).toEqual({ status: 'sent', message: ONBOARDING_REQUEST_ACCEPTED_MESSAGE });
   });
 
-  it('con datos válidos manda el JSON normalizado con el secreto del proxy y la IP del cliente', async () => {
+  it('rnf08 con datos válidos manda el JSON normalizado con el secreto del proxy y la IP del cliente', async () => {
     requestHeaders.set('x-forwarded-for', '190.1.2.3, 76.76.21.21');
     const handler = vi.fn<(info: { request: Request }) => Response>(() =>
       HttpResponse.json({ message: ONBOARDING_REQUEST_ACCEPTED_MESSAGE }, { status: 202 }),
@@ -124,7 +126,12 @@ describe('submitMerchantOnboarding (#302)', () => {
     });
   });
 
-  it('sin x-forwarded-for usa x-real-ip', async () => {
+  it.each([
+    ['sin x-forwarded-for', undefined],
+    ['con x-forwarded-for vacío', ' '],
+    ['con un valor que no es una IP', 'no-es-una-ip, 10.0.0.1'],
+  ])('rnf08 %s no manda el header X-Forwarded-For (ni cae a x-real-ip)', async (_case, header) => {
+    if (header !== undefined) requestHeaders.set('x-forwarded-for', header);
     requestHeaders.set('x-real-ip', '181.5.6.7');
     const handler = vi.fn<(info: { request: Request }) => Response>(() =>
       HttpResponse.json({ message: ONBOARDING_REQUEST_ACCEPTED_MESSAGE }, { status: 202 }),
@@ -133,7 +140,37 @@ describe('submitMerchantOnboarding (#302)', () => {
 
     await submit(valid);
 
-    expect(handler.mock.calls[0]![0].request.headers.get('X-Forwarded-For')).toBe('181.5.6.7');
+    expect(handler.mock.calls[0]![0].request.headers.has('X-Forwarded-For')).toBe(false);
+  });
+
+  it('rnf08 acepta una IP v6 en x-forwarded-for', async () => {
+    requestHeaders.set('x-forwarded-for', '2800:af:1::7, 76.76.21.21');
+    const handler = vi.fn<(info: { request: Request }) => Response>(() =>
+      HttpResponse.json({ message: ONBOARDING_REQUEST_ACCEPTED_MESSAGE }, { status: 202 }),
+    );
+    server.use(http.post(url, handler));
+
+    await submit(valid);
+
+    expect(handler.mock.calls[0]![0].request.headers.get('X-Forwarded-For')).toBe('2800:af:1::7');
+  });
+
+  it('rnf08 un 429 sin code igual se muestra como demasiados intentos', async () => {
+    server.use(
+      http.post(
+        url,
+        () =>
+          new HttpResponse('{"status":429}', {
+            status: 429,
+            headers: { 'Content-Type': 'application/problem+json' },
+          }),
+      ),
+    );
+
+    await expect(submit(valid)).resolves.toMatchObject({
+      status: 'error',
+      message: 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
+    });
   });
 
   it.each([
@@ -184,10 +221,11 @@ describe('submitMerchantOnboarding (#302)', () => {
     expect(serialized).not.toContain('190.1.2.3');
   });
 
-  it('un archivo "use server" solo exporta funciones async', () => {
-    for (const exported of Object.values(actionsModule)) {
-      expect(typeof exported).toBe('function');
-      expect(Object.prototype.toString.call(exported)).toBe('[object AsyncFunction]');
-    }
+  it('el archivo empieza con "use server" y exporta solo la acción', () => {
+    const source = readFileSync(new URL('./actions.ts', import.meta.url), 'utf8');
+
+    expect(source.trimStart().startsWith("'use server'")).toBe(true);
+    expect(Object.keys(actionsModule)).toEqual(['submitMerchantOnboarding']);
+    expect(typeof actionsModule.submitMerchantOnboarding).toBe('function');
   });
 });

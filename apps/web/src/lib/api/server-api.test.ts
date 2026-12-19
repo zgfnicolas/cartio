@@ -157,6 +157,26 @@ describe('serverApiGet', () => {
   });
 });
 
+describe('topes por defecto', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('la lectura corta a los 2 s y la escritura a los 8 s', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchFn = fetchReturning(json({ name: 'x' }));
+
+    await serverApiGet('/merchants', schema, { apiOrigin, fetchFn });
+    await serverApiPost('/x', {}, schema, {
+      apiOrigin,
+      fetchFn: fetchReturning(json({ name: 'x' })),
+    });
+
+    expect(timeout).toHaveBeenNthCalledWith(1, 2_000);
+    expect(timeout).toHaveBeenNthCalledWith(2, 8_000);
+  });
+});
+
 describe('serverApiPost', () => {
   const body = { merchantName: 'Café Aurora' };
   const accepted = {
