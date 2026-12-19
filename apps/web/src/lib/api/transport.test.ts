@@ -66,7 +66,7 @@ describe('transporte', () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  it('un Retry-After que no entra en los 45 s termina sin esperarlo', async () => {
+  it('un Retry-After que no entra en los 90 s termina sin esperarlo', async () => {
     const handler = respondWith([unavailable({ 'Retry-After': '120' })]);
     const { transport, sleep } = setup();
 
@@ -87,9 +87,9 @@ describe('transporte', () => {
 
     await expect(transport(url)).rejects.toMatchObject({ code: 'server_waking' });
 
-    // A los 40 s, otra espera de 8 s pasaría los 45 s.
-    expect(delays(sleep)).toEqual([1000, 2000, 4000]);
-    expect(handler).toHaveBeenCalledTimes(4);
+    // A los 85 s, otra espera de 15 s pasaría los 90 s.
+    expect(delays(sleep)).toEqual([1000, 2000, 4000, 8000, 15_000]);
+    expect(handler).toHaveBeenCalledTimes(6);
   });
 
   it('un corte de red que no se recupera da network_error', async () => {
@@ -97,7 +97,7 @@ describe('transporte', () => {
     const { transport } = setup();
 
     await expect(transport(url)).rejects.toMatchObject({ status: 0, code: 'network_error' });
-    expect(handler).toHaveBeenCalledTimes(5);
+    expect(handler).toHaveBeenCalledTimes(8);
   });
 
   it('con una señal ya cancelada no sale ningún pedido', async () => {

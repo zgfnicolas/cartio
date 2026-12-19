@@ -7,7 +7,7 @@ import { createApiClient } from '@/lib/api/client';
 import { server } from '../../test/msw-server';
 import { ServerWakeNotice } from './server-wake-notice';
 
-const text = 'Estamos despertando el servidor…';
+const text = 'Estamos despertando el servidor… Puede tardar hasta un minuto.';
 const url = (path: string) => new URL(`/api/v1${path}`, location.origin).href;
 
 /** Un handler que no contesta hasta que el test lo libera. */

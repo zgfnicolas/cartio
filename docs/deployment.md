@@ -77,6 +77,13 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 - **Despliegue:** automático en cada push a la rama del servicio (`main` para `cartio-api` y `develop` para `cartio-api-dev`).
 - **Mails (Mailjet):** probado desde Render el 2026-12-04 (`202 Accepted`, `messageStatus: "success"`). Con remitente Gmail sin dominio propio, el correo llega a **spam** (tenerlo presente en la demo).
 - **Memoria:** el plan da 512 MB. Medido el 2026-12-04 con `Xenova/multilingual-e5-small` (`q8`): 1ª corrida (descarga + carga + 1 embedding) en **37,9 s**, RSS de **89,6 MB a 436,2 MB** (heap 21,3 → 175,9 MB); 2ª corrida (`cached: true`) en **596 ms**, RSS estable en **422,6 MB**. Entra sin OOM con ~75–90 MB de margen: cargar el modelo bajo demanda (lazy) y mantener una sola instancia.
+- **Arranque en frío (#300):** después de un rato sin uso, el primer pedido tardó **61 s** y `GET /api/health/ready` devolvió 503 (medido el 2026-12-19 por `cartio-ar.vercel.app`); con la API despierta, `/ready` responde 200 en 0,6 s y `/api/v1/merchants` en 0,4 s. La web reintenta hasta 8 veces o 90 s (`apps/web/src/lib/api/retry.ts`), así que un 502 o 503 que sigue después de eso no es solo el arranque: se mira en Render.
+- **Runbook, la app publicada no carga los comercios:**
+  1. Abrí `https://cartio-ar.vercel.app/api/health/ready` y esperá hasta 90 s. Si responde 200, era el arranque en frío.
+  2. Si sigue en 502 o 503, en Render › `cartio-api` mirá **Events** (¿"Ran out of memory"? ¿deploy fallido?), **Logs** del arranque y **Metrics** de memoria.
+  3. Sin memoria: poné `EMBEDDINGS_PRELOAD=false` (ver la tabla de variables) y volvé a desplegar.
+  4. Con 503 en `/ready` y la API arriba, revisá si Supabase está pausado (ver la sección de Supabase).
+  5. Antes de una demo, despertá el servicio con `/api/health/ready` unos minutos antes.
 - **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
 
 ## Vercel (web)

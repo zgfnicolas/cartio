@@ -59,9 +59,9 @@ describe('parseRetryAfter', () => {
 });
 
 describe('backoffMs', () => {
-  it('duplica la espera: 1 s, 2 s, 4 s y 8 s sin jitter', () => {
-    expect([1, 2, 3, 4].map((attempt) => backoffMs(attempt, () => 0.5))).toEqual([
-      1000, 2000, 4000, 8000,
+  it('duplica la espera hasta el tope: 1 s, 2 s, 4 s, 8 s y después 15 s sin jitter', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((attempt) => backoffMs(attempt, () => 0.5))).toEqual([
+      1000, 2000, 4000, 8000, 15_000, 15_000, 15_000,
     ]);
   });
 
@@ -107,8 +107,8 @@ describe('nextDelayMs', () => {
   });
 
   it('un Retry-After más largo que lo que queda de presupuesto no se espera', () => {
-    expect(next({ retryAfterSeconds: 44 })).toBe(44_000);
-    expect(next({ retryAfterSeconds: 46 })).toBeNull();
+    expect(next({ retryAfterSeconds: 89 })).toBe(89_000);
+    expect(next({ retryAfterSeconds: 91 })).toBeNull();
   });
 });
 
