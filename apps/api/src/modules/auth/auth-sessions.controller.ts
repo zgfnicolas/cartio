@@ -1,7 +1,13 @@
 import { sessionResponseSchema, type DemoLoginRequest, type LoginRequest } from '@cartio/shared';
 import type { Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
-import { REFRESH_COOKIE_NAME, refreshCookieOptions } from './auth-cookie.ts';
+import {
+  REFRESH_COOKIE_NAME,
+  clearSessionCookies,
+  clearSessionIndicatorCookie,
+  refreshCookieOptions,
+  setSessionIndicatorCookie,
+} from './auth-cookie.ts';
 import { createAccountRateLimits, type AccountRateLimits } from './auth-rate-limits.ts';
 import {
   AuthSessionError,
@@ -45,10 +51,10 @@ export function createAuthSessionsController({
     { accessToken, refreshToken, expiresAt }: SessionCredentials,
   ) {
     const body = sessionResponseSchema.parse({ accessToken });
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      ...refreshCookieOptions,
-      maxAge: Math.max(0, expiresAt.getTime() - now().getTime()),
-    });
+    const maxAge = Math.max(0, expiresAt.getTime() - now().getTime());
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, { ...refreshCookieOptions, maxAge });
+    // La indicadora le avisa a `proxy.ts` que hay sesión; dura lo mismo que el refresh (#301).
+    setSessionIndicatorCookie(res, maxAge);
     res.status(200).json(body);
   }
 
@@ -70,12 +76,19 @@ export function createAuthSessionsController({
     },
 
     async refresh(refreshToken: string | undefined, res: Response) {
-      sendSession(res, await service.refresh(refreshToken).catch(toApiError));
+      const session = await service.refresh(refreshToken).catch((error: unknown) => {
+        // Sesión vencida, revocada o reutilizada: la web ya no tiene que tratarla como abierta.
+        if (error instanceof AuthSessionError && error.code === 'unauthenticated') {
+          clearSessionIndicatorCookie(res);
+        }
+        return toApiError(error);
+      });
+      sendSession(res, session);
     },
 
     async logout(refreshToken: string | undefined, res: Response) {
       await service.logout(refreshToken);
-      res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+      clearSessionCookies(res);
       res.status(204).end();
     },
   };

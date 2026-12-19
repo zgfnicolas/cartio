@@ -10,7 +10,7 @@ import {
 import { Router, type Request, type RequestHandler } from 'express';
 import { requireRole } from '../../middlewares/authorization.ts';
 import { ApiError } from '../../middlewares/problem.ts';
-import { AUTH_PATH, readRefreshCookie, requireSessionOrigin } from './auth-cookie.ts';
+import { AUTH_PATH, readRefreshCookieOrClear, requireSessionOrigin } from './auth-cookie.ts';
 import { createAccountRateLimits, type AccountRateLimits } from './auth-rate-limits.ts';
 import {
   createAuthSessionsController,
@@ -100,10 +100,10 @@ export function createAuthSessionsRouter(deps: AuthSessionsControllerDeps): Rout
     });
   }
   router.post(authPaths.refresh, checkOrigin, async (req, res) => {
-    await controller.refresh(readRefreshCookie(req.get('Cookie')), res);
+    await controller.refresh(readRefreshCookieOrClear(req.get('Cookie'), res), res);
   });
   router.post(authPaths.logout, checkOrigin, async (req, res) => {
-    await controller.logout(readRefreshCookie(req.get('Cookie')), res);
+    await controller.logout(readRefreshCookieOrClear(req.get('Cookie'), res), res);
   });
 
   return router;

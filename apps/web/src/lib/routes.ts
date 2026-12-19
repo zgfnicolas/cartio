@@ -1,11 +1,16 @@
 import { webPaths } from '@cartio/shared';
 
+import { loginRoute } from './auth/route-protection';
+
+// `loginPath` vive en `route-protection.ts` para que `proxy.ts` lo use sin arrastrar `@cartio/shared`.
+export { loginPath } from './auth/route-protection';
+
 // Rutas propias de la web, para no escribir strings sueltos. `webPaths` son las de los enlaces de
 // los mails (las arma la API); acá se reexportan junto con las demás.
 export const routes = {
   home: '/',
   assistant: '/asistente',
-  login: '/ingresar',
+  login: loginRoute,
   demo: '/demo',
   favorites: '/favoritos',
   register: '/registrarse',
@@ -26,11 +31,6 @@ export const routes = {
 
 export function reviewEditPath(reviewId: string): string {
   return `${routes.myReviews}/${encodeURIComponent(reviewId)}/editar`;
-}
-
-/** Login que, al terminar, vuelve a `next`: `/ingresar?next=%2Fperfil`. */
-export function loginPath(next: string): string {
-  return `${routes.login}?${new URLSearchParams({ next }).toString()}`;
 }
 
 /** Ficha pública de un comercio: `/comercios/<slug>`. */
