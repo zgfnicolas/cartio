@@ -57,10 +57,10 @@ MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-bet
 
 - **Producción:** https://cartio-ar.vercel.app (web en Vercel, API en Render y base en Supabase, todo en planes gratuitos).
 - **Prueba:** https://cartio-dev.vercel.app, que sigue a la rama `develop`.
-- **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño, empleado o administrador. Las cuentas y qué probar con cada una están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
-- **Primera carga:** la API en el plan gratuito de Render se duerme sin uso y tarda cerca de un minuto en despertar. Mientras tanto, la web avisa y reintenta sola.
+- **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño de comercio, empleado (Modo caja) o administrador. Los usuarios de demo y qué probar con cada uno están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
+- **Primera carga:** la API en el plan gratuito de Render se duerme sin uso y puede tardar cerca de un minuto en despertar. Mientras tanto, la web avisa y reintenta sola; si no carga, esperá unos segundos y recargá.
 
-Funciona todo el alcance del MVP ([docs/prd.md](docs/prd.md) › Alcance): cuenta, listado y mapa con filtros, ficha y menú, sellos con los dos QR, recompensas y canjes, reseñas con fotos, asistente de IA, panel del comercio con Modo caja y métricas, y administración. Queda pendiente el CI en GitHub Actions (#105): hoy las verificaciones corren en local con los hooks de husky.
+Está implementado todo el alcance del MVP ([docs/prd.md](docs/prd.md) › Alcance): registro e inicio de sesión, listado y mapa con filtros, ficha y menú, sellos con los dos QR, recompensas y canjes, reseñas con fotos, asistente de IA, panel del comercio con Modo caja y métricas, y administración. Queda pendiente el CI en GitHub Actions (#105): hoy las verificaciones corren en local con los hooks de husky.
 
 ## Licencia
 

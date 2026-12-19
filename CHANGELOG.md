@@ -9,6 +9,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Landing para visitantes en `/` (`#296`, `RNF-05`): cuando no hay sesión iniciada se muestran el Hero compacto con un cartón de sellos ilustrativo y accesos directos a `/demo` (cuando `NEXT_PUBLIC_DEMO_MODE=true`), `#comercios` y `/sumar-comercio`, la banda `"Cómo funciona Cartio"` y la banda `"¿Tenés un comercio gastronómico?"`; con sesión iniciada o mientras verifica se mantiene el acceso directo al directorio `Comercios`.
 
 ### Cambiado
+- README › Estado (`#299`): refleja el MVP desplegado en beta (`v0.2.0-beta.3`), con los enlaces de producción y de prueba, los datos de demo y el aviso del arranque en frío de la API en Render.
 - Barra superior de escritorio (`TopNav`) para visitantes con accesos directos a `"Sumá tu comercio"` y `"Probar demo"` (condicional a `NEXT_PUBLIC_DEMO_MODE=true`), y pie común (`AppFooter`) renovado en 4 columnas con identidad de Cartio y las secciones `Explorar`, `Comercios y demo` y `Legal y contacto` (`#296`, `RNF-05`).
 
 ## [0.2.0-beta.3] - 2026-12-17

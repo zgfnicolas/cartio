@@ -1,8 +1,8 @@
 # Plan: devolución de la corrección del curso
 
-Fecha: 2026-12-19 · Estado: Propuesto
+Fecha: 2026-12-19 · Estado: En curso (Fase 1 hecha)
 
-Plan general, como el de `2026-11-30_project-foundation.md`. Cada fase se trabaja como un ticket propio: un issue, una rama y un PR hacia `develop`. Los números de issue se completan al crearlos.
+Plan general, como el de `2026-11-30_project-foundation.md`. Cada fase se trabaja como un ticket propio: un issue, una rama y un PR hacia `develop`.
 
 ## Devolución recibida
 
@@ -65,7 +65,7 @@ La Fase 2 es la más urgente: sin la API, la app publicada no funciona. Va despu
 
 ## Fases
 
-### Fase 1 — README · rama `docs/<n>-estado-del-readme` · Estado: Hecha, falta el PR
+### Fase 1 — README · rama `docs/299-estado-del-readme` · Estado: Hecha, falta el PR
 - [x] Reescribir "Estado" (`README.md:54`):
   - versión vigente (`v0.2.0-beta.3`) y qué funciona;
   - enlaces a producción, a prueba y a `/demo`;
@@ -74,7 +74,7 @@ La Fase 2 es la más urgente: sin la API, la app publicada no funciona. Va despu
 - [x] Revisar el resto del README: se quitó el doble enlace al PRD y se sumó "Datos de demo" a la documentación.
 - [x] Verificar: `npm run format:check` no aplica al Markdown; los enlaces relativos apuntan a archivos existentes.
 
-### Fase 2 — 502 en Render · rama `fix/<n>-api-caida-en-render`
+### Fase 2 — 502 en Render · rama `fix/300-arranque-en-frio-de-render`
 - [ ] **Diagnóstico (sin cambios):**
   - Render › `cartio-api` › Events (¿"Ran out of memory"? ¿deploy fallido?), Logs del arranque y Metrics de memoria;
   - `GET https://<web>/api/health/ready` por la URL de Vercel;
@@ -86,7 +86,7 @@ La Fase 2 es la más urgente: sin la API, la app publicada no funciona. Va despu
 - [ ] Documentar en `docs/deployment.md` (memoria actual, ping, runbook del 502) y en el CHANGELOG.
 - [ ] Criterio: la app publicada carga los comercios después de 30 min sin uso y después de un deploy.
 
-### Fase 3 — Rutas protegidas en el servidor · rama `feat/<n>-proteccion-de-rutas-en-servidor` · plan mode
+### Fase 3 — Rutas protegidas en el servidor · rama `feat/301-proteccion-de-rutas-en-servidor` · plan mode
 - [ ] **ADR 0014** (renderizado en el servidor, Server Actions públicas y protección optimista) con D1–D4, y notas en los ADR 0004 y 0013.
 - [ ] Actualizar `.agents/rules/web.md` y correr `npm run agents:sync` (configuración de agentes: con permiso).
 - [ ] **API (`auth`):**
@@ -102,7 +102,7 @@ La Fase 2 es la más urgente: sin la API, la app publicada no funciona. Va despu
 - [ ] Docs: `docs/sad.md` › Sesión en la web y `docs/roles.md` si cambia algo.
 - [ ] Verificar: el flujo de login y logout en `cartio-dev` y la cookie en DevTools.
 
-### Fase 4 — Server Components y Server Action · rama `feat/<n>-listados-en-servidor` · plan mode
+### Fase 4 — Server Components y Server Action · rama `feat/302-listados-en-servidor` · plan mode
 - [ ] **Cliente de servidor:**
   - `src/lib/api/server-fetch.ts` (`import 'server-only'`), reutilizando el de `merchant-profile/metadata.ts`;
   - `API_ORIGIN`, `X-Proxy-Secret`, tope de 2,5 s, validación con los esquemas de `packages/shared` y `null` ante cualquier falla.
