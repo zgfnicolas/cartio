@@ -44,6 +44,16 @@ apps/api/drizzle/
 .agents/skills/triage/
 .agents/skills/wait-what/
 .agents/skills/wayfinder/
+.agents/skills/deploy-to-vercel/
+.agents/skills/supabase/
+.agents/skills/supabase-postgres-best-practices/
+.agents/skills/vercel-cli-with-tokens/
+.agents/skills/vercel-composition-patterns/
+.agents/skills/vercel-optimize/
+.agents/skills/vercel-react-best-practices/
+.agents/skills/vercel-react-view-transitions/
+.agents/skills/web-design-guidelines/
+.agents/skills/writing-guidelines/
 .agents/skills/wizard/
 .agents/skills/writing-for-agents/
 # impeccable no está en skills-lock.json: se instala con su propio instalador (ver .impeccable/)
