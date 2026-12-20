@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Eval de cobertura del asistente (`#330`): 251 preguntas sobre las 19 variables del catálogo, un oráculo calculado desde el seed, puntaje por restricciones, hit@3, repreguntas y abstenciones, el subconjunto `smoke` y `npm run eval:coverage -w apps/api`. Línea de base en `docs/eval/assistant-baseline.md`.
+
 ### Cambiado
 - Plan del asistente agéntico (`#320`): `docs/plans/2026-12-20_ai-agent.md` define el spec 19 (AI SDK, catálogo completo de datos, comprensión de la consulta, ranking, repreguntas, cadena de proveedores gratuitos, memoria y anonimización) y sus 14 tickets. Solo documentación.
 - Documentación del modo portfolio (`#318`): `docs/deployment.md` explica cómo dejar la API de producción siempre despierta dentro del plan gratuito de Render (suspender `cartio-api-dev`, monitor externo sobre `/api/health/ready`, control de las 750 horas), cómo volver al modo normal y qué no garantiza.

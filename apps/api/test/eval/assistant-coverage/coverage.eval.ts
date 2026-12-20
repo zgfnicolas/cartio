@@ -1,0 +1,198 @@
+// Eval de cobertura del asistente (#330, spec 19). No corre en el CI: levanta PostgreSQL con
+// Testcontainers, carga el seed de demo, calcula los embeddings con el modelo local y hace cada
+// pregunta contra el proveedor real, con el mismo bucle y las mismas herramientas que la API. Cada
+// respuesta se verifica contra el oráculo (`oracle.ts`), que sale del seed: no hay respuestas a mano.
+// El modelo no es determinista: no hay pisos de regresión, se anota la línea de base y la diferencia.
+//
+// Uso (PowerShell, la clave se pide sin escribirla en el comando ni en un archivo):
+//   $env:LLM_API_KEY = Read-Host "Clave de Groq"
+//   $env:EVAL_SUBSET = "smoke"        # unas 40 preguntas, para cada PR
+//   npm run eval:coverage -w apps/api
+//   Remove-Item Env:LLM_API_KEY
+// Sin EVAL_SUBSET corre las 251 preguntas: son unos 1,5 millones de tokens y el plan gratuito de Groq
+// da unos 200.000 por día, así que se corre por tandas con EVAL_ONLY (ids o dimensiones separadas por
+// coma, p. ej. "pr01,dietary"). Otras variables: EVAL_PAUSE_MS (8000 por defecto), EVAL_TPM (6000),
+// EVAL_LABEL (nombre de la corrida en el JSON), LLM_BASE_URL, LLM_MODEL y LLM_FALLBACK_MODEL.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { createDb } from '../../../src/db/client.ts';
+import { merchants } from '../../../src/db/schema/index.ts';
+import { generateSeed } from '../../../src/db/seed/generate.ts';
+import { createGroqRunner, EVAL_NOW, prepareEvalDatabase, type RunnerResult } from './harness.ts';
+import { buildWorld } from './oracle.ts';
+import { coverageQuestions } from './questions/index.ts';
+import {
+  scoreQuestion,
+  summarize,
+  summarizeBy,
+  type QuestionScore,
+  type Summary,
+} from './score.ts';
+import { smokeQuestions } from './subset.ts';
+
+const apiKey = process.env['LLM_API_KEY']?.trim();
+const baseURL = process.env['LLM_BASE_URL']?.trim() || 'https://api.groq.com/openai/v1';
+const model = process.env['LLM_MODEL']?.trim() || 'openai/gpt-oss-120b';
+const fallbackModel = process.env['LLM_FALLBACK_MODEL']?.trim() || 'openai/gpt-oss-20b';
+const pauseMs = Number(process.env['EVAL_PAUSE_MS'] ?? 8_000);
+// Tokens por minuto de la capa gratuita de Groq (gpt-oss-120b: 8000). Después de cada pregunta se
+// espera lo que haga falta para no pasarlo.
+const tokensPerMinute = Number(process.env['EVAL_TPM'] ?? 6_000);
+const label = process.env['EVAL_LABEL']?.trim() || 'asistente-actual';
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const only = (process.env['EVAL_ONLY'] ?? '')
+  .split(',')
+  .map((part) => part.trim())
+  .filter((part) => part !== '');
+const base =
+  process.env['EVAL_SUBSET'] === 'smoke' ? smokeQuestions(coverageQuestions) : coverageQuestions;
+const selected = base.filter(
+  (question) =>
+    only.length === 0 || only.includes(question.id) || only.includes(question.dimension),
+);
+
+const world = buildWorld(
+  generateSeed({ now: EVAL_NOW, passwordHashes: { demo: 'hash-demo', admin: 'hash-admin' } }),
+  EVAL_NOW,
+);
+
+const db = createDb(inject('databaseUrl'));
+
+beforeAll(async () => {
+  await prepareEvalDatabase(db);
+}, 900_000);
+
+afterAll(async () => {
+  await db.$client.end();
+});
+
+const percent = (value: number | null) => (value === null ? '—' : `${(value * 100).toFixed(0)}%`);
+const seconds = (ms: number | null) => (ms === null ? '—' : (ms / 1000).toFixed(1));
+const rounded = (value: number | null) => (value === null ? '—' : value.toFixed(1));
+
+function row(summary: Summary) {
+  return {
+    preguntas: summary.preguntas,
+    correctas: percent(summary.correctas),
+    restricciones: percent(summary.restricciones),
+    'hit@3': percent(summary.hitAt3),
+    abstención: percent(summary.abstencion),
+    'repregunta prec.': percent(summary.repreguntaPrecision),
+    'repregunta recall': percent(summary.repreguntaRecall),
+    'falsas repreg.': summary.falsasRepreguntas,
+    errores: summary.errores,
+    'tokens (prom.)': summary.tokensPromedio === null ? '—' : Math.round(summary.tokensPromedio),
+    'llamadas (prom.)': rounded(summary.llamadasPromedio),
+    'total p50 (s)': seconds(summary.totalP50Ms),
+    'total p90 (s)': seconds(summary.totalP90Ms),
+  };
+}
+
+const table = (groups: Record<string, Summary>) =>
+  console.table(
+    Object.fromEntries(Object.entries(groups).map(([name, summary]) => [name, row(summary)])),
+  );
+
+if (!apiKey) {
+  console.warn('Eval de cobertura salteado: falta LLM_API_KEY (ver el encabezado del archivo).');
+}
+
+describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real', () => {
+  it('el seed de la base es el mismo que usa el oráculo', async () => {
+    const rows = await db.select({ id: merchants.id }).from(merchants);
+    expect(new Set(rows.map((item) => item.id))).toEqual(new Set(world.merchants.keys()));
+  });
+
+  it('mide cumplimiento de restricciones, hit@3, repreguntas y abstenciones por dimensión', async () => {
+    const runner = createGroqRunner(db, {
+      apiKey: apiKey ?? '',
+      baseURL,
+      model,
+      fallbackModel,
+    });
+    const scores: QuestionScore[] = [];
+    const results = new Map<string, RunnerResult>();
+
+    for (const [index, question] of selected.entries()) {
+      const previous = [...results.values()].at(-1);
+      if (previous) {
+        // Pausa fija y, además, la que haga falta para no pasar los tokens por minuto.
+        const tokenPause = ((previous.tokens || 3_000) / tokensPerMinute) * 60_000;
+        await sleep(Math.max(pauseMs, tokenPause));
+      }
+      const result = await runner.ask(question);
+      // Con un 429 que sigue después de reintentar (o con un `retry-after` largo) la cuota se agotó:
+      // no es un resultado del asistente. Se corta y se informa qué falta correr.
+      if (result.errorReason === 'provider_rate_limited') {
+        const pending = selected.slice(index).map((pendingQuestion) => pendingQuestion.id);
+        console.log(
+          `\n[${index + 1}/${selected.length}] ${question.id}: cuota agotada, se corta la corrida.` +
+            `\nPendientes (${pending.length}): ${pending.join(',')}` +
+            `\nPara seguir cuando se renueve: $env:EVAL_ONLY = "${pending.join(',')}"\n`,
+        );
+        break;
+      }
+      const score = scoreQuestion(world, question, result);
+      scores.push(score);
+      results.set(question.id, result);
+      // Una línea por pregunta apenas termina: si se corta la corrida, no se pierde lo medido.
+      console.log(
+        `[${index + 1}/${selected.length}] ${question.id} ${score.correct ? 'OK ' : 'NO '} ` +
+          `${result.outcome === 'error' ? `error ${result.errorReason}` : result.outcome} ` +
+          `(esperado ${question.expect}) · ${result.cards.length} tarjetas · ` +
+          `${seconds(result.totalMs)} s · ${result.modelCalls} llamadas` +
+          `${score.correct || result.outcome === 'error' ? '' : ` · ${result.diagnosis}`}`,
+      );
+    }
+
+    console.log(
+      `\n=== Modelo: ${model} (respaldo ${fallbackModel}) · ahora = ${EVAL_NOW.toISOString()} ===`,
+    );
+    console.log('\n=== Por dimensión ===');
+    table(summarizeBy(scores, (score) => score.dimension));
+    console.log('\n=== Por soporte del asistente actual ===');
+    table(
+      summarizeBy(scores, (score) =>
+        score.supportedToday ? 've el dato (supportedToday)' : 'no ve el dato',
+      ),
+    );
+    console.log('\n=== Total ===');
+    table({ total: summarize(scores) });
+
+    // JSON con todo lo medido, para comparar corridas. Va a un directorio que git ignora.
+    const directory = resolve(import.meta.dirname, '../../../.eval-results');
+    mkdirSync(directory, { recursive: true });
+    const file = resolve(
+      directory,
+      `${new Date().toISOString().replaceAll(':', '-')}-${label}.json`,
+    );
+    writeFileSync(
+      file,
+      JSON.stringify(
+        {
+          label,
+          model,
+          fallbackModel,
+          now: EVAL_NOW.toISOString(),
+          subset: process.env['EVAL_SUBSET'] ?? 'completo',
+          total: summarize(scores),
+          byDimension: summarizeBy(scores, (score) => score.dimension),
+          questions: scores.map((score) => ({
+            ...score,
+            diagnosis: results.get(score.id)?.diagnosis,
+            cards: results.get(score.id)?.cards.map((card) => ({
+              merchantId: card.merchantId,
+              name: card.name,
+              menuItem: card.menuItem?.name,
+            })),
+          })),
+        },
+        null,
+        2,
+      ),
+    );
+    console.log(`\nResultados guardados en ${file}`);
+  }, 3_600_000);
+});
