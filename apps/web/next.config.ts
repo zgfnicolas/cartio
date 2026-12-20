@@ -1,5 +1,5 @@
-// Configuración de Next.js (ADR 0013, ADR 0014). La web es solo frontend: un único Server Action
-// (el formulario público `/sumar-comercio`), sin Route Handlers con lógica y sin el optimizador de
+// Configuración de Next.js (ADR 0013, ADR 0014). La web es solo frontend: Server Actions solo en
+// formularios públicos sin sesión (`/sumar-comercio` y los de contraseña), sin Route Handlers con lógica y sin el optimizador de
 // imágenes ni `next/og`.
 import type { NextConfig } from 'next';
 
@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   poweredByHeader: false,
 
-  // El único Server Action pesa menos de 3 kB: el tope por defecto (1 MB) sobra (ADR 0014).
+  // Los Server Actions (`/sumar-comercio` y los de contraseña) pesan pocos kB: el tope por defecto
+  // (1 MB) sobra (ADR 0014).
   experimental: { serverActions: { bodySizeLimit: '20kb' } },
   reactStrictMode: true,
 

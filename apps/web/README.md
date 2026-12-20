@@ -60,7 +60,8 @@ test/                # setup de Vitest, el servidor de MSW, el helper de axe (ax
 ```
 
 - **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
-- **Prohibido:** Server Actions, Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
+- **Server Actions:** solo en formularios públicos sin sesión, con `useActionState`: `/sumar-comercio` (`app/sumar-comercio/actions.ts`) y los de contraseña (`src/lib/auth/password-actions.ts`). Ver ADR 0014.
+- **Prohibido:** Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
 - **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - **`packages/shared`:** la web usa su `dist`. `npm run dev` lo recompila con `tsc -b --watch` al lado de `next dev`.
 

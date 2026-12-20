@@ -7,10 +7,8 @@
 // `onboarding-state.ts`.
 
 import { merchantOnboardingRequestSchema, merchantOnboardingResponseSchema } from '@cartio/shared';
-import { isIP } from 'node:net';
 
-import { headers } from 'next/headers';
-
+import { clientIp } from '@/lib/api/client-ip';
 import { serverApiPost, SERVER_API_WRITE_TIMEOUT_MS } from '@/lib/api/server-api';
 import {
   fieldMessages,
@@ -42,16 +40,6 @@ function readValues(formData: FormData): OnboardingValues {
     phone: read('phone'),
     notes: read('notes'),
   };
-}
-
-/**
- * IP del cliente tal como la ve Vercel (primer valor de `x-forwarded-for`, que Vercel pisa en el
- * borde); sin ella la API vería la del servidor. Solo se reenvía si es una IP válida.
- */
-async function clientIp(): Promise<string | undefined> {
-  const requestHeaders = await headers();
-  const forwarded = requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded && isIP(forwarded) ? forwarded : undefined;
 }
 
 export async function submitMerchantOnboarding(

@@ -1,20 +1,16 @@
 'use client';
 
-import {
-  loginRequestSchema,
-  resetPasswordRequestSchema,
-  verifyEmailRequestSchema,
-  type ResetPasswordRequest,
-} from '@cartio/shared';
+import { loginRequestSchema, resetPasswordRequestSchema } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
+import { startTransition, useActionState, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { ApiError } from '@/lib/api/api-error';
-import type { Schema } from '@/lib/api/client';
-import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
+import { setPassword } from '@/lib/auth/password-actions';
+import { initialSetPasswordState, type SetPasswordKind } from '@/lib/auth/password-form-state';
+import { useSession } from '@/lib/auth/session-provider';
 
 import { FormAlert } from './form-alert';
 import { PasswordInput } from './password-input';
@@ -34,24 +30,24 @@ const resolver = zodResolver(setPasswordFormSchema, {
   error: (issue) => (issue.path?.[0] === 'confirmation' ? 'Repetí la contraseña' : undefined),
 });
 
-/** Un endpoint que recibe `{ token, newPassword }` y responde 204, o 400 con su código. */
+/**
+ * Qué enlace del mail se usa. El Server Action elige la ruta de la API a partir de `kind` (#310):
+ * la API recibe `{ token, newPassword }` y responde 204, o 400 con `invalidLinkCode`.
+ */
 export type SetPasswordEndpoint = {
-  path: string;
-  request: Schema<ResetPasswordRequest>;
+  kind: SetPasswordKind;
   invalidLinkCode: string;
 };
 
 /** Recuperación de contraseña (RN-22): el enlace vence a la hora. */
 export const passwordRecoveryEndpoint: SetPasswordEndpoint = {
-  path: '/auth/reset-password',
-  request: resetPasswordRequestSchema,
+  kind: 'password_recovery',
   invalidLinkCode: 'invalid_password_recovery',
 };
 
 /** Bienvenida del Dueño (RN-20): define la contraseña y verifica el email; vence a las 24 h. */
 export const ownerWelcomeEndpoint: SetPasswordEndpoint = {
-  path: '/auth/verify-email',
-  request: verifyEmailRequestSchema,
+  kind: 'email_verification',
   invalidLinkCode: 'invalid_email_verification',
 };
 
@@ -61,8 +57,7 @@ export const ownerWelcomeEndpoint: SetPasswordEndpoint = {
  * (plan #72, decisión 7).
  */
 export const emailVerificationEndpoint: SetPasswordEndpoint = {
-  path: '/auth/verify-email',
-  request: verifyEmailRequestSchema,
+  kind: 'email_verification',
   invalidLinkCode: 'invalid_email_verification',
 };
 
@@ -87,34 +82,54 @@ export function SetPasswordForm({
   onSuccess,
   onInvalidLink,
 }: SetPasswordFormProps) {
-  const client = useSessionApiClient();
   const { clearLocalSession } = useSession();
+  const [state, formAction, pending] = useActionState(setPassword, initialSetPasswordState);
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ resolver, defaultValues: { newPassword: '', confirmation: '' } });
-  const mutation = useMutation({
-    mutationFn: ({ newPassword }: { newPassword: string }) =>
-      client.post(endpoint.path, { request: endpoint.request, body: { token, newPassword } }),
-    onSuccess: () => {
-      // RN-20, RN-22: la API ya cerró todas las sesiones; no hay login automático (decisión 5).
-      clearLocalSession();
-      onSuccess();
-    },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === endpoint.invalidLinkCode) onInvalidLink();
-    },
+
+  // Los callbacks del padre cambian en cada render: el efecto solo reacciona a un estado nuevo.
+  const latest = useRef({ clearLocalSession, onSuccess, onInvalidLink, endpoint });
+  useEffect(() => {
+    latest.current = { clearLocalSession, onSuccess, onInvalidLink, endpoint };
   });
+  useEffect(() => {
+    const current = latest.current;
+    if (state.status === 'done') {
+      // RN-20, RN-22: la API cerró todas las sesiones y el Server Action borró las cookies; falta
+      // la de esta pestaña. No hay login automático (decisión 5).
+      current.clearLocalSession();
+      current.onSuccess();
+    } else if (state.status === 'error' && state.code === current.endpoint.invalidLinkCode) {
+      current.onInvalidLink();
+    }
+  }, [state]);
+
+  // Cada envío fallido es un estado nuevo: el aviso vuelve a tomar el foco aunque diga lo mismo.
+  const error = useMemo(
+    () => (state.status === 'error' ? new ApiError(state.httpStatus, state.code) : null),
+    [state],
+  );
 
   return (
     <form
       noValidate
       aria-label="Definir contraseña"
-      onSubmit={(event) => void handleSubmit((values) => mutation.mutate(values))(event)}
+      onSubmit={(event) =>
+        void handleSubmit(({ newPassword, confirmation }) => {
+          const data = new FormData();
+          data.set('kind', endpoint.kind);
+          data.set('token', token);
+          data.set('newPassword', newPassword);
+          data.set('confirmation', confirmation);
+          startTransition(() => formAction(data));
+        })(event)
+      }
       className="flex flex-col gap-4"
     >
-      <FormAlert error={mutation.error} />
+      <FormAlert error={error} />
 
       <Field error={errors.newPassword?.message}>
         <FieldLabel>Contraseña nueva</FieldLabel>
@@ -133,7 +148,7 @@ export function SetPasswordForm({
         Al guardarla se cierran todas tus sesiones abiertas, en todos los dispositivos.
       </p>
 
-      <Button type="submit" loading={mutation.isPending} className="w-full">
+      <Button type="submit" loading={pending} className="w-full">
         {submitLabel}
       </Button>
     </form>
