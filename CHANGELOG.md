@@ -4,6 +4,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.4] - 2026-12-20
+
+Sin migraciones en la base de datos. **Desplegar primero la API (Render) y después la web (Vercel)**: la web nueva redirige al login si falta la cookie indicadora que emite la API nueva (ADR 0014).
+
 ### Agregado
 - Recompensa destacada en las tarjetas de los listados públicos (`#296`, `RN-26`): `GET /api/v1/merchants` y `POST /api/v1/merchants/nearby` resuelven en lote sin N+1 (`loadFeaturedRewardsByMerchant`) la recompensa activa de menor costo en sellos cuyo producto del menú no está archivado, y `MerchantCard` la muestra como badge `reward` (`"N sellos · <recompensa>"`).
 - Landing para visitantes en `/` (`#296`, `RNF-05`): cuando no hay sesión iniciada se muestran el Hero compacto con un cartón de sellos ilustrativo y accesos directos a `/demo` (cuando `NEXT_PUBLIC_DEMO_MODE=true`), `#comercios` y `/sumar-comercio`, la banda `"Cómo funciona Cartio"` y la banda `"¿Tenés un comercio gastronómico?"`; con sesión iniciada o mientras verifica se mantiene el acceso directo al directorio `Comercios`.
