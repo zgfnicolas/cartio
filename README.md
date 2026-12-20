@@ -53,7 +53,7 @@ npm run dev                   # web en http://localhost:5173, API en http://loca
 
 ## Estado
 
-MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-beta.4` (20/12/2026). Lo que cambió en cada versión está en el [CHANGELOG](CHANGELOG.md) y lo que sigue, en el [roadmap](docs/roadmap.md).
+MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-beta.5` (20/12/2026). Lo que cambió en cada versión está en el [CHANGELOG](CHANGELOG.md) y lo que sigue, en el [roadmap](docs/roadmap.md).
 
 - **Producción:** https://cartio-ar.vercel.app (web en Vercel, API en Render y base en Supabase, todo en planes gratuitos).
 - **Prueba:** https://cartio-dev.vercel.app, que sigue a la rama `develop`.
