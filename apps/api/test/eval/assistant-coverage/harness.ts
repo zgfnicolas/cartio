@@ -109,7 +109,8 @@ function resultNames(result: unknown): string {
   return names.length > 0 ? ` [${names.join(' | ')}]` : '';
 }
 
-export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunner {
+/** Las herramientas reales del asistente sobre la base de pruebas, compartidas por los runners. */
+export function createEvalTools(db: Db) {
   const menu = createMenuAssistantService({
     repository: createMenuAssistantRepository(db),
     embedQuery: (text) => passageEmbedder.embedQuery(text),
@@ -135,6 +136,11 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
     getMerchantProfile: (merchantId) => merchants.getPublicSummary(merchantId),
     getMerchantMenu: (merchantId) => menu.getAvailableByMerchant(merchantId),
   });
+  return tools;
+}
+
+export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunner {
+  const tools = createEvalTools(db);
 
   const groq = createGroqCompletionClient({
     LLM_API_KEY: options.apiKey,
