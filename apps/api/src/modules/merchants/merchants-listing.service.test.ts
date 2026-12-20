@@ -26,6 +26,7 @@ function row(index: number, overrides: Partial<Row> = {}): Row {
     reviewCount: 0,
     adjustedScore: 5 - index / 10,
     openingHours: [],
+    featuredReward: null,
     ...overrides,
   };
 }
@@ -73,9 +74,10 @@ describe('servicio del listado de comercios', () => {
     expect(page.items[0]?.openNow).toBe(true);
   });
 
-  it('rn14 arma la tarjeta con la Puntuación, "Nuevo" y las imágenes', async () => {
+  it('rn14 arma la tarjeta y rn26 conserva la recompensa destacada', async () => {
+    const featuredReward = { name: 'Café de especialidad', stampCost: 5 };
     const { service } = setup([
-      row(1, { scoreSum: 14, reviewCount: 3, logoPath: 'merchants/x/logo.png' }),
+      row(1, { scoreSum: 14, reviewCount: 3, logoPath: 'merchants/x/logo.png', featuredReward }),
       row(2, { scoreSum: 9, reviewCount: 2 }),
     ]);
     const { items } = await service.list(merchantListQuerySchema.parse({}));
@@ -86,9 +88,15 @@ describe('servicio del listado de comercios', () => {
       logoUrl: 'https://storage.example.test/merchants/x/logo.png',
       coverUrl: null,
       openNow: false,
+      featuredReward,
     });
     expect(items[0]).not.toHaveProperty('adjustedScore');
-    expect(items[1]).toMatchObject({ averageScore: null, reviewCount: 2, isNew: true });
+    expect(items[1]).toMatchObject({
+      averageScore: null,
+      reviewCount: 2,
+      isNew: true,
+      featuredReward: null,
+    });
   });
 
   it('pasa el cursor decodificado y rechaza uno inválido sin consultar', async () => {

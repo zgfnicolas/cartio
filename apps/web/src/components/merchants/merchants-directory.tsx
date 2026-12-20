@@ -82,7 +82,16 @@ function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean, hasMinSc
   };
 }
 
-export function MerchantsDirectory() {
+export type MerchantsDirectoryProps = {
+  /** Nivel del título del directorio: `2` cuando vive debajo del Hero de visitantes. */
+  headingLevel?: 1 | 2;
+  /** Ancla para enlazar directo al catálogo desde el Hero. */
+  id?: string;
+};
+
+export function MerchantsDirectory({ headingLevel = 1, id }: MerchantsDirectoryProps = {}) {
+  const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
+  const cardTitleAs = headingLevel === 2 ? 'h3' : 'h2';
   const searchParams = useSearchParams();
   const router = useRouter();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -268,6 +277,7 @@ export function MerchantsDirectory() {
               priority={index < 2}
               selected={merchant.id === selectedMerchantId}
               distanceMeters={'distanceMeters' in merchant ? merchant.distanceMeters : undefined}
+              titleAs={cardTitleAs}
               favoriteAction={<FavoriteButton merchant={merchant} />}
             />
           </li>
@@ -348,13 +358,13 @@ export function MerchantsDirectory() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div id={id} className="flex scroll-mt-20 flex-col gap-6">
       <SegmentedTabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-5">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-1">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance">
+            <HeadingTag className="font-display text-3xl font-extrabold tracking-tight text-balance">
               Comercios
-            </h1>
+            </HeadingTag>
             <p className="text-sm text-ink-muted">
               Menús, sellos y reseñas de los comercios de tu barrio.
             </p>

@@ -242,9 +242,11 @@ export {
 } from './stamps.ts';
 export {
   merchantCardSchema,
+  merchantFeaturedRewardSchema,
   merchantListQuerySchema,
   merchantListResponseSchema,
   type MerchantCard,
+  type MerchantFeaturedReward,
   type MerchantListQuery,
   type MerchantListResponse,
 } from './merchants-listing.ts';

@@ -4,6 +4,7 @@ import {
   adminPanelDestinations,
   clientDestinations,
   isCurrent,
+  navigationAudiencesFor,
   navigationFor,
   ownerPanelDestinations,
   panelItems,
@@ -143,6 +144,15 @@ describe('navigationFor', () => {
       expect(navigation.bottom.some((item) => item.current)).toBe(false);
     },
   );
+});
+
+describe('navigationAudiencesFor', () => {
+  it('rn27 restringe el pie a destinos comunes mientras se resuelve sesión o rol', () => {
+    expect(navigationAudiencesFor('checking', undefined)).toEqual(['visitor', 'customer', 'admin']);
+    expect(navigationAudiencesFor('authenticated', undefined)).toEqual(['customer', 'admin']);
+    expect(navigationAudiencesFor('authenticated', 'admin')).toEqual(['admin']);
+    expect(navigationAudiencesFor('visitor', undefined)).toEqual(['visitor']);
+  });
 });
 
 describe('isCurrent', () => {

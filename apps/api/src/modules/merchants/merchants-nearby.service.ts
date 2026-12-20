@@ -61,6 +61,7 @@ export function createMerchantNearbyService({
             scoreSum,
             reviewCount,
             distanceMeters,
+            featuredReward,
           }) => ({
             id,
             slug,
@@ -73,6 +74,7 @@ export function createMerchantNearbyService({
             ...toScoreSummary(scoreSum, reviewCount),
             openNow: isOpenNow(openingHours, clock),
             distanceMeters,
+            featuredReward,
           }),
         ),
         nextCursor:

@@ -70,3 +70,9 @@ describe('next.config: proxy de /api en desarrollo', () => {
     expect(nextConfig.images?.unoptimized).toBe(true);
   });
 });
+
+describe('next.config: Server Actions (ADR 0014, #302)', () => {
+  it('limita el cuerpo de un Server Action a 20 kB', () => {
+    expect(nextConfig.experimental?.serverActions?.bodySizeLimit).toBe('20kb');
+  });
+});

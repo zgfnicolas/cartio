@@ -30,7 +30,7 @@ app/                 # rutas: las carpetas que forman la URL van en español (ve
 ├── not-found.tsx        # 404 con el estilo de Cartio
 ├── error.tsx            # error de código en una página: "Algo salió mal" con "Reintentar" (#185)
 └── global-error.tsx     # error del layout raíz, con su propio <html> y los estilos globales (#185)
-proxy.ts             # solo headers: CSP con nonce por pedido; no toca /api ni protege rutas
+proxy.ts             # CSP con nonce por pedido y redirect al login de las rutas con sesión (ADR 0014); no toca /api
 next.config.ts       # headers fijos, imágenes sin optimizar y rewrite de /api solo en desarrollo
 src/
 ├── features/        # todavía no existe: explore, merchant, stamps, reviews, assistant, dashboard
@@ -122,13 +122,13 @@ await apiClient.patch('/me', {
 - **`auth: true`:** manda el access token (vive solo en memoria, `session.ts`). Si la API contesta `401 unauthenticated`, renueva la sesión una sola vez y repite el pedido; si el refresh también falla, borra el token y avisa por `session.onSessionExpired`. Un 401 de `/auth/login`, `/auth/refresh` o `/auth/logout` nunca dispara un refresh.
 - **Refresh único:** una rotación usada dos veces cierra todas las sesiones, así que hay un solo refresh en curso por pestaña y, entre pestañas, un candado de Web Locks. La sesión al cargar la recupera `SessionProvider`, solo si hubo un login (ver Sesión): una pantalla no llama a `session.refreshSession()` ni pega a `/auth/refresh`.
 - **Errores:** todo falla con `ApiError` (`status`, `code`, `requestId`; `status` 0 si no hubo respuesta). Mostrá `errorMessage(error.code, error.status)`, nunca el `title` de la API. TanStack Query no reintenta un `ApiError`: ya reintentó el cliente.
-- **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 5 intentos o 45 s, con espera exponencial con jitter, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
-- **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor…" en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
+- **Reintentos (RNF-10):** ante `502`, `503`, `504` o un corte de red. Un `GET` o `HEAD` se reintenta siempre; el resto (`POST`, `PUT`, `PATCH`, `DELETE`), solo ante un `502` o `503` sin problem+json, porque ahí el pedido no llegó a la API: un `504` o un corte de red pudieron haberse aplicado. Hasta 90 s en total (el techo es de 12 intentos; cubre el arranque en frío de Render, que tarda más de 60 s, #300), con espera exponencial con jitter y tope de 15 s, o el `Retry-After` en segundos. Se cancela con el `signal`. Si se agotan: `server_waking` o `network_error`.
+- **Aviso:** pasados 3 s sin respuesta, `ServerWakeNotice` (montado en `app/providers.tsx`) muestra "Estamos despertando el servidor… Puede tardar cerca de un minuto." en una región `role="status"`, y lo saca cuando terminan todos los pedidos lentos.
 - **Un `code` nuevo de la API:** sumalo a `ServerErrorCode` y a `messagesByCode` en `src/lib/api/error-messages.ts` (el compilador lo exige); sin eso se muestra el mensaje genérico de su status.
 
 ## Sesión
 
-La sesión vive solo en el navegador (ADR 0004): el access token en memoria (`src/lib/api/session.ts`) y el refresh en una cookie HttpOnly que la web no puede leer. El servidor de Next no la ve y no protege rutas (plan: docs/plans/73-login-logout-and-recovery.md).
+La sesión vive solo en el navegador (ADR 0004): el access token en memoria (`src/lib/api/session.ts`) y el refresh en una cookie HttpOnly que la web no puede leer. El servidor de Next no la ve; solo mira una cookie indicadora sin secretos para redirigir al login las rutas con sesión (ver Rutas con sesión, ADR 0014; plan: docs/plans/73-login-logout-and-recovery.md).
 
 ```tsx
 import { useSession } from '@/lib/auth/session-provider';
@@ -160,6 +160,12 @@ La foto de perfil (#74, plan: docs/plans/74-profile-and-deactivation.md) es la p
 - **Subida en tres pasos** (`useProfilePhoto`): `POST /me/photo/upload-url` (la API elige la ruta y cobra el cupo, RNF-08); `PUT` del archivo a la URL firmada de Supabase Storage (`uploadToSignedUrl`, `src/lib/images/upload-to-signed-url.ts`: otro origen, solo `https:` (`http:` en desarrollo), sin `Authorization` ni cookies y sin reintentos; cualquier fallo es `storage_unavailable`); y `PUT /me/photo` con la ruta, que verifica el archivo y devuelve el perfil. Un error en el paso 2 o 3 no se reintenta solo, para no gastar cupo.
 - **Mostrar la foto:** con `<img>` (`UserAvatar`), no con `next/image`: la imagen ya llega reducida y así no se usa la optimización de Vercel. Sin foto, o si la URL no carga, se ve la inicial del nombre.
 - **`STORAGE_ORIGIN`** (solo de servidor; ejemplo en `apps/web/.env.example`): el origen de Supabase Storage (`https://<proyecto>.supabase.co`, sin ruta ni barra final). `proxy.ts` lo suma a `img-src` y `connect-src` de la CSP, y a ninguna otra directiva; `parseStorageOrigin` descarta lo que no sea un origen `https:` pelado (`http:` solo en desarrollo). Sin ella, o con un valor inválido, la CSP queda sin Storage: la foto no se sube (se ve igual si está en `*.supabase.co`, que `img-src` ya permite para las fotos públicas desde #75), y el resto del perfil funciona. En Vercel se carga en Preview y en Production (docs/deployment.md).
+
+## Rutas con sesión
+
+- **Redirect en el servidor (#301, ADR 0014):** `proxy.ts` manda a `/ingresar?next=<ruta>` (307) cualquier pedido a una ruta de `protectedPathPrefixes` (`src/lib/auth/route-protection.ts`) si falta la cookie `__Host-cartio-session`. La emite la API junto con el refresh; no tiene secretos y puede estar vencida: es un chequeo optimista y `RequireSession` y la API siguen decidiendo.
+- **Una pantalla nueva con sesión:** montá `RequireSession` y sumá su prefijo a `protectedPathPrefixes`. `route-protection.test.ts` recorre `app/` y falla si una pantalla con `RequireSession` queda sin cubrir.
+- **Probarlo:** `curl -i http://localhost:5173/mis-sellos` sin cookie devuelve `307` a `/ingresar?next=%2Fmis-sellos`; después de iniciar sesión por la UI, DevTools › Application › Cookies muestra `__Host-cartio-session` (`Path=/`, `HttpOnly`, `SameSite=Lax`). Safari no acepta cookies `__Host-` en `http://localhost`: ahí usá `npm run dev:https` o Chrome/Firefox.
 
 ## Service worker y headers
 

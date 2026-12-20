@@ -53,6 +53,7 @@ export function createMerchantListingService({
             openingHours,
             scoreSum,
             reviewCount,
+            featuredReward,
           }) => ({
             id,
             slug,
@@ -63,6 +64,7 @@ export function createMerchantListingService({
             ...toMerchantImages({ logoPath, coverPath }, storage),
             ...toScoreSummary(scoreSum, reviewCount),
             openNow: isOpenNow(openingHours, clock),
+            featuredReward,
           }),
         ),
         nextCursor:

@@ -8,7 +8,7 @@ import { AssistantProvider } from '@/components/assistant/assistant-provider';
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { navigationFor } from '@/lib/navigation/destinations';
+import { navigationAudiencesFor, navigationFor } from '@/lib/navigation/destinations';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -90,6 +90,7 @@ function Shell({ children }: { children: ReactNode }) {
     role: user.data?.role,
     pathname,
   });
+  const footerAudiences = navigationAudiencesFor(status, user.data?.role);
 
   const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
   const inFlow = isFlowRoute(pathname);
@@ -120,7 +121,7 @@ function Shell({ children }: { children: ReactNode }) {
       )}
       <div className={cn('flex flex-1 flex-col', !inFlow && bottomNavOffsetClass)}>
         <div className="flex flex-1 flex-col">{children}</div>
-        {!inFlow && <AppFooter pathname={pathname} />}
+        {!inFlow && <AppFooter pathname={pathname} audiences={footerAudiences} />}
       </div>
       {!inFlow && <BottomNav items={bottom} account={account} />}
       {showAssistant && <AssistantPanel />}
