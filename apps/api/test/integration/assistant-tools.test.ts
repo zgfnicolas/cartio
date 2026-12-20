@@ -22,6 +22,7 @@ import { createMerchantAssistantService } from '../../src/modules/merchants/merc
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
 import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+import { redactedReview } from './redacted-columns.ts';
 
 const db = createDb(inject('databaseUrl'));
 const queryVector = [1, ...Array<number>(383).fill(0)];
@@ -94,6 +95,7 @@ async function createTestReview(
       body: ' '.repeat(90),
       embedding: queryVector,
       ...overrides,
+      ...redactedReview({ body: ' '.repeat(90), ...overrides }),
     })
     .returning();
   if (!review) throw new Error('No se pudo crear la reseña de prueba');
@@ -463,6 +465,25 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     expect(
       await tools.execute('search_merchants', { at: { day: 'today', time: '25:61' } }),
     ).toEqual({ ok: false, error: 'invalid_arguments' });
+  });
+
+  it('rn42 defensa en profundidad: search_reviews no entrega datos personales de una reseña', async () => {
+    const merchant = await createTestMerchant({ name: 'Comercio visible' });
+    const personal = ['juan.perez@gmail.com', '11-5555-1234', '35.123.456'];
+    await createTestReview(merchant.id, {
+      title: 'Asado, llamame al 11-5555-1234',
+      body: `Muy buen asado. Escribime a ${personal[0]}, mi cel es ${personal[1]} y mi DNI ${personal[2]}. `.repeat(
+        2,
+      ),
+    });
+
+    const response = await setupTools().execute('search_reviews', { query: 'asado', limit: 5 });
+
+    if (!response.ok || response.tool !== 'search_reviews') throw new Error('Falta la respuesta');
+    expect(response.result.results).toHaveLength(1);
+    const text = JSON.stringify(response);
+    for (const value of personal) expect(text).not.toContain(value);
+    expect(text).toContain('[teléfono]');
   });
 
   it('solo busca reseñas publicadas y vigentes y no devuelve datos de autor', async () => {

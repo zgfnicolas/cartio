@@ -41,6 +41,7 @@ import {
 } from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
+import { redactedReview } from './redacted-columns.ts';
 
 const db = createDb(inject('databaseUrl'));
 const PUBLIC_BASE = 'https://storage.example.test/object/public/images';
@@ -167,6 +168,7 @@ async function createReview(
       body: REVIEW_BODY,
       createdAt: context.clock.now(),
       ...overrides,
+      ...redactedReview({ body: REVIEW_BODY, ...overrides }),
     })
     .returning();
   if (!review) throw new Error('Falta la reseña de prueba');
@@ -175,6 +177,7 @@ async function createReview(
     reviewId: review.id,
     merchantId: merchant.id,
     customName: 'Café con leche',
+    customNameRedacted: 'Café con leche',
     score: 5,
     recommends: true,
   });

@@ -3,6 +3,7 @@ import {
   ownReviewListResponseSchema,
   ownReviewResponseSchema,
   reviewResponseSchema,
+  REDACTION_VERSION,
 } from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
@@ -21,6 +22,7 @@ import {
 import { createAccessTokenService } from '../../src/lib/access-token.ts';
 import { requireAuth } from '../../src/middlewares/authentication.ts';
 import { createAuthRepository } from '../../src/modules/auth/auth.repository.ts';
+import { createPublicReviewsRepository } from '../../src/modules/reviews/reviews-public.repository.ts';
 import { createReviewsRepository } from '../../src/modules/reviews/reviews.repository.ts';
 import { createReviewsRouter } from '../../src/modules/reviews/reviews.routes.ts';
 import { REVIEW_WINDOW_MS } from '../../src/modules/reviews/reviews.rules.ts';
@@ -864,5 +866,108 @@ describe('lecturas propias de reseñas', () => {
       .get(`${root}/${createdReview.id}`)
       .auth(await tokenFor(other), { type: 'bearer' })
       .expect(404);
+  });
+});
+
+describe('anonimización de reseñas (RN-42)', () => {
+  async function createdReview(options: { merchantName?: string; body: string }) {
+    const { clock, tokenFor, postReview, http } = setup();
+    const merchant = await createTestMerchant(
+      options.merchantName ? { name: options.merchantName } : {},
+    );
+    const item = await createMenuItem(db, merchant.id);
+    const staff = await createUser(db, { emailVerifiedAt: clock.now() });
+    const customer = await createUser(db, { emailVerifiedAt: clock.now() });
+    const visit = await createVisitAt({
+      customerId: customer.id,
+      merchantId: merchant.id,
+      staffId: staff.id,
+      businessDate: '2026-12-06',
+      createdAt: clock.now(),
+    });
+    const token = await tokenFor(customer);
+    const response = await postReview(token, {
+      visitId: visit.id,
+      overall: 5,
+      body: options.body,
+      items: [
+        { menuItemId: item.id, score: 5, recommends: true, comment: 'Llamame al 11-5555-1234' },
+      ],
+    }).expect(201);
+    return {
+      http,
+      token,
+      merchant,
+      id: reviewResponseSchema.parse(response.body).id,
+      review: reviewResponseSchema.parse(response.body),
+    };
+  }
+
+  const stored = async (id: string) => {
+    const [row] = await db.select().from(reviews).where(eq(reviews.id, id));
+    if (!row) throw new Error('Falta la reseña');
+    return row;
+  };
+
+  it('rn42 guarda el original para el autor y una versión anonimizada para el resto', async () => {
+    const body =
+      'Muy buena la comida, escribime a juan@gmail.com o llamá al 11-5555-1234 para reservar mesa.';
+    const { id, review } = await createdReview({ body });
+
+    expect(review.body).toBe(body);
+    const row = await stored(id);
+    expect(row.body).toBe(body);
+    expect(row.bodyRedacted).toContain('[email]');
+    expect(row.bodyRedacted).toContain('[teléfono]');
+    expect(row.bodyRedacted).not.toMatch(/juan@gmail|5555/u);
+    expect(row.redactionVersion).toBe(REDACTION_VERSION);
+
+    const [items] = await db.select().from(reviewMenuItems).where(eq(reviewMenuItems.reviewId, id));
+    expect(items?.comment).toBe('Llamame al 11-5555-1234');
+    expect(items?.commentRedacted).toBe('Llamame al [teléfono]');
+
+    // La búsqueda por palabras del asistente sale solo del texto anonimizado.
+    const tsv = await db.execute(
+      sql`SELECT search_tsv::text AS text FROM reviews WHERE id = ${id}`,
+    );
+    expect(JSON.stringify(tsv.rows)).not.toMatch(/5555|juan/u);
+  });
+
+  it('rn42 la edición recalcula la versión anonimizada con el texto nuevo', async () => {
+    const { http, token, id } = await createdReview({ body: VALID_BODY });
+    const edited =
+      'Cambié de opinión: sigue siendo excelente, pasame tu número al 11 4444 9999 si querés ir.';
+
+    await http
+      .patch(`${root}/${id}`)
+      .auth(token, { type: 'bearer' })
+      .send({ body: edited })
+      .expect(200);
+
+    const row = await stored(id);
+    expect(row.body).toBe(edited);
+    expect(row.bodyRedacted).toContain('[teléfono]');
+    expect(row.bodyRedacted).not.toContain('9999');
+  });
+
+  it('rn42 los nombres del comercio y de sus platos no se tachan como si fueran personas', async () => {
+    const { id } = await createdReview({
+      merchantName: 'Café Martín',
+      body: 'Fuimos a Café Martín y nos atendió Marcelo, un genio. Volvemos pronto con toda la familia.',
+    });
+
+    const row = await stored(id);
+    expect(row.bodyRedacted).toContain('Café Martín');
+    expect(row.bodyRedacted).not.toContain('Marcelo');
+  });
+
+  it('rn42 falla cerrado: una reseña sin la versión vigente no sale al público', async () => {
+    const { id, merchant } = await createdReview({ body: VALID_BODY });
+    const publicRepository = createPublicReviewsRepository(db);
+    const list = () => publicRepository.listPublishedByMerchant(merchant.id, { limit: 10 });
+
+    expect(await list()).toHaveLength(1);
+    await db.update(reviews).set({ redactionVersion: 0 }).where(eq(reviews.id, id));
+    expect(await list()).toHaveLength(0);
   });
 });

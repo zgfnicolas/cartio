@@ -357,3 +357,14 @@ export {
   type RedemptionResponse,
   type RedemptionStatus,
 } from './redemptions.ts';
+export {
+  REDACTION_LABELS,
+  REDACTION_VERSION,
+  containsPersonalData,
+  isValidCuit,
+  passesLuhn,
+  redact,
+  type RedactionKind,
+  type RedactionOptions,
+  type RedactionResult,
+} from './redaction/index.ts';
