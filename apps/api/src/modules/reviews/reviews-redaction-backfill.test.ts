@@ -59,7 +59,11 @@ describe('backfillReviewRedaction', () => {
     expect(first?.bodyRedacted).toContain('[email]');
     expect(first?.bodyRedacted).not.toContain('gmail');
     expect(first?.items[0]?.commentRedacted).toBe('Mi cel: [teléfono]');
-    expect(applyReply).toHaveBeenCalledWith('review-000', 'Llamanos al [teléfono]');
+    expect(applyReply).toHaveBeenCalledWith(
+      'review-000',
+      'Llamanos al 11-4444-9999',
+      'Llamanos al [teléfono]',
+    );
   });
 
   it('rn42 recorre por tandas hasta terminar y carga las excepciones una vez por comercio', async () => {
@@ -94,18 +98,42 @@ describe('backfillReviewRedaction', () => {
     expect(JSON.stringify(logger.info.mock.calls)).not.toMatch(/gmail|5555|4444/u);
   });
 
+  it('rn42 una fila que falla no corta el reprocesamiento: se cuenta, se registra el id y sigue', async () => {
+    const { repository, applyReview, applyReply, logger, loadExceptions } = setup();
+    applyReview.mockRejectedValueOnce(new Error('caída de la base'));
+
+    const result = await backfillReviewRedaction({ repository, loadExceptions, logger });
+
+    expect(result).toMatchObject({ reviews: 2, replies: 1, failed: 1 });
+    expect(applyReply).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'reviews.redaction_backfill_item_failed',
+        id: 'review-000',
+      }),
+      expect.any(String),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toMatch(/gmail|caída/u);
+  });
+
   it('corta entre tandas cuando se apaga el servidor', async () => {
     const { repository, applyReview, logger, loadExceptions } = setup({ pendingReviews: 10 });
     const controller = new AbortController();
-    controller.abort();
+    applyReview.mockImplementation(() => {
+      controller.abort();
+      return Promise.resolve(true);
+    });
 
     await backfillReviewRedaction({
       repository,
       loadExceptions,
       logger,
       signal: controller.signal,
+      batchSize: 3,
     });
 
-    expect(applyReview).not.toHaveBeenCalled();
+    // Procesó la fila en curso y no pidió ninguna tanda más.
+    expect(applyReview).toHaveBeenCalledTimes(1);
+    expect(repository.listPendingReviews).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,9 +6,11 @@ import type {
   UpdateReviewRequest,
   WaitTime,
 } from '@cartio/shared';
+import { REDACTION_VERSION } from '@cartio/shared';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { REDACTION_VERSION, loadRedactionExceptions, redactText } from './reviews-redaction.ts';
+import { redactText } from './reviews-redaction.ts';
+import { selectRedactionExceptions } from './reviews-redaction.repository.ts';
 import {
   menuItems,
   merchantMembers,
@@ -285,7 +287,7 @@ export function createReviewsTransaction(tx: TransactionDb) {
     },
 
     async insertReview(input: InsertReviewInput) {
-      const exceptions = await loadRedactionExceptions(tx, input.merchantId);
+      const exceptions = await selectRedactionExceptions(tx, input.merchantId);
       try {
         const [created] = await tx
           .insert(reviews)
@@ -330,7 +332,7 @@ export function createReviewsTransaction(tx: TransactionDb) {
       merchantId: string,
       items: readonly InsertReviewMenuItemInput[],
     ) {
-      const exceptions = await loadRedactionExceptions(tx, merchantId);
+      const exceptions = await selectRedactionExceptions(tx, merchantId);
       return tx
         .insert(reviewMenuItems)
         .values(
@@ -454,23 +456,34 @@ export function createReviewsTransaction(tx: TransactionDb) {
       embeddingTextChanged = false,
     ) {
       const { tags, ...fields } = content;
-      // La versión anonimizada se recalcula con lo que se edita; lo que no se toca se conserva.
+      // RN-42: se recalculan título y cuerpo anonimizados a partir del texto resultante y se deja la
+      // fila con la versión vigente, aunque se edite solo uno. Así el reprocesamiento no la pisa.
       const [current] = await tx
-        .select({ merchantId: reviews.merchantId })
+        .select({
+          merchantId: reviews.merchantId,
+          title: reviews.title,
+          body: reviews.body,
+          redactionVersion: reviews.redactionVersion,
+        })
         .from(reviews)
         .where(eq(reviews.id, reviewId));
       if (!current) throw new Error('No se pudo actualizar la reseña');
-      const exceptions = await loadRedactionExceptions(tx, current.merchantId);
+      const exceptions = await selectRedactionExceptions(tx, current.merchantId);
+      const title = fields.title !== undefined ? fields.title : current.title;
+      const body = fields.body !== undefined ? fields.body : current.body;
       const [updated] = await tx
         .update(reviews)
         .set({
           ...fields,
-          ...(fields.title !== undefined && {
-            titleRedacted: redactText(fields.title, exceptions),
-          }),
-          ...(fields.body !== undefined && { bodyRedacted: redactText(fields.body, exceptions) }),
+          titleRedacted: redactText(title, exceptions),
+          bodyRedacted: redactText(body, exceptions),
+          redactionVersion: REDACTION_VERSION,
           ...(tags !== undefined && { tags: [...tags] }),
-          ...(embeddingTextChanged && { embedding: null }),
+          // El embedding sale del texto anonimizado: si cambió, o si la fila venía de una versión
+          // anterior, se anula para que se recalcule.
+          ...((embeddingTextChanged || current.redactionVersion < REDACTION_VERSION) && {
+            embedding: null,
+          }),
           editedAt,
         })
         .where(eq(reviews.id, reviewId))

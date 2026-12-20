@@ -11,6 +11,8 @@ export type RedactionBackfillResult = {
   replies: number;
   /** Ya no estaban pendientes cuando se fue a escribir (las editaron o las procesó otra instancia). */
   skipped: number;
+  /** Filas que lanzaron un error: se registran por id y el reprocesamiento sigue con el resto. */
+  failed: number;
   /** Cuántos datos de cada tipo se tacharon; nunca el valor (RN-42). */
   findings: Partial<Record<RedactionKind, number>>;
 };
@@ -40,7 +42,13 @@ export async function backfillReviewRedaction({
   signal = new AbortController().signal,
   batchSize = 50,
 }: BackfillOptions): Promise<RedactionBackfillResult> {
-  const result: RedactionBackfillResult = { reviews: 0, replies: 0, skipped: 0, findings: {} };
+  const result: RedactionBackfillResult = {
+    reviews: 0,
+    replies: 0,
+    skipped: 0,
+    failed: 0,
+    findings: {},
+  };
   const exceptionsCache = new Map<string, Promise<readonly string[]>>();
   const exceptionsFor = (merchantId: string) => {
     let cached = exceptionsCache.get(merchantId);
@@ -59,6 +67,19 @@ export async function backfillReviewRedaction({
     }
     return redacted.text;
   };
+  // Una fila que falla no corta el reprocesamiento: se registra el id (nunca el texto) y sigue.
+  const fail = (entity: 'review' | 'reply', id: string, error: unknown) => {
+    result.failed += 1;
+    logger.warn(
+      {
+        event: 'reviews.redaction_backfill_item_failed',
+        entity,
+        id,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló la anonimización de una fila',
+    );
+  };
   const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
   logger.info({ event: 'reviews.redaction_backfill_started', batchSize }, 'Anonimizando reseñas');
@@ -70,21 +91,26 @@ export async function backfillReviewRedaction({
     const items = await repository.listItems(batch.map((review) => review.id));
     for (const review of batch) {
       if (signal.aborted) break;
-      const exceptions = await exceptionsFor(review.merchantId);
-      const applied = await repository.applyReview({
-        id: review.id,
-        titleRedacted: clean(review.title, exceptions),
-        bodyRedacted: clean(review.body, exceptions) ?? '',
-        items: items
-          .filter((item) => item.reviewId === review.id)
-          .map((item) => ({
-            id: item.id,
-            customNameRedacted: clean(item.customName, exceptions),
-            commentRedacted: clean(item.comment, exceptions),
-          })),
-      });
-      if (applied) result.reviews += 1;
-      else result.skipped += 1;
+      try {
+        const exceptions = await exceptionsFor(review.merchantId);
+        const applied = await repository.applyReview({
+          id: review.id,
+          original: { title: review.title, body: review.body },
+          titleRedacted: clean(review.title, exceptions),
+          bodyRedacted: clean(review.body, exceptions) ?? '',
+          items: items
+            .filter((item) => item.reviewId === review.id)
+            .map((item) => ({
+              id: item.id,
+              customNameRedacted: clean(item.customName, exceptions),
+              commentRedacted: clean(item.comment, exceptions),
+            })),
+        });
+        if (applied) result.reviews += 1;
+        else result.skipped += 1;
+      } catch (error) {
+        fail('review', review.id, error);
+      }
     }
     afterId = batch[batch.length - 1]?.id;
     if (batch.length < batchSize) break;
@@ -97,13 +123,18 @@ export async function backfillReviewRedaction({
     if (batch.length === 0) break;
     for (const reply of batch) {
       if (signal.aborted) break;
-      const exceptions = await exceptionsFor(reply.merchantId);
-      const applied = await repository.applyReply(
-        reply.reviewId,
-        clean(reply.body, exceptions) ?? '',
-      );
-      if (applied) result.replies += 1;
-      else result.skipped += 1;
+      try {
+        const exceptions = await exceptionsFor(reply.merchantId);
+        const applied = await repository.applyReply(
+          reply.reviewId,
+          reply.body,
+          clean(reply.body, exceptions) ?? '',
+        );
+        if (applied) result.replies += 1;
+        else result.skipped += 1;
+      } catch (error) {
+        fail('reply', reply.reviewId, error);
+      }
     }
     afterReviewId = batch[batch.length - 1]?.reviewId;
     if (batch.length < batchSize) break;

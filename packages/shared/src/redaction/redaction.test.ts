@@ -6,7 +6,6 @@ import {
   containsPersonalData,
   isValidCuit,
   passesLuhn,
-  publicAuthorName,
   redact,
   type RedactionKind,
 } from './index.ts';
@@ -21,7 +20,7 @@ describe('conjunto etiquetado', () => {
     assert.ok(negativeCases.length >= 80);
   });
 
-  it('rn42 datos estructurados: recall de 0,98 o más', () => {
+  it('rn42 datos estructurados: recall de 0,98 o más sobre el conjunto de desarrollo (el de fuera de muestra está en redaction.holdout.test.ts)', () => {
     const missed: string[] = [];
     let total = 0;
     for (const item of positiveCases) {
@@ -122,9 +121,17 @@ describe('redact', () => {
     assert.equal(redact('el cel: 11-5O55-1234 ok').text, `el cel: ${REDACTION_LABELS.phone} ok`);
   });
 
-  it('los caracteres invisibles y de ancho completo no esconden un dato', () => {
-    assert.equal(redact('ju​an@gmail.com').redacted, true);
-    assert.equal(redact('llamá al １１－５５５５－１２３４').redacted, true);
+  it('los caracteres invisibles, de ancho completo y astrales no esconden un dato ni desplazan el reemplazo', () => {
+    assert.equal(redact('ju​an@gmail.com').text, REDACTION_LABELS.email);
+    assert.equal(
+      redact('llamá al １１－５５５５－１２３４').text,
+      `llamá al ${REDACTION_LABELS.phone}`,
+    );
+    assert.equal(
+      redact('Qué rico 😋😋 llamame al 11-5555-1234 hoy').text,
+      `Qué rico 😋😋 llamame al ${REDACTION_LABELS.phone} hoy`,
+    );
+    assert.equal(redact('mi cel: 11-55​55-1234 ok').text, `mi cel: ${REDACTION_LABELS.phone} ok`);
   });
 
   it('conserva tildes y mayúsculas del resto del texto', () => {
@@ -201,19 +208,5 @@ describe('redact', () => {
 
   it('expone la versión de las reglas', () => {
     assert.equal(Number.isInteger(REDACTION_VERSION) && REDACTION_VERSION >= 1, true);
-  });
-});
-
-describe('publicAuthorName', () => {
-  it('muestra el nombre de pila y la inicial del apellido', () => {
-    assert.equal(publicAuthorName('Facundo Zgf'), 'Facundo Z.');
-    assert.equal(publicAuthorName('maría josé pérez'), 'María P.');
-  });
-
-  it('con una sola palabra muestra solo esa, y sin nombre muestra "Cliente"', () => {
-    assert.equal(publicAuthorName('Lucía'), 'Lucía');
-    assert.equal(publicAuthorName('   '), 'Cliente');
-    assert.equal(publicAuthorName(null), 'Cliente');
-    assert.equal(publicAuthorName(undefined), 'Cliente');
   });
 });

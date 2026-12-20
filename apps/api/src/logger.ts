@@ -1,6 +1,7 @@
 import pino from 'pino';
+import { FREE_TEXT_LOG_PATHS } from './log-redaction.ts';
 
-// Campos que nunca se registran: secretos, ubicación y texto libre de las personas (RN-42, #322).
+// Campos que nunca se registran: secretos, ubicación y texto libre.
 export const LOG_REDACT_PATHS = [
   'password',
   'token',
@@ -13,16 +14,7 @@ export const LOG_REDACT_PATHS = [
   'lat',
   'lng',
   'accuracy',
-  'question',
-  'body',
-  'title',
-  'comment',
-  'history',
-  'req.body.question',
-  'req.body.body',
-  'req.body.title',
-  'req.body.comment',
-  'req.body.history',
+  ...FREE_TEXT_LOG_PATHS,
 ];
 
 export const logger = pino({

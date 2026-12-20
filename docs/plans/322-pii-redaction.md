@@ -42,7 +42,7 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
 
 **R8. Una sola regla para todos los textos libres.** La respuesta del dueño también se anonimiza, aunque traiga el teléfono del comercio: el contacto público del comercio ya está en su ficha, y una regla única es más simple de verificar.
 
-**R9. Autor público: se mantiene el nombre de pila.** Corrección hecha en la fase 2: la API ya muestra solo el nombre de pila (`toReviewAuthorName`, RN-23 y HU-04), no el nombre completo como decía este plan. Agregar la inicial del apellido ("Nombre I.") revelaría más, no menos, así que no se implementa. `publicAuthorName` queda en el módulo sin uso y se puede borrar si nadie lo necesita.
+**R9. Autor público: se mantiene el nombre de pila.** Corrección hecha en la fase 2: la API ya muestra solo el nombre de pila (`toReviewAuthorName`, RN-23 y HU-04), no el nombre completo como decía este plan. Agregar la inicial del apellido ("Nombre I.") revelaría más, no menos, así que no se implementa. El helper `publicAuthorName` se borró del módulo.
 
 **R10. Nunca se registra lo encontrado.** Los logs y las métricas guardan solo el tipo y la cantidad de hallazgos (por ejemplo `{ phone: 1 }`), nunca el valor.
 
@@ -56,7 +56,7 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
    - `normalizeForDetection` con mapa de posiciones (R5);
    - detectores en orden (email, teléfono argentino, documento con CUIT/CUIL verificado, tarjeta con Luhn, enlace, usuario, dirección con disparador, nombre);
    - `redact(text, { exceptions })` que devuelve el texto anonimizado y los hallazgos por tipo (R10);
-   - `REDACTION_VERSION` y `publicAuthorName`.
+   - `REDACTION_VERSION`.
 
    **Conjunto etiquetado de 200 frases o más**, con positivas y negativas (precios, horarios, cantidades, platos, fechas, números de mesa). Metas: recall de 0,98 o más y falsos positivos de 2 % o menos en datos estructurados; en nombres, precisión y recall informados. Test de tiempo con entradas maliciosas (R11). Sin base ni red. Como cambia `packages/shared`, corre `npm run lint` completo.
 
@@ -84,6 +84,14 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
 - `npm run backfill:redaction -w apps/api` muestra cuántas hay pendientes; con `--apply` las procesa. No toca el original.
 - Tests: unitarios del reprocesamiento (tandas, salteadas, corte por apagado, sin valores en los logs) y de integración contra PostgreSQL (reseña, plato y respuesta viejos, idempotencia, subir la versión, no pisar una edición). Defensa en profundidad: una reseña publicada por la API con mail, teléfono y DNI no los deja salir por la API pública, el listado del dueño ni `search_reviews`, y el autor sigue viendo el original.
 - Documentación: RN-42, HU-29 (HU-28 queda para la memoria, #327), `roles.md`, `data_model.md`, GLOSSARY, `sad.md`, `deployment.md` (migración 0009) y CHANGELOG.
+
+### Correcciones tras `/evaluate`
+
+- La consulta de excepciones del catálogo pasó a `reviews-redaction.repository.ts` (el único lugar con Drizzle); `reviews-redaction.ts` quedó solo con `redactText`. La lista de preguntas al asistente (comercios activos de todo el catálogo) sigue aparte, a propósito.
+- Editar una reseña recalcula título y cuerpo anonimizados a partir del texto resultante y la deja con la versión vigente; el reprocesamiento además exige que el texto no haya cambiado desde que lo leyó. Una fila que falla no corta el resto: se cuenta como `failed` y se registra el id.
+- Crear y editar una respuesta devuelve al dueño la versión anonimizada.
+- Tests nuevos: respuestas por la API, falla cerrado en cada camino de lectura, carrera con una edición, fila que falla, corte entre tandas, `mapped-text`, el seed anonimizado y un piso de recall fuera de muestra.
+- Queda sin cambios: el eval de cobertura no se tocó; el test de tiempo de R11 mide solo entradas de 2.000 caracteres; el criterio "Nombre I." del issue se descarta por R9.
 
 ## Resultado de la fase 3 (asistente y logs)
 

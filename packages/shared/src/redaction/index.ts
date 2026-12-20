@@ -76,15 +76,3 @@ export function redact(input: string, options: RedactionOptions = {}): Redaction
 export function containsPersonalData(text: string, options: RedactionOptions = {}): boolean {
   return redact(text, options).redacted;
 }
-
-/** "Nombre I." para mostrar al autor de una reseña: nombre de pila e inicial del apellido (R9). */
-export function publicAuthorName(fullName: string | null | undefined): string {
-  const words = (fullName ?? '').trim().split(/\s+/u).filter(Boolean);
-  const first = words[0];
-  if (!first) return 'Cliente';
-  const capitalize = (word: string) =>
-    word.slice(0, 1).toLocaleUpperCase('es-AR') + word.slice(1).toLocaleLowerCase('es-AR');
-  const last = words.length > 1 ? words.at(-1) : undefined;
-  const initial = last?.slice(0, 1).toLocaleUpperCase('es-AR');
-  return initial ? `${capitalize(first)} ${initial}.` : capitalize(first);
-}

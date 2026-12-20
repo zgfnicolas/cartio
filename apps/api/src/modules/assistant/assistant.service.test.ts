@@ -44,7 +44,11 @@ const loopResult: AssistantLoopResult = {
   usage: { promptTokens: 100, completionTokens: 50 },
 };
 
-function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
+function setup(
+  result = loopResult,
+  runOverride?: AssistantLoopService['run'],
+  catalogNames?: () => Promise<readonly string[]>,
+) {
   const order: string[] = [];
   let failLoop: Error | undefined;
   const quota: Pick<AssistantQuotaService, 'reserve' | 'complete' | 'release'> = {
@@ -76,6 +80,7 @@ function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
     loop,
     logger,
     now: () => 100,
+    ...(catalogNames && { catalogNames }),
   });
 
   return {
@@ -91,6 +96,24 @@ function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
 }
 
 describe('createAssistantService', () => {
+  it('rn42 no tacha los nombres del catálogo de la pregunta, y sigue sin ellos si la lectura falla', async () => {
+    const question = 'Cómo llego a Café Martín desde el centro';
+    const known = setup(loopResult, undefined, () => Promise.resolve(['Café Martín']));
+    const failing = setup(loopResult, undefined, () => Promise.reject(new Error('caída')));
+    const callbacks = { signal: new AbortController().signal, onProgress: vi.fn() };
+
+    await known.service.ask(CUSTOMER_ID, { question }, callbacks);
+    await failing.service.ask(CUSTOMER_ID, { question }, callbacks);
+
+    expect(known.quota.reserve).toHaveBeenCalledWith(CUSTOMER_ID, question);
+    // Sin la lista tacha de más, pero la consulta se responde igual y sin datos sin anonimizar.
+    expect(failing.quota.reserve).toHaveBeenCalledWith(
+      CUSTOMER_ID,
+      expect.not.stringContaining('Martín'),
+    );
+    expect(failing.loop.run).toHaveBeenCalled();
+  });
+
   it('rn42 el plan, la cuota y lo que se guarda reciben solo la consulta anonimizada', async () => {
     const { service, quota, loop } = setup();
 

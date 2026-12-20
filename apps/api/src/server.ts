@@ -18,7 +18,6 @@ import {
 import { reconcileMissingEmbeddings } from './modules/assistant/assistant-embeddings-reconcile.ts';
 import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-backfill.ts';
 import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
-import { loadRedactionExceptions } from './modules/reviews/reviews-redaction.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
 import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
@@ -616,10 +615,11 @@ server.listen(env.PORT, () => {
  * registra y no tumba el proceso; se reintenta en el próximo arranque.
  */
 async function startBackgroundTasks() {
+  const redactionRepository = createReviewsRedactionRepository(db);
   try {
     await backfillReviewRedaction({
-      repository: createReviewsRedactionRepository(db),
-      loadExceptions: (merchantId) => loadRedactionExceptions(db, merchantId),
+      repository: redactionRepository,
+      loadExceptions: (merchantId) => redactionRepository.listExceptions(merchantId),
       logger,
       signal: assistantShutdown.signal,
     });

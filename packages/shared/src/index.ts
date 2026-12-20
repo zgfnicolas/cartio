@@ -363,7 +363,6 @@ export {
   containsPersonalData,
   isValidCuit,
   passesLuhn,
-  publicAuthorName,
   redact,
   type RedactionKind,
   type RedactionOptions,

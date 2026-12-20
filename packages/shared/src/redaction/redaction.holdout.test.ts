@@ -140,6 +140,10 @@ describe('anonimización fuera de las frases de desarrollo', () => {
     );
     for (const line of [...missed, ...falsePositives]) console.log(`  ${line}`);
 
+    // Un piso para que un empeoramiento general falle aunque cada límite conocido siga igual. El
+    // conjunto es chico (21 datos), así que el porcentaje tiene mucho margen de error.
+    assert.ok(found / total >= 0.7, `recall fuera de muestra ${found}/${total}`);
+
     // Lo que no es un límite conocido tiene que andar: un fallo nuevo acá es una regresión.
     const unexpectedMisses = missed.filter((line) => !line.startsWith('[conocido]'));
     const unexpectedFalse = falsePositives.filter((line) => !line.startsWith('[conocido]'));

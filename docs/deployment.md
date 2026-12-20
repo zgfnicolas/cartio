@@ -204,6 +204,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - Agrega columnas `*_redacted` y `redaction_version` a `reviews`, `review_replies` y `review_menu_items`, y recrea `search_tsv` y su índice `ix_reviews_search` desde las columnas anonimizadas. Bloquea `reviews` unos segundos.
 - **Compatibilidad:** hasta que la API nueva anonimiza, las reseñas existentes quedan con `redaction_version = 0` y la API y el asistente no las muestran (falla cerrado, RN-42). Por eso se despliega la API nueva justo después de la migración.
 - **No hace falta un paso manual de backfill:** al arrancar, la API anonimiza en segundo plano las reseñas y respuestas pendientes (unos segundos con cientos de filas) y después completa los embeddings. Es idempotente y no toca el original. Si querés correrlo sin reiniciar: `npm run backfill:redaction -w apps/api` muestra cuántas hay pendientes, y con `--apply` las procesa.
+- **Instancias solapadas y rollback:** mientras conviva código viejo con la base migrada (despliegue con dos instancias, o una vuelta atrás), el código viejo inserta reseñas sin las columnas anonimizadas: quedan con versión 0 y ocultas. La API nueva las anonimiza en el próximo arranque; si no querés esperar, `npm run backfill:redaction -w apps/api -- --apply`.
 - **Verificación:** después de desplegar, `SELECT count(*) FROM reviews WHERE redaction_version < 1;` tiene que dar 0 en pocos minutos.
 - **Revertir:** desplegar la versión anterior del código. Las columnas nuevas no molestan; el original no se modificó.
 

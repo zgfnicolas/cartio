@@ -1,7 +1,31 @@
 import { REDACTION_VERSION } from '@cartio/shared';
-import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { reviewMenuItems, reviewReplies, reviews } from '../../db/schema/index.ts';
+import {
+  menuItems,
+  merchants,
+  reviewMenuItems,
+  reviewReplies,
+  reviews,
+} from '../../db/schema/index.ts';
+
+// Nombres del catálogo que no son datos personales aunque parezcan un nombre propio
+// ("Café Martín", "Milanesa Napolitana"): el comercio y sus platos vigentes (RN-42, #322). Es la
+// lista de UN comercio, para anonimizar sus reseñas; la de las preguntas al asistente, que cubre
+// todos los comercios activos, está en assistant-catalog-names.repository.ts.
+export async function selectRedactionExceptions(
+  reader: Pick<Db, 'select'>,
+  merchantId: string,
+): Promise<string[]> {
+  const [merchantRows, dishRows] = await Promise.all([
+    reader.select({ name: merchants.name }).from(merchants).where(eq(merchants.id, merchantId)),
+    reader
+      .select({ name: menuItems.name })
+      .from(menuItems)
+      .where(and(eq(menuItems.merchantId, merchantId), isNull(menuItems.archivedAt))),
+  ]);
+  return [...merchantRows, ...dishRows].map((row) => row.name);
+}
 
 export type PendingReview = {
   id: string;
@@ -19,6 +43,8 @@ export type PendingReply = { reviewId: string; merchantId: string; body: string 
 
 export type ReviewRedactionUpdate = {
   id: string;
+  /** El texto con el que se calculó: si la reseña cambió mientras tanto, no se escribe. */
+  original: { title: string | null; body: string };
   titleRedacted: string | null;
   bodyRedacted: string;
   items: { id: string; customNameRedacted: string | null; commentRedacted: string | null }[];
@@ -29,6 +55,8 @@ export type ReviewRedactionUpdate = {
 // no toca el original; las escrituras de la web (que ya guardan la versión vigente) no se pisan.
 export function createReviewsRedactionRepository(db: Db) {
   return {
+    listExceptions: (merchantId: string) => selectRedactionExceptions(db, merchantId),
+
     async listPendingReviews(limit: number, afterId?: string): Promise<PendingReview[]> {
       return db
         .select({
@@ -73,7 +101,14 @@ export function createReviewsRedactionRepository(db: Db) {
             // El embedding salió del texto anterior: el reconcile lo recalcula con el anonimizado.
             embedding: null,
           })
-          .where(and(eq(reviews.id, update.id), lt(reviews.redactionVersion, REDACTION_VERSION)))
+          .where(
+            and(
+              eq(reviews.id, update.id),
+              lt(reviews.redactionVersion, REDACTION_VERSION),
+              sql`${reviews.title} IS NOT DISTINCT FROM ${update.original.title}`,
+              eq(reviews.body, update.original.body),
+            ),
+          )
           .returning({ id: reviews.id });
         if (!applied) return false;
         for (const item of update.items) {
@@ -108,7 +143,7 @@ export function createReviewsRedactionRepository(db: Db) {
         .limit(limit);
     },
 
-    async applyReply(reviewId: string, bodyRedacted: string): Promise<boolean> {
+    async applyReply(reviewId: string, original: string, bodyRedacted: string): Promise<boolean> {
       const updated = await db
         .update(reviewReplies)
         .set({ bodyRedacted, redactionVersion: REDACTION_VERSION })
@@ -116,6 +151,7 @@ export function createReviewsRedactionRepository(db: Db) {
           and(
             eq(reviewReplies.reviewId, reviewId),
             lt(reviewReplies.redactionVersion, REDACTION_VERSION),
+            eq(reviewReplies.body, original),
           ),
         )
         .returning({ reviewId: reviewReplies.reviewId });

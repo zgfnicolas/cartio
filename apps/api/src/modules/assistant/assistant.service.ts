@@ -149,7 +149,9 @@ async function runAndComplete(
   const completed = await dependencies.quota.complete(
     customerId,
     reservationId,
-    // Lo que se guarda en assistant_queries también pasa por el anonimizador (RN-42).
+    // Lo que se guarda en assistant_queries también pasa por el anonimizador (RN-42). Hoy el mensaje
+    // es siempre un texto fijo del servidor, así que no cambia nada; queda como defensa por si algún
+    // día lleva texto del modelo o de una reseña.
     redact(completionAnswer(presentation), { exceptions }).text,
     result.toolsUsed,
     { kind: presentation.event, usage: result.usage },

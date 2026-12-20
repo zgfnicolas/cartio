@@ -2,7 +2,6 @@ import { parseArgs } from 'node:util';
 import { logger } from '../logger.ts';
 import { backfillReviewRedaction } from '../modules/reviews/reviews-redaction-backfill.ts';
 import { createReviewsRedactionRepository } from '../modules/reviews/reviews-redaction.repository.ts';
-import { loadRedactionExceptions } from '../modules/reviews/reviews-redaction.ts';
 import { createDb } from './client.ts';
 import { describeDatabaseTarget, resolveDatabaseUrl } from './database-url.ts';
 
@@ -29,7 +28,7 @@ try {
   } else {
     const result = await backfillReviewRedaction({
       repository,
-      loadExceptions: (merchantId) => loadRedactionExceptions(db, merchantId),
+      loadExceptions: (merchantId) => repository.listExceptions(merchantId),
       logger,
     });
     console.log(

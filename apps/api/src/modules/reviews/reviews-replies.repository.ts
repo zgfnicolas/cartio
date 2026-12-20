@@ -1,6 +1,8 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { REDACTION_VERSION } from '@cartio/shared';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { REDACTION_VERSION, loadRedactionExceptions, redactText } from './reviews-redaction.ts';
+import { redactText } from './reviews-redaction.ts';
+import { selectRedactionExceptions } from './reviews-redaction.repository.ts';
 import {
   merchantMembers,
   merchants,
@@ -65,7 +67,8 @@ function pgError(error: unknown): { code?: string; constraint?: string } | undef
 
 const replyColumns = {
   reviewId: reviewReplies.reviewId,
-  body: reviewReplies.body,
+  // El dueño ve la respuesta anonimizada, también cuando la escribe (RN-42, #322).
+  body: sql<string>`${reviewReplies.bodyRedacted}`,
   createdAt: reviewReplies.createdAt,
   editedAt: reviewReplies.editedAt,
 };
@@ -77,7 +80,7 @@ function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransacti
       .select({ merchantId: reviews.merchantId })
       .from(reviews)
       .where(eq(reviews.id, reviewId));
-    return review ? loadRedactionExceptions(tx, review.merchantId) : [];
+    return review ? selectRedactionExceptions(tx, review.merchantId) : [];
   };
   return {
     async hasActiveVerifiedUser(userId: string): Promise<boolean> {

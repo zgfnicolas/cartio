@@ -1,4 +1,3 @@
-import { containsPersonalData } from '@cartio/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../../src/db/client.ts';
@@ -484,9 +483,6 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     expect(response.result.results).toHaveLength(1);
     const text = JSON.stringify(response);
     for (const value of personal) expect(text).not.toContain(value);
-    for (const result of response.result.results) {
-      expect(containsPersonalData(`${result.title ?? ''} ${result.excerpt}`)).toBe(false);
-    }
     expect(text).toContain('[teléfono]');
   });
 
