@@ -91,6 +91,24 @@ function setup(result = loopResult, runOverride?: AssistantLoopService['run']) {
 }
 
 describe('createAssistantService', () => {
+  it('rn42 el plan, la cuota y lo que se guarda reciben solo la consulta anonimizada', async () => {
+    const { service, quota, loop } = setup();
+
+    await service.ask(
+      CUSTOMER_ID,
+      {
+        question: 'Algo rico, escribime a juan@gmail.com',
+        history: [{ question: 'Mi cel es 11-5555-1234', outcome: 'reply' }],
+      },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(quota.reserve).toHaveBeenCalledWith(CUSTOMER_ID, 'Algo rico, escribime a [email]');
+    const sent = vi.mocked(loop.run).mock.calls[0]?.[0];
+    expect(JSON.stringify(sent)).not.toMatch(/juan@gmail|5555/u);
+    expect(sent?.question).toBe('Algo rico, escribime a [email]');
+  });
+
   it('rn31 reserva antes de llamar al bucle y completa con el mensaje del servidor', async () => {
     const { service, quota, order } = setup();
     const progress = vi.fn();

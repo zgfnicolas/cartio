@@ -1,5 +1,6 @@
-import type { AssistantQueryRequest } from '@cartio/shared';
+import { redact, type AssistantQueryRequest } from '@cartio/shared';
 import type { Logger } from 'pino';
+import { anonymizeAssistantInput, type CatalogNames } from './assistant-redaction.ts';
 import { AssistantLoopError } from './assistant-loop.errors.ts';
 import { createAssistantDeadline, type AssistantDeadline } from './assistant-loop.deadline.ts';
 import type {
@@ -20,6 +21,8 @@ type AssistantServiceDependencies = {
   loop: Pick<AssistantLoopService, 'run'>;
   /** Contexto de la conversación (#278); sin él cada pregunta va sola. */
   context?: Pick<AssistantContextService, 'build'>;
+  /** Nombres del catálogo que el anonimizador no tacha (RN-42, #322); sin ellos se tacha de más. */
+  catalogNames?: CatalogNames;
   logger: Pick<Logger, 'warn' | 'error'>;
   deadlineMs?: number;
   now?: () => number;
@@ -124,6 +127,7 @@ async function runAndComplete(
   callbacks: AssistantRequestCallbacks,
   startedAt: number,
   now: () => number,
+  exceptions: readonly string[],
 ): Promise<AssistantServiceResult> {
   deadline.assertActive();
   const contextBlock = await buildContext(dependencies, input);
@@ -145,7 +149,8 @@ async function runAndComplete(
   const completed = await dependencies.quota.complete(
     customerId,
     reservationId,
-    completionAnswer(presentation),
+    // Lo que se guarda en assistant_queries también pasa por el anonimizador (RN-42).
+    redact(completionAnswer(presentation), { exceptions }).text,
     result.toolsUsed,
     { kind: presentation.event, usage: result.usage },
   );
@@ -185,6 +190,7 @@ export function createAssistantService({
   quota,
   loop,
   context,
+  catalogNames,
   logger,
   deadlineMs = 20_000,
   now = () => performance.now(),
@@ -192,10 +198,13 @@ export function createAssistantService({
   return {
     async ask(
       customerId: string,
-      input: AssistantQueryRequest,
+      request: AssistantQueryRequest,
       callbacks: AssistantRequestCallbacks,
     ): Promise<AssistantServiceResult> {
       const startedAt = now();
+      // RN-42: desde acá la consulta es la anonimizada; la original no sale de esta función.
+      const exceptions = (await catalogNames?.().catch(() => [])) ?? [];
+      const { input } = anonymizeAssistantInput(request, exceptions);
       const deadline = createAssistantDeadline(callbacks.signal, now, deadlineMs);
       let reservationId: string | undefined;
       let completed = false;
@@ -214,6 +223,7 @@ export function createAssistantService({
           callbacks,
           startedAt,
           now,
+          exceptions,
         );
         completed = true;
         return result;

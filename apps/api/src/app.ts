@@ -93,6 +93,12 @@ export function createApp(deps: AppDeps): Express {
           'req.body.lat',
           'req.body.lng',
           'req.body.accuracy',
+          // Texto libre de las personas (RN-42, #322): red de seguridad, no se registra nunca.
+          'req.body.question',
+          'req.body.body',
+          'req.body.title',
+          'req.body.comment',
+          'req.body.history',
         ],
         censor: '[REDACTED]',
       },

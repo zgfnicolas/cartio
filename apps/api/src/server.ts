@@ -31,6 +31,8 @@ import { createAssistantQuotaRepository } from './modules/assistant/assistant-qu
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
 import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantCatalogNamesRepository } from './modules/assistant/assistant-catalog-names.repository.ts';
+import { createCachedCatalogNames } from './modules/assistant/assistant-redaction.ts';
 import { createAssistantContextService } from './modules/assistant/assistant-context.service.ts';
 import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
@@ -341,6 +343,9 @@ const completionClient: AssistantCompletionClient = createGroqCompletionClient(e
   createChatCompletion: () => Promise.reject(new AssistantProviderError('unavailable')),
 };
 const assistantService = createAssistantService({
+  catalogNames: createCachedCatalogNames(() =>
+    createAssistantCatalogNamesRepository(db).listNames(),
+  ),
   quota: createAssistantQuotaService({
     repository: createAssistantQuotaRepository(db),
     timeZone: env.BUSINESS_TZ,

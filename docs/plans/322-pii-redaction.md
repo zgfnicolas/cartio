@@ -42,7 +42,7 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
 
 **R8. Una sola regla para todos los textos libres.** La respuesta del dueño también se anonimiza, aunque traiga el teléfono del comercio: el contacto público del comercio ya está en su ficha, y una regla única es más simple de verificar.
 
-**R9. Autor público "Nombre I.".** Se calcula al leer desde el nombre cargado. Con una sola palabra, solo esa; sin nombre, "Cliente".
+**R9. Autor público: se mantiene el nombre de pila.** Corrección hecha en la fase 2: la API ya muestra solo el nombre de pila (`toReviewAuthorName`, RN-23 y HU-04), no el nombre completo como decía este plan. Agregar la inicial del apellido ("Nombre I.") revelaría más, no menos, así que no se implementa. `publicAuthorName` queda en el módulo sin uso y se puede borrar si nadie lo necesita.
 
 **R10. Nunca se registra lo encontrado.** Los logs y las métricas guardan solo el tipo y la cantidad de hallazgos (por ejemplo `{ phone: 1 }`), nunca el valor.
 
@@ -71,12 +71,20 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
    - La pregunta se anonimiza al entrar: el plan, el proveedor, `assistant_queries` y los logs ven solo esa versión.
    - El embedding de la consulta sale de la pregunta anonimizada.
    - `pino` con `redact` para los campos de texto libre como red de seguridad.
-   - Una repregunta del modelo con hallazgos no se envía: se usa la cerrada.
+   - La repregunta del modelo no necesita filtro: es cerrada (una dimensión y opciones de una lista, `usableClarification`), así que no puede llevar texto libre.
 
 4. **Backfill, defensa en profundidad y documentación.**
    - Reconcile al arrancar (R4), con su test, y el script manual.
    - Test de integración que siembra reseñas con datos personales, serializa la salida de cada herramienta del asistente, de la API pública y del listado del dueño, y comprueba que ningún detector encuentra nada.
    - RN-42 y HU-29 en `docs/`, `docs/data_model.md`, `docs/roles.md` (quién ve el original), GLOSSARY.md, `docs/sad.md`, `docs/deployment.md` y CHANGELOG.
+
+## Resultado de la fase 3 (asistente y logs)
+
+- `anonymizeAssistantInput` anonimiza la pregunta y las preguntas anteriores de la conversación al entrar a `ask`. Desde ahí la cuota y `assistant_queries`, el plan, el proveedor y los logs ven solo la versión anonimizada; el texto que se guarda como respuesta también pasa por `redact`.
+- Los nombres de comercios activos y de platos vigentes son excepciones (se leen de la base y se guardan 60 s en memoria; si la lectura falla se sigue con la lista anterior), para no tachar "Café Martín" en una pregunta.
+- El embedding de la consulta sale del plan, que se arma sobre la pregunta anonimizada, así que no hizo falta tocarlo.
+- `pino` y `pino-http` no registran `question`, `body`, `title`, `comment` ni `history` (`LOG_REDACT_PATHS`). Hoy el cuerpo de la petición no se registra; es una red de seguridad.
+- Sin migración ni cambios en la base.
 
 ## Resultado de la fase 1 (módulo puro)
 
