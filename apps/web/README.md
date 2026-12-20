@@ -59,13 +59,37 @@ public/              # sw.js (service worker propio), offline.html, icons/ y zxi
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
 ```
 
-- **Servidor y navegador:** el servidor de Next solo arma el HTML sin datos y los metadatos de la ficha (`generateMetadata`). Todo lo demás, incluidas las pantallas con sesión, el mapa y el lector de QR, son Client Components.
+- **Servidor y navegador:** lo que no necesita sesión se resuelve en el servidor (listado, ficha, redirect de las rutas con sesión y los formularios públicos); las pantallas con sesión, el mapa y el lector de QR corren en el navegador. Ver [Qué corre en el servidor y qué en el navegador](#qué-corre-en-el-servidor-y-qué-en-el-navegador).
 - **Server Actions:** solo en formularios públicos sin sesión, con `useActionState`: `/sumar-comercio` (`app/sumar-comercio/actions.ts`) y los de contraseña (`src/lib/auth/password-actions.ts`). Ver ADR 0014.
 - **Prohibido:** Route Handlers con lógica, el optimizador de `next/image` (`images.unoptimized: true`) y `next/og`.
 - **Variables:** solo `NEXT_PUBLIC_*` llega al navegador. `API_ORIGIN`, `PROXY_SECRET` y `STORAGE_ORIGIN` son solo de servidor.
 - **`packages/shared`:** la web usa su `dist`. `npm run dev` lo recompila con `tsc -b --watch` al lado de `next dev`.
 
 En desarrollo, la web corre en `http://localhost:5173` y un rewrite de `next.config.ts` reenvía `/api` a `http://localhost:3000`, como hace Vercel en producción. Para probar la cámara y el GPS desde un celular: `npm run dev:https` (`next dev --experimental-https`, con un certificado de mkcert que hay que instalar en el celular). Los certificados quedan en `apps/web/certificates/` y no se suben al repositorio (`.gitignore`).
+
+## Qué corre en el servidor y qué en el navegador
+
+La web es solo frontend (ADR 0013). Todo lo que no necesita sesión se resuelve en el servidor de Next (ADR 0014); todo lo que sí la necesita corre en el navegador, porque el access token vive solo en memoria y el servidor de Next no ve la sesión (ADR 0004).
+
+| Qué | Dónde corre | Cómo | Archivos |
+|---|---|---|---|
+| Listado de comercios (`/`) | Servidor | Server Component que pide la primera página con un tope de 2 s y la hidrata en TanStack Query; si la API no contesta a tiempo, el navegador la pide con el aviso de servidor dormido (RNF-10) | `app/page.tsx`, `src/components/merchants/merchants-prefetch.tsx` |
+| Ficha del comercio (`/comercios/[slug]`) | Servidor | Igual, con el perfil, el menú y las reseñas; además `generateMetadata` | `app/comercios/[slug]/page.tsx`, `src/components/merchant-profile/merchant-profile-prefetch.tsx` |
+| Rutas con sesión (`/mis-sellos`, `/panel`, `/caja`…) | Servidor | `proxy.ts` redirige con `307` al login si falta la cookie indicadora, antes de renderizar; `RequireSession` y la API siguen decidiendo | `proxy.ts`, `src/lib/auth/route-protection.ts` |
+| Alta de comercio (`/sumar-comercio`) | Servidor | Server Action con `useActionState`; funciona sin JavaScript | `app/sumar-comercio/actions.ts` |
+| Recuperar y definir la contraseña | Servidor | Server Actions con `useActionState`; React Hook Form valida primero en el navegador | `src/lib/auth/password-actions.ts` |
+| Pantallas y formularios con sesión (reseñas, perfil, menú, panel, Modo caja, admin) | Navegador | Client Components con el cliente tipado y el access token en memoria | `src/components/**`, `src/lib/api/client.ts` |
+| Mapa, lector de QR, cámara y GPS | Navegador | `next/dynamic` con `ssr: false` | `src/components/merchants/`, `src/components/stamps/` |
+
+Los números (medidos en `develop` el 2026-12-20):
+
+- **36 de los 37** archivos `page.tsx` y `layout.tsx` de `app/` son Server Components. La única excepción es `app/perfil/resenas/[reviewId]/editar/page.tsx`. Las otras páginas montan una pantalla de cliente, y varias son `async` solo para leer `params`.
+- **97 de los 126** componentes de `src/components` llevan `'use client'`: son las pantallas con sesión, el mapa, el lector de QR y los formularios. Que haya muchos es lo esperado, no un descuido: son las hojas del árbol, no las páginas.
+- **3 Server Actions**, todos públicos y sin sesión: `submitMerchantOnboarding`, `requestPasswordRecovery` y `setPassword`.
+
+**Por qué los formularios con sesión no son Server Actions:** un Server Action corre en el servidor de Next, que no tiene el access token (ADR 0004). Para usarlo habría que mandarlo desde el navegador en cada envío y que pase por ese servidor, lo que agranda la superficie de ataque. Es una decisión de arquitectura que se toma con su propio ADR, no un cambio de formulario.
+
+**Un formulario nuevo:** si es público y sin sesión, un Server Action con `useActionState` (copiá `src/lib/auth/password-actions.ts`: valida con `@cartio/shared`, llama a la API con `serverApiPost` y devuelve el estado). Si necesita sesión, React Hook Form y el cliente tipado.
 
 ## Scripts
 

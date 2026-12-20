@@ -53,11 +53,12 @@ npm run dev                   # web en http://localhost:5173, API en http://loca
 
 ## Estado
 
-MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-beta.5` (20/12/2026). Lo que cambió en cada versión está en el [CHANGELOG](CHANGELOG.md) y lo que sigue, en el [roadmap](docs/roadmap.md).
+MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-beta.6` (20/12/2026). Lo que cambió en cada versión está en el [CHANGELOG](CHANGELOG.md) y lo que sigue, en el [roadmap](docs/roadmap.md).
 
 - **Producción:** https://cartio-ar.vercel.app (web en Vercel, API en Render y base en Supabase, todo en planes gratuitos).
 - **Prueba:** https://cartio-dev.vercel.app, que sigue a la rama `develop`.
 - **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño de comercio, empleado (Modo caja) o administrador. Los usuarios de demo y qué probar con cada uno están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
+- **Servidor y navegador:** los listados y la ficha se piden en el servidor, las rutas con sesión se protegen en `proxy.ts` y los formularios públicos usan Server Actions con `useActionState`; las pantallas con sesión corren en el navegador porque el access token vive en memoria. Detalle y números en [apps/web/README.md](apps/web/README.md#qué-corre-en-el-servidor-y-qué-en-el-navegador).
 - **Primera carga:** la API en el plan gratuito de Render se duerme sin uso y puede tardar cerca de un minuto en despertar. Mientras tanto, la web avisa y reintenta sola; si no carga, esperá unos segundos y recargá.
 
 Está implementado todo el alcance del MVP ([docs/prd.md](docs/prd.md) › Alcance): registro e inicio de sesión, listado y mapa con filtros, ficha y menú, sellos con los dos QR, recompensas y canjes, reseñas con fotos, asistente de IA, panel del comercio con Modo caja y métricas, y administración. Queda pendiente el CI en GitHub Actions (#105): hoy las verificaciones corren en local con los hooks de husky.
