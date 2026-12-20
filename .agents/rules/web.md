@@ -11,12 +11,12 @@ description: "Convenciones de la web: sistema de diseño neobrutalista, datos de
 - Texto sobre `orange` en `ink`, texto sobre `blue` en blanco; `lime` solo para sellos y recompensas.
 - Componentes base de shadcn/ui en `src/components/ui/`, adaptados al estilo (borde de 2 px, sombra dura, hover que sube, active que baja).
 - Datos del servidor solo con TanStack Query y el cliente tipado de `src/lib/`; nada de `fetch` suelto ni estado global para datos de la API. Excepciones: el prefetch del servidor (abajo) y la subida de la foto a la URL firmada de Storage (`src/lib/images/upload-to-signed-url.ts`), que es otro origen, sin credenciales ni sesión.
-- Formularios con React Hook Form y los esquemas Zod de `packages/shared`. Única excepción: `/sumar-comercio`, público y sin sesión, con un Server Action y `useActionState` (ADR 0014).
+- Formularios con React Hook Form y los esquemas Zod de `packages/shared`. Los formularios públicos sin sesión envían con un Server Action y `useActionState` (ADR 0014): `/sumar-comercio` (sin React Hook Form, funciona sin JavaScript) y los de contraseña (`requestPasswordRecovery` y `setPassword` en `src/lib/auth/password-actions.ts`, #310), que validan primero con React Hook Form.
 - Cada lista y pantalla tiene estados de carga, vacío y error.
 - Accesibilidad: etiqueta visible en cada campo, inputs de 16 px o más, áreas táctiles de 44 px o más, `aria-label` en botones solo con ícono.
 - La cámara y la ubicación se piden solo después de explicar para qué; la app funciona si el usuario dice que no.
 - Next.js App Router solo como frontend (ADR 0013): nada de la base, de reglas de negocio ni de `apps/api`.
-  - Sin Route Handlers con lógica y sin más Server Actions que el de `/sumar-comercio` (solo formularios públicos sin sesión; los archivos `'use server'` solo exportan funciones async); sin `next/og` y con `images.unoptimized: true`.
+  - Sin Route Handlers con lógica y Server Actions solo en formularios públicos sin sesión (`/sumar-comercio` y los de contraseña, ADR 0014): cada uno valida con Zod de `packages/shared` y decide en el servidor a qué ruta de la API llama; los archivos `'use server'` solo exportan funciones async; sin `next/og` y con `images.unoptimized: true`.
   - El servidor de Next solo pide datos públicos y anónimos con `src/lib/api/server-api.ts` (`generateMetadata` de la ficha y el prefetch de `/` y `/comercios/[slug]`), con 2 s de tope y respaldo en el navegador (ADR 0014). Ningún archivo `'use client'` lo importa.
   - Pantallas con sesión, mapa, lector de QR, cámara y GPS: Client Components (`'use client'`). El mapa y el lector, con `next/dynamic` y `ssr: false`.
   - La sesión vive solo en el navegador (ADR 0004): `proxy.ts` solo hace un chequeo optimista con la cookie indicadora `__Host-cartio-session` (ADR 0014); `RequireSession` y la API deciden.

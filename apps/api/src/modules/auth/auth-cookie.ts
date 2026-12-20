@@ -3,6 +3,9 @@ import type { CookieOptions, RequestHandler, Response } from 'express';
 import { ApiError } from '../../middlewares/problem.ts';
 
 export const AUTH_PATH = '/api/v1/auth';
+// El nombre, el path y los atributos de las dos cookies de sesión están copiados en la web, que las
+// borra al guardar la contraseña (`apps/web/src/lib/auth/password-actions.ts`, #310): si cambian
+// acá, hay que cambiarlos allá.
 export const REFRESH_COOKIE_NAME = '__Secure-refresh';
 
 export const refreshCookieOptions = {

@@ -2,18 +2,28 @@ import { forgotPasswordResponseSchema } from '@cartio/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import PasswordRecoveryPage from '../../../app/recuperar-contrasena/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import { stubServerActionApi } from '../../../test/server-actions';
+
+const setCookie = vi.fn();
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+  cookies: () => Promise.resolve({ set: setCookie }),
+}));
+
+stubServerActionApi();
 
 const validToken = 'Ab3_-'.repeat(8) + 'xyz';
 const neutralMessage = 'Si el email corresponde a una cuenta, te vamos a enviar un enlace';
 
 afterEach(() => {
+  setCookie.mockClear();
   localStorage.clear();
   history.replaceState(null, '', '/');
 });
@@ -103,6 +113,11 @@ describe('/recuperar-contrasena con el enlace del mail', screenTimeout, () => {
     expect(tab.hint.has()).toBe(false);
     expect(tab.queryClient.getQueryData(['me'])).toBeUndefined();
     expect(tab.posted).toEqual(['logout']);
+    // RN-22: el Server Action borra las cookies de sesión que antes borraba la API.
+    expect(setCookie.mock.calls.map(([name]) => name as string).sort()).toEqual([
+      '__Host-cartio-session',
+      '__Secure-refresh',
+    ]);
     await expectNoAxeViolations(container);
   });
 
@@ -116,9 +131,12 @@ describe('/recuperar-contrasena con el enlace del mail', screenTimeout, () => {
     await screen.findByLabelText('Contraseña nueva');
 
     await choosePassword('una-clave-larga', 'una-clave-larga');
-    const heading = await screen.findByRole('heading', { name: 'Contraseña nueva' });
+    // El título ya estaba: se espera el aviso del enlace vencido, que llega con la respuesta.
+    const requestAnother = await screen.findByRole('button', { name: 'Pedir otro enlace' });
+    const heading = screen.getByRole('heading', { name: 'Contraseña nueva' });
     expect(document.activeElement).toBe(heading);
-    await user.click(screen.getByRole('button', { name: 'Pedir otro enlace' }));
+    expect(setCookie).not.toHaveBeenCalled();
+    await user.click(requestAnother);
 
     await screen.findByRole('heading', { name: 'Recuperar contraseña' });
     screen.getByLabelText('Email');

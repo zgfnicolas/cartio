@@ -24,7 +24,7 @@ Sos el revisor de seguridad de Cartio. Contra docs/roles.md, el ADR 0004, .agent
    - cookies `HttpOnly; Secure; SameSite=Strict`.
 6. Secretos y datos personales:
    - nada en el código, en `NEXT_PUBLIC_*`, en los logs ni en el contexto del LLM; `API_ORIGIN` y `PROXY_SECRET` nunca con el prefijo `NEXT_PUBLIC_`;
-   - en `apps/web`, sin Route Handlers con lógica ni `next/og`, y sin más Server Actions que el de `/sumar-comercio` (ADR 0014, validado con Zod estricto y con límite de cuerpo), y con `images.unoptimized: true` (ADR 0013);
+   - en `apps/web`, sin Route Handlers con lógica ni `next/og`, y Server Actions solo en formularios públicos sin sesión: `/sumar-comercio` y los de contraseña de `src/lib/auth/password-actions.ts` (ADR 0014, validados con Zod de `packages/shared`, con límite de cuerpo y sin recibir del navegador la ruta de la API), y con `images.unoptimized: true` (ADR 0013);
    - `Cache-Control: no-store` en las respuestas con datos de un usuario.
 7. Abuso: límites de intentos en login, registro, recuperación y asistente (RN-31), y límites de tamaño en el body.
 8. Asistente: el texto de las reseñas se trata como dato (RN-30), y las herramientas son de solo lectura.
