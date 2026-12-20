@@ -1,0 +1,258 @@
+// Armado del asistente para el eval de cobertura (#330). Es lo mismo que `assistant.eval.ts` (mismo
+// bucle, mismas herramientas, misma presentación que la API, sin HTTP ni cuota), detrás de una
+// interfaz `AssistantRunner`: cuando el bucle pase a AI SDK (#323) o a la cadena de proveedores
+// (#324), cambia la implementación y no el eval.
+//
+// `assistant.eval.ts` todavía tiene su propia copia: se puede apoyar en este archivo cuando haya
+// Docker para comprobarlo (este ticket no pudo correrlo).
+import type { AssistantRecommendationCard, MerchantLocation } from '@cartio/shared';
+import { eq } from 'drizzle-orm';
+import type { Db } from '../../../src/db/client.ts';
+import { menuItems, reviews } from '../../../src/db/schema/index.ts';
+import { runSeed } from '../../../src/db/seed/run-seed.ts';
+import { passageEmbedder } from '../../../src/modules/assistant/assistant-embeddings.ts';
+import { createGroqCompletionClient } from '../../../src/modules/assistant/assistant-groq.client.ts';
+import {
+  createAssistantLoopService,
+  type AssistantCompletionClient,
+} from '../../../src/modules/assistant/assistant-loop.service.ts';
+import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
+import { createAssistantSearchService } from '../../../src/modules/assistant/assistant-search.service.ts';
+import { createAssistantTools } from '../../../src/modules/assistant/assistant-tools.ts';
+import { createMenuAssistantRepository } from '../../../src/modules/menu/menu-assistant.repository.ts';
+import { createMenuAssistantService } from '../../../src/modules/menu/menu-assistant.service.ts';
+import { createMerchantAssistantRepository } from '../../../src/modules/merchants/merchants-assistant.repository.ts';
+import { createMerchantAssistantService } from '../../../src/modules/merchants/merchants-assistant.service.ts';
+import { createReviewsAssistantRepository } from '../../../src/modules/reviews/reviews-assistant.repository.ts';
+import { createReviewsAssistantService } from '../../../src/modules/reviews/reviews-assistant.service.ts';
+import type { CoverageConversation } from './types.ts';
+
+// Domingo 15:00 en Argentina: "abierto ahora" se evalúa a esta hora, no a la del reloj real.
+export const EVAL_NOW = new Date('2026-12-13T15:00:00-03:00');
+
+export type RunnerOutcome = 'recommend' | 'abstain' | 'clarify' | 'error';
+
+/** Lo que el runner necesita de una pregunta. */
+export type RunnerQuestion = {
+  id: string;
+  question: string;
+  conversation?: CoverageConversation | undefined;
+  userLocation?: MerchantLocation | undefined;
+};
+
+export type RunnerResult = {
+  outcome: RunnerOutcome;
+  cards: AssistantRecommendationCard[];
+  errorReason?: string | undefined;
+  retryAfterSeconds?: number | undefined;
+  firstStatusMs: number | undefined;
+  totalMs: number;
+  /** Llamadas al modelo de esta pregunta. */
+  modelCalls: number;
+  tokens: number;
+  toolsUsed: string[];
+  /** Veces que se reintentó por el límite del proveedor; los tiempos son los del último intento. */
+  retries: number;
+  /** Qué planificó, qué devolvió cada herramienta y qué respondió el modelo: sirve para entender un fallo. */
+  diagnosis: string;
+};
+
+export type AssistantRunner = {
+  ask(question: RunnerQuestion): Promise<RunnerResult>;
+};
+
+export type RunnerOptions = {
+  apiKey: string;
+  baseURL: string;
+  model: string;
+  fallbackModel: string;
+};
+
+const MAX_RATE_LIMIT_RETRIES = 3;
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+const MAX_RETRY_AFTER_SECONDS = 120;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Carga el seed de demo y calcula los embeddings con el modelo local, como `assistant.eval.ts`. */
+export async function prepareEvalDatabase(db: Db): Promise<void> {
+  await runSeed(db, {
+    now: EVAL_NOW,
+    passwordHashes: { demo: 'hash-demo', admin: 'hash-admin' },
+  });
+  await passageEmbedder.preload();
+  const items = await db
+    .select({
+      id: menuItems.id,
+      name: menuItems.name,
+      description: menuItems.description,
+      tags: menuItems.tags,
+    })
+    .from(menuItems);
+  for (const item of items) {
+    const embedding = await passageEmbedder.embedMenuItem(item);
+    await db.update(menuItems).set({ embedding }).where(eq(menuItems.id, item.id));
+  }
+  const published = await db
+    .select({ id: reviews.id, title: reviews.title, body: reviews.body })
+    .from(reviews);
+  for (const review of published) {
+    const embedding = await passageEmbedder.embedReview(review);
+    await db.update(reviews).set({ embedding }).where(eq(reviews.id, review.id));
+  }
+}
+
+function resultNames(result: unknown): string {
+  if (typeof result !== 'object' || result === null || !('results' in result)) return '';
+  const names = (result.results as ReadonlyArray<{ name?: string }>)
+    .slice(0, 5)
+    .map((item) => item.name ?? '?');
+  return names.length > 0 ? ` [${names.join(' | ')}]` : '';
+}
+
+export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunner {
+  const menu = createMenuAssistantService({
+    repository: createMenuAssistantRepository(db),
+    embedQuery: (text) => passageEmbedder.embedQuery(text),
+  });
+  const merchants = createMerchantAssistantService({
+    repository: createMerchantAssistantRepository(db),
+    now: () => EVAL_NOW,
+  });
+  const opinions = createReviewsAssistantService({
+    repository: createReviewsAssistantRepository(db),
+    embedQuery: (text) => passageEmbedder.embedQuery(text),
+  });
+  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276).
+  const search = createAssistantSearchService({ menu, merchants });
+  const tools = createAssistantTools({
+    ...search,
+    searchReviews: (input) =>
+      opinions.search({
+        query: input.query,
+        limit: input.limit,
+        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
+      }),
+    getMerchantProfile: (merchantId) => merchants.getPublicSummary(merchantId),
+    getMerchantMenu: (merchantId) => menu.getAvailableByMerchant(merchantId),
+  });
+
+  const groq = createGroqCompletionClient({
+    LLM_API_KEY: options.apiKey,
+    LLM_BASE_URL: options.baseURL,
+  });
+  if (!groq) throw new Error('Falta LLM_API_KEY');
+  let calls = 0;
+  const client: AssistantCompletionClient = {
+    createChatCompletion: (request, requestOptions) => {
+      calls += 1;
+      return groq.createChatCompletion(request, requestOptions);
+    },
+  };
+  const loop = createAssistantLoopService({
+    client,
+    tools,
+    model: options.model,
+    fallbackModel: options.fallbackModel,
+  });
+
+  async function attempt(question: RunnerQuestion): Promise<RunnerResult> {
+    calls = 0;
+    const startedAt = performance.now();
+    let firstStatusMs: number | undefined;
+    const base = { modelCalls: 0, tokens: 0, toolsUsed: [] as string[], retries: 0, diagnosis: '' };
+    try {
+      const { allowClarification, ...request } = question.conversation ?? {};
+      const run = await loop.run(
+        {
+          question: question.question,
+          ...request,
+          ...(question.userLocation && { location: question.userLocation }),
+        },
+        undefined,
+        () => {
+          firstStatusMs ??= performance.now() - startedAt;
+        },
+        { allowClarification },
+      );
+      const presentation = buildAssistantPresentation({
+        question: question.question,
+        answer: run.answer,
+        toolResults: run.toolResults,
+        plan: run.plan,
+        clarification: run.clarification,
+      });
+      const outcome: RunnerOutcome =
+        presentation.event === 'reply'
+          ? 'recommend'
+          : presentation.event === 'clarification'
+            ? 'clarify'
+            : 'abstain';
+      return {
+        ...base,
+        outcome,
+        cards: presentation.event === 'reply' ? presentation.data.recommendations : [],
+        firstStatusMs,
+        totalMs: performance.now() - startedAt,
+        modelCalls: calls,
+        tokens: run.usage.promptTokens + run.usage.completionTokens,
+        toolsUsed: run.toolsUsed,
+        diagnosis: [
+          `plan=${JSON.stringify(run.plan ?? null)}`,
+          `answerable=${run.answer.answerable}`,
+          `recomendaciones del modelo=${run.answer.recommendations.length}`,
+          `citas inválidas=${presentation.invalidCitations}`,
+          `herramientas: ${
+            run.toolResults
+              .map((execution) =>
+                execution.ok
+                  ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : execution.result.result ? 1 : 0}${resultNames(execution.result)}`
+                  : `error:${execution.error}`,
+              )
+              .join(', ') || 'ninguna'
+          }`,
+        ].join(' · '),
+      };
+    } catch (error) {
+      return {
+        ...base,
+        outcome: 'error',
+        errorReason:
+          error instanceof Error && 'reason' in error
+            ? String((error as { reason: unknown }).reason)
+            : error instanceof Error
+              ? error.name
+              : 'unknown',
+        retryAfterSeconds:
+          error instanceof Error && 'retryAfterSeconds' in error
+            ? (error as { retryAfterSeconds?: number }).retryAfterSeconds
+            : undefined,
+        cards: [],
+        firstStatusMs,
+        totalMs: performance.now() - startedAt,
+        modelCalls: calls,
+      };
+    }
+  }
+
+  return {
+    // Reintenta solo cuando el proveedor responde 429: es el límite de la evaluación, no del asistente.
+    async ask(question) {
+      let result = await attempt(question);
+      for (let retry = 1; retry <= MAX_RATE_LIMIT_RETRIES; retry += 1) {
+        if (result.errorReason !== 'provider_rate_limited') break;
+        // Un `retry-after` largo es la cuota diaria de tokens: esperar no sirve, se corta la corrida.
+        if ((result.retryAfterSeconds ?? 0) > MAX_RETRY_AFTER_SECONDS) break;
+        const waitSeconds = Math.min(
+          result.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS,
+          MAX_RETRY_AFTER_SECONDS,
+        );
+        console.log(
+          `${question.id}: límite del proveedor, espero ${waitSeconds} s (reintento ${retry})`,
+        );
+        await sleep(waitSeconds * 1000);
+        result = { ...(await attempt(question)), retries: retry };
+      }
+      return result;
+    },
+  };
+}
