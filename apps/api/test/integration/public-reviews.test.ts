@@ -1,4 +1,5 @@
 import {
+  containsPersonalData,
   menuResponseSchema,
   managedReviewListResponseSchema,
   merchantListResponseSchema,
@@ -185,9 +186,11 @@ function setup(
       items: Array<{
         menuItemId?: string;
         customName?: string;
+        comment?: string;
         score: number;
         recommends: boolean;
       }>;
+      body?: string;
       createdAt?: Date;
     }) {
       const at = input.createdAt ?? clock.now();
@@ -211,7 +214,7 @@ function setup(
         .send({
           visitId: visit.id,
           overall: input.overall,
-          body: VALID_BODY,
+          body: input.body ?? VALID_BODY,
           items: input.items,
         })
         .expect(201);
@@ -221,6 +224,74 @@ function setup(
 }
 
 describe('reseñas públicas y Puntuación', () => {
+  it('rn42 defensa en profundidad: ni la API pública ni el listado del dueño muestran datos personales, y el autor ve su original', async () => {
+    const context = setup();
+    const { http, tokenFor } = context;
+    const merchant = await createTestMerchant();
+    const verified = { emailVerifiedAt: new Date('2026-11-30T15:00:00Z') };
+    const owner = await createUser(db, verified);
+    const staff = await createUser(db, verified);
+    const author = await createUser(db, verified);
+    await createMerchantMember(db, merchant.id, { userId: owner.id, role: 'owner' });
+    await createMerchantMember(db, merchant.id, { userId: staff.id, role: 'staff' });
+    const personal = ['juan.perez@gmail.com', '11-5555-1234', '35.123.456', '11 4444 9999'];
+    const body = `Muy buena atención. Escribime a ${personal[0]}, mi cel es ${personal[1]} y mi DNI ${personal[2]}. Volvería sin dudar.`;
+    const review = await context.publishReview({
+      customer: author,
+      merchantId: merchant.id,
+      staffId: staff.id,
+      businessDate: '2026-12-05',
+      createdAt: new Date('2026-12-05T15:00:00Z'),
+      overall: 5,
+      body,
+      items: [
+        { customName: 'Café', comment: `Llamame al ${personal[3]}`, score: 5, recommends: true },
+      ],
+    });
+    const replyBody = `Gracias, llamanos al ${personal[1]}`;
+    await db.insert(reviewReplies).values({
+      reviewId: review.id,
+      userId: owner.id,
+      body: replyBody,
+      ...redactedReply({ body: replyBody }),
+    });
+
+    const publicBody = (await http.get(`/api/v1/merchants/${merchant.slug}/reviews`).expect(200))
+      .body as unknown;
+    const managed = (
+      await http
+        .get(`/api/v1/merchants/${merchant.id}/reviews/management`)
+        .query({ filter: 'all' })
+        .auth(await tokenFor(owner), { type: 'bearer' })
+        .expect(200)
+    ).body as unknown;
+
+    const outputs = [
+      { raw: publicBody, items: publicReviewListResponseSchema.parse(publicBody).items },
+      { raw: managed, items: managedReviewListResponseSchema.parse(managed).items },
+    ];
+    for (const { raw, items } of outputs) {
+      const text = JSON.stringify(raw);
+      for (const value of personal) expect(text).not.toContain(value);
+      const freeText = items.flatMap((item) => [
+        item.title ?? '',
+        item.body,
+        item.reply?.body ?? '',
+        ...item.items.flatMap((entry) => [entry.name, entry.comment ?? '']),
+      ]);
+      expect(items).toHaveLength(1);
+      expect(freeText.some((value) => value.includes('[teléfono]'))).toBe(true);
+      for (const value of freeText) expect(containsPersonalData(value)).toBe(false);
+    }
+
+    // El autor sigue viendo el original que escribió.
+    const own = await http
+      .get(`/api/v1/reviews/${review.id}`)
+      .auth(await tokenFor(author), { type: 'bearer' })
+      .expect(200);
+    expect((own.body as { body: string }).body).toBe(body);
+  });
+
   it('hu18 pagina por respuesta y reserva el listado privado al dueño del comercio activo', async () => {
     const context = setup();
     const { http, tokenFor } = context;

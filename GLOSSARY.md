@@ -149,6 +149,10 @@ _Evitar_: comment, rating, opinión
 La contestación pública de un **Dueño** a una **Reseña**.
 _Evitar_: comentario, réplica
 
+**Anonimización** (`redaction`):
+Reemplazo de los datos personales de un texto libre (mail, teléfono, documento, tarjeta, enlace, usuario, dirección, nombre) por una etiqueta como `[teléfono]` (RN-42). El texto anonimizado se guarda aparte (`body_redacted`) y es el único que ven el público, el dueño y el asistente.
+_Evitar_: censura, sanitización, enmascarado
+
 **Foto de reseña** (`ReviewPhoto`):
 Una imagen que el **Cliente** adjunta a su **Reseña**.
 _Evitar_: imagen, adjunto

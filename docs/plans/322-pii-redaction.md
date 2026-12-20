@@ -78,6 +78,13 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
    - Test de integración que siembra reseñas con datos personales, serializa la salida de cada herramienta del asistente, de la API pública y del listado del dueño, y comprueba que ningún detector encuentra nada.
    - RN-42 y HU-29 en `docs/`, `docs/data_model.md`, `docs/roles.md` (quién ve el original), GLOSSARY.md, `docs/sad.md`, `docs/deployment.md` y CHANGELOG.
 
+## Resultado de la fase 4 (reprocesamiento, defensa en profundidad y documentación)
+
+- `backfillReviewRedaction` (`reviews-redaction-backfill.ts`, repositorio `reviews-redaction.repository.ts`) anonimiza por tandas las reseñas, los platos reseñados y las respuestas con `redaction_version` menor a la vigente. Va en `server.ts` antes del reconcile de embeddings, en segundo plano y sin demorar el health check; un fallo se registra y se reintenta en el próximo arranque. Es idempotente y no pisa lo que se editó en el medio (la escritura exige `redaction_version` menor). Pone en NULL el embedding de lo que reprocesa para que el reconcile lo recalcule desde el texto anonimizado.
+- `npm run backfill:redaction -w apps/api` muestra cuántas hay pendientes; con `--apply` las procesa. No toca el original.
+- Tests: unitarios del reprocesamiento (tandas, salteadas, corte por apagado, sin valores en los logs) y de integración contra PostgreSQL (reseña, plato y respuesta viejos, idempotencia, subir la versión, no pisar una edición). Defensa en profundidad: una reseña publicada por la API con mail, teléfono y DNI no los deja salir por la API pública, el listado del dueño ni `search_reviews`, y el autor sigue viendo el original.
+- Documentación: RN-42, HU-29 (HU-28 queda para la memoria, #327), `roles.md`, `data_model.md`, GLOSSARY, `sad.md`, `deployment.md` (migración 0009) y CHANGELOG.
+
 ## Resultado de la fase 3 (asistente y logs)
 
 - `anonymizeAssistantInput` anonimiza la pregunta y las preguntas anteriores de la conversación al entrar a `ask`. Desde ahí la cuota y `assistant_queries`, el plan, el proveedor y los logs ven solo la versión anonimizada; el texto que se guarda como respuesta también pasa por `redact`.

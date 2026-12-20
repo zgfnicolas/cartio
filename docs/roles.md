@@ -57,6 +57,7 @@
 | Editar cualquier comercio y transferir el dueño | | | | | ✓ |
 | Ver todos los comercios, incluidos los desactivados, y desactivarlos o reactivarlos (RN-24) | | | | | ✓ |
 | Ver las denuncias, resolverlas y ocultar o restaurar reseñas (RN-16) | | | | | ✓ |
+| Ver el texto original de una reseña (RN-42): el autor, la suya; el admin, al moderar. Los demás roles, el público y el asistente ven solo la versión anonimizada | | ✓ | | | ✓ |
 
 **Notas:**
 - **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos sumar sellos, pedir canjes o reseñar en el comercio donde son miembros** (RN-08); los favoritos sí se permiten.

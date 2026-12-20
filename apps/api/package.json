@@ -24,7 +24,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:seed": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/seed/index.ts",
-    "backfill:embeddings": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-embeddings.ts"
+    "backfill:embeddings": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-embeddings.ts",
+    "backfill:redaction": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-redaction.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.1.0",

@@ -16,6 +16,9 @@ import {
   passageEmbedder,
 } from './modules/assistant/assistant-embeddings.ts';
 import { reconcileMissingEmbeddings } from './modules/assistant/assistant-embeddings-reconcile.ts';
+import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-backfill.ts';
+import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
+import { loadRedactionExceptions } from './modules/reviews/reviews-redaction.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
 import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
@@ -604,8 +607,33 @@ server.headersTimeout = 66_000;
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'API escuchando');
-  void preloadEmbeddings();
+  void startBackgroundTasks();
 });
+
+/**
+ * Tareas de arranque, en segundo plano y en orden (RN-42, #322): primero se anonimizan las reseñas
+ * pendientes y después se completan los embeddings, así salen del texto anonimizado. Un fallo se
+ * registra y no tumba el proceso; se reintenta en el próximo arranque.
+ */
+async function startBackgroundTasks() {
+  try {
+    await backfillReviewRedaction({
+      repository: createReviewsRedactionRepository(db),
+      loadExceptions: (merchantId) => loadRedactionExceptions(db, merchantId),
+      logger,
+      signal: assistantShutdown.signal,
+    });
+  } catch (error) {
+    logger.warn(
+      {
+        event: 'reviews.redaction_backfill_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló la anonimización de reseñas pendientes',
+    );
+  }
+  await preloadEmbeddings();
+}
 
 /**
  * Calienta el modelo de embeddings y completa los pendientes, en segundo plano y sin demorar el

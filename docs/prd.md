@@ -265,6 +265,13 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
   - los horarios, con franjas que pasan la medianoche y la opción de abrir las 24 h (RN-41).
 - Las imágenes son JPG, PNG o WebP de 2 MB como máximo, reducidas en el celular.
 
+**HU-29 — Datos personales en los textos libres**
+- Como cliente, si escribo un teléfono, un mail o un DNI en una reseña o en una pregunta al asistente, no se publica ni se manda a un servicio externo: se reemplaza por una etiqueta (RN-42).
+- Como autor, veo mi reseña tal como la escribí; el resto ve la versión anonimizada.
+- Como dueño, veo las reseñas y mis respuestas ya anonimizadas.
+- Como administrador, veo el original al revisar una denuncia (RN-16).
+- La anonimización es de mejor esfuerzo: no garantiza anonimato total, y la web no lo promete.
+
 ## 7. Requisitos no funcionales
 
 | ID | Categoría | Requisito |
