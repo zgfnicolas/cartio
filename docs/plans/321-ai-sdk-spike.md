@@ -99,6 +99,8 @@ Fuentes: documentación oficial cuando se pudo leer, y resúmenes de terceros qu
 | **Gemini** (AI Studio) | Sí | Cifras que no coinciden entre fuentes (por ejemplo 10 por minuto y 250 por día en Flash); las preview son más restrictivas | Sí | **Sí en el plan gratuito, según Google** (el plan pago maneja los datos distinto) | Consola: Rate limits de AI Studio; términos de datos |
 | **Mistral** (Experiment) | Sí, con teléfono verificado, sin tarjeta | Unos 1 por segundo y unos 500.000 tokens por minuto (terceros) | Sí | **Sí por defecto en Experiment; se puede desactivar en Admin Console > Privacy** | Consola: límites por modelo y el interruptor de privacidad |
 
+**OpenRouter, modelos gratuitos (listado público, 2026-12-20):** 14 `:free`, y no hay ninguno de `gpt-oss`. Con herramientas y los más grandes: `z-ai/glm-5.3:free`, `nvidia/nemotron-3-ultra-550b-a55b:free` y `google/gemma-4-31b-it:free`. El listado cambia seguido: se vuelve a leer al armar la cadena (#324).
+
 **Qué decide cada dato:**
 - Un proveedor que **entrena con los datos** solo recibe texto anonimizado (#322) y nunca un historial con datos del cliente ni sus memorias. Hoy son OpenRouter `:free`, Gemini gratuito y Mistral Experiment (hasta desactivar el interruptor).
 - La cuota diaria de Groq (200.000 tokens) alcanza para unas 80 preguntas con el asistente actual. OpenRouter aporta 50 pedidos por día: es respaldo, no capacidad. Con la cadena gratuita completa (Groq, OpenRouter, Gemini, Mistral) se ganan unas cuantas decenas de preguntas por día más, no cientos: alcanza para un portfolio, no para producción real.

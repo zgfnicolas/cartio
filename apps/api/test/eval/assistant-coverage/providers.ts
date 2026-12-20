@@ -32,7 +32,9 @@ export const PROVIDERS: Record<string, ProviderEntry> = {
   openrouter: {
     id: 'openrouter',
     keyEnv: ['OPENROUTER_API_KEY'],
-    defaultModel: 'openai/gpt-oss-120b:free',
+    // No hay gpt-oss gratuito (2026-12-20). Candidatos con herramientas: z-ai/glm-5.3:free,
+    // nvidia/nemotron-3-ultra-550b-a55b:free, google/gemma-4-31b-it:free (el listado público cambia).
+    defaultModel: 'z-ai/glm-5.3:free',
     // Los modelos `:free` de OpenRouter suelen entrenar con los datos: se confirma por modelo.
     trainsOnData: true,
     needsCard: false,
