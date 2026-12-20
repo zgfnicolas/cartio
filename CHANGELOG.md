@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Cambiado
+- Los formularios de contraseña envían con Server Actions y `useActionState` (`#310`, ADR 0014): pedir el enlace de recuperación (`requestPasswordRecovery`) y definir la contraseña con el enlace del mail en `/recuperar-contrasena`, `/definir-contrasena` y `/verificar-email` (`setPassword`). React Hook Form sigue validando en el navegador; el servidor vuelve a validar con los esquemas compartidos, elige la ruta de la API a partir de un valor cerrado, reenvía la IP del cliente (`RNF-08`) y, al guardar la contraseña, borra las cookies de sesión (`RN-20`, `RN-22`). **Verificar en `cartio-dev` que el límite por IP de `/recuperar-contrasena` cuenta por dispositivo antes de pasar a producción.**
+
 ## [0.2.0-beta.4] - 2026-12-20
 
 Sin migraciones en la base de datos. **Desplegar primero la API (Render) y después la web (Vercel)**: la web nueva redirige al login si falta la cookie indicadora que emite la API nueva (ADR 0014).
