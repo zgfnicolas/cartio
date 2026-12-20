@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Cambiado
+- Plan del asistente agéntico (`#320`): `docs/plans/2026-12-20_ai-agent.md` define el spec 19 (AI SDK, catálogo completo de datos, comprensión de la consulta, ranking, repreguntas, cadena de proveedores gratuitos, memoria y anonimización) y sus 14 tickets. Solo documentación.
 - Documentación del modo portfolio (`#318`): `docs/deployment.md` explica cómo dejar la API de producción siempre despierta dentro del plan gratuito de Render (suspender `cartio-api-dev`, monitor externo sobre `/api/health/ready`, control de las 750 horas), cómo volver al modo normal y qué no garantiza.
 
 ## [0.2.0-beta.6] - 2026-12-20
