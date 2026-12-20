@@ -4,6 +4,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.6] - 2026-12-20
+
+Solo documentación: sin cambios de código, de la API ni de la base de datos.
+
 ### Cambiado
 - Documentación de qué corre en el servidor y qué en el navegador (`#314`): `apps/web/README.md` suma una sección con una tabla y los números medidos (36 de 37 `page`/`layout` son Server Components, 3 Server Actions) y corrige la descripción vieja que decía que el servidor no traía datos; el README raíz la referencia y el ADR 0013 marca lo que reemplazó el ADR 0014.
 
