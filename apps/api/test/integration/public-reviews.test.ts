@@ -52,6 +52,7 @@ import {
 } from '../support/fixtures.ts';
 import { TestClock } from '../support/test-clock.ts';
 import { TEST_JWT_SECRET } from '../support/test-session.ts';
+import { redactedReply } from './redacted-columns.ts';
 
 const db = createDb(inject('databaseUrl'));
 const problem = /application\/problem\+json/;
@@ -265,9 +266,12 @@ describe('reseñas públicas y Puntuación', () => {
       .update(reviews)
       .set({ deletedAt: context.clock.now() })
       .where(eq(reviews.id, deleted.id));
-    await db
-      .insert(reviewReplies)
-      .values({ reviewId: newest.id, userId: owner.id, body: 'Gracias' });
+    await db.insert(reviewReplies).values({
+      reviewId: newest.id,
+      userId: owner.id,
+      body: 'Gracias',
+      ...redactedReply({ body: 'Gracias' }),
+    });
     const path = `/api/v1/merchants/${merchant.id}/reviews/management`;
     const token = await tokenFor(owner);
     const get = (query: Record<string, string | number> = {}) =>
@@ -443,6 +447,7 @@ describe('reseñas públicas y Puntuación', () => {
       reviewId: second.id,
       userId: owner.id,
       body: 'Gracias por venir a comer',
+      ...redactedReply({ body: 'Gracias por venir a comer' }),
       createdAt: new Date('2026-12-06T18:00:00.000Z'),
     });
 

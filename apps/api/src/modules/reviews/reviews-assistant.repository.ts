@@ -1,6 +1,7 @@
 import { and, cosineDistance, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { merchants, reviews } from '../../db/schema/index.ts';
+import { REDACTION_VERSION } from '@cartio/shared';
 import { anyWordTsQuery } from '../../db/text-search.ts';
 
 export type ReviewsAssistantSearchFilters = {
@@ -21,6 +22,8 @@ export function createReviewsAssistantRepository(db: Db) {
       const conditions: SQL[] = [
         eq(reviews.status, 'published'),
         isNull(reviews.deletedAt),
+        eq(reviews.redactionVersion, REDACTION_VERSION),
+        isNotNull(reviews.bodyRedacted),
         eq(merchants.active, true),
         ...(filters.merchantId ? [eq(reviews.merchantId, filters.merchantId)] : []),
       ];
@@ -31,8 +34,8 @@ export function createReviewsAssistantRepository(db: Db) {
             reviewId: reviews.id,
             merchantId: merchants.id,
             merchantName: merchants.name,
-            title: reviews.title,
-            body: reviews.body,
+            title: reviews.titleRedacted,
+            body: sql<string>`${reviews.bodyRedacted}`,
             overall: reviews.overall,
             // NULL <=> vector da NULL: la reseña sin embedding no tiene distancia.
             cosineDistance: distance.mapWith((value: unknown) =>

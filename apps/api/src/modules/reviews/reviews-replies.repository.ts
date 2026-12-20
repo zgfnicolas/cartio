@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
+import { REDACTION_VERSION, loadRedactionExceptions, redactText } from './reviews-redaction.ts';
 import {
   merchantMembers,
   merchants,
@@ -70,6 +71,14 @@ const replyColumns = {
 };
 
 function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransaction {
+  // Excepciones del catálogo del comercio al que pertenece la reseña (RN-42, #322).
+  const exceptionsFor = async (reviewId: string) => {
+    const [review] = await tx
+      .select({ merchantId: reviews.merchantId })
+      .from(reviews)
+      .where(eq(reviews.id, reviewId));
+    return review ? loadRedactionExceptions(tx, review.merchantId) : [];
+  };
   return {
     async hasActiveVerifiedUser(userId: string): Promise<boolean> {
       // RN-22, RN-23, RN-27: usuario activo y con email verificado; se bloquea primero el usuario.
@@ -140,6 +149,8 @@ function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransacti
             reviewId: input.reviewId,
             userId: input.userId,
             body: input.body,
+            bodyRedacted: redactText(input.body, await exceptionsFor(input.reviewId)),
+            redactionVersion: REDACTION_VERSION,
             createdAt: input.createdAt,
           })
           .returning(replyColumns);
@@ -162,6 +173,8 @@ function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransacti
         .set({
           userId: input.userId,
           body: input.body,
+          bodyRedacted: redactText(input.body, await exceptionsFor(input.reviewId)),
+          redactionVersion: REDACTION_VERSION,
           editedAt: input.editedAt,
         })
         .where(eq(reviewReplies.reviewId, input.reviewId))

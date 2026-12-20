@@ -108,7 +108,8 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - `menu_items`, `merchants` y `reviews` llevan una columna generada `search_tsv` (`tsvector`, `GENERATED ALWAYS AS … STORED`, nunca se escribe desde la API): `to_tsvector('spanish', f_unaccent(…))` con el nombre (peso A) y la descripción (C) en platos y comercios, y el título (A) y el cuerpo (B) en reseñas. Sin tildes ni mayúsculas, y con el stemmer en español: "milanesas" y "Milanésa" dan el mismo lexema. Las `tags` quedan afuera: son slugs en inglés y siguen en el embedding.
   - Índices GIN sobre `search_tsv` (`ix_menu_items_search`, `ix_merchants_search` y `ix_reviews_search`, este último parcial como el de embeddings: publicadas y no borradas) y GIN de trigramas sobre `f_unaccent(lower(name))` (`ix_menu_items_name_trgm`, `ix_merchants_name_trgm`) para los errores de ortografía.
   - `menu_categories` también lleva `search_tsv` (`to_tsvector('spanish', f_unaccent(name))`, #276), con su GIN (`ix_menu_categories_search`) y su índice de trigramas (`ix_menu_categories_name_trgm`): un plato se encuentra además por el nombre de su categoría ("hamburgesa" → "Hamburguesas"). Una coincidencia en el nombre del plato pesa más que una en la categoría.
-  - Si cambia la expresión de `search_tsv`, una columna generada no se recalcula sola: se hace con una migración que crea la columna nueva, copia y borra la vieja (expand/contract).
+  - La migración 0009 (#322) hizo una excepción a lo que sigue: como `reviews` es chica, borra y recrea `search_tsv` y su índice en una sola migración en lugar de expand/contract. Mientras corre, la tabla queda bloqueada unos segundos.
+- Si cambia la expresión de `search_tsv`, una columna generada no se recalcula sola: se hace con una migración que crea la columna nueva, copia y borra la vieja (expand/contract).
   - Los índices de trigramas existen, pero el filtro por `word_similarity(...) >= umbral` no los usa; con el catálogo actual no importa. Si crece, hay que pasar al operador `<%` con `pg_trgm.word_similarity_threshold` fijado en la transacción.
 - **Tipos de comercio:** `merchant_types.slug` va en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.
 - **Puntuación cacheada (RN-14):** `score_sum` + `review_count` guardan siempre la suma y la cantidad de reseñas publicadas. La **Puntuación** es `score_sum / review_count`. "Nuevo" (menos de 3) se decide al mostrar. El **Puntaje ajustado** de RN-15 se calcula al consultar. Lo mantiene el servicio en la misma transacción que cambia la reseña.
@@ -314,7 +315,9 @@ Hay un único pendiente por cliente y comercio: `UNIQUE (customer_id, merchant_i
 | hidden_at, hidden_by, hidden_reason | TIMESTAMPTZ, UUID (FK users), TEXT | Sí | Quién la ocultó, cuándo y por qué |
 | deleted_at | TIMESTAMPTZ | Sí | Borrada por su autor o por su baja (RN-13, RN-23): no se ve ni cuenta. Sigue ocupando su visita (RN-11) |
 | embedding | vector(384) | Sí | Para el asistente; se recalcula al editar |
-| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (título y cuerpo) |
+| title_redacted, body_redacted | TEXT | Sí | Versión anonimizada de `title` y `body` (RN-42, #322). Es la única que ven el público, el dueño, el asistente y los embeddings; el original es del autor y de la moderación |
+| redaction_version | SMALLINT | No | Versión de las reglas con que se anonimizó (`REDACTION_VERSION`); 0 si todavía no se procesó. Una fila con versión menor a la vigente no se muestra ni se indexa (falla cerrado) |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente: sale de `title_redacted` (peso A) y `body_redacted` (B), nunca del original |
 | created_at, edited_at | TIMESTAMPTZ | No / Sí | RN-12, RN-13 |
 
 El servicio garantiza, porque la base no puede, que haya al menos un producto reseñado por reseña y que se respeten las ventanas de 7 días y de 48 h.
@@ -322,7 +325,8 @@ El servicio garantiza, porque la base no puede, que haya al menos un producto re
 ### `review_photos`, `review_replies` y `review_flags`
 
 - **`review_photos`:** hasta 3 por reseña (`sort_order` de 0 a 2). La columna `url` guarda la **ruta** del objeto que firmó la API (`reviews/<review_id>/<uuid>.<ext>`), no una URL: la URL pública del bucket la arma la API al responder, igual que con `users.photo_url` (RN-17, #62).
-- **`review_replies`:** una por reseña, del dueño (RN-18). La columna `user_id` registra al dueño que creó o editó por última vez la respuesta, la autorización consulta `merchant_members` (RN-20) y el borrado de la respuesta es físico.
+- **`review_replies`:** una por reseña, del dueño (RN-18). La columna `user_id` registra al dueño que creó o editó por última vez la respuesta, la autorización consulta `merchant_members` (RN-20) y el borrado de la respuesta es físico. Lleva `body_redacted` y `redaction_version` con el mismo criterio que las reseñas (RN-42): sin la versión vigente la respuesta no se muestra.
+- **`review_menu_items`:** `custom_name_redacted` y `comment_redacted` son la versión anonimizada del nombre libre y del comentario del plato (RN-42); se muestran solo si la reseña tiene la versión vigente.
 - **`review_flags`:**
   - una denuncia por usuario y reseña (RN-16);
   - el CHECK queda en `(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)`.

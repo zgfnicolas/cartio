@@ -22,6 +22,7 @@ import { createMerchantAssistantService } from '../../src/modules/merchants/merc
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
 import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+import { redactedReview } from './redacted-columns.ts';
 
 const db = createDb(inject('databaseUrl'));
 const queryVector = [1, ...Array<number>(383).fill(0)];
@@ -94,6 +95,7 @@ async function createTestReview(
       body: ' '.repeat(90),
       embedding: queryVector,
       ...overrides,
+      ...redactedReview({ body: ' '.repeat(90), ...overrides }),
     })
     .returning();
   if (!review) throw new Error('No se pudo crear la reseña de prueba');
