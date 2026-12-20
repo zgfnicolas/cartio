@@ -87,6 +87,22 @@ Decisión para #323: al proveedor se le manda el esquema sin restricciones de ra
 - **Conclusión:** el pico máximo con todo (469 MB) queda en el umbral de 470 MB **sin contar** el pool de conexiones, las respuestas en vuelo ni los datos del asistente, que no están en esta prueba. El umbral no está asegurado. Mitigaciones a evaluar en #323: importar solo el paquete del proveedor configurado (`import()` dinámico en lugar de cargar los cuatro), cargar el modelo bajo demanda con `EMBEDDINGS_PRELOAD=false`, y medir el servidor real con la base.
 - **Límite:** no se midió en Render (decisión del usuario: no gastar horas del plan gratuito). La medición real queda como criterio de aceptación de #323.
 
+## Fase 3: proveedores (consulta del 2026-12-20)
+
+Fuentes: documentación oficial cuando se pudo leer, y resúmenes de terceros que coinciden entre sí cuando no. **Nada de esta tabla se toma como definitivo hasta confirmarlo en la consola de cada cuenta**: marcado "consola" donde falta.
+
+| Proveedor | Gratis sin tarjeta | Límites (modelo de referencia) | Herramientas y JSON | Entrena con los datos | Confirmar |
+|---|---|---|---|---|---|
+| **Groq** | Sí | `gpt-oss-120b`: 30 por minuto, 1.000 por día, 8.000 tokens por minuto, 200.000 por día; por organización | Sí (la validación de argumentos la hace el servidor: ver fase 1b) | No para el plan gratuito, según su política | Consola: Limits. Una guía menciona un recorte a 100 pedidos por modelo desde el 14/12/2026 |
+| **OpenRouter** `:free` | Sí | 20 por minuto; 50 por día, o 1.000 con 10 USD de créditos comprados alguna vez; los intentos fallidos cuentan | Según el modelo | **Según el proveedor del modelo; los gratuitos suelen entrenar.** Desactivarlo puede dejar sin modelos disponibles | Consola: qué modelos `:free` tienen herramientas y su política de datos |
+| **Cerebras** | **No** | Crédito de prueba de 5 USD con tarjeta, vence a los 30 días; con él, 5 por minuto y 1.000.000 de tokens por día | Sí | No | Apagado en la cadena; solo se mide si el usuario carga crédito |
+| **Gemini** (AI Studio) | Sí | Cifras que no coinciden entre fuentes (por ejemplo 10 por minuto y 250 por día en Flash); las preview son más restrictivas | Sí | **Sí en el plan gratuito, según Google** (el plan pago maneja los datos distinto) | Consola: Rate limits de AI Studio; términos de datos |
+| **Mistral** (Experiment) | Sí, con teléfono verificado, sin tarjeta | Unos 1 por segundo y unos 500.000 tokens por minuto (terceros) | Sí | **Sí por defecto en Experiment; se puede desactivar en Admin Console > Privacy** | Consola: límites por modelo y el interruptor de privacidad |
+
+**Qué decide cada dato:**
+- Un proveedor que **entrena con los datos** solo recibe texto anonimizado (#322) y nunca un historial con datos del cliente ni sus memorias. Hoy son OpenRouter `:free`, Gemini gratuito y Mistral Experiment (hasta desactivar el interruptor).
+- La cuota diaria de Groq (200.000 tokens) alcanza para unas 80 preguntas con el asistente actual. OpenRouter aporta 50 pedidos por día: es respaldo, no capacidad. Con la cadena gratuita completa (Groq, OpenRouter, Gemini, Mistral) se ganan unas cuantas decenas de preguntas por día más, no cientos: alcanza para un portfolio, no para producción real.
+
 ## Aceptación
 
 Los criterios del issue #321: versión de `ai` fijada y compatibilidad comprobada; memoria medida; tabla por proveedor verificada; una corrida por modelo candidato; ADR 0015 escrito y ADR 0006 actualizado.
