@@ -1,13 +1,22 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import EmailVerificationPage, { metadata } from '../../../app/verificar-email/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import { stubServerActionApi } from '../../../test/server-actions';
+
+const setCookie = vi.fn();
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+  cookies: () => Promise.resolve({ set: setCookie }),
+}));
+
+stubServerActionApi();
 
 const validToken = 'Ab3_-'.repeat(8) + 'xyz';
 const expiredHeading = 'El enlace de verificación no es válido o venció';

@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const serverOnlyModules = [
   'server-api',
+  'client-ip',
   'prefetch-merchants',
   'prefetch-merchant-profile',
   'merchants-prefetch',
