@@ -16,7 +16,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 | Datos | seed de demo | seed de demo | el mismo seed de demo: Cartio es una app demo sin usuarios reales, así que producción también lleva datos ficticios |
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
-- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes. La de producción se mantiene despierta de 08:00 a 24:00 (Argentina) con `.github/workflows/render-keepalive.yml`, un ping cada 10 min a `/api/health/ready` por el rewrite de Vercel (unas 490 h al mes, para dejar horas a la de prueba); de noche duerme. Es de mejor esfuerzo: GitHub puede demorar o saltarse una ejecución, desactiva los workflows programados tras 60 días sin actividad en el repo y el primer ping con la API dormida da una corrida en rojo (503), que es esperable. El workflow corre solo desde `develop` y se puede lanzar a mano (`workflow_dispatch`).
+- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes. Para dejar producción siempre despierta, ver [Modo portfolio](#modo-portfolio-producción-siempre-despierta). La de producción se mantiene despierta de 08:00 a 24:00 (Argentina) con `.github/workflows/render-keepalive.yml`, un ping cada 10 min a `/api/health/ready` por el rewrite de Vercel (unas 490 h al mes, para dejar horas a la de prueba); de noche duerme. Es de mejor esfuerzo: GitHub puede demorar o saltarse una ejecución, desactiva los workflows programados tras 60 días sin actividad en el repo y el primer ping con la API dormida da una corrida en rojo (503), que es esperable. El workflow corre solo desde `develop` y se puede lanzar a mano (`workflow_dispatch`).
 - **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. Render `cartio-api` (producción) despliega desde `main` desde el 2026-12-14 (#206), y `cartio-api-dev` (prueba), desde `develop`. Cada entorno tiene su API y su base.
 
 ## Acceso del equipo
@@ -85,6 +85,20 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
   4. Con 503 en `/ready` y la API arriba, revisá si Supabase está pausado (ver la sección de Supabase).
   5. Antes de una demo, despertá el servicio con `/api/health/ready` unos minutos antes.
 - **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
+
+### Modo portfolio: producción siempre despierta
+Para tener la app publicada sin fecha de fin (por ejemplo, en un portfolio) con los planes gratuitos. Condiciones y números verificados el 2026-12-20; antes de apoyarte en ellos, confirmalos en el panel de Render, porque el plan gratuito puede cambiar.
+
+- **La cuenta:** las 750 horas por mes las comparten todos los servicios gratuitos del workspace. Un mes de 31 días tiene 744 h: una sola API despierta las 24 h entra con 6 h de margen (en uno de 30 días, 720 h). Con dos APIs despiertas no alcanza. Por eso en este modo solo `cartio-api` consume horas.
+- **Pasos:**
+  1. En Render, suspender `cartio-api-dev` (Settings › Suspend). No se borra: una API suspendida no consume horas. Mientras esté suspendida, `cartio-dev.vercel.app` no funciona y Render no despliega `develop`.
+  2. En un monitor externo gratuito (UptimeRobot, cron-job.org u otro), un chequeo `GET https://cartio-ar.vercel.app/api/health/ready` cada 5 min, con la respuesta `200` como esperada. Pasa por el rewrite de Vercel y llega a Render, igual que el ping del workflow. Render duerme a los 15 min sin tráfico, así que cada 5 o 10 min alcanza.
+  3. Dejar `.github/workflows/render-keepalive.yml` como respaldo: no se puede confiar en él solo, porque GitHub saltea ejecuciones y desactiva los workflows programados tras 60 días sin actividad en el repo.
+  4. Después de la primera semana, mirar en el panel de Render las horas gratuitas consumidas y confirmar que no se acercan a 750.
+- **Efecto en la base:** `/api/health/ready` consulta la base de datos, así que el ping también genera actividad en Supabase. Es probable que evite la pausa por inactividad del plan gratuito, pero no está verificado: confirmalo en la sección de Supabase.
+- **Volver al modo normal:** reanudar `cartio-api-dev` en Render (Resume) y desplegar `develop`; pausar el chequeo del monitor o dejarlo solo en horario de uso (unas 490 h al mes con 08:00 a 24:00, lo que deja unas 250 h a la API de prueba).
+- **Lo que no garantiza:** Render puede reiniciar una instancia gratuita cuando quiera (deploys, mantenimiento) y ese primer pedido tarda como un arranque en frío; la web igual avisa y reintenta hasta 90 s (ver Arranque en frío). Tampoco cubre los cambios en las condiciones del plan gratuito de Render o de Supabase, ni los límites de Groq para el asistente.
+- **Alternativa de pago:** una instancia Render Starter no duerme y no depende de las horas gratuitas. El proyecto de curso usaba solo servicios gratuitos; para un portfolio es una decisión de la persona dueña.
 
 ## Vercel (web)
 
