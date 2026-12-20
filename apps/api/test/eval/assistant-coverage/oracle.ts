@@ -20,13 +20,20 @@ import type {
   MerchantPaymentMethod,
   MerchantService,
   MerchantType,
+  MealTime,
+  Occasion,
   RankSpec,
   ReviewAspect,
+  ReviewTag,
+  ServiceMode,
+  WaitTime,
 } from './types.ts';
 
 /** Reseñas mínimas que tienen que haber informado un aspecto para que su promedio cuente. */
 export const MIN_ASPECT_REVIEWS = 3;
 const MINUTES_PER_DAY = 24 * 60;
+const RECENT_REVIEW_DAYS = 90;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const DEFAULT_IDEAL_SIZE = 3;
 
@@ -55,6 +62,18 @@ export type MerchantFacts = {
   /** Promedio por aspecto; falta el aspecto que informaron menos de `MIN_ASPECT_REVIEWS` reseñas. */
   aspects: Partial<Record<ReviewAspect, number>>;
   hasReward: boolean;
+  cheapestRewardStamps: number | null;
+  /** Reseñas publicadas del comercio; con menos de `MIN_ASPECT_REVIEWS` ninguna proporción cuenta. */
+  publishedReviews: number;
+  tagShare: Partial<Record<ReviewTag, number>>;
+  occasionShare: Partial<Record<Occasion, number>>;
+  mealTimeShare: Partial<Record<MealTime, number>>;
+  serviceModeShare: Partial<Record<ServiceMode, number>>;
+  /** Proporción por tramo de espera entre las reseñas que la informaron (`undefined` si son pocas). */
+  waitShare: Partial<Record<WaitTime, number>>;
+  medianSpendPerPersonCents: number | null;
+  wouldReturnShare: number | null;
+  recentReviews: number;
 };
 
 export type DishFacts = {
@@ -83,6 +102,38 @@ export type Acceptable = {
   /** Los primeros según el orden pedido (ids de platos o de comercios, según el objetivo). */
   ideal: readonly string[];
 };
+
+/** Proporción de cada valor entre las reseñas que lo informaron; vacío si fueron muy pocas. */
+function shares<Value extends string>(
+  values: readonly (Value | null | undefined)[],
+): Partial<Record<Value, number>> {
+  const reported = values.filter((value): value is Value => value !== null && value !== undefined);
+  if (reported.length < MIN_ASPECT_REVIEWS) return {};
+  const result: Partial<Record<Value, number>> = {};
+  for (const value of reported) result[value] = (result[value] ?? 0) + 1 / reported.length;
+  return result;
+}
+
+function median(values: readonly number[]): number | null {
+  if (values.length < MIN_ASPECT_REVIEWS) return null;
+  const sorted = values.toSorted((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[middle] ?? null)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+}
+
+/**
+ * Lo que una etiqueta de dieta implica aunque el seed no la cargue: un plato vegano es vegetariano
+ * y no lleva lactosa. Sin esto, "algo vegetariano" dejaría afuera platos que lo son.
+ */
+const IMPLIED_TAGS: Partial<Record<MenuItemTag, readonly MenuItemTag[]>> = {
+  vegan: ['vegetarian', 'lactose_free'],
+};
+
+function withImpliedTags(tags: readonly MenuItemTag[]): MenuItemTag[] {
+  return [...new Set(tags.flatMap((tag) => [tag, ...(IMPLIED_TAGS[tag] ?? [])]))];
+}
 
 const published = (row: {
   status?: string | null | undefined;
@@ -118,6 +169,22 @@ export function buildWorld(seed: SeedData, now: Date): World {
       }
     }
     const location = row.location;
+    const reviews = reviewsByMerchant.get(id) ?? [];
+    const enough = reviews.length >= MIN_ASPECT_REVIEWS;
+    const tagShare: Partial<Record<ReviewTag, number>> = {};
+    if (enough) {
+      for (const review of reviews) {
+        for (const tag of (review.tags ?? []) as ReviewTag[]) {
+          tagShare[tag] = (tagShare[tag] ?? 0) + 1 / reviews.length;
+        }
+      }
+    }
+    const wouldReturn = reviews.flatMap((review) =>
+      typeof review.wouldReturn === 'boolean' ? [review.wouldReturn] : [],
+    );
+    const rewards = seed.rewards.filter(
+      (reward) => reward.merchantId === id && reward.active !== false,
+    );
     merchants.set(id, {
       id,
       name: row.name,
@@ -139,7 +206,29 @@ export function buildWorld(seed: SeedData, now: Date): World {
       isNew: summary.isNew,
       adjustedScore: adjustedScore(row.scoreSum ?? 0, row.reviewCount ?? 0, merchantAverage),
       aspects,
-      hasReward: seed.rewards.some((reward) => reward.merchantId === id && reward.active !== false),
+      hasReward: rewards.length > 0,
+      cheapestRewardStamps:
+        rewards.length > 0 ? Math.min(...rewards.map((reward) => reward.stampCost)) : null,
+      publishedReviews: reviews.length,
+      tagShare,
+      occasionShare: shares(reviews.map((review) => review.occasion as Occasion | null)),
+      mealTimeShare: shares(reviews.map((review) => review.mealTime as MealTime | null)),
+      serviceModeShare: shares(reviews.map((review) => review.serviceMode as ServiceMode | null)),
+      waitShare: shares(reviews.map((review) => review.waitTime as WaitTime | null)),
+      medianSpendPerPersonCents: median(
+        reviews.flatMap((review) =>
+          typeof review.spendPerPersonCents === 'number' ? [review.spendPerPersonCents] : [],
+        ),
+      ),
+      wouldReturnShare:
+        wouldReturn.length >= MIN_ASPECT_REVIEWS
+          ? wouldReturn.filter(Boolean).length / wouldReturn.length
+          : null,
+      recentReviews: reviews.filter(
+        (review) =>
+          review.createdAt !== undefined &&
+          now.getTime() - review.createdAt.getTime() <= RECENT_REVIEW_DAYS * MS_PER_DAY,
+      ).length,
     });
   }
 
@@ -159,7 +248,7 @@ export function buildWorld(seed: SeedData, now: Date): World {
       name: item.name,
       text: normalizeForEval(`${item.name} ${category} ${item.description ?? ''}`),
       nameAndCategory: normalizeForEval(`${item.name} ${category}`),
-      tags: (item.tags ?? []) as MenuItemTag[],
+      tags: withImpliedTags((item.tags ?? []) as MenuItemTag[]),
       priceCents: item.priceCents,
       adjustedScore: adjustedScore(item.scoreSum ?? 0, item.reviewCount ?? 0, dishAverage),
     };
@@ -220,7 +309,30 @@ function merchantPasses(
       (userLocation !== undefined &&
         distanceMeters(userLocation, merchant.location) <= hard.withinMeters)) &&
     (hard.hasReward === undefined || merchant.hasReward === hard.hasReward) &&
-    (hard.isNew === undefined || merchant.isNew === hard.isNew)
+    (hard.rewardMaxStamps === undefined ||
+      (merchant.cheapestRewardStamps !== null &&
+        merchant.cheapestRewardStamps <= hard.rewardMaxStamps)) &&
+    (hard.isNew === undefined || merchant.isNew === hard.isNew) &&
+    (hard.reviewTag === undefined ||
+      (merchant.tagShare[hard.reviewTag.value] ?? 0) >= hard.reviewTag.minShare) &&
+    (hard.occasion === undefined ||
+      (merchant.occasionShare[hard.occasion.value] ?? 0) >= hard.occasion.minShare) &&
+    (hard.mealTime === undefined ||
+      (merchant.mealTimeShare[hard.mealTime.value] ?? 0) >= hard.mealTime.minShare) &&
+    (hard.serviceMode === undefined ||
+      (merchant.serviceModeShare[hard.serviceMode.value] ?? 0) >= hard.serviceMode.minShare) &&
+    (hard.wait === undefined ||
+      (Object.keys(merchant.waitShare).length > 0 &&
+        hard.wait.within.reduce((total, tier) => total + (merchant.waitShare[tier] ?? 0), 0) >=
+          hard.wait.minShare)) &&
+    (hard.maxSpendPerPersonCents === undefined ||
+      (merchant.medianSpendPerPersonCents !== null &&
+        merchant.medianSpendPerPersonCents <= hard.maxSpendPerPersonCents)) &&
+    (hard.wouldReturnShare === undefined ||
+      (merchant.wouldReturnShare !== null && merchant.wouldReturnShare >= hard.wouldReturnShare)) &&
+    (hard.minRecentReviews === undefined || merchant.recentReviews >= hard.minRecentReviews) &&
+    (hard.nearPlace === undefined ||
+      distanceMeters(hard.nearPlace.location, merchant.location) <= hard.nearPlace.radiusMeters)
   );
 }
 

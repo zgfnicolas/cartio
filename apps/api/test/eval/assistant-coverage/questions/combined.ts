@@ -48,6 +48,77 @@ export const combinedQuestions: readonly CoverageQuestion[] = [
     merchant({ types: ['ice_cream_shop'], openNow: true, services: ['delivery'] }),
     { userLocation: COSTANERA, rank: { by: 'distance' } },
   ),
+  recommend(
+    'cb08',
+    'combined',
+    'un café con wifi para trabajar, abierto ahora',
+    merchant({
+      types: ['cafe'],
+      services: ['wifi'],
+      openNow: true,
+      reviewTag: { value: 'work_friendly', minShare: 0.2 },
+    }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'cb09',
+    'combined',
+    'un restaurante económico para una cita',
+    merchant({
+      types: ['restaurant'],
+      priceRanges: [1, 2, 3],
+      occasion: { value: 'couple', minShare: 0.2 },
+    }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'cb10',
+    'combined',
+    'algo vegano cerca mío por menos de $8.000',
+    dish({ dietary: ['vegan'], maxPriceCents: 800_000, withinMeters: 2_500 }),
+    { userLocation: PLAZA, supportedToday: false },
+  ),
+  recommend(
+    'cb11',
+    'combined',
+    'rápido, abierto ahora y con buena atención',
+    merchant({
+      openNow: true,
+      wait: { within: ['under_10', 'from_10_to_20'], minShare: 0.7 },
+      aspect: { name: 'service', min: 4 },
+    }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'cb12',
+    'combined',
+    'para ir en familia, que acepte crédito y tenga estacionamiento',
+    merchant({
+      services: ['parking'],
+      paymentMethods: ['credit'],
+      occasion: { value: 'family', minShare: 0.2 },
+    }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'cb13',
+    'combined',
+    'sin gluten, barato y abierto el domingo a la noche',
+    dish({ dietary: ['gluten_free'], maxPriceCents: 800_000, at: { day: 0, time: '21:00' } }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'cb14',
+    'combined',
+    'una heladería con delivery, abierta ahora y con 4 o más de puntaje',
+    merchant({ types: ['ice_cream_shop'], services: ['delivery'], openNow: true, minScore: 4 }),
+  ),
+  recommend(
+    'cb15',
+    'combined',
+    'un lugar con wifi, estacionamiento y que acepte débito',
+    merchant({ services: ['wifi', 'parking'], paymentMethods: ['debit'] }),
+  ),
 ];
 
 export const negationQuestions: readonly CoverageQuestion[] = [
@@ -81,6 +152,34 @@ export const negationQuestions: readonly CoverageQuestion[] = [
     merchant({ types: ['fast_food'] }),
     { exclude: { dishKeywords: ['hamburguesa'] } },
   ),
+  recommend(
+    'ng07',
+    'negation',
+    'algo para comer pero que no sea comida rápida ni helado',
+    merchant({}),
+    { exclude: { types: ['fast_food', 'ice_cream_shop'] } },
+  ),
+  recommend(
+    'ng08',
+    'negation',
+    'algo vegetariano pero sin lactosa',
+    dish({ dietary: ['vegetarian', 'lactose_free'] }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'ng09',
+    'negation',
+    'un postre sin gluten',
+    dish({ categoryKeywords: ['postre'], dietary: ['gluten_free'] }),
+    { supportedToday: false },
+  ),
+  recommend(
+    'ng10',
+    'negation',
+    'una pizza pero no vegetariana',
+    dish({ dishKeywords: ['pizza'] }),
+    { exclude: { dietary: ['vegetarian'] } },
+  ),
 ];
 
 export const superlativeQuestions: readonly CoverageQuestion[] = [
@@ -113,5 +212,29 @@ export const superlativeQuestions: readonly CoverageQuestion[] = [
     'la heladería más cercana',
     merchant({ types: ['ice_cream_shop'] }),
     { userLocation: PLAZA, rank: { by: 'distance' } },
+  ),
+  recommend('sp08', 'superlative', 'la mejor panadería', merchant({ types: ['bakery'] }), {
+    rank: { by: 'score' },
+  }),
+  recommend('sp09', 'superlative', 'el plato vegano más barato', dish({ dietary: ['vegan'] }), {
+    rank: { by: 'price_asc' },
+    supportedToday: false,
+  }),
+  recommend('sp10', 'superlative', 'la empanada más barata', dish({ dishKeywords: ['empanada'] }), {
+    rank: { by: 'price_asc' },
+  }),
+  recommend(
+    'sp11',
+    'superlative',
+    'el café mejor puntuado que acepte transferencia',
+    merchant({ types: ['cafe'], paymentMethods: ['transfer'] }),
+    { rank: { by: 'score' } },
+  ),
+  recommend(
+    'sp12',
+    'superlative',
+    'la heladería mejor puntuada abierta ahora',
+    merchant({ types: ['ice_cream_shop'], openNow: true }),
+    { rank: { by: 'score' } },
   ),
 ];

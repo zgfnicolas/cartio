@@ -14,6 +14,11 @@ export const PLAZA: MerchantLocation = { latitude: -27.4691, longitude: -58.8306
 /** Un punto de la Costanera, al oeste del centro. */
 export const COSTANERA: MerchantLocation = { latitude: -27.4626, longitude: -58.8426 };
 
+/** Zona del puerto, sobre la Costanera (Café del Puerto está en esta punta). */
+export const PUERTO: MerchantLocation = { latitude: -27.464, longitude: -58.838 };
+/** Peatonal Junín, donde están la parrilla y varios locales céntricos. */
+export const PEATONAL: MerchantLocation = { latitude: -27.4676, longitude: -58.8346 };
+
 type RecommendOptions = {
   exclude?: ExcludeSpec;
   rank?: RankSpec;

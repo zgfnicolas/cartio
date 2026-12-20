@@ -33,6 +33,16 @@ export const VARIABLE_DIMENSIONS = [
   'hours',
   'services',
   'payment',
+  'review_aspects',
+  'review_tags',
+  'occasion',
+  'meal_time',
+  'wait',
+  'spend',
+  'rewards',
+  'novelty',
+  'popularity',
+  'places',
 ] as const;
 
 /** Preguntas que mezclan variables o miden otra habilidad: no son una variable del catálogo. */
@@ -53,6 +63,22 @@ export type CoverageDimension =
   (typeof VARIABLE_DIMENSIONS)[number] | (typeof SKILL_DIMENSIONS)[number];
 
 export const MIN_QUESTIONS_PER_DIMENSION = 5;
+
+export type ReviewTag =
+  | 'friendly_staff'
+  | 'fast'
+  | 'generous_portions'
+  | 'good_value'
+  | 'nice_ambience'
+  | 'family_friendly'
+  | 'work_friendly';
+export type Occasion = 'solo' | 'couple' | 'family' | 'friends' | 'work';
+export type MealTime = 'breakfast' | 'lunch' | 'afternoon_snack' | 'dinner' | 'late_night';
+export type WaitTime = 'under_10' | 'from_10_to_20' | 'from_20_to_40' | 'over_40';
+export type ServiceMode = 'dine_in' | 'takeaway' | 'delivery';
+
+/** Un valor que aparece en al menos `minShare` (0 a 1) de las reseñas que lo informaron. */
+export type ShareSpec<Value extends string> = { value: Value; minShare: number };
 
 export type ReviewAspect = 'food' | 'service' | 'ambience' | 'cleanliness' | 'valueForMoney';
 
@@ -90,7 +116,24 @@ export type HardSpec = {
   /** Distancia máxima en metros al punto `userLocation` de la pregunta. */
   withinMeters?: number;
   hasReward?: boolean;
+  /** Tiene una recompensa activa que cuesta como mucho esta cantidad de sellos. */
+  rewardMaxStamps?: number;
   isNew?: boolean;
+  /** Etiqueta de reseña que aparece en al menos `minShare` de las reseñas publicadas. */
+  reviewTag?: ShareSpec<ReviewTag>;
+  occasion?: ShareSpec<Occasion>;
+  mealTime?: ShareSpec<MealTime>;
+  serviceMode?: ShareSpec<ServiceMode>;
+  /** Espera: al menos `minShare` de las reseñas que la informaron caen en estos tramos. */
+  wait?: { within: readonly WaitTime[]; minShare: number };
+  /** Mediana del gasto por persona de las reseñas que lo informaron, como máximo, en centavos. */
+  maxSpendPerPersonCents?: number;
+  /** Al menos `minShare` de las reseñas que lo informaron dicen que volverían. */
+  wouldReturnShare?: number;
+  /** Reseñas publicadas en los últimos 90 días, como mínimo. */
+  minRecentReviews?: number;
+  /** Cerca de un lugar con nombre (Costanera, Peatonal Junín…), sin que la persona comparta su ubicación. */
+  nearPlace?: { location: MerchantLocation; radiusMeters: number };
 };
 
 /** Lo que la persona no quiere. */
