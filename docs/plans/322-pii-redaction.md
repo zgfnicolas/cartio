@@ -78,6 +78,30 @@ Una reseña, una respuesta del dueño o una pregunta al asistente pueden traer u
    - Test de integración que siembra reseñas con datos personales, serializa la salida de cada herramienta del asistente, de la API pública y del listado del dueño, y comprueba que ningún detector encuentra nada.
    - RN-42 y HU-29 en `docs/`, `docs/data_model.md`, `docs/roles.md` (quién ve el original), GLOSSARY.md, `docs/sad.md`, `docs/deployment.md` y CHANGELOG.
 
+## Resultado de la fase 1 (módulo puro)
+
+`packages/shared/src/redaction`, exportado desde `@cartio/shared`. Sin dependencias; 131 tests de `shared` pasan, y también `npm run lint`, el typecheck y el build.
+
+| Medida | Resultado | Meta |
+|---|---|---|
+| Recall de datos estructurados (mail, teléfono, documento, tarjeta, enlace, usuario) | 100 % de 79 datos | 98 % o más |
+| Recall de direcciones personales | 100 % de 9 | informado |
+| Nombres: recall y precisión | 100 % de 26 y 100 % | informados |
+| Falsos positivos en frases limpias | 0 de 110 | 2 % o menos |
+| **Fuera de muestra** (conjunto aparte, sin ajustar los detectores) | 16 de 21 datos; 2 falsos positivos de 16 | informado |
+
+**Cómo leer estos números:** el primer conjunto (`redaction.cases.test.ts`, 200 frases) se escribió mientras se ajustaban los detectores, así que el 100 % es optimista. El conjunto aparte (`redaction.holdout.test.ts`) lo escribió después, sin tocar los detectores: todos los casos que no se marcaron como difíciles pasaron, y fallan solo los 7 **límites conocidos**, que quedan escritos y probados para que, si uno se arregla, el test avise:
+
+- ofuscación con "at" y "dot" sin paréntesis;
+- mail sin dominio de primer nivel (`juan@gmail`);
+- dirección con "al" entre la calle y el número ("Libertad al 1200");
+- documento escrito con letras;
+- nombres fuera de la lista de nombres comunes;
+- un número de pedido con la palabra "número" delante, que se lee como teléfono local;
+- un nombre famoso que no es una persona de la reseña ("Roberto Carlos").
+
+Por eso la anonimización es una **reducción de riesgo, no una garantía**: lo estructurado se tacha casi siempre, lo demás es de mejor esfuerzo. La documentación (RN-42, HU-29) lo dice así y no promete anonimato total.
+
 ## Qué necesito de vos
 
 - **Fase 2:** confirmación para generar la migración. En local se prueba con la base de Testcontainers.
