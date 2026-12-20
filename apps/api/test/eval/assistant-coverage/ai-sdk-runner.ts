@@ -2,10 +2,22 @@
 // modelos usan bien las herramientas del asistente con `generateText`, sin planificar ni repreguntar
 // (eso llega con #331 y #333). Se compara abstención y recomendación, no repreguntas.
 import type { MerchantLocation } from '@cartio/shared';
-import { generateText, isStepCount, jsonSchema, Output, tool, type LanguageModel } from 'ai';
+import {
+  generateText,
+  hasToolCall,
+  isStepCount,
+  jsonSchema,
+  NoObjectGeneratedError,
+  Output,
+  tool,
+  type LanguageModel,
+} from 'ai';
 import { z } from 'zod';
 import type { Db } from '../../../src/db/client.ts';
-import { assistantModelAnswerSchema } from '../../../src/modules/assistant/assistant-answer.schema.ts';
+import {
+  assistantModelAnswerSchema,
+  type AssistantModelAnswer,
+} from '../../../src/modules/assistant/assistant-answer.schema.ts';
 import { ASSISTANT_SYSTEM_PROMPT } from '../../../src/modules/assistant/assistant-prompt.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import {
@@ -51,6 +63,12 @@ export function relaxJsonSchema(node: unknown): unknown {
 
 type SpikeOptions = {
   model: LanguageModel;
+  /**
+   * `output`: respuesta con el formato de salida estructurada del proveedor (`Output.object`).
+   * `tool`: la respuesta final es una herramienta `responder`, que cualquier modelo con herramientas
+   * puede llamar aunque su proveedor no soporte `response_format`.
+   */
+  answerMode?: 'output' | 'tool';
   /** Texto para el reporte: `proveedor/modelo`. */
   label: string;
 };
@@ -70,10 +88,20 @@ function errorInfo(error: unknown): {
   };
   // `RetryError` envuelve el último error: se mira ese.
   const inner = (candidate.lastError ?? error) as typeof candidate;
+  if (NoObjectGeneratedError.isInstance(error)) {
+    // Lo que el modelo devolvió en lugar del objeto: sirve para saber si no soporta el formato.
+    return {
+      reason: error.name,
+      detail: `finishReason=${error.finishReason} · texto=${(error.text ?? '').replaceAll(/\s+/g, ' ').slice(0, 300)}`,
+    };
+  }
   if (inner.statusCode === 429) {
     const retryAfter = Number(inner.responseHeaders?.['retry-after']);
     return {
       reason: 'provider_rate_limited',
+      ...(inner.responseBody && {
+        detail: inner.responseBody.replaceAll(/\s+/g, ' ').slice(0, 300),
+      }),
       ...(Number.isFinite(retryAfter) && { retryAfterSeconds: retryAfter }),
     };
   }
@@ -84,7 +112,15 @@ function errorInfo(error: unknown): {
   };
 }
 
-export function createAiSdkRunner(db: Db, { model, label }: SpikeOptions): AssistantRunner {
+const ANSWER_TOOL = 'responder';
+const ANSWER_TOOL_INSTRUCTION = `
+
+Cuando termines de buscar, respondé SIEMPRE llamando a la herramienta ${ANSWER_TOOL} con el JSON de la respuesta final; no escribas la respuesta como texto.`;
+
+export function createAiSdkRunner(
+  db: Db,
+  { model, label, answerMode = 'output' }: SpikeOptions,
+): AssistantRunner {
   const tools = createEvalTools(db);
 
   return {
@@ -101,7 +137,7 @@ export function createAiSdkRunner(db: Db, { model, label }: SpikeOptions): Assis
           tool({
             description: definition.description,
             inputSchema: jsonSchema(
-              relaxJsonSchema(z.toJSONSchema(definition.parameters)) as Parameters<
+              relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })) as Parameters<
                 typeof jsonSchema
               >[0],
             ),
@@ -117,19 +153,61 @@ export function createAiSdkRunner(db: Db, { model, label }: SpikeOptions): Assis
       );
 
       try {
+        const useTool = answerMode === 'tool';
         const result = await generateText({
           model,
-          system: ASSISTANT_SYSTEM_PROMPT,
+          system: useTool
+            ? `${ASSISTANT_SYSTEM_PROMPT}${ANSWER_TOOL_INSTRUCTION}`
+            : ASSISTANT_SYSTEM_PROMPT,
           prompt: question.question,
-          tools: aiTools,
-          output: Output.object({ schema: assistantModelAnswerSchema }),
-          stopWhen: isStepCount(MAX_STEPS),
+          tools: useTool
+            ? {
+                ...aiTools,
+                // Sin `execute`: llamarla termina el bucle y el servidor valida el argumento.
+                [ANSWER_TOOL]: tool({
+                  description: 'Entrega la respuesta final con las recomendaciones elegidas.',
+                  inputSchema: jsonSchema(
+                    relaxJsonSchema(
+                      z.toJSONSchema(assistantModelAnswerSchema, { io: 'input' }),
+                    ) as Parameters<typeof jsonSchema>[0],
+                  ),
+                }),
+              }
+            : aiTools,
+          ...(!useTool && { output: Output.object({ schema: assistantModelAnswerSchema }) }),
+          stopWhen: useTool
+            ? [hasToolCall(ANSWER_TOOL), isStepCount(MAX_STEPS)]
+            : isStepCount(MAX_STEPS),
           // La cadena de proveedores (#324) decide los reintentos: acá un 429 se informa tal cual.
           maxRetries: 0,
         });
+        let answer: AssistantModelAnswer | undefined;
+        if (useTool) {
+          const call = result.steps
+            .flatMap((step) => step.toolCalls)
+            .find((toolCall) => toolCall.toolName === ANSWER_TOOL);
+          const parsed = assistantModelAnswerSchema.safeParse(call?.input);
+          if (!parsed.success) {
+            return {
+              outcome: 'error',
+              cards: [],
+              errorReason: call ? 'invalid_answer' : 'no_answer',
+              firstStatusMs: undefined,
+              totalMs: performance.now() - startedAt,
+              modelCalls: result.steps.length,
+              tokens: result.usage.totalTokens ?? 0,
+              toolsUsed: [],
+              retries: 0,
+              diagnosis: `${label} · ${call ? 'la respuesta no cumple el esquema' : 'terminó sin llamar a responder'} · parada=${result.stoppedBy}`,
+            };
+          }
+          answer = parsed.data;
+        } else {
+          answer = result.output;
+        }
         const presentation = buildAssistantPresentation({
           question: question.question,
-          answer: result.output,
+          answer,
           toolResults: executions,
         });
         const outcome: RunnerOutcome = presentation.event === 'reply' ? 'recommend' : 'abstain';

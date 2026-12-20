@@ -105,6 +105,22 @@ Fuentes: documentación oficial cuando se pudo leer, y resúmenes de terceros qu
 - Un proveedor que **entrena con los datos** solo recibe texto anonimizado (#322) y nunca un historial con datos del cliente ni sus memorias. Hoy son OpenRouter `:free`, Gemini gratuito y Mistral Experiment (hasta desactivar el interruptor).
 - La cuota diaria de Groq (200.000 tokens) alcanza para unas 80 preguntas con el asistente actual. OpenRouter aporta 50 pedidos por día: es respaldo, no capacidad. Con la cadena gratuita completa (Groq, OpenRouter, Gemini, Mistral) se ganan unas cuantas decenas de preguntas por día más, no cientos: alcanza para un portfolio, no para producción real.
 
+## Fase 4: corrida por modelo (parcial, 2026-12-20)
+
+Las dos corridas se cortaron por cuota diaria: Groq a la pregunta 10 de 34 y OpenRouter a la 4 de 10. Hay que repetirlas con la cuota renovada.
+
+| Corrida | Preguntas medidas | Resultado |
+|---|---|---|
+| Groq `gpt-oss-120b`, salida estructurada, esquema relajado | 9 de 34 | 4 correctas, 100 % de restricciones y hit@3; 5 errores 400 |
+| OpenRouter `z-ai/glm-5.3:free`, salida estructurada | 3 de 10 | 3 errores `NoObjectGeneratedError` |
+
+**Hallazgos:**
+1. **Los 5 errores de Groq son del recorte de esquemas, no del modelo.** `z.toJSONSchema` describe por defecto la salida de Zod, donde los campos con valor por defecto (`near`, `openNow`, `limit`) son obligatorios. Groq rechazó las llamadas que los omitían (`missing properties: 'near'`). Corregido con `io: 'input'`, con 2 tests. Las 4 preguntas que sí corrieron (ubicación, puntaje, tipo y horario) cumplieron todas las restricciones.
+2. **GLM gratuito de OpenRouter no entrega el objeto con el formato de salida estructurada.** Los 3 pedidos terminaron en `NoObjectGeneratedError`. Se agregó el motivo al diagnóstico (el texto que devolvió) y una alternativa más portable: la respuesta final como una herramienta `responder` sin `execute` (`EVAL_ANSWER_MODE=tool`), que sirve con cualquier modelo que llame herramientas aunque su proveedor no soporte `response_format`.
+3. **Tokens por pregunta con AI SDK:** unos 10.000 en promedio en las 4 que corrieron, de 4 a 5 pasos (el asistente actual usa unos 2.500, con 1 a 2 llamadas: no planifica en dos pasos con una llamada corta, como hace hoy). Es un costo a vigilar: con 200.000 tokens por día entran unas 20 preguntas, no 80. #323 tiene que decidir si conserva el plan previo, que ahorra tokens.
+
+**Pendiente:** repetir con cuota (Groq `gpt-oss-120b`, Groq `gpt-oss-20b`, y GLM de OpenRouter con `EVAL_ANSWER_MODE=tool`).
+
 ## Aceptación
 
 Los criterios del issue #321: versión de `ai` fijada y compatibilidad comprobada; memoria medida; tabla por proveedor verificada; una corrida por modelo candidato; ADR 0015 escrito y ADR 0006 actualizado.

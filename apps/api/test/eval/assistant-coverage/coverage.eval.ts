@@ -119,6 +119,7 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
         ? createAiSdkRunner(db, {
             model: provider.create(apiKey ?? '', model, process.env['EVAL_BASE_URL']?.trim()),
             label: `${provider.id}/${model}`,
+            answerMode: process.env['EVAL_ANSWER_MODE']?.trim() === 'tool' ? 'tool' : 'output',
           })
         : createGroqRunner(db, { apiKey: apiKey ?? '', baseURL, model, fallbackModel });
     const scores: QuestionScore[] = [];

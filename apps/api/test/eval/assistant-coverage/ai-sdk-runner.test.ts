@@ -37,6 +37,27 @@ describe('relaxJsonSchema', () => {
     expect(relaxed.properties.query.type).toBe('string');
   });
 
+  it('en modo de entrada, un campo con valor por defecto no es obligatorio', () => {
+    // Con el modo de salida, `near` y `openNow` salían como requeridos y Groq rechazaba la llamada.
+    const relaxed = relaxJsonSchema(
+      z.toJSONSchema(z.strictObject({ query: z.string(), near: z.boolean().default(false) }), {
+        io: 'input',
+      }),
+    ) as { required: string[] };
+    expect(relaxed.required).toEqual(['query']);
+  });
+
+  it('ninguna herramienta del asistente exige campos con valor por defecto', () => {
+    for (const definition of ASSISTANT_TOOL_DEFINITIONS) {
+      const relaxed = relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })) as {
+        required?: string[];
+      };
+      expect(relaxed.required ?? []).not.toContain('near');
+      expect(relaxed.required ?? []).not.toContain('openNow');
+      expect(relaxed.required ?? []).not.toContain('limit');
+    }
+  });
+
   it('se puede aplicar a las cuatro herramientas del asistente', () => {
     for (const definition of ASSISTANT_TOOL_DEFINITIONS) {
       const relaxed = relaxJsonSchema(z.toJSONSchema(definition.parameters)) as { type: string };
