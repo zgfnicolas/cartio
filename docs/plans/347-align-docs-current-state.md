@@ -20,4 +20,4 @@ Issue: #347 · Rama: `docs/347-alinear-docs-estado-actual`
 - [x] Fase 1
 - [x] Fase 2
 - [x] Fase 3
-- [ ] Fase 4
+- [x] Fase 4

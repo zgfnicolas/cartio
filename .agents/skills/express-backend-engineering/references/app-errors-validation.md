@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import type { Env } from './config/env.ts';
 import type { Deps } from './deps.ts';
-import { errorHandler, routeNotFound } from './shared/http/errores.ts';
+import { errorHandler, routeNotFound } from './middlewares/problem.ts';
 import { generalLimiter } from './shared/http/rate-limit.ts';
 import { reviewsRoutes } from './modules/reviews/reviews.routes.ts';
 
@@ -57,8 +57,9 @@ export function createApp(env: Env, deps: Deps, logger: Logger): Express {
 - La cookie del refresh no pasa por un middleware global: la lee una función del módulo `auth` con las reglas de docs/stack.md › Resuelto sin dependencia.
 
 ## Middleware de errores (RFC 9457)
+En Cartio hoy: el servicio lanza el error de su módulo (`ReviewError`, `RedemptionError`, `CheckoutError`, `AssistantProviderError`…, cada uno con un código), el controlador lo traduce a `ApiError(status, code, title)` y `RateLimitError` (`apps/api/src/middlewares/problem.ts`) y `errorHandler` lo serializa como RFC 9457. No existe una jerarquía `AppError`/`NotFoundError`/`ConflictError`/`DependencyError`; los nombres de abajo son un patrón de referencia y se adoptan solo con un ticket. El middleware real está en `apps/api/src/middlewares/problem.ts` (`problemFor` y `errorHandler`); el ejemplo de abajo es la versión de referencia con jerarquía.
 ```ts
-// apps/api/src/shared/http/errores.ts
+// Ejemplo de referencia, no existe en el repo: apps/api/src/middlewares/problem.ts es el real
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError, NotFoundError, UnavailableError, type ErrorCode } from '../errors.ts';
@@ -125,7 +126,7 @@ export function errorHandler(env: Env): ErrorRequestHandler {
 En Express 5, `req.query` es un getter (no se reasigna) y `req.body` es `undefined` si no hay parser. Lo validado se guarda aparte:
 
 ```ts
-// apps/api/src/shared/http/validar.ts
+// Ejemplo (no existe en el repo): apps/api/src/middlewares/validate.ts
 import type { RequestHandler } from 'express';
 import type { z } from 'zod';
 

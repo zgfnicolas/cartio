@@ -2,7 +2,7 @@
 
 ## Concurrencia acotada sin dependencias
 ```ts
-// apps/api/src/shared/concurrencia.ts
+// Ejemplo (no existe en el repo): apps/api/src/lib/concurrency.ts
 export async function mapLimit<T, R>(
   items: Iterable<T>,
   limit: number,

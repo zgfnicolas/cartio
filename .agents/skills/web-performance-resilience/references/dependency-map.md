@@ -9,22 +9,22 @@ deadline del request (lo que el user puede wait)
             └── timeout por attempt (≤ lo que queda del deadline)
                 └── call
 ```
-La función `callExternal` de `api-engineering` ya implementa deadline, timeout por intento y reintentos con `Retry-After`. Acá se decide qué valores lleva cada dependencia.
+`callExternal` (`api-engineering`) es el patrón de referencia con deadline, timeout por intento y reintentos con `Retry-After`; no existe como función compartida en el repo. Acá se decide qué valores lleva cada dependencia. Hoy el asistente no reintenta (`maxRetries: 0`; un 429 no cambia de modelo ni se reintenta) y usa un modelo de respaldo una sola vez ante fallos transitorios que no son 429 (`docs/sad.md`, ADR 0015); los reintentos de abajo son el criterio objetivo, no lo implementado.
 
 ## Por dependencia
 | Dependencia | Deadline / timeout | Reintento | Si falla | Nunca |
 |---|---|---|---|---|
 | PostgreSQL (pooler de Supabase) | `statement_timeout` y timeout de conexión del pool (`drizzle-persistence`) | Solo 40001/40P01 en transacciones idempotentes, máx. 2 | 503 con `Retry-After`; el front muestra "reintentá" | Sumar un sello o entregar un canje sin la base |
-| Groq (asistente) | ~15 s dentro de un total de ~20 s (presupuesto de `api-engineering`) | 429/502/503/504 respetando `Retry-After`, máx. 2 | Mensaje "el asistente no está disponible"; el resto de la app sigue | Inventar una respuesta (RN-30) |
-| Embeddings locales | CPU en un worker; cola acotada | No aplica | Si la cola está llena, 503 | Bloquear el event loop |
+| Groq (asistente; hoy el único proveedor, la cadena es #324) | ~15 s dentro de un total de ~20 s (presupuesto de `api-engineering`) | Hoy ninguno, salvo el modelo de respaldo ante fallos que no son 429; destino (#324): cadena de proveedores | Mensaje "el asistente no está disponible"; el resto de la app sigue | Inventar una respuesta (RN-30) |
+| Embeddings locales | Cola en el proceso con concurrencia 1 y hasta 100 tareas pendientes (no hay worker aparte) | No aplica | Si la cola está llena, 503 y el `embedding` queda `NULL` hasta que la reconciliación lo complete | Bloquear el event loop |
 | Supabase Storage (URLs firmadas) | 5 s para firmar | Idempotente: máx. 2 | La reseña se publica sin foto o se pide reintentar | Perder el texto de la reseña |
 | Mailjet, API HTTPS (verificación, recuperación) | 10 s | Máx. 2 con backoff; el token no se reemite por cada intento | "No pudimos enviar el correo, reintentá"; el usuario puede pedir otro | Dar por verificado algo que no se envió |
 | Tiles de OpenStreetMap (navegador) | Las maneja Leaflet | — | La lista sigue funcionando sin el mapa | Que el mapa sea el único camino |
 
-## Breaker mínimo (sin dependencias)
-Solo vale para Groq, que es lo que se cae seguido con cuota gratuita. Para el resto, timeout + reintento alcanza.
+## Breaker mínimo (sin dependencias) — destino (#324), no existe en el repo
+Solo vale para el proveedor de IA (hoy Groq), que es lo que se cae seguido con cuota gratuita. Para el resto, timeout + reintento alcanza.
 ```ts
-// apps/api/src/lib/breaker.ts — por proceso; con una sola instancia es suficiente
+// Ejemplo de referencia (destino #324), el archivo todavía no existe: por proceso; con una sola instancia es suficiente
 export function createBreaker(o: { failuresToOpen: number; openMs: number; clock?: () => number }) {
   const now = o.clock ?? Date.now;
   let failures = 0;
@@ -46,7 +46,7 @@ export function createBreaker(o: { failuresToOpen: number; openMs: number; clock
 // Uso: const groq = createBreaker({ failuresToOpen: 5, openMs: 30_000 }); await groq.ejecutar(() => callExternal(...))
 ```
 - Cuenta solo fallas transitorias (timeouts, 5xx, 429). Un 400 por un pedido mal armado es un bug, no una caída.
-- Cada apertura se loguea con `warn` (`event: "breaker.open"`).
+- Cada apertura se loguea con `warn` (`event: "breaker.open"`, evento destino de #324).
 - Con el reloj inyectado se testea sin esperas.
 
 ## Concurrencia acotada y rechazo antes de saturar

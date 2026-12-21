@@ -25,7 +25,7 @@ Se escribe en la voz de Cartio: clara, de vos, sin jerga. No se copia de otro si
 
 ## Aceptación versionada
 - En el registro: casilla **sin premarcar** junto al botón, con links a la versión exacta de los términos y la privacidad. El botón exige la casilla y, si falta, dice qué falta.
-- Cada versión es inmutable y tiene su URL (`/legal/terminos/2026-12-01`). Un cambio material genera una versión nueva y se pide aceptarla de nuevo en el próximo ingreso ⚖️.
+- Cada versión es inmutable y tiene su URL (propuesta; hoy es una sola página, `/terminos-y-privacidad`, con su fecha de actualización). Un cambio material genera una versión nueva y se pide aceptarla de nuevo en el próximo ingreso ⚖️.
 - Registro de la aceptación: usuario, documento, versión, fecha y mecanismo (`registro`, `re-aceptacion`). Es una tabla nueva: migración con confirmación.
 - Cláusulas de jurisdicción, limitación de responsabilidad o renuncia a reclamos: solo con revisión jurídica ⚖️. En relaciones de consumo suelen ser abusivas (Ley 24.240).
 
@@ -47,7 +47,7 @@ Se escribe en la voz de Cartio: clara, de vos, sin jerga. No se copia de otro si
 ```yaml
 # compliance/ai-features.yaml
 - id: assistant
-  role: integra un LLM de terceros (Groq) y lo ofrece como función propia
+  role: integra un LLM de terceros (hoy Groq; una cadena de proveedores desde #324) y lo ofrece como función propia
   interaction: chat directo
   output: texto con comercios, platos y reseñas del sistema (RN-30)
   user_data_sent: [texto de la consulta]
@@ -58,7 +58,7 @@ Se escribe en la voz de Cartio: clara, de vos, sin jerga. No se copia de otro si
 ```
 - Se presenta como IA siempre, aunque ninguna ley argentina lo exija hoy: que alguien crea que habla con una persona es engañoso.
 - No se le atribuyen capacidades que no tiene ("siempre acierta"): las respuestas dicen de dónde salen (comercios y reseñas del sistema).
-- Antes de mandar el contexto a Groq, se quita lo que no hace falta. Las consultas son datos personales: retención y acceso definidos en el inventario.
+- Antes de mandar el contexto al proveedor de IA (hoy Groq), se quita lo que no hace falta, y el texto de las personas va anonimizado (RN-42). Las consultas son datos personales: retención y acceso definidos en el inventario.
 - Si el asistente no tiene datos para responder, lo dice (RN-30). Nunca inventa comercios ni platos.
 
 ## Comunicación veraz
@@ -66,7 +66,7 @@ Se escribe en la voz de Cartio: clara, de vos, sin jerga. No se copia de otro si
 - Correos: Cartio solo manda correos transaccionales (verificación, recuperación). Si se suma un correo de marketing, necesita consentimiento previo y baja en un clic.
 
 ## CSP derivada de los terceros
-La Content-Security-Policy de la web se arma desde `vendors.yaml`: si un tercero no está ahí, no puede cargar. Punto de partida para `vercel.json` (configuración de despliegue: confirmar):
+La Content-Security-Policy de la web se arma desde `vendors.yaml` (propuesta): si un tercero no está ahí, no puede cargar. Hoy la CSP vive en `apps/web/proxy.ts` y `apps/web/next.config.ts`, no en `vercel.json`. Punto de partida (configuración de despliegue: confirmar):
 ```
 default-src 'self';
 script-src 'self';

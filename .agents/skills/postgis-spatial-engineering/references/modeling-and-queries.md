@@ -2,7 +2,7 @@
 
 ## Esquema e índices
 ```ts
-// apps/api/src/db/schema/comercios.ts (extracto; seguí lo que ya exista)
+// apps/api/src/db/schema/merchants.ts (extracto; seguí lo que ya exista)
 export const merchants = pgTable("merchants", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),

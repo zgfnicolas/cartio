@@ -45,7 +45,7 @@ export type RedemptionsService = ReturnType<typeof createRedemptionsService>;
 
 ## Composition root
 ```ts
-// apps/api/src/deps.ts — el único lugar que arma el grafo
+// Ejemplo (el grafo real se arma en apps/api/src/server.ts): — el único lugar que arma el grafo
 export async function createDeps(env: Env, logger: Logger) {
   const db = createDb(env.DATABASE_URL);
   const clock = () => new Date();
@@ -77,7 +77,7 @@ export type Deps = Awaited<ReturnType<typeof createDeps>>;
 - Las consultas al asistente (`assistant`) leen comercios, menús y reseñas por los servicios de esos módulos o por una consulta de lectura documentada, nunca escribiendo en ellos.
 
 ## Errores y contexto en los bordes
-- Errores esperados como errores de dominio (`NotFoundError`, `ConflictError`, `ForbiddenError`); inesperados (base caída, bug) suben solos.
+- Errores esperados como errores del módulo (`ReviewError`, `RedemptionError`…, que el controlador traduce a `ApiError`); inesperados (base caída, bug) suben solos.
 - Un solo traductor a HTTP: el middleware de errores (`express-backend-engineering`). Se loguea una vez, ahí, solo lo inesperado y los 5xx.
 - `AsyncLocalStorage` solo para correlación (`requestId`). El actor, el comercio y los permisos son **parámetros explícitos** del servicio: un dato de negocio escondido en el contexto es un bug de autorización esperando a ocurrir.
 - Timeouts, logs y métricas en los bordes (middlewares, cliente del proveedor de IA); las reglas no los conocen.

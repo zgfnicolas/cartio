@@ -43,7 +43,7 @@ function total(items: readonly { priceCents: number; count: number }[]): number 
 Para un caso raro, detectable y reversible: no se "maneja", se registra con dueño y fecha. Sin servicios de métricas, la señal es un log con evento propio que se busca en los logs de Render.
 
 ```ts
-// apps/api/src/lib/tripwire.ts
+// Ejemplo (no existe en el repo): apps/api/src/lib/tripwire.ts
 import { logger } from "./logger.js";
 
 export const TRIPWIRES = {
@@ -78,7 +78,7 @@ Solo si se cumplen todas:
 - si se usa más de dos veces, se automatiza o se arregla la causa.
 
 ```ts
-// apps/api/scripts/marcar-canjes-vencidos.ts — dry-run salvo con --aplicar
+// Ejemplo (no existe en el repo): apps/api/scripts/expire-redemptions.ts — dry-run salvo con --aplicar
 import { and, eq, lt, TransactionRollbackError } from "drizzle-orm";
 import { db } from "../src/db/client.js";
 import { redemptions } from "../src/db/schema/index.js";

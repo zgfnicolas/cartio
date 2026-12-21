@@ -2,7 +2,7 @@
 
 ## Cargar el modelo una sola vez
 ```ts
-// apps/api/src/modules/assistant/embeddings.ts
+// apps/api/src/modules/assistant/assistant-embeddings.ts
 import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 
 let extractor: Promise<FeatureExtractionPipeline> | undefined;

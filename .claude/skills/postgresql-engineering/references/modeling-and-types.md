@@ -44,7 +44,7 @@ Preguntas por relación: ¿A existe sin B? ¿Cuántos de cada lado? ¿Tiene atri
 
 ## Constraints
 ```ts
-// apps/api/src/db/schema/visitas.ts (forma; seguí lo que ya exista en el esquema)
+// apps/api/src/db/schema/loyalty.ts (forma; seguí lo que ya exista en el esquema)
 export const visits = pgTable("visits", {
   id: uuid("id").primaryKey().defaultRandom(),
   customerId: uuid("customer_id").notNull().references(() => users.id, { onDelete: "restrict" }),

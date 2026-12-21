@@ -18,7 +18,7 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 | Sumar un sello (los dos métodos) | `visit.registered` en el log, sin 5xx | Respuesta en menos de 1 s con la API despierta |
 | Canjear | `redemption.requested` y `redemption.delivered` | Menos de 1 s |
 | Buscar locales (lista y mapa) | Sin 5xx; p95 del endpoint en el log | Menos de 500 ms en la API |
-| Asistente | `assistant.responded` sin `dependencia.fallo` | Primera parte de la respuesta (SSE) en menos de 5 s |
+| Asistente | `assistant.responded` sin `assistant.failed` | Primera parte de la respuesta (SSE) en menos de 5 s |
 | Registro y login | Correo en la bandeja de entrada | Menos de 1 minuto hasta el correo |
 
 - La duración de cada request la registra `pino-http` (`responseTime`). El p95 sale de filtrar los logs por ruta; no hace falta un servicio de métricas.
@@ -27,7 +27,7 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 ## Qué mirar cuando algo falla
 1. El `requestId` que muestra el error en la web (el cuerpo `problem+json` lo trae).
 2. Los logs de Render filtrados por ese `requestId`: la secuencia completa del request.
-3. Si el fallo es de una dependencia: `dependencia.fallo` y `breaker.open`.
+3. Si el fallo es de una dependencia: `assistant.failed`, `assistant.tool_failed` o `mail.failed` (`dependency.failed` y `breaker.open` llegan con #324).
 4. Si es la base: el panel de Supabase (pausado, conexiones, consultas lentas).
 5. Si coincide con un deploy: el panel de Render muestra el commit; el rollback está en `cicd-github-actions`.
 
@@ -36,7 +36,7 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 |---|---|---|
 | La API dormida | El primer pedido tarda hasta un minuto | Pedir `/api/health` unos minutos antes de empezar |
 | Supabase pausado | `/api/health/ready` en 503; errores de conexión | Reanudarlo desde el panel de Supabase el día anterior y confirmar con `/api/health/ready`. **Nunca correr el seed para despertarlo:** vacía la base |
-| Groq sin cuota o caído | `dependencia.fallo` con 429 o 5xx; breaker abierto | Seguir la demo sin el asistente; el resto anda. Si está previsto, cambiar el proveedor por variable de entorno |
+| Groq sin cuota o caído | `assistant.failed` con 429 o 5xx (el breaker llega con #324) | Seguir la demo sin el asistente; el resto anda. Si está previsto, cambiar el proveedor por variable de entorno |
 | Correos que no llegan | No llega la verificación | Revisar spam y el límite diario de Mailjet (200 envíos); tener una cuenta de demo ya verificada |
 | Un deploy rompió algo | 5xx nuevos después del deploy | Rollback en Render o Vercel (`cicd-github-actions`) |
 | Sin señal en el lugar | Todo tarda o falla | Plan B: video corto del flujo o entorno local con el celular por `npm run dev:https` |
@@ -45,8 +45,8 @@ Para un proyecto de curso no hay SLO formales con presupuesto de error. Sí hay 
 | Escenario | Resultado esperado |
 |---|---|
 | Error inesperado en un servicio | 500 `problem+json` con `requestId`, un único log `error` con stack, sin internos en la respuesta |
-| Groq lento (fake con demora) | Timeout dentro del presupuesto, `dependencia.fallo`, mensaje claro en la web |
-| Groq caído 5 veces seguidas | `breaker.open`; las siguientes consultas fallan rápido |
+| Groq lento (fake con demora) | Timeout dentro del presupuesto, `assistant.failed`, mensaje claro en la web |
+| Groq caído 5 veces seguidas | Destino (#324): `breaker.open` y las siguientes consultas fallan rápido. Hoy cada consulta falla por su cuenta con `assistant.failed` |
 | La base no responde | `/api/health/ready` en 503; los flujos muestran "reintentá"; ningún sello falso |
 | Segundo sello el mismo día | 409 con `code` estable, log `info` `visit.rejected` |
 | Refresh token reutilizado | Sesiones revocadas, log `warn` `auth.refresh_reused` |

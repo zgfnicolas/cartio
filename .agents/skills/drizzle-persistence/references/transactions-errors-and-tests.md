@@ -2,7 +2,7 @@
 
 ## Tipos `Db` y `Tx`
 ```ts
-// apps/api/src/db/tipos.ts
+// Ejemplo (no existe en el repo): apps/api/src/db/types.ts
 import type { Db } from "./client.js";
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type DbOrTx = Db | Tx;                 // un repositorio puede recibir cualquiera de los dos
@@ -25,7 +25,7 @@ await deps.db.transaction(async (tx) => {
 Desde la 0.44, Drizzle envuelve los errores de las consultas (`DrizzleQueryError`) y deja el error de `pg` en `cause`. Hay que recorrer la cadena:
 
 ```ts
-// apps/api/src/db/errores-db.ts
+// Ejemplo (no existe en el repo): apps/api/src/db/db-errors.ts
 type PgError = { code?: unknown; constraint?: unknown; cause?: unknown };
 export type DbErrorInfo = Readonly<{ sqlState: string; constraint?: string }>;
 
@@ -87,7 +87,7 @@ Expand/contract y los locks del DDL: `postgresql-engineering` › migraciones.
 
 ## Tests con Testcontainers
 ```ts
-// apps/api/test/base.ts — misma imagen que el compose (docker-containers)
+// Ejemplo (los helpers reales están en apps/api/test/support/): — misma imagen que el compose (docker-containers)
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 export async function prepararBase() {

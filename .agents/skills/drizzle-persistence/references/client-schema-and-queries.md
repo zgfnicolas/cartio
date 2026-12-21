@@ -39,7 +39,7 @@ export default defineConfig({
   out: "./drizzle",
   casing: "snake_case",
   extensionsFilters: ["postgis"],            // que no intente gestionar las tablas de PostGIS
-  dbCredentials: { url: process.env.MIGRATIONS_DATABASE_URL ?? process.env.DATABASE_URL! },
+  dbCredentials: { url: process.env.DATABASE_URL! },
   strict: true,
   verbose: true,
 });
@@ -48,7 +48,7 @@ Los nombres de las variables son de ejemplo: usá los de `.env.example`. La cone
 
 ## Esquema por módulo
 ```ts
-// apps/api/src/db/schema/visitas.ts — un archivo por módulo; index.ts reexporta
+// apps/api/src/db/schema/loyalty.ts — un archivo por módulo; index.ts reexporta
 import { pgTable, uuid, date, timestamp, text, unique, index } from "drizzle-orm/pg-core";
 import { users } from "./usuarios.js";
 import { merchants } from "./comercios.js";
@@ -74,7 +74,7 @@ export const visits = pgTable("visits", {
 
 ## Relaciones
 ```ts
-// apps/api/src/db/schema/relaciones.ts — API de relaciones de la 0.45 (la 1.0 la cambia)
+// apps/api/src/db/schema/relations.ts — API de relaciones de la 0.45 (la 1.0 la cambia)
 import { relations } from "drizzle-orm";
 export const merchantsRelations = relations(merchants, ({ many }) => ({
   menuItems: many(menuItems),

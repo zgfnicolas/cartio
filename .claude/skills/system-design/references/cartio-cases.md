@@ -3,7 +3,7 @@
 Cada caso sigue el método: requisitos, puntos difíciles y fallos. Las reglas citadas están en `docs/business_rules.md` y la decisión de fondo, en el ADR indicado.
 
 ## QR rotativo de un solo uso (ADR 0007, RN-01 a RN-04)
-- **Requisito:** el empleado toca "Cobrar con sello", aparece un QR; el cliente lo escanea dentro de los 60 s y suma un sello. El celular nunca suma sellos por su cuenta.
+- **Requisito:** un sello se suma por uno de los dos caminos de RN-01: el empleado escanea el QR del cliente, o el cliente escanea el QR del comercio en el Modo caja (`POST /merchants/:merchantId/visits` y `.../visits/scan`). El token del QR vence a los 60 s. El celular nunca suma sellos por su cuenta.
 - **Diseño:** el servidor emite un token firmado (ADR 0007, `QR_TOKEN_SECRET`) que vence a los 60 s, registra su id para poder consumirlo una sola vez y devuelve el QR. El cliente manda el token, su ubicación y el `Idempotency-Key`. En una transacción, la API:
   1. consume el token con `UPDATE ... WHERE used_at IS NULL AND expires_at > now() RETURNING`;
   2. verifica la geocerca;
@@ -18,14 +18,15 @@ Cada caso sigue el método: requisitos, puntos difíciles y fallos. Las reglas c
   - la precisión del GPS es peor que 100 m: se rechaza con "Activá la ubicación precisa" y se ofrece el QR del cliente (RN-04).
 - **Descartado:** QR fijo impreso (no prueba la compra) y validar en el celular (falsificable).
 
-## Asistente con búsqueda semántica (ADR 0006, RN-30, RN-15)
+## Asistente con búsqueda semántica (ADR 0006 y 0015, RN-30, RN-15, RN-42)
 - **Requisito:** el cliente pregunta en lenguaje natural y recibe comercios, platos y reseñas reales del sistema, nunca inventados.
-- **Diseño:** Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`). Embeddings locales con el prefijo `query: `, búsqueda en pgvector con filtros (activo, disponible, publicada) y orden final por puntaje bayesiano. La respuesta va por SSE.
+- **Diseño:** hoy Groq (el spec 19 migra a AI SDK con cadena de proveedores, ADR 0015) con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`). Embeddings locales con el prefijo `query: `, búsqueda en pgvector con filtros (activo, disponible, publicada) y orden final por puntaje bayesiano. La respuesta va por SSE.
 - **Puntos difíciles:**
   - latencia de Groq: presupuesto de tiempo y timeout;
-  - CPU de los embeddings: worker y concurrencia acotada;
+  - CPU de los embeddings: cola en el proceso con concurrencia 1 y hasta 100 pendientes (sin worker aparte);
+  - datos personales: a Groq y a los embeddings llega solo texto anonimizado (RN-42);
   - inyección en el texto de las reseñas: se trata como dato;
-  - cuota gratuita: 20 consultas por usuario y breaker.
+  - cuota gratuita: 20 consultas con respuesta por día de negocio, 40 pedidos completados contando repreguntas (RN-31) y un tope de tokens del servidor (`ASSISTANT_DAILY_TOKEN_LIMIT`); el breaker es destino (#324).
 - **Fallos:**
   - Groq cae: mensaje claro, el resto de la app sigue;
   - no hay resultados: "no encontré", nunca un comercio inventado.

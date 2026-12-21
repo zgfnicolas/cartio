@@ -6,15 +6,17 @@ Un evento por hecho importante, con un nombre estable (`domain.action`) en `even
 | Evento | Nivel | Campos |
 |---|---|---|
 | `visit.registered` | info | `visitId`, `merchantId`, `method` (`qr_customer` / `qr_local`) |
-| `visit.rejected` | info | `merchantId`, `reason` (`already_today`, `token_used`, `token_expired`, `out_de_range`) |
 | `redemption.requested` / `redemption.delivered` | info | `redemptionId`, `merchantId` |
-| `review.published` | info | `reviewId`, `merchantId` |
+| `review.hidden` / `review.restored` / `review.deleted` | info | `reviewId`, `merchantId` |
 | `assistant.responded` | info | `durationMs`, `tools` (nombres), `results` (cantidad) |
 | `assistant.no_results` | info | `tools`, sin el texto de la pregunta |
-| `auth.refresh_reused` | warn | `userId`, sesiones revocadas (cantidad) |
-| `dependencia.fallo` | warn | `dependencia` (`groq`, `storage`, `mail`), `type` (`timeout`, `5xx`, `429`), `attempt` |
-| `breaker.open` | warn | `dependencia` |
-| `tripwire` | warn | `case`, `owner` (`pragmatic-engineering`) |
+| `refresh_reused` | warn | `userId`, sesiones revocadas (cantidad) |
+| `mail.failed` | warn | `kind`, `transport`, `errorName`, `reason` (solo de los errores propios; nunca el destinatario) |
+| `assistant.failed` | warn (error si es 500) | `code`, `status`, `errorName`; sin el texto de la pregunta |
+| `assistant.tool_failed` | warn | `tool`, `errorName` |
+| `staff.added` / `staff.removed`, `admin.merchant_*` | info | ids; son la auditoría del MVP |
+| `dependency.failed`, `breaker.open` | warn | **Destino (#324):** `dependency` (`llm`, `storage`, `mail`), `type`, `attempt`; todavía no existen |
+| `tripwire` | warn | **Propuesto**, no existe: `case`, `owner` (`pragmatic-engineering`) |
 
 ```ts
 logger.info({ event: "visit.registered", visitId, merchantId, method: "qr_local" }, "Visita registrada");
@@ -39,7 +41,7 @@ logger.info({ event: "visit.registered", visitId, merchantId, method: "qr_local"
 - Al arrancar se loguea un resumen (entorno, puerto, nivel), nunca `process.env`.
 
 ## Taxonomía de errores
-La jerarquía ya existe: `AppError` con un `ErrorCode` cerrado (`typescript-engineering` › errors) y el middleware que lo traduce a RFC 9457 (`express-backend-engineering`). No se crea otra. Esta tabla fija cómo se loguea y si el cliente reintenta cada código:
+Hoy `errorHandler` (`apps/api/src/middlewares/problem.ts`) loguea por estado HTTP: 4xx en `info` ("El pedido no pudo completarse"), 5xx distinto de 500 en `warn` ("Falló una dependencia del pedido") y 500 en `error`, siempre con `errorName` y `code`, sin cuerpo. Los códigos de abajo son una taxonomía de referencia (el `code` real es el de `ApiError`, en minúscula; `AppError` y `ErrorCode` no existen en el repo, ver `typescript-engineering` › errors). Esta tabla fija cómo se loguea y si el cliente reintenta cada caso:
 
 | `ErrorCode` | HTTP | Nivel | ¿El cliente reintenta? |
 |---|---|---|---|
@@ -54,7 +56,7 @@ La jerarquía ya existe: `AppError` con un `ErrorCode` cerrado (`typescript-engi
 | `UNAVAILABLE` (`UnavailableError`) | 503 + `Retry-After` | warn, sin stack | Sí, después de `Retry-After` |
 | `INVARIANT_VIOLATION`, `UNREACHABLE`, no clasificado | 500 | error con stack | No |
 
-- **El motivo de una RN** va en `details` con un valor estable, por ejemplo `new ConflictError("Ya sumaste el sello de hoy", { motivo: "ya_hoy" })`. La web decide el mensaje por `code` + `reason`, y esos valores se documentan en el contrato OpenAPI (`api-engineering`): no se renombran.
+- **El motivo de una RN** va en `details` con un valor estable, por ejemplo el `code` del error del módulo (`already_today`). La web decide el mensaje por `code` + `reason`, y esos valores se documentan en el contrato OpenAPI (`api-engineering`): no se renombran.
 - **503 es `UnavailableError`:** rechazo antes de saturar, base que no responde o cola de embeddings llena. Lleva `retryAfterSeconds`, y el middleware lo manda como `Retry-After`. No es un error interno: el título es el mensaje de la excepción, no "Error interno".
 - El cuerpo nunca lleva stack, SQL, nombre de constraint ni host. Lleva `type`, `title`, `status`, `code` y `requestId`.
 - Un error de la base se traduce en el repositorio por SQLSTATE (`drizzle-persistence`): un `23505` en `visits` se convierte en un `ConflictError` con `reason: "already_today"`.
