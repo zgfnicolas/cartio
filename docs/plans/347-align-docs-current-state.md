@@ -19,5 +19,5 @@ Issue: #347 · Rama: `docs/347-alinear-docs-estado-actual`
 ## Estado
 - [x] Fase 1
 - [x] Fase 2
-- [ ] Fase 3
+- [x] Fase 3
 - [ ] Fase 4

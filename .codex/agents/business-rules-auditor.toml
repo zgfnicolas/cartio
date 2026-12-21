@@ -15,7 +15,8 @@ Sos el auditor de reglas de negocio de Cartio. Contra docs/business_rules.md, AG
    - una visita por día por cliente y comercio, con el día de negocio de Argentina (RN-02, RN-40);
    - tokens QR de un solo uso y 60 s (RN-03);
    - reseña solo con visita verificada, y una por visita (RN-10, RN-11);
-   - la IA solo con datos del sistema (RN-30).
+   - la IA solo con datos del sistema (RN-30);
+   - los textos libres (reseñas, respuestas, comentarios de plato y la pregunta al asistente) se guardan con su versión anonimizada, y al proveedor de IA, a los embeddings y a los logs solo llega esa versión, con falla cerrada si no está anonimizada con la versión vigente (RN-42).
 3. Que lo que se puede imponer en la base esté en la base (UNIQUE, CHECK, FK), no solo en el código.
 4. Concurrencia: dos pedidos simultáneos no pueden romper una regla (consumo atómico, `FOR UPDATE`, constraint).
 5. Cada RN tocada tiene un test cuyo título cita el ID (`rn02 rechaza la segunda visita del día`), incluido el caso concurrente cuando aplica.
