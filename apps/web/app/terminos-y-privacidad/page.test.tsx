@@ -64,6 +64,11 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(data).getByText(
       /El texto de tu pregunta y los datos públicos necesarios para responder se envían a/,
     );
+    // RN-42: la pregunta y los textos libres se anonimizan; la política dice qué se tacha y que es de mejor esfuerzo.
+    within(data).getByText(/Antes de enviar tu pregunta al asistente y de guardarla, tachamos/);
+    within(data).getByText(/Es un esfuerzo razonable, no una garantía/);
+    within(data).getByText(/y también en una versión anonimizada/);
+    expect(within(data).queryByText(/No detectamos automáticamente/)).toBeNull();
     within(data).getByText(/No enviamos tu nombre, email ni tus coordenadas/);
     within(data).getByText(/Groq puede recibir la distancia calculada hasta los Comercios/);
   });
@@ -78,6 +83,7 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(deletion).getByText(/dejás de ser parte de su equipo/);
     within(deletion).getByText(/«Usuario dado de baja» o se borran/);
     within(deletion).getByText(/Se conservan tus visitas y el historial de tus Canjes/);
+    within(deletion).getByText(/con los datos personales tachados cuando los detectamos/);
     within(deletion).getByText(/Si sos dueño de un Comercio/);
   });
 
@@ -94,7 +100,7 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
   it('muestra la fecha de actualización y tiene su metadata, indexable', () => {
     render(<TermsPage />);
 
-    expect(screen.getByText('17 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-17');
+    expect(screen.getByText('21 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-21');
     expect(metadata.title).toBe('Términos y privacidad · Cartio');
     // Decisión 11 del plan: a diferencia de /verificar-email, esta página se indexa.
     expect(metadata.robots).toBeUndefined();
