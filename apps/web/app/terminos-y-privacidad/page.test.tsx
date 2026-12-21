@@ -68,6 +68,21 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(data).getByText(/Groq puede recibir la distancia calculada hasta los Comercios/);
   });
 
+  it('rn42 explica qué se tacha, quién ve cada versión y que no es una garantía', () => {
+    render(<TermsPage />);
+
+    const data = screen.getByRole('region', { name: 'Qué datos tratamos y para qué' });
+    within(data).getByText(/Antes de enviar tu pregunta al asistente y de guardarla, tachamos/);
+    within(data).getByText(/De tu pregunta guardamos solo la versión con esos datos tachados/);
+    within(data).getByText(/se guarda lo que se escribió y también una versión anonimizada/);
+    within(data).getByText(/Quien escribió la reseña ve su texto original/);
+    within(data).getByText(/el original de una reseña denunciada cuando la modera/);
+    within(data).getByText(/los Comercios \(también cuando escriben sus respuestas\)/);
+    within(data).getByText(/los registros técnicos no guardan el texto que escribís/);
+    within(data).getByText(/Es un esfuerzo razonable, no una garantía/);
+    expect(within(data).queryByText(/No detectamos automáticamente/)).toBeNull();
+  });
+
   it('rn23 explica la baja, la elección sobre las reseñas, lo que se conserva y el caso del dueño', () => {
     render(<TermsPage />);
 
@@ -78,6 +93,8 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
     within(deletion).getByText(/dejás de ser parte de su equipo/);
     within(deletion).getByText(/«Usuario dado de baja» o se borran/);
     within(deletion).getByText(/Se conservan tus visitas y el historial de tus Canjes/);
+    within(deletion).getByText(/con los datos personales tachados cuando los detectamos/);
+    within(deletion).getByText(/pero no es una garantía/);
     within(deletion).getByText(/Si sos dueño de un Comercio/);
   });
 
@@ -94,7 +111,7 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
   it('muestra la fecha de actualización y tiene su metadata, indexable', () => {
     render(<TermsPage />);
 
-    expect(screen.getByText('17 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-17');
+    expect(screen.getByText('21 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-21');
     expect(metadata.title).toBe('Términos y privacidad · Cartio');
     // Decisión 11 del plan: a diferencia de /verificar-email, esta página se indexa.
     expect(metadata.robots).toBeUndefined();
