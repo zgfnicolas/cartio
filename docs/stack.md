@@ -51,7 +51,12 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | jose | 6.2.18 | - | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
 | nodemailer | 10.6.2 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana. **Excepción por seguridad:** toda versión ≥ 10.4.1 tiene menos de un mes; se fija la última de 10.x el día de la instalación (10.6.2 el 2026-12-03, #34; la 10.6.3 tenía menos de 3 días y `.npmrc` no la instala). Se carga con `import()` dinámico solo cuando el transporte es SMTP, así producción nunca la ejecuta |
-| openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006); modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
+| ai | 7.1.13 | — | Bucle del asistente en la API: `generateText` con herramientas, `stopWhen`, `tool`, `jsonSchema` y `ai/test` para los tests (ADR 0015). Hoy lo usa el eval de cobertura; el servidor lo adopta en #323 | Es el paquete central: se actualiza junto con los `@ai-sdk/*`. Sin LangChain ni LangGraph. Suma unos 12 MB de RSS: el presupuesto de memoria de Render se mide en #323 |
+| @ai-sdk/groq | 4.0.98 | — | Proveedor Groq de AI SDK (principal de la cadena, ADR 0015) | Groq valida los argumentos de las herramientas en su servidor: se manda el esquema relajado |
+| @openrouter/ai-sdk-provider | 3.1.0 | — | Proveedor OpenRouter (respaldo; los modelos `:free` suelen entrenar con los datos: solo texto anonimizado) | — |
+| @ai-sdk/cerebras | 3.0.109 | — | Proveedor Cerebras, **apagado** (ya no tiene plan gratuito sin tarjeta) | Se puede sacar si nadie lo enciende |
+| @ai-sdk/openai-compatible | 3.0.108 | — | Cualquier API compatible con OpenAI (Gemini y Mistral, apagados, por `baseURL`) | — |
+| openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006), **hasta que #323 migre el bucle a AI SDK (ADR 0015)**; modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
 | @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
 | @supabase/storage-js | 2.119.0 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
 | vitest | 5.1.0 | 5.0.5 | Tests | — |
@@ -157,7 +162,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @vitejs/plugin-basic-ssl | `next dev --experimental-https` (`npm run dev:https`) |
 | @tailwindcss/vite | Next usa PostCSS: `@tailwindcss/postcss` |
 | @fontsource-variable/bricolage-grotesque, @fontsource-variable/inter, @fontsource/space-mono | `next/font/google`, servidas desde el propio sitio |
-| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
+| @ai-sdk/react y el protocolo "UI Message Stream" (Vercel AI SDK **en la web**; `ai` sí se usa en la API, ADR 0015) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
 | eslint-config-next | Ver `@next/eslint-plugin-next` |
 | Jest (`next/jest`) | Vitest ya está en la API |
 | @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |
@@ -165,7 +170,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 ## Riesgos abiertos
 
 1. ~~**PostGIS en Supabase:**~~ **Cerrado (#31):** confirmados PostGIS `3.3.7` y pgvector `0.8.2` en `cartio-prod`.
-2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
+2. ~~**openai v7 con Groq:**~~ **Reemplazado (ADR 0015, #321):** el bucle pasa a AI SDK 7 con una cadena de proveedores gratuitos. Memoria medida en local: pico máximo de 469 MB con AI SDK, pegado al umbral de 470 MB; se mide el servidor real en #323.
 3. ~~**`barcode-detector`:**~~ **Decidido (#141):** el `.wasm` se copia a `public/` en el build de la web.
 4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo (desde #266, al arrancar y en segundo plano) en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.

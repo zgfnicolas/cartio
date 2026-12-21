@@ -29,7 +29,7 @@ Dependencias solo hacia abajo: rutas → controlador → servicio → repositori
 - Un módulo nunca importa el repositorio de otro ni escribe en sus tablas: le pide al servicio dueño.
 - Sin dependencias circulares entre módulos. Si A llama a B y B llama a A, la frontera está mal trazada (ver [references/use-cases-and-transactions.md](references/use-cases-and-transactions.md)).
 - La transacción la abre el servicio que coordina el caso de uso: `db.transaction(async (tx) => …)`, pasando `tx` a los repositorios y a los servicios de otros módulos que participan. Nunca la abren el controlador ni el repositorio.
-- Nada lento ni externo dentro de una transacción: los correos, Groq y Storage van después del commit.
+- Nada lento ni externo dentro de una transacción: los correos, el proveedor de IA y Storage van después del commit.
 - La entrada se valida en la ruta (Zod); el servicio recibe datos ya validados más el actor (usuario y comercio del token, nunca del body).
 - La autorización por objeto vive en el servicio o en la consulta del repositorio; la política de la ruta es solo la primera barrera.
 - Los servicios lanzan errores de dominio; el único traductor a HTTP es el middleware de errores.

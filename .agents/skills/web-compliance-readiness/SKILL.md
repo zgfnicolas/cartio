@@ -23,9 +23,9 @@ Adaptada a Cartio. Si algo choca con `AGENTS.md`, `docs/prd.md`, `docs/data_mode
 | Menores | Sin decisión ⚖️ (edad mínima del registro) |
 | Cobros | No hay |
 | Tracking | No hay analítica, pixels ni session replay. Agregar cualquiera es un cambio que pasa por esta skill |
-| Terceros | Supabase (base y Storage), Render (API), Vercel (web), Groq (LLM), Mailjet (correo), OpenStreetMap (tiles del mapa), Google Maps (link externo) |
+| Terceros | Supabase (base y Storage), Render (API), Vercel (web), Groq (LLM principal), OpenRouter (LLM de respaldo, **entrena con los datos**), Gemini y Mistral (preparados y apagados, entrenan con los datos), Cerebras (apagado), Mailjet (correo), OpenStreetMap (tiles del mapa), Google Maps (link externo) |
 | Contenido de usuarios | Reseñas con fotos, respuestas del dueño, denuncias moderadas por el admin |
-| IA | Asistente que responde sobre comercios, menús y reseñas (RN-30) |
+| IA | Asistente que responde sobre comercios, menús y reseñas (RN-30), con una cadena de proveedores gratuitos (ADR 0015). A cualquier proveedor llega solo texto anonimizado (RN-42); un proveedor que entrena con los datos nunca recibe historial ni memorias. La **memoria del cliente** es opcional, apagada por defecto, con consentimiento y borrable (HU-28); las restricciones de salud son datos sensibles (Ley 25.326) |
 
 ## 1. Reglas duras
 - Inventario de datos y de terceros versionado en el repo (`compliance/`) y actualizado en el mismo cambio que agrega un dato o un tercero.

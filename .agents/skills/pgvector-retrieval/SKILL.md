@@ -15,7 +15,8 @@ Adaptada a Cartio. Mandan `.agents/rules/db.md`, `docs/data_model.md`, `docs/sad
 | Qué se embebe | `menuItems.embedding` y `reviews.embedding`, `vector(384)`; se calculan al crear (docs/data_model.md) |
 | Modelo | `Xenova/multilingual-e5-small`, local en el proceso de la API con `@huggingface/transformers` (ADR 0006). Sin cuota ni red, pero ocupa memoria en Render |
 | Métrica | Coseno, índice HNSW con `vector_cosine_ops` (db.md); Drizzle `cosineDistance` |
-| Consumidor | El asistente: LLM de Groq con herramientas de solo lectura (`search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`) |
+| Consumidor | El asistente: un agente de AI SDK (ADR 0015) con herramientas de solo lectura (hoy `search_menu_items`, `search_merchants`, `search_reviews`, `get_merchant`; el spec 19 suma `search_dishes`, `search_review_insights` y más) |
+| Otros usos del vector | La **caché de planes** (`assistant_plan_cache`, #326) y las **memorias `fact`** del cliente (#328) usan el mismo modelo e5 y el mismo prefijo `query:`; se calculan sobre texto ya anonimizado |
 | Orden final | Similitud para encontrar candidatos y puntaje ajustado bayesiano (RN-15) para ordenar y recomendar (docs/sad.md) |
 | Escala | Cientos de reseñas y productos: la búsqueda exacta alcanza, y sirve como referencia para medir el índice |
 
@@ -25,7 +26,7 @@ Adaptada a Cartio. Mandan `.agents/rules/db.md`, `docs/data_model.md`, `docs/sad
 - Embeddings normalizados (`pooling: "mean", normalize: true`); distancia coseno igual que el índice.
 - La consulta tiene la forma `ORDER BY embedding <=> $1 LIMIT k` para que use el índice. La similitud (`1 - distance`) y los umbrales se calculan afuera.
 - Los filtros de visibilidad (comercio activo, producto disponible, reseña `published`) van **en la consulta**, nunca después en memoria.
-- **RN-30:** el asistente solo responde con lo que devuelven las herramientas, citando cada ítem por su id. El texto de las reseñas se pasa al LLM como dato delimitado, nunca como instrucción.
+- **RN-30:** el asistente solo responde con lo que devuelven las herramientas, citando cada ítem por su id. El texto de las reseñas se pasa al LLM como dato delimitado, nunca como instrucción, y sale de la columna anonimizada (`*_redacted`, RN-42): los embeddings y `search_tsv` también se calculan sobre ella, nunca sobre el original.
 - Calcular el embedding (CPU) fuera de la transacción.
 - Embeddings = dato derivado del texto del usuario: se borran con su reseña, y no se exportan ni se loguean.
 

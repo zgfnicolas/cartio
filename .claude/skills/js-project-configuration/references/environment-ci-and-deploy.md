@@ -46,7 +46,7 @@ En Zod 4 se usa `z.url()`, no `z.string().url()`, que está deprecado.
 ### Web (Next.js): build-time vs runtime
 - Todo `NEXT_PUBLIC_*` se hornea en `next build` y es público. Ningún secreto va con ese prefijo; cambiar uno exige volver a desplegar.
 - Solo de servidor (las lee `generateMetadata` de la ficha, ADR 0013): `API_ORIGIN` y `PROXY_SECRET`. Sin prefijo, validadas con Zod en el `env.ts` de la web.
-- La web no tiene secretos. Las claves de Groq, Supabase y Mailjet viven solo en la API.
+- La web no tiene secretos. Las claves de los proveedores de IA (una por proveedor, ADR 0015), Supabase y Mailjet viven solo en la API.
 - Como Vercel reescribe `/api/*` hacia Render, la web llama a rutas relativas (`/api/v1/...`) y no necesita una URL de API por entorno.
 
 ## Scripts como API del repo

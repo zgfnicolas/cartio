@@ -8,7 +8,7 @@
 | Contrato | La respuesta cumple el esquema Zod registrado en el OpenAPI | Vitest (parse de la respuesta con el esquema) |
 | Seguridad | BOLA horizontal, BFLA por rol, mass assignment, tokens inválidos o vencidos, límites | Tests negativos desde `docs/roles.md` |
 | Concurrencia | Dos validaciones del mismo QR → un solo sello (RN-03); dos PATCH con el mismo ETag → un 412 | `Promise.all` en el test |
-| Resiliencia | Groq lento, caído o con 429; Storage caído | Un `fetch` falso inyectado en el servicio |
+| Resiliencia | Proveedor de IA lento, caído o con 429 (por minuto y por día); Storage caído | Un modelo simulado de `ai/test` para la IA (devuelve la `APICallError` que se quiera) y un `fetch` falso inyectado para Storage |
 
 ```ts
 it('rn03 valida el mismo QR una sola vez aunque lleguen dos pedidos a la vez', async () => {
@@ -27,7 +27,7 @@ Un `200` aislado no prueba idempotencia, aislamiento ni comportamiento bajo conc
 ## Observabilidad
 - Logs JSON (`pino-http`) con `requestId`, método, ruta **como plantilla** (`/api/v1/merchants/:id`), status, duración, `userId` y el `code` del error.
 - Redactar `authorization`, cookies, tokens, contraseñas y emails.
-- Cada llamada a Groq y a Storage registra la latencia, el status y si hubo reintento.
+- Cada llamada al proveedor de IA y a Storage registra la latencia, el status y si hubo reintento.
 - Si se agregan métricas, nunca IDs ni URLs concretas como etiquetas (alta cardinalidad).
 
 ## Antipatrones

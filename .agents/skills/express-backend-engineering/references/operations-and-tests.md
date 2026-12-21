@@ -35,7 +35,7 @@ process.once('SIGINT', () => void shutdown('SIGINT', 0));
 process.on('uncaughtException', (err) => { logger.fatal({ err }, 'uncaughtException'); void shutdown('uncaughtException', 1); });
 process.on('unhandledRejection', (reason) => { logger.fatal({ reason }, 'unhandledRejection'); void shutdown('unhandledRejection', 1); });
 ```
-- Toda llamada saliente (Groq, Supabase Storage, Mailjet) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
+- Toda llamada saliente (proveedor de IA, Supabase Storage, Mailjet) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
 - Si el cliente corta (`res.on('close')`), abortá el trabajo caro: sobre todo las respuestas de la IA.
 
 ## Event loop y CPU
