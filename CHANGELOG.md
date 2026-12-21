@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Agregado
+- Anonimización de los textos libres (`#322`, RN-42, HU-29): un módulo puro en `@cartio/shared` tacha mail, teléfono, documento, tarjeta, enlace, usuario, dirección y nombre. Las reseñas, los platos reseñados y las respuestas guardan el original y una versión anonimizada, que es la única que ven el público, el dueño, el asistente, los embeddings y la búsqueda por palabras; una fila sin anonimizar con la versión vigente no se muestra. La pregunta al asistente se anonimiza antes de la cuota, el plan y el proveedor, y los logs no registran texto libre. Migración `0009`: columnas nuevas y `search_tsv` recreada; al arrancar, la API reprocesa sola lo pendiente (`npm run backfill:redaction -w apps/api` lo hace a mano). Es de mejor esfuerzo, no una garantía de anonimato.
 - Eval de cobertura del asistente (`#330`): 251 preguntas sobre las 19 variables del catálogo, un oráculo calculado desde el seed, puntaje por restricciones, hit@3, repreguntas y abstenciones, el subconjunto `smoke` y `npm run eval:coverage -w apps/api`. Línea de base en `docs/eval/assistant-baseline.md`.
 
 ### Cambiado

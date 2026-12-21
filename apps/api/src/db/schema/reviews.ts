@@ -53,6 +53,12 @@ export const reviews = pgTable(
       .default(sql`'{}'::text[]`), // lista cerrada de etiquetas
     title: text(),
     body: text().notNull(),
+    // Versión anonimizada del texto (RN-42, #322): es la única que ve el público, el dueño y el asistente.
+    // El original queda para el autor y la moderación del admin. Con redaction_version menor a la vigente
+    // (REDACTION_VERSION) la fila todavía no se anonimizó y no se muestra (falla cerrado).
+    titleRedacted: text(),
+    bodyRedacted: text(),
+    redactionVersion: smallint().notNull().default(0),
     wouldReturn: boolean(),
     status: reviewStatus().notNull().default('published'),
     // Moderación (RN-16): quién la ocultó, cuándo y por qué.
@@ -65,7 +71,7 @@ export const reviews = pgTable(
     searchTsv: tsvector()
       .notNull()
       .generatedAlwaysAs(
-        sql`setweight(to_tsvector('spanish', f_unaccent(coalesce(title, ''))), 'A') || setweight(to_tsvector('spanish', f_unaccent(body)), 'B')`,
+        sql`setweight(to_tsvector('spanish', f_unaccent(coalesce(title_redacted, ''))), 'A') || setweight(to_tsvector('spanish', f_unaccent(coalesce(body_redacted, ''))), 'B')`,
       ),
     createdAt: createdAt(),
     editedAt: timestamptz(), // solo dentro de las 48 h (RN-13)
@@ -126,6 +132,9 @@ export const reviewMenuItems = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`), // jugoso, en su punto, abundante...
     comment: text(),
+    // Versión anonimizada (RN-42, #322); se muestra solo si la reseña tiene la versión vigente.
+    customNameRedacted: text(),
+    commentRedacted: text(),
     recommends: boolean().notNull(),
     embedding: vector({ dimensions: 384 }),
   },
@@ -190,6 +199,9 @@ export const reviewReplies = pgTable(
     reviewId: uuid().notNull(),
     userId: uuid().notNull(),
     body: text().notNull(),
+    // Versión anonimizada (RN-42, #322); sin la versión vigente la respuesta no se muestra.
+    bodyRedacted: text(),
+    redactionVersion: smallint().notNull().default(0),
     createdAt: createdAt(),
     editedAt: timestamptz(),
   },

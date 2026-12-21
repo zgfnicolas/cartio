@@ -256,3 +256,16 @@ Todas las reglas que hablan de "día" u "horario" se calculan en `America/Argent
 - **Las 24 h.** Abrir las 24 h se carga como 00:00–00:00.
 - **Sin horarios.** Un comercio sin horarios cargados nunca figura "abierto".
 - **Fuera del MVP.** Feriados y cierres temporales.
+
+## Datos personales
+
+### RN-42 — Anonimización de los textos libres
+Los textos libres de las personas pueden traer datos personales que nadie pidió (un teléfono, un mail, un DNI, el nombre de alguien). Para cumplir con la minimización y la finalidad de la Ley 25.326, el sistema guarda el original y calcula una versión anonimizada; cada rol ve la que le corresponde.
+- **Qué se anonimiza:** el título y el cuerpo de la reseña, el nombre libre y el comentario de cada plato reseñado, la respuesta del dueño y la pregunta al asistente.
+- **Qué se tacha:** mail (`[email]`), teléfono argentino (`[teléfono]`), enlace (`[enlace]`), usuario de una red (`[usuario]`), DNI y CUIT/CUIL con dígito verificador (`[documento]`), tarjeta que pasa Luhn (`[tarjeta]`), dirección personal (`[dirección]`) y nombre de pila conocido (`[nombre]`). Se detecta sobre una copia normalizada (mayúsculas, "arroba", "punto com", dígitos separados, caracteres invisibles) y se reemplaza sobre el original, así el resto de la frase queda igual.
+- **Qué no se tacha:** precios, horarios, cantidades, fechas, números de mesa y los nombres de comercios y platos del catálogo. Un nombre de pila que también es una palabra común ("Rosa", "Luz") solo se tacha con contexto.
+- **Quién ve qué:** el autor de la reseña ve su original. El admin lo ve al moderar una denuncia (RN-16). El público, el dueño (listado y respuestas), las herramientas del asistente, los proveedores de IA, los embeddings, la búsqueda por palabras y los logs ven solo lo anonimizado.
+- **Falla cerrado:** un texto sin anonimizar con la versión vigente de las reglas no se muestra, no llega al asistente y no entra a los embeddings. Nunca se cae al original.
+- **Versión de las reglas:** cada fila guarda con qué versión (`REDACTION_VERSION`) se anonimizó. Al mejorar un detector se sube la versión y la API reprocesa sola, al arrancar, lo que quedó con una versión menor.
+- **Nunca se registra lo encontrado:** los logs y las métricas guardan el tipo y la cantidad de hallazgos, nunca el valor.
+- **Alcance honesto:** los datos con forma fija (mail, teléfono, documento, tarjeta, enlace, usuario) se tachan casi siempre; los nombres y las direcciones dependen de listas y de contexto, y es de mejor esfuerzo. Es una reducción de riesgo, no una garantía de anonimato.

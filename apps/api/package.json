@@ -24,7 +24,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:seed": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/seed/index.ts",
-    "backfill:embeddings": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-embeddings.ts"
+    "backfill:embeddings": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-embeddings.ts",
+    "backfill:redaction": "node --conditions=@cartio/source --env-file-if-exists=../../.env --env-file-if-exists=.env src/db/backfill-redaction.ts"
   },
   "dependencies": {
     "@ai-sdk/cerebras": "3.0.109",
@@ -34,7 +35,7 @@
     "@cartio/shared": "0.0.0",
     "@huggingface/transformers": "4.3.2",
     "@openrouter/ai-sdk-provider": "3.1.0",
-    "@supabase/storage-js": "2.119.0",
+    "@supabase/storage-js": "2.119.2",
     "ai": "7.1.13",
     "argon2": "0.45.2",
     "drizzle-orm": "0.45.4",
@@ -43,14 +44,14 @@
     "helmet": "8.3.0",
     "jose": "6.2.18",
     "nodemailer": "10.6.2",
-    "openai": "7.57.0",
+    "openai": "7.62.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "12.2.1",
+    "@testcontainers/postgresql": "12.2.2",
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
     "@types/nodemailer": "8.0.2",
@@ -58,8 +59,8 @@
     "@types/supertest": "7.2.1",
     "drizzle-kit": "0.31.11",
     "supertest": "7.3.2",
-    "testcontainers": "12.2.1",
+    "testcontainers": "12.2.2",
     "vite": "8.4.0",
-    "vitest": "5.1.0"
+    "vitest": "5.1.1"
   }
 }

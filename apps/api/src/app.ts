@@ -9,6 +9,7 @@ import { buildHealthPayload, createReadyHandler } from './health.ts';
 import { ApiError, errorHandler } from './middlewares/problem.ts';
 import { requireProxySecret } from './middlewares/proxy-secret.ts';
 import { openApiDocument } from './openapi.ts';
+import { FREE_TEXT_LOG_PATHS } from './log-redaction.ts';
 import { logger } from './logger.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
@@ -93,6 +94,8 @@ export function createApp(deps: AppDeps): Express {
           'req.body.lat',
           'req.body.lng',
           'req.body.accuracy',
+          // Texto libre de las personas (RN-42, #322): red de seguridad, no se registra nunca.
+          ...FREE_TEXT_LOG_PATHS,
         ],
         censor: '[REDACTED]',
       },

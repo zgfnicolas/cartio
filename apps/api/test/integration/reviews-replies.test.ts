@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { publicReviewListResponseSchema, reviewReplyResponseSchema } from '@cartio/shared';
+import {
+  publicReviewListResponseSchema,
+  REDACTION_VERSION,
+  reviewReplyResponseSchema,
+} from '@cartio/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -230,6 +234,45 @@ describe('respuestas del dueño (integración)', () => {
       createdAt: '2027-01-07T16:00:00.000Z',
       editedAt: null,
     });
+  });
+
+  it('rn42 anonimiza la respuesta al crearla y al editarla, y el dueño recibe la versión anonimizada', async () => {
+    const ctx = setup();
+    const { owner, merchant, reviewId } = await seedReviewScenario(ctx);
+    const ownerToken = await ctx.tokenFor(owner);
+    const stored = async () => {
+      const [row] = await db
+        .select()
+        .from(reviewReplies)
+        .where(eq(reviewReplies.reviewId, reviewId));
+      if (!row) throw new Error('Falta la respuesta');
+      return row;
+    };
+
+    const created = await ctx.postReply(ownerToken, reviewId, {
+      body: 'Gracias por venir a Café Central, llamanos al 11-5555-1234',
+    });
+    expect(created.status).toBe(201);
+    expect(reviewReplyResponseSchema.parse(created.body).body).toBe(
+      'Gracias por venir a Café Central, llamanos al [teléfono]',
+    );
+    expect(await stored()).toMatchObject({
+      body: 'Gracias por venir a Café Central, llamanos al 11-5555-1234',
+      bodyRedacted: 'Gracias por venir a Café Central, llamanos al [teléfono]',
+      redactionVersion: REDACTION_VERSION,
+    });
+
+    const updated = await ctx.patchReply(ownerToken, reviewId, {
+      body: 'Escribinos a hola@cafecentral.com.ar',
+    });
+    expect(updated.status).toBe(200);
+    expect(reviewReplyResponseSchema.parse(updated.body).body).toBe('Escribinos a [email]');
+    expect((await stored()).bodyRedacted).toBe('Escribinos a [email]');
+
+    const publicList = publicReviewListResponseSchema.parse(
+      (await ctx.getPublicReviews(merchant.slug)).body,
+    );
+    expect(publicList.items[0]?.reply?.body).toBe('Escribinos a [email]');
   });
 
   it('rn18 rechaza una segunda respuesta (también en paralelo) con 409', async () => {

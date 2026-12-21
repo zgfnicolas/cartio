@@ -13,6 +13,7 @@ import {
 } from './generate-activity.ts';
 import { generateCatalog, MERCHANT_TYPES } from './generate-catalog.ts';
 import { generateReviews } from './generate-reviews.ts';
+import { redactSeedReviews } from './redact-reviews.ts';
 import { seedId } from './ids.ts';
 import { createRng } from './random.ts';
 import type {
@@ -98,6 +99,13 @@ export function generateSeed(options: GenerateOptions): SeedData {
   const stampState = buildStamps(visits);
   const redemptions = buildRedemptions(activity, stampState);
   const reviewOutput = generateReviews({ ...activity, visits, adminId: admin.id });
+  redactSeedReviews({
+    merchants: catalog.merchantRows,
+    menuItems: catalog.items,
+    reviews: reviewOutput.reviews,
+    reviewMenuItems: reviewOutput.reviewMenuItems,
+    reviewReplies: reviewOutput.reviewReplies,
+  });
 
   // Los agregados los calcula el seed, no la base (no hay triggers): solo reseñas publicadas y
   // no borradas (RN-14). Las CHECK de merchants y menu_items exigen que cierren.

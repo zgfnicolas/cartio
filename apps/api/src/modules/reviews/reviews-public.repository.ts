@@ -1,4 +1,10 @@
-import type { MealTime, Occasion, ServiceMode, WaitTime } from '@cartio/shared';
+import {
+  REDACTION_VERSION,
+  type MealTime,
+  type Occasion,
+  type ServiceMode,
+  type WaitTime,
+} from '@cartio/shared';
 import {
   and,
   asc,
@@ -79,6 +85,9 @@ function publishedReviewConditions(merchantId: string): SQL[] {
     eq(reviews.merchantId, merchantId),
     eq(reviews.status, 'published'),
     isNull(reviews.deletedAt),
+    // Falla cerrado (RN-42, #322): una reseña sin anonimizar con la versión vigente no se muestra.
+    eq(reviews.redactionVersion, REDACTION_VERSION),
+    isNotNull(reviews.bodyRedacted),
   ];
 }
 
@@ -134,8 +143,8 @@ function reviewReads(db: Pick<Db, 'select'>, inTransaction = false) {
           spendPerPersonCents: reviews.spendPerPersonCents,
           waitTime: reviews.waitTime,
           tags: reviews.tags,
-          title: reviews.title,
-          body: reviews.body,
+          title: reviews.titleRedacted,
+          body: sql<string>`${reviews.bodyRedacted}`,
           wouldReturn: reviews.wouldReturn,
           createdAt: reviews.createdAt,
           editedAt: reviews.editedAt,
@@ -157,10 +166,10 @@ function reviewReads(db: Pick<Db, 'select'>, inTransaction = false) {
           reviewId: reviewMenuItems.reviewId,
           menuItemId: reviewMenuItems.menuItemId,
           menuItemName: menuItems.name,
-          customName: reviewMenuItems.customName,
+          customName: reviewMenuItems.customNameRedacted,
           score: reviewMenuItems.score,
           tags: reviewMenuItems.tags,
-          comment: reviewMenuItems.comment,
+          comment: reviewMenuItems.commentRedacted,
           recommends: reviewMenuItems.recommends,
         })
         .from(reviewMenuItems)
@@ -180,12 +189,17 @@ function reviewReads(db: Pick<Db, 'select'>, inTransaction = false) {
       const replyQuery = db
         .select({
           reviewId: reviewReplies.reviewId,
-          body: reviewReplies.body,
+          body: sql<string>`${reviewReplies.bodyRedacted}`,
           createdAt: reviewReplies.createdAt,
           editedAt: reviewReplies.editedAt,
         })
         .from(reviewReplies)
-        .where(inArray(reviewReplies.reviewId, reviewIds));
+        .where(
+          and(
+            inArray(reviewReplies.reviewId, reviewIds),
+            eq(reviewReplies.redactionVersion, REDACTION_VERSION),
+          ),
+        );
       // Una transacción comparte conexión entre las tres lecturas.
       const [itemRows, photoRows, replyRows] = inTransaction
         ? ([await itemQuery, await photoQuery, await replyQuery] as const)
