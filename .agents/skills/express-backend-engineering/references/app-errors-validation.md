@@ -12,7 +12,7 @@ import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import type { Env } from './config/env.ts';
-import type { Deps } from './deps.ts';
+import type { Deps } from './deps.ts'; // ejemplo: no existe, el grafo real se arma en server.ts
 import { errorHandler, routeNotFound } from './middlewares/problem.ts';
 import { generalLimiter } from './shared/http/rate-limit.ts';
 import { reviewsRoutes } from './modules/reviews/reviews.routes.ts';

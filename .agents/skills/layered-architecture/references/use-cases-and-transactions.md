@@ -1,5 +1,7 @@
 # Casos de uso, transacciones y comunicación entre módulos
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Un servicio con fábrica y transacción
 Canjear una recompensa toca tres cosas: valida el cartón, descuenta los sellos que vencen antes (RN-09) y crea el canje (RN-07). Todo en una transacción:
 
@@ -45,7 +47,7 @@ export type RedemptionsService = ReturnType<typeof createRedemptionsService>;
 
 ## Composition root
 ```ts
-// Ejemplo (el grafo real se arma en apps/api/src/server.ts): — el único lugar que arma el grafo
+// Ejemplo (el grafo real se arma en apps/api/src/server.ts); el único lugar que arma el grafo
 export async function createDeps(env: Env, logger: Logger) {
   const db = createDb(env.DATABASE_URL);
   const clock = () => new Date();

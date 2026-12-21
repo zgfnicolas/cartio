@@ -1,5 +1,7 @@
 # Modelado, tipos y constraints
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Proceso
 Dominio (docs/prd.md, docs/business_rules.md) → modelo conceptual (entidades, cardinalidad, opcionalidad, invariantes) → tablas, PK y FK → tipos → constraints → normalización → consultas reales → índices → esquema de Drizzle. El esquema de Drizzle refleja el modelo; no al revés.
 

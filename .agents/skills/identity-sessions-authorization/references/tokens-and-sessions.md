@@ -5,7 +5,7 @@ Antes de implementar, leé `apps/api/src/db/schema/` para ver las columnas reale
 ## Ficha de cada credencial
 | Credencial | Dónde vive | Cuánto dura | Cómo rota | Cómo se revoca | Si la roban |
 |---|---|---|---|---|---|
-| Access JWT | Memoria del front | `ACCESS_TOKEN_TTL_MINUTES` (15) | Se pide otro con el refresh | No se revoca: vence solo | Sirve hasta 15 min |
+| Access JWT | Memoria del front | 15 min (constante `ACCESS_TOKEN_TTL_SECONDS` de `lib/access-token.ts`) | Se pide otro con el refresh | No se revoca: vence solo | Sirve hasta 15 min |
 | Refresh opaco | Cookie `HttpOnly` + hash en `sessions` | Vida absoluta de la familia: `REFRESH_TOKEN_TTL_DAYS` desde el login | En cada uso | `revoked_at` en la fila o en todas las del usuario | El primer uso doble revoca todo |
 
 ## Access token (jose, HS256 con `JWT_SECRET`)
@@ -19,7 +19,7 @@ export async function emitAccess(u: { id: UserId; role: RoleGlobal; emailVerifie
   return new SignJWT({ role: u.role, ev: u.emailVerified })
     .setProtectedHeader({ alg: 'HS256', typ: 'at+jwt' })
     .setSubject(u.id).setIssuer(ISS).setAudience(AUD)
-    .setIssuedAt().setExpirationTime(`${env.ACCESS_TOKEN_TTL_MINUTES}m`).setJti(crypto.randomUUID())
+    .setIssuedAt().setExpirationTime(`${ACCESS_TOKEN_TTL_SECONDS}s`).setJti(crypto.randomUUID())
     .sign(key);
 }
 

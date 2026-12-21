@@ -1,5 +1,7 @@
 # Seguridad y límites en Express
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Políticas de permisos
 Cartio tiene tres políticas (`.agents/rules/api.md`). Todas van en la ruta, antes del validador:
 
