@@ -18,6 +18,7 @@ import {
   assistantModelAnswerSchema,
   type AssistantModelAnswer,
 } from '../../../src/modules/assistant/assistant-answer.schema.ts';
+import { relaxJsonSchema } from '../../../src/modules/assistant/assistant-tools.schema.ts';
 import { ASSISTANT_SYSTEM_PROMPT } from '../../../src/modules/assistant/assistant-prompt.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import {
@@ -33,33 +34,6 @@ import {
 } from './harness.ts';
 
 const MAX_STEPS = 6;
-
-// Restricciones que Groq valida en su servidor: si el modelo las incumple, rechaza toda la llamada con
-// un 400 `tool_use_failed` y el bucle no puede corregirse. El ejecutor del servidor valida igual con
-// el esquema Zod completo y devuelve `invalid_arguments` al modelo, así que acá no se mandan.
-const PROVIDER_VALIDATED_KEYS = new Set([
-  'minLength',
-  'maxLength',
-  'minItems',
-  'maxItems',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'pattern',
-  'format',
-]);
-
-/** Quita de un esquema JSON las restricciones de rango y formato, y deja tipos, enums y requeridos. */
-export function relaxJsonSchema(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(relaxJsonSchema);
-  if (typeof node !== 'object' || node === null) return node;
-  return Object.fromEntries(
-    Object.entries(node)
-      .filter(([key]) => !PROVIDER_VALIDATED_KEYS.has(key))
-      .map(([key, value]) => [key, relaxJsonSchema(value)]),
-  );
-}
 
 type SpikeOptions = {
   model: LanguageModel;
