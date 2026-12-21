@@ -1,4 +1,5 @@
-// Evaluación del asistente completo (#103, hecho dentro de #276). No corre en el CI: levanta
+// Evaluación del asistente completo (#103, hecho dentro de #276). Es la evaluación de regresión del
+// asistente actual; la medida del spec 19 (AI SDK, 251 preguntas con oráculo) es `npm run eval:coverage`. No corre en el CI: levanta
 // PostgreSQL con Testcontainers, carga el seed de demo, calcula los embeddings con el modelo local
 // y hace cada pregunta contra Groq real, con el mismo bucle, las mismas herramientas y la misma
 // presentación que la API (sin HTTP ni cuota). Mide exactitud, abstenciones correctas, tiempos y

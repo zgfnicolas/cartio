@@ -9,8 +9,8 @@
 //   $env:EVAL_SUBSET = "smoke"        # unas 40 preguntas, para cada PR
 //   npm run eval:coverage -w apps/api
 //   Remove-Item Env:LLM_API_KEY
-// Sin EVAL_SUBSET corre las 251 preguntas: son unos 1,5 millones de tokens y el plan gratuito de Groq
-// da unos 200.000 por día, así que se corre por tandas con EVAL_ONLY (ids o dimensiones separadas por
+// Sin EVAL_SUBSET corre las 251 preguntas: son unos 630.000 tokens (docs/eval/assistant-baseline.md) y el plan gratuito de Groq
+// da unos 200.000 por día, así que se corre en unos 4 días, por tandas con EVAL_ONLY (ids o dimensiones separadas por
 // coma, p. ej. "pr01,dietary"). Otras variables: EVAL_PAUSE_MS (8000 por defecto), EVAL_TPM (6000),
 // EVAL_LABEL (nombre de la corrida en el JSON), LLM_BASE_URL, LLM_MODEL y LLM_FALLBACK_MODEL.
 // Con EVAL_RUNNER=ai-sdk, EVAL_MAX_RETRIES (0 a 6) deja que el SDK espere el `retry-after` de un 429 y siga.

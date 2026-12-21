@@ -2,6 +2,7 @@
 // No se publica ni entra al build. Uso, desde apps/api:
 //   node --experimental-strip-types scripts/spike/measure-memory.mts            (sin AI SDK)
 //   node --experimental-strip-types scripts/spike/measure-memory.mts --ai-sdk   (con AI SDK)
+// Con --server-libs carga además Express, Drizzle, pg, pino y @cartio/shared antes de medir.
 // Mide el RSS actual y el pico (`maxRSS` del proceso) después de cada etapa.
 import { passageEmbedder } from '../../src/modules/assistant/assistant-embeddings.ts';
 
