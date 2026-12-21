@@ -1,4 +1,6 @@
 import { generateText } from 'ai';
+import { createAssistantLoopService } from './assistant-loop.service.ts';
+import { createAssistantTools } from './assistant-tools.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAssistantModels } from './assistant-model.ts';
 
@@ -81,5 +83,49 @@ describe('createAssistantModels', () => {
       generateText({ model: models!.primary, prompt: 'hola', maxRetries: 0 }),
     ).rejects.toMatchObject({ statusCode: 503 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('el bucle le manda a Groq una sola herramienta por vez, JSON y esfuerzo bajo solo en el plan y la respuesta', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const plan = JSON.stringify({ intent: 'dish', query: 'café' });
+    const answer = JSON.stringify({
+      answerable: false,
+      message: 'No encontré eso en Cartio',
+      recommendations: [],
+    });
+    const replies = [plan, '', answer];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: unknown, init?: RequestInit) => {
+        bodies.push(
+          JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>,
+        );
+        return Promise.resolve(groqResponse(replies.shift() ?? ''));
+      }),
+    );
+    const models = createAssistantModels(env);
+    const tools = createAssistantTools({
+      searchMenuItems: () => Promise.resolve({ results: [] }),
+      searchMerchants: () => Promise.resolve({ results: [] }),
+      searchReviews: () => Promise.resolve({ results: [] }),
+      getMerchantProfile: () => Promise.resolve(null),
+      getMerchantMenu: () => Promise.resolve({ menuItems: [], menuTruncated: false }),
+    });
+    await createAssistantLoopService({ models, tools }).run({ question: 'Busco café' });
+
+    // Plan, ronda de refinamiento (sin resultados) y respuesta final.
+    expect(bodies.map((body) => [body['response_format'], body['reasoning_effort']])).toEqual([
+      [{ type: 'json_object' }, 'low'],
+      [undefined, undefined],
+      [{ type: 'json_object' }, 'low'],
+    ]);
+    expect(bodies[0]).toMatchObject({ temperature: 0, max_tokens: 500 });
+    expect(bodies[1]).toMatchObject({
+      parallel_tool_calls: false,
+      tool_choice: 'auto',
+      max_tokens: 400,
+    });
+    expect(bodies[2]).toMatchObject({ max_tokens: 800 });
+    expect(bodies[2]).not.toHaveProperty('tools');
   });
 });

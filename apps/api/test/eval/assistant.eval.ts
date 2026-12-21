@@ -18,12 +18,10 @@ import { createDb } from '../../src/db/client.ts';
 import { runSeed } from '../../src/db/seed/run-seed.ts';
 import { menuItems, reviews } from '../../src/db/schema/index.ts';
 import { eq } from 'drizzle-orm';
-import { createGroqCompletionClient } from '../../src/modules/assistant/assistant-groq.client.ts';
+import { createAssistantModels } from '../../src/modules/assistant/assistant-model.ts';
+import { countModelCalls } from './assistant-coverage/harness.ts';
 import { passageEmbedder } from '../../src/modules/assistant/assistant-embeddings.ts';
-import {
-  createAssistantLoopService,
-  type AssistantCompletionClient,
-} from '../../src/modules/assistant/assistant-loop.service.ts';
+import { createAssistantLoopService } from '../../src/modules/assistant/assistant-loop.service.ts';
 import { buildAssistantPresentation } from '../../src/modules/assistant/assistant-response.service.ts';
 import { createAssistantSearchService } from '../../src/modules/assistant/assistant-search.service.ts';
 import {
@@ -191,16 +189,20 @@ function setupAssistant() {
     getMerchantMenu: (merchantId) => menu.getAvailableByMerchant(merchantId),
   });
 
-  const groq = createGroqCompletionClient({ LLM_API_KEY: apiKey, LLM_BASE_URL: baseURL });
+  const groq = createAssistantModels({
+    LLM_API_KEY: apiKey,
+    LLM_BASE_URL: baseURL,
+    LLM_MODEL: model,
+    LLM_FALLBACK_MODEL: fallbackModel,
+  });
   if (!groq) throw new Error('Falta LLM_API_KEY');
   let calls = 0;
-  const client: AssistantCompletionClient = {
-    createChatCompletion: (request, options) => {
+  const loop = createAssistantLoopService({
+    models: countModelCalls(groq, () => {
       calls += 1;
-      return groq.createChatCompletion(request, options);
-    },
-  };
-  const loop = createAssistantLoopService({ client, tools, model, fallbackModel });
+    }),
+    tools,
+  });
 
   const assistant = {
     async attempt(question: AssistantQuestion): Promise<QuestionResult> {

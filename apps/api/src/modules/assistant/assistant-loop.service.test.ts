@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantQueryRequest } from '@cartio/shared';
 import { createAssistantTools, type AssistantToolServices } from './assistant-tools.ts';
+import { createAssistantLoopService } from './assistant-loop.service.ts';
 import {
+  modelsFromClient,
   type AssistantCompletionClient,
   type AssistantCompletionRequest,
   type AssistantCompletionResponse,
-  createAssistantLoopService,
-} from './assistant-loop.service.ts';
+} from '../../../test/support/assistant-model-from-client.ts';
+import { createAssistantModels } from './assistant-model.ts';
 import { AssistantProviderError } from './assistant-loop.errors.ts';
-import { createGroqCompletionClient } from './assistant-groq.client.ts';
 
 const MERCHANT_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const MENU_ITEM_ID = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
@@ -95,10 +96,8 @@ function setup(responses: AssistantCompletionResponse[]) {
   };
   const tools = createAssistantTools(calls);
   const service = createAssistantLoopService({
-    client,
+    models: modelsFromClient(client),
     tools,
-    model: 'openai/gpt-oss-120b',
-    fallbackModel: 'openai/gpt-oss-20b',
     planning: false,
   });
 
@@ -339,16 +338,16 @@ describe('createAssistantLoopService', () => {
       }),
     );
     try {
-      const client = createGroqCompletionClient({
+      const assistantModels = createAssistantModels({
         LLM_API_KEY: 'fake-test-token',
         LLM_BASE_URL: 'https://api.groq.com/openai/v1',
+        LLM_MODEL: 'openai/gpt-oss-120b',
+        LLM_FALLBACK_MODEL: 'openai/gpt-oss-20b',
       });
-      if (!client) throw new Error('El cliente de Groq no se creó');
+      if (!assistantModels) throw new Error('Los modelos de Groq no se crearon');
       const service = createAssistantLoopService({
-        client,
+        models: assistantModels,
         tools: emptyTools(),
-        model: 'openai/gpt-oss-120b',
-        fallbackModel: 'openai/gpt-oss-20b',
         planning: false,
       });
 
@@ -374,10 +373,8 @@ describe('createAssistantLoopService', () => {
       }),
     };
     const service = createAssistantLoopService({
-      client,
+      models: modelsFromClient(client),
       tools: emptyTools(),
-      model: 'openai/gpt-oss-120b',
-      fallbackModel: 'openai/gpt-oss-20b',
       planning: false,
     });
 
@@ -610,16 +607,14 @@ describe('createAssistantLoopService', () => {
       ),
     ]);
 
-    await service.run({ question: 'Busco café' });
+    const result = await service.run({ question: 'Busco café' });
 
     expect(calls.searchMenuItems).not.toHaveBeenCalled();
+    expect(result.toolResults).toEqual([{ ok: false, error: 'invalid_arguments' }]);
     expect(requests[1]?.messages).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          role: 'tool',
-          tool_call_id: 'call-bad',
-          content: '{"error":"invalid_arguments"}',
-        }),
+        // El aviso que ve el modelo es el de AI SDK (#323); la causa registrada es la nuestra.
+        expect.objectContaining({ role: 'tool', tool_call_id: 'call-bad' }),
       ]),
     );
   });
@@ -732,10 +727,8 @@ describe('createAssistantLoopService', () => {
       }),
     };
     const service = createAssistantLoopService({
-      client,
+      models: modelsFromClient(client),
       tools: emptyTools(),
-      model: 'openai/gpt-oss-120b',
-      fallbackModel: 'openai/gpt-oss-20b',
       planning: false,
     });
 
@@ -781,10 +774,8 @@ describe('createAssistantLoopService', () => {
     };
     const tools = emptyTools();
     const deadlineService = createAssistantLoopService({
-      client: abortingClient,
+      models: modelsFromClient(abortingClient),
       tools,
-      model: 'primary',
-      fallbackModel: 'fallback',
       deadlineMs: 10,
     });
     await expect(deadlineService.run({ question: '¿Qué recomendás?' })).rejects.toMatchObject({
@@ -793,10 +784,8 @@ describe('createAssistantLoopService', () => {
 
     const controller = new AbortController();
     const cancelService = createAssistantLoopService({
-      client: abortingClient,
+      models: modelsFromClient(abortingClient),
       tools,
-      model: 'primary',
-      fallbackModel: 'fallback',
     });
     const result = cancelService.run({ question: '¿Qué recomendás?' }, controller.signal);
     controller.abort();
@@ -809,10 +798,8 @@ describe('createAssistantLoopService', () => {
     function setupWithPlan(responses: AssistantCompletionResponse[]) {
       const base = setup(responses);
       const service = createAssistantLoopService({
-        client: base.client,
+        models: modelsFromClient(base.client),
         tools: createAssistantTools(base.calls),
-        model: 'openai/gpt-oss-120b',
-        fallbackModel: 'openai/gpt-oss-20b',
       });
       return { ...base, service };
     }

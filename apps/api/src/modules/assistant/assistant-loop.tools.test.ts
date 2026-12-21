@@ -86,12 +86,13 @@ async function run(options: {
     tools: loop.tools,
     stopWhen: isStepCount(3),
     toolCallConcurrency: 1,
-    prepareStep: () => {
-      loop.beginStep();
+    prepareStep: async () => {
+      await loop.beginStep();
       return undefined;
     },
     repairToolCall: (failure) => loop.recordInvalidCall(failure),
   });
+  await loop.endRound();
   deadline.dispose();
   return { state, progress, execute, loop, model };
 }

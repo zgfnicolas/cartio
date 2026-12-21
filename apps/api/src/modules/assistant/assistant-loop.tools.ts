@@ -90,11 +90,22 @@ export function createLoopTools({
   const modelResults: ModelToolResult[] = [];
   let callIndex = 0;
   let roundOpen = false;
+  let roundNamed = false;
 
-  /** Empieza un paso del modelo: el índice por ronda vuelve a cero. */
-  function beginStep(): void {
-    callIndex = 0;
+  /**
+   * Cierra la ronda abierta: si no tuvo ninguna herramienta conocida, igual se abre el stream con un
+   * estado genérico (#264); si no, cada llamada válida ya informó la suya antes de ejecutarse.
+   */
+  async function endRound(): Promise<void> {
+    if (roundOpen && !roundNamed) await onProgress?.('searching');
     roundOpen = false;
+    roundNamed = false;
+  }
+
+  /** Empieza un paso del modelo: cierra el anterior y el índice por ronda vuelve a cero. */
+  async function beginStep(): Promise<void> {
+    await endRound();
+    callIndex = 0;
   }
 
   async function runCall(
@@ -122,8 +133,10 @@ export function createLoopTools({
     // RN-30: solo se informa el nombre de una herramienta que el servidor conoce; un nombre
     // inventado por el modelo nunca llega al cliente. Si la primera de la ronda es desconocida se abre
     // el stream con un estado genérico.
-    if (name) await onProgress?.('searching', { tool: name });
-    else if (index === 0) await onProgress?.('searching');
+    if (name) {
+      roundNamed = true;
+      await onProgress?.('searching', { tool: name });
+    }
     if (name && !state.toolsUsed.includes(name)) state.toolsUsed.push(name);
 
     const outcome = await execute(rawName, rawArgs, invalid);
@@ -198,6 +211,7 @@ export function createLoopTools({
     tools,
     modelResults,
     beginStep,
+    endRound,
     /** Ejecuta una llamada que arma el servidor (la del plan), con los mismos topes y registro. */
     runServerCall: (name: string, args: unknown, messages: readonly unknown[]) =>
       runCall(name, args, messages),

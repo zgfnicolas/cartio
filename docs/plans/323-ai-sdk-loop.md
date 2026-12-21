@@ -18,7 +18,7 @@ El cliente de Groq, el bucle de herramientas, el plazo y el mapeo de errores pas
 - [x] 0. Preparación: este plan, RN-42 (la pregunta al asistente se guarda solo anonimizada) y `npm ci`.
 - [x] 1. `assistant-model.ts`, errores, plazo y middleware, con tests y medición de memoria local.
 - [x] 2. Herramientas (`assistant-loop.tools.ts`) y promoción de `relaxJsonSchema` a `src/`.
-- [ ] 3. Bucle (`assistant-loop.service.ts`: plan, rondas, respuesta final, tokens) y reescritura de sus tests.
+- [x] 3. Bucle (`assistant-loop.service.ts`: plan, rondas, respuesta final, tokens) y reescritura de sus tests.
 - [ ] 4. Cableado (`server.ts`), evals, baja de `openai` y documentación.
 - [ ] 5. Verificación, `/evaluate` y PR.
 

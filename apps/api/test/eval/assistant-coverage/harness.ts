@@ -11,11 +11,12 @@ import type { Db } from '../../../src/db/client.ts';
 import { menuItems, reviews } from '../../../src/db/schema/index.ts';
 import { runSeed } from '../../../src/db/seed/run-seed.ts';
 import { passageEmbedder } from '../../../src/modules/assistant/assistant-embeddings.ts';
-import { createGroqCompletionClient } from '../../../src/modules/assistant/assistant-groq.client.ts';
 import {
-  createAssistantLoopService,
-  type AssistantCompletionClient,
-} from '../../../src/modules/assistant/assistant-loop.service.ts';
+  createAssistantModels,
+  type AssistantModels,
+} from '../../../src/modules/assistant/assistant-model.ts';
+import { wrapLanguageModel } from 'ai';
+import { createAssistantLoopService } from '../../../src/modules/assistant/assistant-loop.service.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import { createAssistantSearchService } from '../../../src/modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from '../../../src/modules/assistant/assistant-tools.ts';
@@ -139,26 +140,38 @@ export function createEvalTools(db: Db) {
   return tools;
 }
 
+/** Cuenta las llamadas al proveedor (primario y respaldo) para el reporte del eval. */
+export function countModelCalls(models: AssistantModels, onCall: () => void): AssistantModels {
+  const wrap = (model: AssistantModels['primary']) =>
+    wrapLanguageModel({
+      model,
+      middleware: {
+        specificationVersion: 'v4',
+        wrapGenerate: ({ doGenerate }) => {
+          onCall();
+          return doGenerate();
+        },
+      },
+    }) as AssistantModels['primary'];
+  return { primary: wrap(models.primary), fallback: wrap(models.fallback) };
+}
+
 export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunner {
   const tools = createEvalTools(db);
 
-  const groq = createGroqCompletionClient({
+  const groq = createAssistantModels({
     LLM_API_KEY: options.apiKey,
     LLM_BASE_URL: options.baseURL,
+    LLM_MODEL: options.model,
+    LLM_FALLBACK_MODEL: options.fallbackModel,
   });
   if (!groq) throw new Error('Falta LLM_API_KEY');
   let calls = 0;
-  const client: AssistantCompletionClient = {
-    createChatCompletion: (request, requestOptions) => {
-      calls += 1;
-      return groq.createChatCompletion(request, requestOptions);
-    },
-  };
   const loop = createAssistantLoopService({
-    client,
+    models: countModelCalls(groq, () => {
+      calls += 1;
+    }),
     tools,
-    model: options.model,
-    fallbackModel: options.fallbackModel,
   });
 
   async function attempt(question: RunnerQuestion): Promise<RunnerResult> {
