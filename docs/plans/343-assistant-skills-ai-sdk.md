@@ -16,9 +16,11 @@ El #321 decidió AI SDK (ADR 0015) y el #322 dejó la anonimización (RN-42). La
 4. **Sincronizar y verificar:** `npm run agents:sync` y `agents:check`, `node --test "scripts/**/*.test.mjs"`, búsqueda de restos del enfoque viejo y `/evaluate`.
 
 ## Fuera de alcance
+Las menciones a "Groq" que quedan en skills con reglas generales de breaker, logs, timeouts, secretos y cuotas (`observability-reliability`, `system-design`, `web-performance-resilience`, `production-readiness-audit`, `postgis-spatial-engineering`, `postgresql-engineering`, `pragmatic-engineering`, `react-interface-engineering`, `web-rendering-performance`, `web-compliance-readiness/references/` y `process-and-observability.md` de `node-backend-engineering`). No contradicen la decisión vigente; se generalizan en un ticket aparte, y `web-compliance-readiness/references/` (terceros, transferencia al exterior, contexto mínimo) conviene que lo haga #324 o #327. También `system-design/references/cartio-cases.md`, que describe las cuatro herramientas actuales como diseño.
+
 `data_model.md`, `business_rules.md`, `prd.md` y `GLOSSARY.md` (los actualiza cada ticket), los seis agentes de `/evaluate` y el código de `apps/`.
 
 ## Verificación
 - `agents:check` pasa y los tests de `scripts/` pasan.
-- Ninguna skill presenta el SDK `openai` ni un cliente HTTP de Groq como decisión vigente (quedan dos menciones al estado actual hasta #323).
+- Ninguna skill presenta el SDK `openai` ni un cliente HTTP de Groq como decisión vigente (quedan dos menciones al estado actual hasta #323; las demás menciones a Groq en reglas generales son un ticket aparte, ver "Fuera de alcance").
 - Las APIs de AI SDK citadas salen del adaptador real del #321 y de `node_modules/ai` (`MockLanguageModelV4` en `ai/test`).

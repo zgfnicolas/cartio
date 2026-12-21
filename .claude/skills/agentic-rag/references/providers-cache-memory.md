@@ -36,7 +36,7 @@ Ningún proveedor externo, herramienta ni pantalla pública recibe datos persona
 | Reseña, comentario por plato y respuesta del dueño | Al guardar | Público, herramientas, insights, embeddings y `search_tsv`: la columna `*_redacted`. El original, solo el autor y la moderación |
 | Autor de la reseña | Al leer | Nombre abreviado |
 | Pregunta al asistente | Al recibirla | Todo el flujo, `assistant_queries`, logs y trazas |
-| Memorias | Antes de guardar | Un candidato con datos personales se descarta |
+| Memorias (diseño de #327 y #328: ese ticket suma las memorias a RN-42) | Antes de guardar | Un candidato con datos personales se descarta |
 | Repregunta escrita por el modelo | Antes de mandarla | Si hay un hallazgo, se usa la cerrada |
 | Logs | Siempre | `redact` de pino y `log-redaction.ts` sobre los campos de texto libre |
 
@@ -46,15 +46,18 @@ Ningún proveedor externo, herramienta ni pantalla pública recibe datos persona
 - **Qué proveedor recibe qué:** a uno que entrena con los datos solo le llega texto anonimizado y nunca un historial ni memorias.
 
 ## Caché de planes (#326, D9)
+La regla de negocio de la caché y de su límite (RN-44 en el spec) la crea #326 en su PR.
 **Se cachean las especificaciones de búsqueda ya validadas, no las respuestas.** Las herramientas siempre buscan con los datos actuales, así que un plato que se agotó nunca aparece por la caché.
 
 - **Tabla:** `assistant_plan_cache(question_normalized unique, embedding vector(384), spec jsonb, prompt_version, hits, last_used_at)`, con índice HNSW (`pgvector-retrieval`).
+- **Texto anonimizado:** `question_normalized` y su `embedding` salen de la pregunta ya anonimizada; nunca se guarda texto sin anonimizar.
 - **Búsqueda:** primero la coincidencia exacta del texto normalizado y después la similitud, con un umbral calibrado con **pares opuestos** ("con TACC" y "sin TACC" no pueden dar el mismo plan).
 - **Cuándo no se usa:** con contexto de conversación, con memoria aplicada o con ambigüedad. Se versiona por `prompt_version`: cambiar el prompt invalida.
 - **Limpieza:** en la próxima escritura, sin cron (D11).
 - **Qué ahorra:** la llamada de comprensión, que es la más cara en tokens.
 
 ## Memoria del cliente (#327 y #328, D12, HU-28)
+La regla de negocio de la memoria (RN-43 en el spec) la crea #327 en su PR.
 **Opcional, apagada por defecto, y el cliente controla todo.** Las restricciones de salud (celíaco, alergias) son **datos sensibles** (Ley 25.326): consentimiento explícito, borrado y exportación.
 
 - **Tabla `assistant_memories`:** `kind` (`preference` o `fact`), `key` cerrada, `value`, `polarity`, `source`, `status`, `confidence`, `seen_count`, `embedding` (solo `fact`), `last_used_at` y `expires_at`.
@@ -71,7 +74,7 @@ Ningún proveedor externo, herramienta ni pantalla pública recibe datos persona
 
 - **Ciclo:** 1) extraer en la comprensión, con la frase exacta como respaldo; 2) clasificar con reglas; 3) conciliar (agregar, modificar, borrar o nada); 4) refrescar (90, 30 y 14 días, con tope por cliente y puntaje de retención); 5) usar como datos; 6) el cliente ve, edita y borra.
 - **Anonimización primero (RN-42):** un candidato con datos personales se descarta antes de guardar.
-- **Nunca a un proveedor que entrena con los datos.**
+- **Nunca a un proveedor que entrena con los datos.** A uno que no entrena (Groq) tampoco se manda la frase del cliente: solo la restricción mínima ya convertida en filtro, y el consentimiento tiene que cubrir al proveedor.
 - **Memoria aplicada ⇒ sin caché de planes** (la respuesta ya no es la misma para todos).
 - Las memorias libres (`fact`, #328) son recortables.
 

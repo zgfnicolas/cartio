@@ -8,7 +8,7 @@
 | Contrato | La respuesta cumple el esquema Zod registrado en el OpenAPI | Vitest (parse de la respuesta con el esquema) |
 | Seguridad | BOLA horizontal, BFLA por rol, mass assignment, tokens inválidos o vencidos, límites | Tests negativos desde `docs/roles.md` |
 | Concurrencia | Dos validaciones del mismo QR → un solo sello (RN-03); dos PATCH con el mismo ETag → un 412 | `Promise.all` en el test |
-| Resiliencia | Proveedor de IA lento, caído o con 429 (por minuto y por día); Storage caído | Un modelo simulado de `ai/test` para la IA (devuelve la `APICallError` que se quiera) y un `fetch` falso inyectado para Storage |
+| Resiliencia | Proveedor de IA lento, caído o con 429 (por minuto y por día); Storage caído | Desde #323, un modelo simulado de `ai/test` para la IA (devuelve la `APICallError` que se quiera) y un `fetch` falso inyectado para Storage |
 
 ```ts
 it('rn03 valida el mismo QR una sola vez aunque lleguen dos pedidos a la vez', async () => {
