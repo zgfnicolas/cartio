@@ -13,6 +13,7 @@
 // da unos 200.000 por día, así que se corre por tandas con EVAL_ONLY (ids o dimensiones separadas por
 // coma, p. ej. "pr01,dietary"). Otras variables: EVAL_PAUSE_MS (8000 por defecto), EVAL_TPM (6000),
 // EVAL_LABEL (nombre de la corrida en el JSON), LLM_BASE_URL, LLM_MODEL y LLM_FALLBACK_MODEL.
+// Con EVAL_RUNNER=ai-sdk, EVAL_MAX_RETRIES (0 a 6) deja que el SDK espere el `retry-after` de un 429 y siga.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -29,11 +30,19 @@ import {
   type QuestionScore,
   type Summary,
 } from './score.ts';
+import { createAiSdkRunner } from './ai-sdk-runner.ts';
+import { readKey, resolveProvider } from './providers.ts';
 import { smokeQuestions } from './subset.ts';
 
-const apiKey = process.env['LLM_API_KEY']?.trim();
+// EVAL_RUNNER=ai-sdk corre el mismo eval con AI SDK (#321); sin esa variable, con el asistente actual.
+const runnerKind = process.env['EVAL_RUNNER']?.trim() === 'ai-sdk' ? 'ai-sdk' : 'actual';
+const provider = resolveProvider(process.env['EVAL_PROVIDER']?.trim() || 'groq');
+const apiKey = runnerKind === 'ai-sdk' ? readKey(provider) : process.env['LLM_API_KEY']?.trim();
 const baseURL = process.env['LLM_BASE_URL']?.trim() || 'https://api.groq.com/openai/v1';
-const model = process.env['LLM_MODEL']?.trim() || 'openai/gpt-oss-120b';
+const model =
+  process.env['EVAL_MODEL']?.trim() ||
+  process.env['LLM_MODEL']?.trim() ||
+  (runnerKind === 'ai-sdk' ? provider.defaultModel : 'openai/gpt-oss-120b');
 const fallbackModel = process.env['LLM_FALLBACK_MODEL']?.trim() || 'openai/gpt-oss-20b';
 const pauseMs = Number(process.env['EVAL_PAUSE_MS'] ?? 8_000);
 // Tokens por minuto de la capa gratuita de Groq (gpt-oss-120b: 8000). Después de cada pregunta se
@@ -106,12 +115,14 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
   });
 
   it('mide cumplimiento de restricciones, hit@3, repreguntas y abstenciones por dimensión', async () => {
-    const runner = createGroqRunner(db, {
-      apiKey: apiKey ?? '',
-      baseURL,
-      model,
-      fallbackModel,
-    });
+    const runner =
+      runnerKind === 'ai-sdk'
+        ? createAiSdkRunner(db, {
+            model: provider.create(apiKey ?? '', model, process.env['EVAL_BASE_URL']?.trim()),
+            label: `${provider.id}/${model}`,
+            answerMode: process.env['EVAL_ANSWER_MODE']?.trim() === 'tool' ? 'tool' : 'output',
+          })
+        : createGroqRunner(db, { apiKey: apiKey ?? '', baseURL, model, fallbackModel });
     const scores: QuestionScore[] = [];
     const results = new Map<string, RunnerResult>();
 
@@ -129,6 +140,12 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
         const pending = selected.slice(index).map((pendingQuestion) => pendingQuestion.id);
         console.log(
           `\n[${index + 1}/${selected.length}] ${question.id}: cuota agotada, se corta la corrida.` +
+            // Un 429 puede ser la cuota de la cuenta o el límite del proveedor del modelo (en OpenRouter
+            // los gratuitos comparten cupo): el detalle dice cuál.
+            `\nDetalle: ${result.diagnosis || '(sin detalle)'}` +
+            (result.retryAfterSeconds === undefined
+              ? ''
+              : `\nretry-after: ${result.retryAfterSeconds} s`) +
             `\nPendientes (${pending.length}): ${pending.join(',')}` +
             `\nPara seguir cuando se renueve: $env:EVAL_ONLY = "${pending.join(',')}"\n`,
         );
@@ -143,12 +160,12 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
           `${result.outcome === 'error' ? `error ${result.errorReason}` : result.outcome} ` +
           `(esperado ${question.expect}) · ${result.cards.length} tarjetas · ` +
           `${seconds(result.totalMs)} s · ${result.modelCalls} llamadas` +
-          `${score.correct || result.outcome === 'error' ? '' : ` · ${result.diagnosis}`}`,
+          `${score.correct ? '' : ` · ${result.diagnosis}`}`,
       );
     }
 
     console.log(
-      `\n=== Modelo: ${model} (respaldo ${fallbackModel}) · ahora = ${EVAL_NOW.toISOString()} ===`,
+      `\n=== Runner: ${runnerKind}${runnerKind === 'ai-sdk' ? ` (${provider.id})` : ''} · modelo: ${model} (respaldo ${fallbackModel}) · ahora = ${EVAL_NOW.toISOString()} ===`,
     );
     console.log('\n=== Por dimensión ===');
     table(summarizeBy(scores, (score) => score.dimension));
