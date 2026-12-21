@@ -16,7 +16,7 @@ Datos de documentación oficial cuando se pudo leer; el resto, de resúmenes de 
 
 | Proveedor | Gratis sin tarjeta | Límites | Pendiente de confirmar |
 |---|---|---|---|
-| Groq | Sí | `gpt-oss-120b`: 30 por minuto, 1.000 por día, 8.000 tokens por minuto, 200.000 por día (por organización) | Una guía habla de un recorte a 100 pedidos por modelo desde el 14 de diciembre de 2026: se mira en la consola. |
+| Groq | Sí | `gpt-oss-120b`: 30 por minuto, **100 por día en nuestra cuenta** (la documentación decía 1.000), 8.000 tokens por minuto, 200.000 por día (por organización) | Una guía habla de un recorte a 100 pedidos por modelo desde el 14 de diciembre de 2026: se mira en la consola. |
 | OpenRouter (`:free`) | Sí | 20 por minuto; **50 por día** sin créditos comprados, 1.000 con 10 USD comprados alguna vez; los intentos fallidos cuentan | Los modelos gratuitos suelen entrenar con los datos: si se desactiva eso, pueden quedar sin modelos disponibles. |
 | Cerebras | **No** | Prueba de 5 USD de crédito, que exige tarjeta y vence a los 30 días; con ese crédito, 5 por minuto y 1.000.000 de tokens por día en `gpt-oss-120b` | Se soporta por configuración y queda **apagado** salvo que el usuario cargue crédito. |
 | Gemini (AI Studio) | Sí (Flash) | A medir | Puede usar los datos en el plan gratuito. |
@@ -93,7 +93,7 @@ Fuentes: documentación oficial cuando se pudo leer, y resúmenes de terceros qu
 
 | Proveedor | Gratis sin tarjeta | Límites (modelo de referencia) | Herramientas y JSON | Entrena con los datos | Confirmar |
 |---|---|---|---|---|---|
-| **Groq** | Sí | `gpt-oss-120b`: 30 por minuto, 1.000 por día, 8.000 tokens por minuto, 200.000 por día; por organización | Sí (la validación de argumentos la hace el servidor: ver fase 1b) | No para el plan gratuito, según su política | Consola: Limits. Una guía menciona un recorte a 100 pedidos por modelo desde el 14/12/2026 |
+| **Groq** | Sí | `gpt-oss-120b`: 30 por minuto, **100 por día en nuestra cuenta** (la documentación decía 1.000), 8.000 tokens por minuto, 200.000 por día; por organización | Sí (la validación de argumentos la hace el servidor: ver fase 1b) | No para el plan gratuito, según su política | Consola: Limits. Una guía menciona un recorte a 100 pedidos por modelo desde el 14/12/2026 |
 | **OpenRouter** `:free` | Sí | 20 por minuto; 50 por día, o 1.000 con 10 USD de créditos comprados alguna vez; los intentos fallidos cuentan | Según el modelo | **Según el proveedor del modelo; los gratuitos suelen entrenar.** Desactivarlo puede dejar sin modelos disponibles | Consola: qué modelos `:free` tienen herramientas y su política de datos |
 | **Cerebras** | **No** | Crédito de prueba de 5 USD con tarjeta, vence a los 30 días; con él, 5 por minuto y 1.000.000 de tokens por día | Sí | No | Apagado en la cadena; solo se mide si el usuario carga crédito |
 | **Gemini** (AI Studio) | Sí | Cifras que no coinciden entre fuentes (por ejemplo 10 por minuto y 250 por día en Flash); las preview son más restrictivas | Sí | **Sí en el plan gratuito, según Google** (el plan pago maneja los datos distinto) | Consola: Rate limits de AI Studio; términos de datos |
@@ -105,21 +105,25 @@ Fuentes: documentación oficial cuando se pudo leer, y resúmenes de terceros qu
 - Un proveedor que **entrena con los datos** solo recibe texto anonimizado (#322) y nunca un historial con datos del cliente ni sus memorias. Hoy son OpenRouter `:free`, Gemini gratuito y Mistral Experiment (hasta desactivar el interruptor).
 - La cuota diaria de Groq (200.000 tokens) alcanza para unas 80 preguntas con el asistente actual. OpenRouter aporta 50 pedidos por día: es respaldo, no capacidad. Con la cadena gratuita completa (Groq, OpenRouter, Gemini, Mistral) se ganan unas cuantas decenas de preguntas por día más, no cientos: alcanza para un portfolio, no para producción real.
 
-## Fase 4: corrida por modelo (parcial, 2026-12-20)
+## Fase 4: corrida por modelo (cerrada con mediciones parciales, 2026-12-21)
 
-Las dos corridas se cortaron por cuota diaria: Groq a la pregunta 10 de 34 y OpenRouter a la 4 de 10. Hay que repetirlas con la cuota renovada.
+Con los límites del plan gratuito no se pudo completar la matriz del issue. Se midió lo que alcanzó y se dejó escrito lo demás.
 
-| Corrida | Preguntas medidas | Resultado |
+| Corrida | Preguntas | Resultado |
 |---|---|---|
-| Groq `gpt-oss-120b`, salida estructurada, esquema relajado | 9 de 34 | 4 correctas, 100 % de restricciones y hit@3; 5 errores 400 |
-| OpenRouter `z-ai/glm-5.3:free`, salida estructurada | 3 de 10 | 3 errores `NoObjectGeneratedError` |
+| Groq `gpt-oss-120b`, salida estructurada, esquema relajado (20-dic) | 9 de 34 | 4 correctas, 100 % de restricciones y hit@3; 5 errores 400 por esquema |
+| Groq `gpt-oss-120b`, respuesta por herramienta (21-dic) | 4 de 10, cortada por cuota diaria | 4 errores: 2 `no_answer` (6 pasos sin llamar a `responder`), 1 `invalid_answer`, 1 400 `tool_use_failed` (faltó `query`) |
+| Groq `gpt-oss-20b`, respuesta por herramienta (21-dic) | 10 de 10 | 4 correctas (40 %), 100 % de restricciones, hit@3 50 %, 5 errores, 6.432 tokens y 2,6 llamadas por pregunta en promedio |
+| OpenRouter `z-ai/glm-5.3:free` | 0 de 10 (el 20-dic 3 con `NoObjectGeneratedError`) | 429 del proveedor de arriba ("temporarily rate-limited upstream", `retry-after` 5 s) en la primera pregunta, tres veces |
 
 **Hallazgos:**
-1. **Los 5 errores de Groq son del recorte de esquemas, no del modelo.** `z.toJSONSchema` describe por defecto la salida de Zod, donde los campos con valor por defecto (`near`, `openNow`, `limit`) son obligatorios. Groq rechazó las llamadas que los omitían (`missing properties: 'near'`). Corregido con `io: 'input'`, con 2 tests. Las 4 preguntas que sí corrieron (ubicación, puntaje, tipo y horario) cumplieron todas las restricciones.
-2. **GLM gratuito de OpenRouter no entrega el objeto con el formato de salida estructurada.** Los 3 pedidos terminaron en `NoObjectGeneratedError`. Se agregó el motivo al diagnóstico (el texto que devolvió) y una alternativa más portable: la respuesta final como una herramienta `responder` sin `execute` (`EVAL_ANSWER_MODE=tool`), que sirve con cualquier modelo que llame herramientas aunque su proveedor no soporte `response_format`.
-3. **Tokens por pregunta con AI SDK:** unos 10.000 en promedio en las 4 que corrieron, de 4 a 5 pasos (el asistente actual usa unos 2.500, con 1 a 2 llamadas: no planifica en dos pasos con una llamada corta, como hace hoy). Es un costo a vigilar: con 200.000 tokens por día entran unas 20 preguntas, no 80. #323 tiene que decidir si conserva el plan previo, que ahorra tokens.
+1. **Cuota real de Groq: 100 pedidos por día para `gpt-oss-120b`**, no 1.000 (mensaje "requests per day (RPD): Limit 100"). Con 2 a 6 llamadas por pregunta alcanza para 20 a 50 preguntas por día. `gpt-oss-20b` tiene su propio cupo: corrió 10 preguntas después de agotar el de 120b. Son dos reservas de la misma cuenta.
+2. **El límite de 8.000 tokens por minuto se pasa dentro de una sola pregunta** cuando el bucle hace 4 a 6 pasos de unos 2.000 a 4.000 tokens. Hace falta esperar el `retry-after` y seguir en el mismo paso (`EVAL_MAX_RETRIES` en el eval).
+3. **Los modelos `gpt-oss` gratuitos fallan seguido en el bucle con herramientas**, por causas distintas: no llaman a `responder` (`no_answer`), mandan una herramienta con nombre mal formado (`responder<|channel|>commentary`), pasan `null` en un campo opcional (`type: null`) o omiten un campo obligatorio (`query`). Groq rechaza esas llamadas con 400 `tool_use_failed`. Cuando el bucle termina bien, es eficiente (2 llamadas, unos 3.200 a 3.500 tokens) y respeta el 100 % de las restricciones.
+4. **GLM gratuito de OpenRouter no se pudo medir**: el 20-dic no entregó el objeto con salida estructurada y el 21-dic el proveedor lo limitó.
+5. **Cerebras no se midió** (pide tarjeta; decisión del usuario).
 
-**Pendiente:** repetir con cuota (Groq `gpt-oss-120b`, Groq `gpt-oss-20b`, y GLM de OpenRouter con `EVAL_ANSWER_MODE=tool`).
+**Qué queda sin medir y quién lo mide:** la corrida completa de las 34 preguntas del `smoke` por modelo y la de GLM con `EVAL_ANSWER_MODE=tool`. Se hacen en #323 con el bucle ya migrado y en #324 con la cadena, donde el reintento y el cambio de proveedor están resueltos.
 
 ## Aceptación
 

@@ -8,6 +8,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Eval de cobertura del asistente (`#330`): 251 preguntas sobre las 19 variables del catálogo, un oráculo calculado desde el seed, puntaje por restricciones, hit@3, repreguntas y abstenciones, el subconjunto `smoke` y `npm run eval:coverage -w apps/api`. Línea de base en `docs/eval/assistant-baseline.md`.
 
 ### Cambiado
+- Prueba técnica de AI SDK y proveedores (`#321`): ADR 0015 (AI SDK sin LangChain, registro de proveedores, Groq principal con `gpt-oss-120b` y `gpt-oss-20b`, OpenRouter de respaldo), ADR 0006 reemplazado en parte, corredor del eval con AI SDK (`EVAL_RUNNER=ai-sdk`, `EVAL_MAX_RETRIES`) y medición de memoria. Medido: Groq da 100 pedidos por día con `gpt-oss-120b`.
 - Plan del asistente agéntico (`#320`): `docs/plans/2026-12-20_ai-agent.md` define el spec 19 (AI SDK, catálogo completo de datos, comprensión de la consulta, ranking, repreguntas, cadena de proveedores gratuitos, memoria y anonimización) y sus 14 tickets. Solo documentación.
 - Documentación del modo portfolio (`#318`): `docs/deployment.md` explica cómo dejar la API de producción siempre despierta dentro del plan gratuito de Render (suspender `cartio-api-dev`, monitor externo sobre `/api/health/ready`, control de las 750 horas), cómo volver al modo normal y qué no garantiza.
 

@@ -1,7 +1,7 @@
 # 6. Groq para el LLM y embeddings locales con Transformers.js
 
 Fecha: 2026-11-27
-Estado: Aceptada
+Estado: Reemplazada en parte por el [ADR 0015](0015-ai-sdk-and-free-provider-chain.md) (el SDK `openai` y el bucle propio); siguen vigentes Groq como proveedor principal y los embeddings locales
 
 ## Contexto
 El asistente necesita un LLM con tool calling y embeddings en español, sin costo.
