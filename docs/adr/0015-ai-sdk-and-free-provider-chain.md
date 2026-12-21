@@ -66,3 +66,11 @@ Los errores no son de comprensión sino del formato de las llamadas (herramienta
 - (−) El esquema relajado traslada la validación al servidor: un argumento inválido llega a la herramienta y se rechaza ahí.
 - (−) Dos dependencias de proveedores que hoy no se usan (Cerebras y el compatible) quedan en el árbol; se pueden sacar si nadie las enciende.
 - Este ADR **reemplaza en parte el ADR 0006**: se mantiene Groq como proveedor principal y los embeddings locales, y se reemplaza el SDK `openai` y el bucle propio.
+
+## Nota (2026-12-21, #323)
+El bucle del servidor ya usa AI SDK y el SDK `openai` se dio de baja. Lo que se decidió al implementarlo:
+- **Dos fases, como antes:** un `generateText` con herramientas y, aparte, la respuesta final sin herramientas con los resultados en un solo mensaje de datos (#256). La herramienta `responder` queda para #324 y #332.
+- **El plan y la respuesta usan `Output.json()`** (`json_object`), no `Output.object`: este manda un `json_schema` estricto que exige los campos opcionales. Zod sigue validando, con una reparación. `Output.json()` lanza `NoObjectGeneratedError` si el texto no es JSON y el bucle lo trata como respuesta inválida.
+- **El respaldo de modelo y el tope de 8 s por llamada van en un middleware** (`wrapLanguageModel`), porque dentro de un `generateText` de varias rondas no se puede reintentar un paso. Un 429 no cambia de modelo.
+- **Las herramientas corren de a una** y `null` en un opcional cuenta como ausente. Las llamadas a una herramienta desconocida o con JSON roto las corta AI SDK; el bucle las registra como `unknown_tool` o `invalid_arguments`.
+- **Memoria:** con AI SDK y los cuatro proveedores cargados, el pico local fue de 374 MB (377 MB sin AI SDK; lo marca el modelo de embeddings). El servidor real se mide en Render después del deploy.

@@ -44,3 +44,6 @@ Medido en Render Free (512 MB) con `@huggingface/transformers` 4.3.2 (`ONNXRUNTI
 
 ## Nota (2026-12-15, #276)
 El asistente planifica antes de buscar. La primera llamada a Groq devuelve un plan validado con Zod (intención, consulta, filtros, orden y cercanía) y el servidor ejecuta la herramienta del plan; el modelo solo afina si hace falta. Lo estructurado (precio, horario, tipo, servicios, puntaje, distancia) sigue saliendo de SQL, nunca del modelo (RN-30). Las rondas pasan de dos a tres y las llamadas a herramientas de cuatro a seis (RN-31). En el caso común son dos llamadas a Groq por pregunta (plan y respuesta) y una fuera de tema.
+
+## Nota (2026-12-21, #323)
+El SDK `openai` y el bucle propio se reemplazaron por AI SDK (ADR 0015, #323). Groq sigue siendo el proveedor principal, ahora por `@ai-sdk/groq` con el mismo `LLM_BASE_URL`; los embeddings locales no cambian.

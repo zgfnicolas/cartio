@@ -11,7 +11,7 @@ Esta skill es la capa del **agente**: entiende la consulta, decide qué herramie
 
 **Prioridades:** RN-30 (nada inventado) → seguridad y datos personales (RN-42) → recuperación correcta → abstención honesta → latencia (RNF-04) → costo cero → sofisticación.
 
-> **Qué existe y qué viene.** El spec 19 se construye por tickets. Cada pieza de esta skill lleva el ticket que la introduce. Antes de apoyarte en una, verificá en el código y en `docs/plans/` si ya llegó. Hoy (después de #321 y #322) el servidor sigue usando el bucle con el SDK `openai`; AI SDK está medido y decidido (ADR 0015) y lo adopta #323.
+> **Qué existe y qué viene.** El spec 19 se construye por tickets. Cada pieza de esta skill lleva el ticket que la introduce. Antes de apoyarte en una, verificá en el código y en `docs/plans/` si ya llegó. Hoy (después de #321, #322 y #323) el servidor usa AI SDK para el bucle (ADR 0015), con el proveedor Groq; la cadena de proveedores llega con #324.
 
 ## 0. El enfoque
 **Un agente con herramientas tipadas y un bucle acotado, sobre AI SDK.** El LLM no lee documentos: elige herramientas de solo lectura que consultan la base y devuelven datos con ids. Decide el **agente**; garantiza el **servidor** (D2 del plan).

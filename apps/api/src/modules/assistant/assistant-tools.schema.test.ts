@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_TOOL_DEFINITIONS } from '../../../src/modules/assistant/assistant-tools.ts';
-import { relaxJsonSchema } from './ai-sdk-runner.ts';
 import { z } from 'zod';
+import { dropNullProperties, relaxJsonSchema } from './assistant-tools.schema.ts';
+import { ASSISTANT_TOOL_DEFINITIONS } from './assistant-tools.ts';
 
 describe('relaxJsonSchema', () => {
   it('quita las restricciones de rango y formato, anidadas incluidas', () => {
@@ -63,5 +63,19 @@ describe('relaxJsonSchema', () => {
       const relaxed = relaxJsonSchema(z.toJSONSchema(definition.parameters)) as { type: string };
       expect(relaxed.type).toBe('object');
     }
+  });
+});
+
+describe('dropNullProperties', () => {
+  it('un null en un campo opcional cuenta como ausente, también anidado', () => {
+    expect(
+      dropNullProperties({ query: 'pizza', maxPrice: null, moment: { day: null, time: '21:00' } }),
+    ).toEqual({ query: 'pizza', moment: { time: '21:00' } });
+  });
+
+  it('no toca arreglos ni valores que no son objetos', () => {
+    expect(dropNullProperties(['a', null])).toEqual(['a', null]);
+    expect(dropNullProperties('texto')).toBe('texto');
+    expect(dropNullProperties(null)).toBeNull();
   });
 });
