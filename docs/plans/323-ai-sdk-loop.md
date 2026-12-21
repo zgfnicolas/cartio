@@ -15,8 +15,8 @@ El cliente de Groq, el bucle de herramientas, el plazo y el mapeo de errores pas
 `AssistantLoopService.run`, `AssistantLoopResult`, `AssistantProgressHandler`, `AssistantLoopError`, `AssistantProviderError` y los exports del plazo. No cambian `assistant.service.ts`, `controller`, `routes`, `assistant-tools.ts`, `assistant-plan.*`, `assistant-prompt.ts` ni sus tests.
 
 ## Fases (una por vez, con revisión)
-- [ ] 0. Preparación: este plan, RN-42 (la pregunta al asistente se guarda solo anonimizada) y `npm ci`.
-- [ ] 1. `assistant-model.ts`, errores, plazo y middleware, con tests y medición de memoria local.
+- [x] 0. Preparación: este plan, RN-42 (la pregunta al asistente se guarda solo anonimizada) y `npm ci`.
+- [x] 1. `assistant-model.ts`, errores, plazo y middleware, con tests y medición de memoria local.
 - [ ] 2. Herramientas (`assistant-loop.tools.ts`) y promoción de `relaxJsonSchema` a `src/`.
 - [ ] 3. Bucle (`assistant-loop.service.ts`: plan, rondas, respuesta final, tokens) y reescritura de sus tests.
 - [ ] 4. Cableado (`server.ts`), evals, baja de `openai` y documentación.
