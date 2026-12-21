@@ -71,10 +71,11 @@ erDiagram
 | `reviews`, `review_menu_items`, `review_photos`, `review_replies` | Reseña, Foto de reseña, Respuesta a reseña | Reseñas verificadas y su detalle |
 | `review_flags` | Denuncia | Cola de moderación (RN-16) |
 | `favorites` | Favorito | Comercios marcados por el cliente |
+| `places` | Lugar | Zonas y puntos de referencia curados con su centro y radio para búsquedas por ubicación del asistente (`#325`) |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
 | `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
-El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
+El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`, más las vistas de solo lectura en `agent-catalog-views.ts`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
 
 ## Convenciones del esquema
 
@@ -358,6 +359,13 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 - Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
 - Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
 - El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día de todo el servidor (tope `ASSISTANT_DAILY_TOKEN_LIMIT`). La ubicación no se guarda en esta tabla.
+
+### `places` y vistas del catálogo (`merchant_insights`, `menu_item_insights`, #325)
+
+- **`places`:** zonas y puntos de referencia de Corrientes capital con `slug` único (`uq_places_slug`, `^[a-z0-9-]+$`), `name`, `aliases` (`text[]`), `center` (`geometry(Point, 4326)`, con índices GiST `ix_places_center` e `ix_places_center_geography` y trigramas `ix_places_name_trgm`) y `radius_meters` (`100..20.000`).
+- **Funciones parametrizadas y vistas SQL sin crons (plan `#320`, D11):** definidas en la migración `0010` (`merchant_insights_for_redaction(p_redaction_version)` y `menu_item_insights_for_redaction(p_redaction_version)`), expuestas también como vistas `WITH (security_invoker = true)` (`merchant_insights` y `menu_item_insights`) declaradas con `.existing()` en `agent-catalog-views.ts` (sin re-exportar en `schema/index.ts` para evitar lecturas accidentales desde la API). Las vistas fijan el literal `p_redaction_version = 1` solo para inspección SQL manual; la API consulta siempre las funciones pasando `REDACTION_VERSION` de `@cartio/shared` para fallar cerrado si la versión sube sin migración (`RN-42`), y si sube `REDACTION_VERSION` debe crearse una migración que actualice las vistas. Las funciones aplican `RN-15`, `RN-24`, `RN-26` y `RN-30` (solo comercios activos, productos no archivados, recompensas activas sobre productos no archivados y reseñas publicadas, no borradas, con `redaction_version = REDACTION_VERSION` y `body_redacted IS NOT NULL`):
+  - `merchant_insights`: promedios de subpuntajes, proporción de `would_return`, conteos de etiquetas de reseña, distribuciones de `occasion`/`meal_time`/`service_mode`, mediana de gasto por persona, espera típica, reseñas de los últimos 90 días, precios del menú disponible (mínimo, mediano, máximo), conteos por etiqueta alimentaria, categorías con platos disponibles, cantidad de recompensas activas y la recompensa más barata en sellos.
+  - `menu_item_insights`: etiquetas, disponibilidad, precio, `score_sum`, `review_count` y `adjusted_score` desde `menu_items` (`RN-14`/`RN-15`), más `recommend_rate` y `recent_comments_redacted` (hasta 2 `comment_redacted` recientes no vacíos de reseñas elegibles filtradas por `redaction_version`, `RN-42`).
 
 ## Políticas referenciales
 

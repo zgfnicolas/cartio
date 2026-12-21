@@ -69,6 +69,7 @@ export async function runSeed(db: Db, options: RunSeedOptions): Promise<SeedResu
     await insertAll(schema.reviewReplies, data.reviewReplies);
     await insertAll(schema.reviewFlags, data.reviewFlags);
     await insertAll(schema.favorites, data.favorites);
+    await insertAll(schema.places, data.places);
     await insertAll(schema.assistantQueries, data.assistantQueries);
 
     const failures = await verifySeed(tx, { now: options.now, today: clock.today });
@@ -95,6 +96,7 @@ function countRows(data: SeedData): SeedCounts {
     respuestas: data.reviewReplies.length,
     denuncias: data.reviewFlags.length,
     favoritos: data.favorites.length,
+    lugares: data.places.length,
     imágenes: data.images.length,
   };
 }
