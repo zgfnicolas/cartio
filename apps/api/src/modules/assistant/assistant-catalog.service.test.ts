@@ -1,6 +1,10 @@
 import { AGENT_CATALOG_MAX_VOCABULARY_ITEMS } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantCatalogRepository } from './assistant-catalog.repository.ts';
+import {
+  MAX_MENU_ITEM_INSIGHTS_ROWS,
+  MAX_MERCHANT_INSIGHTS_ROWS,
+  type AssistantCatalogRepository,
+} from './assistant-catalog.repository.ts';
 import type {
   MenuItemInsightRow,
   MerchantInsightRow,
@@ -98,12 +102,13 @@ describe('servicio del catálogo del agente', () => {
     expect(full.items).toHaveLength(2);
     expect(full.items[0]?.featuredTraits).toEqual(['nice_ambience']);
 
+    const merchantMaxBytes = Math.max(100, full.bytes - 10);
     const oneOnly = await service.getMerchantInsights({
-      maxBytes: Math.max(100, full.bytes - 10),
+      maxBytes: merchantMaxBytes,
     });
     expect(oneOnly.truncated).toBe(true);
     expect(oneOnly.items).toHaveLength(1);
-    expect(oneOnly.bytes).toBeLessThan(full.bytes);
+    expect(oneOnly.bytes).toBeLessThanOrEqual(merchantMaxBytes);
   });
 
   it('valida insights de platos con filtro y respeta maxBytes', async () => {
@@ -119,9 +124,54 @@ describe('servicio del catálogo del agente', () => {
     expect(result.items).toHaveLength(2);
     expect(result.truncated).toBe(false);
 
-    const single = await service.getMenuItemInsights({ maxBytes: result.bytes - 5 });
+    const itemMaxBytes = result.bytes - 5;
+    const single = await service.getMenuItemInsights({ maxBytes: itemMaxBytes });
     expect(single.truncated).toBe(true);
     expect(single.items).toHaveLength(1);
+    expect(single.bytes).toBeLessThanOrEqual(itemMaxBytes);
+  });
+
+  it('marca truncated=true y recorta cuando el repositorio supera el tope de filas aunque entre en maxBytes', async () => {
+    const uuid = (prefix: string, index: number) =>
+      `${prefix}-0000-4000-8000-${String(index).padStart(12, '0')}`;
+
+    const overMerchants = setup({
+      findMerchantInsights: vi.fn().mockResolvedValue(
+        Array.from({ length: MAX_MERCHANT_INSIGHTS_ROWS + 1 }, (_, index) => ({
+          ...buildMerchantRow(1),
+          merchantId: uuid('10000000', index + 1),
+        })),
+      ),
+      findMenuItemInsights: vi.fn().mockResolvedValue(
+        Array.from({ length: MAX_MENU_ITEM_INSIGHTS_ROWS + 1 }, (_, index) => ({
+          ...buildItemRow(1),
+          menuItemId: uuid('20000000', index + 1),
+        })),
+      ),
+      listPlaces: vi.fn().mockResolvedValue(
+        Array.from({ length: AGENT_CATALOG_MAX_VOCABULARY_ITEMS + 1 }, (_, index) => ({
+          ...placeRow,
+          id: uuid('30000000', index + 1),
+          slug: `zona-${index + 1}`,
+          name: `Zona ${index + 1}`,
+        })),
+      ),
+    });
+
+    const merchantsRes = await overMerchants.service.getMerchantInsights({ maxBytes: 1_000_000 });
+    expect(merchantsRes.truncated).toBe(true);
+    expect(merchantsRes.items).toHaveLength(MAX_MERCHANT_INSIGHTS_ROWS);
+    expect(merchantsRes.bytes).toBeLessThanOrEqual(1_000_000);
+
+    const itemsRes = await overMerchants.service.getMenuItemInsights({ maxBytes: 1_000_000 });
+    expect(itemsRes.truncated).toBe(true);
+    expect(itemsRes.items).toHaveLength(MAX_MENU_ITEM_INSIGHTS_ROWS);
+    expect(itemsRes.bytes).toBeLessThanOrEqual(1_000_000);
+
+    const placesRes = await overMerchants.service.listPlaces({ maxBytes: 1_000_000 });
+    expect(placesRes.truncated).toBe(true);
+    expect(placesRes.items).toHaveLength(AGENT_CATALOG_MAX_VOCABULARY_ITEMS);
+    expect(placesRes.bytes).toBeLessThanOrEqual(1_000_000);
   });
 
   it('lista lugares mapeados y respeta maxBytes', async () => {

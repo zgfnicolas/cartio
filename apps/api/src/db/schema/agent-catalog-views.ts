@@ -15,7 +15,7 @@ import {
 // NO deben consultarse directamente desde código de aplicación (`assistant-catalog.repository.ts`
 // invoca las funciones parametrizadas con `REDACTION_VERSION`), y si `REDACTION_VERSION` aumenta en
 // `@cartio/shared`, una migración nueva debe recrear ambas vistas con la versión actualizada.
-// `.existing()` permite mantener la paridad de esquema con Drizzle sin alterar migraciones.
+// No se re-exporta desde `schema/index.ts` ni entra en `drizzle-kit`: queda solo como referencia tipada con `.existing()`.
 export const merchantInsightsView = pgView('merchant_insights', {
   merchantId: uuid('merchant_id').notNull(),
   publishedReviewCount: integer('published_review_count').notNull(),

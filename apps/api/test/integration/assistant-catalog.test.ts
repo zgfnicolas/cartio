@@ -45,19 +45,91 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
 
     const aurora = insights.items.find((item) => item.merchantId === merchantA);
     expect(aurora).toBeDefined();
-    expect(aurora?.publishedReviewCount).toBeGreaterThanOrEqual(5);
-    expect(aurora?.aspectAverages.food).toBeGreaterThan(0);
-    expect(aurora?.wouldReturnRate).toBeGreaterThan(0);
-    expect(aurora?.medianSpendPerPersonCents).toBeGreaterThan(0);
-    expect(aurora?.typicalWaitTime).toBeTruthy();
+
+    // Verifica que los agregados SQL de Café Aurora coincidan exactamente con las filas del seed.
+    const expectedReviewAgg = (
+      await db.execute(sql`
+        SELECT
+          COUNT(*)::int AS published_review_count,
+          ROUND(AVG(food)::numeric, 2)::float8 AS food_avg,
+          ROUND(AVG(service)::numeric, 2)::float8 AS service_avg,
+          ROUND(AVG(ambience)::numeric, 2)::float8 AS ambience_avg,
+          ROUND(AVG(cleanliness)::numeric, 2)::float8 AS cleanliness_avg,
+          ROUND(AVG(value_for_money)::numeric, 2)::float8 AS value_for_money_avg,
+          ROUND(
+            AVG(CASE WHEN would_return THEN 1.0 ELSE 0.0 END)
+              FILTER (WHERE would_return IS NOT NULL)::numeric,
+            4
+          )::float8 AS would_return_rate,
+          ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY spend_per_person_cents))::int AS median_spend
+        FROM reviews
+        WHERE merchant_id = ${merchantA}
+          AND status = 'published'
+          AND deleted_at IS NULL
+          AND redaction_version = ${REDACTION_VERSION}
+          AND body_redacted IS NOT NULL
+      `)
+    ).rows[0];
+    const expectedWait = (
+      await db.execute(sql`
+        SELECT wait_time::text AS wait_time
+        FROM reviews
+        WHERE merchant_id = ${merchantA}
+          AND status = 'published'
+          AND deleted_at IS NULL
+          AND redaction_version = ${REDACTION_VERSION}
+          AND body_redacted IS NOT NULL
+          AND wait_time IS NOT NULL
+        GROUP BY wait_time
+        ORDER BY COUNT(*) DESC, wait_time ASC
+        LIMIT 1
+      `)
+    ).rows[0];
+    const expectedMenuAgg = (
+      await db.execute(sql`
+        SELECT
+          MIN(price_cents)::int AS min_price,
+          ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY price_cents))::int AS median_price,
+          MAX(price_cents)::int AS max_price,
+          COUNT(*) FILTER (WHERE 'gluten_free' = ANY(tags))::int AS gluten_free,
+          COUNT(*) FILTER (WHERE 'vegan' = ANY(tags))::int AS vegan,
+          COUNT(*) FILTER (WHERE 'vegetarian' = ANY(tags))::int AS vegetarian,
+          COUNT(*) FILTER (WHERE 'spicy' = ANY(tags))::int AS spicy,
+          COUNT(*) FILTER (WHERE 'lactose_free' = ANY(tags))::int AS lactose_free
+        FROM menu_items
+        WHERE merchant_id = ${merchantA}
+          AND archived_at IS NULL
+          AND available = true
+      `)
+    ).rows[0];
+
+    expect(aurora?.publishedReviewCount).toBe(Number(expectedReviewAgg?.published_review_count));
+    expect(aurora?.aspectAverages).toEqual({
+      food: Number(expectedReviewAgg?.food_avg),
+      service: Number(expectedReviewAgg?.service_avg),
+      ambience: Number(expectedReviewAgg?.ambience_avg),
+      cleanliness: Number(expectedReviewAgg?.cleanliness_avg),
+      valueForMoney: Number(expectedReviewAgg?.value_for_money_avg),
+    });
+    expect(aurora?.wouldReturnRate).toBe(Number(expectedReviewAgg?.would_return_rate));
+    expect(aurora?.medianSpendPerPersonCents).toBe(Number(expectedReviewAgg?.median_spend));
+    expect(aurora?.typicalWaitTime).toBe(expectedWait?.wait_time);
     expect(aurora?.reviewTagStats.length).toBeGreaterThan(0);
     expect(aurora?.occasions.length).toBeGreaterThan(0);
     expect(aurora?.mealTimes.length).toBeGreaterThan(0);
     expect(aurora?.serviceModes.length).toBeGreaterThan(0);
-    expect(aurora?.menuPrices.minCents).toBeGreaterThan(0);
-    expect(
-      Object.values(aurora?.dietaryTagCounts ?? {}).reduce((acc, n) => acc + n, 0),
-    ).toBeGreaterThanOrEqual(0);
+    expect(aurora?.menuPrices).toEqual({
+      minCents: Number(expectedMenuAgg?.min_price),
+      medianCents: Number(expectedMenuAgg?.median_price),
+      maxCents: Number(expectedMenuAgg?.max_price),
+    });
+    expect(aurora?.dietaryTagCounts).toEqual({
+      gluten_free: Number(expectedMenuAgg?.gluten_free),
+      vegan: Number(expectedMenuAgg?.vegan),
+      vegetarian: Number(expectedMenuAgg?.vegetarian),
+      spicy: Number(expectedMenuAgg?.spicy),
+      lactose_free: Number(expectedMenuAgg?.lactose_free),
+    });
     expect(aurora?.rewards.activeCount).toBe(2);
     expect(aurora?.rewards.cheapest?.stampCost).toBe(4);
     expect(aurora?.categories.length).toBeGreaterThan(0);
@@ -97,8 +169,37 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
 
     expect(asado).toBeDefined();
     expect(asado?.reviewCount).toBeGreaterThanOrEqual(8);
-    expect(asado?.recommendRate).toBeGreaterThanOrEqual(0);
+    const [expectedAsadoRecommend] = (
+      await db.execute(sql`
+        SELECT ROUND(AVG(CASE WHEN rmi.recommends THEN 1.0 ELSE 0.0 END)::numeric, 4)::float8 AS recommend_rate
+        FROM review_menu_items rmi
+        JOIN reviews r ON r.id = rmi.review_id AND r.merchant_id = rmi.merchant_id
+        WHERE rmi.menu_item_id = ${asadoId}
+          AND r.status = 'published'
+          AND r.deleted_at IS NULL
+          AND r.redaction_version = ${REDACTION_VERSION}
+          AND r.body_redacted IS NOT NULL
+      `)
+    ).rows;
+    expect(asado?.recommendRate).toBe(Number(expectedAsadoRecommend?.recommend_rate));
     expect(asado?.recentCommentsRedacted.length).toBeLessThanOrEqual(2);
+
+    // Paridad entre las vistas SQL manuales y las funciones con REDACTION_VERSION vigente.
+    const merchantViewRows = await db.execute(
+      sql`SELECT merchant_id, published_review_count, active_rewards_count FROM merchant_insights ORDER BY merchant_id`,
+    );
+    const merchantFnRows = await db.execute(
+      sql`SELECT merchant_id, published_review_count, active_rewards_count FROM merchant_insights_for_redaction(${REDACTION_VERSION}::int) ORDER BY merchant_id`,
+    );
+    expect(merchantViewRows.rows).toEqual(merchantFnRows.rows);
+
+    const itemViewRows = await db.execute(
+      sql`SELECT menu_item_id, recommend_rate, recent_comments_redacted FROM menu_item_insights ORDER BY menu_item_id LIMIT 20`,
+    );
+    const itemFnRows = await db.execute(
+      sql`SELECT menu_item_id, recommend_rate, recent_comments_redacted FROM menu_item_insights_for_redaction(${REDACTION_VERSION}::int) ORDER BY menu_item_id LIMIT 20`,
+    );
+    expect(itemViewRows.rows).toEqual(itemFnRows.rows);
 
     const [priorRow] = await db
       .select({
@@ -133,9 +234,9 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
             ),
           )
           .orderBy(asc(reviews.id))
-          .limit(4);
+          .limit(5);
         expect(category).toBeDefined();
-        expect(sampleReviews).toHaveLength(4);
+        expect(sampleReviews).toHaveLength(5);
 
         const tempItemId = randomUUID();
         await tx.insert(menuItems).values({
@@ -148,7 +249,7 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
           tags: ['vegetarian'],
         });
 
-        const [revOldest, revThird, revWhitespace, revNewest] = sampleReviews;
+        const [revOldest, revThird, revWhitespace, revNullComment, revNewest] = sampleReviews;
         await tx
           .update(reviews)
           .set({ createdAt: new Date('2026-12-01T12:00:00Z') })
@@ -161,6 +262,10 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
           .update(reviews)
           .set({ createdAt: new Date('2026-12-08T12:00:00Z') })
           .where(eq(reviews.id, revWhitespace!.id));
+        await tx
+          .update(reviews)
+          .set({ createdAt: new Date('2026-12-09T12:00:00Z') })
+          .where(eq(reviews.id, revNullComment!.id));
         await tx
           .update(reviews)
           .set({ createdAt: new Date('2026-12-10T12:00:00Z') })
@@ -199,6 +304,16 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
           },
           {
             id: randomUUID(),
+            reviewId: revNullComment!.id,
+            merchantId: merchantA,
+            menuItemId: tempItemId,
+            score: 3,
+            comment: 'Comentario original que nunca debe filtrarse',
+            commentRedacted: null,
+            recommends: false,
+          },
+          {
+            id: randomUUID(),
             reviewId: revNewest!.id,
             merchantId: merchantA,
             menuItemId: tempItemId,
@@ -211,16 +326,17 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
 
         const [initial] = (await txService.getMenuItemInsights({ menuItemIds: [tempItemId] }))
           .items;
-        // Orden created_at DESC, omite espacios en blanco, máximo 2 y nunca expone el texto crudo.
+        // Orden created_at DESC, omite NULL y espacios en blanco, máximo 2 y nunca expone texto crudo.
         expect(initial?.recentCommentsRedacted).toEqual([
           'Más reciente con [teléfono].',
           'Segundo con [email].',
         ]);
         expect(initial?.recentCommentsRedacted.join(' ')).not.toContain('pii@secreto.test');
         expect(initial?.recentCommentsRedacted.join(' ')).not.toContain('+5493794112233');
-        expect(initial?.recommendRate).toBeCloseTo(0.75, 4);
+        expect(initial?.recentCommentsRedacted.join(' ')).not.toContain('nunca debe filtrarse');
+        expect(initial?.recommendRate).toBeCloseTo(0.6, 4);
 
-        // Ocultar revNewest y borrar revThird deja solo revWhitespace (sin comentario) y revOldest.
+        // Ocultar revNewest y borrar revThird deja revNullComment (NULL), revWhitespace (blancos) y revOldest.
         await tx
           .update(reviews)
           .set({ status: 'hidden', hiddenAt: NOW, hiddenBy: seedId(`user:${ADMIN}`) })
@@ -230,14 +346,18 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
           await txService.getMenuItemInsights({ menuItemIds: [tempItemId] })
         ).items;
         expect(afterModeration?.recentCommentsRedacted).toEqual(['Primero cronológico.']);
-        expect(afterModeration?.recommendRate).toBeCloseTo(0.5, 4);
+        expect(afterModeration?.recommendRate).toBeCloseTo(1 / 3, 4);
 
-        // Dejar bodyRedacted NULL en revOldest y redactionVersion = 0 en revWhitespace excluye todas.
+        // Dejar bodyRedacted NULL en revOldest y redactionVersion = 0 en revWhitespace/revNullComment excluye todas.
         await tx.update(reviews).set({ bodyRedacted: null }).where(eq(reviews.id, revOldest!.id));
         await tx
           .update(reviews)
           .set({ redactionVersion: 0 })
           .where(eq(reviews.id, revWhitespace!.id));
+        await tx
+          .update(reviews)
+          .set({ redactionVersion: 0 })
+          .where(eq(reviews.id, revNullComment!.id));
         const [afterAllExcluded] = (
           await txService.getMenuItemInsights({ menuItemIds: [tempItemId] })
         ).items;
@@ -504,7 +624,7 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
       });
   });
 
-  it('consulta places con ST_DWithin en orden (lon, lat) y aplica uq_places_slug', async () => {
+  it('consulta places con ST_DWithin en orden (lon, lat) y aplica uq_places_slug y checks', async () => {
     const nearby = await db.execute(sql`
       SELECT slug
       FROM ${placesTable}
@@ -516,17 +636,121 @@ describe('catálogo completo del agente sobre el seed (#325)', () => {
     `);
     expect(nearby.rows.map((row) => row.slug)).toContain('costanera-sur');
 
+    const getPgError = (err: unknown): { code?: string; constraint?: string } => {
+      if (typeof err !== 'object' || err === null) return {};
+      const record = err as { code?: unknown; constraint?: unknown; cause?: unknown };
+      if (typeof record.code === 'string') {
+        return {
+          code: record.code,
+          ...(typeof record.constraint === 'string' && { constraint: record.constraint }),
+        };
+      }
+      return getPgError(record.cause);
+    };
+
+    const expectPgConstraint = async (
+      action: () => Promise<unknown>,
+      expectedCode: string,
+      expectedConstraint: string,
+    ) => {
+      let caught: unknown;
+      try {
+        await action();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeDefined();
+      const pgErr = getPgError(caught);
+      expect(pgErr.code).toBe(expectedCode);
+      expect(pgErr.constraint).toBe(expectedConstraint);
+    };
+
     await db
       .transaction(async (tx) => {
-        await expect(
-          tx.insert(placesTable).values({
-            slug: 'costanera-sur',
-            name: 'Duplicado',
-            aliases: [],
-            center: { x: -58.85, y: -27.47 },
-            radiusMeters: 500,
-          }),
-        ).rejects.toThrow();
+        await expectPgConstraint(
+          () =>
+            tx.execute(sql`SAVEPOINT sp_dup`).then(() =>
+              tx
+                .insert(placesTable)
+                .values({
+                  slug: 'costanera-sur',
+                  name: 'Duplicado',
+                  aliases: [],
+                  center: { x: -58.85, y: -27.47 },
+                  radiusMeters: 500,
+                })
+                .catch(async (err) => {
+                  await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_dup`);
+                  throw err;
+                }),
+            ),
+          '23505',
+          'uq_places_slug',
+        );
+
+        await expectPgConstraint(
+          () =>
+            tx.execute(sql`SAVEPOINT sp_slug`).then(() =>
+              tx
+                .insert(placesTable)
+                .values({
+                  slug: 'Slug Inválido',
+                  name: 'Zona válida',
+                  aliases: [],
+                  center: { x: -58.85, y: -27.47 },
+                  radiusMeters: 500,
+                })
+                .catch(async (err) => {
+                  await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_slug`);
+                  throw err;
+                }),
+            ),
+          '23514',
+          'ck_places_slug_format',
+        );
+
+        await expectPgConstraint(
+          () =>
+            tx.execute(sql`SAVEPOINT sp_name`).then(() =>
+              tx
+                .insert(placesTable)
+                .values({
+                  slug: 'zona-corta',
+                  name: 'A',
+                  aliases: [],
+                  center: { x: -58.85, y: -27.47 },
+                  radiusMeters: 500,
+                })
+                .catch(async (err) => {
+                  await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_name`);
+                  throw err;
+                }),
+            ),
+          '23514',
+          'ck_places_name_length',
+        );
+
+        await expectPgConstraint(
+          () =>
+            tx.execute(sql`SAVEPOINT sp_radius`).then(() =>
+              tx
+                .insert(placesTable)
+                .values({
+                  slug: 'zona-radio-invalido',
+                  name: 'Zona radio inválido',
+                  aliases: [],
+                  center: { x: -58.85, y: -27.47 },
+                  radiusMeters: 50,
+                })
+                .catch(async (err) => {
+                  await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_radius`);
+                  throw err;
+                }),
+            ),
+          '23514',
+          'ck_places_radius_meters',
+        );
+
         throw new Error('ROLLBACK_PLACES_TX');
       })
       .catch((error: unknown) => {

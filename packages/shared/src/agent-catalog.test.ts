@@ -107,7 +107,7 @@ describe('catálogo del agente y vocabulario compartido', () => {
     );
   });
 
-  it('valida merchantInsightSchema y rechaza datos fuera de rango o campos extra', () => {
+  it('rn26 valida merchantInsightSchema y rechaza datos fuera de rango o campos extra', () => {
     const insight = merchantInsightSchema.parse({
       merchantId: '00000000-0000-4000-8000-000000000201',
       publishedReviewCount: 8,
@@ -145,6 +145,42 @@ describe('catálogo del agente y vocabulario compartido', () => {
       merchantInsightSchema.parse({
         ...insight,
         wouldReturnRate: 1.5,
+      }),
+    );
+    assert.throws(() =>
+      merchantInsightSchema.parse({
+        ...insight,
+        aspectAverages: { ...insight.aspectAverages, food: 0.9 },
+      }),
+    );
+    assert.throws(() =>
+      merchantInsightSchema.parse({
+        ...insight,
+        aspectAverages: { ...insight.aspectAverages, service: 5.1 },
+      }),
+    );
+    assert.throws(() =>
+      merchantInsightSchema.parse({
+        ...insight,
+        occasions: [{ value: 'couple', count: 0, ratio: 0 }],
+      }),
+    );
+    assert.throws(() =>
+      merchantInsightSchema.parse({
+        ...insight,
+        rewards: {
+          activeCount: 1,
+          cheapest: { ...insight.rewards.cheapest!, stampCost: 0 },
+        },
+      }),
+    );
+    assert.throws(() =>
+      merchantInsightSchema.parse({
+        ...insight,
+        rewards: {
+          activeCount: 1,
+          cheapest: { ...insight.rewards.cheapest!, stampCost: 51 },
+        },
       }),
     );
     assert.throws(() =>
@@ -192,6 +228,24 @@ describe('catálogo del agente y vocabulario compartido', () => {
       menuItemInsightSchema.parse({
         ...valid,
         adjustedScore: 5.1,
+      }),
+    );
+    assert.throws(() =>
+      menuItemInsightSchema.parse({
+        ...valid,
+        adjustedScore: -0.1,
+      }),
+    );
+    assert.throws(() =>
+      menuItemInsightSchema.parse({
+        ...valid,
+        recommendRate: -0.01,
+      }),
+    );
+    assert.throws(() =>
+      menuItemInsightSchema.parse({
+        ...valid,
+        recommendRate: 1.01,
       }),
     );
     assert.throws(() =>

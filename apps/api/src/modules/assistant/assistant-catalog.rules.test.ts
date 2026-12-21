@@ -205,14 +205,13 @@ describe('reglas del catálogo del agente', () => {
     );
     expect(toMenuCategoryVocabulary(manyNames)).toHaveLength(AGENT_CATALOG_MAX_VOCABULARY_ITEMS);
 
-    const aliasCollision = Array.from(
-      { length: AGENT_CATALOG_MAX_ALIASES + 5 },
-      (_, index) => `${'a'.repeat(1)}_${index} café`,
-    );
     const mergedAliases = toMenuCategoryVocabulary(
-      aliasCollision.map((_, index) => `Café ${'!'.repeat(index + 1)}`),
+      Array.from(
+        { length: AGENT_CATALOG_MAX_ALIASES + 5 },
+        (_, index) => `Café ${'!'.repeat(index + 1)}`,
+      ),
     );
-    expect(mergedAliases[0]?.aliases.length).toBeLessThanOrEqual(AGENT_CATALOG_MAX_ALIASES);
+    expect(mergedAliases[0]?.aliases).toHaveLength(AGENT_CATALOG_MAX_ALIASES);
 
     const vocabulary = buildAgentVocabulary(['Cafetería'], [place]);
     expect(vocabulary.menuCategories).toHaveLength(1);
