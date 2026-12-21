@@ -195,6 +195,18 @@ _Evitar_: pregunta de seguimiento, confirmación
 Un cambio sobre la última respuesta del **Asistente** ("Más barato", "Abierto ahora", "Cerca mío"). Cuenta como una consulta con respuesta.
 _Evitar_: filtro rápido, atajo
 
+**Insight** (`Insight`):
+Resumen agregado y anonimizado de un **Comercio** (`merchant_insights`) o de un **Producto** (`menu_item_insights`) calculado en la base para el **Asistente**.
+_Evitar_: métrica cruda, analítica
+
+**Lugar** (`Place`):
+Zona o punto de referencia con nombre, alias, centro geográfico y radio en metros (`places`) para búsquedas por zona del **Asistente**.
+_Evitar_: barrio suelto, POI, punto de interés
+
+**Vocabulario** (`Vocabulary`):
+Catálogo único en español de tipos de comercio, categorías activas, etiquetas, servicios, medios de pago, ocasiones, momentos, modos de servicio, esperas y **Lugares**, junto con sus alias (`AgentVocabulary`).
+_Evitar_: diccionario ad-hoc, taxonomía
+
 ## Tiempo
 
 **Día de negocio** (`businessDate`):

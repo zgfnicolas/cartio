@@ -153,3 +153,30 @@ export const merchantMembers = pgTable(
       .where(sql`role = 'owner'`),
   ],
 );
+
+// Lugares y zonas con nombre de Corrientes capital para búsquedas del asistente (#325).
+export const places = pgTable(
+  'places',
+  {
+    id: id(),
+    slug: text().notNull(),
+    name: text().notNull(),
+    aliases: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    center: geometry({ type: 'point', mode: 'xy', srid: 4326 }).notNull(),
+    radiusMeters: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_places', columns: [t.id] }),
+    unique('uq_places_slug').on(t.slug),
+    index('ix_places_center').using('gist', t.center),
+    index('ix_places_center_geography').using('gist', sql`(center::geography)`),
+    index('ix_places_name_trgm').using('gin', sql`f_unaccent(lower(name)) gin_trgm_ops`),
+    check('ck_places_slug_format', sql`slug ~ '^[a-z0-9-]+$'`),
+    check('ck_places_name_length', sql`char_length(name) BETWEEN 2 AND 80`),
+    check('ck_places_radius_meters', sql`radius_meters BETWEEN 100 AND 20000`),
+  ],
+);

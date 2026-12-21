@@ -151,6 +151,27 @@ La actividad es cuántas visitas tienen y en cuántos comercios: **Alta** (mucha
 
 ⭐ A y B son los comercios del guion (Café Aurora y Parrilla El Fogón). 🆕 son los "Nuevo".
 
+## Lugares (`places`)
+
+12 zonas y puntos de referencia reales de Corrientes capital para las búsquedas del asistente por zona (`#325`), cargados desde `apps/api/src/db/seed/catalog/places.ts`:
+
+| Lugar | Slug | Alias | Radio |
+|---|---|---|---|
+| Costanera Norte | `costanera-norte` | `costanera`, `av costanera`, `costanera general san martín` | 900 m |
+| Costanera Sur | `costanera-sur` | `playa arazaty`, `arazaty`, `juan pablo ii` | 1.000 m |
+| Peatonal Junín | `peatonal-junin` | `junín`, `junin`, `la peatonal` | 500 m |
+| Centro | `centro` | `microcentro`, `zona centro`, `casco céntrico` | 900 m |
+| Plaza 25 de Mayo | `plaza-25-de-mayo` | `25 de mayo`, `plaza principal` | 450 m |
+| Plaza Cabral | `plaza-cabral` | `cabral`, `plaza juan bautista cabral` | 400 m |
+| Parque Cambá Cuá | `parque-camba-cua` | `parque camba cua`, `cambá cuá` | 600 m |
+| Barrio Cambá Cuá | `barrio-camba-cua` | `camba cua`, `b° cambá cuá` | 750 m |
+| Puente General Belgrano | `puente-general-belgrano` | `el puente`, `bajada del puente`, `puente chaco corrientes` | 800 m |
+| Barrio Libertad | `barrio-libertad` | `libertad`, `puerto`, `zona puerto` | 750 m |
+| Barrio San Benito | `barrio-san-benito` | `san benito`, `teniente ibáñez`, `av teniente ibañez` | 900 m |
+| Terminal de Ómnibus | `terminal-de-omnibus` | `la terminal`, `terminal`, `av maipú` | 1.200 m |
+
+> Coordenadas obtenidas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (`© Colaboradores de OpenStreetMap`), disponibles bajo licencia [ODbL](https://opendatacommons.org/licenses/odbl/).
+
 ## Qué probar y con quién
 
 **Estado de las pantallas (2026-12-14):** la web tiene el listado y la ficha de comercios, "Sumar sello" (`/escanear` y `/mi-qr`), "Mis sellos", los canjes, las reseñas, los favoritos, el perfil, el Modo caja (`/caja`), el asistente (`/asistente`) y el panel del dueño (`/panel`: perfil y horarios, menú, programa de sellos, empleados y anulación de visitas). **Todavía no tiene pantalla** el panel de administración, ni las métricas y las respuestas a reseñas del dueño: se prueban por la API, en `/api/docs` con la API corriendo.
@@ -189,12 +210,13 @@ Cifras de una corrida real; varían un poco con el día en que corre el seed.
 | Respuestas del dueño | ~85 |
 | Denuncias | 14 |
 | Favoritos | ~120 |
+| Lugares | 12 |
 | Imágenes | ~390 en el bucket `images` |
 
 Las fechas son **relativas al día en que corre el seed**: volver a correrlo rejuvenece la demo. Los ids son fijos, así que un enlace a un comercio o a un plato sigue valiendo después de recargar.
 
 ## Cuándo se actualiza este documento
 
-Las tablas se escribieron a partir de `apps/api/src/db/seed/catalog/`. Un test (`demo-data-doc.test.ts`) falla si en el catálogo hay un email, un comercio o una dirección que no aparece acá: si agregás o cambiás uno, actualizá este documento en el mismo cambio.
+Las tablas se escribieron a partir de `apps/api/src/db/seed/catalog/`. Un test (`demo-data-doc.test.ts`) falla si en el catálogo hay un email, un comercio, una dirección o un lugar (`places`) que no aparece acá: si agregás o cambiás uno, actualizá este documento en el mismo cambio.
 
 Las fotos son de Unsplash y los avatares de DiceBear (CC0); el autor de cada foto está en `apps/api/src/db/seed/assets/CREDITS.md`.

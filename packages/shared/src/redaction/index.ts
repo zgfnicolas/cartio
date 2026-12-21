@@ -9,7 +9,8 @@ export { passesLuhn, isValidCuit, type RedactionKind } from './detectors.ts';
 
 /**
  * Versión de las reglas. Subirla después de mejorar un detector reprocesa todo lo guardado con una
- * versión menor, sin migración (R3).
+ * versión menor, sin migración (R3). Si se cambia este número, crear además una migración que
+ * actualice las vistas SQL manuales `merchant_insights` y `menu_item_insights` (#325).
  */
 export const REDACTION_VERSION = 1;
 

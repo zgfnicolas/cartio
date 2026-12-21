@@ -190,6 +190,7 @@ Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá e
 ### Checklist de cada migración
 
 1. La migración es compatible con el código que está corriendo (expand/contract). Una columna nueva obligatoria se agrega primero como nullable o con default.
+   - Si crea tablas nuevas en el esquema `public` (por ejemplo `places` en `0010`), habilitar RLS sin políticas en Supabase para mantener bloqueado el acceso por Data API.
 2. **Antes de mergear el ticket a `develop`**, aplicarla en la base de **prueba**:
    ```bash
    DATABASE_URL="<pooler de prueba, modo sesión>" npm run db:migrate
@@ -210,6 +211,15 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Verificación:** después de desplegar, `SELECT count(*) FROM reviews WHERE redaction_version < 1;` tiene que dar 0 en pocos minutos.
 - **Revertir:** desplegar la versión anterior del código. Las columnas nuevas no molestan; el original no se modificó.
 
+### Migración 0010 (catálogo del agente, #325)
+
+- Crea la tabla `places` (con índices GiST espaciales y trigrama sobre `name`), las funciones SQL `STABLE` `merchant_insights_for_redaction(p_redaction_version)` y `menu_item_insights_for_redaction(p_redaction_version)`, y las vistas `WITH (security_invoker = true)` `merchant_insights` y `menu_item_insights`.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.places` (`ALTER TABLE public.places ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad y vistas con `REDACTION_VERSION`:** la API consulta siempre las funciones parametrizadas pasando `REDACTION_VERSION` desde `@cartio/shared` (falla cerrado bajo RN-42). Las vistas `merchant_insights` y `menu_item_insights` fijan el literal `p_redaction_version = 1` solo para inspección SQL manual: **no** consultarlas desde la API, y si `REDACTION_VERSION` sube en el futuro, crear una migración que las recree con la nueva versión.
+- **Datos iniciales de `places`:** en entornos nuevos o al recargar el seed (`npm run db:seed`), se cargan los 12 lugares de Corrientes capital. En bases existentes donde no se quiera reiniciar con el seed, cargar los 12 lugares con el catálogo de `apps/api/src/db/seed/catalog/places.ts` antes o después del despliegue (la app tolera `places` vacío devolviendo `[]`).
+- **Verificación:** `SELECT count(*) FROM places;` (debe devolver 12 tras cargar los lugares) y `SELECT count(*) FROM merchant_insights_for_redaction(1);`.
+- **Revertir:** desplegar la versión anterior del código; las vistas, funciones y la tabla `places` no afectan a endpoints previos.
+
 ## Seed
 
 - **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:
@@ -219,7 +229,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 
   Rechaza también una `DATABASE_URL` con `?host=` en la consulta, que haría pasar una base remota por local. Todos los guardias están en `apps/api/src/db/seed/seed-config.ts`, con su test.
 - **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.** Borra todo lo cargado a mano (cuentas, sesiones, reseñas).
-- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
+- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, 12 zonas y puntos de referencia (`places`, #325), con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
 - **Fotos:** el seed las sube al bucket `images` de Supabase Storage (unos 400 archivos, 47 MB, de los 1.024 MB del plan gratuito). Hace falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del **mismo proyecto** que `DATABASE_URL`: el seed lo comprueba (el id del proyecto tiene que estar en el usuario `postgres.<id>` del pooler o en el host) y se niega si no coincide, porque la clave de servicio escribe en ese Storage. Con una base local nunca sube fotos. Sin las claves carga los datos y avisa que no sube las fotos.
   - Las rutas son fijas y se suben con `upsert`: repetir el seed sobrescribe.
   - Antes de subir, prueba la conexión a la base y valida que estén todos los archivos de `apps/api/src/db/seed/assets/`; si algo falla, no sube ni borra nada.
