@@ -101,7 +101,7 @@ Una migración ya aplicada nunca se edita ni se reescribe en la historia: se cor
   - `.editorconfig` ya fija LF; falta `.gitattributes` (`* text=auto eol=lf`).
   - `core.autocrlf=false` y `core.longpaths=true`.
   - Nunca dos archivos que difieran solo en mayúsculas: `agents.md` y `AGENTS.md` chocan en Windows.
-- **Secretos:** `.gitignore` bloquea `.env` y `.env.*` salvo `.env.example`. Un secreto commiteado se **rota primero** (Supabase, Groq, JWT) y después se limpia: borrarlo en un commit nuevo no alcanza.
+- **Secretos:** `.gitignore` bloquea `.env` y `.env.*` salvo `.env.example`. Un secreto commiteado se **rota primero** (Supabase, las claves de IA como Groq u OpenRouter, JWT) y después se limpia: borrarlo en un commit nuevo no alcanza.
 - **Historia pública:** en `main`, `develop` o una rama compartida, se deshace con `git revert <sha>`.
 
 ## 5. Delegación

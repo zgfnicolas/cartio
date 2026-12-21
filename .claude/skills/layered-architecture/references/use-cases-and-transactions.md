@@ -80,7 +80,7 @@ export type Deps = Awaited<ReturnType<typeof createDeps>>;
 - Errores esperados como errores de dominio (`NotFoundError`, `ConflictError`, `ForbiddenError`); inesperados (base caída, bug) suben solos.
 - Un solo traductor a HTTP: el middleware de errores (`express-backend-engineering`). Se loguea una vez, ahí, solo lo inesperado y los 5xx.
 - `AsyncLocalStorage` solo para correlación (`requestId`). El actor, el comercio y los permisos son **parámetros explícitos** del servicio: un dato de negocio escondido en el contexto es un bug de autorización esperando a ocurrir.
-- Timeouts, logs y métricas en los bordes (middlewares, cliente HTTP de Groq); las reglas no los conocen.
+- Timeouts, logs y métricas en los bordes (middlewares, cliente del proveedor de IA); las reglas no los conocen.
 
 ## Tests por capa
 | Capa | Test | Dobles |

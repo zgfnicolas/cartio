@@ -55,4 +55,4 @@ Si alguna vez la API descarga una URL que manda un usuario (por ejemplo, el logo
 Toda ruta registrada está en el OpenAPI. Una ruta que no está en el contrato es un bug.
 
 ## API10 — Consumo de APIs de terceros
-Las respuestas de Groq y Supabase son input no confiable: se validan con Zod, se limita su tamaño y se usan con timeout. En la IA, además, RN-30: el agente solo responde con comercios, platos y reseñas del sistema. La salida del LLM se valida contra los datos de la base antes de mostrarse, y nunca se inventa.
+Las respuestas del proveedor de IA (Groq u otro de la cadena) y de Supabase son input no confiable: se validan con Zod, se limita su tamaño y se usan con timeout. En la IA, además, RN-30: el agente solo responde con comercios, platos y reseñas del sistema. La salida del LLM se valida contra los datos de la base antes de mostrarse, y nunca se inventa. A cada proveedor solo sale texto anonimizado (RN-42).
