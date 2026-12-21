@@ -20,7 +20,11 @@ import {
   REPAIR_COMPLETION_TOKENS,
   TOOL_COMPLETION_TOKENS,
 } from './assistant-loop.rules.ts';
-import { createLoopTools, type ModelToolResult } from './assistant-loop.tools.ts';
+import {
+  createLoopTools,
+  type AssistantProgressHandler,
+  type ModelToolResult,
+} from './assistant-loop.tools.ts';
 import type { AssistantModels } from './assistant-model.ts';
 import {
   applyPlanPatch,
@@ -66,12 +70,7 @@ export type AssistantConversation = {
   allowClarification?: boolean | undefined;
 };
 
-export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
-export type AssistantProgressHandler = (
-  phase: AssistantProgressPhase,
-  // Herramienta que el servidor está ejecutando; solo viaja con `searching` (#264).
-  detail?: { tool: AssistantToolName },
-) => void | Promise<void>;
+export type { AssistantProgressHandler, AssistantProgressPhase } from './assistant-loop.tools.ts';
 
 type AssistantLoopDeps = {
   /** Sin modelos (falta `LLM_API_KEY`) el bucle responde "no disponible". */

@@ -1,6 +1,5 @@
 import type { AssistantQueryRequest, AssistantToolName } from '@cartio/shared';
-import { InvalidToolInputError, jsonSchema, NoSuchToolError, tool, type ToolSet } from 'ai';
-import type { AssistantProgressHandler } from './assistant-loop.service.ts';
+import { jsonSchema, NoSuchToolError, tool, type ToolSet } from 'ai';
 import type { AssistantDeadline } from './assistant-loop.deadline.ts';
 import { raceWithAssistantDeadline } from './assistant-loop.deadline.ts';
 import {
@@ -19,6 +18,13 @@ import {
   type AssistantToolExecution,
   type AssistantToolExecutor,
 } from './assistant-tools.ts';
+
+export type AssistantProgressPhase = 'searching' | 'generating' | 'validating';
+export type AssistantProgressHandler = (
+  phase: AssistantProgressPhase,
+  // Herramienta que el servidor está ejecutando; solo viaja con `searching` (#264).
+  detail?: { tool: AssistantToolName },
+) => void | Promise<void>;
 
 /** Lo que el bucle acumula de las herramientas; `AssistantLoopResult` lo contiene. */
 export type LoopToolState = {
@@ -226,9 +232,7 @@ export function createLoopTools({
     }): Promise<null> {
       const invalid: InvalidCall = NoSuchToolError.isInstance(options.error)
         ? 'unknown_tool'
-        : InvalidToolInputError.isInstance(options.error)
-          ? 'invalid_arguments'
-          : 'invalid_arguments';
+        : 'invalid_arguments';
       await runCall(options.toolCall.toolName, undefined, options.messages, invalid);
       return null;
     },

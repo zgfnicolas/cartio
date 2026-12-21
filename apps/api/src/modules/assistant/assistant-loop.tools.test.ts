@@ -165,7 +165,7 @@ describe('createLoopTools', () => {
     expect(state.rounds).toBe(3);
   });
 
-  it('argumentos que no cumplen el esquema salen como invalid_arguments, sin romper la ronda', async () => {
+  it('un invalid_arguments del ejecutor queda registrado sin marcar toolFailures', async () => {
     const { state, execute } = await run({
       steps: [toolCalls([search({ query: 'x' })]), done],
       execute: (name, args) => {

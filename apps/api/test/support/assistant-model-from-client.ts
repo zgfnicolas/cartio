@@ -90,7 +90,13 @@ function toRequest(model: string, options: LanguageModelV4CallOptions): Assistan
         messages.push({
           role: 'tool',
           tool_call_id: part.toolCallId,
-          content: 'value' in output ? JSON.stringify(output.value) : '',
+          content: JSON.stringify(
+            'value' in output
+              ? output.value
+              : (() => {
+                  throw new Error(`El adaptador no soporta la salida ${output.type}`);
+                })(),
+          ),
         });
       }
     }

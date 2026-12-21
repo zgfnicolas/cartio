@@ -792,6 +792,43 @@ describe('createAssistantLoopService', () => {
     await expect(result).rejects.toMatchObject({ reason: 'cancelled' });
   });
 
+  it('sin modelos (falta LLM_API_KEY) responde que el proveedor no está disponible', async () => {
+    const service = createAssistantLoopService({
+      models: null,
+      tools: emptyTools(),
+      planning: false,
+    });
+
+    await expect(service.run({ question: '¿Qué recomendás?' })).rejects.toMatchObject({
+      reason: 'provider_unavailable',
+    });
+  });
+
+  it('rn31 suma los tokens de cada paso del modelo, también el de la reparación', async () => {
+    const { service } = setup([
+      assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
+      noToolMessage(),
+      finalMessage('{"answerable":'),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run({ question: 'Busco café' });
+
+    // Cuatro llamadas con 80 de entrada y 40 de salida cada una.
+    expect(result.usage).toEqual({ promptTokens: 320, completionTokens: 160 });
+  });
+
+  it('rn31 corta con context_too_large si el contexto no entra, sin llamar al proveedor', async () => {
+    const { service, requests } = setup([finalMessage(ANSWER)]);
+
+    await expect(
+      service.run({ question: 'Busco café' }, undefined, undefined, {
+        contextBlock: 'x'.repeat(40_000),
+      }),
+    ).rejects.toMatchObject({ reason: 'context_too_large' });
+    expect(requests).toHaveLength(0);
+  });
+
   describe('plan de la pregunta (#276)', () => {
     const plan = (value: unknown) => finalMessage(JSON.stringify(value));
 
@@ -1133,6 +1170,22 @@ describe('createAssistantLoopService', () => {
       );
       expect(JSON.stringify(requests)).not.toContain(String(LOCATION.longitude));
       expect(JSON.stringify(requests)).not.toContain(String(LOCATION.latitude));
+    });
+
+    it('rn31 si la herramienta del plan falla, el modelo usa las rondas que quedan y se marca toolFailures', async () => {
+      const { service, requests, calls } = setupWithPlan([
+        plan({ intent: 'dish', query: 'café' }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchMenuItems).mockRejectedValueOnce(new Error('caída'));
+
+      const result = await service.run({ question: 'un café' });
+
+      expect(result.toolFailures).toBe(true);
+      expect(result.rounds).toBe(1);
+      // El plan, una ronda del modelo (sin llamadas) y la respuesta final.
+      expect(requests).toHaveLength(3);
     });
   });
 });

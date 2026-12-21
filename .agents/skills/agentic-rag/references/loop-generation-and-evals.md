@@ -1,12 +1,12 @@
 # Bucle, generación, evals y operación
 
-Todo lo de AI SDK de esta página está **medido en el #321** (ADR 0015) y sale del adaptador real: `apps/api/test/eval/assistant-coverage/ai-sdk-runner.ts` (`createAiSdkRunner`, `relaxJsonSchema`, `errorInfo`) y `providers.ts`. El servidor adopta ese bucle en #323. La API exacta de la versión instalada está en `node_modules/ai/docs` (cuando dudes de un nombre, mirá ahí antes de escribirlo).
+Todo lo de AI SDK de esta página está **medido en el #321** (ADR 0015) y sale del adaptador real: `apps/api/test/eval/assistant-coverage/ai-sdk-runner.ts` (`createAiSdkRunner`, `relaxJsonSchema`, `errorInfo`) y `providers.ts`. El servidor usa AI SDK desde #323 (`assistant-loop.service.ts`), con otra forma: dos fases, el plan y la respuesta con `Output.json()` y el respaldo en un middleware. La API exacta de la versión instalada está en `node_modules/ai/docs` (cuando dudes de un nombre, mirá ahí antes de escribirlo).
 
 ## El bucle con AI SDK
 Un solo `generateText` con herramientas hace el bucle: el SDK ejecuta las herramientas, devuelve los resultados al modelo y repite hasta que `stopWhen` corta. El modelo, el proveedor y la clave salen del registro de proveedores (`providers-cache-memory.md`).
 
 ```ts
-// Forma del bucle (adaptador real: ai-sdk-runner.ts; el servidor lo adopta en #323)
+// Forma del bucle (adaptador de la prueba: ai-sdk-runner.ts; el servidor, en #323, usa dos fases)
 import { generateText, hasToolCall, isStepCount, jsonSchema, tool } from "ai";
 import { z } from "zod";
 
