@@ -260,7 +260,7 @@ Todas las reglas que hablan de "día" u "horario" se calculan en `America/Argent
 ## Datos personales
 
 ### RN-42 — Anonimización de los textos libres
-Los textos libres de las personas pueden traer datos personales que nadie pidió (un teléfono, un mail, un DNI, el nombre de alguien). Para cumplir con la minimización y la finalidad de la Ley 25.326, el sistema guarda el original y calcula una versión anonimizada; cada rol ve la que le corresponde.
+Los textos libres de las personas pueden traer datos personales que nadie pidió (un teléfono, un mail, un DNI, el nombre de alguien). Para cumplir con la minimización y la finalidad de la Ley 25.326, el sistema guarda el original y calcula una versión anonimizada; cada rol ve la que le corresponde. La pregunta al asistente es la excepción: solo se guarda la anonimizada, el original no sale de la solicitud.
 - **Qué se anonimiza:** el título y el cuerpo de la reseña, el nombre libre y el comentario de cada plato reseñado, la respuesta del dueño y la pregunta al asistente.
 - **Qué se tacha:** mail (`[email]`), teléfono argentino (`[teléfono]`), enlace (`[enlace]`), usuario de una red (`[usuario]`), DNI y CUIT/CUIL con dígito verificador (`[documento]`), tarjeta que pasa Luhn (`[tarjeta]`), dirección personal (`[dirección]`) y nombre de pila conocido (`[nombre]`). Se detecta sobre una copia normalizada (mayúsculas, "arroba", "punto com", dígitos separados, caracteres invisibles) y se reemplaza sobre el original, así el resto de la frase queda igual.
 - **Qué no se tacha:** precios, horarios, cantidades, fechas, números de mesa y los nombres de comercios y platos del catálogo. Un nombre de pila que también es una palabra común ("Rosa", "Luz") solo se tacha con contexto.

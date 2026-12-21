@@ -20,15 +20,9 @@ import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-bac
 import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
-import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
-import {
-  AssistantLoopError,
-  AssistantProviderError,
-} from './modules/assistant/assistant-loop.errors.ts';
-import {
-  createAssistantLoopService,
-  type AssistantCompletionClient,
-} from './modules/assistant/assistant-loop.service.ts';
+import { createAssistantModels } from './modules/assistant/assistant-model.ts';
+import { AssistantLoopError } from './modules/assistant/assistant-loop.errors.ts';
+import { createAssistantLoopService } from './modules/assistant/assistant-loop.service.ts';
 import { createAssistantQuotaRepository } from './modules/assistant/assistant-quota.repository.ts';
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
@@ -341,9 +335,8 @@ const assistantTools = createAssistantTools(
       ),
   },
 );
-const completionClient: AssistantCompletionClient = createGroqCompletionClient(env) ?? {
-  createChatCompletion: () => Promise.reject(new AssistantProviderError('unavailable')),
-};
+// Sin LLM_API_KEY no hay modelos y el bucle responde "no disponible".
+const assistantModels = createAssistantModels(env);
 const assistantService = createAssistantService({
   catalogNames: createCachedCatalogNames(() =>
     createAssistantCatalogNamesRepository(db).listNames(),
@@ -354,10 +347,8 @@ const assistantService = createAssistantService({
     dailyTokenLimit: env.ASSISTANT_DAILY_TOKEN_LIMIT,
   }),
   loop: createAssistantLoopService({
-    client: completionClient,
+    models: assistantModels,
     tools: assistantTools,
-    model: env.LLM_MODEL,
-    fallbackModel: env.LLM_FALLBACK_MODEL,
   }),
   context: createAssistantContextService({
     merchants: merchantAssistantService,

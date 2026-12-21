@@ -113,8 +113,9 @@ El módulo `assistant` sigue las capas (ADR 0008). Hoy:
 | Archivo | Qué tiene |
 |---|---|
 | `assistant.routes.ts` y `assistant.controller.ts` | La ruta SSE, `requireAuth`, el límite de RN-31 y los eventos |
-| `assistant-loop.service.ts` | El bucle actual (lo reemplaza #323 con AI SDK) |
-| `assistant-groq.client.ts` | El cliente actual con el SDK `openai` (lo reemplaza el registro de proveedores, #323 y #324) |
+| `assistant-loop.service.ts` | El bucle con AI SDK (#323): plan, rondas de herramientas y respuesta final |
+| `assistant-loop.tools.ts`, `assistant-tools.schema.ts` | Las herramientas de AI SDK sobre el mismo ejecutor, con los topes y el registro de RN-30 |
+| `assistant-loop.middleware.ts`, `assistant-model.ts` | El modelo (Groq), el tope de 8 s por llamada y el respaldo (#324 lo reemplaza por la cadena de proveedores) |
 | `assistant-plan.*` | El paso de plan actual (la comprensión de #331 lo reemplaza) |
 | `assistant-tools.ts` | Esquemas y ejecutores de las herramientas, que llaman a servicios de otros módulos, nunca a sus repositorios |
 | `assistant-answer.schema.ts`, `assistant-prompt.ts`, `assistant-response.service.ts` | El esquema de la respuesta, el prompt y las tarjetas |
