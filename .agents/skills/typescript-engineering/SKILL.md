@@ -56,8 +56,8 @@ export type MerchantId = Brand<string, 'MerchantId'>;
 | Caso | Mecanismo |
 |---|---|
 | Falla esperable que decide el llamador (regla de negocio, input inválido) | `Result<T, E>` o error de dominio, según lo que ya use el módulo |
-| Falla de infraestructura o bug (base caída, timeout, invariante rota) | `throw` de un `AppError` |
-| Regla de negocio que termina en una respuesta HTTP | Error de dominio (`ConflictError`, `NotFoundError`, `ForbiddenError`), que el middleware traduce a RFC 9457 |
+| Falla de infraestructura o bug (base caída, timeout, invariante rota) | `throw` de un error; en Cartio sube sin traducir y `errorHandler` responde 500 (o `ApiError` 503 si la dependencia falló) |
+| Regla de negocio que termina en una respuesta HTTP | Error del módulo (`ReviewError`, `RedemptionError`…) que el controlador traduce a `ApiError`; `errorHandler` lo serializa como RFC 9457 |
 
 ### Diseño
 - Funciones y módulos para transformaciones puras, validación y casos de uso sin estado.

@@ -1,5 +1,7 @@
 # Seguridad de la API (OWASP API Top 10:2023 aplicado a Cartio)
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## API1 — BOLA (autorización por objeto)
 Cada lectura y escritura filtra por dueño en la **consulta**, no después de traer la fila:
 
@@ -38,7 +40,7 @@ Ver `identity-sessions-authorization`: JWT verificado con `jose`, algoritmos en 
   ```
 - Filtros y ordenamiento por allowlist (`z.enum(['recientes', 'score'])`), nunca interpolados en SQL.
 - Búsquedas geográficas (PostGIS): radio máximo acotado.
-- Cuotas propias para lo caro: consultas a la IA (`ASSISTANT_DAILY_QUERY_LIMIT`) y generación de embeddings.
+- Cuotas propias para lo caro: consultas a la IA (constante `ASSISTANT_DAILY_LIMIT` de `assistant-quota.rules.ts`) y generación de embeddings.
 
 ## API6 — Flujos de negocio sensibles
 Registro, login, recuperación de contraseña, validación de QR, canjes y reseñas: rate limit por cuenta y por IP, más las reglas de negocio en el servidor (RN-01: el celular nunca suma sellos; RN-03: token de un solo uso y 60 s).

@@ -2,14 +2,14 @@
 
 ## Cargar el modelo una sola vez
 ```ts
-// apps/api/src/modules/assistant/embeddings.ts
+// apps/api/src/modules/assistant/assistant-embeddings.ts
 import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 
 let extractor: Promise<FeatureExtractionPipeline> | undefined;
 
 /** Carga única y compartida: el modelo vive en memoria todo el proceso (ADR 0006). */
 function getExtractor(): Promise<FeatureExtractionPipeline> {
-  extractor ??= pipeline("feature-extraction", env.EMBEDDINGS_MODEL);   // Xenova/multilingual-e5-small
+  extractor ??= pipeline("feature-extraction", EMBEDDINGS_MODEL);   // constante de assistant-embeddings.ts: Xenova/multilingual-e5-small
   return extractor;
 }
 

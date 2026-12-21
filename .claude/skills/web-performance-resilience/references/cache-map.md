@@ -26,7 +26,7 @@ Si una respuesta pública cambia según quién mira (por ejemplo, "tu reseña" m
 
 ## Caché en memoria acotada, con single-flight
 ```ts
-// apps/api/src/lib/cache-memoria.ts — sin dependencias; acotada por cantidad y TTL
+// Ejemplo (no existe en el repo): apps/api/src/lib/memory-cache.ts — sin dependencias; acotada por cantidad y TTL
 export function createCache<V>(options: { max: number; ttlMs: number; clock?: () => number }) {
   const now = options.clock ?? Date.now;
   const data = new Map<string, { value: V; expires: number }>();

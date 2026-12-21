@@ -1,8 +1,10 @@
 # Modelado y consultas espaciales
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Esquema e índices
 ```ts
-// apps/api/src/db/schema/comercios.ts (extracto; seguí lo que ya exista)
+// apps/api/src/db/schema/merchants.ts (extracto; seguí lo que ya exista)
 export const merchants = pgTable("merchants", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),

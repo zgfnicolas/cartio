@@ -1,8 +1,8 @@
 # Errores
 
-Antes de crear clases de error, buscá la jerarquía que ya tiene la API (`NotFoundError`, `ConflictError`, `ForbiddenError` según `.agents/rules/api.md`) y extendela. No crees una segunda.
+Antes de crear clases de error, mirá lo que ya tiene la API y seguí ese estilo. En Cartio hoy: el servicio lanza el error de su módulo (`ReviewError`, `RedemptionError`, `CheckoutError`, `AssistantProviderError`…, cada uno con un código), el controlador lo traduce a `ApiError(status, code, title)` y `RateLimitError` (`apps/api/src/middlewares/problem.ts`) y `errorHandler` lo serializa como RFC 9457. No existe una jerarquía `AppError`/`NotFoundError`/`ConflictError`/`DependencyError`; los nombres de abajo son un patrón de referencia y se adoptan solo con un ticket.
 
-## Jerarquía (compatible con type stripping)
+## Jerarquía de referencia (patrón opcional, compatible con type stripping)
 ```ts
 export type ErrorCode =
   | 'VALIDATION_FAILED' | 'NOT_FOUND' | 'CONFLICT' | 'UNAUTHENTICATED' | 'FORBIDDEN'

@@ -1,8 +1,10 @@
 # Transacciones, errores, migraciones y tests
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Tipos `Db` y `Tx`
 ```ts
-// apps/api/src/db/tipos.ts
+// Ejemplo (no existe en el repo): apps/api/src/db/types.ts
 import type { Db } from "./client.js";
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type DbOrTx = Db | Tx;                 // un repositorio puede recibir cualquiera de los dos
@@ -25,7 +27,7 @@ await deps.db.transaction(async (tx) => {
 Desde la 0.44, Drizzle envuelve los errores de las consultas (`DrizzleQueryError`) y deja el error de `pg` en `cause`. Hay que recorrer la cadena:
 
 ```ts
-// apps/api/src/db/errores-db.ts
+// Ejemplo (no existe en el repo): apps/api/src/db/db-errors.ts
 type PgError = { code?: unknown; constraint?: unknown; cause?: unknown };
 export type DbErrorInfo = Readonly<{ sqlState: string; constraint?: string }>;
 
@@ -49,7 +51,7 @@ export const isRetryable = (e: unknown) => ["40001", "40P01"].includes(dbErrorIn
 
 | SQLSTATE | Qué es | Traducción en el repositorio |
 |---|---|---|
-| `23505` | Único violado | `ConflictError` con el `reason` según la constraint (`uq_visits_customer_merchant_business_date` → `already_today`, RN-02) |
+| `23505` | Único violado | `ConflictError` con el `reason` según la constraint (`uq_visits_customer_merchant_business_date` → `already_visited_today`, RN-02) |
 | `23503` | FK violada | `NotFoundError` si la referencia no existe; `ConflictError` si se borra algo en uso (`restrict`) |
 | `23514`, `23502` | CHECK o NOT NULL | Es un bug de validación: la frontera tendría que haberlo rechazado. Sube como error interno y se corrige |
 | `40001`, `40P01` | Serialización o deadlock | Reintento de la transacción completa (abajo) |
@@ -87,7 +89,7 @@ Expand/contract y los locks del DDL: `postgresql-engineering` › migraciones.
 
 ## Tests con Testcontainers
 ```ts
-// apps/api/test/base.ts — misma imagen que el compose (docker-containers)
+// Ejemplo (los helpers reales están en apps/api/test/support/); misma imagen que el compose (docker-containers)
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 export async function prepararBase() {

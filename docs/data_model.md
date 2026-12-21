@@ -72,7 +72,7 @@ erDiagram
 | `review_flags` | Denuncia | Cola de moderación (RN-16) |
 | `favorites` | Favorito | Comercios marcados por el cliente |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
-| `idempotency_keys` | — | Respuesta guardada de `POST /visits`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
+| `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
 
@@ -337,7 +337,7 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 
 - **Clave primaria:** `(user_id, route, key)`, para que la misma clave no choque entre rutas.
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
-- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /visits`, `POST /merchants/:merchantId/redemptions/deliver`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
+- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /merchants/:merchantId/redemptions/deliver`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
 
 ### `assistant_queries`
 
@@ -347,7 +347,7 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 |---|---|---|---|
 | `id` | UUID | No | Identificador de la consulta |
 | `customer_id` | UUID (FK `users`, RESTRICT) | No | Cliente que hizo la consulta |
-| `question` | TEXT (1..500 caracteres) | No | Pregunta, enviada a Groq y no registrada en los logs |
+| `question` | TEXT (1..500 caracteres) | No | Pregunta ya anonimizada (RN-42): es la que se envía al proveedor de IA y se guarda; el original no se guarda ni se registra en los logs |
 | `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
 | `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa. En una repregunta guarda `clarification:<dimensión>` |
 | `kind` | TEXT (`reply`, `abstention` o `clarification`) | No | Cómo terminó la consulta; las filas anteriores a #278 quedan como `reply` (CHECK `ck_assistant_queries_kind`) |

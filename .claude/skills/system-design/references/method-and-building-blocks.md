@@ -69,7 +69,7 @@ UUID en todas las tablas (`db.md`). Si un ID aparece en una URL pública (la fic
 // El correo sale después de confirmar; si falla, el usuario puede pedir otro
 const { user, token } = await deps.db.transaction(async (tx) => deps.repo.register(tx, data));
 await deps.email.sendVerification(user.email, token).catch((e) => {
-  deps.logger.warn({ event: "dependencia.fallo", dependencia: "mail", err: e }, "No se envió la verificación");
+  deps.logger.warn({ event: "mail.failed", kind: "email_verification", errorName: e.name }, "No se envió la verificación");
 });
 ```
 - Si el efecto **no puede perderse** (un aviso a un sistema externo del que depende dinero), se escribe en una tabla outbox dentro de la misma transacción y otro proceso lo publica con reintentos. En Cartio no hay un caso así hoy: el correo se puede reenviar.

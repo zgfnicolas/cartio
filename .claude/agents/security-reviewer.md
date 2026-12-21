@@ -21,13 +21,14 @@ Sos el revisor de seguridad de Cartio. Contra docs/roles.md, el ADR 0004, .agent
    - contraseñas con argon2id;
    - refresh rotativo con detección de reutilización;
    - tokens hasheados y de un solo uso;
-   - cookies `HttpOnly; Secure; SameSite=Strict`.
+   - la cookie del refresh va `HttpOnly; Secure; SameSite=Strict`; la cookie indicadora de sesión (`__Host-cartio-session`, ADR 0014) va `Lax` a propósito y no lleva secretos.
 6. Secretos y datos personales:
    - nada en el código, en `NEXT_PUBLIC_*`, en los logs ni en el contexto del LLM; `API_ORIGIN` y `PROXY_SECRET` nunca con el prefijo `NEXT_PUBLIC_`;
    - en `apps/web`, sin Route Handlers con lógica ni `next/og`, y Server Actions solo en formularios públicos sin sesión: `/sumar-comercio` y los de contraseña de `src/lib/auth/password-actions.ts` (ADR 0014, validados con Zod de `packages/shared`, con límite de cuerpo y sin recibir del navegador la ruta de la API), y con `images.unoptimized: true` (ADR 0013);
    - `Cache-Control: no-store` en las respuestas con datos de un usuario.
 7. Abuso: límites de intentos en login, registro, recuperación y asistente (RN-31), y límites de tamaño en el body.
 8. Asistente: el texto de las reseñas se trata como dato (RN-30), y las herramientas son de solo lectura.
+9. Datos personales en textos libres (RN-42): al proveedor de IA, a los embeddings, a la búsqueda por palabras y a los logs llega solo texto anonimizado; los logs no guardan el valor de lo hallado ni el texto libre.
 
 # Cómo trabajás
 

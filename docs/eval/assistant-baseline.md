@@ -53,11 +53,19 @@ Con una o dos preguntas por dimensión, **el porcentaje por dimensión no signif
 ## Cómo repetirla
 
 ```powershell
-cd C:\Users\Facundo\dev\cartio-release
+cd <raíz del repositorio>
 $env:LLM_API_KEY = Read-Host "Clave de Groq"
 $env:EVAL_SUBSET = "smoke"   # sin esta variable corre las 251
 npm run eval:coverage -w apps/api
 Remove-Item Env:LLM_API_KEY
 ```
+
+Con AI SDK (#321), además:
+
+- `EVAL_RUNNER=ai-sdk` usa el bucle de AI SDK; sin esa variable corre el asistente actual.
+- `EVAL_PROVIDER` elige el proveedor (`groq` por defecto u `openrouter`) y `EVAL_MODEL`, el modelo.
+- La clave sale de `GROQ_API_KEY` o `LLM_API_KEY` (Groq) y de `OPENROUTER_API_KEY` (OpenRouter). Limpiá `EVAL_MODEL` y `EVAL_ONLY` entre corridas con otro proveedor.
+- `EVAL_MAX_RETRIES` (0 a 6) deja que el SDK espere el `retry-after` de un 429; por defecto no reintenta.
+- `EVAL_ONLY` (ids o dimensiones separadas por coma), `EVAL_PAUSE_MS`, `EVAL_TPM` y `EVAL_LABEL` valen igual que con el asistente actual.
 
 Los resultados quedan en `apps/api/.eval-results/` (ignorado por git).
