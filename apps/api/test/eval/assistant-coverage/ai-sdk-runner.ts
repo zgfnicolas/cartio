@@ -112,6 +112,11 @@ function errorInfo(error: unknown): {
   };
 }
 
+function evalMaxRetries(): number {
+  const value = Number(process.env['EVAL_MAX_RETRIES'] ?? 0);
+  return Number.isInteger(value) && value >= 0 && value <= 6 ? value : 0;
+}
+
 const ANSWER_TOOL = 'responder';
 const ANSWER_TOOL_INSTRUCTION = `
 
@@ -178,8 +183,11 @@ export function createAiSdkRunner(
           stopWhen: useTool
             ? [hasToolCall(ANSWER_TOOL), isStepCount(MAX_STEPS)]
             : isStepCount(MAX_STEPS),
-          // La cadena de proveedores (#324) decide los reintentos: acá un 429 se informa tal cual.
-          maxRetries: 0,
+          // La cadena de proveedores (#324) decide los reintentos: por defecto un 429 se informa tal cual.
+          // EVAL_MAX_RETRIES > 0 deja que el SDK espere el `retry-after` del paso y siga, para medir el
+          // modelo sin que el límite por minuto corte la pregunta (un bucle de 4 a 5 pasos supera los
+          // 8.000 tokens por minuto de Groq gratis).
+          maxRetries: evalMaxRetries(),
         });
         let answer: AssistantModelAnswer | undefined;
         if (useTool) {

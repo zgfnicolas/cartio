@@ -13,6 +13,7 @@
 // da unos 200.000 por día, así que se corre por tandas con EVAL_ONLY (ids o dimensiones separadas por
 // coma, p. ej. "pr01,dietary"). Otras variables: EVAL_PAUSE_MS (8000 por defecto), EVAL_TPM (6000),
 // EVAL_LABEL (nombre de la corrida en el JSON), LLM_BASE_URL, LLM_MODEL y LLM_FALLBACK_MODEL.
+// Con EVAL_RUNNER=ai-sdk, EVAL_MAX_RETRIES (0 a 6) deja que el SDK espere el `retry-after` de un 429 y siga.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -139,6 +140,12 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
         const pending = selected.slice(index).map((pendingQuestion) => pendingQuestion.id);
         console.log(
           `\n[${index + 1}/${selected.length}] ${question.id}: cuota agotada, se corta la corrida.` +
+            // Un 429 puede ser la cuota de la cuenta o el límite del proveedor del modelo (en OpenRouter
+            // los gratuitos comparten cupo): el detalle dice cuál.
+            `\nDetalle: ${result.diagnosis || '(sin detalle)'}` +
+            (result.retryAfterSeconds === undefined
+              ? ''
+              : `\nretry-after: ${result.retryAfterSeconds} s`) +
             `\nPendientes (${pending.length}): ${pending.join(',')}` +
             `\nPara seguir cuando se renueve: $env:EVAL_ONLY = "${pending.join(',')}"\n`,
         );
