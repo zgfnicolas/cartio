@@ -137,13 +137,19 @@ export default function TermsPage() {
           <strong>Datos personales en lo que escribís.</strong> Antes de enviar tu pregunta al
           asistente y de guardarla, tachamos lo que parece un dato personal: emails, teléfonos, DNI,
           CUIT y CUIL, tarjetas, enlaces, usuarios de redes, direcciones personales y nombres de
-          pila conocidos. Lo mismo hacemos con tus reseñas, los comentarios de cada plato y las
-          respuestas de los Comercios: se guarda lo que se escribió y una versión anonimizada con
-          esos datos tachados. Quien lo escribió ve el original, el equipo de Cartio puede verlo al
-          moderar una denuncia, y el público, los Comercios, el asistente y los registros técnicos
-          ven solo la versión anonimizada. Es un esfuerzo razonable, no una garantía: no siempre
-          detectamos un nombre o una dirección, así que evitá escribir información que no quieras
-          compartir.
+          pila. De tu pregunta guardamos solo la versión con esos datos tachados.
+        </p>
+        <p>
+          Con tus reseñas, los comentarios de cada plato y las respuestas de los Comercios hacemos
+          lo mismo, pero se guarda lo que se escribió y también una versión anonimizada. Quien
+          escribió la reseña ve su texto original, y el equipo de Cartio puede ver el original de
+          una reseña denunciada cuando la modera. El público, los Comercios (también cuando escriben
+          sus respuestas), el asistente y los proveedores de IA ven solo la versión anonimizada, y
+          los registros técnicos no guardan el texto que escribís.
+        </p>
+        <p>
+          Es un esfuerzo razonable, no una garantía: no siempre detectamos un nombre o una
+          dirección, así que evitá escribir información que no quieras compartir.
         </p>
         <p>
           <strong>Tu ubicación</strong> se usa solo cuando la activás para ordenar los Comercios por
