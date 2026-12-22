@@ -187,6 +187,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           message: terminal.data.message,
           recommendations: terminal.data.recommendations,
           criteria: terminal.data.criteria,
+          relaxed: terminal.data.relaxed,
           appliedPreferences: terminal.data.appliedPreferences,
           ...trace(turn),
         }));

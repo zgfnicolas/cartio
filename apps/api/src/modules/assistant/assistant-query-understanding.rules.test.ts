@@ -133,22 +133,16 @@ describe('assistant-query-understanding.rules', () => {
         JSON.stringify({ target: 'dish', hard: { at: { day: 1, time: '25:00' } } }),
       ),
     ).toBeUndefined();
-    expect(
-      parseRawQuerySpec(
-        JSON.stringify({
-          target: 'merchant',
-          clarification: { dimension: 'sort', options: ['price_asc'] },
-        }),
-      ),
-    ).toBeUndefined();
-    expect(
-      parseRawQuerySpec(
-        JSON.stringify({
-          target: 'merchant',
-          clarification: { dimension: 'inventada', options: ['a', 'b'] },
-        }),
-      ),
-    ).toBeUndefined();
+    // Una repregunta inválida no tira la especificación: se descarta y se responde con lo entendido (#333).
+    for (const clarification of [
+      { dimension: 'sort', options: ['price_asc'] },
+      { dimension: 'inventada', options: ['a', 'b'] },
+      { dimension: 'entity', options: ['a', 'b'] },
+    ]) {
+      const dropped = parseRawQuerySpec(JSON.stringify({ target: 'merchant', clarification }));
+      expect(dropped?.spec.clarification).toBeUndefined();
+      expect(dropped?.droppedFields).toEqual({ clarification: 1 });
+    }
 
     // RN-30: limpia campos resueltos por el servidor aunque vengan en el JSON crudo del modelo,
     // y descarta elementos inválidos en entities/hard/exclude/sort.aspect/ambiguity.
@@ -372,6 +366,29 @@ describe('assistant-query-understanding.rules', () => {
     expect(stripped.entities).toEqual([{ kind: 'place', text: 'costanera' }]);
   });
 
+  it('rn42 el caché no guarda el texto libre del modelo de la repregunta ni de la ambigüedad', () => {
+    const stripped = stripLinkedEntityFields({
+      target: 'dish',
+      keywords: ['algo'],
+      entities: [],
+      hard: {},
+      exclude: {},
+      soft: [],
+      sort: [],
+      ambiguity: [
+        { type: 'vague_request', question: '¿Me pasás tu mail para ayudarte?', options: [] },
+      ],
+      clarification: {
+        dimension: 'type',
+        question: '¿Me pasás tu mail para ayudarte?',
+        options: ['cafe', 'bakery'],
+      },
+    });
+
+    expect(stripped.ambiguity).toEqual([{ type: 'vague_request', options: [] }]);
+    expect(stripped.clarification).toEqual({ dimension: 'type', options: ['cafe', 'bakery'] });
+  });
+
   it('rn30 marca ambigüedad ante precio dudoso sin duplicar y usa maxSpendPerPersonCents si corresponde', () => {
     const base = parseRawQuerySpec(
       JSON.stringify({
@@ -394,7 +411,11 @@ describe('assistant-query-understanding.rules', () => {
         type: 'dubious_price_unit',
         field: 'hard.maxPriceCents',
         rawValue: 'por menos de 10',
-        options: [],
+        // El literal y el que sale de corregir la unidad por mil; el cliente elige (#333).
+        options: [
+          { label: expect.any(String) as string, value: '1000' },
+          { label: expect.any(String) as string, value: '1000000' },
+        ],
       },
     ]);
 
@@ -412,7 +433,10 @@ describe('assistant-query-understanding.rules', () => {
         type: 'dubious_price_unit',
         field: 'hard.maxSpendPerPersonCents',
         rawValue: 'por menos de 10',
-        options: [],
+        options: [
+          { label: expect.any(String) as string, value: '1000' },
+          { label: expect.any(String) as string, value: '1000000' },
+        ],
       },
     ]);
   });

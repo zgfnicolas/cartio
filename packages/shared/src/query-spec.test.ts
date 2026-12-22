@@ -157,4 +157,50 @@ describe('assistantQuerySpecSchema (#331)', () => {
       false,
     );
   });
+
+  it('rn30 acepta la pregunta libre del modelo y rechaza las dimensiones que arma el servidor', () => {
+    assert.equal(
+      assistantQuerySpecSchema.safeParse({
+        target: 'dish',
+        clarification: {
+          dimension: 'type',
+          question: '¿Qué tipo de lugar buscás?',
+          options: ['cafe', 'bakery'],
+        },
+      }).success,
+      true,
+    );
+    assert.equal(
+      assistantQuerySpecSchema.safeParse({
+        target: 'dish',
+        clarification: {
+          dimension: 'type',
+          question: 'a'.repeat(161),
+          options: ['cafe', 'bakery'],
+        },
+      }).success,
+      false,
+    );
+    for (const dimension of ['entity', 'price_amount', 'place']) {
+      assert.equal(
+        assistantQuerySpecSchema.safeParse({
+          target: 'dish',
+          clarification: { dimension, options: ['costanera', 'centro'] },
+        }).success,
+        false,
+        dimension,
+      );
+    }
+  });
+
+  it('rn42 la pregunta de una ambigüedad tiene el mismo tope de 160 caracteres', () => {
+    const ambiguity = (question: string) =>
+      assistantQuerySpecSchema.safeParse({
+        target: 'dish',
+        ambiguity: [{ type: 'vague_request', question }],
+      }).success;
+
+    assert.equal(ambiguity('¿Qué tipo de lugar buscás?'), true);
+    assert.equal(ambiguity('a'.repeat(161)), false);
+  });
 });

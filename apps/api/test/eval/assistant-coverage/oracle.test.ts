@@ -63,7 +63,7 @@ describe('preguntas del eval de cobertura', () => {
     );
 
     const impossible = coverageQuestions.flatMap((question) =>
-      question.expect === 'abstain' && question.impossible
+      (question.expect === 'abstain' || question.expect === 'relax') && question.impossible
         ? [[question.id, question] as const]
         : [],
     );
@@ -73,7 +73,7 @@ describe('preguntas del eval de cobertura', () => {
     });
 
     it.each(impossible)('%s: el seed no tiene nada que cumpla lo que pide', (_id, question) => {
-      if (question.expect !== 'abstain' || !question.impossible) return;
+      if (!question.impossible) return;
       const result = acceptable(world, { hard: question.impossible });
       expect(result.dishIds.size + result.merchantIds.size).toBe(0);
     });

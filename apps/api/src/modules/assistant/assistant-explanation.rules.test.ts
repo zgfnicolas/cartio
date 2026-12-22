@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
 
 const MERCHANT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const PLACE_ID = '33333333-3333-4333-8333-333333333333';
 
 const menuItem = {
   menuItemId: 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
@@ -240,6 +241,44 @@ describe('planCriteria', () => {
     });
     expect(JSON.stringify(criteria)).not.toContain('milanesa');
     expect(JSON.stringify(criteria)).not.toContain('minutas');
+  });
+
+  it('rn30 informa el lugar con su nombre del catálogo y las exclusiones que se aplican de verdad (#333)', () => {
+    const criteria = planCriteria(
+      spec({
+        hard: { placeSlug: 'costanera', placeId: PLACE_ID, dietaryTags: ['vegan'] },
+        exclude: { dietaryTags: ['spicy'], types: ['fast_food'], terms: ['carne'] },
+        entities: [
+          { kind: 'place', text: 'la costa', resolvedId: PLACE_ID, resolvedName: 'Costanera' },
+        ],
+      }),
+    );
+
+    expect(criteria).toMatchObject({
+      kind: 'dish',
+      dietaryTags: ['vegan'],
+      excludeDietaryTags: ['spicy'],
+      excludeTypes: ['fast_food'],
+      place: { slug: 'costanera', name: 'Costanera' },
+    });
+    // Los términos libres de las exclusiones no viajan.
+    expect(criteria).not.toHaveProperty('excludeTerms');
+  });
+
+  it('rn30 sin nombre del catálogo no se informa el lugar, y en comercios no se informa la dieta excluida', () => {
+    expect(planCriteria(spec({ hard: { placeSlug: 'costanera' } }))).not.toHaveProperty('place');
+    expect(
+      planCriteria(
+        spec({ target: 'merchant', exclude: { dietaryTags: ['spicy'], types: ['bakery'] } }),
+      ),
+    ).toEqual({ kind: 'merchant', excludeTypes: ['bakery'] });
+  });
+
+  it('rn30 con una restricción relajada, los criterios ya no la incluyen', () => {
+    const relaxed = spec({ hard: { dietaryTags: ['vegan'] } });
+
+    expect(planCriteria(relaxed)).toEqual({ kind: 'dish', dietaryTags: ['vegan'] });
+    expect(planCriteria(relaxed)).not.toHaveProperty('openNow');
   });
 
   it('omite lo que no se pidió: sin orden por relevancia, sin cercanía y sin abierto ahora', () => {

@@ -1,3 +1,4 @@
+import { ambiguityKindQuestions, relaxationQuestions } from './ambiguity-relaxation.ts';
 import { categoryQuestions, scoreQuestions, typeQuestions } from './score-category-type.ts';
 import { combinedQuestions, negationQuestions, superlativeQuestions } from './combined.ts';
 import { dietaryQuestions } from './dietary.ts';
@@ -54,6 +55,8 @@ export const coverageQuestions: readonly CoverageQuestion[] = [
   ...placeQuestions,
   ...languageQuestions,
   ...ambiguityQuestions,
+  ...ambiguityKindQuestions,
+  ...relaxationQuestions,
   ...conversationQuestions,
   ...outOfScopeQuestions,
   ...merchantInfoQuestions,

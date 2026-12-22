@@ -9,6 +9,7 @@ import {
   scoreQuestion,
   summarize,
   summarizeBy,
+  summarizeClarifyByKind,
   summarizeQuerySpecFields,
   type QuestionScore,
 } from './score.ts';
@@ -180,6 +181,44 @@ describe('puntaje de abstenciones, repreguntas y errores', () => {
     expect(scoreQuestion(world, question('am01'), result('recommend')).correct).toBe(false);
   });
 
+  it('rn30 un tipo de ambigüedad exige la dimensión de repregunta que le corresponde (#333)', () => {
+    const entity = question('am11');
+    expect(entity).toMatchObject({ expect: 'clarify', kind: 'entity' });
+    const withDimension = (dimension: string): RunnerResult => ({
+      ...result('clarify'),
+      clarificationDimension: dimension,
+    });
+    expect(scoreQuestion(world, entity, withDimension('entity')).correct).toBe(true);
+    expect(scoreQuestion(world, entity, withDimension('sort')).correct).toBe(false);
+    expect(scoreQuestion(world, entity, result('clarify')).correct).toBe(false);
+  });
+
+  it('rn30 relajar bien es recomendar sacando exactamente lo esperado (#333)', () => {
+    const asked = question('rl01');
+    expect(asked).toMatchObject({ expect: 'relax', relaxed: ['price'] });
+    const pizza = world.dishes.find((dish) => dish.nameAndCategory.includes('pizza'))!;
+    const relaxed = (codes: string[], cards = [dishCard(pizza)]): RunnerResult => ({
+      ...result('recommend', cards),
+      relaxed: codes,
+    });
+    expect(scoreQuestion(world, asked, relaxed(['price']))).toMatchObject({
+      correct: true,
+      relaxationOk: true,
+    });
+    // Sacó de más, no sacó nada o no hay tarjetas: no cuenta.
+    expect(scoreQuestion(world, asked, relaxed(['price', 'open_now'])).correct).toBe(false);
+    expect(scoreQuestion(world, asked, result('recommend', [dishCard(pizza)])).correct).toBe(false);
+    expect(scoreQuestion(world, asked, relaxed(['price'], [])).correct).toBe(false);
+    expect(scoreQuestion(world, asked, result('abstain')).correct).toBe(false);
+  });
+
+  it('relajar una pregunta que no lo pedía es una falsa relajación (#333)', () => {
+    const asked = recommendation('pr01');
+    const found = scoreQuestion(world, asked, { ...result('recommend'), relaxed: ['price'] });
+    expect(found.falseRelax).toBe(true);
+    expect(summarize([found]).falsasRelajaciones).toBe(1);
+  });
+
   it('"resolver" acepta recomendar o abstenerse, no repreguntar', () => {
     const resolve = question('k06');
     expect(resolve.expect).toBe('resolve');
@@ -205,6 +244,8 @@ describe('resumen', () => {
     constraintsOk: true,
     hitAt3: null,
     falseClarify: false,
+    falseRelax: false,
+    relaxationOk: null,
     error: false,
     tokens: 1_000,
     modelCalls: 2,
@@ -428,5 +469,34 @@ describe('puntaje por campo de la especificación de búsqueda (#331)', () => {
     const abstainSummary = summarizeQuerySpecFields([abstainScore]);
     expect(abstainSummary.dietary).toMatchObject({ tp: 1, fn: 0 });
     expect(abstainSummary.services).toMatchObject({ tp: 0, fn: 1 });
+  });
+});
+
+describe('repreguntas por tipo (#333)', () => {
+  const clarified = (id: string, dimension: string): QuestionScore => {
+    const asked = question(id);
+    return scoreQuestion(world, asked, { ...result('clarify'), clarificationDimension: dimension });
+  };
+
+  it('calcula precisión y recall por tipo de ambigüedad', () => {
+    const summary = summarizeClarifyByKind([
+      clarified('am11', 'entity'), // acierto
+      clarified('am12', 'type'), // se la perdió: otra dimensión
+      clarified('am13', 'price_amount'), // acierto
+    ]);
+    expect(summary.entity).toEqual({ esperadas: 2, precision: 1, recall: 0.5 });
+    expect(summary.price_unit).toMatchObject({ esperadas: 1, precision: 1, recall: 1 });
+    expect(summary.near_without_location.precision).toBeNull();
+  });
+
+  it('las preguntas de relajar cuentan en el resumen', () => {
+    const asked = question('rl01');
+    const pizza = world.dishes.find((dish) => dish.nameAndCategory.includes('pizza'))!;
+    const hit = scoreQuestion(world, asked, {
+      ...result('recommend', [dishCard(pizza)]),
+      relaxed: ['price'],
+    });
+    const miss = scoreQuestion(world, asked, result('abstain'));
+    expect(summarize([hit, miss]).relajacion).toBe(0.5);
   });
 });

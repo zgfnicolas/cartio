@@ -2,6 +2,7 @@ import type {
   AssistantMemoryCandidate,
   AssistantQueryRequest,
   AssistantQuerySpec,
+  AssistantRelaxedConstraint,
   AssistantToolName,
 } from '@cartio/shared';
 import { generateText, isStepCount, NoObjectGeneratedError, Output, type ModelMessage } from 'ai';
@@ -56,6 +57,10 @@ import {
   MEMORY_PROMPT_SECTION,
 } from './assistant-query-understanding.prompt.ts';
 import {
+  applyReasonablePriceInterpretation,
+  confirmBlockingClarification,
+} from './assistant-clarification.rules.ts';
+import {
   applyQuerySpecPatch,
   extractRawMemoryCandidates,
   fallbackQuerySpec,
@@ -65,16 +70,22 @@ import {
   parseRawQuerySpec,
   querySpecToToolCall,
   stripLinkedEntityFields,
-  usableQuerySpecClarification,
   type PlannedQuerySpecClarification,
 } from './assistant-query-understanding.rules.ts';
 import type { AssistantQueryUnderstandingService } from './assistant-query-understanding.service.ts';
+import {
+  MAX_RELAXATION_ATTEMPTS,
+  nextRelaxation,
+  relaxationTarget,
+} from './assistant-relaxation.rules.ts';
 
 export type AssistantLoopUnderstanding = Pick<
   AssistantQueryUnderstandingService,
   'getPrompt' | 'understand'
 > &
-  Partial<Pick<AssistantQueryUnderstandingService, 'linkEntities' | 'applyPreferences'>>;
+  Partial<
+    Pick<AssistantQueryUnderstandingService, 'linkEntities' | 'getPlaces' | 'applyPreferences'>
+  >;
 import { ASSISTANT_MODEL_TOOL_SCHEMAS } from './assistant-tools.schema.ts';
 import type { AssistantToolExecution, AssistantToolExecutor } from './assistant-tools.ts';
 
@@ -90,6 +101,11 @@ export type AssistantLoopResult = {
   planCacheStatus: PlanCacheStatus;
   /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
   clarification?: PlannedQuerySpecClarification;
+  /**
+   * Restricciones que el servidor sacó para encontrar algo (#333). Cuando está, `plan` es la
+   * especificación ya relajada: lo que se informa como buscado nunca incluye lo que se sacó (RN-30).
+   */
+  relaxed?: AssistantRelaxedConstraint[];
   /** Candidatos de memoria que propuso el modelo (RN-43); el servicio los clasifica antes de guardar. */
   memoryCandidates: AssistantMemoryCandidate[];
   /** Preferencias del cliente que el servidor aplicó a esta consulta (RN-43). */
@@ -150,6 +166,14 @@ function toFinalMessages(
       content: `${ASSISTANT_TOOL_RESULTS_INTRO}\n<tool_results>\n${data}\n</tool_results>`,
     },
   ];
+}
+
+function countOutcomeResults(outcome: AssistantToolExecution | undefined): number {
+  if (!outcome?.ok) return 0;
+  if ('results' in outcome.result) return outcome.result.results.length;
+  if ('merchants' in outcome.result) return outcome.result.merchants.length;
+  if ('result' in outcome.result) return outcome.result.result ? 1 : 0;
+  return 1;
 }
 
 export function createAssistantLoopService({
@@ -355,43 +379,56 @@ export function createAssistantLoopService({
         base = merged.spec;
         result.appliedMemories = merged.applied;
       }
-      const plan = base && hasPatch ? applyQuerySpecPatch(base, patch) : base;
-      if (plan) result.plan = plan;
-      // RN-30, RN-31: si la especificación pide cercanía sin zona fija o distancia y falta la ubicación,
-      // cortamos antes de repreguntar o gastar más rondas en el proveedor.
-      if (
-        plan &&
-        !plan.hard.placeSlug &&
-        (plan.hard.near || legacySortFromQuerySpec(plan) === 'distance') &&
-        !input.location
-      ) {
-        await onProgress?.('searching');
-        result.toolResults.push(createErrorToolResult('location_unavailable'));
-        result.answer = { answerable: false, message: '', recommendations: [] };
-        return result;
-      }
-      // RN-31: se repregunta solo si la cuota lo permite y no se está contestando otra repregunta.
+      const wantsNear = (spec: AssistantQuerySpec) =>
+        !spec.hard.placeSlug && (spec.hard.near || legacySortFromQuerySpec(spec) === 'distance');
+      // Los lugares curados se leen solo si hacen falta: para validar el que eligió el cliente o para
+      // ofrecerlos cuando piden "cerca" sin ubicación.
+      const needsPlaces =
+        patch.clarificationAnswer?.dimension === 'place' ||
+        (base !== undefined && !hasPatch && !input.location && wantsNear(base));
+      const places =
+        needsPlaces && understanding?.getPlaces
+          ? await raceWithAssistantDeadline(understanding.getPlaces(), deadline)
+          : [];
+      const patched = base && hasPatch ? applyQuerySpecPatch(base, patch, { places }) : base;
+      // RN-30, RN-31: el modelo propone la ambigüedad y el servidor la confirma. Solo repregunta si la
+      // cuota lo permite y no se está contestando otra repregunta; si no, responde con la interpretación
+      // razonable, que después se informa como "lo que entendí".
       const clarification =
-        requested?.clarification && allowClarification && !hasPatch
-          ? usableQuerySpecClarification(requested.clarification, input.location !== undefined)
+        patched && allowClarification && !hasPatch
+          ? confirmBlockingClarification(patched, {
+              hasLocation: input.location !== undefined,
+              hasHistory: (input.history?.length ?? 0) > 0,
+              places,
+            })
           : undefined;
+      const plan =
+        patched && !clarification ? applyReasonablePriceInterpretation(patched) : patched;
+      if (plan) result.plan = plan;
       if (clarification) {
         await onProgress?.('searching');
         result.clarification = clarification;
         return result;
       }
+      // RN-30, RN-31: si la especificación pide cercanía sin zona fija o distancia y falta la ubicación,
+      // cortamos antes de gastar más rondas en el proveedor.
+      if (plan && !input.location && wantsNear(plan)) {
+        await onProgress?.('searching');
+        result.toolResults.push(createErrorToolResult('location_unavailable'));
+        result.answer = { answerable: false, message: '', recommendations: [] };
+        return result;
+      }
 
       const history: ModelMessage[] = [...baseMessages];
-      if (plan) {
-        const planned = querySpecToToolCall(plan, input.question);
-        // Se abre el stream recién con la especificación aceptada (como con cualquier respuesta del proveedor).
-        await onProgress?.('searching');
-        if (!planned) {
-          // out_of_scope: abstención sin herramientas ni más llamadas al modelo.
-          result.answer = { answerable: false, message: '', recommendations: [] };
-          return result;
-        }
-        // RN-31: esta es la primera de las rondas del bucle; la ejecuta el servidor, no el modelo.
+      // Una llamada de herramienta que ejecuta el servidor (la sembrada o una relajada): cuenta como una
+      // ronda y como una llamada (RN-31) y entra al historial como si la hubiera pedido el modelo.
+      let serverCalls = 0;
+      const runPlannedCall = async (planned: {
+        name: string;
+        arguments: Record<string, unknown>;
+      }) => {
+        serverCalls += 1;
+        const toolCallId = `plan-${serverCalls}`;
         await loop.beginStep();
         const modelValue = await loop.runServerCall(planned.name, planned.arguments, history);
         history.push(
@@ -400,7 +437,7 @@ export function createAssistantLoopService({
             content: [
               {
                 type: 'tool-call',
-                toolCallId: 'plan-1',
+                toolCallId,
                 toolName: planned.name,
                 input: planned.arguments,
               },
@@ -411,30 +448,58 @@ export function createAssistantLoopService({
             content: [
               {
                 type: 'tool-result',
-                toolCallId: 'plan-1',
+                toolCallId,
                 toolName: planned.name,
                 output: { type: 'json', value: modelValue as never },
               },
             ],
           },
         );
+        const outcome = result.toolResults.at(-1);
+        return {
+          failed: result.toolFailures || outcome?.ok === false,
+          resultCount: countOutcomeResults(outcome),
+        };
+      };
+      if (plan) {
+        const planned = querySpecToToolCall(plan, input.question);
+        // Se abre el stream recién con la especificación aceptada (como con cualquier respuesta del proveedor).
+        await onProgress?.('searching');
+        if (!planned) {
+          // out_of_scope: abstención sin herramientas ni más llamadas al modelo.
+          result.answer = { answerable: false, message: '', recommendations: [] };
+          return result;
+        }
+        // RN-31: esta es la primera de las rondas del bucle; la ejecuta el servidor, no el modelo.
+        let outcome = await runPlannedCall(planned);
+        let finalPlan = plan;
+        // RN-30: sin resultados, el servidor saca de a una restricción en un orden fijo. El modelo no
+        // reformula: así nada se afloja sin que quede dicho. Con lo que sale, la respuesta lo informa.
+        if (!outcome.failed && outcome.resultCount === 0 && relaxationTarget(plan)) {
+          const relaxed: AssistantRelaxedConstraint[] = [];
+          while (outcome.resultCount === 0 && relaxed.length < MAX_RELAXATION_ATTEMPTS) {
+            const step = nextRelaxation(finalPlan);
+            if (!step) break;
+            const relaxedCall = querySpecToToolCall(step.spec, input.question);
+            if (!relaxedCall) break;
+            finalPlan = step.spec;
+            relaxed.push(step.code);
+            outcome = await runPlannedCall(relaxedCall);
+            if (outcome.failed) break;
+          }
+          if (relaxed.length > 0 && !outcome.failed) {
+            if (outcome.resultCount === 0) {
+              // Ni relajando hay nada: abstención (RN-30), sin más llamadas al modelo.
+              result.answer = { answerable: false, message: '', recommendations: [] };
+              return result;
+            }
+            result.plan = finalPlan;
+            result.relaxed = relaxed;
+          }
+        }
         firstModelRound = result.rounds;
         // Con resultados no hace falta otra ronda: se ahorra una llamada al modelo.
-        const outcome = result.toolResults.at(-1);
-        const resultCount = !outcome?.ok
-          ? 0
-          : 'results' in outcome.result
-            ? outcome.result.results.length
-            : 'merchants' in outcome.result
-              ? outcome.result.merchants.length
-              : 'result' in outcome.result
-                ? outcome.result.result
-                  ? 1
-                  : 0
-                : 1;
-        if (
-          !needsQuerySpecRefinement(plan, resultCount, result.toolFailures || outcome?.ok === false)
-        ) {
+        if (!needsQuerySpecRefinement(finalPlan, outcome.resultCount, outcome.failed)) {
           firstModelRound = MAX_TOOL_ROUNDS;
         }
       }

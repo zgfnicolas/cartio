@@ -215,6 +215,25 @@ describe('turnLabel (#278)', () => {
       }),
     ).toBe('Cafetería');
   });
+
+  it('un comercio o una zona elegidos se llaman como en la base (#333)', () => {
+    expect(
+      turnLabel({
+        question: 'algo en Tostado',
+        followUp: {
+          kind: 'answer',
+          answer: { dimension: 'entity', value: '22222222-2222-4222-8222-222222222222' },
+          label: 'Tostado Bar',
+        },
+      }),
+    ).toBe('Tostado Bar');
+    expect(
+      turnLabel({
+        question: 'algo',
+        followUp: { kind: 'answer', answer: { dimension: 'place', value: 'costanera' } },
+      }),
+    ).toBe('Esta zona');
+  });
 });
 
 describe('assistantErrorInfo (#278)', () => {

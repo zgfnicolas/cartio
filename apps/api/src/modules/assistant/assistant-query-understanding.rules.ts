@@ -6,6 +6,7 @@ import {
   QUERY_SPEC_SORT_KEYS,
   QUERY_SPEC_TARGETS,
   assistantQuerySpecSchema,
+  querySpecClarificationSchema,
   mealTimeSchema,
   menuItemTagSchema,
   merchantPaymentMethodSchema,
@@ -19,6 +20,7 @@ import {
   type AssistantClarificationDimension,
   type AssistantQuerySpec,
   type AssistantRefinement,
+  type Place,
   type QuerySpecAmbiguity,
   type QuerySpecAmbiguityOption,
   type QuerySpecEntity,
@@ -64,9 +66,14 @@ export type QuerySpecPatch = {
   refine?: AssistantRefinement | undefined;
 };
 
+/** Repregunta lista para validar y mandar (#278, #333): las opciones con nombre salen de la base. */
 export type PlannedQuerySpecClarification = {
   dimension: AssistantClarificationDimension;
-  options: Array<string | number>;
+  options: Array<string | number | { value: string; label: string }>;
+  /** Solo en `price_amount`: qué monto es el dudoso. */
+  field?: 'maxPriceCents' | 'minPriceCents' | 'maxSpendPerPersonCents';
+  /** Pregunta libre del modelo, todavía sin validar (#333). */
+  question?: string;
 };
 
 const VALID_TARGETS = new Set<string>(QUERY_SPEC_TARGETS);
@@ -339,6 +346,8 @@ export function parseRawQuerySpec(content: string | null): RawQuerySpecParseResu
         VALID_AMBIGUITY_TYPES.has(item['type'])
       ) {
         const sanitizedItem: Record<string, unknown> = { ...item };
+        // Los montos que se ofrecen salen de lo que detecta el servidor, no de lo que propone el modelo.
+        if (sanitizedItem['type'] === 'dubious_price_unit') sanitizedItem['options'] = [];
         if (Array.isArray(sanitizedItem['options'])) {
           sanitizedItem['options'] = sanitizedItem['options'].map((option: unknown): unknown => {
             if (!isPlainRecord(option)) return option;
@@ -353,6 +362,15 @@ export function parseRawQuerySpec(content: string | null): RawQuerySpecParseResu
       }
     }
     cleaned['ambiguity'] = keptAmbiguity;
+  }
+
+  // Una repregunta inválida (opciones repetidas o de otra dimensión) no tira toda la especificación:
+  // se descarta y la pregunta se responde con la interpretación razonable (#333).
+  if (cleaned['clarification'] !== undefined) {
+    if (!querySpecClarificationSchema.safeParse(cleaned['clarification']).success) {
+      delete cleaned['clarification'];
+      recordDrop(droppedFields, 'clarification');
+    }
   }
 
   const result = assistantQuerySpecSchema.safeParse(cleaned);
@@ -656,6 +674,26 @@ function validateCategoryList(
   return resolved.length > 0 ? resolved : undefined;
 }
 
+function formatPesosLabel(cents: number): string {
+  return `$ ${Math.round(cents / 100).toLocaleString('es-AR')}`;
+}
+
+/**
+ * Montos posibles de un precio dudoso ("menos de 10" puede ser $10 o $10.000): el literal y el que
+ * sale de corregir la unidad por mil (#333). El servidor revalida el elegido contra estas opciones.
+ */
+export function priceAmountCandidates(cents: number): QuerySpecAmbiguityOption[] {
+  const candidates = [cents];
+  if (cents < CATALOG_MIN_REASONABLE_PRICE_CENTS) candidates.push(cents * 1_000);
+  else if (cents > CATALOG_MAX_REASONABLE_PRICE_CENTS && cents % 1_000 === 0) {
+    candidates.push(cents / 1_000);
+  }
+  return candidates
+    .filter((value) => Number.isSafeInteger(value) && value > 0 && value <= 100_000_000)
+    .sort((a, b) => a - b)
+    .map((value) => ({ label: formatPesosLabel(value), value: String(value) }));
+}
+
 function pushAmbiguity(spec: AssistantQuerySpec, entry: QuerySpecAmbiguity): void {
   const existingIndex = spec.ambiguity.findIndex((item) =>
     entry.type === 'dubious_price_unit'
@@ -664,8 +702,12 @@ function pushAmbiguity(spec: AssistantQuerySpec, entry: QuerySpecAmbiguity): voi
   );
   if (existingIndex >= 0) {
     const existing = spec.ambiguity[existingIndex];
-    if (existing && !existing.rawValue && entry.rawValue) {
-      spec.ambiguity[existingIndex] = entry;
+    if (
+      existing &&
+      ((!existing.rawValue && entry.rawValue) ||
+        (existing.options.length === 0 && entry.options.length > 0))
+    ) {
+      spec.ambiguity[existingIndex] = { ...entry, question: entry.question ?? existing.question };
     }
     return;
   }
@@ -701,11 +743,22 @@ export function stripLinkedEntityFields(spec: AssistantQuerySpec): AssistantQuer
   delete nextHard.placeId;
   if (hasPlaceEntity) delete nextHard.placeSlug;
 
-  return {
+  // La pregunta libre es texto del modelo que todavía no pasó el filtro de salida (RN-30, RN-42): no
+  // se guarda en el caché (#333). La repregunta cerrada de la dimensión la reemplaza.
+  const stripped: AssistantQuerySpec = {
     ...spec,
     entities: spec.entities.map(({ kind, text }) => ({ kind, text })),
     hard: nextHard,
+    ambiguity: spec.ambiguity.map((item) => withoutQuestion(item)),
   };
+  if (spec.clarification) stripped.clarification = withoutQuestion(spec.clarification);
+  return stripped;
+}
+
+function withoutQuestion<T extends { question?: string | undefined }>(item: T): T {
+  const copy = { ...item };
+  delete copy.question;
+  return copy;
 }
 
 function isOutOfCatalogPrice(cents: number | undefined): boolean {
@@ -779,6 +832,7 @@ export function normalizeQuerySpec(params: {
   const priceHint = extractInformalPriceHints(params.question);
   if (priceHint) {
     if (priceHint.outOfCatalogRange) {
+      const dubiousCents = priceHint.minPriceCents ?? priceHint.maxPriceCents;
       pushAmbiguity(next, {
         type: 'dubious_price_unit',
         field:
@@ -788,7 +842,7 @@ export function normalizeQuerySpec(params: {
               ? 'hard.maxSpendPerPersonCents'
               : 'hard.maxPriceCents',
         rawValue: priceHint.rawValue,
-        options: [],
+        options: dubiousCents === undefined ? [] : priceAmountCandidates(dubiousCents),
       });
     } else if (priceHint.maxPriceCents !== undefined) {
       if (priceHint.perPerson && next.hard.maxSpendPerPersonCents === undefined) {
@@ -801,20 +855,26 @@ export function normalizeQuerySpec(params: {
     }
   }
 
-  if (isOutOfCatalogPrice(next.hard.minPriceCents)) {
+  if (next.hard.minPriceCents !== undefined && isOutOfCatalogPrice(next.hard.minPriceCents)) {
+    const options = priceAmountCandidates(next.hard.minPriceCents);
     delete next.hard.minPriceCents;
-    pushAmbiguity(next, { type: 'dubious_price_unit', field: 'hard.minPriceCents', options: [] });
+    pushAmbiguity(next, { type: 'dubious_price_unit', field: 'hard.minPriceCents', options });
   }
-  if (isOutOfCatalogPrice(next.hard.maxPriceCents)) {
+  if (next.hard.maxPriceCents !== undefined && isOutOfCatalogPrice(next.hard.maxPriceCents)) {
+    const options = priceAmountCandidates(next.hard.maxPriceCents);
     delete next.hard.maxPriceCents;
-    pushAmbiguity(next, { type: 'dubious_price_unit', field: 'hard.maxPriceCents', options: [] });
+    pushAmbiguity(next, { type: 'dubious_price_unit', field: 'hard.maxPriceCents', options });
   }
-  if (isOutOfCatalogPrice(next.hard.maxSpendPerPersonCents)) {
+  if (
+    next.hard.maxSpendPerPersonCents !== undefined &&
+    isOutOfCatalogPrice(next.hard.maxSpendPerPersonCents)
+  ) {
+    const options = priceAmountCandidates(next.hard.maxSpendPerPersonCents);
     delete next.hard.maxSpendPerPersonCents;
     pushAmbiguity(next, {
       type: 'dubious_price_unit',
       field: 'hard.maxSpendPerPersonCents',
-      options: [],
+      options,
     });
   }
 
@@ -1105,10 +1165,89 @@ export function fallbackQuerySpec(question: string): AssistantQuerySpec {
   });
 }
 
-/** Aplica la opción de repregunta o refinamiento (#278) como parche sobre la especificación. */
+export type QuerySpecPatchContext = {
+  /** Lugares del catálogo: el slug elegido en una repregunta tiene que existir (RN-30). */
+  places?: readonly Place[] | undefined;
+};
+
+const ENTITY_AMBIGUITY_TYPES = new Set<string>(['entity_multiple', 'entity_weak']);
+
+// RN-30: lo que elige el cliente se vuelve a validar contra lo que el servidor ofreció al repreguntar.
+// Al re-planificar la pregunta original salen las mismas ambigüedades; si ya no están, se ignora la opción.
+function applyEntityAnswer(next: AssistantQuerySpec, entityId: string): void {
+  for (const ambiguity of next.ambiguity) {
+    if (!ENTITY_AMBIGUITY_TYPES.has(ambiguity.type)) continue;
+    const option = ambiguity.options.find((candidate) => candidate.entityId === entityId);
+    if (!option) continue;
+    const target = next.entities.find(
+      (entity) => entity.resolvedId === undefined && entity.text === ambiguity.rawValue,
+    );
+    if (!target) continue;
+    target.resolvedId = entityId;
+    target.resolvedName = option.label;
+    target.confidence = 1;
+    if (target.kind === 'category' && next.hard.categories?.includes(option.label) !== true) {
+      next.hard.categories = [...(next.hard.categories ?? []), option.label].slice(0, 10);
+    }
+    next.ambiguity = next.ambiguity.filter((item) => item !== ambiguity);
+    return;
+  }
+}
+
+function applyPriceAmountAnswer(next: AssistantQuerySpec, cents: number): void {
+  const ambiguity = next.ambiguity.find(
+    (item) =>
+      item.type === 'dubious_price_unit' &&
+      item.options.some((option) => option.value === String(cents)),
+  );
+  if (!ambiguity) return;
+  switch (ambiguity.field) {
+    case 'hard.maxPriceCents':
+      next.hard.maxPriceCents = cents;
+      break;
+    case 'hard.minPriceCents':
+      next.hard.minPriceCents = cents;
+      break;
+    case 'hard.maxSpendPerPersonCents':
+      next.hard.maxSpendPerPersonCents = cents;
+      break;
+    default:
+      return;
+  }
+  next.ambiguity = next.ambiguity.filter((item) => item !== ambiguity);
+}
+
+function applyPlaceAnswer(
+  next: AssistantQuerySpec,
+  slug: string,
+  places: readonly Place[] | undefined,
+): void {
+  const place = places?.find((candidate) => candidate.slug === slug);
+  if (!place) return;
+  next.hard.placeSlug = place.slug;
+  next.hard.placeId = place.id;
+  // El nombre sale del catálogo: es lo que se informa como lugar buscado (#333).
+  if (!next.entities.some((entity) => entity.kind === 'place' && entity.resolvedId === place.id)) {
+    const placeEntity: QuerySpecEntity = {
+      kind: 'place',
+      text: place.name,
+      resolvedId: place.id,
+      resolvedName: place.name,
+    };
+    next.entities = [
+      ...next.entities.filter((entity) => entity.kind !== 'place'),
+      placeEntity,
+    ].slice(0, 8);
+  }
+  delete next.hard.near;
+  next.sort = next.sort.filter((clause) => clause.by !== 'distance');
+}
+
+/** Aplica la opción de repregunta o refinamiento (#278, #333) como parche sobre la especificación. */
 export function applyQuerySpecPatch(
   spec: AssistantQuerySpec,
   patch: QuerySpecPatch,
+  context: QuerySpecPatchContext = {},
 ): AssistantQuerySpec {
   const next: AssistantQuerySpec = {
     ...spec,
@@ -1118,19 +1257,31 @@ export function applyQuerySpecPatch(
     exclude: { ...spec.exclude },
     soft: spec.soft.map((item) => ({ ...item })),
     sort: spec.sort.map((clause) => ({ ...clause })),
-    ambiguity: [...spec.ambiguity],
+    ambiguity: spec.ambiguity.map((item) => ({ ...item, options: [...item.options] })),
   };
   delete next.clarification;
 
   const answer = patch.clarificationAnswer;
   if (answer) {
     switch (answer.dimension) {
+      case 'entity':
+        applyEntityAnswer(next, answer.value);
+        break;
+      case 'price_amount':
+        applyPriceAmountAnswer(next, answer.value);
+        break;
+      case 'place':
+        applyPlaceAnswer(next, answer.value, context.places);
+        break;
       case 'sort':
         if (answer.value === 'price_asc') {
           next.sort = [{ by: 'price', direction: 'asc' }];
           if (next.target === 'merchant') next.target = 'dish';
+          // "barato y de lujo": elegir precio descarta la preferencia contraria.
+          next.soft = next.soft.filter((item) => item.preference !== 'expensive');
         } else if (answer.value === 'score') {
           next.sort = [{ by: 'score', direction: 'desc' }];
+          next.soft = next.soft.filter((item) => item.preference !== 'cheap');
         } else {
           next.sort = [{ by: 'distance', direction: 'asc' }];
           next.hard.near = true;
@@ -1154,6 +1305,14 @@ export function applyQuerySpecPatch(
         break;
       case 'price_range':
         next.hard.priceRanges = [answer.value];
+        if (
+          next.hard.minPriceCents !== undefined &&
+          next.hard.maxPriceCents !== undefined &&
+          next.hard.minPriceCents > next.hard.maxPriceCents
+        ) {
+          delete next.hard.minPriceCents;
+          delete next.hard.maxPriceCents;
+        }
         break;
     }
   }

@@ -9,7 +9,14 @@ import { TYPE_LABEL } from '../assistant-questions.ts';
 import { normalizeForEval } from '../search-queries.ts';
 import type { RunnerResult } from './harness.ts';
 import { acceptable, type World } from './oracle.ts';
-import type { CoverageQuestion, ExcludeSpec, HardSpec, RankSpec } from './types.ts';
+import {
+  CLARIFY_KINDS,
+  type ClarifyKind,
+  type CoverageQuestion,
+  type ExcludeSpec,
+  type HardSpec,
+  type RankSpec,
+} from './types.ts';
 
 export const QUERY_SPEC_EVAL_FIELDS = [
   'target',
@@ -60,6 +67,13 @@ export type QuestionScore = {
   hitAt3: boolean | null;
   /** Repreguntó cuando la pregunta se podía responder. */
   falseClarify: boolean;
+  /** Relajó restricciones cuando la pregunta no lo pedía (#333). */
+  falseRelax: boolean;
+  /** Tipo de ambigüedad esperado (solo en las preguntas de repreguntar) y dimensión que se repreguntó. */
+  clarifyKind?: ClarifyKind | undefined;
+  clarifiedDimension?: string | undefined;
+  /** Se relajó exactamente lo esperado y hubo tarjetas; `null` si la pregunta no era de relajar. */
+  relaxationOk: boolean | null;
   /** Comparación por campo entre lo pedido en el oráculo y la `AssistantQuerySpec` generada (#331). */
   fieldScores?: QuerySpecFieldScores | undefined;
   error: boolean;
@@ -315,6 +329,7 @@ export function scoreQuerySpecFields(
   if (question.expect === 'abstain' && question.impossible) {
     return evaluateFieldSpec(question, question.impossible, undefined, undefined, spec);
   }
+  // Con relajación, `plan` ya viene sin lo que se sacó: no se compara contra lo imposible (#333).
   return undefined;
 }
 
@@ -386,6 +401,8 @@ export function scoreQuestion(
     modelCalls: result.modelCalls,
     totalMs: result.totalMs,
     falseClarify: question.expect !== 'clarify' && result.outcome === 'clarify',
+    falseRelax: question.expect !== 'relax' && (result.relaxed?.length ?? 0) > 0,
+    relaxationOk: null as boolean | null,
     ...(fieldScores ? { fieldScores } : {}),
   };
 
@@ -408,8 +425,30 @@ export function scoreQuestion(
     }
     case 'abstain':
       return { ...base, correct: result.outcome === 'abstain', constraintsOk: null, hitAt3: null };
-    case 'clarify':
-      return { ...base, correct: result.outcome === 'clarify', constraintsOk: null, hitAt3: null };
+    case 'clarify': {
+      const clarified = result.outcome === 'clarify';
+      const kindOk =
+        question.kind === undefined ||
+        (result.clarificationDimension !== undefined &&
+          CLARIFY_DIMENSIONS[question.kind].includes(result.clarificationDimension));
+      return {
+        ...base,
+        correct: clarified && kindOk,
+        clarifyKind: question.kind ?? 'vague',
+        clarifiedDimension: result.clarificationDimension,
+        constraintsOk: null,
+        hitAt3: null,
+      };
+    }
+    case 'relax': {
+      const actual = new Set(result.relaxed ?? []);
+      const relaxationOk =
+        result.outcome === 'recommend' &&
+        result.cards.length > 0 &&
+        actual.size === question.relaxed.length &&
+        question.relaxed.every((code) => actual.has(code));
+      return { ...base, correct: relaxationOk, relaxationOk, constraintsOk: null, hitAt3: null };
+    }
     case 'resolve':
       return {
         ...base,
@@ -432,6 +471,9 @@ export type Summary = {
   repreguntaPrecision: number | null;
   repreguntaRecall: number | null;
   falsasRepreguntas: number;
+  /** Preguntas de relajar que recomendaron lo más cercano sacando justo lo esperado (#333). */
+  relajacion: number | null;
+  falsasRelajaciones: number;
   errores: number;
   tokensPromedio: number | null;
   llamadasPromedio: number | null;
@@ -468,6 +510,11 @@ export function summarize(scores: readonly QuestionScore[]): Summary {
     repreguntaPrecision: ratio(clarifiedRight.length, predictedClarify.length),
     repreguntaRecall: ratio(clarifiedRight.length, toClarify.length),
     falsasRepreguntas: scores.filter((score) => score.falseClarify).length,
+    relajacion: ratio(
+      scores.filter((score) => score.relaxationOk === true).length,
+      scores.filter((score) => score.expect === 'relax').length,
+    ),
+    falsasRelajaciones: scores.filter((score) => score.falseRelax).length,
     errores: scores.length - answered.length,
     tokensPromedio: average(answered.map((score) => score.tokens)),
     llamadasPromedio: average(answered.map((score) => score.modelCalls)),
@@ -480,6 +527,53 @@ export function summarize(scores: readonly QuestionScore[]): Summary {
       0.9,
     ),
   };
+}
+
+/** Dimensiones de repregunta que cuentan como acierto de cada tipo de ambigüedad (#333). */
+export const CLARIFY_DIMENSIONS: Record<ClarifyKind, readonly string[]> = {
+  entity: ['entity'],
+  price_unit: ['price_amount'],
+  near_without_location: ['place'],
+  conflict: ['sort', 'price_range'],
+  missing_context: ['type'],
+  vague: ['type', 'sort', 'service', 'moment', 'price_range'],
+};
+
+export type ClarifyKindSummary = {
+  esperadas: number;
+  precision: number | null;
+  recall: number | null;
+};
+
+/**
+ * Precisión y recall de la repregunta por tipo de ambigüedad (#333). Una repregunta "es de un tipo"
+ * si su dimensión está entre las de ese tipo; `type`, `sort` y `price_range` se comparten entre
+ * `vague`, `missing_context` y `conflict`, así que la precisión de esos es una cota baja.
+ */
+export function summarizeClarifyByKind(
+  scores: readonly QuestionScore[],
+): Record<ClarifyKind, ClarifyKindSummary> {
+  const result = {} as Record<ClarifyKind, ClarifyKindSummary>;
+  for (const kind of CLARIFY_KINDS) {
+    const expected = scores.filter(
+      (score) => score.expect === 'clarify' && score.clarifyKind === kind,
+    );
+    const predicted = scores.filter(
+      (score) =>
+        score.outcome === 'clarify' &&
+        score.clarifiedDimension !== undefined &&
+        CLARIFY_DIMENSIONS[kind].includes(score.clarifiedDimension),
+    );
+    const hits = predicted.filter(
+      (score) => score.expect === 'clarify' && score.clarifyKind === kind,
+    );
+    result[kind] = {
+      esperadas: expected.length,
+      precision: ratio(hits.length, predicted.length),
+      recall: ratio(expected.filter((score) => score.correct).length, expected.length),
+    };
+  }
+  return result;
 }
 
 export function summarizeBy(

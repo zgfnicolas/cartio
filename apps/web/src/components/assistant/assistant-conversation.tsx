@@ -15,13 +15,12 @@ import { Button } from '@/components/ui/button';
 import { Chip, chipVariants } from '@/components/ui/chip';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  answerLabel,
-  clarificationAnswers,
+  clarificationOptions,
   clarificationQuestion,
   REFINEMENT_LABELS,
 } from '@/lib/assistant/assistant-clarification';
+import { formatCriteria, formatRelaxed } from '@/lib/assistant/assistant-explanation';
 import { formatAppliedPreferences } from '@/lib/assistant/assistant-memory';
-import { formatCriteria } from '@/lib/assistant/assistant-explanation';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import type { LocationErrorReason, UserLocationState } from '@/lib/merchants/use-user-location';
 import { routes } from '@/lib/routes';
@@ -166,6 +165,38 @@ function FollowUpChips({
   );
 }
 
+// "Usar mi ubicación" dentro de una repregunta de zona (#333): primero se pide el permiso y, con la
+// ubicación lista, repite la pregunta pidiendo "cerca mío". Sin permiso o sin soporte no se ofrece.
+function NearMeChip({
+  locationState,
+  disabled,
+  onRequestLocation,
+  onUseLocation,
+}: {
+  locationState: UserLocationState;
+  disabled: boolean;
+  onRequestLocation: () => void;
+  onUseLocation: () => void;
+}) {
+  const status = locationState.status;
+  if (status === 'denied' || status === 'unsupported') return null;
+  if (status === 'error' && locationState.reason === 'insecure') return null;
+  const ready = status === 'ready';
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        className={chipVariants({ selected: false, className: 'min-h-11' })}
+        disabled={disabled || status === 'locating'}
+        onClick={ready ? onUseLocation : onRequestLocation}
+      >
+        <MapPin aria-hidden="true" className="size-4" />
+        {status === 'locating' ? 'Ubicando…' : ready ? 'Buscar cerca mío' : 'Usar mi ubicación'}
+      </button>
+    </div>
+  );
+}
+
 function TurnView({
   turn,
   isLast,
@@ -192,6 +223,7 @@ function TurnView({
   onNavigate: () => void;
 }) {
   const criteriaSummary = turn.state === 'reply' ? formatCriteria(turn.criteria) : undefined;
+  const relaxedSummary = turn.state === 'reply' ? formatRelaxed(turn.relaxed) : undefined;
   const appliedSummary =
     turn.state === 'reply' ? formatAppliedPreferences(turn.appliedPreferences) : undefined;
   const locationStatus = locationState.status;
@@ -227,6 +259,9 @@ function TurnView({
             {appliedSummary && <p className="text-sm break-words text-ink">{appliedSummary}</p>}
             {criteriaSummary && (
               <p className="text-sm break-words text-ink-muted">{criteriaSummary}</p>
+            )}
+            {relaxedSummary && (
+              <p className="text-sm font-semibold break-words">{relaxedSummary}</p>
             )}
             <ol aria-label="Comercios recomendados" className="flex flex-col gap-3">
               {turn.recommendations.map((card, index) => (
@@ -265,11 +300,19 @@ function TurnView({
                 label="Opciones"
                 disabled={isBusy}
                 onChoose={(followUp) => onFollowUp(turn, followUp)}
-                options={clarificationAnswers(turn.clarification).map((answer) => ({
-                  key: String(answer.value),
-                  text: answerLabel(answer),
-                  followUp: { kind: 'answer', answer },
+                options={clarificationOptions(turn.clarification).map((option) => ({
+                  key: option.key,
+                  text: option.label,
+                  followUp: { kind: 'answer', answer: option.answer, label: option.label },
                 }))}
+              />
+            )}
+            {isLast && turn.clarification.dimension === 'place' && (
+              <NearMeChip
+                locationState={locationState}
+                disabled={isBusy}
+                onRequestLocation={onRequestLocation}
+                onUseLocation={() => onFollowUp(turn, { kind: 'refine', refine: 'near' })}
               />
             )}
           </>

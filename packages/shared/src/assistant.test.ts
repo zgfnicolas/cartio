@@ -144,6 +144,47 @@ describe('assistantStreamEventSchema', () => {
         data: { message: 'Soy la IA de Cartio. Encontré estas opciones para vos.', ...data },
       }).success;
 
+    it('acepta lo relajado, la próxima apertura y los criterios con lugar y exclusiones (#333)', () => {
+      assert.equal(
+        reply({
+          recommendations: [
+            card({ signals: { opensAt: { day: 'today', time: '20:00' } }, openNow: false }),
+          ],
+          relaxed: ['open_now'],
+          criteria: {
+            kind: 'dish',
+            dietaryTags: ['vegan'],
+            excludeDietaryTags: ['spicy'],
+            excludeTypes: ['fast_food'],
+            place: { slug: 'costanera', name: 'Costanera' },
+          },
+        }),
+        true,
+      );
+    });
+
+    it('rn30 rechaza restricciones relajadas fuera de la lista, vacías o de más de tres', () => {
+      const recommendations = [card()];
+      assert.equal(reply({ recommendations, relaxed: ['dieta'] }), false);
+      assert.equal(reply({ recommendations, relaxed: [] }), false);
+      assert.equal(
+        reply({ recommendations, relaxed: ['open_now', 'price', 'distance', 'score'] }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { opensAt: { day: 'ayer', time: '20:00' } } })],
+        }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { opensAt: { day: 'today', time: '25:00' } } })],
+        }),
+        false,
+      );
+    });
+
     it('acepta motivos de la lista cerrada ampliada, signals verificadas y criterios cerrados (#332)', () => {
       assert.equal(
         reply({
@@ -507,15 +548,112 @@ describe('conversación del asistente (#278)', () => {
       assert.equal(clarification({ dimension: 'inventada', options: ['a', 'b'] }), false);
     });
 
-    it('no acepta texto libre ni campos de más', () => {
+    it('no acepta campos de más', () => {
       assert.equal(
-        clarification({
-          dimension: 'sort',
-          options: ['price_asc', 'score'],
-          question: '¿Priorizo precio o puntaje?',
-        }),
+        clarification({ dimension: 'sort', options: ['price_asc', 'score'], texto: 'hola' }),
         false,
       );
+    });
+
+    it('rn30 acepta la pregunta libre de hasta 160 caracteres, opcional', () => {
+      const options = ['price_asc', 'score'];
+      assert.equal(
+        clarification({ dimension: 'sort', options, question: '¿Priorizo precio o puntaje?' }),
+        true,
+      );
+      assert.equal(clarification({ dimension: 'sort', options, question: 'a'.repeat(160) }), true);
+      assert.equal(clarification({ dimension: 'sort', options, question: 'a'.repeat(161) }), false);
+      assert.equal(clarification({ dimension: 'sort', options, question: '   ' }), false);
+    });
+
+    it('rn30 acepta entity y place con nombre y valor, y rechaza valores inválidos o repetidos', () => {
+      const first = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+      const other = '7d6a3b2e-1c4f-4e8a-9b0d-2f5a6c7e8d91';
+      const entity = (options: unknown) =>
+        clarification({ dimension: 'entity', question: '¿Cuál Tostado decís?', options });
+      assert.equal(
+        entity([
+          { value: first, label: 'Tostado Café' },
+          { value: other, label: 'Tostado Bar' },
+        ]),
+        true,
+      );
+      assert.equal(
+        entity([
+          { value: first, label: 'Tostado Café' },
+          { value: first, label: 'Tostado Bar' },
+        ]),
+        false,
+      );
+      assert.equal(
+        entity([
+          { value: 'no-es-uuid', label: 'Tostado Café' },
+          { value: other, label: 'Tostado Bar' },
+        ]),
+        false,
+      );
+      const place = (options: unknown) => clarification({ dimension: 'place', options });
+      assert.equal(
+        place([
+          { value: 'costanera', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ]),
+        true,
+      );
+      assert.equal(
+        place([
+          { value: 'Costanera!', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ]),
+        false,
+      );
+    });
+
+    it('rn30 acepta price_amount con el campo afectado y montos válidos', () => {
+      assert.equal(
+        clarification({
+          dimension: 'price_amount',
+          field: 'maxPriceCents',
+          options: [1_000, 1_000_000],
+        }),
+        true,
+      );
+      assert.equal(
+        clarification({ dimension: 'price_amount', options: [1_000, 1_000_000] }),
+        false,
+      );
+      assert.equal(
+        clarification({ dimension: 'price_amount', field: 'maxPriceCents', options: [0, 1_000] }),
+        false,
+      );
+    });
+  });
+
+  describe('respuesta a las repreguntas nuevas (#333)', () => {
+    const history = [
+      { question: 'algo en Tostado', outcome: 'clarification', dimension: 'entity' },
+    ];
+    const request = (clarificationAnswer: unknown) =>
+      assistantQueryRequestSchema.safeParse({
+        question: 'algo en Tostado',
+        history,
+        clarificationAnswer,
+      }).success;
+
+    it('acepta entity, place y price_amount con su tipo de valor', () => {
+      assert.equal(
+        request({ dimension: 'entity', value: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1' }),
+        true,
+      );
+      assert.equal(request({ dimension: 'place', value: 'costanera' }), true);
+      assert.equal(request({ dimension: 'price_amount', value: 1_000_000 }), true);
+    });
+
+    it('rn30 rechaza valores que no son de la dimensión', () => {
+      assert.equal(request({ dimension: 'entity', value: 'Tostado' }), false);
+      assert.equal(request({ dimension: 'place', value: 12 }), false);
+      assert.equal(request({ dimension: 'price_amount', value: -5 }), false);
+      assert.equal(request({ dimension: 'price_amount', value: 'barato' }), false);
     });
   });
 

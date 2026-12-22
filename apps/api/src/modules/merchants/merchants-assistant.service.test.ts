@@ -376,5 +376,50 @@ describe('getSummaries (#276)', () => {
       isNew: false,
     });
     expect(summaries.get('cerrado')).toMatchObject({ openNow: false, isNew: true });
+    // #333: solo el comercio cerrado informa cuándo abre (RN-40: domingo 15:00, abre hoy a las 19:00).
+    expect(summaries.get('cerrado')).toMatchObject({ opensAt: { day: 'today', time: '19:00' } });
+    expect(summaries.get('abierto')).not.toHaveProperty('opensAt');
+  });
+
+  it('rn40 la búsqueda informa la próxima apertura de los cerrados y no de los abiertos', async () => {
+    const closed = row('cerrado', [{ dayOfWeek: 1, opensAt: '09:00', closesAt: '12:00' }], 2);
+    const open = row('abierto', [{ dayOfWeek: 0, opensAt: '11:00', closesAt: '23:00' }], 2);
+    const service = createMerchantAssistantService({
+      repository: {
+        searchActive: vi.fn().mockResolvedValue({ primary: [closed, open], fuzzy: [] }),
+        findPublicSummaryById: vi.fn(),
+        findEligibleIds: vi.fn(),
+        findPublicSummariesByIds: vi.fn(),
+      },
+      now: () => new Date('2026-12-13T18:00:00.000Z'), // domingo 15:00 en Argentina
+    });
+
+    const { results } = await service.search({ near: false, openNow: false, limit: 5 });
+
+    const byId = new Map(results.map((result) => [result.merchantId, result]));
+    expect(byId.get('cerrado')).toMatchObject({
+      openNow: false,
+      opensAt: { day: 'tomorrow', time: '09:00' },
+    });
+    expect(byId.get('abierto')).toMatchObject({ openNow: true });
+    expect(byId.get('abierto')).not.toHaveProperty('opensAt');
+  });
+
+  it('rn40 el "hoy" y el "mañana" son los del día argentino, no los de UTC', async () => {
+    // 02:30 UTC del lunes es domingo 23:30 en Argentina: abrir el lunes a las 09:00 es "mañana".
+    const closed = row('cerrado', [{ dayOfWeek: 1, opensAt: '09:00', closesAt: '12:00' }], 2);
+    const service = createMerchantAssistantService({
+      repository: {
+        searchActive: vi.fn().mockResolvedValue({ primary: [closed], fuzzy: [] }),
+        findPublicSummaryById: vi.fn(),
+        findEligibleIds: vi.fn(),
+        findPublicSummariesByIds: vi.fn(),
+      },
+      now: () => new Date('2026-12-14T02:30:00.000Z'),
+    });
+
+    const { results } = await service.search({ near: false, openNow: false, limit: 5 });
+
+    expect(results[0]).toMatchObject({ opensAt: { day: 'tomorrow', time: '09:00' } });
   });
 });

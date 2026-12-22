@@ -4,6 +4,7 @@ import {
   type AssistantClarificationAnswer,
   type AssistantHistoryTurn,
   type AssistantRefinement,
+  type AssistantRelaxedConstraint,
   type AssistantRecommendationCard as Recommendation,
   type AssistantSearchCriteria,
   type AssistantStreamEvent,
@@ -39,7 +40,12 @@ type Trace = { steps: AssistantStep[]; tools: AssistantToolName[] };
  */
 export type FollowUp =
   | { kind: 'refine'; refine: AssistantRefinement }
-  | { kind: 'answer'; answer: AssistantClarificationAnswer };
+  | {
+      kind: 'answer';
+      answer: AssistantClarificationAnswer;
+      /** El texto del chip tocado: un comercio o una zona se llaman como en la base (#333). */
+      label?: string | undefined;
+    };
 
 type Base = { id: string; question: string; followUp?: FollowUp | undefined };
 
@@ -51,6 +57,8 @@ export type AssistantTurn =
       recommendations: Recommendation[];
       /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
       criteria?: AssistantSearchCriteria | undefined;
+      /** Lo que el servidor sacó para encontrar algo: nunca se presenta como si cumpliera (#333, RN-30). */
+      relaxed?: AssistantRelaxedConstraint[] | undefined;
       /** Preferencias de la memoria que el servidor aplicó (RN-43): "Tuve en cuenta que …". */
       appliedPreferences?: AssistantAppliedPreference[] | undefined;
     } & Trace)
@@ -278,7 +286,9 @@ export function errorInfoFrom(error: unknown): AssistantErrorInfo {
 /** Lo que se ve en la burbuja del cliente: el texto del chip o la pregunta que escribió. */
 export function turnLabel(turn: Pick<AssistantTurn, 'question' | 'followUp'>): string {
   if (turn.followUp?.kind === 'refine') return REFINEMENT_LABELS[turn.followUp.refine];
-  if (turn.followUp?.kind === 'answer') return answerLabel(turn.followUp.answer);
+  if (turn.followUp?.kind === 'answer') {
+    return turn.followUp.label ?? answerLabel(turn.followUp.answer);
+  }
   return turn.question;
 }
 

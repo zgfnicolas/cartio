@@ -27,6 +27,7 @@ import {
   scoreQuestion,
   summarize,
   summarizeBy,
+  summarizeClarifyByKind,
   summarizeQuerySpecFields,
   type QuestionScore,
   type Summary,
@@ -92,6 +93,8 @@ function row(summary: Summary) {
     'repregunta prec.': percent(summary.repreguntaPrecision),
     'repregunta recall': percent(summary.repreguntaRecall),
     'falsas repreg.': summary.falsasRepreguntas,
+    relajación: percent(summary.relajacion),
+    'falsas relaj.': summary.falsasRelajaciones,
     errores: summary.errores,
     'tokens (prom.)': summary.tokensPromedio === null ? '—' : Math.round(summary.tokensPromedio),
     'llamadas (prom.)': rounded(summary.llamadasPromedio),
@@ -178,6 +181,19 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
     );
     console.log('\n=== Total ===');
     table({ total: summarize(scores) });
+    console.log('\n=== Repreguntas por tipo de ambigüedad (#333) ===');
+    console.table(
+      Object.fromEntries(
+        Object.entries(summarizeClarifyByKind(scores)).map(([kind, metrics]) => [
+          kind,
+          {
+            esperadas: metrics.esperadas,
+            precisión: percent(metrics.precision),
+            recall: percent(metrics.recall),
+          },
+        ]),
+      ),
+    );
 
     const fieldSummary = summarizeQuerySpecFields(scores);
     if (scores.some((score) => score.fieldScores !== undefined)) {
