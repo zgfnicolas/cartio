@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { resolveDatabaseUrl } from '../db/database-url.ts';
 import { ASSISTANT_DAILY_TOKEN_LIMIT } from '../modules/assistant/assistant-quota.rules.ts';
+import {
+  resolveAssistantProviderChain,
+  type AssistantProviderChainEntry,
+} from './assistant-provider-chain.config.ts';
 
 export type Env = {
   NODE_ENV: 'development' | 'test' | 'production';
@@ -18,6 +22,7 @@ export type Env = {
   LLM_FALLBACK_MODEL: string;
   EMBEDDINGS_PRELOAD: boolean;
   ASSISTANT_DAILY_TOKEN_LIMIT: number;
+  ASSISTANT_PROVIDER_CHAIN: readonly AssistantProviderChainEntry[];
   DEMO_MODE: boolean;
   ADMIN_CONTACT_EMAIL: string | undefined;
 };
@@ -174,8 +179,6 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
       : undefined;
   if (llmApiKeyRaw && llmApiKey === undefined) {
     problems.push('- LLM_API_KEY: tiene que ser una clave no vacía y de hasta 512 caracteres');
-  } else if (nodeEnv === 'production' && llmApiKey === undefined) {
-    problems.push('- LLM_API_KEY: falta; en producción es obligatoria');
   }
 
   const llmModel = checkLlmModel(source.LLM_MODEL, DEFAULT_LLM_MODEL);
@@ -197,6 +200,15 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
   if (assistantTokenLimit.problem) {
     problems.push(`- ASSISTANT_DAILY_TOKEN_LIMIT: ${assistantTokenLimit.problem}`);
   }
+
+  const providerChain = resolveAssistantProviderChain(source, {
+    defaultDailyTokenLimit: assistantTokenLimit.value,
+    llmModel: llmModel.value,
+    llmFallbackModel: llmFallbackModel.value,
+    llmApiKey,
+    nodeEnv,
+  });
+  problems.push(...providerChain.problems);
 
   const demoMode = checkDemoMode(source.DEMO_MODE);
   if (demoMode.problem) {
@@ -290,6 +302,7 @@ export function loadEnv(source: Readonly<Record<string, string | undefined>>): E
     LLM_FALLBACK_MODEL: llmFallbackModel.value,
     EMBEDDINGS_PRELOAD: embeddingsPreload.value,
     ASSISTANT_DAILY_TOKEN_LIMIT: assistantTokenLimit.value,
+    ASSISTANT_PROVIDER_CHAIN: providerChain.entries,
     DEMO_MODE: demoMode.value,
     ADMIN_CONTACT_EMAIL: adminContactEmail.value,
   };

@@ -33,7 +33,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 **Regla:** cada entorno tiene **sus propios secretos**. **Nunca se repiten** entre prueba y producción, así un token de prueba no vale en producción:
 - `JWT_SECRET`, `QR_TOKEN_SECRET` y `PROXY_SECRET`;
 - `DATABASE_URL`;
-- las claves de Mailjet, Groq y Supabase;
+- las claves de Mailjet, Supabase y los proveedores de IA configurados (`GROQ_API_KEY` / `LLM_API_KEY`, `OPENROUTER_API_KEY`, etc.);
 - `DEMO_SEED_PASSWORD` y `ADMIN_SEED_PASSWORD`.
 
 | Variable | Local | Prueba | Producción |
@@ -57,15 +57,18 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app). Los Server Actions de `/sumar-comercio` (#302) y de pedir el enlace de recuperación (#310) llegan por otro camino (función de Vercel → Cloudflare → Render) y reenvían la IP del cliente en `X-Forwarded-For`: **verificar en `cartio-dev` que `req.ip` sea la del cliente** (en `/sumar-comercio`, el 4.º envío desde un dispositivo da 429 y un envío desde otro pasa; en `/recuperar-contrasena`, con emails distintos, el 11.º pedido en una hora desde un dispositivo da 429 y uno desde otro pasa) |
 | `BUSINESS_TZ` | `America/Argentina/Buenos_Aires` | opcional, el mismo valor | opcional, el mismo valor. Define el día de negocio de las visitas y los límites diarios (RN-40) |
 | `LOG_LEVEL` | `debug` | `info` si no se define | `info` si no se define. Nivel de pino (`debug`, `info`, `warn`, `error`) |
-| `LLM_API_KEY` | opcional: sin ella, el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`): si falta, la API no arranca | key de Groq propia de producción, distinta de la de prueba. **Obligatoria**, igual que en prueba |
+| `LLM_API_KEY` | opcional: sin ella (ni `GROQ_API_KEY`), el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`) salvo que otra entrada de `ASSISTANT_PROVIDER_CHAIN` tenga clave | key de Groq propia de producción, distinta de la de prueba. **Obligatoria** salvo otra clave activa en la cadena |
+| `ASSISTANT_PROVIDER_CHAIN` (#324) | opcional: deriva de `LLM_MODEL` y `LLM_FALLBACK_MODEL` sobre `groq` | lista ordenada `proveedor:modelo` (ej. `groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b,openrouter:z-ai/glm-5.3:free`) | mismo formato con los modelos aprobados por eval |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, `CEREBRAS_API_KEY` (#324) | opcionales; proveedores sin clave se saltean | claves de prueba para los proveedores habilitados en la cadena | claves de producción propias; nunca compartir entre entornos |
+| `GROQ_DAILY_TOKEN_LIMIT`, `OPENROUTER_DAILY_TOKEN_LIMIT`, `GOOGLE_DAILY_TOKEN_LIMIT`, `MISTRAL_DAILY_TOKEN_LIMIT`, `CEREBRAS_DAILY_TOKEN_LIMIT` (#324) | opcionales; usan `ASSISTANT_DAILY_TOKEN_LIMIT` | opcionales (enteros entre `10000` y `100000000`) | ajustados a la cuota diaria gratuita real de cada proveedor |
 | `EMBEDDINGS_PRELOAD` | `true` por defecto | `true` por defecto | `true` por defecto. Con `false` la API no carga el modelo ni completa embeddings pendientes al arrancar (queda la carga en la primera consulta). Mirar la memoria en Metrics tras un deploy: el pico medido es de unos 436 MB de 512 |
-| `ASSISTANT_DAILY_TOKEN_LIMIT` | `150000` por defecto | `150000` por defecto | `150000` por defecto (cerca del 75 % de los ~200.000 tokens diarios del plan gratuito de Groq). Entero entre 10.000 y 100.000.000. Al llegar, el asistente responde 503 `assistant_server_busy` con `Retry-After` hasta la medianoche de Argentina, sin descontar consultas (RN-31) |
+| `ASSISTANT_DAILY_TOKEN_LIMIT` | `150000` por defecto | `150000` por defecto | `150000` por defecto (cerca del 75 % de los ~200.000 tokens diarios del plan gratuito de Groq). Entero entre 10.000 y 100.000.000; funciona además como límite diario por defecto de cada proveedor de la cadena (`#324`). Al llegar, el asistente responde 503 `assistant_server_busy` con `Retry-After`, sin descontar consultas (RN-31, RN-44) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` | opcionales | opcionales | opcionales, con los valores por defecto de Groq (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` y `openai/gpt-oss-20b`). `LLM_BASE_URL` tiene que ser https y `LLM_FALLBACK_MODEL`, distinto de `LLM_MODEL` |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción, no las de prueba; la del admin, larga y distinta de la de los clientes. La demo queda online y no hay cuentas reales, así que no se rotan por la presentación: se rotan si se filtran |
 | `DEMO_MODE` (API) y `NEXT_PUBLIC_DEMO_MODE` (Web) | `false` por defecto | `false` por defecto (`true` si se habilita la demo en un clic) | `false` por defecto (`true` solo si se habilita la demo pública). Deben coincidir en API y Web: habilita `/demo` y `POST /api/v1/auth/demo-login` únicamente para las 4 cuentas `.invalid` del seed |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36) y `LLM_API_KEY` (la clave de Groq del asistente, desde #101), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres), `JWT_SECRET` (≥ 32 bytes, desde #36) y al menos una clave utilizable en `ASSISTANT_PROVIDER_CHAIN` (`LLM_API_KEY`/`GROQ_API_KEY` por defecto, o cualquier clave de proveedor activo en la cadena, desde `#324`), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
 
 ## Render (API)
 
@@ -87,6 +90,16 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
   4. Con 503 en `/ready` y la API arriba, revisá si Supabase está pausado (ver la sección de Supabase).
   5. Antes de una demo, despertá el servicio con `/api/health/ready` unos minutos antes.
 - **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
+
+### Cadena de proveedores y modelos evaluados (#324)
+
+Mediciones de referencia documentadas en `docs/adr/0015-ai-sdk-and-free-provider-chain.md` (antes de la integración completa; la línea de base de 34 preguntas `smoke` de `eval:coverage` del bucle anterior está en `docs/eval/assistant-baseline.md`). Antes de habilitar un modelo nuevo (como `openrouter:z-ai/glm-5.3:free`) en producción, hay que correr `eval:assistant` y `eval:coverage` (`EVAL_SUBSET=smoke`) con claves reales y registrar los resultados acá:
+
+| Proveedor:modelo | Papel | Capacidades (`tools` / `jsonMode`) | Medición de referencia y estado (`ADR 0015`) |
+|---|---|---|---|
+| `groq:openai/gpt-oss-120b` | Principal | `true` / `true` | `ADR 0015`: `13` preguntas (`4` correctas, `100 %` de restricciones antes de `responder`), cupo ~`100` pedidos/día. Pendiente de corrida `eval:assistant` + `eval:coverage` con el bucle `#323` en el entorno de prueba. |
+| `groq:openai/gpt-oss-20b` | Secundario Groq (cupo propio) | `true` / `true` | `ADR 0015`: `10` preguntas (`40 %` exactitud, `100 %` restricciones, `2,6` llamadas/pregunta). Pendiente de corrida `eval:coverage` con `#323`. |
+| `openrouter:z-ai/glm-5.3:free` | Respaldo gratuito (solo texto anonimizado) | `true` / `false` (usa prompt JSON + Zod hasta implementar `responder`) | **Pendiente de aprobación para producción:** no activar en `ASSISTANT_PROVIDER_CHAIN` de prod sin correr `eval:assistant` y `eval:coverage` (`smoke`) con `OPENROUTER_API_KEY` real (`429` previo en `#321`). |
 
 ### Modo portfolio: producción siempre despierta
 Para tener la app publicada sin fecha de fin (por ejemplo, en un portfolio) con los planes gratuitos. Condiciones y números verificados el 2026-12-20; antes de apoyarte en ellos, confirmalos en el panel de Render, porque el plan gratuito puede cambiar.
@@ -219,6 +232,15 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Datos iniciales de `places`:** en entornos nuevos o al recargar el seed (`npm run db:seed`), se cargan los 12 lugares de Corrientes capital. En bases existentes donde no se quiera reiniciar con el seed, cargar los 12 lugares con el catálogo de `apps/api/src/db/seed/catalog/places.ts` antes o después del despliegue (la app tolera `places` vacío devolviendo `[]`).
 - **Verificación:** `SELECT count(*) FROM places;` (debe devolver 12 tras cargar los lugares) y `SELECT count(*) FROM merchant_insights_for_redaction(1);`.
 - **Revertir:** desplegar la versión anterior del código; las vistas, funciones y la tabla `places` no afectan a endpoints previos.
+
+### Migración 0011 (cadena de proveedores, #324)
+
+- **Orden de despliegue obligatorio:** **aplicar primero la migración `0011` y habilitar RLS en Supabase antes de desplegar la API nueva**; cada consulta al asistente ejecuta `SELECT` sobre `assistant_provider_state`, por lo que desplegar la API antes de la migración rompe el asistente con 500.
+- Crea la tabla `assistant_provider_state` (`provider_key`, `paused_until`, `pause_reason`, `tokens_used_today`, `usage_day` en UTC, `updated_at`) para persistir pausas y tokens diarios de la cadena de proveedores del asistente entre reinicios de Render.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.assistant_provider_state` (`ALTER TABLE public.assistant_provider_state ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad:** si `ASSISTANT_PROVIDER_CHAIN` no se configura, la API deriva la cadena por defecto desde `LLM_MODEL` y `LLM_FALLBACK_MODEL` con `GROQ_API_KEY`/`LLM_API_KEY`.
+- **Verificación:** `SELECT count(*) FROM assistant_provider_state;` (0 filas iniciales hasta la primera llamada o pausa).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
 
 ## Seed
 

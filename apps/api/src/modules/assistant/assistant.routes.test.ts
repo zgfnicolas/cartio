@@ -148,6 +148,28 @@ describe('createAssistantRouter', () => {
     });
   });
 
+  it('rn31 y rn44 responde HTTP 503 assistant_server_busy con Retry-After si se agota la cadena', async () => {
+    const handler = createAssistantController({
+      service: {
+        ask: () =>
+          Promise.reject(
+            new AssistantLoopError('provider_chain_exhausted', { retryAfterSeconds: 120 }),
+          ),
+      },
+    });
+
+    const response = await createHttp(verifiedCustomer, handler)
+      .post(root)
+      .send({ question: '¿Qué hay?' });
+
+    expect(response.status).toBe(503);
+    expect(response.headers['retry-after']).toBe('120');
+    expect(response.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(response.body as { code: string }).toMatchObject({
+      code: 'assistant_server_busy',
+    });
+  });
+
   it('limita a diez consultas por minuto por IP con Retry-After', async () => {
     const authenticate: RequestHandler = (req, _res, next) => {
       req.user = verifiedCustomer;

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -12,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.ts';
-import { createdAt, id } from './columns.ts';
+import { createdAt, id, timestamptz, updatedAt } from './columns.ts';
 import { merchants } from './merchants.ts';
 
 // Comercios guardados por el cliente.
@@ -66,6 +67,31 @@ export const assistantQueries = pgTable(
     check('ck_assistant_queries_question_length', sql`char_length(question) BETWEEN 1 AND 500`),
     check('ck_assistant_queries_kind', sql`kind IN ('reply', 'abstention', 'clarification')`),
     check('ck_assistant_queries_tokens', sql`prompt_tokens >= 0 AND completion_tokens >= 0`),
+  ],
+);
+
+// Estado persistido por entrada de la cadena de proveedores de IA (RN-44, #324).
+export const assistantProviderState = pgTable(
+  'assistant_provider_state',
+  {
+    providerKey: text().notNull(),
+    pausedUntil: timestamptz(),
+    pauseReason: text().$type<'rate_limit_minute' | 'rate_limit_daily' | 'transient'>(),
+    tokensUsedToday: integer().notNull().default(0),
+    usageDay: date({ mode: 'string' }).notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_assistant_provider_state', columns: [t.providerKey] }),
+    check(
+      'ck_assistant_provider_state_key_length',
+      sql`char_length(provider_key) BETWEEN 3 AND 160`,
+    ),
+    check('ck_assistant_provider_state_tokens', sql`tokens_used_today >= 0`),
+    check(
+      'ck_assistant_provider_state_pause_reason',
+      sql`pause_reason IS NULL OR pause_reason IN ('rate_limit_minute', 'rate_limit_daily', 'transient')`,
+    ),
   ],
 );
 

@@ -78,6 +78,13 @@
       "when": 1797860069522,
       "tag": "0010_agent_catalog_places_and_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797883112207,
+      "tag": "0011_assistant_provider_state",
+      "breakpoints": true
     }
   ]
 }

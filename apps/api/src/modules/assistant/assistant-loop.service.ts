@@ -8,7 +8,7 @@ import {
   mapProviderError,
   unwrapAssistantError,
 } from './assistant-loop.errors.ts';
-import { createLoopModel } from './assistant-loop.middleware.ts';
+import { createChainLoopModel, createLoopModel } from './assistant-loop.middleware.ts';
 import {
   createErrorToolResult,
   FINAL_COMPLETION_TOKENS,
@@ -26,6 +26,7 @@ import {
   type ModelToolResult,
 } from './assistant-loop.tools.ts';
 import type { AssistantModels } from './assistant-model.ts';
+import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
 import {
   applyPlanPatch,
   fallbackPlan,
@@ -73,8 +74,9 @@ export type AssistantConversation = {
 export type { AssistantProgressHandler, AssistantProgressPhase } from './assistant-loop.tools.ts';
 
 type AssistantLoopDeps = {
-  /** Sin modelos (falta `LLM_API_KEY`) el bucle responde "no disponible". */
-  models: AssistantModels | null;
+  /** Sin cadena ni modelos el bucle responde "no disponible". */
+  models?: AssistantModels | null | undefined;
+  providerChain?: Pick<AssistantProviderChainService, 'executeCall'> | null | undefined;
   tools: AssistantToolExecutor;
   deadlineMs?: number;
   now?: () => number;
@@ -102,6 +104,7 @@ function toFinalMessages(
 
 export function createAssistantLoopService({
   models,
+  providerChain,
   tools,
   deadlineMs = 20_000,
   now = () => performance.now(),
@@ -131,8 +134,16 @@ export function createAssistantLoopService({
     };
 
     try {
-      if (!models) throw new AssistantProviderError('unavailable');
-      const model = createLoopModel({ models, deadline });
+      const model = providerChain
+        ? createChainLoopModel({
+            providerChain,
+            deadline,
+            allowTrainingProviders: !contextBlock,
+          })
+        : models
+          ? createLoopModel({ models, deadline })
+          : undefined;
+      if (!model) throw new AssistantProviderError('unavailable');
       const loop = createLoopTools({ executor: tools, input, deadline, state: result, onProgress });
 
       // Una llamada al modelo con los topes comunes: sin reintentos del SDK (el respaldo y el 429 los

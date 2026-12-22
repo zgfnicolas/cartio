@@ -391,6 +391,42 @@ describe('createAssistantController', () => {
     expect(frames[1]).toContain('"retryAfterSeconds":45');
   });
 
+  it('rn44 devuelve 503 assistant_server_busy cuando toda la cadena está agotada antes y después de abrir SSE', async () => {
+    const preStreamRes = new FakeResponse();
+    const preStream = createHandler(() =>
+      Promise.reject(new AssistantLoopError('provider_chain_exhausted')),
+    )(
+      CUSTOMER_ID,
+      INPUT,
+      preStreamRes as unknown as Response,
+      new FakeRequest() as unknown as Request,
+    );
+    await expect(preStream).rejects.toMatchObject({
+      status: 503,
+      code: 'assistant_server_busy',
+      retryAfterSeconds: 60,
+    });
+    expect(preStreamRes.headersSent).toBe(false);
+
+    const sseResponse = new FakeResponse();
+    await createHandler(async (_id, _input, callbacks) => {
+      await callbacks.onProgress('searching');
+      throw new AssistantLoopError('provider_chain_exhausted', { retryAfterSeconds: 75 });
+    })(
+      CUSTOMER_ID,
+      INPUT,
+      sseResponse as unknown as Response,
+      new FakeRequest() as unknown as Request,
+    );
+    expect(sseResponse.statusCode).toBe(200);
+    const frames = parseFrames(sseResponse);
+    expect(frames).toHaveLength(2);
+    expect(frames[1]).toContain('event: error');
+    expect(frames[1]).toContain('"code":"assistant_server_busy"');
+    expect(frames[1]).toContain('"status":503');
+    expect(frames[1]).toContain('"retryAfterSeconds":75');
+  });
+
   it('mantiene el stream activo con heartbeats durante una operación lenta', async () => {
     let release: (() => void) | undefined;
     let resolveProgress: (() => void) | undefined;

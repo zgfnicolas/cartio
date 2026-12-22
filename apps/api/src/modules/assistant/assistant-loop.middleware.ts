@@ -1,4 +1,4 @@
-import { wrapLanguageModel } from 'ai';
+import { wrapLanguageModel, type LanguageModel } from 'ai';
 import type { AssistantDeadline } from './assistant-loop.deadline.ts';
 import { raceWithAssistantDeadline } from './assistant-loop.deadline.ts';
 import {
@@ -9,8 +9,10 @@ import {
 } from './assistant-loop.errors.ts';
 import { MIN_FALLBACK_BUDGET_MS, PROVIDER_TIMEOUT_MS } from './assistant-loop.rules.ts';
 import type { AssistantModel, AssistantModels } from './assistant-model.ts';
+import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
 
 type CallOptions = Parameters<AssistantModel['doGenerate']>[0];
+type ChainLanguageModel = Extract<LanguageModel, { specificationVersion: 'v4' }>;
 
 /**
  * Modelo de una consulta (#323): aplica a cada llamada al proveedor el tope de 8 s dentro del plazo
@@ -76,4 +78,89 @@ export function createLoopModel({
       },
     },
   });
+}
+
+/**
+ * Adapta `AssistantProviderChainService` como `LanguageModel` de AI SDK (#324, RN-44):
+ * selecciona un proveedor por cada llamada al modelo respetando herramientas, JSON mode, privacidad
+ * (`allowTrainingProviders`) y un tope por intento acotado al plazo restante.
+ */
+export function createChainLoopModel({
+  providerChain,
+  deadline,
+  allowTrainingProviders = false,
+  providerTimeoutMs = PROVIDER_TIMEOUT_MS,
+}: {
+  providerChain: Pick<AssistantProviderChainService, 'executeCall'>;
+  deadline: AssistantDeadline;
+  allowTrainingProviders?: boolean | undefined;
+  providerTimeoutMs?: number;
+}): ChainLanguageModel {
+  return {
+    specificationVersion: 'v4',
+    provider: 'assistant-provider-chain',
+    modelId: 'chain',
+    supportedUrls: {},
+    async doGenerate(params) {
+      deadline.assertActive();
+      const result = await providerChain.executeCall(
+        async ({ model, entry }) => {
+          if (typeof model === 'string' || model.specificationVersion !== 'v4') {
+            throw new Error('Modelo de la cadena inválido');
+          }
+          deadline.assertActive();
+          const timeoutMs = Math.min(providerTimeoutMs, deadline.remainingMs());
+          if (timeoutMs <= 0) throw new AssistantLoopError('deadline_exceeded');
+          const timeoutSignal = AbortSignal.timeout(timeoutMs);
+          const signals = [deadline.signal, timeoutSignal];
+          if (params.abortSignal) signals.push(params.abortSignal);
+          const forwardedParams =
+            params.responseFormat?.type === 'json' && !entry.capabilities.jsonMode
+              ? { ...params, responseFormat: { type: 'text' as const } }
+              : params;
+
+          try {
+            const generated = await raceWithAssistantDeadline(
+              Promise.resolve(
+                model.doGenerate({
+                  ...forwardedParams,
+                  abortSignal: AbortSignal.any(signals),
+                }),
+              ),
+              deadline,
+            );
+            return {
+              value: generated,
+              usage: {
+                promptTokens: generated.usage.inputTokens.total,
+                completionTokens: generated.usage.outputTokens.total,
+              },
+            };
+          } catch (error) {
+            deadline.assertActive();
+            const inner = unwrapAssistantError(error);
+            if (inner instanceof AssistantLoopError) throw inner;
+            if (timeoutSignal.aborted) {
+              const timeoutError = new Error('Tiempo agotado con el proveedor del asistente', {
+                cause: error,
+              });
+              timeoutError.name = 'TimeoutError';
+              throw timeoutError;
+            }
+            throw error;
+          }
+        },
+        {
+          requireTools: Boolean(params.tools?.length),
+          requireJsonMode: false,
+          allowTrainingProviders,
+          signal: deadline.signal,
+        },
+      );
+      return result.value;
+    },
+    doStream() {
+      return Promise.reject(new Error('El bucle del asistente solo usa doGenerate'));
+    },
+  };
 }

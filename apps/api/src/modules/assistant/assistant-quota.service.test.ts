@@ -12,7 +12,7 @@ const REPLY = { kind: 'reply', usage: { promptTokens: 0, completionTokens: 0 } }
 const CUSTOMER_ID = 'customer-1';
 const NOW = new Date('2026-12-06T15:00:00.000Z');
 
-function setup({ dailyTokenLimit }: { dailyTokenLimit?: number } = {}) {
+function setup({ dailyTokenLimit }: { dailyTokenLimit?: number | null } = {}) {
   let currentNow = NOW;
   let customerAvailable = true;
   let nextId = 0;
@@ -349,5 +349,24 @@ describe('conversación y límites nuevos de RN-31 (#278)', () => {
     context.setNow(new Date('2026-12-06T15:00:00.000Z'));
 
     await expect(context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?')).resolves.toBeDefined();
+  });
+
+  it('rn31 y rn44 con dailyTokenLimit null omite el tope global pero mantiene límites del cliente', async () => {
+    const context = setup({ dailyTokenLimit: null });
+    context.rows.push({
+      id: 'other',
+      customerId: 'customer-2',
+      question: 'otra',
+      createdAt: NOW,
+      answer: 'r',
+      toolsUsed: [],
+      kind: 'reply',
+      promptTokens: 500_000,
+      completionTokens: 500_000,
+    });
+
+    await expect(context.service.reserve(CUSTOMER_ID, '¿Dónde hay café?')).resolves.toMatchObject({
+      reservationId: 'reservation-1',
+    });
   });
 });

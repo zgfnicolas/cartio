@@ -301,4 +301,152 @@ describe('loadEnv', () => {
     assert.throws(() => loadEnv({ BUSINESS_TZ: 'Argentina' }), /- BUSINESS_TZ: /);
     assert.throws(() => loadEnv({ BUSINESS_TZ: 'UTC-3' }), /- BUSINESS_TZ: /);
   });
+
+  it('rn44 arma la cadena por defecto con LLM_MODEL y LLM_FALLBACK_MODEL y da precedencia a GROQ_API_KEY (#324)', () => {
+    assert.deepEqual(loadEnv({}).ASSISTANT_PROVIDER_CHAIN, []);
+
+    const fromLegacy = loadEnv({ LLM_API_KEY: 'llm-legacy-key' });
+    assert.equal(fromLegacy.ASSISTANT_PROVIDER_CHAIN[0]?.apiKey, 'llm-legacy-key');
+
+    const env = loadEnv({ GROQ_API_KEY: 'groq-test-key-not-real', LLM_API_KEY: 'ignored-key' });
+    assert.deepEqual(env.ASSISTANT_PROVIDER_CHAIN, [
+      {
+        key: 'groq:openai/gpt-oss-120b',
+        provider: 'groq',
+        model: 'openai/gpt-oss-120b',
+        apiKey: 'groq-test-key-not-real',
+        dailyTokenLimit: 150_000,
+        capabilities: { tools: true, jsonMode: true },
+      },
+      {
+        key: 'groq:openai/gpt-oss-20b',
+        provider: 'groq',
+        model: 'openai/gpt-oss-20b',
+        apiKey: 'groq-test-key-not-real',
+        dailyTokenLimit: 150_000,
+        capabilities: { tools: true, jsonMode: true },
+      },
+    ]);
+  });
+
+  it('rn44 ASSISTANT_PROVIDER_CHAIN valida entradas, saltea proveedores sin clave y aplica topes (#324)', () => {
+    const env = loadEnv({
+      ...PRODUCTION_BASE,
+      JWT_SECRET: LONG_SECRET,
+      PROXY_SECRET: LONG_SECRET,
+      ASSISTANT_DAILY_TOKEN_LIMIT: '120000',
+      GROQ_API_KEY: 'groq-test-key',
+      OPENROUTER_API_KEY: 'or-test-key',
+      GOOGLE_API_KEY: 'google-test-key',
+      MISTRAL_API_KEY: 'mistral-test-key',
+      OPENROUTER_DAILY_TOKEN_LIMIT: '50000',
+      ASSISTANT_PROVIDER_CHAIN:
+        'groq:openai/gpt-oss-120b, openrouter:z-ai/glm-5.3:free, google:gemini-2.5-flash, mistral:mistral-small-latest',
+    });
+
+    assert.deepEqual(env.ASSISTANT_PROVIDER_CHAIN, [
+      {
+        key: 'groq:openai/gpt-oss-120b',
+        provider: 'groq',
+        model: 'openai/gpt-oss-120b',
+        apiKey: 'groq-test-key',
+        dailyTokenLimit: 120_000,
+        capabilities: { tools: true, jsonMode: true },
+      },
+      {
+        key: 'openrouter:z-ai/glm-5.3:free',
+        provider: 'openrouter',
+        model: 'z-ai/glm-5.3:free',
+        apiKey: 'or-test-key',
+        dailyTokenLimit: 50_000,
+        capabilities: { tools: true, jsonMode: false },
+      },
+      {
+        key: 'google:gemini-2.5-flash',
+        provider: 'google',
+        model: 'gemini-2.5-flash',
+        apiKey: 'google-test-key',
+        dailyTokenLimit: 120_000,
+        capabilities: { tools: true, jsonMode: true },
+      },
+      {
+        key: 'mistral:mistral-small-latest',
+        provider: 'mistral',
+        model: 'mistral-small-latest',
+        apiKey: 'mistral-test-key',
+        dailyTokenLimit: 120_000,
+        capabilities: { tools: true, jsonMode: true },
+      },
+    ]);
+
+    const skippedWithoutKey = loadEnv({
+      GROQ_API_KEY: 'groq-test-key',
+      ASSISTANT_PROVIDER_CHAIN: 'google:gemini-2.5-flash,groq:openai/gpt-oss-120b',
+    });
+    assert.deepEqual(
+      skippedWithoutKey.ASSISTANT_PROVIDER_CHAIN.map((entry) => entry.key),
+      ['groq:openai/gpt-oss-120b'],
+    );
+  });
+
+  it('rn44 rechaza ASSISTANT_PROVIDER_CHAIN, claves, cerebras y topes inválidos sin filtrar valores (#324)', () => {
+    for (const badChain of [
+      'desconocido:modelo-x',
+      'sin_separador',
+      ':mal-modelo',
+      'desconocido:',
+      'groq:modelo invalido',
+    ]) {
+      assert.throws(
+        () => loadEnv({ ASSISTANT_PROVIDER_CHAIN: badChain }),
+        (error: Error) => {
+          assert.match(error.message, /- ASSISTANT_PROVIDER_CHAIN: /);
+          assert.ok(!error.message.includes(badChain));
+          return true;
+        },
+      );
+    }
+
+    assert.throws(
+      () =>
+        loadEnv({ ASSISTANT_PROVIDER_CHAIN: 'cerebras:llama3.1-8b', CEREBRAS_API_KEY: 'cer-1' }),
+      /- ASSISTANT_PROVIDER_CHAIN: el proveedor cerebras requiere tarjeta/,
+    );
+
+    assert.throws(
+      () => loadEnv({ ASSISTANT_PROVIDER_CHAIN: 'groq:a,groq:a' }),
+      /- ASSISTANT_PROVIDER_CHAIN: no puede repetir/,
+    );
+
+    assert.throws(
+      () => loadEnv({ OPENROUTER_API_KEY: 'clave con espacios' }),
+      (error: Error) => {
+        assert.match(error.message, /- OPENROUTER_API_KEY: /);
+        assert.ok(!error.message.includes('clave con espacios'));
+        return true;
+      },
+    );
+
+    for (const badLimit of ['9999', 'no-num', '100000001']) {
+      assert.throws(
+        () => loadEnv({ GROQ_DAILY_TOKEN_LIMIT: badLimit }),
+        (error: Error) => {
+          assert.match(error.message, /- GROQ_DAILY_TOKEN_LIMIT: /);
+          assert.ok(!error.message.includes(badLimit));
+          return true;
+        },
+      );
+    }
+
+    assert.throws(
+      () =>
+        loadEnv({
+          ...PRODUCTION_BASE,
+          JWT_SECRET: LONG_SECRET,
+          PROXY_SECRET: LONG_SECRET,
+          ASSISTANT_PROVIDER_CHAIN: 'openrouter:z-ai/glm-5.3:free',
+        }),
+      /- ASSISTANT_PROVIDER_CHAIN: ninguno de los proveedores configurados tiene clave/,
+    );
+  });
 });
