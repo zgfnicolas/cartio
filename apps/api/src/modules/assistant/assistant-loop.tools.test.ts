@@ -33,7 +33,7 @@ const done = {
 
 const menuResult = (distanceMeters?: number): AssistantToolExecution => ({
   ok: true,
-  tool: 'search_menu_items',
+  tool: 'search_dishes',
   result: {
     results: [
       {
@@ -84,7 +84,7 @@ async function run(options: {
     model,
     prompt: 'hola',
     tools: loop.tools,
-    stopWhen: isStepCount(3),
+    stopWhen: isStepCount(5),
     toolCallConcurrency: 1,
     prepareStep: async () => {
       await loop.beginStep();
@@ -97,7 +97,7 @@ async function run(options: {
   return { state, progress, execute, loop, model };
 }
 
-const search = (input: object) => ({ name: 'search_menu_items', input: JSON.stringify(input) });
+const search = (input: object) => ({ name: 'search_dishes', input: JSON.stringify(input) });
 
 describe('createLoopTools', () => {
   it('ejecuta la herramienta, registra el resultado y avisa el progreso con su nombre', async () => {
@@ -107,9 +107,9 @@ describe('createLoopTools', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(state.rounds).toBe(1);
     expect(state.toolCalls).toBe(1);
-    expect(state.toolsUsed).toEqual(['search_menu_items']);
+    expect(state.toolsUsed).toEqual(['search_dishes']);
     expect(state.toolResults).toHaveLength(1);
-    expect(progress).toEqual([['searching', { tool: 'search_menu_items' }]]);
+    expect(progress).toEqual([['searching', { tool: 'search_dishes' }]]);
   });
 
   it('rnf09 el modelo no ve distanceMeters si la búsqueda no es por cercanía, pero el servidor sí', async () => {
@@ -118,22 +118,48 @@ describe('createLoopTools', () => {
     });
     const stored = state.toolResults[0];
     expect(
-      stored?.ok && stored.tool === 'search_menu_items' && stored.result.results[0]?.distanceMeters,
+      stored?.ok && stored.tool === 'search_dishes' && stored.result.results[0]?.distanceMeters,
     ).toBe(120);
     expect(JSON.stringify(loop.modelResults)).not.toContain('distanceMeters');
   });
 
-  it('rnf09 con near o con orden por distancia el modelo sí ve la distancia', async () => {
+  it('rnf09 con near, orden por distancia o placeSlug el modelo sí ve la distancia', async () => {
     const near = await run({
       steps: [toolCalls([search({ query: 'milanesa', near: true })]), done],
       location: { latitude: -34.6, longitude: -58.4 },
     });
     expect(JSON.stringify(near.loop.modelResults)).toContain('distanceMeters');
     const sorted = await run({
-      steps: [toolCalls([search({ query: 'milanesa', sort: 'distance' })]), done],
+      steps: [
+        toolCalls([search({ query: 'milanesa', sort: [{ by: 'distance', direction: 'asc' }] })]),
+        done,
+      ],
       location: { latitude: -34.6, longitude: -58.4 },
     });
     expect(JSON.stringify(sorted.loop.modelResults)).toContain('distanceMeters');
+    const byPlace = await run({
+      steps: [toolCalls([search({ query: 'milanesa', placeSlug: 'costanera' })]), done],
+      location: { latitude: -34.6, longitude: -58.4 },
+    });
+    expect(JSON.stringify(byPlace.loop.modelResults)).toContain('distanceMeters');
+
+    // sort[1] por distancia con sort[0] por puntaje y near=false no expone distanceMeters al modelo (RNF-09).
+    const secondarySort = await run({
+      steps: [
+        toolCalls([
+          search({
+            query: 'milanesa',
+            sort: [
+              { by: 'score', direction: 'desc' },
+              { by: 'distance', direction: 'asc' },
+            ],
+          }),
+        ]),
+        done,
+      ],
+      location: { latitude: -34.6, longitude: -58.4 },
+    });
+    expect(JSON.stringify(secondarySort.loop.modelResults)).not.toContain('distanceMeters');
   });
 
   it('un null en un campo opcional cuenta como ausente', async () => {
@@ -157,12 +183,12 @@ describe('createLoopTools', () => {
     expect(progress).toHaveLength(2);
   });
 
-  it('rn31 el tope total es de seis llamadas', async () => {
+  it('rn31 el tope total es de ocho llamadas', async () => {
     const round = toolCalls([search({ query: 'uno' }), search({ query: 'dos' })]);
-    const { state, execute } = await run({ steps: [round, round, round, done] });
-    expect(execute).toHaveBeenCalledTimes(6);
-    expect(state.toolCalls).toBe(6);
-    expect(state.rounds).toBe(3);
+    const { state, execute } = await run({ steps: [round, round, round, round, done] });
+    expect(execute).toHaveBeenCalledTimes(8);
+    expect(state.toolCalls).toBe(8);
+    expect(state.rounds).toBe(4);
   });
 
   it('un invalid_arguments del ejecutor queda registrado sin marcar toolFailures', async () => {
@@ -200,17 +226,17 @@ describe('createLoopTools', () => {
 
   it('un JSON roto en una herramienta conocida se registra como invalid_arguments', async () => {
     const { state, execute } = await run({
-      steps: [toolCalls([{ name: 'search_menu_items', input: '{"query": ' }]), done],
+      steps: [toolCalls([{ name: 'search_dishes', input: '{"query": ' }]), done],
     });
     expect(execute).not.toHaveBeenCalled();
     expect(state.toolResults).toEqual([{ ok: false, error: 'invalid_arguments' }]);
-    expect(state.toolsUsed).toEqual(['search_menu_items']);
+    expect(state.toolsUsed).toEqual(['search_dishes']);
   });
 
   it('un resultado demasiado grande se reemplaza por result_too_large', async () => {
     const huge: AssistantToolExecution = {
       ok: true,
-      tool: 'search_reviews',
+      tool: 'search_review_insights',
       result: { results: [{ text: 'x'.repeat(7_000) }] as never },
     };
     const { state, loop } = await run({
@@ -232,7 +258,7 @@ describe('createLoopTools', () => {
   it('un resultado que no entra en el contexto se reemplaza por context_limit', async () => {
     const big: AssistantToolExecution = {
       ok: true,
-      tool: 'search_reviews',
+      tool: 'search_review_insights',
       result: { results: [{ text: 'x'.repeat(5_900) }] as never },
     };
     const round = toolCalls([search({ query: 'a' }), search({ query: 'b' })]);

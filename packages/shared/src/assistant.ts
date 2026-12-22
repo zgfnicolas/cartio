@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { menuItemTagSchema } from './menu.ts';
 import {
   merchantLocationSchema,
   merchantPaymentMethodSchema,
@@ -6,6 +7,13 @@ import {
   merchantSlugSchema,
   merchantTypeSchema,
 } from './merchants.ts';
+import {
+  mealTimeSchema,
+  occasionSchema,
+  reviewTagSchema,
+  serviceModeSchema,
+  waitTimeSchema,
+} from './reviews.ts';
 
 const assistantScoreSchema = z.number().min(0).max(5);
 const assistantReviewCitationSchema = z.strictObject({
@@ -17,17 +25,18 @@ const assistantReviewCitationSchema = z.strictObject({
 
 const assistantMenuItemCardSchema = z.strictObject({
   menuItemId: z.uuid(),
-  categoryName: z.string().optional(),
+  categoryName: z.string().min(1).max(60).optional(),
   name: z.string().min(1),
   description: z.string().nullable(),
   priceCents: z.int().nonnegative(),
+  tags: z.array(menuItemTagSchema).optional(),
   averageScore: assistantScoreSchema.nullable(),
   reviewCount: z.int().nonnegative(),
   adjustedScore: assistantScoreSchema,
 });
 
-// Motivos de una recomendación (#277): una lista cerrada. El modelo elige cuáles importan, pero el
-// servidor solo los muestra si hay un dato verificado detrás; la web arma el texto (RN-30).
+// Motivos de una recomendación (#277, #332): una lista cerrada. El modelo elige cuáles importan,
+// pero el servidor solo los muestra si hay un dato verificado detrás; la web arma el texto (RN-30).
 export const ASSISTANT_HIGHLIGHTS = [
   'price',
   'score',
@@ -35,8 +44,36 @@ export const ASSISTANT_HIGHLIGHTS = [
   'open_now',
   'distance',
   'match',
+  'dietary',
+  'ambience',
+  'service',
+  'speed',
+  'value',
+  'portions',
+  'family',
+  'work',
+  'reward',
+  'popular',
+  'new',
 ] as const;
 export const assistantHighlightSchema = z.enum(ASSISTANT_HIGHLIGHTS);
+
+// Señales verificadas del catálogo que respaldan los motivos ampliados sin exponer texto del modelo (RN-30).
+export const assistantRecommendationSignalsSchema = z.strictObject({
+  dietaryTags: z.array(menuItemTagSchema).max(5).optional(),
+  ambienceScore: assistantScoreSchema.optional(),
+  serviceScore: assistantScoreSchema.optional(),
+  valueScore: assistantScoreSchema.optional(),
+  typicalWaitTime: waitTimeSchema.optional(),
+  featuredReward: z
+    .strictObject({
+      name: z.string().min(1).max(80),
+      stampCost: z.int().min(1).max(50),
+    })
+    .optional(),
+  recentReviews90d: z.int().nonnegative().optional(),
+  verifiedTags: z.array(reviewTagSchema).max(7).optional(),
+});
 
 export const assistantRecommendationCardSchema = z.strictObject({
   merchantId: z.uuid(),
@@ -52,18 +89,21 @@ export const assistantRecommendationCardSchema = z.strictObject({
   distanceMeters: z.int().nonnegative().optional(),
   menuItem: assistantMenuItemCardSchema.optional(),
   reviews: z.array(assistantReviewCitationSchema).max(3),
+  signals: assistantRecommendationSignalsSchema.optional(),
   highlights: z.array(assistantHighlightSchema).max(4).optional(),
 });
 
-// Criterios con los que se buscó (#277): los filtros del plan que el servidor aplicó. Solo valores
-// cerrados o numéricos; `query` y `category` no viajan porque las escribió el modelo (RN-30).
+// Criterios con los que se buscó (#277, #332): los filtros del servidor. Solo valores cerrados o
+// numéricos; `query` y `category` libres no viajan porque los escribió el modelo (RN-30).
 export const assistantSearchCriteriaSchema = z.strictObject({
-  kind: z.enum(['dish', 'merchant', 'reviews', 'merchant_info']),
+  kind: z.enum(['dish', 'merchant', 'reviews', 'merchant_info', 'reward', 'compare']),
   maxPriceCents: z.int().nonnegative().optional(),
   minPriceCents: z.int().nonnegative().optional(),
+  maxSpendPerPersonCents: z.int().nonnegative().optional(),
   priceRanges: z.array(z.int().min(1).max(4)).min(1).max(4).optional(),
   minScore: z.number().min(1).max(5).optional(),
   type: merchantTypeSchema.optional(),
+  dietaryTags: z.array(menuItemTagSchema).min(1).max(5).optional(),
   services: z.array(merchantServiceSchema).min(1).max(6).optional(),
   paymentMethods: z.array(merchantPaymentMethodSchema).min(1).max(4).optional(),
   openNow: z.boolean().optional(),
@@ -74,7 +114,15 @@ export const assistantSearchCriteriaSchema = z.strictObject({
     })
     .optional(),
   near: z.boolean().optional(),
-  sort: z.enum(['price_asc', 'price_desc', 'score', 'distance']).optional(),
+  hasReward: z.boolean().optional(),
+  isNew: z.boolean().optional(),
+  occasion: occasionSchema.optional(),
+  mealTime: mealTimeSchema.optional(),
+  serviceMode: serviceModeSchema.optional(),
+  maxWaitTime: waitTimeSchema.optional(),
+  sort: z
+    .enum(['price_asc', 'price_desc', 'score', 'distance', 'popularity', 'novelty', 'wait_time'])
+    .optional(),
 });
 
 // Repreguntas (#278): el modelo elige una dimensión de esta lista cerrada y el servidor valida los
@@ -186,12 +234,19 @@ const assistantStreamErrorSchema = z.strictObject({
   retryAfterSeconds: z.int().positive().optional(),
 });
 
-export const assistantToolNameSchema = z.enum([
-  'search_menu_items',
+export const ASSISTANT_TOOL_NAMES = [
+  'search_dishes',
   'search_merchants',
-  'search_reviews',
-  'get_merchant',
-]);
+  'search_review_insights',
+  'get_merchant_details',
+  'get_menu',
+  'compare_merchants',
+  'find_rewards',
+  'resolve_place',
+  'list_vocabulary',
+] as const;
+
+export const assistantToolNameSchema = z.enum(ASSISTANT_TOOL_NAMES);
 
 export type AssistantToolName = z.infer<typeof assistantToolNameSchema>;
 
@@ -276,6 +331,7 @@ export type AssistantClarificationAnswer = z.infer<typeof assistantClarification
 export type AssistantRefinement = z.infer<typeof assistantRefinementSchema>;
 export type AssistantHistoryTurn = NonNullable<AssistantQueryRequest['history']>[number];
 export type AssistantHighlight = z.infer<typeof assistantHighlightSchema>;
+export type AssistantRecommendationSignals = z.infer<typeof assistantRecommendationSignalsSchema>;
 export type AssistantSearchCriteria = z.infer<typeof assistantSearchCriteriaSchema>;
 export type AssistantRecommendationCard = z.infer<typeof assistantRecommendationCardSchema>;
 export type AssistantStreamEvent = z.infer<typeof assistantStreamEventSchema>;

@@ -1,5 +1,5 @@
 import type { MerchantLocation } from '@cartio/shared';
-import { and, asc, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { merchants } from '../../db/schema/index.ts';
 import { anyWordTsQuery, TRIGRAM_MIN_SIMILARITY, trigramSimilarity } from '../../db/text-search.ts';
@@ -8,10 +8,16 @@ import {
   loadOpeningHoursByMerchant,
 } from './merchants-listing-filters.repository.ts';
 import { adjustedScore } from './merchants-listing.repository.ts';
+import { MIN_REVIEWS_FOR_SCORE } from './merchants-score.rules.ts';
 
 export type MerchantAssistantCatalogFilters = Pick<
   MerchantAssistantSearchFilters,
   | 'type'
+  | 'types'
+  | 'excludeTypes'
+  | 'excludeMerchantIds'
+  | 'eligibleMerchantIds'
+  | 'isNew'
   | 'openAtWeekMinute'
   | 'minScore'
   | 'priceRanges'
@@ -24,7 +30,15 @@ export type MerchantAssistantCatalogFilters = Pick<
 export type MerchantAssistantSearchFilters = {
   /** Texto de la consulta ya normalizado (`normalizeSearchText`); si falta, no se busca por texto. */
   text?: string;
+  /** Consulta expandida con sinónimos para el canal léxico `search_tsv` (#332). */
+  lexicalText?: string;
   type?: string;
+  types?: readonly string[];
+  excludeTypes?: readonly string[];
+  excludeMerchantIds?: readonly string[];
+  /** Conjunto permitido tras cruzar con `merchant_insights`; `[]` fuerza resultado vacío. */
+  eligibleMerchantIds?: readonly string[];
+  isNew?: boolean;
   openAtWeekMinute?: number;
   minScore?: number;
   priceRanges?: readonly number[];
@@ -52,6 +66,33 @@ const publicSummaryColumns = {
   adjustedScore: adjustedScore.mapWith(Number),
 };
 
+function appendExtraMerchantConditions(
+  conditions: SQL[],
+  filters: MerchantAssistantCatalogFilters,
+): void {
+  if (filters.types?.length) {
+    conditions.push(inArray(merchants.typeSlug, [...filters.types]));
+  }
+  if (filters.excludeTypes?.length) {
+    conditions.push(notInArray(merchants.typeSlug, [...filters.excludeTypes]));
+  }
+  if (filters.excludeMerchantIds?.length) {
+    conditions.push(notInArray(merchants.id, [...filters.excludeMerchantIds]));
+  }
+  if (filters.eligibleMerchantIds !== undefined) {
+    conditions.push(
+      filters.eligibleMerchantIds.length > 0
+        ? inArray(merchants.id, [...filters.eligibleMerchantIds])
+        : sql`false`,
+    );
+  }
+  if (filters.isNew === true) {
+    conditions.push(lt(merchants.reviewCount, MIN_REVIEWS_FOR_SCORE));
+  } else if (filters.isNew === false) {
+    conditions.push(gte(merchants.reviewCount, MIN_REVIEWS_FOR_SCORE));
+  }
+}
+
 export function createMerchantAssistantRepository(db: Db) {
   return {
     // Sin texto: los comercios por puntaje ajustado (o por cercanía), en `primary`. Con texto, dos
@@ -66,6 +107,7 @@ export function createMerchantAssistantRepository(db: Db) {
         services: filters.services,
         paymentMethods: filters.paymentMethods,
       });
+      appendExtraMerchantConditions(conditions, filters);
 
       const origin = filters.location
         ? sql`ST_SetSRID(ST_MakePoint(${filters.location.longitude}, ${filters.location.latitude}), 4326)::geography`
@@ -97,17 +139,23 @@ export function createMerchantAssistantRepository(db: Db) {
 
       let primary: Row[];
       let fuzzy: Row[] = [];
-      if (filters.text) {
-        const tsQuery = anyWordTsQuery(filters.text);
+      const lexicalText = filters.lexicalText ?? filters.text ?? '';
+      const fuzzyText = filters.text ?? '';
+      if (lexicalText || fuzzyText) {
+        const tsQuery = anyWordTsQuery(lexicalText || fuzzyText);
         const textRank = sql`ts_rank_cd(${merchants.searchTsv}, ${tsQuery})`;
-        const similarity = trigramSimilarity(filters.text, sql`${merchants.name}`);
+        const similarity = trigramSimilarity(fuzzyText || lexicalText, sql`${merchants.name}`);
         [primary, fuzzy] = await Promise.all([
-          search([sql`${merchants.searchTsv} @@ ${tsQuery}`])
-            .orderBy(desc(textRank), sql`${adjustedScore} DESC`, asc(merchants.id))
-            .limit(filters.candidateLimit),
-          search([gte(similarity, TRIGRAM_MIN_SIMILARITY)])
-            .orderBy(desc(similarity), sql`${adjustedScore} DESC`, asc(merchants.id))
-            .limit(filters.candidateLimit),
+          lexicalText
+            ? search([sql`${merchants.searchTsv} @@ ${tsQuery}`])
+                .orderBy(desc(textRank), sql`${adjustedScore} DESC`, asc(merchants.id))
+                .limit(filters.candidateLimit)
+            : Promise.resolve([]),
+          fuzzyText
+            ? search([gte(similarity, TRIGRAM_MIN_SIMILARITY)])
+                .orderBy(desc(similarity), sql`${adjustedScore} DESC`, asc(merchants.id))
+                .limit(filters.candidateLimit)
+            : Promise.resolve([]),
         ]);
       } else {
         primary = distanceKnn
@@ -139,6 +187,7 @@ export function createMerchantAssistantRepository(db: Db) {
         services: filters.services,
         paymentMethods: filters.paymentMethods,
       });
+      appendExtraMerchantConditions(conditions, filters);
       if (filters.location) {
         const origin = sql`ST_SetSRID(ST_MakePoint(${filters.location.longitude}, ${filters.location.latitude}), 4326)::geography`;
         conditions.push(

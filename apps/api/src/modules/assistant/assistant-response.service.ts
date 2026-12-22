@@ -2,16 +2,21 @@ import {
   assistantClarificationDataSchema,
   type AssistantQuerySpec,
   type AssistantRecommendationCard,
+  type AssistantRecommendationSignals,
   type AssistantStreamEvent,
 } from '@cartio/shared';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
-import { legacySortFromQuerySpec } from './assistant-query-understanding.rules.ts';
+import {
+  rankAssistantCandidates,
+  type RankableAssistantCandidate,
+} from './assistant-ranking.rules.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import type {
   AssistantMerchantProfile,
   AssistantMerchantResult,
   AssistantMenuItemResult,
   AssistantReviewResult,
+  AssistantRewardResult,
   AssistantToolExecution,
 } from './assistant-tools.ts';
 
@@ -70,6 +75,7 @@ function merchantEvidenceFromSearch(result: AssistantMerchantResult): MerchantEv
     isNew: result.isNew,
     openNow: result.openNow,
     ...(result.distanceMeters !== undefined && { distanceMeters: result.distanceMeters }),
+    ...(result.signals && { signals: result.signals }),
   };
 }
 
@@ -87,10 +93,14 @@ function merchantEvidenceFromMenu(result: AssistantMenuItemResult): MerchantEvid
       openNow: result.merchant.openNow,
     }),
     ...(result.distanceMeters !== undefined && { distanceMeters: result.distanceMeters }),
+    ...(result.signals && { signals: result.signals }),
   };
 }
 
-function merchantEvidenceFromProfile(result: AssistantMerchantProfile): MerchantEvidence {
+function merchantEvidenceFromProfile(
+  result: AssistantMerchantProfile,
+  signals?: AssistantRecommendationSignals,
+): MerchantEvidence {
   return {
     merchantId: result.merchantId,
     slug: result.slug,
@@ -103,13 +113,62 @@ function merchantEvidenceFromProfile(result: AssistantMerchantProfile): Merchant
     isNew: result.isNew,
     openNow: result.openNow,
     ...(result.distanceMeters !== undefined && { distanceMeters: result.distanceMeters }),
+    ...(signals && { signals }),
+  };
+}
+
+function merchantEvidenceFromReward(result: AssistantRewardResult): MerchantEvidence {
+  return {
+    merchantId: result.merchantId,
+    slug: result.merchantSlug,
+    name: result.merchantName,
+    href: `/comercios/${encodeURIComponent(result.merchantSlug)}`,
+    typeSlug: result.merchantTypeSlug,
+    signals: {
+      featuredReward: {
+        name: result.name,
+        stampCost: result.stampCost,
+      },
+    },
+  };
+}
+
+function mergeSignals(
+  existing: AssistantRecommendationSignals | undefined,
+  incoming: AssistantRecommendationSignals | undefined,
+): AssistantRecommendationSignals | undefined {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+  return {
+    ...existing,
+    ...incoming,
+    ...(existing.dietaryTags || incoming.dietaryTags
+      ? {
+          dietaryTags: [
+            ...new Set([...(existing.dietaryTags ?? []), ...(incoming.dietaryTags ?? [])]),
+          ],
+        }
+      : {}),
+    ...(existing.verifiedTags || incoming.verifiedTags
+      ? {
+          verifiedTags: [
+            ...new Set([...(existing.verifiedTags ?? []), ...(incoming.verifiedTags ?? [])]),
+          ],
+        }
+      : {}),
+    ...(incoming.featuredReward || existing.featuredReward
+      ? { featuredReward: incoming.featuredReward ?? existing.featuredReward }
+      : {}),
   };
 }
 
 function addMerchant(evidence: Evidence, merchant: MerchantEvidence): void {
+  const previous = evidence.merchants.get(merchant.merchantId);
+  const mergedSignals = mergeSignals(previous?.signals, merchant.signals);
   evidence.merchants.set(merchant.merchantId, {
-    ...evidence.merchants.get(merchant.merchantId),
+    ...previous,
     ...merchant,
+    ...(mergedSignals && { signals: mergedSignals }),
   });
 }
 
@@ -118,9 +177,11 @@ function menuItemCard(
 ): NonNullable<AssistantRecommendationCard['menuItem']> {
   return {
     menuItemId: result.menuItemId,
+    ...(result.categoryName !== undefined && { categoryName: result.categoryName }),
     name: result.name,
     description: result.description,
     priceCents: result.priceCents,
+    ...(result.tags && result.tags.length > 0 && { tags: result.tags }),
     averageScore: result.averageScore,
     reviewCount: result.reviewCount,
     adjustedScore: result.adjustedScore,
@@ -142,7 +203,7 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
           addMerchant(evidence, merchantEvidenceFromSearch(result));
         }
         break;
-      case 'search_menu_items':
+      case 'search_dishes':
         for (const result of execution.result.results) {
           addMerchant(evidence, merchantEvidenceFromMenu(result));
           evidence.menuItems.set(result.menuItemId, {
@@ -151,24 +212,25 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
           });
         }
         break;
-      case 'search_reviews':
+      case 'search_review_insights':
         for (const result of execution.result.results) {
           evidence.reviews.set(result.reviewId, result);
         }
         break;
-      case 'get_merchant':
+      case 'get_merchant_details':
         if (execution.result.result) {
-          const { menuItems, ...profile } = execution.result.result;
-          addMerchant(evidence, merchantEvidenceFromProfile(profile));
-          for (const item of menuItems) {
+          const details = execution.result.result;
+          addMerchant(evidence, merchantEvidenceFromProfile(details, details.signals));
+          for (const item of details.menuItems) {
             evidence.menuItems.set(item.menuItemId, {
-              merchantId: profile.merchantId,
+              merchantId: details.merchantId,
               card: {
                 menuItemId: item.menuItemId,
                 categoryName: item.categoryName,
                 name: item.name,
                 description: item.description,
                 priceCents: item.priceCents,
+                ...(item.tags.length > 0 && { tags: item.tags }),
                 averageScore: item.averageScore,
                 reviewCount: item.reviewCount,
                 adjustedScore: item.adjustedScore,
@@ -176,6 +238,55 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
             });
           }
         }
+        break;
+      case 'get_menu':
+        if (execution.result.result) {
+          const { merchantId, menuItems } = execution.result.result;
+          for (const item of menuItems) {
+            evidence.menuItems.set(item.menuItemId, {
+              merchantId,
+              card: {
+                menuItemId: item.menuItemId,
+                categoryName: item.categoryName,
+                name: item.name,
+                description: item.description,
+                priceCents: item.priceCents,
+                ...(item.tags.length > 0 && { tags: item.tags }),
+                averageScore: item.averageScore,
+                reviewCount: item.reviewCount,
+                adjustedScore: item.adjustedScore,
+              },
+            });
+          }
+        }
+        break;
+      case 'compare_merchants':
+        for (const compared of execution.result.merchants) {
+          addMerchant(evidence, merchantEvidenceFromProfile(compared.profile, compared.signals));
+        }
+        break;
+      case 'find_rewards':
+        for (const reward of execution.result.results) {
+          addMerchant(evidence, merchantEvidenceFromReward(reward));
+          if (!evidence.menuItems.has(reward.menuItemId)) {
+            evidence.menuItems.set(reward.menuItemId, {
+              merchantId: reward.merchantId,
+              card: {
+                menuItemId: reward.menuItemId,
+                categoryName: reward.categoryName,
+                name: reward.menuItemName,
+                description: null,
+                priceCents: reward.menuItemPriceCents,
+                averageScore: reward.menuItemAverageScore ?? null,
+                reviewCount: reward.menuItemReviewCount ?? 0,
+                adjustedScore: reward.menuItemAdjustedScore ?? 0,
+              },
+            });
+          }
+        }
+        break;
+      case 'resolve_place':
+      case 'list_vocabulary':
         break;
     }
   }
@@ -233,37 +344,50 @@ function recommendationScore(card: AssistantRecommendationCard): number {
   return card.menuItem?.adjustedScore ?? card.adjustedScore ?? 0;
 }
 
-type PlanSort = ReturnType<typeof legacySortFromQuerySpec>;
+type RankedCardCandidate = RankableAssistantCandidate & { card: AssistantRecommendationCard };
 
-const byMerchantId = (first: AssistantRecommendationCard, second: AssistantRecommendationCard) =>
-  first.merchantId.localeCompare(second.merchantId);
+function toRankedCandidate(card: AssistantRecommendationCard): RankedCardCandidate {
+  const aspectScores: RankableAssistantCandidate['aspectScores'] = {};
+  if (card.signals?.ambienceScore !== undefined) aspectScores.ambience = card.signals.ambienceScore;
+  if (card.signals?.serviceScore !== undefined) aspectScores.service = card.signals.serviceScore;
+  if (card.signals?.valueScore !== undefined) aspectScores.valueForMoney = card.signals.valueScore;
 
-// Ordena las tarjetas según lo que pidió la pregunta. "relevance" respeta el orden del modelo: la
-// relevancia ya la resolvió la búsqueda. La distancia la pone el servidor en cada tarjeta.
-function sortCards(cards: AssistantRecommendationCard[], sort: PlanSort): void {
-  const price = (card: AssistantRecommendationCard, missing: number) =>
-    card.menuItem?.priceCents ?? missing;
-  if (sort === 'score') {
-    cards.sort(
-      (first, second) =>
-        recommendationScore(second) - recommendationScore(first) || byMerchantId(first, second),
-    );
-  } else if (sort === 'price_asc') {
-    cards.sort(
-      (first, second) =>
-        price(first, Infinity) - price(second, Infinity) || byMerchantId(first, second),
-    );
-  } else if (sort === 'price_desc') {
-    cards.sort(
-      (first, second) => price(second, -1) - price(first, -1) || byMerchantId(first, second),
-    );
-  } else if (sort === 'distance') {
-    const distance = (card: AssistantRecommendationCard) =>
-      card.distanceMeters ?? Number.POSITIVE_INFINITY;
-    cards.sort(
-      (first, second) => distance(first) - distance(second) || byMerchantId(first, second),
-    );
+  return {
+    id: card.merchantId,
+    adjustedScore: recommendationScore(card),
+    isNew: card.isNew,
+    priceCents: card.menuItem?.priceCents,
+    distanceMeters: card.distanceMeters,
+    aspectScores: Object.keys(aspectScores).length > 0 ? aspectScores : undefined,
+    recentReviews90d: card.signals?.recentReviews90d,
+    typicalWaitTime: card.signals?.typicalWaitTime,
+    hasReward: card.signals?.featuredReward !== undefined,
+    verifiedTags: card.signals?.verifiedTags,
+    card,
+  };
+}
+
+function sortCardsWithPlan(
+  cards: AssistantRecommendationCard[],
+  plan: AssistantQuerySpec,
+): AssistantRecommendationCard[] {
+  const primary = plan.sort[0];
+  const hasExplicitSort = primary !== undefined && primary.by !== 'relevance';
+  if (!hasExplicitSort && !plan.hard.near && plan.soft.length === 0) {
+    return cards;
   }
+  const sort =
+    plan.sort.length > 0
+      ? plan.sort
+      : plan.hard.near
+        ? [{ by: 'distance' as const, direction: 'asc' as const }]
+        : undefined;
+  return rankAssistantCandidates(cards.map(toRankedCandidate), {
+    sort,
+    soft: plan.soft,
+    near: plan.hard.near,
+    maxPriceCents: plan.hard.maxPriceCents,
+  }).map(({ card }) => card);
 }
 
 // Respaldo cuando no hay plan válido de la pregunta (#276): con plan, el orden lo decide el plan.
@@ -363,13 +487,18 @@ export function buildAssistantPresentation({
   }
   if (recommendations.length === 0) return abstention(Math.max(discarded, 1));
 
-  if (plan) sortCards(recommendations, legacySortFromQuerySpec(plan));
-  else if (shouldRankByScore(question)) sortCards(recommendations, 'score');
+  const ordered = plan
+    ? sortCardsWithPlan(recommendations, plan)
+    : shouldRankByScore(question)
+      ? rankAssistantCandidates(recommendations.map(toRankedCandidate), {
+          sort: [{ by: 'score', direction: 'desc' }],
+        }).map(({ card }) => card)
+      : recommendations;
 
   const criteria = planCriteria(plan);
   return {
     event: 'reply',
-    data: { message: REPLY_MESSAGE, recommendations, ...(criteria && { criteria }) },
+    data: { message: REPLY_MESSAGE, recommendations: ordered, ...(criteria && { criteria }) },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,
   };

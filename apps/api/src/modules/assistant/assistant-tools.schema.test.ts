@@ -58,7 +58,8 @@ describe('relaxJsonSchema', () => {
     }
   });
 
-  it('se puede aplicar a las cuatro herramientas del asistente', () => {
+  it('se puede aplicar a las nueve herramientas del asistente', () => {
+    expect(ASSISTANT_TOOL_DEFINITIONS).toHaveLength(9);
     for (const definition of ASSISTANT_TOOL_DEFINITIONS) {
       const relaxed = relaxJsonSchema(z.toJSONSchema(definition.parameters)) as { type: string };
       expect(relaxed.type).toBe('object');

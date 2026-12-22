@@ -104,6 +104,8 @@ import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.
 import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
 import { createRedemptionCancellationRepository } from './modules/redemptions/redemptions-cancellation.repository.ts';
 import { createRedemptionCancellationService } from './modules/redemptions/redemptions-cancellation.service.ts';
+import { createRedemptionsAssistantRepository } from './modules/redemptions/redemptions-assistant.repository.ts';
+import { createRedemptionsAssistantService } from './modules/redemptions/redemptions-assistant.service.ts';
 import { createCashierRedemptionRepository } from './modules/redemptions/redemptions-cashier.repository.ts';
 import { createCashierRedemptionsRouter } from './modules/redemptions/redemptions-cashier.routes.ts';
 import { createCashierRedemptionService } from './modules/redemptions/redemptions-cashier.service.ts';
@@ -315,34 +317,30 @@ const reviewsAssistantService = createReviewsAssistantService({
   repository: createReviewsAssistantRepository(db),
   embedQuery: (query) => passageEmbedder.embedQuery(query),
 });
+const redemptionsAssistantService = createRedemptionsAssistantService({
+  repository: createRedemptionsAssistantRepository(db),
+});
+const assistantCatalogService = createAssistantCatalogService({
+  repository: createAssistantCatalogRepository(db),
+});
 const assistantSearchService = createAssistantSearchService({
   menu: menuAssistantService,
   merchants: merchantAssistantService,
+  reviews: reviewsAssistantService,
+  redemptions: redemptionsAssistantService,
+  catalog: assistantCatalogService,
 });
-const assistantTools = createAssistantTools(
-  {
-    ...assistantSearchService,
-    searchReviews: (input) =>
-      reviewsAssistantService.search({
-        query: input.query,
-        limit: input.limit,
-        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
-      }),
-    getMerchantProfile: (merchantId) => merchantAssistantService.getPublicSummary(merchantId),
-    getMerchantMenu: (merchantId) => menuAssistantService.getAvailableByMerchant(merchantId),
-  },
-  {
-    onToolError: (tool, error) =>
-      logger.warn(
-        {
-          event: 'assistant.tool_failed',
-          tool,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-        },
-        'Falló una herramienta del asistente',
-      ),
-  },
-);
+const assistantTools = createAssistantTools(assistantSearchService, {
+  onToolError: (tool, error) =>
+    logger.warn(
+      {
+        event: 'assistant.tool_failed',
+        tool,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló una herramienta del asistente',
+    ),
+});
 // Sin proveedores configurados con clave, el bucle responde "no disponible".
 const assistantProviderChain =
   env.ASSISTANT_PROVIDER_CHAIN.length > 0
@@ -358,9 +356,6 @@ const assistantPlanCacheService = createAssistantPlanCacheService({
   repository: createAssistantPlanCacheRepository(db),
   embedQuery: (query) => passageEmbedder.embedQuery(query),
   logger,
-});
-const assistantCatalogService = createAssistantCatalogService({
-  repository: createAssistantCatalogRepository(db),
 });
 const assistantQueryUnderstandingService = createAssistantQueryUnderstandingService({
   catalog: assistantCatalogService,

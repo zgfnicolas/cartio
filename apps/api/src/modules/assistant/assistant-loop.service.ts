@@ -17,6 +17,7 @@ import {
   createErrorToolResult,
   FINAL_COMPLETION_TOKENS,
   fitsContext,
+  MAX_LOOP_TOKENS,
   MAX_TOOL_ROUNDS,
   parseAnswer,
   PLAN_COMPLETION_TOKENS,
@@ -307,10 +308,11 @@ export function createAssistantLoopService({
         requested ?? (planning && hasPatch ? fallbackQuerySpec(input.question) : undefined);
       const plan = base && hasPatch ? applyQuerySpecPatch(base, patch) : base;
       if (plan) result.plan = plan;
-      // RN-30, RN-31: si la especificación pide cercanía o distancia y falta la ubicación, cortamos
-      // antes de repreguntar o gastar más rondas en el proveedor.
+      // RN-30, RN-31: si la especificación pide cercanía sin zona fija o distancia y falta la ubicación,
+      // cortamos antes de repreguntar o gastar más rondas en el proveedor.
       if (
         plan &&
+        !plan.hard.placeSlug &&
         (plan.hard.near || legacySortFromQuerySpec(plan) === 'distance') &&
         !input.location
       ) {
@@ -340,7 +342,7 @@ export function createAssistantLoopService({
           result.answer = { answerable: false, message: '', recommendations: [] };
           return result;
         }
-        // RN-31: esta es la primera de las tres rondas; la ejecuta el servidor, no el modelo.
+        // RN-31: esta es la primera de las rondas del bucle; la ejecuta el servidor, no el modelo.
         await loop.beginStep();
         const modelValue = await loop.runServerCall(planned.name, planned.arguments, history);
         history.push(
@@ -370,8 +372,17 @@ export function createAssistantLoopService({
         firstModelRound = result.rounds;
         // Con resultados no hace falta otra ronda: se ahorra una llamada al modelo.
         const outcome = result.toolResults.at(-1);
-        const resultCount =
-          outcome?.ok && 'results' in outcome.result ? outcome.result.results.length : 1;
+        const resultCount = !outcome?.ok
+          ? 0
+          : 'results' in outcome.result
+            ? outcome.result.results.length
+            : 'merchants' in outcome.result
+              ? outcome.result.merchants.length
+              : 'result' in outcome.result
+                ? outcome.result.result
+                  ? 1
+                  : 0
+                : 1;
         if (
           !needsQuerySpecRefinement(plan, resultCount, result.toolFailures || outcome?.ok === false)
         ) {
@@ -380,14 +391,25 @@ export function createAssistantLoopService({
       }
 
       const remainingRounds = MAX_TOOL_ROUNDS - firstModelRound;
-      if (remainingRounds > 0) {
+      const priorTokens = result.usage.promptTokens + result.usage.completionTokens;
+      if (remainingRounds > 0 && priorTokens < MAX_LOOP_TOKENS) {
         await call({
           system: ASSISTANT_SYSTEM_PROMPT,
           messages: history,
           tools: loop.tools,
           toolChoice: 'auto',
-          // El tope de rondas: AI SDK corta antes si el modelo no pide más herramientas.
-          stopWhen: isStepCount(remainingRounds),
+          // El tope de rondas y tokens (RN-31): AI SDK corta antes si el modelo no pide más herramientas.
+          stopWhen: [
+            isStepCount(remainingRounds),
+            ({ steps }) =>
+              priorTokens +
+                steps.reduce(
+                  (sum, step) =>
+                    sum + (step.usage.inputTokens ?? 0) + (step.usage.outputTokens ?? 0),
+                  0,
+                ) >=
+              MAX_LOOP_TOKENS,
+          ],
           toolCallConcurrency: 1,
           maxOutputTokens: TOOL_COMPLETION_TOKENS,
           providerOptions: { groq: { parallelToolCalls: false } },

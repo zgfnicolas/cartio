@@ -65,12 +65,31 @@ describe('formatCriteria', () => {
     );
   });
 
-  it('el orden por precio y los kinds sin filtros', () => {
+  it('el orden por precio, los nuevos criterios y los kinds sin filtros', () => {
     expect(formatCriteria({ kind: 'dish', sort: 'price_asc' })).toBe(
       'Busqué platos ordenados del más barato al más caro',
     );
     expect(formatCriteria({ kind: 'reviews' })).toBe('Busqué reseñas');
     expect(formatCriteria({ kind: 'merchant_info' })).toBe('Busqué un comercio');
+    expect(
+      formatCriteria({
+        kind: 'reward',
+        dietaryTags: ['vegan', 'gluten_free'],
+        maxSpendPerPersonCents: 1_500_000,
+        hasReward: true,
+        isNew: true,
+        occasion: 'family',
+        mealTime: 'afternoon_snack',
+        serviceMode: 'dine_in',
+        maxWaitTime: 'under_10',
+        sort: 'popularity',
+      }),
+    ).toBe(
+      'Busqué recompensas con opciones vegano y sin TACC de hasta $ 15.000 por persona con recompensas activas nuevos en Cartio para ir en familia para merienda con modalidad en el comercio con espera de menos de 10 min ordenados por popularidad',
+    );
+    expect(formatCriteria({ kind: 'compare', sort: 'wait_time' })).toBe(
+      'Busqué comercios para comparar ordenados por menor espera',
+    );
   });
 
   it('sin criterios no hay resumen', () => {
@@ -139,5 +158,102 @@ describe('formatHighlights', () => {
 
   it('sin motivos no hay nada que mostrar', () => {
     expect(formatHighlights(card())).toEqual([]);
+  });
+
+  it('rn30 formatea los 11 motivos ampliados solo cuando tienen respaldo en la tarjeta', () => {
+    const rich = card({
+      isNew: true,
+      highlights: [
+        'dietary',
+        'ambience',
+        'service',
+        'speed',
+        'value',
+        'portions',
+        'family',
+        'work',
+        'reward',
+        'popular',
+        'new',
+      ],
+      menuItem: {
+        menuItemId: 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+        name: 'Tostón de palta',
+        description: null,
+        priceCents: 450_000,
+        tags: ['vegan', 'gluten_free'],
+        averageScore: 4.5,
+        reviewCount: 6,
+        adjustedScore: 4.3,
+      },
+      signals: {
+        ambienceScore: 4.5,
+        serviceScore: 4.2,
+        valueScore: 4.1,
+        typicalWaitTime: 'under_10',
+        featuredReward: { name: 'Cortado gratis', stampCost: 1 },
+        recentReviews90d: 8,
+        verifiedTags: ['generous_portions', 'family_friendly', 'work_friendly'],
+      },
+    });
+
+    expect(formatHighlights(rich).map(({ text }) => text)).toEqual([
+      'Vegano · Sin TACC',
+      'Ambiente 4,5',
+      'Atención 4,2',
+      'Espera: Menos de 10 min',
+      'Precio-calidad 4,1',
+      'Porciones abundantes',
+      'Ideal para ir en familia',
+      'Apto para trabajar',
+      'Recompensa: Cortado gratis (1 sello)',
+      'Muy elegido recientemente',
+      'Nuevo en Cartio',
+    ]);
+
+    expect(
+      formatHighlights(
+        card({
+          highlights: ['dietary'],
+          menuItem: {
+            menuItemId: 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+            name: 'Bife de chorizo',
+            description: null,
+            priceCents: 950_000,
+            tags: [],
+            averageScore: 4.6,
+            reviewCount: 5,
+            adjustedScore: 4.4,
+          },
+          signals: { dietaryTags: ['vegan', 'gluten_free'] },
+        }),
+      ),
+    ).toEqual([]);
+
+    const unverified = card({
+      isNew: false,
+      highlights: [
+        'dietary',
+        'ambience',
+        'service',
+        'speed',
+        'value',
+        'portions',
+        'family',
+        'work',
+        'reward',
+        'popular',
+        'new',
+      ],
+      signals: {
+        ambienceScore: 3.9,
+        serviceScore: 3.8,
+        valueScore: 3.5,
+        typicalWaitTime: 'from_20_to_40',
+        recentReviews90d: 4,
+        verifiedTags: [],
+      },
+    });
+    expect(formatHighlights(unverified)).toEqual([]);
   });
 });

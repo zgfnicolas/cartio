@@ -24,6 +24,43 @@ export type CandidateRankings<Candidate extends RankableCandidate> = {
   fuzzy: readonly Candidate[];
 };
 
+export type RankedCandidateWithScore<Candidate extends RankableCandidate> = {
+  item: Candidate;
+  relevanceScore: number;
+};
+
+/**
+ * Une los rankings con RRF y devuelve también el puntaje normalizado en `(0..1]` para el ranking
+ * multicriterio del agente (`#332`, D8).
+ */
+export function rankCandidatesWithRelevance<Candidate extends RankableCandidate>(
+  { semantic, lexical, fuzzy }: CandidateRankings<Candidate>,
+  minSimilarity: number = SEMANTIC_MIN_SIMILARITY,
+): RankedCandidateWithScore<Candidate>[] {
+  const relevantSemantic = semantic.filter(
+    (candidate) =>
+      candidate.cosineDistance !== null && 1 - candidate.cosineDistance >= minSimilarity,
+  );
+
+  const fused = fuseRankings(
+    [relevantSemantic, lexical, fuzzy],
+    (candidate) => candidate.menuItemId,
+    // La similitud se informa si algún ranking la calculó.
+    (current, incoming) =>
+      current.cosineDistance === null && incoming.cosineDistance !== null ? incoming : current,
+  ).toSorted(
+    (first, second) =>
+      second.score - first.score ||
+      second.item.adjustedScore - first.item.adjustedScore ||
+      first.item.menuItemId.localeCompare(second.item.menuItemId),
+  );
+  const maxScore = fused[0]?.score ?? 0;
+  return fused.map(({ item, score }) => ({
+    item,
+    relevanceScore: maxScore > 0 ? score / maxScore : 0,
+  }));
+}
+
 /**
  * Une los rankings con RRF.
  *
@@ -34,28 +71,10 @@ export type CandidateRankings<Candidate extends RankableCandidate> = {
  *   final, el id, para que el resultado no cambie entre corridas.
  */
 export function rankCandidates<Candidate extends RankableCandidate>(
-  { semantic, lexical, fuzzy }: CandidateRankings<Candidate>,
+  rankings: CandidateRankings<Candidate>,
   minSimilarity: number = SEMANTIC_MIN_SIMILARITY,
 ): Candidate[] {
-  const relevantSemantic = semantic.filter(
-    (candidate) =>
-      candidate.cosineDistance !== null && 1 - candidate.cosineDistance >= minSimilarity,
-  );
-
-  return fuseRankings(
-    [relevantSemantic, lexical, fuzzy],
-    (candidate) => candidate.menuItemId,
-    // La similitud se informa si algún ranking la calculó.
-    (current, incoming) =>
-      current.cosineDistance === null && incoming.cosineDistance !== null ? incoming : current,
-  )
-    .toSorted(
-      (first, second) =>
-        second.score - first.score ||
-        second.item.adjustedScore - first.item.adjustedScore ||
-        first.item.menuItemId.localeCompare(second.item.menuItemId),
-    )
-    .map(({ item }) => item);
+  return rankCandidatesWithRelevance(rankings, minSimilarity).map(({ item }) => item);
 }
 
 export const MENU_SORTS = ['relevance', 'price_asc', 'price_desc', 'score', 'distance'] as const;

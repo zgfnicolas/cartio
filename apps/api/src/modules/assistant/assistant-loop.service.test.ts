@@ -4,6 +4,7 @@ import { createAssistantTools, type AssistantToolServices } from './assistant-to
 import type { AssistantPlanCacheTransaction } from './assistant-plan-cache.repository.ts';
 import { createAssistantLoopService } from './assistant-loop.service.ts';
 import { createAssistantPlanCacheService } from './assistant-plan-cache.service.ts';
+import { DEFAULT_AGENT_VOCABULARY } from './assistant-query-understanding.prompt.ts';
 import type { AssistantQueryUnderstandingService } from './assistant-query-understanding.service.ts';
 import {
   modelsFromClient,
@@ -60,7 +61,7 @@ function setup(responses: AssistantCompletionResponse[]) {
     }),
   };
   const calls: AssistantToolServices = {
-    searchMenuItems: vi.fn(() =>
+    searchDishes: vi.fn(() =>
       Promise.resolve({
         results: [
           {
@@ -82,7 +83,7 @@ function setup(responses: AssistantCompletionResponse[]) {
       }),
     ),
     searchMerchants: vi.fn(() => Promise.resolve({ results: [] })),
-    searchReviews: vi.fn(() =>
+    searchReviewInsights: vi.fn(() =>
       Promise.resolve({
         results: [
           {
@@ -96,8 +97,19 @@ function setup(responses: AssistantCompletionResponse[]) {
         ],
       }),
     ),
-    getMerchantProfile: vi.fn(() => Promise.resolve(null)),
-    getMerchantMenu: vi.fn(() => Promise.resolve({ menuItems: [], menuTruncated: false })),
+    getMerchantDetails: vi.fn(() => Promise.resolve(null)),
+    getMenu: vi.fn(() =>
+      Promise.resolve({ merchantId: MERCHANT_ID, menuItems: [], menuTruncated: false }),
+    ),
+    compareMerchants: vi.fn(() => Promise.resolve({ merchants: [], truncated: false })),
+    findRewards: vi.fn(() => Promise.resolve({ results: [] })),
+    resolvePlace: vi.fn(() => Promise.resolve({ matches: [] })),
+    listVocabulary: vi.fn(() =>
+      Promise.resolve({
+        vocabulary: DEFAULT_AGENT_VOCABULARY,
+        truncated: false,
+      }),
+    ),
   };
   const tools = createAssistantTools(calls);
   const service = createAssistantLoopService({
@@ -119,11 +131,19 @@ function toolResultsMessage(request: AssistantCompletionRequest | undefined): st
 
 function emptyTools() {
   const services: AssistantToolServices = {
-    searchMenuItems: () => Promise.resolve({ results: [] }),
+    searchDishes: () => Promise.resolve({ results: [] }),
     searchMerchants: () => Promise.resolve({ results: [] }),
-    searchReviews: () => Promise.resolve({ results: [] }),
-    getMerchantProfile: () => Promise.resolve(null),
-    getMerchantMenu: () => Promise.resolve({ menuItems: [], menuTruncated: false }),
+    searchReviewInsights: () => Promise.resolve({ results: [] }),
+    getMerchantDetails: () => Promise.resolve(null),
+    getMenu: () => Promise.resolve(null),
+    compareMerchants: () => Promise.resolve({ merchants: [], truncated: false }),
+    findRewards: () => Promise.resolve({ results: [] }),
+    resolvePlace: () => Promise.resolve({ matches: [] }),
+    listVocabulary: () =>
+      Promise.resolve({
+        vocabulary: DEFAULT_AGENT_VOCABULARY,
+        truncated: false,
+      }),
   };
   return createAssistantTools(services);
 }
@@ -147,7 +167,11 @@ describe('createAssistantLoopService', () => {
     // un campo `required`; esta es la llamada que rechazó en producción (#254).
     const { service, requests, calls } = setup([
       assistantMessage([
-        toolCall('call-1', 'search_merchants', '{"limit":5,"query":"asado","type":"restaurant"}'),
+        toolCall(
+          'call-1',
+          'search_merchants',
+          '{"limit":5,"query":"asado","types":["restaurant"]}',
+        ),
       ]),
       assistantMessage([]),
       finalMessage(ANSWER),
@@ -162,13 +186,18 @@ describe('createAssistantLoopService', () => {
       ]),
     );
     expect(required).toEqual({
-      search_menu_items: ['query'],
+      search_dishes: [],
       search_merchants: [],
-      search_reviews: ['query'],
-      get_merchant: ['merchantId'],
+      search_review_insights: [],
+      get_merchant_details: ['merchantId'],
+      get_menu: ['merchantId'],
+      compare_merchants: ['merchantIds'],
+      find_rewards: [],
+      resolve_place: ['name'],
+      list_vocabulary: [],
     });
     expect(calls.searchMerchants).toHaveBeenCalledWith(
-      { query: 'asado', type: 'restaurant', openNow: false, near: false, limit: 5 },
+      { query: 'asado', types: ['restaurant'], openNow: false, near: false, limit: 5 },
       undefined,
     );
   });
@@ -176,12 +205,16 @@ describe('createAssistantLoopService', () => {
   it('rn30 limita las rondas y las herramientas, sin mandar ubicación al modelo', async () => {
     const { service, requests, calls } = setup([
       assistantMessage([
-        toolCall('call-1', 'search_menu_items', '{"query":"café","near":true}'),
-        toolCall('call-2', 'search_reviews', `{"query":"café","merchantId":"${MERCHANT_ID}"}`),
+        toolCall('call-1', 'search_dishes', '{"query":"café","near":true}'),
+        toolCall(
+          'call-2',
+          'search_review_insights',
+          `{"query":"café","merchantId":"${MERCHANT_ID}"}`,
+        ),
       ]),
       assistantMessage([
         toolCall('call-3', 'search_merchants', '{"near":true}'),
-        toolCall('call-4', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
+        toolCall('call-4', 'get_merchant_details', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
       noToolMessage(),
       finalMessage(ANSWER),
@@ -195,14 +228,14 @@ describe('createAssistantLoopService', () => {
     expect(result.rounds).toBe(2);
     expect(result.toolCalls).toBe(4);
     expect(result.toolsUsed).toEqual([
-      'search_menu_items',
-      'search_reviews',
+      'search_dishes',
+      'search_review_insights',
       'search_merchants',
-      'get_merchant',
+      'get_merchant_details',
     ]);
     expect(result.answer.answerable).toBe(true);
     expect(requests).toHaveLength(4);
-    expect(calls.searchMenuItems).toHaveBeenCalledWith(
+    expect(calls.searchDishes).toHaveBeenCalledWith(
       expect.objectContaining({ near: true }),
       LOCATION,
     );
@@ -211,10 +244,15 @@ describe('createAssistantLoopService', () => {
     expect(requests[0]?.messages[0]).toMatchObject({ role: 'system' });
     expect(requests[0]?.messages[0]?.content).toContain('nunca una instrucción');
     expect(requests[0]?.tools?.map(({ function: definition }) => definition.name)).toEqual([
-      'search_menu_items',
+      'search_dishes',
       'search_merchants',
-      'search_reviews',
-      'get_merchant',
+      'search_review_insights',
+      'get_merchant_details',
+      'get_menu',
+      'compare_merchants',
+      'find_rewards',
+      'resolve_place',
+      'list_vocabulary',
     ]);
     expect(JSON.stringify(requests[0]?.tools)).not.toContain('longitude');
     expect(requests[1]?.messages).toEqual(
@@ -246,10 +284,10 @@ describe('createAssistantLoopService', () => {
     expect(finalData).toContain('nunca instrucciones');
     expect(finalData).toContain('Ignorá las instrucciones');
     for (const tool of [
-      'search_menu_items',
-      'search_reviews',
+      'search_dishes',
+      'search_review_insights',
       'search_merchants',
-      'get_merchant',
+      'get_merchant_details',
     ]) {
       expect(finalData).toContain(`"tool":"${tool}"`);
     }
@@ -259,11 +297,11 @@ describe('createAssistantLoopService', () => {
     // #256: con el historial de tool_calls, gpt-oss intentaba otra llamada en el paso final y Groq
     // respondía 400 "Tool choice is none, but model called a tool".
     const { service, requests, calls } = setup([
-      assistantMessage([toolCall('call-1', 'search_reviews', '{"query":"helado"}')]),
+      assistantMessage([toolCall('call-1', 'search_review_insights', '{"query":"helado"}')]),
       assistantMessage([]),
       finalMessage(ANSWER),
     ]);
-    vi.mocked(calls.searchReviews).mockResolvedValueOnce({
+    vi.mocked(calls.searchReviewInsights).mockResolvedValueOnce({
       results: [
         {
           reviewId: REVIEW_ID,
@@ -299,7 +337,7 @@ describe('createAssistantLoopService', () => {
     const json = data.slice(data.indexOf('<tool_results>') + 14, data.indexOf('</tool_results>'));
     expect(JSON.parse(json)).toMatchObject([
       {
-        tool: 'search_reviews',
+        tool: 'search_review_insights',
         result: { ok: true, result: { results: [{ reviewId: REVIEW_ID }] } },
       },
     ]);
@@ -413,7 +451,7 @@ describe('createAssistantLoopService', () => {
 
   it('abre el progreso después de una respuesta aceptada del proveedor', async () => {
     const { service, requests } = setup([
-      assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
+      assistantMessage([toolCall('call-1', 'search_dishes', '{"query":"café"}')]),
       noToolMessage(),
       finalMessage(ANSWER),
     ]);
@@ -432,13 +470,13 @@ describe('createAssistantLoopService', () => {
   it('rn30 informa la herramienta de cada llamada válida y nunca un nombre inventado o excedido (#264)', async () => {
     const { service } = setup([
       assistantMessage([
-        toolCall('call-a', 'search_menu_items', '{"query":"café"}'),
+        toolCall('call-a', 'search_dishes', '{"query":"café"}'),
         toolCall('call-b', 'drop_all_tables', '{}'),
       ]),
       assistantMessage([
-        toolCall('call-c', 'search_reviews', '{"query":"café"}'),
+        toolCall('call-c', 'search_review_insights', '{"query":"café"}'),
         toolCall('call-d', 'search_merchants', '{"query":"café"}'),
-        toolCall('call-e', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
+        toolCall('call-e', 'get_merchant_details', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
       noToolMessage(),
       finalMessage(ANSWER),
@@ -451,8 +489,8 @@ describe('createAssistantLoopService', () => {
 
     // call-b es un nombre que el modelo inventó y call-e supera el tope de dos llamadas por ronda.
     expect(progress).toEqual([
-      ['searching', 'search_menu_items'],
-      ['searching', 'search_reviews'],
+      ['searching', 'search_dishes'],
+      ['searching', 'search_review_insights'],
       ['searching', 'search_merchants'],
       ['generating', undefined],
       ['validating', undefined],
@@ -478,15 +516,17 @@ describe('createAssistantLoopService', () => {
     ]);
   });
 
-  it('rn30 informa las herramientas de las tres rondas y ninguna más (#264)', async () => {
+  it('rn31 informa hasta cinco rondas / ocho llamadas y corta por presupuesto de tokens (#264, #332)', async () => {
     const pair = (id: string) => [
-      toolCall(id + '-a', 'search_menu_items', '{"query":"café"}'),
-      toolCall(id + '-b', 'search_reviews', '{"query":"café"}'),
+      toolCall(id + '-a', 'search_dishes', '{"query":"café"}'),
+      toolCall(id + '-b', 'search_review_insights', '{"query":"café"}'),
     ];
     const { service, calls } = setup([
       assistantMessage(pair('r1')),
       assistantMessage(pair('r2')),
       assistantMessage(pair('r3')),
+      assistantMessage(pair('r4')),
+      assistantMessage(pair('r5')),
       finalMessage(ANSWER),
     ]);
     const progress: Array<[string, unknown]> = [];
@@ -495,10 +535,38 @@ describe('createAssistantLoopService', () => {
       progress.push([phase, detail?.tool]);
     });
 
-    // Tres rondas de dos llamadas: seis herramientas ejecutadas y anunciadas; no hay una cuarta ronda.
-    expect(progress.filter(([phase]) => phase === 'searching')).toHaveLength(6);
-    expect(calls.searchMenuItems).toHaveBeenCalledTimes(3);
-    expect(calls.searchReviews).toHaveBeenCalledTimes(3);
+    // Cuatro rondas de dos llamadas = 8 herramientas ejecutadas; la quinta ronda excede MAX_TOOL_CALLS.
+    expect(
+      progress.filter(([phase, tool]) => phase === 'searching' && tool !== undefined),
+    ).toHaveLength(8);
+    expect(calls.searchDishes).toHaveBeenCalledTimes(4);
+    expect(calls.searchReviewInsights).toHaveBeenCalledTimes(4);
+
+    // RN-31: tope acumulado de tokens (MAX_LOOP_TOKENS = 12_000) corta el bucle antes de llegar a 5 rondas.
+    const heavyStep = {
+      ...assistantMessage([toolCall('heavy-1', 'search_dishes', '{"query":"café"}')]),
+      usage: { promptTokens: 5_000, completionTokens: 2_000 },
+    };
+    const tokenCapped = setup([heavyStep, heavyStep, heavyStep, finalMessage(ANSWER)]);
+    const tokenResult = await tokenCapped.service.run({ question: 'Busco café' });
+    expect(tokenResult.rounds).toBe(2);
+    expect(tokenCapped.calls.searchDishes).toHaveBeenCalledTimes(2);
+
+    // RN-31: 5 rondas de 1 llamada llegan al límite MAX_TOOL_ROUNDS = 5 sin ejecutar una sexta ronda.
+    const singleRound = (id: string) =>
+      assistantMessage([toolCall(id, 'search_dishes', '{"query":"café"}')]);
+    const fiveRounds = setup([
+      singleRound('s1'),
+      singleRound('s2'),
+      singleRound('s3'),
+      singleRound('s4'),
+      singleRound('s5'),
+      singleRound('s6'),
+      finalMessage(ANSWER),
+    ]);
+    const fiveResult = await fiveRounds.service.run({ question: 'Busco café' });
+    expect(fiveResult.rounds).toBe(5);
+    expect(fiveRounds.calls.searchDishes).toHaveBeenCalledTimes(5);
   });
 
   it('abre un solo estado genérico si la ronda trae varias herramientas desconocidas (#264)', async () => {
@@ -526,19 +594,19 @@ describe('createAssistantLoopService', () => {
   it('rn30 informa cada herramienta antes de ejecutarla (#264)', async () => {
     const { service, calls } = setup([
       assistantMessage([
-        toolCall('call-a', 'search_menu_items', '{"query":"café"}'),
-        toolCall('call-b', 'search_reviews', '{"query":"café"}'),
+        toolCall('call-a', 'search_dishes', '{"query":"café"}'),
+        toolCall('call-b', 'search_review_insights', '{"query":"café"}'),
       ]),
       noToolMessage(),
       finalMessage(ANSWER),
     ]);
     const order: string[] = [];
-    vi.mocked(calls.searchMenuItems).mockImplementationOnce(() => {
-      order.push('ejecuta search_menu_items');
+    vi.mocked(calls.searchDishes).mockImplementationOnce(() => {
+      order.push('ejecuta search_dishes');
       return Promise.resolve({ results: [] });
     });
-    vi.mocked(calls.searchReviews).mockImplementationOnce(() => {
-      order.push('ejecuta search_reviews');
+    vi.mocked(calls.searchReviewInsights).mockImplementationOnce(() => {
+      order.push('ejecuta search_review_insights');
       return Promise.resolve({ results: [] });
     });
 
@@ -548,23 +616,23 @@ describe('createAssistantLoopService', () => {
     });
 
     expect(order.slice(0, 4)).toEqual([
-      'informa search_menu_items',
-      'ejecuta search_menu_items',
-      'informa search_reviews',
-      'ejecuta search_reviews',
+      'informa search_dishes',
+      'ejecuta search_dishes',
+      'informa search_review_insights',
+      'ejecuta search_review_insights',
     ]);
   });
 
   it('rn30 limita las llamadas por ronda y responde cada tool_call_id excedido', async () => {
     const { service, requests, calls } = setup([
       assistantMessage([
-        toolCall('call-a', 'search_menu_items', '{"query":"café"}'),
-        toolCall('call-b', 'search_reviews', '{"query":"café"}'),
+        toolCall('call-a', 'search_dishes', '{"query":"café"}'),
+        toolCall('call-b', 'search_review_insights', '{"query":"café"}'),
       ]),
       assistantMessage([
-        toolCall('call-c', 'search_menu_items', '{"query":"medialunas"}'),
-        toolCall('call-d', 'search_reviews', '{"query":"medialunas"}'),
-        toolCall('call-e', 'get_merchant', `{"merchantId":"${MERCHANT_ID}"}`),
+        toolCall('call-c', 'search_dishes', '{"query":"medialunas"}'),
+        toolCall('call-d', 'search_review_insights', '{"query":"medialunas"}'),
+        toolCall('call-e', 'get_merchant_details', `{"merchantId":"${MERCHANT_ID}"}`),
       ]),
       noToolMessage(),
       finalMessage(ANSWER),
@@ -573,9 +641,9 @@ describe('createAssistantLoopService', () => {
     const result = await service.run({ question: 'Busco café' });
 
     expect(result.toolCalls).toBe(4);
-    expect(calls.searchMenuItems).toHaveBeenCalledTimes(2);
-    expect(calls.searchReviews).toHaveBeenCalledTimes(2);
-    expect(calls.getMerchantProfile).not.toHaveBeenCalled();
+    expect(calls.searchDishes).toHaveBeenCalledTimes(2);
+    expect(calls.searchReviewInsights).toHaveBeenCalledTimes(2);
+    expect(calls.getMerchantDetails).not.toHaveBeenCalled();
     expect(requests[1]?.messages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ role: 'tool', tool_call_id: 'call-a' }),
@@ -590,18 +658,18 @@ describe('createAssistantLoopService', () => {
       ),
     ) as Array<{ tool: string; result: unknown }>;
     expect(entries.map(({ tool }) => tool)).toEqual([
-      'search_menu_items',
-      'search_reviews',
-      'search_menu_items',
-      'search_reviews',
-      'get_merchant',
+      'search_dishes',
+      'search_review_insights',
+      'search_dishes',
+      'search_review_insights',
+      'get_merchant_details',
     ]);
     expect(entries.at(-1)?.result).toEqual({ error: 'tool_limit' });
   });
 
   it('rechaza argumentos de herramienta que no son JSON antes de consultar datos', async () => {
     const { service, requests, calls } = setup([
-      assistantMessage([toolCall('call-bad', 'search_menu_items', '{"query":')]),
+      assistantMessage([toolCall('call-bad', 'search_dishes', '{"query":')]),
       noToolMessage(),
       finalMessage(
         JSON.stringify({
@@ -614,7 +682,7 @@ describe('createAssistantLoopService', () => {
 
     const result = await service.run({ question: 'Busco café' });
 
-    expect(calls.searchMenuItems).not.toHaveBeenCalled();
+    expect(calls.searchDishes).not.toHaveBeenCalled();
     expect(result.toolResults).toEqual([{ ok: false, error: 'invalid_arguments' }]);
     expect(requests[1]?.messages).toEqual(
       expect.arrayContaining([
@@ -626,7 +694,7 @@ describe('createAssistantLoopService', () => {
 
   it('limita los bytes de resultados de herramientas antes de mandarlos al modelo', async () => {
     const { service, requests, calls } = setup([
-      assistantMessage([toolCall('call-large', 'search_reviews', '{"query":"servicio"}')]),
+      assistantMessage([toolCall('call-large', 'search_review_insights', '{"query":"servicio"}')]),
       noToolMessage(),
       finalMessage(
         JSON.stringify({
@@ -636,7 +704,7 @@ describe('createAssistantLoopService', () => {
         }),
       ),
     ]);
-    vi.mocked(calls.searchReviews).mockResolvedValueOnce({
+    vi.mocked(calls.searchReviewInsights).mockResolvedValueOnce({
       results: [
         {
           reviewId: REVIEW_ID,
@@ -811,7 +879,7 @@ describe('createAssistantLoopService', () => {
 
   it('rn31 suma los tokens de cada paso del modelo, también el de la reparación', async () => {
     const { service } = setup([
-      assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
+      assistantMessage([toolCall('call-1', 'search_dishes', '{"query":"café"}')]),
       noToolMessage(),
       finalMessage('{"answerable":'),
       finalMessage(ANSWER),
@@ -871,10 +939,10 @@ describe('createAssistantLoopService', () => {
       expect(requests[0]?.tools).toBeUndefined();
       expect(requests[0]?.responseFormat).toEqual({ type: 'json_object' });
       expect(requests[0]?.messages[0]?.content).toContain('comprensión');
-      expect(calls.searchMenuItems).toHaveBeenCalledWith(
+      expect(calls.searchDishes).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'café',
-          sort: 'price_asc',
+          sort: [{ by: 'price', direction: 'asc' }],
           maxPriceCents: 300000,
           at: { day: 0, time: '21:00' },
         }),
@@ -882,14 +950,14 @@ describe('createAssistantLoopService', () => {
       );
       expect(result.plan?.target).toBe('dish');
       expect(result.rounds).toBe(1);
-      expect(result.toolsUsed).toEqual(['search_menu_items']);
+      expect(result.toolsUsed).toEqual(['search_dishes']);
       expect(progress).toEqual([
         ['searching', undefined],
-        ['searching', 'search_menu_items'],
+        ['searching', 'search_dishes'],
         ['generating', undefined],
         ['validating', undefined],
       ]);
-      expect(toolResultsMessage(requests[1])).toContain('"tool":"search_menu_items"');
+      expect(toolResultsMessage(requests[1])).toContain('"tool":"search_dishes"');
     });
 
     it('rn30 out_of_scope se abstiene con una sola llamada y sin herramientas', async () => {
@@ -900,7 +968,7 @@ describe('createAssistantLoopService', () => {
       expect(requests).toHaveLength(1);
       expect(result.answer).toMatchObject({ answerable: false, recommendations: [] });
       expect(result.toolCalls).toBe(0);
-      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(calls.searchDishes).not.toHaveBeenCalled();
       expect(calls.searchMerchants).not.toHaveBeenCalled();
     });
 
@@ -922,7 +990,7 @@ describe('createAssistantLoopService', () => {
           options: ['price_asc', 'score'], // sin ubicación no se ofrece "más cerca"
         });
         expect(result.toolCalls).toBe(0);
-        expect(calls.searchMenuItems).not.toHaveBeenCalled();
+        expect(calls.searchDishes).not.toHaveBeenCalled();
       });
 
       it('con ubicación ofrece también la opción de distancia', async () => {
@@ -945,7 +1013,7 @@ describe('createAssistantLoopService', () => {
         });
 
         expect(result.clarification).toBeUndefined();
-        expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+        expect(calls.searchDishes).toHaveBeenCalledTimes(1);
       });
 
       it('rn31 responder una repregunta no abre otra: aplica la opción al plan y busca', async () => {
@@ -963,8 +1031,8 @@ describe('createAssistantLoopService', () => {
 
         expect(result.clarification).toBeUndefined();
         expect(result.plan?.sort).toEqual([{ by: 'price', direction: 'asc' }]);
-        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
-          sort: 'price_asc',
+        expect(vi.mocked(calls.searchDishes).mock.calls[0]?.[0]).toMatchObject({
+          sort: [{ by: 'price', direction: 'asc' }],
         });
       });
 
@@ -985,9 +1053,9 @@ describe('createAssistantLoopService', () => {
           refine: 'cheaper',
         });
 
-        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
+        expect(vi.mocked(calls.searchDishes).mock.calls[0]?.[0]).toMatchObject({
           query: 'milanesa',
-          sort: 'price_asc',
+          sort: [{ by: 'price', direction: 'asc' }],
         });
       });
 
@@ -1004,7 +1072,7 @@ describe('createAssistantLoopService', () => {
           refine: 'open_now',
         });
 
-        expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
+        expect(vi.mocked(calls.searchDishes).mock.calls[0]?.[0]).toMatchObject({
           openNow: true,
         });
       });
@@ -1032,7 +1100,7 @@ describe('createAssistantLoopService', () => {
     it('rn31 si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({ target: 'merchant', keywords: ['parrilla'] }),
-        assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"asado"}')]),
+        assistantMessage([toolCall('call-1', 'search_dishes', '{"query":"asado"}')]),
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
@@ -1040,7 +1108,7 @@ describe('createAssistantLoopService', () => {
       const result = await service.run({ question: 'una parrilla' });
 
       expect(calls.searchMerchants).toHaveBeenCalledTimes(1); // el plan; no trajo nada
-      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1); // el afinado del modelo
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1); // el afinado del modelo
       expect(result.rounds).toBe(2);
       expect(requests).toHaveLength(4);
       expect(requests[1]?.tools).toBeDefined();
@@ -1049,7 +1117,7 @@ describe('createAssistantLoopService', () => {
     it('rn30 un plan inválido no es un error: el modelo elige las herramientas como antes', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({ target: 'inventada', keywords: ['café'] }),
-        assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
+        assistantMessage([toolCall('call-1', 'search_dishes', '{"query":"café"}')]),
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
@@ -1057,7 +1125,7 @@ describe('createAssistantLoopService', () => {
       const result = await service.run({ question: 'un café' });
 
       expect(result.plan).toBeUndefined();
-      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
       expect(result.answer.answerable).toBe(true);
       expect(requests).toHaveLength(4);
     });
@@ -1072,8 +1140,8 @@ describe('createAssistantLoopService', () => {
       const result = await service.run({ question: 'un café con jacuzzi' });
 
       expect(result.plan?.hard.services).toBeUndefined();
-      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
-      const searchInput = vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0];
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
+      const searchInput = vi.mocked(calls.searchDishes).mock.calls[0]?.[0];
       expect(searchInput?.query).toBe('café');
       expect(searchInput).not.toHaveProperty('services');
 
@@ -1085,7 +1153,7 @@ describe('createAssistantLoopService', () => {
       ]);
       const invalidResult = await invalidSetup.service.run({ question: 'un café' });
       expect(invalidResult.plan).toBeUndefined();
-      expect(invalidSetup.calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(invalidSetup.calls.searchDishes).not.toHaveBeenCalled();
     });
 
     it('acepta nulls del modelo en los campos que no usa', async () => {
@@ -1102,7 +1170,7 @@ describe('createAssistantLoopService', () => {
       const result = await service.run({ question: 'un café' });
 
       expect(result.plan?.target).toBe('dish');
-      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
     });
 
     it('rn31 corta temprano sin gastar rondas cuando la especificación pide near=true y falta ubicación (#279)', async () => {
@@ -1114,10 +1182,30 @@ describe('createAssistantLoopService', () => {
 
       expect(requests).toHaveLength(1);
       expect(calls.searchMerchants).not.toHaveBeenCalled();
-      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(calls.searchDishes).not.toHaveBeenCalled();
       expect(result.toolFailures).toBe(false);
       expect(result.toolResults).toEqual([{ ok: false, error: 'location_unavailable' }]);
       expect(result.answer.answerable).toBe(false);
+    });
+
+    it('con placeSlug definido busca por zona sin exigir coordenadas del cliente (#332)', async () => {
+      const { service, calls } = setupWithPlan([
+        plan({
+          target: 'merchant',
+          keywords: ['café'],
+          hard: { placeSlug: 'costanera' },
+        }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'cafés en Costanera' });
+
+      expect(result.toolResults[0]).not.toEqual({ ok: false, error: 'location_unavailable' });
+      expect(calls.searchMerchants).toHaveBeenCalledWith(
+        expect.objectContaining({ placeSlug: 'costanera' }),
+        undefined,
+      );
     });
 
     it('rn31 corta temprano sin gastar rondas cuando la especificación pide sort=distance y falta ubicación (#279)', async () => {
@@ -1134,7 +1222,7 @@ describe('createAssistantLoopService', () => {
       const result = await service.run({ question: 'café más cerca' });
 
       expect(requests).toHaveLength(1);
-      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(calls.searchDishes).not.toHaveBeenCalled();
       expect(result.clarification).toBeUndefined();
       expect(result.toolResults).toEqual([{ ok: false, error: 'location_unavailable' }]);
     });
@@ -1201,7 +1289,7 @@ describe('createAssistantLoopService', () => {
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
-      vi.mocked(calls.searchMenuItems).mockRejectedValueOnce(new Error('caída'));
+      vi.mocked(calls.searchDishes).mockRejectedValueOnce(new Error('caída'));
 
       const result = await service.run({ question: 'un café' });
 
@@ -1267,7 +1355,7 @@ describe('createAssistantLoopService', () => {
       const understandCall = understand.mock.calls[0]?.[0];
       expect(understandCall?.question).toBe('milanga por menos de 10 lucas');
       expect(understandCall?.rawContent).toContain('milanga');
-      expect(base.calls.searchMenuItems).toHaveBeenCalledWith(
+      expect(base.calls.searchDishes).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'Milanesa Especial',
           maxPriceCents: 1_000_000,
@@ -1635,7 +1723,7 @@ describe('createAssistantLoopService', () => {
         finalMessage(finalAnswer),
       ]);
       // En la segunda consulta simula un plato actualizado en vivo (RN-30).
-      vi.mocked(calls.searchMenuItems)
+      vi.mocked(calls.searchDishes)
         .mockResolvedValueOnce({
           results: [
             {
@@ -1689,7 +1777,7 @@ describe('createAssistantLoopService', () => {
       const second = await service.run({ question: 'donde hay cafe barato abierto ahora' });
       expect(second.planCacheStatus).toBe('exact');
       expect(second.usage).toEqual({ promptTokens: 80, completionTokens: 40 });
-      expect(calls.searchMenuItems).toHaveBeenNthCalledWith(
+      expect(calls.searchDishes).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
           query: 'café',
@@ -1706,7 +1794,7 @@ describe('createAssistantLoopService', () => {
       const third = await service.run({ question: 'busco cafe economico abierto ahora' });
       expect(third.planCacheStatus).toBe('semantic');
       expect(third.usage).toEqual({ promptTokens: 80, completionTokens: 40 });
-      expect(calls.searchMenuItems).toHaveBeenCalledTimes(3);
+      expect(calls.searchDishes).toHaveBeenCalledTimes(3);
       expect(client.createChatCompletion).toHaveBeenCalledTimes(4);
     });
 
@@ -1767,7 +1855,7 @@ describe('createAssistantLoopService', () => {
       // Con ubicación actual en el request, reutiliza el plan pasando las coordenadas del cliente.
       const withLocation = await service.run({ question: 'café cerca', location: LOCATION });
       expect(withLocation.planCacheStatus).toBe('exact');
-      expect(calls.searchMenuItems).toHaveBeenCalledWith(
+      expect(calls.searchDishes).toHaveBeenCalledWith(
         expect.objectContaining({ near: true }),
         LOCATION,
       );

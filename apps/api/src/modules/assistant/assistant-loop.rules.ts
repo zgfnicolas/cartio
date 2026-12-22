@@ -4,9 +4,10 @@ import {
   type AssistantModelAnswer,
 } from './assistant-answer.schema.ts';
 
-// RN-31 (#276): la ronda del plan que ejecuta el servidor cuenta como la primera de las tres.
-export const MAX_TOOL_ROUNDS = 3;
-export const MAX_TOOL_CALLS = 6;
+// RN-31 (#276, #332): la ronda del plan que ejecuta el servidor cuenta como la primera del bucle.
+export const MAX_TOOL_ROUNDS = 5;
+export const MAX_TOOL_CALLS = 8;
+export const MAX_LOOP_TOKENS = 12_000;
 export const MAX_CALLS_PER_ROUND = 2;
 export const MAX_ARGUMENT_BYTES = 4_096;
 export const MAX_TOOL_RESULT_BYTES = 6_144;

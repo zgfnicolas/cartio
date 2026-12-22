@@ -19,30 +19,30 @@ const empty = { steps: [], tools: [] };
 
 describe('addStatus', () => {
   it('suma un paso por cada herramienta o fase nueva, con el texto del servidor', () => {
-    const first = addStatus(empty, { phase: 'searching', tool: 'search_menu_items' });
+    const first = addStatus(empty, { phase: 'searching', tool: 'search_dishes' });
     const second = addStatus(first, { phase: 'generating' });
 
     expect(second.steps.map((step) => step.label)).toEqual([
       'Buscando platos en los menús…',
       'Preparando una respuesta con esos resultados…',
     ]);
-    expect(second.tools).toEqual(['search_menu_items']);
+    expect(second.tools).toEqual(['search_dishes']);
   });
 
   it('no repite un paso igual al anterior', () => {
-    let trace = addStatus(empty, { phase: 'searching', tool: 'search_reviews' });
-    trace = addStatus(trace, { phase: 'searching', tool: 'search_reviews' });
+    let trace = addStatus(empty, { phase: 'searching', tool: 'search_review_insights' });
+    trace = addStatus(trace, { phase: 'searching', tool: 'search_review_insights' });
 
     expect(trace.steps).toHaveLength(1);
   });
 
   it('una herramienta que vuelve sin ser consecutiva es otro paso pero no repite la fuente', () => {
-    let trace = addStatus(empty, { phase: 'searching', tool: 'search_menu_items' });
-    trace = addStatus(trace, { phase: 'searching', tool: 'search_reviews' });
-    trace = addStatus(trace, { phase: 'searching', tool: 'search_menu_items' });
+    let trace = addStatus(empty, { phase: 'searching', tool: 'search_dishes' });
+    trace = addStatus(trace, { phase: 'searching', tool: 'search_review_insights' });
+    trace = addStatus(trace, { phase: 'searching', tool: 'search_dishes' });
 
     expect(trace.steps).toHaveLength(3);
-    expect(trace.tools).toEqual(['search_menu_items', 'search_reviews']);
+    expect(trace.tools).toEqual(['search_dishes', 'search_review_insights']);
   });
 
   it('una búsqueda sin herramienta usa el texto genérico y no suma fuentes', () => {
@@ -58,13 +58,18 @@ describe('addStatus', () => {
 describe('searchSummary', () => {
   it.each([
     [[], 'Buscó en Cartio'],
-    [['search_menu_items'], 'Buscó en menús'],
-    [['search_menu_items', 'search_reviews'], 'Buscó en menús y reseñas'],
+    [['search_dishes'], 'Buscó en menús'],
+    [['search_dishes', 'search_review_insights'], 'Buscó en menús y reseñas'],
     [
-      ['search_menu_items', 'search_reviews', 'search_merchants'],
+      ['search_dishes', 'search_review_insights', 'search_merchants'],
       'Buscó en menús, reseñas y comercios',
     ],
-    [['get_merchant'], 'Buscó en fichas de comercios'],
+    [['get_merchant_details'], 'Buscó en fichas de comercios'],
+    [
+      ['get_menu', 'compare_merchants', 'find_rewards'],
+      'Buscó en cartas, comparaciones y recompensas',
+    ],
+    [['resolve_place', 'list_vocabulary'], 'Buscó en zonas y el catálogo'],
   ] as const)('con %j dice "%s"', (tools, expected) => {
     expect(searchSummary(tools)).toBe(expected);
   });
@@ -73,7 +78,7 @@ describe('searchSummary', () => {
 describe('phaseMessage', () => {
   it('sin fase dice que está conectando y la herramienta solo se informa al buscar', () => {
     expect(phaseMessage(undefined)).toBe('Conectando con el asistente…');
-    expect(phaseMessage('generating', 'search_reviews')).toBe(
+    expect(phaseMessage('generating', 'search_review_insights')).toBe(
       'Preparando una respuesta con esos resultados…',
     );
   });

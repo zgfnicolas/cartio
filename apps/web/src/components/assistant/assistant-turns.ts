@@ -66,20 +66,30 @@ const phaseMessages: Record<AssistantPhase, string> = {
   validating: 'Verificando las referencias…',
 };
 
-// Qué está haciendo el servidor de verdad mientras busca (#264); sin herramienta, el texto genérico.
+// Qué está haciendo el servidor de verdad mientras busca (#264, #332); sin herramienta, el texto genérico.
 const toolMessages: Record<AssistantToolName, string> = {
-  search_menu_items: 'Buscando platos en los menús…',
+  search_dishes: 'Buscando platos en los menús…',
   search_merchants: 'Buscando comercios…',
-  search_reviews: 'Leyendo reseñas de clientes…',
-  get_merchant: 'Revisando la ficha del comercio…',
+  search_review_insights: 'Leyendo reseñas de clientes…',
+  get_merchant_details: 'Revisando la ficha del comercio…',
+  get_menu: 'Revisando la carta del comercio…',
+  compare_merchants: 'Comparando comercios…',
+  find_rewards: 'Buscando recompensas activas…',
+  resolve_place: 'Ubicando la zona pedida…',
+  list_vocabulary: 'Consultando el catálogo de Cartio…',
 };
 
 // Dónde buscó, para el resumen de una consulta terminada ("Buscó en menús y reseñas").
 const toolSources: Record<AssistantToolName, string> = {
-  search_menu_items: 'menús',
+  search_dishes: 'menús',
   search_merchants: 'comercios',
-  search_reviews: 'reseñas',
-  get_merchant: 'fichas de comercios',
+  search_review_insights: 'reseñas',
+  get_merchant_details: 'fichas de comercios',
+  get_menu: 'cartas',
+  compare_merchants: 'comparaciones',
+  find_rewards: 'recompensas',
+  resolve_place: 'zonas',
+  list_vocabulary: 'el catálogo',
 };
 
 export const CONNECTING_MESSAGE = 'Conectando con el asistente…';

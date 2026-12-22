@@ -468,12 +468,12 @@ describe('assistant-query-understanding.rules', () => {
   });
 
   it('rn30 y rn31 traduce AssistantQuerySpec a esquemas Zod de herramientas, aplica parches y filtra repregunta sin ubicación', () => {
-    const toolSchemas = new Map(
+    const toolSchemas = new Map<string, (typeof ASSISTANT_TOOL_DEFINITIONS)[number]['parameters']>(
       ASSISTANT_TOOL_DEFINITIONS.map((def) => [def.name, def.parameters]),
     );
     const validateTool = (call: ReturnType<typeof querySpecToToolCall>) => {
       expect(call).toBeDefined();
-      const schema = toolSchemas.get(call!.name as 'search_menu_items');
+      const schema = toolSchemas.get(call!.name);
       expect(schema?.safeParse(call!.arguments).success).toBe(true);
     };
 
@@ -524,28 +524,39 @@ describe('assistant-query-understanding.rules', () => {
 
     const toolCall = querySpecToToolCall(patched, 'café barato');
     expect(toolCall).toEqual({
-      name: 'search_menu_items',
+      name: 'search_dishes',
       arguments: {
         query: 'café barato',
-        sort: 'distance',
+        sort: [{ by: 'distance', direction: 'asc' }],
         near: true,
         limit: 5,
       },
     });
     validateTool(toolCall);
 
-    // Puente dietario (#331): no descarta dietaryTags en silencio antes de #332.
+    // Con #332 los filtros duros de dieta y exclusiones viajan directo a search_dishes.
     const glutenFreeCall = querySpecToToolCall(
       parseRawQuerySpec(
         JSON.stringify({
           target: 'dish',
           keywords: ['milanesa'],
           hard: { dietaryTags: ['gluten_free'] },
+          exclude: { terms: ['frita'], dietaryTags: ['spicy'] },
         }),
       )!.spec,
-      'milanesa sin tacc',
+      'milanesa sin tacc ni picante',
     );
-    expect(glutenFreeCall?.arguments['query']).toBe('milanesa sin tacc');
+    expect(glutenFreeCall).toEqual({
+      name: 'search_dishes',
+      arguments: {
+        query: 'milanesa',
+        dietaryTags: ['gluten_free'],
+        excludeTerms: ['frita'],
+        excludeDietaryTags: ['spicy'],
+        near: false,
+        limit: 5,
+      },
+    });
     validateTool(glutenFreeCall);
 
     const reviewsCall = querySpecToToolCall(
@@ -553,10 +564,10 @@ describe('assistant-query-understanding.rules', () => {
         .spec,
       'opiniones',
     );
-    expect(reviewsCall?.name).toBe('search_reviews');
+    expect(reviewsCall?.name).toBe('search_review_insights');
     validateTool(reviewsCall);
 
-    const infoCall = querySpecToToolCall(
+    const unresolvedInfoCall = querySpecToToolCall(
       parseRawQuerySpec(
         JSON.stringify({
           target: 'merchant_info',
@@ -565,16 +576,65 @@ describe('assistant-query-understanding.rules', () => {
       )!.spec,
       'horarios de Aurora',
     );
-    expect(infoCall?.name).toBe('search_merchants');
-    validateTool(infoCall);
+    expect(unresolvedInfoCall?.name).toBe('search_merchants');
+    validateTool(unresolvedInfoCall);
+
+    const resolvedInfoCall = querySpecToToolCall(
+      {
+        ...parseRawQuerySpec(JSON.stringify({ target: 'merchant_info' }))!.spec,
+        entities: [
+          {
+            kind: 'merchant',
+            text: 'Aurora',
+            resolvedId: '11111111-1111-4111-8111-111111111111',
+            resolvedName: 'Café Aurora',
+            confidence: 0.9,
+          },
+        ],
+      },
+      'horarios de Aurora',
+    );
+    expect(resolvedInfoCall).toEqual({
+      name: 'get_merchant_details',
+      arguments: { merchantId: '11111111-1111-4111-8111-111111111111' },
+    });
+    validateTool(resolvedInfoCall);
+
+    const compareCall = querySpecToToolCall(
+      {
+        ...parseRawQuerySpec(JSON.stringify({ target: 'compare' }))!.spec,
+        entities: [
+          {
+            kind: 'merchant',
+            text: 'A',
+            resolvedId: '11111111-1111-4111-8111-111111111111',
+          },
+          {
+            kind: 'merchant',
+            text: 'B',
+            resolvedId: '22222222-2222-4222-8222-222222222222',
+          },
+        ],
+      },
+      'compará A y B',
+    );
+    expect(compareCall).toEqual({
+      name: 'compare_merchants',
+      arguments: {
+        merchantIds: [
+          '11111111-1111-4111-8111-111111111111',
+          '22222222-2222-4222-8222-222222222222',
+        ],
+      },
+    });
+    validateTool(compareCall);
 
     const rewardCall = querySpecToToolCall(
-      parseRawQuerySpec(JSON.stringify({ target: 'reward', hard: { maxPriceCents: 500_000 } }))!
-        .spec,
+      parseRawQuerySpec(JSON.stringify({ target: 'reward', hard: { types: ['cafe'] } }))!.spec,
       'premios',
     );
-    expect(rewardCall?.name).toBe('search_merchants');
-    expect(rewardCall?.arguments).not.toHaveProperty('maxPriceCents');
+    expect(rewardCall?.name).toBe('find_rewards');
+    expect(rewardCall?.arguments).toMatchObject({ query: 'premios', merchantTypes: ['cafe'] });
     validateTool(rewardCall);
 
     expect(

@@ -10,27 +10,40 @@ export type RankableMerchant = {
 };
 
 /**
- * Une el ranking por palabras con el de trigramas del nombre (faltas de ortografía) con RRF.
- * Orden final: relevancia; el empate lo desempata el puntaje ajustado (RN-15), después la
- * cercanía y, al final, el id, para que el resultado no cambie entre corridas.
+ * Une el ranking por palabras con el de trigramas con RRF y devuelve puntaje normalizado `(0..1]`.
  */
-export function rankMerchantsByText<Merchant extends RankableMerchant>({
+export function rankMerchantsByTextWithRelevance<Merchant extends RankableMerchant>({
   primary,
   fuzzy,
 }: {
   primary: readonly Merchant[];
   fuzzy: readonly Merchant[];
+}): { item: Merchant; relevanceScore: number }[] {
+  const fused = fuseRankings([primary, fuzzy], (merchant) => merchant.merchantId).toSorted(
+    (first, second) =>
+      second.score - first.score ||
+      second.item.adjustedScore - first.item.adjustedScore ||
+      (first.item.distanceMeters ?? Number.POSITIVE_INFINITY) -
+        (second.item.distanceMeters ?? Number.POSITIVE_INFINITY) ||
+      first.item.merchantId.localeCompare(second.item.merchantId),
+  );
+  const maxScore = fused[0]?.score ?? 0;
+  return fused.map(({ item, score }) => ({
+    item,
+    relevanceScore: maxScore > 0 ? score / maxScore : 0,
+  }));
+}
+
+/**
+ * Une el ranking por palabras con el de trigramas del nombre (faltas de ortografía) con RRF.
+ * Orden final: relevancia; el empate lo desempata el puntaje ajustado (RN-15), después la
+ * cercanía y, al final, el id, para que el resultado no cambie entre corridas.
+ */
+export function rankMerchantsByText<Merchant extends RankableMerchant>(input: {
+  primary: readonly Merchant[];
+  fuzzy: readonly Merchant[];
 }): Merchant[] {
-  return fuseRankings([primary, fuzzy], (merchant) => merchant.merchantId)
-    .toSorted(
-      (first, second) =>
-        second.score - first.score ||
-        second.item.adjustedScore - first.item.adjustedScore ||
-        (first.item.distanceMeters ?? Number.POSITIVE_INFINITY) -
-          (second.item.distanceMeters ?? Number.POSITIVE_INFINITY) ||
-        first.item.merchantId.localeCompare(second.item.merchantId),
-    )
-    .map(({ item }) => item);
+  return rankMerchantsByTextWithRelevance(input).map(({ item }) => item);
 }
 
 /** Momento pedido por el usuario: día (hoy, mañana o 0 = domingo … 6 = sábado) y hora HH:mm. */

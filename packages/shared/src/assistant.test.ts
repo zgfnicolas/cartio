@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assistantQueryRequestSchema, assistantStreamEventSchema } from './assistant.ts';
+import {
+  ASSISTANT_TOOL_NAMES,
+  assistantQueryRequestSchema,
+  assistantStreamEventSchema,
+} from './assistant.ts';
 
 describe('assistantQueryRequestSchema', () => {
   it('acepta una pregunta y ubicación válidas y recorta la pregunta', () => {
@@ -44,17 +48,21 @@ describe('assistantStreamEventSchema', () => {
   const eventId = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
   const merchantId = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 
-  it('rn30 acepta la herramienta solo mientras se busca y solo si el servidor la conoce', () => {
+  it('rn30 acepta las 9 herramientas nuevas solo mientras se busca y rechaza legadas o desconocidas', () => {
     const status = (data: unknown) =>
       assistantStreamEventSchema.safeParse({ id: eventId, event: 'status', data }).success;
 
-    assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), true);
-    assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), true);
+    for (const tool of ASSISTANT_TOOL_NAMES) {
+      assert.equal(status({ phase: 'searching', tool }), true);
+    }
     assert.equal(status({ phase: 'searching' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'search_menu_items' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), false);
     assert.equal(status({ phase: 'searching', tool: 'delete_everything' }), false);
-    assert.equal(status({ phase: 'generating', tool: 'search_reviews' }), false);
+    assert.equal(status({ phase: 'generating', tool: 'search_dishes' }), false);
     assert.equal(status({ phase: 'validating', tool: 'search_merchants' }), false);
-    assert.equal(status({ phase: 'searching', tool: 'search_reviews', extra: 1 }), false);
+    assert.equal(status({ phase: 'searching', tool: 'search_dishes', extra: 1 }), false);
   });
 
   it('valida el framing tipado de estado y respuesta del servidor', () => {
@@ -136,23 +144,75 @@ describe('assistantStreamEventSchema', () => {
         data: { message: 'Soy la IA de Cartio. Encontré estas opciones para vos.', ...data },
       }).success;
 
-    it('acepta motivos de la lista cerrada y criterios con valores cerrados', () => {
+    it('acepta motivos de la lista cerrada ampliada, signals verificadas y criterios cerrados (#332)', () => {
       assert.equal(
         reply({
-          recommendations: [card({ highlights: ['price', 'score', 'open_now', 'distance'] })],
+          recommendations: [
+            card({
+              highlights: ['dietary', 'ambience', 'speed', 'reward'],
+              menuItem: {
+                menuItemId: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2',
+                name: 'Milanesa sin TACC',
+                description: null,
+                priceCents: 850_000,
+                tags: ['gluten_free'],
+                averageScore: 4.5,
+                reviewCount: 4,
+                adjustedScore: 4.3,
+              },
+              signals: {
+                dietaryTags: ['gluten_free'],
+                ambienceScore: 4.4,
+                serviceScore: 4.5,
+                valueScore: 4.2,
+                typicalWaitTime: 'under_10',
+                featuredReward: { name: 'Café gratis', stampCost: 5 },
+                recentReviews90d: 8,
+                verifiedTags: ['work_friendly', 'generous_portions'],
+              },
+            }),
+          ],
           criteria: {
             kind: 'dish',
             maxPriceCents: 1_000_000,
+            maxSpendPerPersonCents: 1_200_000,
+            dietaryTags: ['gluten_free'],
             openNow: true,
             at: { day: 0, time: '21:00' },
             services: ['wifi'],
             paymentMethods: ['debit'],
             priceRanges: [1, 2],
+            hasReward: true,
+            isNew: false,
+            occasion: 'family',
+            mealTime: 'dinner',
+            serviceMode: 'dine_in',
+            maxWaitTime: 'from_10_to_20',
             sort: 'price_asc',
             near: true,
           },
         }),
         true,
+      );
+      assert.equal(
+        reply({
+          recommendations: [
+            card({
+              highlights: ['service', 'value', 'portions', 'family'],
+            }),
+            card({
+              highlights: ['work', 'popular', 'new', 'match'],
+            }),
+          ],
+          criteria: { kind: 'compare', sort: 'wait_time' },
+        }),
+        true,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { unknownField: true } })],
+        }),
+        false,
       );
     });
 

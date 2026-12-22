@@ -1,42 +1,53 @@
+import { ASSISTANT_TOOL_NAMES, STATIC_AGENT_VOCABULARY } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createAssistantTools, type AssistantToolServices } from './assistant-tools.ts';
 
+const MERCHANT_ID_1 = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const MERCHANT_ID_2 = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 const merchantLocation = { longitude: -58.83, latitude: -27.47 };
 
 function setup() {
-  const mocks = {
-    searchMenuItems: vi.fn().mockResolvedValue({ results: [] }),
-    searchMerchants: vi.fn().mockResolvedValue({ results: [] }),
-    searchReviews: vi.fn().mockResolvedValue({ results: [] }),
-    getMerchantProfile: vi.fn().mockResolvedValue(null),
-    getMerchantMenu: vi.fn().mockResolvedValue({ menuItems: [], menuTruncated: false }),
+  const mocks: AssistantToolServices = {
+    searchDishes: vi.fn<AssistantToolServices['searchDishes']>().mockResolvedValue({ results: [] }),
+    searchMerchants: vi
+      .fn<AssistantToolServices['searchMerchants']>()
+      .mockResolvedValue({ results: [] }),
+    searchReviewInsights: vi
+      .fn<AssistantToolServices['searchReviewInsights']>()
+      .mockResolvedValue({ results: [] }),
+    getMerchantDetails: vi
+      .fn<AssistantToolServices['getMerchantDetails']>()
+      .mockResolvedValue(null),
+    getMenu: vi.fn<AssistantToolServices['getMenu']>().mockResolvedValue(null),
+    compareMerchants: vi
+      .fn<AssistantToolServices['compareMerchants']>()
+      .mockResolvedValue({ merchants: [], truncated: false }),
+    findRewards: vi.fn<AssistantToolServices['findRewards']>().mockResolvedValue({ results: [] }),
+    resolvePlace: vi.fn<AssistantToolServices['resolvePlace']>().mockResolvedValue({ matches: [] }),
+    listVocabulary: vi.fn<AssistantToolServices['listVocabulary']>().mockResolvedValue({
+      vocabulary: { ...STATIC_AGENT_VOCABULARY, menuCategories: [], places: [] },
+      truncated: false,
+    }),
   };
-  const services: AssistantToolServices = mocks;
-  return { mocks, services, tools: createAssistantTools(services) };
+  return { mocks, tools: createAssistantTools(mocks) };
 }
 
-describe('createAssistantTools', () => {
-  it('expone solo los cuatro nombres del catálogo acordado', () => {
+describe('createAssistantTools (#332)', () => {
+  it('expone exactamente las nueve herramientas del catálogo del agente', () => {
     const { tools } = setup();
-
-    expect(tools.definitions.map(({ name }) => name)).toEqual([
-      'search_menu_items',
-      'search_merchants',
-      'search_reviews',
-      'get_merchant',
-    ]);
+    expect(tools.definitions.map(({ name }) => name)).toEqual([...ASSISTANT_TOOL_NAMES]);
   });
 
   it('valida argumentos, aplica defaults y devuelve resultados vacíos explícitos', async () => {
     const { mocks, tools } = setup();
 
-    await expect(tools.execute('search_menu_items', { query: 'asado' })).resolves.toEqual({
+    await expect(tools.execute('search_dishes', { query: 'asado' })).resolves.toEqual({
       ok: true,
-      tool: 'search_menu_items',
+      tool: 'search_dishes',
       result: { results: [] },
     });
-    expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'asado', limit: 5, near: false, openNow: false, sort: 'relevance' },
+    expect(mocks.searchDishes).toHaveBeenCalledWith(
+      { query: 'asado', limit: 5, near: false, openNow: false },
       undefined,
     );
   });
@@ -45,22 +56,32 @@ describe('createAssistantTools', () => {
     const { mocks, tools } = setup();
 
     await expect(
-      tools.execute('search_reviews', { query: 'atención', customerId: 'no compartir' }),
+      tools.execute('search_review_insights', { query: 'atención', customerId: 'no compartir' }),
     ).resolves.toEqual({ ok: false, error: 'invalid_arguments' });
-    await expect(tools.execute('search_menu_items', { query: 'x' })).resolves.toEqual({
+    await expect(tools.execute('search_dishes', { query: 'x' })).resolves.toEqual({
       ok: false,
       error: 'invalid_arguments',
     });
-    await expect(tools.execute('search_merchants', { type: 'ice_cream_soup' })).resolves.toEqual({
+    await expect(tools.execute('search_merchants', { types: ['ice_cream_soup'] })).resolves.toEqual(
+      {
+        ok: false,
+        error: 'invalid_arguments',
+      },
+    );
+    await expect(
+      tools.execute('compare_merchants', { merchantIds: [MERCHANT_ID_1, MERCHANT_ID_1] }),
+    ).resolves.toEqual({
       ok: false,
       error: 'invalid_arguments',
     });
-    expect(mocks.searchReviews).not.toHaveBeenCalled();
-    expect(mocks.searchMenuItems).not.toHaveBeenCalled();
+
+    expect(mocks.searchReviewInsights).not.toHaveBeenCalled();
+    expect(mocks.searchDishes).not.toHaveBeenCalled();
     expect(mocks.searchMerchants).not.toHaveBeenCalled();
+    expect(mocks.compareMerchants).not.toHaveBeenCalled();
   });
 
-  it('rechaza una búsqueda de cercanía si no hay ubicación confiable', async () => {
+  it('rechaza búsqueda por cercanía sin ubicación confiable salvo cuando usa placeSlug', async () => {
     const { mocks, tools } = setup();
 
     await expect(tools.execute('search_merchants', { near: true }, {})).resolves.toEqual({
@@ -68,124 +89,117 @@ describe('createAssistantTools', () => {
       error: 'location_unavailable',
     });
     await expect(
-      tools.execute('search_menu_items', { query: 'asado', near: true }, {}),
+      tools.execute('search_dishes', { query: 'asado', near: true }, {}),
     ).resolves.toEqual({
       ok: false,
       error: 'location_unavailable',
     });
     await expect(
-      tools.execute('search_menu_items', { query: 'asado', sort: 'distance' }, {}),
+      tools.execute(
+        'search_dishes',
+        { query: 'asado', sort: [{ by: 'distance', direction: 'asc' }] },
+        {},
+      ),
     ).resolves.toEqual({
       ok: false,
       error: 'location_unavailable',
     });
-    expect(mocks.searchMerchants).not.toHaveBeenCalled();
-    expect(mocks.searchMenuItems).not.toHaveBeenCalled();
-  });
-
-  it('pasa la ubicación aunque near sea false para calcular la distancia en las tarjetas (#279)', async () => {
-    const { mocks, tools } = setup();
-
-    await tools.execute('search_menu_items', { query: 'milanesa' }, { location: merchantLocation });
-    await tools.execute('search_merchants', { query: 'café' }, { location: merchantLocation });
-
-    expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'milanesa', limit: 5, near: false, openNow: false, sort: 'relevance' },
-      merchantLocation,
-    );
-    expect(mocks.searchMerchants).toHaveBeenCalledWith(
-      { query: 'café', limit: 5, near: false, openNow: false },
-      merchantLocation,
-    );
-  });
-
-  it('combina la ficha pública con su menú solo si el comercio está activo', async () => {
-    const { mocks, tools } = setup();
-    vi.mocked(mocks.getMerchantProfile).mockResolvedValueOnce({
-      merchantId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
-      slug: 'cafe',
-      name: 'Café',
-      typeSlug: 'cafe',
-      averageScore: 4.5,
-      reviewCount: 8,
-      isNew: false,
-      adjustedScore: 4.3,
-      openNow: true,
-      description: null,
-      address: 'Junín 1250',
-      priceRange: 2,
-      services: [],
-      paymentMethods: [],
-      openingHours: [],
-    });
-    vi.mocked(mocks.getMerchantMenu).mockResolvedValueOnce({
-      menuItems: [],
-      menuTruncated: false,
-    });
 
     await expect(
-      tools.execute('get_merchant', {
-        merchantId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
-      }),
-    ).resolves.toMatchObject({
+      tools.execute('search_merchants', { near: true, placeSlug: 'costanera' }, {}),
+    ).resolves.toEqual({
       ok: true,
-      tool: 'get_merchant',
-      result: { result: { name: 'Café', menuItems: [], menuTruncated: false } },
+      tool: 'search_merchants',
+      result: { results: [] },
     });
-    expect(mocks.getMerchantMenu).toHaveBeenCalledOnce();
+
+    expect(mocks.searchDishes).not.toHaveBeenCalled();
+    expect(mocks.searchMerchants).toHaveBeenCalledOnce();
   });
 
-  it('no consulta el menú cuando no encuentra un comercio activo', async () => {
+  it('ejecuta las nuevas herramientas de ficha, menú, comparación, premios, lugares y vocabulario', async () => {
     const { mocks, tools } = setup();
 
     await expect(
-      tools.execute('get_merchant', {
-        merchantId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
-      }),
-    ).resolves.toEqual({ ok: true, tool: 'get_merchant', result: { result: null } });
-    expect(mocks.getMerchantMenu).not.toHaveBeenCalled();
+      tools.execute('get_merchant_details', { merchantId: MERCHANT_ID_1 }),
+    ).resolves.toEqual({
+      ok: true,
+      tool: 'get_merchant_details',
+      result: { result: null },
+    });
+    await expect(
+      tools.execute('get_menu', { merchantId: MERCHANT_ID_1, category: 'Postres' }),
+    ).resolves.toEqual({
+      ok: true,
+      tool: 'get_menu',
+      result: { result: null },
+    });
+    await expect(
+      tools.execute('compare_merchants', { merchantIds: [MERCHANT_ID_1, MERCHANT_ID_2] }),
+    ).resolves.toEqual({
+      ok: true,
+      tool: 'compare_merchants',
+      result: { merchants: [], truncated: false },
+    });
+    await expect(tools.execute('find_rewards', { maxStampCost: 5 })).resolves.toEqual({
+      ok: true,
+      tool: 'find_rewards',
+      result: { results: [] },
+    });
+    await expect(tools.execute('resolve_place', { name: 'costanera' })).resolves.toEqual({
+      ok: true,
+      tool: 'resolve_place',
+      result: { matches: [] },
+    });
+    await expect(tools.execute('list_vocabulary', {})).resolves.toMatchObject({
+      ok: true,
+      tool: 'list_vocabulary',
+    });
+
+    expect(mocks.getMerchantDetails).toHaveBeenCalledWith(MERCHANT_ID_1);
+    expect(mocks.getMenu).toHaveBeenCalledWith({ merchantId: MERCHANT_ID_1, category: 'Postres' });
+    expect(mocks.compareMerchants).toHaveBeenCalledWith({
+      merchantIds: [MERCHANT_ID_1, MERCHANT_ID_2],
+    });
+    expect(mocks.findRewards).toHaveBeenCalledWith({ maxStampCost: 5, limit: 5 });
+    expect(mocks.resolvePlace).toHaveBeenCalledWith('costanera');
+    expect(mocks.listVocabulary).toHaveBeenCalledOnce();
   });
 
-  it('pasa la ubicación solo como contexto confiable, no como argumento de la herramienta', async () => {
-    const { mocks, tools } = setup();
+  it('pasa la ubicación confiable y no filtra errores internos al fallar un servicio', async () => {
+    const { mocks } = setup();
+    const internalError = new Error('SELECT * FROM reviews');
+    vi.mocked(mocks.searchDishes).mockRejectedValueOnce(internalError);
+    const onToolError = vi.fn();
+    const tools = createAssistantTools(mocks, { onToolError });
 
-    await tools.execute(
-      'search_menu_items',
-      { query: 'sin TACC', near: true },
-      { location: merchantLocation },
-    );
-
-    expect(mocks.searchMenuItems).toHaveBeenCalledWith(
-      { query: 'sin TACC', limit: 5, near: true, openNow: false, sort: 'relevance' },
+    await expect(
+      tools.execute('search_dishes', { query: 'asado' }, { location: merchantLocation }),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'tool_unavailable',
+    });
+    expect(mocks.searchDishes).toHaveBeenCalledWith(
+      { query: 'asado', limit: 5, near: false, openNow: false },
       merchantLocation,
     );
-  });
+    expect(onToolError).toHaveBeenCalledWith('search_dishes', internalError);
 
-  it('rechaza nombres de herramienta desconocidos sin invocar servicios', async () => {
-    const { mocks, tools } = setup();
-
+    await expect(
+      tools.execute('search_dishes', { query: 'asado', maxPriceCents: 2_500_000_000 }),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid_arguments',
+    });
+    await expect(
+      tools.execute('search_merchants', { maxSpendPerPersonCents: 100_000_001 }),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid_arguments',
+    });
     await expect(tools.execute('delete_review', {}, {})).resolves.toEqual({
       ok: false,
       error: 'unknown_tool',
     });
-    expect(mocks.searchMenuItems).not.toHaveBeenCalled();
-    expect(mocks.searchMerchants).not.toHaveBeenCalled();
-    expect(mocks.searchReviews).not.toHaveBeenCalled();
-    expect(mocks.getMerchantProfile).not.toHaveBeenCalled();
-    expect(mocks.getMerchantMenu).not.toHaveBeenCalled();
-  });
-
-  it('no devuelve errores internos de la base en el resultado de la herramienta', async () => {
-    const { mocks, services } = setup();
-    const internalError = new Error('SELECT * FROM reviews');
-    vi.mocked(mocks.searchMenuItems).mockRejectedValueOnce(internalError);
-    const onToolError = vi.fn();
-    const tools = createAssistantTools(services, { onToolError });
-
-    await expect(tools.execute('search_menu_items', { query: 'asado' })).resolves.toEqual({
-      ok: false,
-      error: 'tool_unavailable',
-    });
-    expect(onToolError).toHaveBeenCalledWith('search_menu_items', internalError);
   });
 });
