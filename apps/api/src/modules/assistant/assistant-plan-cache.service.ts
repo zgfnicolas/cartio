@@ -1,3 +1,4 @@
+import type { AssistantQuerySpec } from '@cartio/shared';
 import type { Logger } from 'pino';
 import {
   PLAN_CACHE_MAX_ENTRIES,
@@ -14,10 +15,9 @@ import {
   type PlanCacheEligibilityContext,
 } from './assistant-plan-cache.rules.ts';
 import type { AssistantPlanCacheRepository } from './assistant-plan-cache.repository.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
 
 export type PlanCacheLookupResult =
-  | { status: 'hit'; match: 'exact' | 'semantic'; plan: AssistantPlan; similarity: number }
+  | { status: 'hit'; match: 'exact' | 'semantic'; plan: AssistantQuerySpec; similarity: number }
   | { status: 'miss'; embedding?: number[] }
   | { status: 'bypass' }
   | { status: 'error' };
@@ -122,7 +122,7 @@ export function createAssistantPlanCacheService({
 
     async store(
       ctx: PlanCacheEligibilityContext,
-      plan: AssistantPlan,
+      plan: AssistantQuerySpec,
       precomputedEmbedding?: number[],
     ): Promise<void> {
       // RN-30, RN-42, RN-45: solo se guarda el plan validado sin repregunta ni datos personales.

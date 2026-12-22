@@ -1,4 +1,4 @@
-import { REDACTION_VERSION } from '@cartio/shared';
+import { REDACTION_VERSION, type AssistantQuerySpec } from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 import {
   PLAN_CACHE_MAX_QUESTION_LENGTH,
@@ -12,14 +12,16 @@ import {
   planCacheCutoff,
   selectSemanticCacheHit,
 } from './assistant-plan-cache.rules.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
 
-const BASE_PLAN: AssistantPlan = {
-  intent: 'dish',
-  query: 'café',
-  filters: { priceRanges: [1, 2] },
-  sort: 'relevance',
-  near: false,
+const BASE_PLAN: AssistantQuerySpec = {
+  target: 'dish',
+  keywords: ['café'],
+  entities: [],
+  hard: { priceRanges: [1, 2] },
+  exclude: {},
+  soft: [],
+  sort: [],
+  ambiguity: [],
 };
 
 const BASE_CTX = {
@@ -43,7 +45,7 @@ describe('assistant-plan-cache.rules', () => {
 
   it('rn42 y rn45 derivan un prompt_version estable que incluye REDACTION_VERSION y cabe en la columna', () => {
     expect(PLAN_CACHE_PROMPT_VERSION).toMatch(
-      new RegExp(`^plan-v1-r${REDACTION_VERSION}-[0-9a-f]{16}$`),
+      new RegExp(`^spec-v1-r${REDACTION_VERSION}-[0-9a-f]{16}$`),
     );
     expect(PLAN_CACHE_PROMPT_VERSION.length).toBeLessThanOrEqual(64);
   });
@@ -97,11 +99,38 @@ describe('assistant-plan-cache.rules', () => {
         clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
       }),
     ).toBeUndefined();
+    expect(parseCachedPlan({ ...BASE_PLAN, target: 'out_of_scope' })).toBeUndefined();
     expect(
-      parseCachedPlan({ intent: 'out_of_scope', filters: {}, sort: 'relevance', near: false }),
+      parseCachedPlan({
+        ...BASE_PLAN,
+        ambiguity: [{ type: 'vague_request', options: [] }],
+      }),
     ).toBeUndefined();
-    expect(parseCachedPlan({ ...BASE_PLAN, query: 'escribime a juan@gmail.com' })).toBeUndefined();
-    expect(parseCachedPlan({ ...BASE_PLAN, merchantName: 'Bar 11-5555-1234' })).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, semantic: 'escribime a juan@gmail.com' }),
+    ).toBeUndefined();
+    expect(parseCachedPlan({ ...BASE_PLAN, keywords: ['11-5555-1234'] })).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, entities: [{ kind: 'merchant', text: '11-5555-1234' }] }),
+    ).toBeUndefined();
+    expect(
+      parseCachedPlan({
+        ...BASE_PLAN,
+        entities: [{ kind: 'merchant', text: 'Bar', resolvedName: 'juan@gmail.com' }],
+      }),
+    ).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, hard: { categories: ['juan@gmail.com'] } }),
+    ).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, exclude: { categories: ['11-5555-1234'] } }),
+    ).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, exclude: { terms: ['juan@gmail.com'] } }),
+    ).toBeUndefined();
+    expect(
+      parseCachedPlan({ ...BASE_PLAN, exclude: { merchantNames: ['11-5555-1234'] } }),
+    ).toBeUndefined();
   });
 
   it('rn45 bloquea pares opuestos o con modificadores incompatibles y acepta paráfrasis equivalentes', () => {
@@ -213,7 +242,7 @@ describe('assistant-plan-cache.rules', () => {
         {
           id: 'valid-best',
           questionNormalized: normalizePlanCacheQuestion('un café barato'),
-          spec: { ...BASE_PLAN, sort: 'score' },
+          spec: { ...BASE_PLAN, sort: [{ by: 'score', direction: 'desc' }] },
           cosineDistance: 0.02,
         },
       ],
@@ -223,7 +252,7 @@ describe('assistant-plan-cache.rules', () => {
     expect(selected).toEqual({
       id: 'valid-best',
       questionNormalized: 'un cafe barato',
-      plan: { ...BASE_PLAN, sort: 'score' },
+      plan: { ...BASE_PLAN, sort: [{ by: 'score', direction: 'desc' }] },
       similarity: 0.98,
     });
 

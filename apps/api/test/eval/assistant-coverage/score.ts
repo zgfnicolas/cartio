@@ -1,11 +1,50 @@
 // Puntaje del eval de cobertura (#330). Todo puro: recibe lo que respondió el asistente (tarjetas) y
 // el oráculo, y decide si la respuesta fue correcta. Así se prueba sin proveedor, sin base y sin red.
-import type { AssistantRecommendationCard } from '@cartio/shared';
+import type {
+  AssistantQuerySpec,
+  AssistantRecommendationCard,
+  QuerySpecSortClause,
+} from '@cartio/shared';
 import { TYPE_LABEL } from '../assistant-questions.ts';
 import { normalizeForEval } from '../search-queries.ts';
 import type { RunnerResult } from './harness.ts';
 import { acceptable, type World } from './oracle.ts';
-import type { CoverageQuestion } from './types.ts';
+import type { CoverageQuestion, ExcludeSpec, HardSpec, RankSpec } from './types.ts';
+
+export const QUERY_SPEC_EVAL_FIELDS = [
+  'target',
+  'types',
+  'dietary',
+  'price',
+  'hours',
+  'services',
+  'paymentMethods',
+  'location',
+  'score',
+  'reviewSignals',
+  'rewards',
+  'exclude',
+  'sort',
+] as const;
+
+export type QuerySpecEvalField = (typeof QUERY_SPEC_EVAL_FIELDS)[number];
+
+export type FieldEvaluation = {
+  expected: boolean;
+  predicted: boolean;
+  matched: boolean;
+};
+
+export type QuerySpecFieldScores = Record<QuerySpecEvalField, FieldEvaluation>;
+
+export type FieldMetricSummary = {
+  tp: number;
+  fp: number;
+  fn: number;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+};
 
 export type QuestionScore = {
   id: string;
@@ -21,11 +60,263 @@ export type QuestionScore = {
   hitAt3: boolean | null;
   /** Repreguntó cuando la pregunta se podía responder. */
   falseClarify: boolean;
+  /** Comparación por campo entre lo pedido en el oráculo y la `AssistantQuerySpec` generada (#331). */
+  fieldScores?: QuerySpecFieldScores | undefined;
   error: boolean;
   tokens: number;
   modelCalls: number;
   totalMs: number;
 };
+
+function sameSet(
+  expected: readonly string[] | undefined,
+  actual: readonly string[] | undefined,
+): boolean {
+  const expectedSet = new Set(expected ?? []);
+  const actualSet = new Set(actual ?? []);
+  if (expectedSet.size !== actualSet.size) return false;
+  return [...expectedSet].every((value) => actualSet.has(value));
+}
+
+function targetMatches(
+  question: CoverageQuestion,
+  hard: HardSpec,
+  spec: AssistantQuerySpec,
+): boolean {
+  if (hard.target === 'dish') return spec.target === 'dish';
+  if (spec.target === 'merchant') return true;
+  if (spec.target === 'reward') {
+    return hard.hasReward !== undefined || hard.rewardMaxStamps !== undefined;
+  }
+  if (spec.target === 'merchant_info') return question.dimension === 'merchant_info';
+  if (spec.target === 'review_insight') {
+    return (
+      hard.aspect !== undefined ||
+      hard.reviewTag !== undefined ||
+      hard.occasion !== undefined ||
+      hard.mealTime !== undefined ||
+      hard.serviceMode !== undefined ||
+      hard.wait !== undefined ||
+      hard.maxSpendPerPersonCents !== undefined ||
+      hard.wouldReturnShare !== undefined
+    );
+  }
+  return false;
+}
+
+function sortMatches(expected: RankSpec['by'], clause: QuerySpecSortClause | undefined): boolean {
+  if (!clause) return false;
+  switch (expected) {
+    case 'price_asc':
+      return clause.by === 'price' && clause.direction === 'asc';
+    case 'price_desc':
+      return clause.by === 'price' && clause.direction === 'desc';
+    case 'score':
+      return clause.by === 'score';
+    case 'distance':
+      return clause.by === 'distance';
+  }
+}
+
+function evaluateFieldSpec(
+  question: CoverageQuestion,
+  hard: HardSpec,
+  exclude: ExcludeSpec | undefined,
+  rank: RankSpec | undefined,
+  spec: AssistantQuerySpec,
+): QuerySpecFieldScores {
+  const hasTypes = (hard.types?.length ?? 0) > 0;
+  const predTypes = (spec.hard.types?.length ?? 0) > 0;
+
+  const hasDietary = (hard.dietary?.length ?? 0) > 0;
+  const predDietary = (spec.hard.dietaryTags?.length ?? 0) > 0;
+
+  const hasPrice =
+    hard.minPriceCents !== undefined ||
+    hard.maxPriceCents !== undefined ||
+    (hard.priceRanges?.length ?? 0) > 0;
+  const predPrice =
+    spec.hard.minPriceCents !== undefined ||
+    spec.hard.maxPriceCents !== undefined ||
+    (spec.hard.priceRanges?.length ?? 0) > 0;
+  const priceMatched =
+    hard.minPriceCents === spec.hard.minPriceCents &&
+    hard.maxPriceCents === spec.hard.maxPriceCents &&
+    sameSet(
+      hard.priceRanges?.map((value) => String(value)),
+      spec.hard.priceRanges?.map((value) => String(value)),
+    );
+
+  const hasHours = hard.openNow !== undefined || hard.at !== undefined;
+  const predHours = spec.hard.openNow !== undefined || spec.hard.at !== undefined;
+  const hoursMatched =
+    hard.openNow === spec.hard.openNow &&
+    (hard.at === undefined
+      ? spec.hard.at === undefined
+      : spec.hard.at?.day === hard.at.day && spec.hard.at?.time === hard.at.time);
+
+  const hasServices = (hard.services?.length ?? 0) > 0;
+  const predServices = (spec.hard.services?.length ?? 0) > 0;
+
+  const hasPayments = (hard.paymentMethods?.length ?? 0) > 0;
+  const predPayments = (spec.hard.paymentMethods?.length ?? 0) > 0;
+
+  const expectNear = hard.withinMeters !== undefined;
+  const expectPlace = hard.nearPlace !== undefined;
+  const predNear = spec.hard.near === true || spec.hard.maxDistanceMeters !== undefined;
+  const predPlace =
+    spec.hard.placeSlug !== undefined ||
+    spec.hard.placeId !== undefined ||
+    spec.entities.some((entity) => entity.kind === 'place');
+
+  const hasScore =
+    hard.minScore !== undefined || hard.isNew !== undefined || hard.aspect !== undefined;
+  const predScore =
+    spec.hard.minScore !== undefined ||
+    spec.hard.isNew !== undefined ||
+    spec.hard.minAspectScore !== undefined;
+  const scoreMatched =
+    hard.minScore === spec.hard.minScore &&
+    hard.isNew === spec.hard.isNew &&
+    (hard.aspect === undefined
+      ? spec.hard.minAspectScore === undefined
+      : spec.hard.minAspectScore?.aspect === hard.aspect.name &&
+        spec.hard.minAspectScore.min === hard.aspect.min);
+
+  const hasReviewSignals =
+    hard.occasion !== undefined ||
+    hard.mealTime !== undefined ||
+    hard.serviceMode !== undefined ||
+    hard.wait !== undefined ||
+    hard.maxSpendPerPersonCents !== undefined ||
+    hard.reviewTag !== undefined ||
+    hard.wouldReturnShare !== undefined ||
+    hard.minRecentReviews !== undefined;
+  const predReviewSignals =
+    spec.hard.occasion !== undefined ||
+    spec.hard.mealTime !== undefined ||
+    spec.hard.serviceMode !== undefined ||
+    spec.hard.maxWaitTime !== undefined ||
+    spec.hard.maxSpendPerPersonCents !== undefined;
+  const reviewSignalsMatched =
+    hard.reviewTag === undefined &&
+    hard.wouldReturnShare === undefined &&
+    hard.minRecentReviews === undefined &&
+    hard.occasion?.value === spec.hard.occasion &&
+    hard.mealTime?.value === spec.hard.mealTime &&
+    hard.serviceMode?.value === spec.hard.serviceMode &&
+    hard.maxSpendPerPersonCents === spec.hard.maxSpendPerPersonCents &&
+    (hard.wait === undefined
+      ? spec.hard.maxWaitTime === undefined
+      : spec.hard.maxWaitTime !== undefined && hard.wait.within.includes(spec.hard.maxWaitTime));
+
+  const hasRewards = hard.hasReward !== undefined || hard.rewardMaxStamps !== undefined;
+  const predRewards = spec.hard.hasReward !== undefined;
+  const rewardsMatched = Boolean(hard.hasReward ?? hasRewards) === Boolean(spec.hard.hasReward);
+
+  const hasExclude =
+    (exclude?.types?.length ?? 0) > 0 ||
+    (exclude?.dietary?.length ?? 0) > 0 ||
+    (exclude?.dishKeywords?.length ?? 0) > 0;
+  const predExclude =
+    (spec.exclude.types?.length ?? 0) > 0 ||
+    (spec.exclude.dietaryTags?.length ?? 0) > 0 ||
+    (spec.exclude.terms?.length ?? 0) > 0;
+  const excludeMatched =
+    sameSet(exclude?.types, spec.exclude.types) &&
+    sameSet(exclude?.dietary, spec.exclude.dietaryTags) &&
+    (exclude?.dishKeywords?.length ?? 0) > 0 === (spec.exclude.terms?.length ?? 0) > 0;
+
+  const hasSort = rank !== undefined;
+  const firstSort = spec.sort[0];
+  const predSort = firstSort !== undefined && firstSort.by !== 'relevance';
+
+  return {
+    target: {
+      expected: true,
+      predicted: true,
+      matched: targetMatches(question, hard, spec),
+    },
+    types: {
+      expected: hasTypes,
+      predicted: predTypes,
+      matched: sameSet(hard.types, spec.hard.types),
+    },
+    dietary: {
+      expected: hasDietary,
+      predicted: predDietary,
+      matched: sameSet(hard.dietary, spec.hard.dietaryTags),
+    },
+    price: {
+      expected: hasPrice,
+      predicted: predPrice,
+      matched: hasPrice === predPrice && priceMatched,
+    },
+    hours: {
+      expected: hasHours,
+      predicted: predHours,
+      matched: hasHours === predHours && hoursMatched,
+    },
+    services: {
+      expected: hasServices,
+      predicted: predServices,
+      matched: sameSet(hard.services, spec.hard.services),
+    },
+    paymentMethods: {
+      expected: hasPayments,
+      predicted: predPayments,
+      matched: sameSet(hard.paymentMethods, spec.hard.paymentMethods),
+    },
+    location: {
+      expected: expectNear || expectPlace,
+      predicted: predNear || predPlace,
+      matched: expectNear === predNear && expectPlace === predPlace,
+    },
+    score: {
+      expected: hasScore,
+      predicted: predScore,
+      matched: hasScore === predScore && scoreMatched,
+    },
+    reviewSignals: {
+      expected: hasReviewSignals,
+      predicted: predReviewSignals,
+      matched: hasReviewSignals === predReviewSignals && reviewSignalsMatched,
+    },
+    rewards: {
+      expected: hasRewards,
+      predicted: predRewards,
+      matched: hasRewards === predRewards && rewardsMatched,
+    },
+    exclude: {
+      expected: hasExclude,
+      predicted: predExclude,
+      matched: hasExclude === predExclude && excludeMatched,
+    },
+    sort: {
+      expected: hasSort,
+      predicted: predSort,
+      matched: rank ? sortMatches(rank.by, firstSort) : !predSort,
+    },
+  };
+}
+
+/**
+ * Compara la `AssistantQuerySpec` obtenida contra la especificación esperada de la pregunta (#331).
+ * Devuelve `undefined` si la pregunta no define restricciones (p. ej. repregunta) o faltó la spec.
+ */
+export function scoreQuerySpecFields(
+  question: CoverageQuestion,
+  spec: AssistantQuerySpec | undefined,
+): QuerySpecFieldScores | undefined {
+  if (!spec) return undefined;
+  if (question.expect === 'recommend') {
+    return evaluateFieldSpec(question, question.hard, question.exclude, question.rank, spec);
+  }
+  if (question.expect === 'abstain' && question.impossible) {
+    return evaluateFieldSpec(question, question.impossible, undefined, undefined, spec);
+  }
+  return undefined;
+}
 
 /** Lo que un lector ve en la tarjeta, para compararlo con una expresión heredada. */
 function cardText(card: AssistantRecommendationCard): string {
@@ -83,6 +374,7 @@ export function scoreQuestion(
   question: CoverageQuestion,
   result: RunnerResult,
 ): QuestionScore {
+  const fieldScores = scoreQuerySpecFields(question, result.querySpec);
   const base = {
     id: question.id,
     dimension: question.dimension,
@@ -94,6 +386,7 @@ export function scoreQuestion(
     modelCalls: result.modelCalls,
     totalMs: result.totalMs,
     falseClarify: question.expect !== 'clarify' && result.outcome === 'clarify',
+    ...(fieldScores ? { fieldScores } : {}),
   };
 
   switch (question.expect) {
@@ -200,4 +493,40 @@ export function summarizeBy(
     groups.set(key(score), group);
   }
   return Object.fromEntries([...groups].map(([name, group]) => [name, summarize(group)]));
+}
+
+/** Resume precisión, recall y F1 por campo de `AssistantQuerySpec` en preguntas evaluables (#331). */
+export function summarizeQuerySpecFields(
+  scores: readonly QuestionScore[],
+): Record<QuerySpecEvalField, FieldMetricSummary> {
+  const result = {} as Record<QuerySpecEvalField, FieldMetricSummary>;
+  for (const field of QUERY_SPEC_EVAL_FIELDS) {
+    let tp = 0;
+    let fp = 0;
+    let fn = 0;
+    for (const score of scores) {
+      const evaluation = score.fieldScores?.[field];
+      if (!evaluation) continue;
+      if (evaluation.expected && evaluation.predicted && evaluation.matched) {
+        tp += 1;
+      } else if (evaluation.expected && evaluation.predicted && !evaluation.matched) {
+        fp += 1;
+        fn += 1;
+      } else if (evaluation.predicted && !evaluation.expected) {
+        fp += 1;
+      } else if (evaluation.expected && !evaluation.predicted) {
+        fn += 1;
+      }
+    }
+    const precision = ratio(tp, tp + fp);
+    const recall = ratio(tp, tp + fn);
+    const f1 =
+      precision === null || recall === null
+        ? null
+        : precision + recall === 0
+          ? 0
+          : (2 * precision * recall) / (precision + recall);
+    result[field] = { tp, fp, fn, precision, recall, f1 };
+  }
+  return result;
 }

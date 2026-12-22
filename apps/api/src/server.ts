@@ -20,8 +20,12 @@ import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-bac
 import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
+import { createAssistantCatalogRepository } from './modules/assistant/assistant-catalog.repository.ts';
+import { createAssistantCatalogService } from './modules/assistant/assistant-catalog.service.ts';
+import { createAssistantEntityLinkingRepository } from './modules/assistant/assistant-entity-linking.repository.ts';
 import { createAssistantPlanCacheRepository } from './modules/assistant/assistant-plan-cache.repository.ts';
 import { createAssistantPlanCacheService } from './modules/assistant/assistant-plan-cache.service.ts';
+import { createAssistantQueryUnderstandingService } from './modules/assistant/assistant-query-understanding.service.ts';
 import { createAssistantProviderChainService } from './modules/assistant/assistant-provider-chain.service.ts';
 import { createAssistantProviderStateRepository } from './modules/assistant/assistant-provider-state.repository.ts';
 import { createProviderLanguageModel } from './modules/assistant/assistant-providers.registry.ts';
@@ -355,6 +359,14 @@ const assistantPlanCacheService = createAssistantPlanCacheService({
   embedQuery: (query) => passageEmbedder.embedQuery(query),
   logger,
 });
+const assistantCatalogService = createAssistantCatalogService({
+  repository: createAssistantCatalogRepository(db),
+});
+const assistantQueryUnderstandingService = createAssistantQueryUnderstandingService({
+  catalog: assistantCatalogService,
+  repository: createAssistantEntityLinkingRepository(db),
+  logger,
+});
 const assistantService = createAssistantService({
   catalogNames: createCachedCatalogNames(() =>
     createAssistantCatalogNamesRepository(db).listNames(),
@@ -367,6 +379,7 @@ const assistantService = createAssistantService({
   loop: createAssistantLoopService({
     providerChain: assistantProviderChain,
     planCache: assistantPlanCacheService,
+    understanding: assistantQueryUnderstandingService,
     tools: assistantTools,
   }),
   context: createAssistantContextService({

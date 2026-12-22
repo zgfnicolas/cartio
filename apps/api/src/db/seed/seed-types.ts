@@ -24,6 +24,7 @@ export type ReviewReplyRow = typeof schema.reviewReplies.$inferInsert;
 export type ReviewFlagRow = typeof schema.reviewFlags.$inferInsert;
 export type FavoriteRow = typeof schema.favorites.$inferInsert;
 export type PlaceRow = typeof schema.places.$inferInsert;
+export type SearchSynonymRow = typeof schema.searchSynonyms.$inferInsert;
 export type AssistantQueryRow = typeof schema.assistantQueries.$inferInsert;
 
 /** Una imagen a subir al bucket: la ruta que guarda la base y el archivo de `assets/`. */

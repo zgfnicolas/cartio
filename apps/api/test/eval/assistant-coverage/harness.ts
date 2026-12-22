@@ -5,18 +5,26 @@
 //
 // `assistant.eval.ts` todavía tiene su propia copia: se puede apoyar en este archivo cuando haya
 // Docker para comprobarlo (este ticket no pudo correrlo).
-import type { AssistantRecommendationCard, MerchantLocation } from '@cartio/shared';
+import type {
+  AssistantQuerySpec,
+  AssistantRecommendationCard,
+  MerchantLocation,
+} from '@cartio/shared';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../../src/db/client.ts';
 import { menuItems, reviews } from '../../../src/db/schema/index.ts';
 import { runSeed } from '../../../src/db/seed/run-seed.ts';
+import { createAssistantCatalogRepository } from '../../../src/modules/assistant/assistant-catalog.repository.ts';
+import { createAssistantCatalogService } from '../../../src/modules/assistant/assistant-catalog.service.ts';
 import { passageEmbedder } from '../../../src/modules/assistant/assistant-embeddings.ts';
+import { createAssistantEntityLinkingRepository } from '../../../src/modules/assistant/assistant-entity-linking.repository.ts';
 import {
   createAssistantModels,
   type AssistantModels,
 } from '../../../src/modules/assistant/assistant-model.ts';
 import { wrapLanguageModel } from 'ai';
 import { createAssistantLoopService } from '../../../src/modules/assistant/assistant-loop.service.ts';
+import { createAssistantQueryUnderstandingService } from '../../../src/modules/assistant/assistant-query-understanding.service.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import { createAssistantSearchService } from '../../../src/modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from '../../../src/modules/assistant/assistant-tools.ts';
@@ -44,6 +52,7 @@ export type RunnerQuestion = {
 export type RunnerResult = {
   outcome: RunnerOutcome;
   cards: AssistantRecommendationCard[];
+  querySpec?: AssistantQuerySpec | undefined;
   errorReason?: string | undefined;
   retryAfterSeconds?: number | undefined;
   firstStatusMs: number | undefined;
@@ -167,10 +176,18 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
   });
   if (!groq) throw new Error('Falta LLM_API_KEY');
   let calls = 0;
+  const understanding = createAssistantQueryUnderstandingService({
+    catalog: createAssistantCatalogService({
+      repository: createAssistantCatalogRepository(db),
+    }),
+    repository: createAssistantEntityLinkingRepository(db),
+    logger: { info: () => {}, warn: () => {} },
+  });
   const loop = createAssistantLoopService({
     models: countModelCalls(groq, () => {
       calls += 1;
     }),
+    understanding,
     tools,
   });
 
@@ -210,6 +227,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
         ...base,
         outcome,
         cards: presentation.event === 'reply' ? presentation.data.recommendations : [],
+        querySpec: run.plan,
         firstStatusMs,
         totalMs: performance.now() - startedAt,
         modelCalls: calls,

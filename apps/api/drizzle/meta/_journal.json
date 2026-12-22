@@ -92,6 +92,13 @@
       "when": 1797913705220,
       "tag": "0012_assistant_plan_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797940222179,
+      "tag": "0013_search_synonyms",
+      "breakpoints": true
     }
   ]
 }

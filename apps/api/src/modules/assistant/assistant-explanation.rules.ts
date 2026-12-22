@@ -1,10 +1,11 @@
 import {
   ASSISTANT_HIGHLIGHTS,
   type AssistantHighlight,
+  type AssistantQuerySpec,
   type AssistantRecommendationCard,
   type AssistantSearchCriteria,
 } from '@cartio/shared';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
+import { legacySortFromQuerySpec } from './assistant-query-understanding.rules.ts';
 
 // Reglas puras de la explicación de cada respuesta (#277). El modelo solo elige motivos de una
 // lista cerrada; lo que se muestra lo decide el servidor con los datos de la evidencia (RN-30).
@@ -13,21 +14,22 @@ const MAX_HIGHLIGHTS = 4;
 
 // Motivos que el propio plan implica aunque el modelo no los nombre: si se pidió "el más barato",
 // el precio es un motivo.
-function impliedByPlan(plan: AssistantPlan | undefined): AssistantHighlight[] {
+function impliedByPlan(plan: AssistantQuerySpec | undefined): AssistantHighlight[] {
   if (!plan) return [];
-  const { filters, sort } = plan;
+  const { hard } = plan;
+  const sort = legacySortFromQuerySpec(plan);
   const implied: AssistantHighlight[] = [];
   if (
     sort === 'price_asc' ||
     sort === 'price_desc' ||
-    filters.maxPriceCents !== undefined ||
-    filters.minPriceCents !== undefined
+    hard.maxPriceCents !== undefined ||
+    hard.minPriceCents !== undefined
   ) {
     implied.push('price');
   }
-  if (sort === 'score' || filters.minScore !== undefined) implied.push('score');
-  if (sort === 'distance' || plan.near) implied.push('distance');
-  if (filters.openNow) implied.push('open_now');
+  if (sort === 'score' || hard.minScore !== undefined) implied.push('score');
+  if (sort === 'distance' || hard.near) implied.push('distance');
+  if (hard.openNow) implied.push('open_now');
   return implied;
 }
 
@@ -59,7 +61,7 @@ function hasEvidence(highlight: AssistantHighlight, card: AssistantRecommendatio
 export function cardHighlights(
   card: AssistantRecommendationCard,
   modelReasons: readonly AssistantHighlight[],
-  plan?: AssistantPlan,
+  plan?: AssistantQuerySpec,
 ): AssistantHighlight[] {
   const wanted = new Set<AssistantHighlight>([...modelReasons, ...impliedByPlan(plan)]);
   return ASSISTANT_HIGHLIGHTS.filter(
@@ -68,35 +70,40 @@ export function cardHighlights(
 }
 
 /**
- * Criterios con los que se buscó, para mostrarlos arriba de la lista. Salen del plan ya validado y
- * solo llevan valores cerrados o numéricos: `query` y `category` las escribió el modelo y no viajan.
+ * Criterios con los que se buscó, para mostrarlos arriba de la lista. Salen de la especificación ya
+ * validada y solo llevan valores cerrados o numéricos: palabras y categorías no viajan (RN-30).
  * Solo informa lo que el servidor aplicó de verdad: una búsqueda de reseñas o de un comercio puntual
- * no aplica filtros, y el precio solo cuenta para los platos (planToToolCall).
+ * no aplica filtros, y el precio solo cuenta para los platos (querySpecToToolCall).
  */
-export function planCriteria(plan: AssistantPlan | undefined): AssistantSearchCriteria | undefined {
-  if (!plan || plan.intent === 'out_of_scope') return undefined;
-  if (plan.intent === 'reviews' || plan.intent === 'merchant_info') return { kind: plan.intent };
+export function planCriteria(
+  plan: AssistantQuerySpec | undefined,
+): AssistantSearchCriteria | undefined {
+  if (!plan || plan.target === 'out_of_scope') return undefined;
+  if (plan.target === 'review_insight') return { kind: 'reviews' };
+  if (plan.target === 'merchant_info') return { kind: 'merchant_info' };
 
-  const { filters } = plan;
-  const isDish = plan.intent === 'dish';
+  const { hard } = plan;
+  const isDish = plan.target === 'dish';
+  const kind = isDish ? 'dish' : 'merchant';
+  const legacySort = legacySortFromQuerySpec(plan);
   // Los platos se ordenan por precio; un comercio solo por puntaje o cercanía.
   const sort =
-    plan.sort === 'relevance' ||
-    (!isDish && (plan.sort === 'price_asc' || plan.sort === 'price_desc'))
+    legacySort === 'relevance' ||
+    (!isDish && (legacySort === 'price_asc' || legacySort === 'price_desc'))
       ? undefined
-      : plan.sort;
+      : legacySort;
   return {
-    kind: plan.intent,
-    ...(isDish && filters.maxPriceCents !== undefined && { maxPriceCents: filters.maxPriceCents }),
-    ...(isDish && filters.minPriceCents !== undefined && { minPriceCents: filters.minPriceCents }),
-    ...(filters.priceRanges !== undefined && { priceRanges: filters.priceRanges }),
-    ...(filters.minScore !== undefined && { minScore: filters.minScore }),
-    ...(filters.type !== undefined && { type: filters.type }),
-    ...(filters.services !== undefined && { services: filters.services }),
-    ...(filters.paymentMethods !== undefined && { paymentMethods: filters.paymentMethods }),
-    ...(filters.openNow === true && { openNow: true }),
-    ...(filters.at !== undefined && { at: filters.at }),
-    ...(plan.near && { near: true }),
+    kind,
+    ...(isDish && hard.maxPriceCents !== undefined && { maxPriceCents: hard.maxPriceCents }),
+    ...(isDish && hard.minPriceCents !== undefined && { minPriceCents: hard.minPriceCents }),
+    ...(hard.priceRanges !== undefined && { priceRanges: hard.priceRanges }),
+    ...(hard.minScore !== undefined && { minScore: hard.minScore }),
+    ...(hard.types?.[0] !== undefined && { type: hard.types[0] }),
+    ...(hard.services !== undefined && { services: hard.services }),
+    ...(hard.paymentMethods !== undefined && { paymentMethods: hard.paymentMethods }),
+    ...(hard.openNow === true && { openNow: true }),
+    ...(hard.at !== undefined && { at: hard.at }),
+    ...(hard.near && { near: true }),
     ...(sort && { sort }),
   };
 }

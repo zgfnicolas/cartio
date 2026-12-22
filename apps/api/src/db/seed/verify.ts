@@ -279,6 +279,11 @@ export function buildChecks({ now, today }: VerifyOptions): Check[] {
       sql`SELECT count(*)::int FROM places`,
       10,
     ),
+    atLeast(
+      'Comprensión (#331): al menos 20 sinónimos cargados en search_synonyms',
+      sql`SELECT count(*)::int FROM search_synonyms`,
+      20,
+    ),
   ];
 }
 

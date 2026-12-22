@@ -1,15 +1,18 @@
+import type { AssistantQuerySpec } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantPlanCacheTransaction } from './assistant-plan-cache.repository.ts';
 import { createAssistantPlanCacheService } from './assistant-plan-cache.service.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
 
 const SAMPLE_VECTOR = Array.from({ length: 384 }, (_, index) => (index === 0 ? 1 : 0));
-const SAMPLE_PLAN: AssistantPlan = {
-  intent: 'dish',
-  query: 'café',
-  filters: { priceRanges: [1, 2] },
-  sort: 'relevance',
-  near: false,
+const SAMPLE_PLAN: AssistantQuerySpec = {
+  target: 'dish',
+  keywords: ['café'],
+  entities: [],
+  hard: { priceRanges: [1, 2] },
+  exclude: {},
+  soft: [],
+  sort: [],
+  ambiguity: [],
 };
 
 const BASE_CTX = {
@@ -225,14 +228,16 @@ describe('createAssistantPlanCacheService', () => {
       clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
     });
     await service.store(BASE_CTX, {
-      intent: 'out_of_scope',
-      filters: {},
-      sort: 'relevance',
-      near: false,
+      ...SAMPLE_PLAN,
+      ambiguity: [{ type: 'vague_request', options: [] }],
     });
     await service.store(BASE_CTX, {
       ...SAMPLE_PLAN,
-      query: 'juan@gmail.com',
+      target: 'out_of_scope',
+    });
+    await service.store(BASE_CTX, {
+      ...SAMPLE_PLAN,
+      semantic: 'juan@gmail.com',
     });
     await service.store({ ...BASE_CTX, hasContextBlock: true }, SAMPLE_PLAN);
     await service.store({ ...BASE_CTX, hasHistory: true }, SAMPLE_PLAN);

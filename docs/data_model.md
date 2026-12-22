@@ -74,7 +74,8 @@ erDiagram
 | `places` | Lugar | Zonas y puntos de referencia curados con su centro y radio para búsquedas por ubicación del asistente (`#325`) |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
 | `assistant_provider_state` | — | Estado de pausas y consumo diario de tokens por entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`) |
-| `assistant_plan_cache` | — | Caché semántico de planes/especificaciones validadas del asistente sobre preguntas anonimizadas (`RN-45`, `#326`) |
+| `assistant_plan_cache` | — | Caché semántico de especificaciones validadas del asistente sobre preguntas anonimizadas (`RN-45`, `#326`) |
+| `search_synonyms` | Sinónimo de búsqueda | Diccionario curado de modismos y alias para normalización determinista de consultas (`#331`) |
 | `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`, más las vistas de solo lectura en `agent-catalog-views.ts`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
@@ -394,13 +395,28 @@ Almacena planes o especificaciones de búsqueda ya validadas para preguntas equi
 | `question_normalized` | TEXT (1..500 caracteres) | No | Pregunta anonimizada y normalizada (`uq_assistant_plan_cache_question`) |
 | `embedding` | VECTOR(384) | No | Embedding de consulta (`Xenova/multilingual-e5-small`, prefijo `query:`) con índice HNSW `ix_assistant_plan_cache_embedding` (`vector_cosine_ops`) |
 | `spec` | JSONB | No | Especificación o plan de búsqueda validado por el servidor |
-| `prompt_version` | TEXT (1..64 caracteres) | No | Versión del prompt de planificación que originó `spec` (índice `ix_assistant_plan_cache_prompt_version`) |
+| `prompt_version` | TEXT (1..64 caracteres) | No | Versión del prompt de comprensión de la consulta que originó `spec` (prefijo `spec-v1-r<REDACTION_VERSION>-<hash>`, índice `ix_assistant_plan_cache_prompt_version`) |
 | `hits` | INTEGER (>= 0) | No | Cantidad de reutilizaciones de la entrada (`CHECK ck_assistant_plan_cache_hits`) |
 | `created_at` | TIMESTAMPTZ | No | Instante de creación de la entrada |
 | `last_used_at` | TIMESTAMPTZ | No | Último uso registrado; soporta el vencimiento y la poda (`ix_assistant_plan_cache_eviction` en `(last_used_at, hits)`) |
 
 - Solo almacena preguntas ya anonimizadas (`RN-42`), nunca preguntas originales, respuestas ni coordenadas/timestamps resueltos.
 - La invalidación por `prompt_version`, el vencimiento y el tope de filas se limpian en la próxima escritura, sin tareas programadas.
+
+### `search_synonyms`
+
+Diccionario curado en base para normalización determinista de modismos argentinos y alias frecuentes hacia el vocabulario canónico del asistente (`#331`, migración `0013`).
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID (`DEFAULT gen_random_uuid()`) | No | Identificador (`pk_search_synonyms`) |
+| `term` | TEXT (1..80 caracteres) | No | Expresión o modismo normalizado sin tildes y en minúsculas (`uq_search_synonyms_term`, `ck_search_synonyms_term_length`) |
+| `target_kind` | TEXT | No | Destino del mapeo (`ck_search_synonyms_target_kind`): `canonical_term`, `menu_item_tag`, `merchant_type`, `menu_category`, `service`, `payment_method`, `occasion`, `meal_time`, `service_mode`, `wait_time` o `review_tag` |
+| `target_value` | TEXT (1..80 caracteres) | No | Valor canónico de destino en `@cartio/shared`, categoría o término normalizado (`ck_search_synonyms_target_value_length`) |
+| `created_at` | TIMESTAMPTZ | No | Momento de alta |
+
+- Restricción única sobre `(term)` (`uq_search_synonyms_term`) e índice `ix_search_synonyms_target_kind` sobre `target_kind`.
+- El seed (`apps/api/src/modules/assistant/assistant-search-synonyms.catalog.ts`, re-exportado en `apps/api/src/db/seed/catalog/search-synonyms.ts`) carga 56 mapeos curados; no almacena datos personales ni entradas de usuarios (`RN-42`).
 
 ## Políticas referenciales
 

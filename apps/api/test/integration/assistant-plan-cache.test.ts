@@ -1,9 +1,9 @@
+import type { AssistantQuerySpec } from '@cartio/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../../src/db/client.ts';
 import { createAssistantPlanCacheRepository } from '../../src/modules/assistant/assistant-plan-cache.repository.ts';
 import { normalizePlanCacheQuestion } from '../../src/modules/assistant/assistant-plan-cache.rules.ts';
-import type { AssistantPlan } from '../../src/modules/assistant/assistant-plan.schema.ts';
 
 const db = createDb(inject('databaseUrl'));
 const NOW = new Date('2026-12-22T03:00:00.000Z');
@@ -20,20 +20,26 @@ function unitVector(axis: number, secondaryWeight = 0): number[] {
   return vector.map((value) => value / norm);
 }
 
-const CAFE_PLAN: AssistantPlan = {
-  intent: 'dish',
-  query: 'café',
-  filters: { priceRanges: [1, 2] },
-  sort: 'relevance',
-  near: false,
+const CAFE_PLAN: AssistantQuerySpec = {
+  target: 'dish',
+  keywords: ['café'],
+  entities: [],
+  hard: { priceRanges: [1, 2] },
+  exclude: {},
+  soft: [],
+  sort: [],
+  ambiguity: [],
 };
 
-const PIZZA_PLAN: AssistantPlan = {
-  intent: 'dish',
-  query: 'pizza',
-  filters: {},
-  sort: 'relevance',
-  near: false,
+const PIZZA_PLAN: AssistantQuerySpec = {
+  target: 'dish',
+  keywords: ['pizza'],
+  entities: [],
+  hard: {},
+  exclude: {},
+  soft: [],
+  sort: [],
+  ambiguity: [],
 };
 
 beforeEach(async () => {
@@ -251,7 +257,7 @@ describe('repositorio assistant_plan_cache con pgvector (RN-45)', () => {
     await repository.upsert({
       questionNormalized: 'cafe barato',
       embedding: unitVector(0),
-      spec: { ...CAFE_PLAN, sort: 'score' },
+      spec: { ...CAFE_PLAN, sort: [{ by: 'score', direction: 'desc' }] },
       promptVersion: PROMPT_V1,
       now: NOW,
     });
@@ -261,7 +267,7 @@ describe('repositorio assistant_plan_cache con pgvector (RN-45)', () => {
       cutoff: CUTOFF,
     });
     expect(sameVersion?.hits).toBe(3);
-    expect(sameVersion?.spec).toMatchObject({ sort: 'score' });
+    expect(sameVersion?.spec).toMatchObject({ sort: [{ by: 'score', direction: 'desc' }] });
 
     // Nuevo prompt_version resetea hits a 0.
     await repository.upsert({

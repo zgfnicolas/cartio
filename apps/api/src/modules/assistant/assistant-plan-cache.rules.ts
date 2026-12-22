@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
-import { REDACTION_VERSION, containsPersonalData } from '@cartio/shared';
-import { assistantPlanSchema, type AssistantPlan } from './assistant-plan.schema.ts';
-import { ASSISTANT_PLAN_PROMPT } from './assistant-prompt.ts';
+import {
+  REDACTION_VERSION,
+  assistantQuerySpecSchema,
+  containsPersonalData,
+  type AssistantQuerySpec,
+} from '@cartio/shared';
+import { DEFAULT_QUERY_UNDERSTANDING_PROMPT } from './assistant-query-understanding.prompt.ts';
 
 export const PLAN_CACHE_MAX_ENTRIES = 1_000;
 export const PLAN_CACHE_TTL_DAYS = 30;
@@ -11,8 +15,8 @@ export const PLAN_CACHE_MAX_QUESTION_LENGTH = 500;
 export const PLAN_CACHE_SIMILARITY_THRESHOLD = 0.935;
 
 // Cualquier cambio al prompt o a las reglas de anonimización (RN-42) invalida el caché automáticamente.
-export const PLAN_CACHE_PROMPT_VERSION = `plan-v1-r${REDACTION_VERSION}-${createHash('sha256')
-  .update(ASSISTANT_PLAN_PROMPT)
+export const PLAN_CACHE_PROMPT_VERSION = `spec-v1-r${REDACTION_VERSION}-${createHash('sha256')
+  .update(DEFAULT_QUERY_UNDERSTANDING_PROMPT)
   .digest('hex')
   .slice(0, 16)}`;
 
@@ -34,7 +38,7 @@ export type PlanCacheSemanticCandidate = {
 export type PlanCacheSemanticMatch = {
   id: string;
   questionNormalized: string;
-  plan: AssistantPlan;
+  plan: AssistantQuerySpec;
   similarity: number;
 };
 
@@ -164,16 +168,35 @@ export function hasCompatibleCacheModifiers(
 }
 
 /**
- * Valida que la especificación cacheada cumpla el esquema, no pida repregunta (`RN-45`),
+ * Valida que la especificación cacheada cumpla el esquema, no pida repregunta ni tenga ambigüedad (`RN-45`),
  * no fije `out_of_scope` globalmente y no contenga datos personales en campos de texto (`RN-42`).
  */
-export function parseCachedPlan(spec: unknown): AssistantPlan | undefined {
-  const parsed = assistantPlanSchema.safeParse(spec);
+export function parseCachedPlan(spec: unknown): AssistantQuerySpec | undefined {
+  const parsed = assistantQuerySpecSchema.safeParse(spec);
   if (!parsed.success) return undefined;
   const plan = parsed.data;
-  if (plan.clarification !== undefined || plan.intent === 'out_of_scope') return undefined;
-  if (plan.query && containsPersonalData(plan.query)) return undefined;
-  if (plan.merchantName && containsPersonalData(plan.merchantName)) return undefined;
+  if (
+    plan.clarification !== undefined ||
+    plan.target === 'out_of_scope' ||
+    plan.ambiguity.length > 0
+  ) {
+    return undefined;
+  }
+  if (plan.semantic && containsPersonalData(plan.semantic)) return undefined;
+  if (plan.keywords.some((keyword) => containsPersonalData(keyword))) return undefined;
+  if (
+    plan.entities.some(
+      (entity) =>
+        containsPersonalData(entity.text) ||
+        (entity.resolvedName !== undefined && containsPersonalData(entity.resolvedName)),
+    )
+  ) {
+    return undefined;
+  }
+  if (plan.hard.categories?.some((category) => containsPersonalData(category))) return undefined;
+  if (plan.exclude.categories?.some((category) => containsPersonalData(category))) return undefined;
+  if (plan.exclude.terms?.some((term) => containsPersonalData(term))) return undefined;
+  if (plan.exclude.merchantNames?.some((name) => containsPersonalData(name))) return undefined;
   return plan;
 }
 
@@ -195,7 +218,7 @@ export function isPlanCacheReadEligible(ctx: PlanCacheEligibilityContext): boole
 /** Solo guarda planes válidos, sin repregunta ni datos personales en el spec (`RN-42`, `RN-45`). */
 export function isPlanCacheWriteEligible(
   ctx: PlanCacheEligibilityContext,
-  plan: AssistantPlan,
+  plan: AssistantQuerySpec,
 ): boolean {
   return isPlanCacheReadEligible(ctx) && parseCachedPlan(plan) !== undefined;
 }

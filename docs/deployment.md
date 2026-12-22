@@ -247,8 +247,17 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Orden de despliegue recomendado:** aplicar primero la migración `0012` y habilitar RLS en Supabase antes de desplegar la API nueva. Si la API nueva se despliega antes de migrar, degrada de forma segura registrando `assistant.plan_cache_failed` (`warn`) y planificando con el LLM sin cortar las consultas.
 - Crea la tabla `assistant_plan_cache` (`question_normalized` único, `embedding vector(384)` con índice HNSW `ix_assistant_plan_cache_embedding`, `spec jsonb`, `prompt_version`, `hits`, `created_at`, `last_used_at`) para reutilizar planes validados de preguntas independientes ya anonimizadas (`RN-42`, `RN-45`).
 - **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.assistant_plan_cache` (`ALTER TABLE public.assistant_plan_cache ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
-- **Compatibilidad:** la versión `prompt_version` incluye `REDACTION_VERSION` y el hash de `ASSISTANT_PLAN_PROMPT`; cuando llegue `#331` o suba `REDACTION_VERSION`, las entradas previas quedan invalidadas automáticamente y se purgan en la próxima escritura.
+- **Compatibilidad:** la versión `prompt_version` (`spec-v1-r<REDACTION_VERSION>-<hash>`) incluye `REDACTION_VERSION` y el hash de `DEFAULT_QUERY_UNDERSTANDING_PROMPT`; con `#331` o al subir `REDACTION_VERSION`, las entradas previas quedan invalidadas automáticamente y se purgan en la próxima escritura.
 - **Verificación:** `SELECT count(*) FROM assistant_plan_cache;` (0 filas iniciales hasta el primer `miss` cacheable).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
+
+### Migración 0013 (sinónimos de búsqueda, #331)
+
+- **Orden de despliegue recomendado:** aplicar la migración `0013` y habilitar RLS en Supabase antes de desplegar la API nueva. Si la API se despliega antes o `search_synonyms` aún no tiene filas, `AssistantQueryUnderstandingService` degrada al catálogo por defecto en memoria sin cortar consultas.
+- Crea la tabla `search_synonyms` (`id` UUID, `term`, `target_kind`, `target_value`, `created_at`, con unicidad `uq_search_synonyms_term` sobre `(term)`, índice `ix_search_synonyms_target_kind` y checks de longitud y `target_kind`).
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.search_synonyms` (`ALTER TABLE public.search_synonyms ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Datos iniciales:** `npm run db:seed` carga las 56 entradas curadas de `apps/api/src/db/seed/catalog/search-synonyms.ts`; en bases existentes sin reinicio de seed, insertarlas de forma idempotente (`ON CONFLICT (term) DO NOTHING`).
+- **Verificación:** `SELECT count(*) FROM search_synonyms;` (debe devolver 56 tras poblarla).
 - **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
 
 ## Seed
@@ -260,7 +269,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 
   Rechaza también una `DATABASE_URL` con `?host=` en la consulta, que haría pasar una base remota por local. Todos los guardias están en `apps/api/src/db/seed/seed-config.ts`, con su test.
 - **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.** Borra todo lo cargado a mano (cuentas, sesiones, reseñas).
-- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, 12 zonas y puntos de referencia (`places`, #325), con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
+- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, 12 zonas y puntos de referencia (`places`, #325), 56 sinónimos curados de búsqueda (`search_synonyms`, #331), con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
 - **Fotos:** el seed las sube al bucket `images` de Supabase Storage (unos 400 archivos, 47 MB, de los 1.024 MB del plan gratuito). Hace falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del **mismo proyecto** que `DATABASE_URL`: el seed lo comprueba (el id del proyecto tiene que estar en el usuario `postgres.<id>` del pooler o en el host) y se niega si no coincide, porque la clave de servicio escribe en ese Storage. Con una base local nunca sube fotos. Sin las claves carga los datos y avisa que no sube las fotos.
   - Las rutas son fijas y se suben con `upsert`: repetir el seed sobrescribe.
   - Antes de subir, prueba la conexión a la base y valida que estén todos los archivos de `apps/api/src/db/seed/assets/`; si algo falla, no sube ni borra nada.

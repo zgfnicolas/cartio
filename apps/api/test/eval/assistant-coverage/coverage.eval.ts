@@ -27,6 +27,7 @@ import {
   scoreQuestion,
   summarize,
   summarizeBy,
+  summarizeQuerySpecFields,
   type QuestionScore,
   type Summary,
 } from './score.ts';
@@ -178,6 +179,26 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
     console.log('\n=== Total ===');
     table({ total: summarize(scores) });
 
+    const fieldSummary = summarizeQuerySpecFields(scores);
+    if (scores.some((score) => score.fieldScores !== undefined)) {
+      console.log('\n=== Comprensión de la consulta (precisión / recall por campo) ===');
+      console.table(
+        Object.fromEntries(
+          Object.entries(fieldSummary).map(([field, metrics]) => [
+            field,
+            {
+              tp: metrics.tp,
+              fp: metrics.fp,
+              fn: metrics.fn,
+              precisión: percent(metrics.precision),
+              recall: percent(metrics.recall),
+              f1: percent(metrics.f1),
+            },
+          ]),
+        ),
+      );
+    }
+
     // JSON con todo lo medido, para comparar corridas. Va a un directorio que git ignora.
     const directory = resolve(import.meta.dirname, '../../../.eval-results');
     mkdirSync(directory, { recursive: true });
@@ -196,6 +217,7 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
           subset: process.env['EVAL_SUBSET'] ?? 'completo',
           total: summarize(scores),
           byDimension: summarizeBy(scores, (score) => score.dimension),
+          querySpecByField: fieldSummary,
           questions: scores.map((score) => ({
             ...score,
             diagnosis: results.get(score.id)?.diagnosis,
