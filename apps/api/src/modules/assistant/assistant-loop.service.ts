@@ -1,4 +1,9 @@
-import type { AssistantQueryRequest, AssistantQuerySpec, AssistantToolName } from '@cartio/shared';
+import type {
+  AssistantMemoryCandidate,
+  AssistantQueryRequest,
+  AssistantQuerySpec,
+  AssistantToolName,
+} from '@cartio/shared';
 import { generateText, isStepCount, NoObjectGeneratedError, Output, type ModelMessage } from 'ai';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import {
@@ -30,6 +35,12 @@ import {
   type AssistantProgressHandler,
   type ModelToolResult,
 } from './assistant-loop.tools.ts';
+import {
+  applyPreferencesToSpec,
+  parseMemoryCandidates,
+  type AppliedMemory,
+  type StoredMemory,
+} from './assistant-memory.rules.ts';
 import type { AssistantModels } from './assistant-model.ts';
 import type { AssistantPlanCacheService } from './assistant-plan-cache.service.ts';
 import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
@@ -42,9 +53,11 @@ import {
 import {
   DEFAULT_AGENT_VOCABULARY,
   DEFAULT_QUERY_UNDERSTANDING_PROMPT,
+  MEMORY_PROMPT_SECTION,
 } from './assistant-query-understanding.prompt.ts';
 import {
   applyQuerySpecPatch,
+  extractRawMemoryCandidates,
   fallbackQuerySpec,
   legacySortFromQuerySpec,
   needsQuerySpecRefinement,
@@ -61,7 +74,7 @@ export type AssistantLoopUnderstanding = Pick<
   AssistantQueryUnderstandingService,
   'getPrompt' | 'understand'
 > &
-  Partial<Pick<AssistantQueryUnderstandingService, 'linkEntities'>>;
+  Partial<Pick<AssistantQueryUnderstandingService, 'linkEntities' | 'applyPreferences'>>;
 import { ASSISTANT_MODEL_TOOL_SCHEMAS } from './assistant-tools.schema.ts';
 import type { AssistantToolExecution, AssistantToolExecutor } from './assistant-tools.ts';
 
@@ -77,6 +90,10 @@ export type AssistantLoopResult = {
   planCacheStatus: PlanCacheStatus;
   /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
   clarification?: PlannedQuerySpecClarification;
+  /** Candidatos de memoria que propuso el modelo (RN-43); el servicio los clasifica antes de guardar. */
+  memoryCandidates: AssistantMemoryCandidate[];
+  /** Preferencias del cliente que el servidor aplicó a esta consulta (RN-43). */
+  appliedMemories: AppliedMemory[];
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;
@@ -93,6 +110,13 @@ export type AssistantConversation = {
   allowClarification?: boolean | undefined;
   /** `true` si se aplicaron memorias del cliente (#327/#328): desactiva el caché de planes. */
   hasMemoriesApplied?: boolean | undefined;
+  /**
+   * El cliente activó la memoria (RN-43): la comprensión también propone candidatos, no se usa el caché
+   * de planes y se excluyen los proveedores que entrenan (el pedido puede traer datos de salud).
+   */
+  memoryEnabled?: boolean | undefined;
+  /** Preferencias activas y vigentes del cliente; el servidor las mezcla con la especificación. */
+  preferences?: readonly Pick<StoredMemory, 'id' | 'key' | 'value' | 'status'>[] | undefined;
 };
 
 export type { AssistantProgressHandler, AssistantProgressPhase } from './assistant-loop.tools.ts';
@@ -146,6 +170,8 @@ export function createAssistantLoopService({
   ): Promise<AssistantLoopResult> {
     const deadline = createAssistantDeadline(signal, now, deadlineMs);
     const { contextBlock, allowClarification = true } = conversation;
+    const memoryEnabled = conversation.memoryEnabled === true;
+    const memoriesInUse = memoryEnabled || conversation.hasMemoriesApplied === true;
     // Lo que el modelo ve de la pregunta. El historial de herramientas lo arma AI SDK en las rondas.
     const baseMessages: ModelMessage[] = [
       ...(contextBlock ? [{ role: 'user' as const, content: contextBlock }] : []),
@@ -154,6 +180,8 @@ export function createAssistantLoopService({
     const result: AssistantLoopResult = {
       answer: { answerable: false, message: '', recommendations: [] },
       planCacheStatus: 'bypass',
+      memoryCandidates: [],
+      appliedMemories: [],
       toolResults: [],
       toolsUsed: [],
       toolFailures: false,
@@ -168,7 +196,7 @@ export function createAssistantLoopService({
             providerChain,
             deadline,
             // RN-42, RN-44: ni contexto de charla ni memorias del cliente llegan a proveedores que entrenan.
-            allowTrainingProviders: !contextBlock && !conversation.hasMemoriesApplied,
+            allowTrainingProviders: !contextBlock && !memoriesInUse,
           })
         : models
           ? createLoopModel({ models, deadline })
@@ -248,7 +276,7 @@ export function createAssistantLoopService({
           question: input.question,
           hasContextBlock: Boolean(contextBlock),
           hasHistory: (input.history?.length ?? 0) > 0,
-          hasMemoriesApplied: Boolean(conversation.hasMemoriesApplied),
+          hasMemoriesApplied: memoriesInUse,
           hasPatch,
         };
         const lookup = planCache
@@ -262,11 +290,13 @@ export function createAssistantLoopService({
           result.planCacheStatus = lookup.match;
         } else {
           result.planCacheStatus = lookup.status === 'error' ? 'miss' : lookup.status;
-          let understandingPrompt = understanding
-            ? await raceWithAssistantDeadline(understanding.getPrompt(), deadline)
-            : DEFAULT_QUERY_UNDERSTANDING_PROMPT;
+          const memorySection = memoryEnabled ? MEMORY_PROMPT_SECTION : '';
+          let understandingPrompt =
+            (understanding
+              ? await raceWithAssistantDeadline(understanding.getPrompt(), deadline)
+              : DEFAULT_QUERY_UNDERSTANDING_PROMPT) + memorySection;
           if (!fitsContext({ system: understandingPrompt, messages: baseMessages })) {
-            understandingPrompt = DEFAULT_QUERY_UNDERSTANDING_PROMPT;
+            understandingPrompt = DEFAULT_QUERY_UNDERSTANDING_PROMPT + memorySection;
           }
           const rawUnderstanding = fitsContext({
             system: understandingPrompt,
@@ -274,6 +304,12 @@ export function createAssistantLoopService({
           })
             ? await jsonCall(understandingPrompt, baseMessages, PLAN_COMPLETION_TOKENS)
             : null;
+          if (memoryEnabled) {
+            // RN-43: solo propuestas; el servicio las clasifica con reglas antes de guardar nada.
+            result.memoryCandidates = parseMemoryCandidates(
+              extractRawMemoryCandidates(rawUnderstanding),
+            ).candidates;
+          }
           if (understanding) {
             const understood = await raceWithAssistantDeadline(
               understanding.understand({
@@ -304,8 +340,21 @@ export function createAssistantLoopService({
       }
       // Con un parche (respuesta a una repregunta o refinamiento) siempre hay especificación: si el
       // modelo no devolvió una válida se usa la mínima, para que el filtro elegido igual se aplique.
-      const base =
+      let base =
         requested ?? (planning && hasPatch ? fallbackQuerySpec(input.question) : undefined);
+      // RN-43, RN-30: el servidor completa lo que la pregunta no dijo con las preferencias activas.
+      if (base && memoryEnabled && (conversation.preferences?.length ?? 0) > 0) {
+        const preferences = conversation.preferences ?? [];
+        const hasLocation = input.location !== undefined;
+        const merged = understanding?.applyPreferences
+          ? await raceWithAssistantDeadline(
+              understanding.applyPreferences(base, preferences, hasLocation),
+              deadline,
+            )
+          : applyPreferencesToSpec({ spec: base, memories: preferences, hasLocation });
+        base = merged.spec;
+        result.appliedMemories = merged.applied;
+      }
       const plan = base && hasPatch ? applyQuerySpecPatch(base, patch) : base;
       if (plan) result.plan = plan;
       // RN-30, RN-31: si la especificación pide cercanía sin zona fija o distancia y falta la ubicación,

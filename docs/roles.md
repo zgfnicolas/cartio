@@ -40,6 +40,7 @@
 | Editar su reseña (48 h) y borrarla | | ✓ | | | |
 | Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
 | Consultar al asistente de IA (verificado) | | ✓ | | | |
+| Activar la memoria del asistente, ver y borrar sus preferencias (RN-43; no exige el email verificado, borrar es un derecho) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
 | Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
 | Emitir y consultar el estado del propio QR del comercio (verificado) | | | ✓ | ✓ | |

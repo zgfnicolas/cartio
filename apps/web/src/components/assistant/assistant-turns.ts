@@ -1,5 +1,6 @@
 import {
   ASSISTANT_HISTORY_MAX_TURNS,
+  type AssistantAppliedPreference,
   type AssistantClarificationAnswer,
   type AssistantHistoryTurn,
   type AssistantRefinement,
@@ -50,6 +51,8 @@ export type AssistantTurn =
       recommendations: Recommendation[];
       /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
       criteria?: AssistantSearchCriteria | undefined;
+      /** Preferencias de la memoria que el servidor aplicó (RN-43): "Tuve en cuenta que …". */
+      appliedPreferences?: AssistantAppliedPreference[] | undefined;
     } & Trace)
   | (Base & {
       state: 'abstention';

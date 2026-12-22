@@ -75,6 +75,8 @@ erDiagram
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
 | `assistant_provider_state` | — | Estado de pausas y consumo diario de tokens por entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`) |
 | `assistant_plan_cache` | — | Caché semántico de especificaciones validadas del asistente sobre preguntas anonimizadas (`RN-45`, `#326`) |
+| `assistant_memory_settings` | Consentimiento de memoria | Una fila por cliente que decidió sobre la memoria del asistente: si está activada y desde cuándo (`RN-43`, `#327`) |
+| `assistant_memories` | Memoria del asistente | Preferencias del cliente con claves cerradas, activas o pendientes de confirmación (`RN-43`, `#327`) |
 | `search_synonyms` | Sinónimo de búsqueda | Diccionario curado de modismos y alias para normalización determinista de consultas (`#331`) |
 | `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
@@ -403,6 +405,42 @@ Almacena planes o especificaciones de búsqueda ya validadas para preguntas equi
 - Solo almacena preguntas ya anonimizadas (`RN-42`), nunca preguntas originales, respuestas ni coordenadas/timestamps resueltos.
 - La invalidación por `prompt_version`, el vencimiento y el tope de filas se limpian en la próxima escritura, sin tareas programadas.
 
+### `assistant_memory_settings`
+
+Consentimiento del cliente para la memoria del asistente (`RN-43`, `#327`, migración `0014`). Sin fila, la memoria está apagada.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `customer_id` | UUID | No | Clave primaria y FK a `users` (`ON DELETE RESTRICT`); el cliente dueño de la decisión |
+| `enabled` | BOOLEAN (`DEFAULT false`) | No | Memoria activada; apagada por defecto |
+| `consented_at` | TIMESTAMPTZ | Sí | Cuándo la activó (`CHECK ck_assistant_memory_settings_consent`: `enabled` exige este dato) |
+| `updated_at` | TIMESTAMPTZ | No | Último cambio |
+
+### `assistant_memories`
+
+Preferencias del cliente que el asistente puede aplicar a sus búsquedas (`RN-43`, `#327`, migración `0014`). Solo existen con la memoria activada; apagarla o darse de baja borra todas las filas del cliente.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID | No | Clave primaria |
+| `customer_id` | UUID | No | FK a `users` (`ON DELETE RESTRICT`) |
+| `kind` | TEXT | No | Hoy solo `preference` (`ck_assistant_memories_kind`); `fact` queda para `#328` |
+| `key` | TEXT | No | Clave cerrada: `diet`, `avoid`, `budget`, `area`, `likes_type`, `dislikes_type`, `occasion_default` (`ck_assistant_memories_key`) |
+| `value` | TEXT (1..60) | No | Valor validado contra el vocabulario del catálogo (`ck_assistant_memories_value_length`) |
+| `polarity` | TEXT | No | `positive` o `negative` (`ck_assistant_memories_polarity`) |
+| `source` | TEXT | No | `explicit` (lo dijo el cliente) o `inferred` (`ck_assistant_memories_source`) |
+| `status` | TEXT | No | `active` o `pending`; lo deducido queda pendiente hasta repetirse otro día (`ck_assistant_memories_status`, `pending_inferred`) |
+| `confidence` | DOUBLE PRECISION (`DEFAULT 1`) | No | Entre 0 y 1 (`ck_assistant_memories_confidence`) |
+| `seen_count` | INTEGER (>= 1) | No | Cuántos días distintos se vio la preferencia (`ck_assistant_memories_seen_count`) |
+| `last_seen_day` | DATE | No | Último día de negocio en que se vio (`RN-40`) |
+| `last_used_at` | TIMESTAMPTZ | No | Última vez que se aplicó; define el vencimiento |
+| `expires_at` | TIMESTAMPTZ | No | Vence a los 90 días (explícita), 30 (inferida activa) o 14 (pendiente); `ck_assistant_memories_expires` exige `expires_at > created_at` |
+| `created_at`, `updated_at` | TIMESTAMPTZ | No | Alta y último cambio |
+
+- Índices únicos parciales: una fila activa por `(customer_id, key)` para `diet`, `budget`, `area` y `occasion_default` (`uq_assistant_memories_active_single`); una por `(customer_id, key, value)` para `avoid`, `likes_type` y `dislikes_type` (`uq_assistant_memories_active_multi`); y una pendiente por `(customer_id, key, value)` (`uq_assistant_memories_pending`). Más `ix_assistant_memories_customer_status` y `ix_assistant_memories_customer_expires`.
+- Tope de 20 por cliente; lo vencido y lo que sobra se limpia en la próxima escritura, sin tareas programadas.
+- Son datos sensibles cuando hay restricciones de salud (Ley 25.326): no se guardan conversaciones ni datos personales (`RN-42`), el cliente las ve y las borra desde `/api/v1/assistant/memories`.
+
 ### `search_synonyms`
 
 Diccionario curado en base para normalización determinista de modismos argentinos y alias frecuentes hacia el vocabulario canónico del asistente (`#331`, migración `0013`).
@@ -457,4 +495,5 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, los proveedores de IA reciben las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | La pregunta ya anonimizada (`RN-42`) se envía a los proveedores activos de la cadena (`RN-44`, excluyendo los que entrenan si hay contexto); las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | `assistant_plan_cache.question_normalized`, `.embedding` | Personal | Almacena únicamente preguntas independientes ya anonimizadas (`RN-42`, `RN-45`); cualquier cambio de `REDACTION_VERSION` invalida las filas previas y la poda al escribir elimina entradas vencidas (30 días) o fuera de tope |
+| `assistant_memories.value`, `assistant_memory_settings` | Sensible | Preferencias del cliente, que pueden revelar restricciones de salud (Ley 25.326). Solo existen con la memoria activada por el cliente (`RN-43`); se borran al apagarla o al darse de baja, no se loguean (los logs llevan motivos y cantidades) y con la memoria activada no se envían a proveedores que entrenan con los datos |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

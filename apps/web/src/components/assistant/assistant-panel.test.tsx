@@ -380,6 +380,36 @@ describe('AssistantPanel · conversación', () => {
     await expectNoAxeViolations(baseElement);
   });
 
+  it('rn43 dice qué preferencias de la memoria tuvo en cuenta el servidor y pasa axe', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user, baseElement } = await openPanel();
+    await ask(user, '¿Dónde hay pizza?');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      appliedPreferences: [
+        { key: 'diet', value: 'vegan', label: 'sos vegano' },
+        { key: 'avoid', value: 'maní', label: 'evitás maní' },
+      ],
+      recommendations: [card(merchantId, 'Verde Sur')],
+    });
+    stream.close();
+
+    expect(await screen.findByText('Tuve en cuenta que sos vegano y evitás maní.')).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('rn43 sin preferencias aplicadas no aparece la línea "Tuve en cuenta"', async () => {
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde hay café?');
+
+    await screen.findByRole('link', { name: /Café Sur/ });
+    expect(screen.queryByText(/Tuve en cuenta/)).toBeNull();
+  });
+
   it('sin criterios ni motivos no muestra el resumen ni el "Por qué"', async () => {
     installProfile();
     installReply();

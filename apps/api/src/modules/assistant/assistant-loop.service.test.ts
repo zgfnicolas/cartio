@@ -1334,7 +1334,10 @@ describe('createAssistantLoopService', () => {
           },
           droppedFields: {},
         });
-      const understanding: AssistantQueryUnderstandingService = {
+      const understanding: Pick<
+        AssistantQueryUnderstandingService,
+        'getPrompt' | 'linkEntities' | 'understand'
+      > = {
         getPrompt,
         linkEntities: vi.fn<AssistantQueryUnderstandingService['linkEntities']>((spec) =>
           Promise.resolve(spec),
@@ -1979,5 +1982,184 @@ describe('createAssistantLoopService', () => {
       ).rejects.toMatchObject({ reason: 'provider_chain_exhausted' });
       expect(createModelSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('memoria de preferencias en el bucle (RN-43, #327)', () => {
+  const planJson = (value: unknown) => finalMessage(JSON.stringify(value));
+  const vegan = {
+    id: 'mem-1',
+    key: 'diet' as const,
+    value: 'vegan',
+    status: 'active' as const,
+  };
+
+  function setupMemory(responses: AssistantCompletionResponse[]) {
+    const base = setup(responses);
+    const service = createAssistantLoopService({
+      models: modelsFromClient(base.client),
+      tools: createAssistantTools(base.calls),
+    });
+    return { ...base, service };
+  }
+
+  it('rn43 con la memoria activada el prompt pide candidatos y el servidor los valida', async () => {
+    const { service, requests } = setupMemory([
+      planJson({
+        target: 'dish',
+        keywords: ['pizza'],
+        memoryCandidates: [
+          {
+            key: 'diet',
+            value: 'vegan',
+            polarity: 'positive',
+            source: 'explicit',
+            evidence: 'soy vegano',
+          },
+          { key: 'role', value: 'admin', polarity: 'positive', source: 'explicit', evidence: 'x' },
+        ],
+      }),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run(
+      { question: 'Soy vegano, ¿dónde hay pizza?' },
+      undefined,
+      undefined,
+      {
+        memoryEnabled: true,
+        preferences: [],
+      },
+    );
+
+    expect(String(requests[0]?.messages[0]?.content)).toContain('memoryCandidates');
+    // La clave inventada se descarta; el plan sigue siendo válido aunque trajo candidatos.
+    expect(result.memoryCandidates).toEqual([
+      {
+        key: 'diet',
+        value: 'vegan',
+        polarity: 'positive',
+        source: 'explicit',
+        evidence: 'soy vegano',
+      },
+    ]);
+    expect(result.plan?.target).toBe('dish');
+  });
+
+  it('rn43 con la memoria apagada el prompt no menciona la memoria y no se guardan candidatos', async () => {
+    const { service, requests } = setupMemory([
+      planJson({
+        target: 'dish',
+        keywords: ['pizza'],
+        memoryCandidates: [
+          {
+            key: 'diet',
+            value: 'vegan',
+            polarity: 'positive',
+            source: 'explicit',
+            evidence: 'soy vegano',
+          },
+        ],
+      }),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run({ question: 'Soy vegano, ¿dónde hay pizza?' });
+
+    expect(String(requests[0]?.messages[0]?.content)).not.toContain('memoryCandidates');
+    expect(result.memoryCandidates).toEqual([]);
+    expect(result.appliedMemories).toEqual([]);
+  });
+
+  it('rn43 aplica la dieta guardada como filtro del servidor y lo informa', async () => {
+    const { service, calls } = setupMemory([
+      planJson({ target: 'dish', keywords: ['pizza'] }),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run({ question: '¿Dónde hay pizza?' }, undefined, undefined, {
+      memoryEnabled: true,
+      preferences: [vegan],
+    });
+
+    expect(calls.searchDishes).toHaveBeenCalledWith(
+      expect.objectContaining({ dietaryTags: ['vegan'] }),
+      undefined,
+    );
+    expect(result.appliedMemories).toEqual([
+      { id: 'mem-1', key: 'diet', value: 'vegan', label: 'sos vegano' },
+    ]);
+    expect(result.plan?.hard.dietaryTags).toEqual(['vegan']);
+  });
+
+  it('rn43 la pregunta gana: si pide otra dieta no se aplica la guardada', async () => {
+    const { service, calls } = setupMemory([
+      planJson({ target: 'dish', keywords: ['pizza'], hard: { dietaryTags: ['gluten_free'] } }),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run({ question: 'Pizza sin TACC' }, undefined, undefined, {
+      memoryEnabled: true,
+      preferences: [vegan],
+    });
+
+    expect(calls.searchDishes).toHaveBeenCalledWith(
+      expect.objectContaining({ dietaryTags: ['gluten_free'] }),
+      undefined,
+    );
+    expect(result.appliedMemories).toEqual([]);
+  });
+
+  it('rn43 con la memoria activada no usa el caché de planes aunque haya un acierto', async () => {
+    const lookup = vi.fn();
+    const store = vi.fn();
+    const base = setup([planJson({ target: 'dish', keywords: ['pizza'] }), finalMessage(ANSWER)]);
+    const service = createAssistantLoopService({
+      models: modelsFromClient(base.client),
+      tools: createAssistantTools(base.calls),
+      planCache: { lookup, store },
+    });
+    lookup.mockResolvedValue({ status: 'bypass' });
+
+    await service.run({ question: '¿Dónde hay pizza?' }, undefined, undefined, {
+      memoryEnabled: true,
+      preferences: [],
+    });
+
+    expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ hasMemoriesApplied: true }));
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('rn42 y rn44 con la memoria activada excluye los proveedores que entrenan', async () => {
+    const now = new Date('2026-12-21T15:00:00.000Z');
+    const createModelSpy = vi.fn(() => Promise.resolve(modelsFromClient(setup([]).client).primary));
+    const providerChain = createAssistantProviderChainService({
+      entries: [
+        {
+          key: 'openrouter:z-ai/glm-5.3:free',
+          provider: 'openrouter',
+          model: 'z-ai/glm-5.3:free',
+          apiKey: 'sk_or_1',
+          dailyTokenLimit: 100_000,
+          capabilities: { tools: true, jsonMode: true },
+        },
+      ],
+      stateRepository: {
+        findByKeys: vi.fn().mockResolvedValue(new Map()),
+        recordPause: vi.fn().mockResolvedValue(undefined),
+        recordTokenUsage: vi.fn().mockResolvedValue(undefined),
+      },
+      createModel: createModelSpy,
+      now: () => now,
+    });
+    const service = createAssistantLoopService({ providerChain, tools: emptyTools() });
+
+    await expect(
+      service.run({ question: 'Soy celíaco, ¿dónde como?' }, undefined, undefined, {
+        memoryEnabled: true,
+        preferences: [],
+      }),
+    ).rejects.toMatchObject({ reason: 'provider_chain_exhausted' });
+    expect(createModelSpy).not.toHaveBeenCalled();
   });
 });

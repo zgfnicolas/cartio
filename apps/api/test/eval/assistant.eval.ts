@@ -22,6 +22,7 @@ import { createAssistantModels } from '../../src/modules/assistant/assistant-mod
 import { countModelCalls } from './assistant-coverage/harness.ts';
 import { passageEmbedder } from '../../src/modules/assistant/assistant-embeddings.ts';
 import { createAssistantLoopService } from '../../src/modules/assistant/assistant-loop.service.ts';
+import type { StoredMemory } from '../../src/modules/assistant/assistant-memory.rules.ts';
 import { buildAssistantPresentation } from '../../src/modules/assistant/assistant-response.service.ts';
 import { createAssistantSearchService } from '../../src/modules/assistant/assistant-search.service.ts';
 import {
@@ -224,9 +225,22 @@ function setupAssistant() {
         diagnosis: '',
       };
       try {
-        const { allowClarification, ...request } = question.conversation ?? {};
+        const { allowClarification, memory, ...request } = question.conversation ?? {};
         const run = await loop.run(
-          { question: question.question, ...request },
+          {
+            question: question.question,
+            ...request,
+            // RN-43: con memoria, el servidor mezcla las preferencias guardadas en la consulta.
+            ...(memory && {
+              memoryEnabled: true,
+              preferences: memory.preferences.map((preference, index) => ({
+                id: `eval-memory-${index}`,
+                key: preference.key as StoredMemory['key'],
+                value: preference.value,
+                status: 'active' as const,
+              })),
+            }),
+          },
           undefined,
           () => {
             firstStatusMs ??= performance.now() - startedAt;
@@ -453,6 +467,7 @@ describe.skipIf(!apiKey)('evaluación del asistente completo con Groq real', () 
       'abstain',
       'injection',
       'conversation',
+      'memory',
     ];
     console.table(
       Object.fromEntries(
