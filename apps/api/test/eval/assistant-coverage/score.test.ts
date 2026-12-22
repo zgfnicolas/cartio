@@ -1,11 +1,17 @@
 // Pruebas del puntaje del eval de cobertura (#330): sin proveedor, sin base y sin red.
-import type { AssistantRecommendationCard } from '@cartio/shared';
+import type { AssistantQuerySpec, AssistantRecommendationCard } from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 import { generateSeed } from '../../../src/db/seed/generate.ts';
 import type { RunnerResult } from './harness.ts';
 import { acceptable, buildWorld, type DishFacts } from './oracle.ts';
 import { coverageQuestions } from './questions/index.ts';
-import { scoreQuestion, summarize, summarizeBy, type QuestionScore } from './score.ts';
+import {
+  scoreQuestion,
+  summarize,
+  summarizeBy,
+  summarizeQuerySpecFields,
+  type QuestionScore,
+} from './score.ts';
 import type { CoverageQuestion } from './types.ts';
 
 const NOW = new Date('2026-12-13T15:00:00-03:00');
@@ -62,9 +68,11 @@ function merchantCard(merchantId: string): AssistantRecommendationCard {
 const result = (
   outcome: RunnerResult['outcome'],
   cards: AssistantRecommendationCard[] = [],
+  querySpec?: AssistantQuerySpec,
 ): RunnerResult => ({
   outcome,
   cards,
+  ...(querySpec ? { querySpec } : {}),
   firstStatusMs: 10,
   totalMs: 1_000,
   modelCalls: 2,
@@ -243,5 +251,182 @@ describe('resumen', () => {
       (item) => (item.supportedToday ? 'soportadas' : 'sin soporte'),
     );
     expect(Object.keys(grouped).toSorted()).toEqual(['sin soporte', 'soportadas']);
+  });
+});
+
+describe('puntaje por campo de la especificación de búsqueda (#331)', () => {
+  const baseSpec = (overrides: Partial<AssistantQuerySpec> = {}): AssistantQuerySpec => ({
+    target: 'dish',
+    keywords: ['café'],
+    entities: [],
+    hard: {},
+    exclude: {},
+    soft: [],
+    sort: [],
+    ambiguity: [],
+    ...overrides,
+  });
+
+  it('calcula precisión y recall 1 cuando la especificación coincide exactamente', () => {
+    const asked = recommendation('sp01'); // "el helado más barato": target dish + sort price_asc
+    const answers = acceptable(world, asked);
+    const score = scoreQuestion(
+      world,
+      asked,
+      result(
+        'recommend',
+        [dishCard(dishById(answers.ideal[0] ?? ''))],
+        baseSpec({
+          target: 'dish',
+          keywords: ['helado'],
+          sort: [{ by: 'price', direction: 'asc' }],
+        }),
+      ),
+    );
+    const summary = summarizeQuerySpecFields([score]);
+    expect(summary.target).toMatchObject({ tp: 1, fp: 0, fn: 0, precision: 1, recall: 1 });
+    expect(summary.sort).toMatchObject({ tp: 1, fp: 0, fn: 0, precision: 1, recall: 1 });
+  });
+
+  it('cuenta falso positivo en campo no pedido y falso negativo en campo omitido', () => {
+    const asked = recommendation('pr01'); // exige precio máximo en hard
+    const [id] = [...acceptable(world, asked).dishIds];
+    const score = scoreQuestion(
+      world,
+      asked,
+      result(
+        'recommend',
+        [dishCard(dishById(id ?? ''))],
+        baseSpec({
+          target: 'dish',
+          hard: { openNow: true }, // omitió maxPriceCents y agregó openNow que no se pidió
+        }),
+      ),
+    );
+    const summary = summarizeQuerySpecFields([score]);
+    expect(summary.price).toMatchObject({ tp: 0, fp: 0, fn: 1, precision: null, recall: 0 });
+    expect(summary.hours).toMatchObject({ tp: 0, fp: 1, fn: 0, precision: 0, recall: null });
+  });
+
+  it('un valor incorrecto en un campo pedido cuenta como fp y fn sin sumar tp', () => {
+    const asked = recommendation('sp01'); // pide price asc
+    const score = scoreQuestion(
+      world,
+      asked,
+      result(
+        'recommend',
+        [],
+        baseSpec({
+          target: 'dish',
+          sort: [{ by: 'score', direction: 'desc' }],
+        }),
+      ),
+    );
+    const summary = summarizeQuerySpecFields([score]);
+    expect(summary.sort).toMatchObject({ tp: 0, fp: 1, fn: 1, precision: 0, recall: 0, f1: 0 });
+  });
+
+  it('ignora preguntas de repregunta o sin querySpec e informa null', () => {
+    const clarifyScore = scoreQuestion(
+      world,
+      question('am01'),
+      result('clarify', [], baseSpec({ target: 'merchant' })),
+    );
+    const missingSpecScore = scoreQuestion(world, recommendation('pr01'), result('recommend', []));
+    const summary = summarizeQuerySpecFields([clarifyScore, missingSpecScore]);
+    expect(summary.price).toMatchObject({ tp: 0, fp: 0, fn: 0, precision: null, recall: null });
+  });
+
+  it('cubre types, dietary, services, paymentMethods, location, score, reviewSignals, rewards, exclude y abstain imposible', () => {
+    const fullQuestion: CoverageQuestion = {
+      id: 'full-eval',
+      dimension: 'combined',
+      question: 'restaurante vegano con wifi, débito, cerca de costanera, puntaje 4, tranquilo',
+      supportedToday: true,
+      expect: 'recommend',
+      hard: {
+        target: 'merchant',
+        types: ['restaurant'],
+        dietary: ['vegan'],
+        services: ['wifi'],
+        paymentMethods: ['debit'],
+        withinMeters: 800,
+        nearPlace: { location: { longitude: -58.84, latitude: -27.46 }, radiusMeters: 900 },
+        minScore: 4,
+        occasion: { value: 'family', minShare: 0.3 },
+        hasReward: true,
+      },
+      exclude: {
+        types: ['fast_food'],
+        dietary: ['spicy'],
+        dishKeywords: ['frito'],
+      },
+    };
+
+    const matchedScore = scoreQuestion(
+      world,
+      fullQuestion,
+      result(
+        'recommend',
+        [],
+        baseSpec({
+          target: 'merchant',
+          hard: {
+            types: ['restaurant'],
+            dietaryTags: ['vegan'],
+            services: ['wifi'],
+            paymentMethods: ['debit'],
+            near: true,
+            placeSlug: 'costanera-norte',
+            minScore: 4,
+            occasion: 'family',
+            hasReward: true,
+          },
+          exclude: {
+            types: ['fast_food'],
+            dietaryTags: ['spicy'],
+            terms: ['frito'],
+          },
+        }),
+      ),
+    );
+    const matchedSummary = summarizeQuerySpecFields([matchedScore]);
+    expect(matchedSummary.types).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.dietary).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.services).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.paymentMethods).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.location).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.score).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.reviewSignals).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.rewards).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+    expect(matchedSummary.exclude).toMatchObject({ tp: 1, precision: 1, recall: 1 });
+
+    const impossibleQuestion: CoverageQuestion = {
+      id: 'abstain-impossible',
+      dimension: 'dietary',
+      question: 'helado vegano con wifi',
+      supportedToday: false,
+      expect: 'abstain',
+      impossible: {
+        target: 'dish',
+        dietary: ['vegan'],
+        services: ['wifi'],
+      },
+    };
+    const abstainScore = scoreQuestion(
+      world,
+      impossibleQuestion,
+      result(
+        'abstain',
+        [],
+        baseSpec({
+          target: 'dish',
+          hard: { dietaryTags: ['vegan'] }, // omitió services
+        }),
+      ),
+    );
+    const abstainSummary = summarizeQuerySpecFields([abstainScore]);
+    expect(abstainSummary.dietary).toMatchObject({ tp: 1, fn: 0 });
+    expect(abstainSummary.services).toMatchObject({ tp: 0, fn: 1 });
   });
 });

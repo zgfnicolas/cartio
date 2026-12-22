@@ -1,7 +1,6 @@
-import type { AssistantRecommendationCard } from '@cartio/shared';
+import type { AssistantQuerySpec, AssistantRecommendationCard } from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
 
 const MERCHANT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 
@@ -24,11 +23,15 @@ const card = (extra: Partial<AssistantRecommendationCard> = {}): AssistantRecomm
   ...extra,
 });
 
-const plan = (value: Partial<AssistantPlan> = {}): AssistantPlan => ({
-  intent: 'dish',
-  filters: {},
-  sort: 'relevance',
-  near: false,
+const spec = (value: Partial<AssistantQuerySpec> = {}): AssistantQuerySpec => ({
+  target: 'dish',
+  keywords: [],
+  entities: [],
+  hard: {},
+  exclude: {},
+  soft: [],
+  sort: [],
+  ambiguity: [],
   ...value,
 });
 
@@ -59,16 +62,23 @@ describe('cardHighlights', () => {
     expect(cardHighlights(card({ averageScore: null, reviewCount: 0 }), ['score'])).toEqual([]);
   });
 
-  it('suma los motivos que el plan implica aunque el modelo no los nombre', () => {
+  it('suma los motivos que la especificación implica aunque el modelo no los nombre', () => {
     const open = card({ menuItem, openNow: true, distanceMeters: 200 });
     expect(
-      cardHighlights(open, [], plan({ sort: 'price_asc', filters: { openNow: true }, near: true })),
+      cardHighlights(
+        open,
+        [],
+        spec({
+          sort: [{ by: 'price', direction: 'asc' }],
+          hard: { openNow: true, near: true },
+        }),
+      ),
     ).toEqual(['price', 'open_now', 'distance']);
   });
 
-  it('un precio pedido en los filtros es un motivo, y sin plan solo cuenta el modelo', () => {
+  it('un precio pedido en los filtros es un motivo, y sin especificación solo cuenta el modelo', () => {
     const withItem = card({ menuItem });
-    expect(cardHighlights(withItem, [], plan({ filters: { maxPriceCents: 1_000_000 } }))).toEqual([
+    expect(cardHighlights(withItem, [], spec({ hard: { maxPriceCents: 1_000_000 } }))).toEqual([
       'price',
     ]);
     expect(cardHighlights(withItem, [])).toEqual([]);
@@ -96,16 +106,16 @@ describe('cardHighlights', () => {
 });
 
 describe('planCriteria', () => {
-  it('rn30 traduce los filtros del plan y no lleva la consulta ni la categoría del modelo', () => {
+  it('rn30 traduce los filtros de la especificación y no lleva palabras ni categorías libres', () => {
     const criteria = planCriteria(
-      plan({
-        query: 'milanesa',
-        sort: 'price_asc',
-        near: true,
-        filters: {
+      spec({
+        keywords: ['milanesa'],
+        sort: [{ by: 'price', direction: 'asc' }],
+        hard: {
           maxPriceCents: 1_000_000,
           openNow: true,
-          category: 'minutas',
+          near: true,
+          categories: ['minutas'],
           services: ['wifi'],
           at: { day: 'today', time: '21:00' },
         },
@@ -126,30 +136,36 @@ describe('planCriteria', () => {
   });
 
   it('omite lo que no se pidió: sin orden por relevancia, sin cercanía y sin abierto ahora', () => {
-    expect(planCriteria(plan({ intent: 'merchant' }))).toEqual({ kind: 'merchant' });
-    expect(planCriteria(plan({ filters: { openNow: false } }))).toEqual({ kind: 'dish' });
+    expect(planCriteria(spec({ target: 'merchant' }))).toEqual({ kind: 'merchant' });
+    expect(planCriteria(spec({ hard: { openNow: false } }))).toEqual({ kind: 'dish' });
   });
 
   it('solo informa lo que se aplicó: el precio no cuenta para un comercio ni hay filtros en una reseña', () => {
     expect(
       planCriteria(
-        plan({
-          intent: 'merchant',
-          sort: 'price_asc',
-          filters: { maxPriceCents: 500_000, type: 'cafe' },
+        spec({
+          target: 'merchant',
+          sort: [{ by: 'price', direction: 'asc' }],
+          hard: { maxPriceCents: 500_000, types: ['cafe'] },
         }),
       ),
     ).toEqual({ kind: 'merchant', type: 'cafe' });
     expect(
-      planCriteria(plan({ intent: 'reviews', filters: { openNow: true }, sort: 'score' })),
+      planCriteria(
+        spec({
+          target: 'review_insight',
+          hard: { openNow: true },
+          sort: [{ by: 'score', direction: 'desc' }],
+        }),
+      ),
     ).toEqual({ kind: 'reviews' });
-    expect(planCriteria(plan({ intent: 'merchant_info', near: true }))).toEqual({
+    expect(planCriteria(spec({ target: 'merchant_info', hard: { near: true } }))).toEqual({
       kind: 'merchant_info',
     });
   });
 
-  it('no hay criterios sin plan o con una pregunta fuera de tema', () => {
+  it('no hay criterios sin especificación o con una pregunta fuera de tema', () => {
     expect(planCriteria(undefined)).toBeUndefined();
-    expect(planCriteria(plan({ intent: 'out_of_scope' }))).toBeUndefined();
+    expect(planCriteria(spec({ target: 'out_of_scope' }))).toBeUndefined();
   });
 });

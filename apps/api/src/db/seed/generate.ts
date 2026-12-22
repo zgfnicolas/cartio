@@ -3,6 +3,7 @@
 // así el seed es idempotente y los tests pueden comprobar sus reglas sin una base.
 import { isImagePath } from '../../lib/storage/storage.ts';
 import { places as placeCatalog } from './catalog/places.ts';
+import { searchSynonyms as searchSynonymCatalog } from './catalog/search-synonyms.ts';
 import { assistantQuestions } from './catalog/reviews.ts';
 import { addMs, createClock, DAY, HOUR } from './clock.ts';
 import {
@@ -37,6 +38,7 @@ import type {
   ReviewReplyRow,
   ReviewRow,
   RewardRow,
+  SearchSynonymRow,
   SeedImage,
   StampProgramRow,
   StampRow,
@@ -77,6 +79,7 @@ export interface SeedData {
   reviewFlags: ReviewFlagRow[];
   favorites: FavoriteRow[];
   places: PlaceRow[];
+  searchSynonyms: SearchSynonymRow[];
   assistantQueries: AssistantQueryRow[];
   /** Todas las imágenes que el seed sube al bucket. */
   images: SeedImage[];
@@ -192,6 +195,7 @@ export function generateSeed(options: GenerateOptions): SeedData {
     reviewFlags: reviewOutput.reviewFlags,
     favorites: generateFavorites(activity, visitRows),
     places: generatePlaces(options.now),
+    searchSynonyms: generateSearchSynonyms(options.now),
     assistantQueries: generateAssistantQueries(activity),
     images,
   };
@@ -252,6 +256,17 @@ function generatePlaces(createdAt: Date): PlaceRow[] {
     aliases: [...place.aliases],
     center: { x: place.lon, y: place.lat },
     radiusMeters: place.radiusMeters,
+    createdAt,
+  }));
+}
+
+// Diccionario curado de sinónimos y lunfardo para comprensión de consultas (#331).
+function generateSearchSynonyms(createdAt: Date): SearchSynonymRow[] {
+  return searchSynonymCatalog.map((entry) => ({
+    id: seedId(`synonym:${entry.term}`),
+    term: entry.term,
+    targetKind: entry.targetKind,
+    targetValue: entry.targetValue,
     createdAt,
   }));
 }

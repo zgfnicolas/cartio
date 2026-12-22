@@ -1,4 +1,4 @@
-import type { AssistantQueryRequest, AssistantToolName } from '@cartio/shared';
+import type { AssistantQueryRequest, AssistantQuerySpec, AssistantToolName } from '@cartio/shared';
 import { generateText, isStepCount, NoObjectGeneratedError, Output, type ModelMessage } from 'ai';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import {
@@ -33,22 +33,34 @@ import type { AssistantModels } from './assistant-model.ts';
 import type { AssistantPlanCacheService } from './assistant-plan-cache.service.ts';
 import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
 import {
-  applyPlanPatch,
-  fallbackPlan,
-  needsRefinement,
-  parsePlan,
-  planToToolCall,
-  usableClarification,
-  type PlannedClarification,
-} from './assistant-plan.rules.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
-import {
   ASSISTANT_FINAL_INSTRUCTIONS,
-  ASSISTANT_PLAN_PROMPT,
   ASSISTANT_REPAIR_INSTRUCTIONS,
   ASSISTANT_SYSTEM_PROMPT,
   ASSISTANT_TOOL_RESULTS_INTRO,
 } from './assistant-prompt.ts';
+import {
+  DEFAULT_AGENT_VOCABULARY,
+  DEFAULT_QUERY_UNDERSTANDING_PROMPT,
+} from './assistant-query-understanding.prompt.ts';
+import {
+  applyQuerySpecPatch,
+  fallbackQuerySpec,
+  legacySortFromQuerySpec,
+  needsQuerySpecRefinement,
+  normalizeQuerySpec,
+  parseRawQuerySpec,
+  querySpecToToolCall,
+  stripLinkedEntityFields,
+  usableQuerySpecClarification,
+  type PlannedQuerySpecClarification,
+} from './assistant-query-understanding.rules.ts';
+import type { AssistantQueryUnderstandingService } from './assistant-query-understanding.service.ts';
+
+export type AssistantLoopUnderstanding = Pick<
+  AssistantQueryUnderstandingService,
+  'getPrompt' | 'understand'
+> &
+  Partial<Pick<AssistantQueryUnderstandingService, 'linkEntities'>>;
 import { ASSISTANT_MODEL_TOOL_SCHEMAS } from './assistant-tools.schema.ts';
 import type { AssistantToolExecution, AssistantToolExecutor } from './assistant-tools.ts';
 
@@ -58,12 +70,12 @@ export type PlanCacheStatus = 'exact' | 'semantic' | 'miss' | 'bypass';
 
 export type AssistantLoopResult = {
   answer: AssistantModelAnswer;
-  /** Plan de la pregunta (#276); falta si el modelo no devolvió uno válido o no se planifica. */
-  plan?: AssistantPlan;
+  /** Especificación de búsqueda de la pregunta (#331); falta si el modelo no devolvió una válida. */
+  plan?: AssistantQuerySpec;
   /** Estado del caché semántico de planes (`RN-45`, `#326`). */
   planCacheStatus: PlanCacheStatus;
   /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
-  clarification?: PlannedClarification;
+  clarification?: PlannedQuerySpecClarification;
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;
@@ -89,10 +101,11 @@ type AssistantLoopDeps = {
   models?: AssistantModels | null | undefined;
   providerChain?: Pick<AssistantProviderChainService, 'executeCall'> | null | undefined;
   planCache?: Pick<AssistantPlanCacheService, 'lookup' | 'store'> | null | undefined;
+  understanding?: AssistantLoopUnderstanding | null | undefined;
   tools: AssistantToolExecutor;
   deadlineMs?: number;
   now?: () => number;
-  /** Primera llamada con el plan de la pregunta (#276). Sin plan, el modelo elige las herramientas. */
+  /** Primera llamada con la comprensión de la pregunta (#331). Sin plan, el modelo elige las herramientas. */
   planning?: boolean;
 };
 
@@ -118,6 +131,7 @@ export function createAssistantLoopService({
   models,
   providerChain,
   planCache,
+  understanding,
   tools,
   deadlineMs = 20_000,
   now = () => performance.now(),
@@ -194,7 +208,7 @@ export function createAssistantLoopService({
           return response.text;
         } catch (error) {
           // `Output.json()` lanza si el texto no es JSON; para el bucle eso es una respuesta inválida
-          // (se repara o se degrada), no un fallo del proveedor. Zod valida después (parsePlan/parseAnswer).
+          // (se repara o se degrada), no un fallo del proveedor. Zod valida después (parseRawQuerySpec/parseAnswer).
           if (NoObjectGeneratedError.isInstance(error)) return error.text ?? '';
           throw error;
         }
@@ -225,7 +239,7 @@ export function createAssistantLoopService({
       let firstModelRound = 0;
       const patch = { clarificationAnswer: input.clarificationAnswer, refine: input.refine };
       const hasPatch = patch.clarificationAnswer !== undefined || patch.refine !== undefined;
-      let requested: AssistantPlan | undefined;
+      let requested: AssistantQuerySpec | undefined;
       if (planning) {
         // RN-30, RN-42, RN-45: solo se cachea la especificación validada de preguntas independientes;
         // las herramientas siguen consultando la base en vivo en cada pedido.
@@ -240,30 +254,66 @@ export function createAssistantLoopService({
           ? await raceWithAssistantDeadline(planCache.lookup(cacheContext), deadline)
           : { status: 'bypass' as const };
         if (lookup.status === 'hit') {
-          requested = lookup.plan;
+          requested =
+            understanding?.linkEntities && lookup.plan.entities.length > 0
+              ? await raceWithAssistantDeadline(understanding.linkEntities(lookup.plan), deadline)
+              : lookup.plan;
           result.planCacheStatus = lookup.match;
         } else {
           result.planCacheStatus = lookup.status === 'error' ? 'miss' : lookup.status;
-          // Un plan inválido no es un error: el modelo elige las herramientas como antes.
-          requested = parsePlan(
-            await jsonCall(ASSISTANT_PLAN_PROMPT, baseMessages, PLAN_COMPLETION_TOKENS),
-          );
+          let understandingPrompt = understanding
+            ? await raceWithAssistantDeadline(understanding.getPrompt(), deadline)
+            : DEFAULT_QUERY_UNDERSTANDING_PROMPT;
+          if (!fitsContext({ system: understandingPrompt, messages: baseMessages })) {
+            understandingPrompt = DEFAULT_QUERY_UNDERSTANDING_PROMPT;
+          }
+          const rawUnderstanding = fitsContext({
+            system: understandingPrompt,
+            messages: baseMessages,
+          })
+            ? await jsonCall(understandingPrompt, baseMessages, PLAN_COMPLETION_TOKENS)
+            : null;
+          if (understanding) {
+            const understood = await raceWithAssistantDeadline(
+              understanding.understand({
+                rawContent: rawUnderstanding,
+                question: input.question,
+              }),
+              deadline,
+            );
+            requested = understood?.spec;
+          } else {
+            const parsedRaw = parseRawQuerySpec(rawUnderstanding);
+            requested = parsedRaw
+              ? normalizeQuerySpec({
+                  spec: parsedRaw.spec,
+                  question: input.question,
+                  synonyms: [],
+                  vocabulary: DEFAULT_AGENT_VOCABULARY,
+                }).spec
+              : undefined;
+          }
           if (requested && planCache && lookup.status === 'miss') {
             await raceWithAssistantDeadline(
-              planCache.store(cacheContext, requested, lookup.embedding),
+              planCache.store(cacheContext, stripLinkedEntityFields(requested), lookup.embedding),
               deadline,
             );
           }
         }
       }
-      // Con un parche (respuesta a una repregunta o refinamiento) siempre hay plan: si el modelo no
-      // devolvió uno válido se usa el mínimo, para que el filtro elegido igual se aplique.
-      const base = requested ?? (planning && hasPatch ? fallbackPlan(input.question) : undefined);
-      const plan = base && hasPatch ? applyPlanPatch(base, patch) : base;
+      // Con un parche (respuesta a una repregunta o refinamiento) siempre hay especificación: si el
+      // modelo no devolvió una válida se usa la mínima, para que el filtro elegido igual se aplique.
+      const base =
+        requested ?? (planning && hasPatch ? fallbackQuerySpec(input.question) : undefined);
+      const plan = base && hasPatch ? applyQuerySpecPatch(base, patch) : base;
       if (plan) result.plan = plan;
-      // RN-30, RN-31: si el plan pide cercanía o distancia y falta la ubicación, cortamos antes
-      // de repreguntar o gastar más rondas en el proveedor.
-      if (plan && (plan.near || plan.sort === 'distance') && !input.location) {
+      // RN-30, RN-31: si la especificación pide cercanía o distancia y falta la ubicación, cortamos
+      // antes de repreguntar o gastar más rondas en el proveedor.
+      if (
+        plan &&
+        (plan.hard.near || legacySortFromQuerySpec(plan) === 'distance') &&
+        !input.location
+      ) {
         await onProgress?.('searching');
         result.toolResults.push(createErrorToolResult('location_unavailable'));
         result.answer = { answerable: false, message: '', recommendations: [] };
@@ -272,7 +322,7 @@ export function createAssistantLoopService({
       // RN-31: se repregunta solo si la cuota lo permite y no se está contestando otra repregunta.
       const clarification =
         requested?.clarification && allowClarification && !hasPatch
-          ? usableClarification(requested.clarification, input.location !== undefined)
+          ? usableQuerySpecClarification(requested.clarification, input.location !== undefined)
           : undefined;
       if (clarification) {
         await onProgress?.('searching');
@@ -282,8 +332,8 @@ export function createAssistantLoopService({
 
       const history: ModelMessage[] = [...baseMessages];
       if (plan) {
-        const planned = planToToolCall(plan, input.question);
-        // Se abre el stream recién con el plan aceptado (como con cualquier respuesta del proveedor).
+        const planned = querySpecToToolCall(plan, input.question);
+        // Se abre el stream recién con la especificación aceptada (como con cualquier respuesta del proveedor).
         await onProgress?.('searching');
         if (!planned) {
           // out_of_scope: abstención sin herramientas ni más llamadas al modelo.
@@ -322,7 +372,9 @@ export function createAssistantLoopService({
         const outcome = result.toolResults.at(-1);
         const resultCount =
           outcome?.ok && 'results' in outcome.result ? outcome.result.results.length : 1;
-        if (!needsRefinement(plan, resultCount, result.toolFailures || outcome?.ok === false)) {
+        if (
+          !needsQuerySpecRefinement(plan, resultCount, result.toolFailures || outcome?.ok === false)
+        ) {
           firstModelRound = MAX_TOOL_ROUNDS;
         }
       }

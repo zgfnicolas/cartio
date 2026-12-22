@@ -16,6 +16,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.ts';
 import { createdAt, id, timestamptz, updatedAt } from './columns.ts';
+import {
+  SEARCH_SYNONYM_TARGET_KINDS,
+  type SearchSynonymTargetKind,
+} from '../../modules/assistant/assistant-search-synonyms.catalog.ts';
 import { merchants } from './merchants.ts';
 
 // Comercios guardados por el cliente.
@@ -126,6 +130,34 @@ export const assistantPlanCache = pgTable(
       sql`char_length(prompt_version) BETWEEN 1 AND 64`,
     ),
     check('ck_assistant_plan_cache_hits', sql`hits >= 0`),
+  ],
+);
+
+export { SEARCH_SYNONYM_TARGET_KINDS, type SearchSynonymTargetKind };
+
+// Diccionario curado de sinónimos, lunfardo y regionalismos para comprensión de consultas (#331).
+export const searchSynonyms = pgTable(
+  'search_synonyms',
+  {
+    id: id(),
+    term: text().notNull(),
+    targetKind: text().$type<SearchSynonymTargetKind>().notNull(),
+    targetValue: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_search_synonyms', columns: [t.id] }),
+    unique('uq_search_synonyms_term').on(t.term),
+    index('ix_search_synonyms_target_kind').on(t.targetKind),
+    check('ck_search_synonyms_term_length', sql`char_length(term) BETWEEN 1 AND 80`),
+    check(
+      'ck_search_synonyms_target_value_length',
+      sql`char_length(target_value) BETWEEN 1 AND 80`,
+    ),
+    check(
+      'ck_search_synonyms_target_kind',
+      sql`target_kind IN ('canonical_term', 'menu_item_tag', 'merchant_type', 'menu_category', 'service', 'payment_method', 'occasion', 'meal_time', 'service_mode', 'wait_time', 'review_tag')`,
+    ),
   ],
 );
 

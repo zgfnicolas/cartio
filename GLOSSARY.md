@@ -219,6 +219,22 @@ _Evitar_: bloqueo, ban, circuit breaker global
 Almacén semántico (`assistant_plan_cache`) de especificaciones/planes ya validados para preguntas independientes y anonimizadas del **Asistente**, versionado por prompt y `REDACTION_VERSION`, con búsqueda exacta + `pgvector` y guardia determinista de polaridad (`RN-45`).
 _Evitar_: caché de respuestas, memoria del asistente
 
+**Especificación de búsqueda** (`AssistantQuerySpec`):
+Contrato tipado en `@cartio/shared` (`assistantQuerySpecSchema`) que describe la intención, entidades vinculadas, restricciones duras, exclusiones, preferencias blandas, orden y ambigüedades extraídas de la pregunta del cliente (`RN-30`, `#331`).
+_Evitar_: plan viejo, prompt spec, filtro libre
+
+**Restricción dura** (`HardConstraint`):
+Condición obligatoria que todo candidato tiene que cumplir sí o sí para aparecer en la recomendación (`hard` en `AssistantQuerySpec`, p. ej. dieta, precio máximo, horario o exclusiones).
+_Evitar_: filtro estricto, regla fija
+
+**Preferencia blanda** (`SoftPreference`):
+Cualidad deseable que suma puntos o ordena candidatos sin descartarlos cuando falta un dato exacto (`soft` en `AssistantQuerySpec`, p. ej. ambiente tranquilo, rápido o porciones abundantes).
+_Evitar_: hint blando, boost libre
+
+**Sinónimo de búsqueda** (`SearchSynonym`):
+Mapeo determinista curado (`search_synonyms`) entre un modismo o alias local (p. ej. `milanga`, `sin gluten`) y un término, categoría, tipo de comercio, etiqueta alimentaria, servicio, medio de pago o preferencia del catálogo (`#331`).
+_Evitar_: diccionario libre, alias de prompt
+
 ## Tiempo
 
 **Día de negocio** (`businessDate`):

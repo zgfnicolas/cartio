@@ -1,10 +1,11 @@
 import {
   assistantClarificationDataSchema,
+  type AssistantQuerySpec,
   type AssistantRecommendationCard,
   type AssistantStreamEvent,
 } from '@cartio/shared';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
-import type { AssistantPlan } from './assistant-plan.schema.ts';
+import { legacySortFromQuerySpec } from './assistant-query-understanding.rules.ts';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
 import type {
   AssistantMerchantProfile,
@@ -232,7 +233,7 @@ function recommendationScore(card: AssistantRecommendationCard): number {
   return card.menuItem?.adjustedScore ?? card.adjustedScore ?? 0;
 }
 
-type PlanSort = AssistantPlan['sort'];
+type PlanSort = ReturnType<typeof legacySortFromQuerySpec>;
 
 const byMerchantId = (first: AssistantRecommendationCard, second: AssistantRecommendationCard) =>
   first.merchantId.localeCompare(second.merchantId);
@@ -310,7 +311,7 @@ export function buildAssistantPresentation({
   question: string;
   answer: AssistantModelAnswer;
   toolResults: readonly AssistantToolExecution[];
-  plan?: AssistantPlan | undefined;
+  plan?: AssistantQuerySpec | undefined;
   /** Repregunta del bucle (#278): ya viene validada, sin texto del modelo (RN-30). */
   clarification?: { dimension: string; options: Array<string | number> } | undefined;
 }): AssistantPresentation {
@@ -362,7 +363,7 @@ export function buildAssistantPresentation({
   }
   if (recommendations.length === 0) return abstention(Math.max(discarded, 1));
 
-  if (plan) sortCards(recommendations, plan.sort);
+  if (plan) sortCards(recommendations, legacySortFromQuerySpec(plan));
   else if (shouldRankByScore(question)) sortCards(recommendations, 'score');
 
   const criteria = planCriteria(plan);

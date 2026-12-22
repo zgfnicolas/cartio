@@ -294,6 +294,7 @@ describe('buildAssistantPresentation', () => {
       merchantId: string,
       menuItemId: string,
       priceCents: number,
+      adjustedScore = 4,
     ): AssistantToolExecution => ({
       ok: true,
       tool: 'search_menu_items',
@@ -307,10 +308,10 @@ describe('buildAssistantPresentation', () => {
             name: 'Plato',
             description: null,
             priceCents,
-            averageScore: 4,
+            averageScore: adjustedScore,
             reviewCount: 5,
             isNew: false,
-            adjustedScore: 4,
+            adjustedScore,
             similarity: 0.9,
           },
         ],
@@ -337,10 +338,23 @@ describe('buildAssistantPresentation', () => {
         : [];
     };
     const plan = (sort: 'relevance' | 'price_asc' | 'price_desc' | 'score' | 'distance') => ({
-      intent: 'dish' as const,
-      filters: {},
-      sort,
-      near: false,
+      target: 'dish' as const,
+      keywords: [],
+      entities: [],
+      hard: sort === 'distance' ? { near: true } : {},
+      exclude: {},
+      soft: [],
+      sort:
+        sort === 'price_asc'
+          ? [{ by: 'price' as const, direction: 'asc' as const }]
+          : sort === 'price_desc'
+            ? [{ by: 'price' as const, direction: 'desc' as const }]
+            : sort === 'score'
+              ? [{ by: 'score' as const, direction: 'desc' as const }]
+              : sort === 'distance'
+                ? [{ by: 'distance' as const, direction: 'asc' as const }]
+                : [],
+      ambiguity: [],
     });
 
     it('ordena por precio, ascendente y descendente', () => {
@@ -402,6 +416,22 @@ describe('buildAssistantPresentation', () => {
       }
     });
 
+    it('rn15 ordena por puntaje ajustado cuando la especificación pide sort score', () => {
+      const presentation = buildAssistantPresentation({
+        question: 'algo para comer',
+        answer,
+        toolResults: [dish(MERCHANT_A, MENU_A, 3000, 3.8), dish(MERCHANT_B, MENU_B, 1000, 4.9)],
+        plan: plan('score'),
+      });
+      expect(presentation.event).toBe('reply');
+      if (presentation.event === 'reply') {
+        expect(presentation.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+          MERCHANT_B,
+          MERCHANT_A,
+        ]);
+      }
+    });
+
     it('sin plan usa la expresión sobre la pregunta como respaldo', () => {
       expect(order('el mejor plato', undefined)).toEqual([MERCHANT_A, MERCHANT_B]);
     });
@@ -421,11 +451,14 @@ describe('buildAssistantPresentation', () => {
       ]),
       toolResults,
       plan: {
-        intent: 'dish',
-        query: 'café',
-        filters: { maxPriceCents: 300_000, openNow: true },
-        sort: 'price_asc',
-        near: false,
+        target: 'dish',
+        keywords: ['café'],
+        entities: [],
+        hard: { maxPriceCents: 300_000, openNow: true },
+        exclude: {},
+        soft: [],
+        sort: [{ by: 'price', direction: 'asc' }],
+        ambiguity: [],
       },
     });
 
@@ -462,10 +495,14 @@ describe('buildAssistantPresentation', () => {
       answer: modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [] }]),
       toolResults,
       plan: {
-        intent: 'merchant',
-        filters: { maxPriceCents: 300_000 },
-        sort: 'price_asc',
-        near: false,
+        target: 'merchant',
+        keywords: [],
+        entities: [],
+        hard: { maxPriceCents: 300_000 },
+        exclude: {},
+        soft: [],
+        sort: [{ by: 'price', direction: 'asc' }],
+        ambiguity: [],
       },
     });
 
@@ -564,10 +601,14 @@ describe('buildAssistantPresentation', () => {
       ]),
       toolResults: resultsWithDistance,
       plan: {
-        intent: 'dish',
-        filters: {},
-        sort: 'relevance',
-        near: false,
+        target: 'dish',
+        keywords: [],
+        entities: [],
+        hard: {},
+        exclude: {},
+        soft: [],
+        sort: [],
+        ambiguity: [],
       },
     });
 

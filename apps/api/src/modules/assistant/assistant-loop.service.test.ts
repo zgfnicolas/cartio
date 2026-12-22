@@ -4,6 +4,7 @@ import { createAssistantTools, type AssistantToolServices } from './assistant-to
 import type { AssistantPlanCacheTransaction } from './assistant-plan-cache.repository.ts';
 import { createAssistantLoopService } from './assistant-loop.service.ts';
 import { createAssistantPlanCacheService } from './assistant-plan-cache.service.ts';
+import type { AssistantQueryUnderstandingService } from './assistant-query-understanding.service.ts';
 import {
   modelsFromClient,
   type AssistantCompletionClient,
@@ -845,13 +846,13 @@ describe('createAssistantLoopService', () => {
       return { ...base, service };
     }
 
-    it('rn31 ejecuta la herramienta del plan y responde sin otra ronda si hay resultados', async () => {
+    it('rn31 ejecuta la herramienta de comprensión y responde sin otra ronda si hay resultados', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({
-          intent: 'dish',
-          query: 'café',
-          filters: { maxPriceCents: 300000, at: { day: 0, time: '21:00' } },
-          sort: 'price_asc',
+          target: 'dish',
+          keywords: ['café'],
+          hard: { maxPriceCents: 300000, at: { day: 0, time: '21:00' } },
+          sort: [{ by: 'price', direction: 'asc' }],
         }),
         finalMessage(ANSWER),
       ]);
@@ -865,11 +866,11 @@ describe('createAssistantLoopService', () => {
         },
       );
 
-      // Dos llamadas a Groq: el plan y la respuesta final. Sin ronda de herramientas del modelo.
+      // Dos llamadas a Groq: comprensión y respuesta final. Sin ronda de herramientas del modelo.
       expect(requests).toHaveLength(2);
       expect(requests[0]?.tools).toBeUndefined();
       expect(requests[0]?.responseFormat).toEqual({ type: 'json_object' });
-      expect(requests[0]?.messages[0]?.content).toContain('planificador');
+      expect(requests[0]?.messages[0]?.content).toContain('comprensión');
       expect(calls.searchMenuItems).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'café',
@@ -879,7 +880,7 @@ describe('createAssistantLoopService', () => {
         }),
         undefined,
       );
-      expect(result.plan?.intent).toBe('dish');
+      expect(result.plan?.target).toBe('dish');
       expect(result.rounds).toBe(1);
       expect(result.toolsUsed).toEqual(['search_menu_items']);
       expect(progress).toEqual([
@@ -892,7 +893,7 @@ describe('createAssistantLoopService', () => {
     });
 
     it('rn30 out_of_scope se abstiene con una sola llamada y sin herramientas', async () => {
-      const { service, requests, calls } = setupWithPlan([plan({ intent: 'out_of_scope' })]);
+      const { service, requests, calls } = setupWithPlan([plan({ target: 'out_of_scope' })]);
 
       const result = await service.run({ question: '¿Quién ganó el partido?' });
 
@@ -905,8 +906,8 @@ describe('createAssistantLoopService', () => {
 
     describe('conversación (#278)', () => {
       const clarifying = {
-        intent: 'dish',
-        query: 'algo',
+        target: 'dish',
+        keywords: ['algo'],
         clarification: { dimension: 'sort', options: ['price_asc', 'score', 'distance'] },
       };
 
@@ -961,7 +962,7 @@ describe('createAssistantLoopService', () => {
         });
 
         expect(result.clarification).toBeUndefined();
-        expect(result.plan?.sort).toBe('price_asc');
+        expect(result.plan?.sort).toEqual([{ by: 'price', direction: 'asc' }]);
         expect(vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0]).toMatchObject({
           sort: 'price_asc',
         });
@@ -969,7 +970,11 @@ describe('createAssistantLoopService', () => {
 
       it('refinar con "más barato" re-planifica y ordena por precio', async () => {
         const { service, calls } = setupWithPlan([
-          plan({ intent: 'dish', query: 'milanesa', sort: 'score' }),
+          plan({
+            target: 'dish',
+            keywords: ['milanesa'],
+            sort: [{ by: 'score', direction: 'desc' }],
+          }),
           noToolMessage(),
           finalMessage(ANSWER),
         ]);
@@ -1006,7 +1011,7 @@ describe('createAssistantLoopService', () => {
 
       it('rn30 el contexto viaja como dato antes de la pregunta, en el plan y en la búsqueda', async () => {
         const { service, requests } = setupWithPlan([
-          plan({ intent: 'dish', query: 'milanesa' }),
+          plan({ target: 'dish', keywords: ['milanesa'] }),
           noToolMessage(),
           finalMessage(ANSWER),
         ]);
@@ -1026,7 +1031,7 @@ describe('createAssistantLoopService', () => {
 
     it('rn31 si la búsqueda del plan no trae nada, el modelo puede afinar con las rondas que quedan', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'merchant', query: 'parrilla' }),
+        plan({ target: 'merchant', keywords: ['parrilla'] }),
         assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"asado"}')]),
         noToolMessage(),
         finalMessage(ANSWER),
@@ -1043,7 +1048,7 @@ describe('createAssistantLoopService', () => {
 
     it('rn30 un plan inválido no es un error: el modelo elige las herramientas como antes', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'inventada', query: 'café' }),
+        plan({ target: 'inventada', keywords: ['café'] }),
         assistantMessage([toolCall('call-1', 'search_menu_items', '{"query":"café"}')]),
         noToolMessage(),
         finalMessage(ANSWER),
@@ -1057,42 +1062,52 @@ describe('createAssistantLoopService', () => {
       expect(requests).toHaveLength(4);
     });
 
-    it('rn30 un plan con filtros inválidos no ejecuta la herramienta y vuelve al modelo', async () => {
+    it('rn30 descarta valores fuera del vocabulario sin inventar filtros y degrada ante tipos inválidos', async () => {
       const { service, calls } = setupWithPlan([
-        plan({ intent: 'dish', query: 'café', filters: { services: ['jacuzzi'] } }),
-        noToolMessage(),
+        plan({ target: 'dish', keywords: ['café'], hard: { services: ['jacuzzi'] } }),
         finalMessage(ANSWER),
       ]);
 
-      // "jacuzzi" no pasa el esquema del plan: se degrada a un plan inválido.
+      // "jacuzzi" está fuera de vocabulario: se descarta y busca sin inventar filtro de servicio (#331).
       const result = await service.run({ question: 'un café con jacuzzi' });
 
-      expect(result.plan).toBeUndefined();
-      expect(calls.searchMenuItems).not.toHaveBeenCalled();
+      expect(result.plan?.hard.services).toBeUndefined();
+      expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
+      const searchInput = vi.mocked(calls.searchMenuItems).mock.calls[0]?.[0];
+      expect(searchInput?.query).toBe('café');
+      expect(searchInput).not.toHaveProperty('services');
+
+      // Si el tipo estructural es inválido (maxPriceCents no numérico), degrada al bucle del modelo.
+      const invalidSetup = setupWithPlan([
+        plan({ target: 'dish', keywords: ['café'], hard: { maxPriceCents: 'mucho' } }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      const invalidResult = await invalidSetup.service.run({ question: 'un café' });
+      expect(invalidResult.plan).toBeUndefined();
+      expect(invalidSetup.calls.searchMenuItems).not.toHaveBeenCalled();
     });
 
     it('acepta nulls del modelo en los campos que no usa', async () => {
       const { service, calls } = setupWithPlan([
         plan({
-          intent: 'dish',
-          query: 'café',
-          merchantName: null,
-          filters: { type: null, at: null },
-          sort: 'relevance',
-          near: false,
+          target: 'dish',
+          keywords: ['café'],
+          semantic: null,
+          hard: { types: null, at: null },
         }),
         finalMessage(ANSWER),
       ]);
 
       const result = await service.run({ question: 'un café' });
 
-      expect(result.plan?.intent).toBe('dish');
+      expect(result.plan?.target).toBe('dish');
       expect(calls.searchMenuItems).toHaveBeenCalledTimes(1);
     });
 
-    it('rn31 corta temprano sin gastar rondas cuando el plan pide near=true y falta ubicación (#279)', async () => {
+    it('rn31 corta temprano sin gastar rondas cuando la especificación pide near=true y falta ubicación (#279)', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'merchant', near: true, sort: 'relevance' }),
+        plan({ target: 'merchant', hard: { near: true } }),
       ]);
 
       const result = await service.run({ question: 'cafés cerca mío' });
@@ -1105,13 +1120,13 @@ describe('createAssistantLoopService', () => {
       expect(result.answer.answerable).toBe(false);
     });
 
-    it('rn31 corta temprano sin gastar rondas cuando el plan pide sort=distance y falta ubicación (#279)', async () => {
+    it('rn31 corta temprano sin gastar rondas cuando la especificación pide sort=distance y falta ubicación (#279)', async () => {
       const { service, requests, calls } = setupWithPlan([
         plan({
-          intent: 'dish',
-          query: 'café',
-          near: false,
-          sort: 'distance',
+          target: 'dish',
+          keywords: ['café'],
+          hard: { near: false },
+          sort: [{ by: 'distance', direction: 'asc' }],
           clarification: { dimension: 'type', options: ['cafe', 'bakery'] },
         }),
       ]);
@@ -1126,7 +1141,7 @@ describe('createAssistantLoopService', () => {
 
     it('rnf09 cuando near=false y sort!=distance omite distanceMeters hacia Groq pero lo conserva en toolResults (#279)', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'merchant', near: false, sort: 'relevance' }),
+        plan({ target: 'merchant', hard: { near: false } }),
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
@@ -1161,7 +1176,11 @@ describe('createAssistantLoopService', () => {
 
     it('rnf09 con ubicación y near=true ejecuta la herramienta con location sin incluir coordenadas en los mensajes a Groq (#279)', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'merchant', near: true, sort: 'distance' }),
+        plan({
+          target: 'merchant',
+          hard: { near: true },
+          sort: [{ by: 'distance', direction: 'asc' }],
+        }),
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
@@ -1178,7 +1197,7 @@ describe('createAssistantLoopService', () => {
 
     it('rn31 si la herramienta del plan falla, el modelo usa las rondas que quedan y se marca toolFailures', async () => {
       const { service, requests, calls } = setupWithPlan([
-        plan({ intent: 'dish', query: 'café' }),
+        plan({ target: 'dish', keywords: ['café'] }),
         noToolMessage(),
         finalMessage(ANSWER),
       ]);
@@ -1190,6 +1209,71 @@ describe('createAssistantLoopService', () => {
       expect(result.rounds).toBe(1);
       // El plan, una ronda del modelo (sin llamadas) y la respuesta final.
       expect(requests).toHaveLength(3);
+    });
+
+    it('rn30 usa AssistantQueryUnderstandingService para armar el prompt dinámico y normalizar entidades', async () => {
+      const base = setup([
+        plan({
+          target: 'dish',
+          keywords: ['milanga'],
+          entities: [{ kind: 'dish', text: 'milanga' }],
+        }),
+        finalMessage(ANSWER),
+      ]);
+      const getPrompt = vi
+        .fn<AssistantQueryUnderstandingService['getPrompt']>()
+        .mockResolvedValue('PROMPT_DINAMICO_CATALOGO');
+      const understand = vi
+        .fn<AssistantQueryUnderstandingService['understand']>()
+        .mockResolvedValue({
+          spec: {
+            target: 'dish',
+            keywords: ['milanesa'],
+            entities: [
+              {
+                kind: 'dish',
+                text: 'milanga',
+                resolvedId: MENU_ITEM_ID,
+                resolvedName: 'Milanesa Especial',
+                confidence: 0.9,
+              },
+            ],
+            hard: { maxPriceCents: 1_000_000 },
+            exclude: {},
+            soft: [],
+            sort: [],
+            ambiguity: [],
+          },
+          droppedFields: {},
+        });
+      const understanding: AssistantQueryUnderstandingService = {
+        getPrompt,
+        linkEntities: vi.fn<AssistantQueryUnderstandingService['linkEntities']>((spec) =>
+          Promise.resolve(spec),
+        ),
+        understand,
+      };
+      const service = createAssistantLoopService({
+        models: modelsFromClient(base.client),
+        understanding,
+        tools: createAssistantTools(base.calls),
+        planning: true,
+      });
+
+      await service.run({ question: 'milanga por menos de 10 lucas' });
+
+      expect(base.requests[0]?.messages[0]?.content).toBe('PROMPT_DINAMICO_CATALOGO');
+      expect(understand).toHaveBeenCalledTimes(1);
+      const understandCall = understand.mock.calls[0]?.[0];
+      expect(understandCall?.question).toBe('milanga por menos de 10 lucas');
+      expect(understandCall?.rawContent).toContain('milanga');
+      expect(base.calls.searchMenuItems).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: 'Milanesa Especial',
+          maxPriceCents: 1_000_000,
+        }),
+        undefined,
+      );
     });
   });
 
@@ -1352,8 +1436,8 @@ describe('createAssistantLoopService', () => {
             return Promise.resolve(
               finalMessage(
                 JSON.stringify({
-                  intent: 'dish',
-                  query: 'café',
+                  target: 'dish',
+                  keywords: ['café'],
                 }),
               ),
             );
@@ -1468,11 +1552,9 @@ describe('createAssistantLoopService', () => {
   describe('caché semántico de planes (RN-45, #326)', () => {
     it('rn30 y rn45 ante hit exacto y semántico saltea planificación, ahorra tokens y consulta el catálogo en vivo', async () => {
       const planJson = JSON.stringify({
-        intent: 'dish',
-        query: 'café',
-        filters: { priceRanges: [1, 2], openNow: true },
-        sort: 'relevance',
-        near: false,
+        target: 'dish',
+        keywords: ['café'],
+        hard: { priceRanges: [1, 2], openNow: true },
       });
       const finalAnswer = JSON.stringify({
         answerable: true,
@@ -1635,11 +1717,14 @@ describe('createAssistantLoopService', () => {
           match: 'exact' as const,
           similarity: 1,
           plan: {
-            intent: 'dish' as const,
-            query: 'café',
-            filters: {},
-            sort: 'relevance' as const,
-            near: true,
+            target: 'dish' as const,
+            keywords: ['café'],
+            entities: [],
+            hard: { near: true },
+            exclude: {},
+            soft: [],
+            sort: [],
+            ambiguity: [],
           },
         }),
         store: vi.fn().mockResolvedValue(undefined),
@@ -1658,11 +1743,8 @@ describe('createAssistantLoopService', () => {
         ],
       });
       const planJson = JSON.stringify({
-        intent: 'dish',
-        query: 'café',
-        filters: {},
-        sort: 'relevance',
-        near: false,
+        target: 'dish',
+        keywords: ['café'],
       });
 
       const { client, calls } = setup([finalMessage(answerJson)]);
