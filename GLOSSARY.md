@@ -187,6 +187,18 @@ _Evitar_: bot, chat, chatbot
 Una pregunta de un **Cliente** al **Asistente**; cuenta para su límite diario, salvo cuando el asistente solo repregunta (RN-31).
 _Evitar_: prompt, mensaje, chat
 
+**Memoria del asistente** (`AssistantMemory`):
+Preferencias opcionales de un **Cliente** (dieta, qué evita, presupuesto, zona, tipos de comercio, ocasión) que el **Asistente** aplica a sus búsquedas. Apagada por defecto; el cliente la ve, la borra y la apaga cuando quiere (RN-43).
+_Evitar_: perfil del usuario, historial del asistente, caché
+
+**Preferencia** (`Preference`):
+Una entrada de la **Memoria del asistente** con clave cerrada y valor del vocabulario del catálogo, activa o pendiente de confirmación.
+_Evitar_: gusto, setting
+
+**Consentimiento de memoria** (`consent`):
+La decisión del **Cliente** de activar la memoria, con su fecha (`consented_at`). Apagarla borra todo lo guardado.
+_Evitar_: opt-in, permiso
+
 **Repregunta** (`Clarification`):
 La aclaración que pide el **Asistente** cuando la pregunta es ambigua (y el servidor lo confirma), con 2 a 4 opciones cerradas y, a veces, una pregunta libre ya validada. No descuenta de las 20 consultas diarias; como máximo 2 seguidas.
 _Evitar_: pregunta de seguimiento, confirmación

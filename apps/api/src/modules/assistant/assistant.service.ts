@@ -10,6 +10,7 @@ import type {
   PlanCacheStatus,
 } from './assistant-loop.service.ts';
 import type { AssistantContextService } from './assistant-context.service.ts';
+import type { AssistantMemoryService } from './assistant-memory.service.ts';
 import type { AssistantQuotaService } from './assistant-quota.service.ts';
 import {
   buildAssistantPresentation,
@@ -22,6 +23,8 @@ type AssistantServiceDependencies = {
   loop: Pick<AssistantLoopService, 'run'>;
   /** Contexto de la conversación (#278); sin él cada pregunta va sola. */
   context?: Pick<AssistantContextService, 'build'>;
+  /** Memoria de preferencias del cliente (RN-43, #327); sin ella el asistente no recuerda nada. */
+  memory?: Pick<AssistantMemoryService, 'load' | 'record'>;
   /** Nombres del catálogo que el anonimizador no tacha (RN-42, #322); sin ellos se tacha de más. */
   catalogNames?: CatalogNames;
   logger: Pick<Logger, 'warn' | 'error'>;
@@ -127,6 +130,57 @@ async function buildContext(
   }
 }
 
+// RN-43: la memoria es una ayuda. Si falla la lectura se responde sin ella (como si estuviera apagada).
+async function loadMemory(
+  dependencies: AssistantServiceDependencies,
+  customerId: string,
+): Promise<Awaited<ReturnType<AssistantMemoryService['load']>>> {
+  const off = { enabled: false, preferences: [] };
+  if (!dependencies.memory) return off;
+  try {
+    return await dependencies.memory.load(customerId);
+  } catch (error) {
+    dependencies.logger.warn(
+      {
+        event: 'assistant.memory_load_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'No se pudo leer la memoria del cliente',
+    );
+    return off;
+  }
+}
+
+// RN-43: se escribe después de armar la respuesta (en la misma petición) y, si falla, la respuesta no cambia.
+async function recordMemory(
+  dependencies: AssistantServiceDependencies,
+  customerId: string,
+  input: AssistantQueryRequest,
+  result: AssistantLoopResult,
+  exceptions: readonly string[],
+): Promise<void> {
+  if (!dependencies.memory) return;
+  // Sin candidatos ni preferencias usadas (memoria apagada o nada que guardar) no hay nada que escribir.
+  if (result.memoryCandidates.length === 0 && result.appliedMemories.length === 0) return;
+  try {
+    await dependencies.memory.record({
+      customerId,
+      question: input.question,
+      candidates: result.memoryCandidates,
+      usedIds: result.appliedMemories.map((memory) => memory.id),
+      exceptions,
+    });
+  } catch (error) {
+    dependencies.logger.warn(
+      {
+        event: 'assistant.memory_write_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'No se pudo guardar la memoria del cliente',
+    );
+  }
+}
+
 async function runAndComplete(
   dependencies: AssistantServiceDependencies,
   deadline: AssistantDeadline,
@@ -141,9 +195,14 @@ async function runAndComplete(
 ): Promise<AssistantServiceResult> {
   deadline.assertActive();
   const contextBlock = await buildContext(dependencies, input);
+  const memory = await loadMemory(dependencies, customerId);
   const result = await dependencies.loop.run(input, deadline.signal, callbacks.onProgress, {
     contextBlock,
     allowClarification,
+    ...(dependencies.memory && {
+      memoryEnabled: memory.enabled,
+      preferences: memory.preferences,
+    }),
   });
   deadline.assertActive();
   if (result.toolFailures) throw new AssistantLoopError('tool_unavailable');
@@ -156,6 +215,11 @@ async function runAndComplete(
     clarification: result.clarification,
     relaxed: result.relaxed,
     redactionExceptions: exceptions,
+    appliedPreferences: result.appliedMemories.map(({ key, value, label }) => ({
+      key,
+      value,
+      label,
+    })),
   });
   if (presentation.event === 'clarification' && presentation.questionRejection) {
     // Solo el motivo: el texto del modelo no se registra (RN-42).
@@ -181,6 +245,7 @@ async function runAndComplete(
   if (!completed) throw new AssistantServiceError();
   // RN-31: cuántas consultas con respuesta le quedan hoy; la web lo avisa desde 5.
   const withRemaining = withRemainingToday(presentation, completed.remainingToday);
+  await recordMemory(dependencies, customerId, input, result, exceptions);
 
   if (presentation.invalidCitations) {
     dependencies.logger.warn(
@@ -215,6 +280,7 @@ export function createAssistantService({
   quota,
   loop,
   context,
+  memory,
   catalogNames,
   logger,
   deadlineMs = 20_000,
@@ -239,7 +305,15 @@ export function createAssistantService({
         const reservation = await quota.reserve(customerId, input.question);
         reservationId = reservation.reservationId;
         const result = await runAndComplete(
-          { quota, loop, ...(context && { context }), logger, deadlineMs, now },
+          {
+            quota,
+            loop,
+            ...(context && { context }),
+            ...(memory && { memory }),
+            logger,
+            deadlineMs,
+            now,
+          },
           deadline,
           customerId,
           reservationId,

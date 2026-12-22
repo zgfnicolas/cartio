@@ -9,6 +9,7 @@ import {
   MAX_QUERY_SPEC_BYTES,
   applyQuerySpecPatch,
   extractInformalPriceHints,
+  extractRawMemoryCandidates,
   extractMomentHints,
   fallbackQuerySpec,
   needsQuerySpecRefinement,
@@ -687,5 +688,26 @@ describe('assistant-query-understanding.rules', () => {
     expect(
       usableQuerySpecClarification({ dimension: 'sort', options: ['price_asc', 'distance'] }, true),
     ).toEqual({ dimension: 'sort', options: ['price_asc', 'distance'] });
+  });
+});
+
+describe('candidatos de memoria en la comprensión (RN-43)', () => {
+  const raw = JSON.stringify({
+    target: 'dish',
+    keywords: ['pizza'],
+    memoryCandidates: [{ key: 'diet', value: 'vegan' }],
+  });
+
+  it('rn43 parseRawQuerySpec ignora memoryCandidates y no invalida el plan', () => {
+    const parsed = parseRawQuerySpec(raw);
+    expect(parsed?.spec.target).toBe('dish');
+    expect(parsed?.spec).not.toHaveProperty('memoryCandidates');
+  });
+
+  it('rn43 extractRawMemoryCandidates los lee aparte y tolera JSON roto o ausente', () => {
+    expect(extractRawMemoryCandidates(raw)).toEqual([{ key: 'diet', value: 'vegan' }]);
+    expect(extractRawMemoryCandidates('{roto')).toBeUndefined();
+    expect(extractRawMemoryCandidates(null)).toBeUndefined();
+    expect(extractRawMemoryCandidates('{"target":"dish"}')).toBeUndefined();
   });
 });

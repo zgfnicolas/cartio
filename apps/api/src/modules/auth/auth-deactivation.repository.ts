@@ -1,6 +1,8 @@
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
+  assistantMemories,
+  assistantMemorySettings,
   assistantQueries,
   favorites,
   idempotencyKeys,
@@ -84,6 +86,11 @@ export function createDeactivationTransaction(db: TransactionDb) {
         );
       await db.delete(favorites).where(eq(favorites.customerId, userId));
       await db.delete(assistantQueries).where(eq(assistantQueries.customerId, userId));
+      // RN-43: las preferencias y el consentimiento se borran con la baja.
+      await db.delete(assistantMemories).where(eq(assistantMemories.customerId, userId));
+      await db
+        .delete(assistantMemorySettings)
+        .where(eq(assistantMemorySettings.customerId, userId));
       await db.delete(idempotencyKeys).where(eq(idempotencyKeys.userId, userId));
       await db
         .delete(merchantMembers)

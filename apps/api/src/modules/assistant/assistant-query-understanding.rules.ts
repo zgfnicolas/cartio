@@ -254,6 +254,8 @@ export function parseRawQuerySpec(content: string | null): RawQuerySpecParseResu
 
   const droppedFields: Record<string, number> = {};
   const cleaned: Record<string, unknown> = { ...parsedJson };
+  // Los candidatos de memoria no son parte de la especificación (RN-43): se leen aparte.
+  delete cleaned['memoryCandidates'];
 
   if (Array.isArray(cleaned['entities'])) {
     const keptEntities: unknown[] = [];
@@ -1342,4 +1344,15 @@ export function usableQuerySpecClarification(
     (value) => hasLocation || !(clarification.dimension === 'sort' && value === 'distance'),
   );
   return options.length >= 2 ? { dimension: clarification.dimension, options } : undefined;
+}
+
+/** Candidatos de memoria crudos del JSON de comprensión (RN-43); el servidor los valida aparte. */
+export function extractRawMemoryCandidates(content: string | null): unknown {
+  if (content === null || byteLength(content) > MAX_QUERY_SPEC_BYTES) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(content);
+    return isPlainRecord(parsed) ? parsed['memoryCandidates'] : undefined;
+  } catch {
+    return undefined;
+  }
 }

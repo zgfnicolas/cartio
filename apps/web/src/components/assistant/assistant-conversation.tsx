@@ -20,6 +20,7 @@ import {
   REFINEMENT_LABELS,
 } from '@/lib/assistant/assistant-clarification';
 import { formatCriteria, formatRelaxed } from '@/lib/assistant/assistant-explanation';
+import { formatAppliedPreferences } from '@/lib/assistant/assistant-memory';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import type { LocationErrorReason, UserLocationState } from '@/lib/merchants/use-user-location';
 import { routes } from '@/lib/routes';
@@ -223,6 +224,8 @@ function TurnView({
 }) {
   const criteriaSummary = turn.state === 'reply' ? formatCriteria(turn.criteria) : undefined;
   const relaxedSummary = turn.state === 'reply' ? formatRelaxed(turn.relaxed) : undefined;
+  const appliedSummary =
+    turn.state === 'reply' ? formatAppliedPreferences(turn.appliedPreferences) : undefined;
   const locationStatus = locationState.status;
   return (
     <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
@@ -253,6 +256,7 @@ function TurnView({
         {turn.state === 'reply' && (
           <>
             <p className="break-words">{turn.message}</p>
+            {appliedSummary && <p className="text-sm break-words text-ink">{appliedSummary}</p>}
             {criteriaSummary && (
               <p className="text-sm break-words text-ink-muted">{criteriaSummary}</p>
             )}

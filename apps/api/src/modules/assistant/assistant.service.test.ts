@@ -37,6 +37,8 @@ const loopResult: AssistantLoopResult = {
     ],
   }),
   planCacheStatus: 'miss',
+  memoryCandidates: [],
+  appliedMemories: [],
   toolResults: [MERCHANT_TOOL_RESULT],
   toolsUsed: ['search_merchants'],
   toolFailures: false,
@@ -49,6 +51,7 @@ function setup(
   result = loopResult,
   runOverride?: AssistantLoopService['run'],
   catalogNames?: () => Promise<readonly string[]>,
+  memory?: NonNullable<Parameters<typeof createAssistantService>[0]['memory']>,
 ) {
   const order: string[] = [];
   let failLoop: Error | undefined;
@@ -82,6 +85,7 @@ function setup(
     logger,
     now: () => 100,
     ...(catalogNames && { catalogNames }),
+    ...(memory && { memory }),
   });
 
   return {
@@ -531,5 +535,122 @@ describe('createAssistantService', () => {
       expect.objectContaining({ event: 'assistant.context_failed' }),
       expect.any(String),
     );
+  });
+});
+
+describe('memoria de preferencias en la consulta (RN-43, #327)', () => {
+  const callbacks = () => ({ signal: new AbortController().signal, onProgress: vi.fn() });
+  const withMemory = (extra = {}) => ({
+    ...loopResult,
+    memoryCandidates: [
+      {
+        key: 'diet' as const,
+        value: 'vegan',
+        polarity: 'positive' as const,
+        source: 'explicit' as const,
+        evidence: 'soy vegano',
+      },
+    ],
+    appliedMemories: [{ id: 'mem-1', key: 'diet' as const, value: 'vegan', label: 'sos vegano' }],
+    ...extra,
+  });
+
+  it('rn43 le pasa al bucle el estado de la memoria y guarda después de responder', async () => {
+    const load = vi.fn(() =>
+      Promise.resolve({
+        enabled: true,
+        preferences: [
+          { id: 'mem-1', key: 'diet' as const, value: 'vegan', status: 'active' as const },
+        ],
+      }),
+    );
+    const record = vi.fn(() => Promise.resolve({ operations: 1 }));
+    const { service, loop, order } = setup(withMemory(), undefined, undefined, {
+      load,
+      record,
+    } as never);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: 'Soy vegano, ¿dónde como?' },
+      callbacks(),
+    );
+
+    expect(loop.run).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'Soy vegano, ¿dónde como?' }),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ memoryEnabled: true }),
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: CUSTOMER_ID,
+        question: 'Soy vegano, ¿dónde como?',
+        usedIds: ['mem-1'],
+      }),
+    );
+    // Guarda después de completar la consulta: la respuesta ya está armada.
+    expect(order.at(-1)).toMatch(/^complete:/);
+    expect(result.presentation.event).toBe('reply');
+    if (result.presentation.event === 'reply') {
+      expect(result.presentation.data.appliedPreferences).toEqual([
+        { key: 'diet', value: 'vegan', label: 'sos vegano' },
+      ]);
+    }
+  });
+
+  it('rn43 si la escritura falla, la respuesta sale igual y se registra sin texto', async () => {
+    const record = vi.fn(() => Promise.reject(new Error('caída de la base')));
+    const load = vi.fn(() => Promise.resolve({ enabled: true, preferences: [] }));
+    const { service, logger } = setup(withMemory(), undefined, undefined, {
+      load,
+      record,
+    });
+
+    const result = await service.ask(CUSTOMER_ID, { question: 'Soy vegano' }, callbacks());
+
+    expect(result.presentation.event).toBe('reply');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.memory_write_failed', errorName: 'Error' }),
+      expect.any(String),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('caída de la base');
+  });
+
+  it('rn43 si falla la lectura responde sin memoria, como si estuviera apagada', async () => {
+    const load = vi.fn(() => Promise.reject(new Error('caída')));
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const { service, loop, logger } = setup(loopResult, undefined, undefined, {
+      load,
+      record,
+    });
+
+    await service.ask(CUSTOMER_ID, { question: '¿Dónde como?' }, callbacks());
+
+    expect(loop.run).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ memoryEnabled: false, preferences: [] }),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.memory_load_failed' }),
+      expect.any(String),
+    );
+  });
+
+  it('rn43 si la consulta falla no se guarda nada', async () => {
+    const load = vi.fn(() => Promise.resolve({ enabled: true, preferences: [] }));
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const { service, failLoop } = setup(withMemory(), undefined, undefined, {
+      load,
+      record,
+    });
+    failLoop(new Error('proveedor caído'));
+
+    await expect(service.ask(CUSTOMER_ID, { question: 'Soy vegano' }, callbacks())).rejects.toThrow(
+      'proveedor caído',
+    );
+    expect(record).not.toHaveBeenCalled();
   });
 });

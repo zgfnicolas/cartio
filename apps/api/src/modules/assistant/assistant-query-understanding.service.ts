@@ -4,6 +4,11 @@ import { DEFAULT_SEARCH_SYNONYMS } from './assistant-search-synonyms.catalog.ts'
 import type { AssistantCatalogService } from './assistant-catalog.service.ts';
 import type { AssistantEntityLinkingRepository } from './assistant-entity-linking.repository.ts';
 import {
+  applyPreferencesToSpec,
+  type PreferenceApplication,
+  type StoredMemory,
+} from './assistant-memory.rules.ts';
+import {
   DEFAULT_AGENT_VOCABULARY,
   buildQueryUnderstandingPrompt,
 } from './assistant-query-understanding.prompt.ts';
@@ -152,6 +157,20 @@ export function createAssistantQueryUnderstandingService({
     },
 
     linkEntities,
+
+    /** RN-43: mezcla las preferencias validando las zonas contra el catálogo vigente (RN-30). */
+    async applyPreferences(
+      spec: AssistantQuerySpec,
+      memories: readonly Pick<StoredMemory, 'id' | 'key' | 'value' | 'status'>[],
+      hasLocation: boolean,
+    ): Promise<PreferenceApplication> {
+      const { vocabulary } = await loadResources();
+      const knownPlaceSlugs =
+        vocabulary.places.length > 0
+          ? new Set(vocabulary.places.map((place) => place.slug))
+          : undefined;
+      return applyPreferencesToSpec({ spec, memories, hasLocation, knownPlaceSlugs });
+    },
 
     async understand(params: {
       rawContent: string | null;

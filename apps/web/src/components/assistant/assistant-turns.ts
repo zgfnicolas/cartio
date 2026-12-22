@@ -1,5 +1,6 @@
 import {
   ASSISTANT_HISTORY_MAX_TURNS,
+  type AssistantAppliedPreference,
   type AssistantClarificationAnswer,
   type AssistantHistoryTurn,
   type AssistantRefinement,
@@ -58,6 +59,8 @@ export type AssistantTurn =
       criteria?: AssistantSearchCriteria | undefined;
       /** Lo que el servidor sacó para encontrar algo: nunca se presenta como si cumpliera (#333, RN-30). */
       relaxed?: AssistantRelaxedConstraint[] | undefined;
+      /** Preferencias de la memoria que el servidor aplicó (RN-43): "Tuve en cuenta que …". */
+      appliedPreferences?: AssistantAppliedPreference[] | undefined;
     } & Trace)
   | (Base & {
       state: 'abstention';

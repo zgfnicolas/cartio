@@ -36,7 +36,7 @@ Ningún proveedor externo, herramienta ni pantalla pública recibe datos persona
 | Reseña, comentario por plato y respuesta del dueño | Al guardar | Público, herramientas, insights, embeddings y `search_tsv`: la columna `*_redacted`. El original, solo el autor y la moderación |
 | Autor de la reseña | Al leer | Nombre abreviado |
 | Pregunta al asistente | Al recibirla | Todo el flujo, `assistant_queries`, logs y trazas |
-| Memorias (diseño de #327 y #328: ese ticket suma las memorias a RN-42) | Antes de guardar | Un candidato con datos personales se descarta |
+| Memorias (RN-43, #327; las libres de #328 se suman acá) | Antes de guardar | Un candidato con datos personales se descarta; la frase y el valor pasan por `redact` |
 | Repregunta escrita por el modelo | Antes de mandarla | Si hay un hallazgo, se usa la cerrada |
 | Logs | Siempre | `redact` de pino y `log-redaction.ts` sobre los campos de texto libre |
 
@@ -57,7 +57,7 @@ Regla de negocio vigente: RN-45 (renumerada desde RN-44 porque #324 ocupó ese n
 - **Qué ahorra:** la llamada de planificación, que es la más cara en tokens.
 
 ## Memoria del cliente (#327 y #328, D12, HU-28)
-La regla de negocio de la memoria (RN-43 en el spec) la crea #327 en su PR.
+La regla de negocio de la memoria de preferencias es RN-43 (#327); las memorias libres de #328 la extienden.
 **Opcional, apagada por defecto, y el cliente controla todo.** Las restricciones de salud (celíaco, alergias) son **datos sensibles** (Ley 25.326): consentimiento explícito, borrado y exportación.
 
 - **Tabla `assistant_memories`:** `kind` (`preference` o `fact`), `key` cerrada, `value`, `polarity`, `source`, `status`, `confidence`, `seen_count`, `embedding` (solo `fact`), `last_used_at` y `expires_at`.

@@ -1,5 +1,6 @@
 import {
   assistantClarificationDataSchema,
+  type AssistantAppliedPreference,
   type AssistantQuerySpec,
   type AssistantRecommendationCard,
   type AssistantRecommendationSignals,
@@ -440,6 +441,7 @@ export function buildAssistantPresentation({
   clarification,
   relaxed,
   redactionExceptions = [],
+  appliedPreferences,
 }: {
   question: string;
   answer: AssistantModelAnswer;
@@ -451,6 +453,8 @@ export function buildAssistantPresentation({
   relaxed?: readonly AssistantRelaxedConstraint[] | undefined;
   /** Nombres del catálogo que el anonimizador no tacha al revisar la pregunta libre (RN-42). */
   redactionExceptions?: readonly string[];
+  /** Preferencias de la memoria que el servidor aplicó (RN-43): la web dice "Tuve en cuenta que …". */
+  appliedPreferences?: readonly AssistantAppliedPreference[] | undefined;
 }): AssistantPresentation {
   if (clarification) {
     // La pregunta libre la escribió el modelo: solo sale si pasa el filtro de salida (RN-30, RN-42).
@@ -524,6 +528,8 @@ export function buildAssistantPresentation({
       recommendations: ordered,
       ...(criteria && { criteria }),
       ...(relaxed && relaxed.length > 0 && { relaxed: [...relaxed] }),
+      ...(appliedPreferences &&
+        appliedPreferences.length > 0 && { appliedPreferences: [...appliedPreferences] }),
     },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,

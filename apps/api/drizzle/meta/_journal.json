@@ -99,6 +99,13 @@
       "when": 1797940222179,
       "tag": "0013_search_synonyms",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797963116098,
+      "tag": "0014_assistant_memories",
+      "breakpoints": true
     }
   ]
 }

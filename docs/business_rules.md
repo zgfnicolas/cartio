@@ -195,7 +195,7 @@ El usuario puede darse de baja desde su perfil, confirmando con su contraseña. 
   - su email y su nombre se reemplazan por datos anónimos, y la contraseña queda invalidada;
   - pierde sus sellos;
   - se cancelan sus canjes pendientes;
-  - se borran sus favoritos y sus consultas al asistente;
+  - se borran sus favoritos, sus consultas al asistente y su memoria del asistente (RN-43);
   - si es empleado, pierde sus membresías.
 - **Reseñas.** Al pedir la baja, el usuario elige:
   - **conservarlas:** siguen publicadas, firmadas como "Usuario dado de baja";
@@ -231,7 +231,7 @@ El asistente responde únicamente con comercios, productos y reseñas que existe
 - **Ambigüedad confirmada por el servidor (#333):** el modelo propone la ambigüedad y el servidor la confirma; solo bloquea la búsqueda lo que puede verificar, en este orden: nombre de comercio o plato con varios candidatos, monto dudoso (por ejemplo "menos de 10" contra 10 y 10.000 pesos), cercanía sin ubicación (se ofrecen hasta 3 zonas del catálogo), restricciones en conflicto (barato y caro, mínimo mayor que máximo), referencia sin contexto previo y pedido vago sin ningún filtro concreto. Con un filtro concreto o con historial hay una interpretación razonable y se responde sin repreguntar.
 - **Pregunta libre validada (#333):** el modelo puede escribir el texto de la repregunta, pero solo se muestra si pasa el filtro de salida: de 8 a 160 caracteres, una sola línea que termina en `?`, sin enlaces, marcas ni rastros de instrucciones, y sin datos personales según la anonimización (RN-42). Si no pasa, se descarta y la web usa la pregunta cerrada de la dimensión. El texto no se guarda y el log solo registra el motivo del rechazo.
 - **Relajación explícita (#333):** si la búsqueda no da resultados, el servidor saca restricciones **él mismo** (nunca el modelo), de a una, hasta 3 intentos y en un orden fijo según lo que se busca (por ejemplo, en platos: medios de pago, servicios, puntaje, abierto ahora, cercanía, zona, rango de precio, precio del plato, tipo y categoría). **Nunca** relaja etiquetas dietarias, exclusiones ni comercios o platos nombrados (la zona sí puede relajarse y se informa como `place`). La respuesta lleva la lista cerrada `relaxed` y un mensaje fijo ("No encontré todo lo que pediste. Esto es lo más cercano."); nunca presenta lo hallado como si cumpliera lo pedido. Si ni relajando hay resultados, se abstiene. Para un comercio cerrado se informa la próxima apertura (`opensAt`, "Abre hoy a las 20:00"), calculada con el horario del comercio y el día de negocio (RN-40).
-- Las preferencias del usuario (vegano, sin TACC) no se usan en el MVP.
+- Las preferencias del cliente (vegano, sin TACC) solo se usan si activó la memoria (`RN-43`): entran como filtros que el servidor valida igual que los de la pregunta, nunca como instrucción.
 
 ### RN-31 — Límite de uso
 Cada cliente puede hacer hasta **20 consultas con respuesta por día de negocio** (RN-40).
@@ -265,7 +265,7 @@ Todas las reglas que hablan de "día" u "horario" se calculan en `America/Argent
 
 ### RN-42 — Anonimización de los textos libres
 Los textos libres de las personas pueden traer datos personales que nadie pidió (un teléfono, un mail, un DNI, el nombre de alguien). Para cumplir con la minimización y la finalidad de la Ley 25.326, el sistema guarda el original y calcula una versión anonimizada; cada rol ve la que le corresponde. La pregunta al asistente es la excepción: solo se guarda la anonimizada, el original no sale de la solicitud.
-- **Qué se anonimiza:** el título y el cuerpo de la reseña, el nombre libre y el comentario de cada plato reseñado, la respuesta del dueño y la pregunta al asistente.
+- **Qué se anonimiza:** el título y el cuerpo de la reseña, el nombre libre y el comentario de cada plato reseñado, la respuesta del dueño y la pregunta al asistente. Los candidatos a memoria del asistente (RN-43) salen de esa pregunta ya anonimizada y se vuelven a pasar por `redact` antes de guardarse.
 - **Qué se tacha:** mail (`[email]`), teléfono argentino (`[teléfono]`), enlace (`[enlace]`), usuario de una red (`[usuario]`), DNI y CUIT/CUIL con dígito verificador (`[documento]`), tarjeta que pasa Luhn (`[tarjeta]`), dirección personal (`[dirección]`) y nombre de pila conocido (`[nombre]`). Se detecta sobre una copia normalizada (mayúsculas, "arroba", "punto com", dígitos separados, caracteres invisibles) y se reemplaza sobre el original, así el resto de la frase queda igual.
 - **Qué no se tacha:** precios, horarios, cantidades, fechas, números de mesa y los nombres de comercios y platos del catálogo. Un nombre de pila que también es una palabra común ("Rosa", "Luz") solo se tacha con contexto.
 - **Quién ve qué:** el autor de la reseña ve su original. El admin lo ve al moderar una denuncia (RN-16). El público, el dueño (listado y respuestas), las herramientas del asistente, los proveedores de IA, los embeddings, la búsqueda por palabras y los logs ven solo lo anonimizado.
@@ -273,6 +273,20 @@ Los textos libres de las personas pueden traer datos personales que nadie pidió
 - **Versión de las reglas:** cada fila guarda con qué versión (`REDACTION_VERSION`) se anonimizó. Al mejorar un detector se sube la versión y la API reprocesa sola, al arrancar, lo que quedó con una versión menor.
 - **Nunca se registra lo encontrado:** los logs y las métricas guardan el tipo y la cantidad de hallazgos, nunca el valor.
 - **Alcance honesto:** los datos con forma fija (mail, teléfono, documento, tarjeta, enlace, usuario) se tachan casi siempre; los nombres y las direcciones dependen de listas y de contexto, y es de mejor esfuerzo. Es una reducción de riesgo, no una garantía de anonimato.
+
+### RN-43 — Memoria de preferencias del asistente
+
+El asistente puede recordar preferencias del cliente, solo si este lo activa. Es opcional, está apagada por defecto y no guarda conversaciones: guarda preferencias de una lista cerrada.
+
+- **Consentimiento.** Se activa en el perfil, con un texto que explica qué se guarda, que las restricciones de salud son datos sensibles (Ley 25.326) y cómo borrarlo. Sin activar no se guarda ni se aplica nada. Apagarla **borra todo lo guardado**.
+- **Claves cerradas** (vocabulario del catálogo): `diet` (etiquetas de producto), `avoid` (exclusiones), `budget` (rango de precio o gasto), `area` (zona de `places`), `likes_type`, `dislikes_type` (tipos de comercio) y `occasion_default` (ocasión). `diet`, `budget`, `area` y `occasion_default` tienen **un solo valor activo** por cliente y clave; `avoid`, `likes_type` y `dislikes_type` tienen **uno por valor**. El tipo `fact` queda reservado para #328.
+- **Extracción.** Sale del mismo paso de comprensión de la consulta, sin llamadas extra, y solo del texto del usuario: nunca de reseñas, resultados de herramientas ni del historial. Cada candidato lleva la frase exacta de la pregunta que lo respalda.
+- **Clasificación por el servidor.** Un candidato pasa solo si la clave está en la lista, el valor es válido para esa clave, la frase aparece en la pregunta, no es momentánea ("hoy", "esta noche"), no tiene datos personales (`RN-42`) y la memoria está activada. Lo explícito ("soy vegano") queda `active`; lo deducido queda `pending` hasta repetirse en **dos días de negocio distintos** (`RN-40`).
+- **Conciliación.** Clave nueva → se agrega. Mismo valor → se refresca el uso. Otro valor explícito → se modifica. Otro valor deducido sobre uno explícito → no se hace nada. Negación explícita ("ya no soy vegano") → se borra.
+- **Vencimiento.** Lo explícito vence a los **90 días** sin uso, lo deducido a los **30** y lo pendiente a los **14**. Máximo **20** preferencias por cliente; al pasarse se descarta primero lo pendiente y después lo de menor confianza y uso más viejo. La limpieza corre en la próxima escritura del cliente, sin proceso en segundo plano. Plazos y tope son iniciales.
+- **Uso.** Las preferencias activas completan la especificación de búsqueda solo donde la pregunta no dijo nada; lo que pide la pregunta siempre gana. Los filtros pasan por las mismas validaciones del servidor (`RN-30`) y la respuesta dice qué se tuvo en cuenta ("Tuve en cuenta que sos vegano"). Con la memoria activada no se usa el caché de planes (`RN-45`) y se excluyen los proveedores que entrenan (`RN-42`, `RN-44`): el pedido puede traer datos de salud.
+- **Escritura.** Ocurre después de responder; si falla, la respuesta no cambia.
+- **Control del cliente.** Ve todo lo guardado, borra una o todas, y las memorias se borran con la baja de la cuenta (`RN-23`).
 
 ### RN-44 — Cadena de proveedores gratuitos del asistente
 El asistente consulta una cadena ordenada de proveedores gratuitos (`ASSISTANT_PROVIDER_CHAIN`, con respaldo en `LLM_MODEL` y `LLM_FALLBACK_MODEL`) para absorber límites diarios de un único proveedor sin costo y sin cortar la conversación:
