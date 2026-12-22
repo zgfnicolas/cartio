@@ -7,6 +7,7 @@ import type {
   AssistantLoopResult,
   AssistantLoopService,
   AssistantProgressHandler,
+  PlanCacheStatus,
 } from './assistant-loop.service.ts';
 import type { AssistantContextService } from './assistant-context.service.ts';
 import type { AssistantQuotaService } from './assistant-quota.service.ts';
@@ -43,6 +44,7 @@ export type AssistantServiceResult = {
     toolCalls: number;
     promptTokens: number;
     completionTokens: number;
+    planCacheStatus: PlanCacheStatus;
   };
 };
 
@@ -184,6 +186,7 @@ async function runAndComplete(
       toolCalls: result.toolCalls,
       promptTokens: result.usage.promptTokens,
       completionTokens: result.usage.completionTokens,
+      planCacheStatus: result.planCacheStatus,
     },
   };
 }

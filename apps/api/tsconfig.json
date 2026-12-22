@@ -19,6 +19,7 @@
     "vitest.eval.config.ts",
     "vitest.eval-assistant.config.ts",
     "vitest.eval-coverage.config.ts",
+    "vitest.eval-plan-cache.config.ts",
     "drizzle.config.ts"
   ]
 }

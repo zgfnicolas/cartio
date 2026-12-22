@@ -74,6 +74,7 @@ erDiagram
 | `places` | Lugar | Zonas y puntos de referencia curados con su centro y radio para búsquedas por ubicación del asistente (`#325`) |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
 | `assistant_provider_state` | — | Estado de pausas y consumo diario de tokens por entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`) |
+| `assistant_plan_cache` | — | Caché semántico de planes/especificaciones validadas del asistente sobre preguntas anonimizadas (`RN-45`, `#326`) |
 | `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`, más las vistas de solo lectura en `agent-catalog-views.ts`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
@@ -383,6 +384,24 @@ Guarda el estado operativo de cada entrada (`<provider>:<model>`) de la cadena d
 
 - No almacena preguntas, respuestas ni datos personales (`RN-42`).
 
+### `assistant_plan_cache`
+
+Almacena planes o especificaciones de búsqueda ya validadas para preguntas equivalentes (`RN-45`, `#326`, migración `0012`), evitando repetir la llamada de planificación al LLM mientras las herramientas siguen consultando la base en vivo (`RN-30`).
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID | No | Clave primaria (`pk_assistant_plan_cache`) |
+| `question_normalized` | TEXT (1..500 caracteres) | No | Pregunta anonimizada y normalizada (`uq_assistant_plan_cache_question`) |
+| `embedding` | VECTOR(384) | No | Embedding de consulta (`Xenova/multilingual-e5-small`, prefijo `query:`) con índice HNSW `ix_assistant_plan_cache_embedding` (`vector_cosine_ops`) |
+| `spec` | JSONB | No | Especificación o plan de búsqueda validado por el servidor |
+| `prompt_version` | TEXT (1..64 caracteres) | No | Versión del prompt de planificación que originó `spec` (índice `ix_assistant_plan_cache_prompt_version`) |
+| `hits` | INTEGER (>= 0) | No | Cantidad de reutilizaciones de la entrada (`CHECK ck_assistant_plan_cache_hits`) |
+| `created_at` | TIMESTAMPTZ | No | Instante de creación de la entrada |
+| `last_used_at` | TIMESTAMPTZ | No | Último uso registrado; soporta el vencimiento y la poda (`ix_assistant_plan_cache_eviction` en `(last_used_at, hits)`) |
+
+- Solo almacena preguntas ya anonimizadas (`RN-42`), nunca preguntas originales, respuestas ni coordenadas/timestamps resueltos.
+- La invalidación por `prompt_version`, el vencimiento y el tope de filas se limpian en la próxima escritura, sin tareas programadas.
+
 ## Políticas referenciales
 
 | Relación | Al borrar el padre | Motivo |
@@ -421,4 +440,5 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
 | Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, los proveedores de IA reciben las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | La pregunta ya anonimizada (`RN-42`) se envía a los proveedores activos de la cadena (`RN-44`, excluyendo los que entrenan si hay contexto); las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
+| `assistant_plan_cache.question_normalized`, `.embedding` | Personal | Almacena únicamente preguntas independientes ya anonimizadas (`RN-42`, `RN-45`); cualquier cambio de `REDACTION_VERSION` invalida las filas previas y la poda al escribir elimina entradas vencidas (30 días) o fuera de tope |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

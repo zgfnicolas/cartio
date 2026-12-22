@@ -215,6 +215,10 @@ _Evitar_: lista de modelos, pool de APIs
 Inhabilitación temporal persistida en `assistant_provider_state` para una entrada `<provider>:<model>` cuando devuelve `429`, error transitorio o error de credencial/modelo hasta que vence `paused_until` (`RN-44`).
 _Evitar_: bloqueo, ban, circuit breaker global
 
+**Caché de planes** (`PlanCache`):
+Almacén semántico (`assistant_plan_cache`) de especificaciones/planes ya validados para preguntas independientes y anonimizadas del **Asistente**, versionado por prompt y `REDACTION_VERSION`, con búsqueda exacta + `pgvector` y guardia determinista de polaridad (`RN-45`).
+_Evitar_: caché de respuestas, memoria del asistente
+
 ## Tiempo
 
 **Día de negocio** (`businessDate`):

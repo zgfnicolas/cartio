@@ -242,6 +242,15 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Verificación:** `SELECT count(*) FROM assistant_provider_state;` (0 filas iniciales hasta la primera llamada o pausa).
 - **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
 
+### Migración 0012 (caché semántico de planes, #326)
+
+- **Orden de despliegue recomendado:** aplicar primero la migración `0012` y habilitar RLS en Supabase antes de desplegar la API nueva. Si la API nueva se despliega antes de migrar, degrada de forma segura registrando `assistant.plan_cache_failed` (`warn`) y planificando con el LLM sin cortar las consultas.
+- Crea la tabla `assistant_plan_cache` (`question_normalized` único, `embedding vector(384)` con índice HNSW `ix_assistant_plan_cache_embedding`, `spec jsonb`, `prompt_version`, `hits`, `created_at`, `last_used_at`) para reutilizar planes validados de preguntas independientes ya anonimizadas (`RN-42`, `RN-45`).
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.assistant_plan_cache` (`ALTER TABLE public.assistant_plan_cache ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad:** la versión `prompt_version` incluye `REDACTION_VERSION` y el hash de `ASSISTANT_PLAN_PROMPT`; cuando llegue `#331` o suba `REDACTION_VERSION`, las entradas previas quedan invalidadas automáticamente y se purgan en la próxima escritura.
+- **Verificación:** `SELECT count(*) FROM assistant_plan_cache;` (0 filas iniciales hasta el primer `miss` cacheable).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
+
 ## Seed
 
 - **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:

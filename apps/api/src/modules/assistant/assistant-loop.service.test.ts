@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantQueryRequest } from '@cartio/shared';
 import { createAssistantTools, type AssistantToolServices } from './assistant-tools.ts';
+import type { AssistantPlanCacheTransaction } from './assistant-plan-cache.repository.ts';
 import { createAssistantLoopService } from './assistant-loop.service.ts';
+import { createAssistantPlanCacheService } from './assistant-plan-cache.service.ts';
 import {
   modelsFromClient,
   type AssistantCompletionClient,
@@ -1460,6 +1462,352 @@ describe('createAssistantLoopService', () => {
       await expect(disabledService.run({ question: '¿Dónde hay café?' })).rejects.toMatchObject({
         reason: 'provider_unavailable',
       });
+    });
+  });
+
+  describe('caché semántico de planes (RN-45, #326)', () => {
+    it('rn30 y rn45 ante hit exacto y semántico saltea planificación, ahorra tokens y consulta el catálogo en vivo', async () => {
+      const planJson = JSON.stringify({
+        intent: 'dish',
+        query: 'café',
+        filters: { priceRanges: [1, 2], openNow: true },
+        sort: 'relevance',
+        near: false,
+      });
+      const finalAnswer = JSON.stringify({
+        answerable: true,
+        message: 'Encontré café.',
+        recommendations: [
+          { merchantId: MERCHANT_ID, menuItemId: MENU_ITEM_ID, reviewIds: [], reasons: ['match'] },
+        ],
+      });
+
+      const storedRows: Array<{
+        id: string;
+        questionNormalized: string;
+        embedding: number[];
+        spec: unknown;
+      }> = [];
+      const planCache = createAssistantPlanCacheService({
+        repository: {
+          findExact: vi.fn(({ questionNormalized }) => {
+            const match = storedRows.find((row) => row.questionNormalized === questionNormalized);
+            return Promise.resolve(
+              match
+                ? {
+                    id: match.id,
+                    questionNormalized: match.questionNormalized,
+                    spec: match.spec,
+                    hits: 0,
+                  }
+                : undefined,
+            );
+          }),
+          findNearest: vi.fn(() =>
+            Promise.resolve(
+              storedRows.map((row) => ({
+                id: row.id,
+                questionNormalized: row.questionNormalized,
+                spec: row.spec,
+                cosineDistance: 0.02,
+              })),
+            ),
+          ),
+          recordHit: vi.fn().mockResolvedValue(undefined),
+          transaction: <T>(operation: (tx: AssistantPlanCacheTransaction) => Promise<T>) =>
+            operation({
+              findExact: vi.fn().mockResolvedValue(undefined),
+              findNearest: vi.fn().mockResolvedValue([]),
+              recordHit: vi.fn().mockResolvedValue(undefined),
+              upsert: vi.fn(
+                ({
+                  questionNormalized,
+                  embedding,
+                  spec,
+                }: Parameters<AssistantPlanCacheTransaction['upsert']>[0]) => {
+                  storedRows.push({
+                    id: `row-${storedRows.length + 1}`,
+                    questionNormalized,
+                    embedding,
+                    spec,
+                  });
+                  return Promise.resolve();
+                },
+              ),
+              deleteObsolete: vi.fn().mockResolvedValue(undefined),
+              pruneToMaxEntries: vi.fn().mockResolvedValue(undefined),
+            }),
+        },
+        embedQuery: vi.fn(() => Promise.resolve(Array.from({ length: 384 }, () => 0.1))),
+        logger: { warn: vi.fn() },
+        now: () => new Date('2026-12-22T03:00:00.000Z'),
+      });
+
+      const { client, calls } = setup([
+        // Primera consulta (miss): plan + respuesta final = 2 llamadas al modelo.
+        finalMessage(planJson),
+        finalMessage(finalAnswer),
+        // Segunda consulta (hit exacto): solo respuesta final = 1 llamada.
+        finalMessage(finalAnswer),
+        // Tercera consulta (hit semántico): solo respuesta final = 1 llamada.
+        finalMessage(finalAnswer),
+      ]);
+      // En la segunda consulta simula un plato actualizado en vivo (RN-30).
+      vi.mocked(calls.searchMenuItems)
+        .mockResolvedValueOnce({
+          results: [
+            {
+              menuItemId: MENU_ITEM_ID,
+              merchantId: MERCHANT_ID,
+              merchantSlug: 'la-esquina',
+              merchantName: 'La Esquina',
+              name: 'Café con leche',
+              description: null,
+              priceCents: 2500,
+              averageScore: 4.5,
+              reviewCount: 8,
+              isNew: false,
+              adjustedScore: 4.3,
+              similarity: 0.9,
+              distanceMeters: 120,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          results: [
+            {
+              menuItemId: MENU_ITEM_ID,
+              merchantId: MERCHANT_ID,
+              merchantSlug: 'la-esquina',
+              merchantName: 'La Esquina',
+              name: 'Café con leche actualizado',
+              description: null,
+              priceCents: 3100,
+              averageScore: 4.5,
+              reviewCount: 8,
+              isNew: false,
+              adjustedScore: 4.3,
+              similarity: 0.9,
+              distanceMeters: 120,
+            },
+          ],
+        });
+
+      const service = createAssistantLoopService({
+        models: modelsFromClient(client),
+        planCache,
+        tools: createAssistantTools(calls),
+        planning: true,
+      });
+
+      const first = await service.run({ question: '¿Dónde hay café barato abierto ahora?' });
+      expect(first.planCacheStatus).toBe('miss');
+      expect(first.usage).toEqual({ promptTokens: 160, completionTokens: 80 });
+
+      const second = await service.run({ question: 'donde hay cafe barato abierto ahora' });
+      expect(second.planCacheStatus).toBe('exact');
+      expect(second.usage).toEqual({ promptTokens: 80, completionTokens: 40 });
+      expect(calls.searchMenuItems).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          query: 'café',
+          priceRanges: [1, 2],
+          openNow: true,
+        }),
+        undefined,
+      );
+      expect(second.toolResults[0]).toMatchObject({
+        ok: true,
+        result: { results: [expect.objectContaining({ priceCents: 3100 })] },
+      });
+
+      const third = await service.run({ question: 'busco cafe economico abierto ahora' });
+      expect(third.planCacheStatus).toBe('semantic');
+      expect(third.usage).toEqual({ promptTokens: 80, completionTokens: 40 });
+      expect(calls.searchMenuItems).toHaveBeenCalledTimes(3);
+      expect(client.createChatCompletion).toHaveBeenCalledTimes(4);
+    });
+
+    it('rn45 hace bypass con contexto, historial, memorias aplicadas o parches, evita store tras error y evalúa near en vivo', async () => {
+      const planCache = {
+        lookup: vi.fn().mockResolvedValue({
+          status: 'hit' as const,
+          match: 'exact' as const,
+          similarity: 1,
+          plan: {
+            intent: 'dish' as const,
+            query: 'café',
+            filters: {},
+            sort: 'relevance' as const,
+            near: true,
+          },
+        }),
+        store: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const answerJson = JSON.stringify({
+        answerable: true,
+        message: 'Encontré café.',
+        recommendations: [
+          {
+            merchantId: MERCHANT_ID,
+            menuItemId: MENU_ITEM_ID,
+            reviewIds: [],
+            reasons: ['match'],
+          },
+        ],
+      });
+      const planJson = JSON.stringify({
+        intent: 'dish',
+        query: 'café',
+        filters: {},
+        sort: 'relevance',
+        near: false,
+      });
+
+      const { client, calls } = setup([finalMessage(answerJson)]);
+
+      const service = createAssistantLoopService({
+        models: modelsFromClient(client),
+        planCache,
+        tools: createAssistantTools(calls),
+        planning: true,
+      });
+
+      // El plan cacheado pide near=true, pero el request no trae ubicación -> corta con location_unavailable.
+      const withoutLocation = await service.run({ question: 'café cerca' });
+      expect(withoutLocation.planCacheStatus).toBe('exact');
+      expect(withoutLocation.toolResults[0]).toMatchObject({
+        ok: false,
+        error: 'location_unavailable',
+      });
+
+      // Con ubicación actual en el request, reutiliza el plan pasando las coordenadas del cliente.
+      const withLocation = await service.run({ question: 'café cerca', location: LOCATION });
+      expect(withLocation.planCacheStatus).toBe('exact');
+      expect(calls.searchMenuItems).toHaveBeenCalledWith(
+        expect.objectContaining({ near: true }),
+        LOCATION,
+      );
+
+      // Contexto, historial, memorias aplicadas, refine y clarificationAnswer hacen bypass completo.
+      const findExact = vi.fn();
+      const findNearest = vi.fn();
+      const embedQuery = vi.fn();
+      const transaction = vi.fn();
+      const realPlanCache = createAssistantPlanCacheService({
+        repository: {
+          findExact,
+          findNearest,
+          recordHit: vi.fn(),
+          transaction,
+        },
+        embedQuery,
+        logger: { warn: vi.fn() },
+        now: () => new Date('2026-12-22T03:00:00.000Z'),
+      });
+      const bypassRequests: Array<{
+        request: AssistantQueryRequest;
+        conversation?: { contextBlock?: string; hasMemoriesApplied?: boolean };
+      }> = [
+        {
+          request: { question: '¿Y más barato?' },
+          conversation: {
+            contextBlock: '<conversation_context>turno previo</conversation_context>',
+          },
+        },
+        {
+          request: {
+            question: '¿Y más barato?',
+            history: [{ question: 'café', outcome: 'reply' }],
+          },
+        },
+        {
+          request: { question: '¿Y más barato?' },
+          conversation: { hasMemoriesApplied: true },
+        },
+        {
+          request: { question: 'café', refine: 'cheaper' },
+        },
+        {
+          request: {
+            question: 'café',
+            clarificationAnswer: { dimension: 'sort', value: 'price_asc' },
+          },
+        },
+      ];
+      for (const entry of bypassRequests) {
+        const bypassSetup = setup([finalMessage(planJson), finalMessage(answerJson)]);
+        const bypassService = createAssistantLoopService({
+          models: modelsFromClient(bypassSetup.client),
+          planCache: realPlanCache,
+          tools: createAssistantTools(bypassSetup.calls),
+          planning: true,
+        });
+        const bypassed = await bypassService.run(
+          entry.request,
+          undefined,
+          undefined,
+          entry.conversation,
+        );
+        expect(bypassed.planCacheStatus).toBe('bypass');
+      }
+      expect(findExact).not.toHaveBeenCalled();
+      expect(findNearest).not.toHaveBeenCalled();
+      expect(embedQuery).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
+
+      // Si lookup falla (`status: 'error'`), degrada a miss en métricas y NO intenta store en el mismo request.
+      const errorCache = {
+        lookup: vi.fn().mockResolvedValue({ status: 'error' as const }),
+        store: vi.fn().mockResolvedValue(undefined),
+      };
+      const errorSetup = setup([finalMessage(planJson), finalMessage(answerJson)]);
+      const errorService = createAssistantLoopService({
+        models: modelsFromClient(errorSetup.client),
+        planCache: errorCache,
+        tools: createAssistantTools(errorSetup.calls),
+        planning: true,
+      });
+      const degraded = await errorService.run({ question: '¿Dónde hay café?' });
+      expect(degraded.planCacheStatus).toBe('miss');
+      expect(errorCache.store).not.toHaveBeenCalled();
+
+      // Con hasMemoriesApplied=true excluye proveedores que entrenan con los datos (RN-42, RN-44).
+      const stateRepository = {
+        findByKeys: vi.fn().mockResolvedValue(new Map()),
+        recordPause: vi.fn().mockResolvedValue(undefined),
+        recordTokenUsage: vi.fn().mockResolvedValue(undefined),
+      };
+      const createModelSpy = vi.fn(() =>
+        Promise.resolve(modelsFromClient(setup([]).client).primary),
+      );
+      const chain = createAssistantProviderChainService({
+        entries: [
+          {
+            key: 'openrouter:z-ai/glm-5.3:free',
+            provider: 'openrouter',
+            model: 'z-ai/glm-5.3:free',
+            apiKey: 'sk_or_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: true },
+          },
+        ],
+        stateRepository,
+        createModel: createModelSpy,
+        now: () => new Date('2026-12-22T03:00:00.000Z'),
+      });
+      const memoryChainService = createAssistantLoopService({
+        providerChain: chain,
+        tools: emptyTools(),
+        planning: false,
+      });
+      await expect(
+        memoryChainService.run({ question: '¿Dónde hay café?' }, undefined, undefined, {
+          hasMemoriesApplied: true,
+        }),
+      ).rejects.toMatchObject({ reason: 'provider_chain_exhausted' });
+      expect(createModelSpy).not.toHaveBeenCalled();
     });
   });
 });

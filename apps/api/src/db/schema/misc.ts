@@ -10,7 +10,9 @@ import {
   primaryKey,
   smallint,
   text,
+  unique,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.ts';
 import { createdAt, id, timestamptz, updatedAt } from './columns.ts';
@@ -92,6 +94,38 @@ export const assistantProviderState = pgTable(
       'ck_assistant_provider_state_pause_reason',
       sql`pause_reason IS NULL OR pause_reason IN ('rate_limit_minute', 'rate_limit_daily', 'transient')`,
     ),
+  ],
+);
+
+// Caché semántico de planes/especificaciones validadas del asistente (RN-45, #326).
+// Solo guarda preguntas ya anonimizadas (RN-42); la limpieza ocurre al escribir, sin cron.
+export const assistantPlanCache = pgTable(
+  'assistant_plan_cache',
+  {
+    id: id(),
+    questionNormalized: text().notNull(),
+    embedding: vector({ dimensions: 384 }).notNull(),
+    spec: jsonb().notNull(),
+    promptVersion: text().notNull(),
+    hits: integer().notNull().default(0),
+    createdAt: createdAt(),
+    lastUsedAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_assistant_plan_cache', columns: [t.id] }),
+    unique('uq_assistant_plan_cache_question').on(t.questionNormalized),
+    index('ix_assistant_plan_cache_embedding').using('hnsw', t.embedding.op('vector_cosine_ops')),
+    index('ix_assistant_plan_cache_prompt_version').on(t.promptVersion),
+    index('ix_assistant_plan_cache_eviction').on(t.lastUsedAt, t.hits),
+    check(
+      'ck_assistant_plan_cache_question_length',
+      sql`char_length(question_normalized) BETWEEN 1 AND 500`,
+    ),
+    check(
+      'ck_assistant_plan_cache_prompt_version_length',
+      sql`char_length(prompt_version) BETWEEN 1 AND 64`,
+    ),
+    check('ck_assistant_plan_cache_hits', sql`hits >= 0`),
   ],
 );
 

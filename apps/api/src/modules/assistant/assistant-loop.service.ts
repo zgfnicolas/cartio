@@ -1,7 +1,11 @@
 import type { AssistantQueryRequest, AssistantToolName } from '@cartio/shared';
 import { generateText, isStepCount, NoObjectGeneratedError, Output, type ModelMessage } from 'ai';
 import type { AssistantModelAnswer } from './assistant-answer.schema.ts';
-import { createAssistantDeadline, type AssistantDeadline } from './assistant-loop.deadline.ts';
+import {
+  createAssistantDeadline,
+  raceWithAssistantDeadline,
+  type AssistantDeadline,
+} from './assistant-loop.deadline.ts';
 import {
   AssistantLoopError,
   AssistantProviderError,
@@ -26,6 +30,7 @@ import {
   type ModelToolResult,
 } from './assistant-loop.tools.ts';
 import type { AssistantModels } from './assistant-model.ts';
+import type { AssistantPlanCacheService } from './assistant-plan-cache.service.ts';
 import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
 import {
   applyPlanPatch,
@@ -49,10 +54,14 @@ import type { AssistantToolExecution, AssistantToolExecutor } from './assistant-
 
 export { AssistantLoopError } from './assistant-loop.errors.ts';
 
+export type PlanCacheStatus = 'exact' | 'semantic' | 'miss' | 'bypass';
+
 export type AssistantLoopResult = {
   answer: AssistantModelAnswer;
   /** Plan de la pregunta (#276); falta si el modelo no devolvió uno válido o no se planifica. */
   plan?: AssistantPlan;
+  /** Estado del caché semántico de planes (`RN-45`, `#326`). */
+  planCacheStatus: PlanCacheStatus;
   /** Repregunta con opciones validadas (#278): el bucle corta sin buscar ni redactar. */
   clarification?: PlannedClarification;
   toolResults: AssistantToolExecution[];
@@ -69,6 +78,8 @@ export type AssistantConversation = {
   contextBlock?: string | undefined;
   /** `false` cuando ya hubo dos repreguntas seguidas (RN-31): la vuelta tiene que resolver. */
   allowClarification?: boolean | undefined;
+  /** `true` si se aplicaron memorias del cliente (#327/#328): desactiva el caché de planes. */
+  hasMemoriesApplied?: boolean | undefined;
 };
 
 export type { AssistantProgressHandler, AssistantProgressPhase } from './assistant-loop.tools.ts';
@@ -77,6 +88,7 @@ type AssistantLoopDeps = {
   /** Sin cadena ni modelos el bucle responde "no disponible". */
   models?: AssistantModels | null | undefined;
   providerChain?: Pick<AssistantProviderChainService, 'executeCall'> | null | undefined;
+  planCache?: Pick<AssistantPlanCacheService, 'lookup' | 'store'> | null | undefined;
   tools: AssistantToolExecutor;
   deadlineMs?: number;
   now?: () => number;
@@ -105,6 +117,7 @@ function toFinalMessages(
 export function createAssistantLoopService({
   models,
   providerChain,
+  planCache,
   tools,
   deadlineMs = 20_000,
   now = () => performance.now(),
@@ -125,6 +138,7 @@ export function createAssistantLoopService({
     ];
     const result: AssistantLoopResult = {
       answer: { answerable: false, message: '', recommendations: [] },
+      planCacheStatus: 'bypass',
       toolResults: [],
       toolsUsed: [],
       toolFailures: false,
@@ -138,7 +152,8 @@ export function createAssistantLoopService({
         ? createChainLoopModel({
             providerChain,
             deadline,
-            allowTrainingProviders: !contextBlock,
+            // RN-42, RN-44: ni contexto de charla ni memorias del cliente llegan a proveedores que entrenan.
+            allowTrainingProviders: !contextBlock && !conversation.hasMemoriesApplied,
           })
         : models
           ? createLoopModel({ models, deadline })
@@ -210,10 +225,37 @@ export function createAssistantLoopService({
       let firstModelRound = 0;
       const patch = { clarificationAnswer: input.clarificationAnswer, refine: input.refine };
       const hasPatch = patch.clarificationAnswer !== undefined || patch.refine !== undefined;
-      // Un plan inválido no es un error: el modelo elige las herramientas como antes.
-      const requested = planning
-        ? parsePlan(await jsonCall(ASSISTANT_PLAN_PROMPT, baseMessages, PLAN_COMPLETION_TOKENS))
-        : undefined;
+      let requested: AssistantPlan | undefined;
+      if (planning) {
+        // RN-30, RN-42, RN-45: solo se cachea la especificación validada de preguntas independientes;
+        // las herramientas siguen consultando la base en vivo en cada pedido.
+        const cacheContext = {
+          question: input.question,
+          hasContextBlock: Boolean(contextBlock),
+          hasHistory: (input.history?.length ?? 0) > 0,
+          hasMemoriesApplied: Boolean(conversation.hasMemoriesApplied),
+          hasPatch,
+        };
+        const lookup = planCache
+          ? await raceWithAssistantDeadline(planCache.lookup(cacheContext), deadline)
+          : { status: 'bypass' as const };
+        if (lookup.status === 'hit') {
+          requested = lookup.plan;
+          result.planCacheStatus = lookup.match;
+        } else {
+          result.planCacheStatus = lookup.status === 'error' ? 'miss' : lookup.status;
+          // Un plan inválido no es un error: el modelo elige las herramientas como antes.
+          requested = parsePlan(
+            await jsonCall(ASSISTANT_PLAN_PROMPT, baseMessages, PLAN_COMPLETION_TOKENS),
+          );
+          if (requested && planCache && lookup.status === 'miss') {
+            await raceWithAssistantDeadline(
+              planCache.store(cacheContext, requested, lookup.embedding),
+              deadline,
+            );
+          }
+        }
+      }
       // Con un parche (respuesta a una repregunta o refinamiento) siempre hay plan: si el modelo no
       // devolvió uno válido se usa el mínimo, para que el filtro elegido igual se aplique.
       const base = requested ?? (planning && hasPatch ? fallbackPlan(input.question) : undefined);

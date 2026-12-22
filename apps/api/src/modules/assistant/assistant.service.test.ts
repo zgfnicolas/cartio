@@ -36,6 +36,7 @@ const loopResult: AssistantLoopResult = {
       { merchantId: MERCHANT_ID, reviewIds: [], reason: 'Motivo libre del modelo.' },
     ],
   }),
+  planCacheStatus: 'miss',
   toolResults: [MERCHANT_TOOL_RESULT],
   toolsUsed: ['search_merchants'],
   toolFailures: false,
@@ -154,7 +155,11 @@ describe('createAssistantService', () => {
       { kind: 'reply', usage: { promptTokens: 100, completionTokens: 50 } },
     );
     expect(result.presentation.event).toBe('reply');
-    expect(result.metrics).toMatchObject({ toolsUsed: ['search_merchants'], rounds: 1 });
+    expect(result.metrics).toMatchObject({
+      toolsUsed: ['search_merchants'],
+      rounds: 1,
+      planCacheStatus: 'miss',
+    });
     expect(progress).toHaveBeenCalledWith('searching');
   });
 
