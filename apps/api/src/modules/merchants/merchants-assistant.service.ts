@@ -7,7 +7,7 @@ import {
 } from '@cartio/shared';
 import type { z } from 'zod';
 import { normalizeSearchText } from '../../lib/search-text.ts';
-import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
+import { isOpenNow, nextOpening, wallClockAt } from './merchants-hours.rules.ts';
 import {
   rankMerchantsByTextWithRelevance,
   resolveOpenAtWeekMinute,
@@ -42,6 +42,16 @@ export type MerchantAssistantSearchInput = MerchantAssistantFilterInput & {
 // Tope de comercios elegibles para cruzar con platos. Si un filtro deja más, el corte es por id:
 // con el catálogo actual sobra; si crece, hay que paginar o pasar el filtro a la consulta de platos.
 const ELIGIBLE_MERCHANTS_LIMIT = 200;
+
+// La próxima apertura solo se informa si el comercio está cerrado y abre hoy o mañana (#333, RN-40).
+function closedOpensAt(
+  hours: Parameters<typeof isOpenNow>[0],
+  clock: Parameters<typeof isOpenNow>[1],
+): { opensAt?: NonNullable<ReturnType<typeof nextOpening>> } {
+  if (isOpenNow(hours, clock)) return {};
+  const opensAt = nextOpening(hours, clock);
+  return opensAt ? { opensAt } : {};
+}
 
 type Dependencies = {
   repository: Pick<
@@ -109,6 +119,7 @@ export function createMerchantAssistantService({
             typeSlug: merchantTypeSchema.parse(row.typeSlug),
             priceRange: row.priceRange,
             openNow: isOpenNow(row.openingHours, clock),
+            ...closedOpensAt(row.openingHours, clock),
             ...toScoreSummary(row.scoreSum, row.reviewCount),
           },
         ]),
@@ -156,6 +167,7 @@ export function createMerchantAssistantService({
           ...toScoreSummary(row.scoreSum, row.reviewCount),
           adjustedScore: row.adjustedScore,
           openNow: isOpenNow(row.openingHours, clock),
+          ...closedOpensAt(row.openingHours, clock),
           ...(relevanceScore !== undefined && { relevanceScore }),
           ...(row.distanceMeters !== undefined && {
             distanceMeters: row.distanceMeters,

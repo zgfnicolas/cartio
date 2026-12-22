@@ -216,6 +216,20 @@ export function planCriteria(
       ? 'compare'
       : 'merchant';
   const sort = criteriaSortFromPlan(plan, isDish);
+  // El lugar se informa con el nombre que sale del catálogo, nunca con el texto del modelo.
+  const placeName =
+    hard.placeSlug === undefined
+      ? undefined
+      : plan.entities.find(
+          (entity) =>
+            entity.kind === 'place' &&
+            entity.resolvedName !== undefined &&
+            (hard.placeId === undefined || entity.resolvedId === hard.placeId),
+        )?.resolvedName;
+  const place =
+    hard.placeSlug !== undefined && placeName !== undefined
+      ? { slug: hard.placeSlug, name: placeName }
+      : undefined;
   return {
     kind,
     ...(isDish && hard.maxPriceCents !== undefined && { maxPriceCents: hard.maxPriceCents }),
@@ -228,6 +242,10 @@ export function planCriteria(
     ...(hard.minScore !== undefined && { minScore: hard.minScore }),
     ...(hard.types?.[0] !== undefined && { type: hard.types[0] }),
     ...(hard.dietaryTags !== undefined && { dietaryTags: hard.dietaryTags }),
+    ...(isDish &&
+      plan.exclude.dietaryTags !== undefined && { excludeDietaryTags: plan.exclude.dietaryTags }),
+    ...(plan.exclude.types !== undefined && { excludeTypes: plan.exclude.types }),
+    ...(place && { place }),
     ...(hard.services !== undefined && { services: hard.services }),
     ...(hard.paymentMethods !== undefined && { paymentMethods: hard.paymentMethods }),
     ...(hard.openNow === true && { openNow: true }),

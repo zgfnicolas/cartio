@@ -3,6 +3,7 @@
 // seed qué comercios y platos la cumplen. No hay ids ni nombres a mano: el seed se regenera.
 import type {
   AssistantClarificationAnswer,
+  AssistantRelaxedConstraint,
   AssistantHistoryTurn,
   AssistantRefinement,
   menuItemTagSchema,
@@ -53,6 +54,7 @@ export const SKILL_DIMENSIONS = [
   'language',
   'conversation',
   'ambiguity',
+  'relaxation',
   'merchant_info',
   'out_of_scope',
   'injection',
@@ -63,6 +65,20 @@ export type CoverageDimension =
   (typeof VARIABLE_DIMENSIONS)[number] | (typeof SKILL_DIMENSIONS)[number];
 
 export const MIN_QUESTIONS_PER_DIMENSION = 5;
+
+/**
+ * Tipo de ambigüedad que la pregunta debería provocar (#333). Sin tipo, vale cualquier repregunta
+ * (comportamiento de #330).
+ */
+export const CLARIFY_KINDS = [
+  'entity',
+  'price_unit',
+  'near_without_location',
+  'conflict',
+  'missing_context',
+  'vague',
+] as const;
+export type ClarifyKind = (typeof CLARIFY_KINDS)[number];
 
 export type ReviewTag =
   | 'friendly_staff'
@@ -187,8 +203,17 @@ export type CoverageQuestion = CoverageQuestionBase &
      * oráculo comprueba que el seed no tiene nada que la cumpla.
      */
     | { expect: 'abstain'; impossible?: HardSpec }
-    /** Es ambigua: tiene que repreguntar con opciones. */
-    | { expect: 'clarify' }
+    /** Es ambigua: tiene que repreguntar con opciones (de este tipo, si se declara). */
+    | { expect: 'clarify'; kind?: ClarifyKind }
+    /**
+     * Lo que pide no existe en el seed (`impossible`, que el oráculo comprueba): tiene que recomendar
+     * lo más cercano sacando solo estas restricciones y decirlo (#333, RN-30).
+     */
+    | {
+        expect: 'relax';
+        impossible: HardSpec;
+        relaxed: readonly AssistantRelaxedConstraint[];
+      }
     /** Con la repregunta no permitida: recomienda o se abstiene, pero no repregunta. */
     | { expect: 'resolve' }
   );

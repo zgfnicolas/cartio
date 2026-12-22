@@ -79,8 +79,11 @@ function expandLexicalQuery(query: string | undefined): string | undefined {
 function buildSignals(
   insight: MerchantInsight | undefined,
   dishTags?: readonly MenuItemTag[],
+  opensAt?: AssistantRecommendationSignals['opensAt'],
 ): AssistantRecommendationSignals | undefined {
   const signals: AssistantRecommendationSignals = {};
+  // Próxima apertura de un comercio cerrado: la calcula el servidor desde los horarios (#333).
+  if (opensAt) signals.opensAt = opensAt;
 
   if (dishTags && dishTags.length > 0) {
     signals.dietaryTags = [...dishTags];
@@ -321,12 +324,16 @@ export function createAssistantSearchService({
       );
 
       const enriched: AssistantMenuItemResult[] = results.map((result) => {
-        const merchant = summaries.get(result.merchantId);
+        const summary = summaries.get(result.merchantId);
+        // `opensAt` viaja en las señales, no dentro del comercio.
+        const { opensAt, ...merchant } = summary ?? { opensAt: undefined };
         const insight = insightsByMerchant.get(result.merchantId);
-        const signals = buildSignals(insight, result.tags);
+        const signals = buildSignals(insight, result.tags, opensAt);
         return {
           ...result,
-          ...(merchant && { merchant }),
+          ...(summary && {
+            merchant: merchant as NonNullable<AssistantMenuItemResult['merchant']>,
+          }),
           ...(signals && { signals }),
         };
       });
@@ -431,9 +438,9 @@ export function createAssistantSearchService({
         for (const item of candidateInsights.items) insightById.set(item.merchantId, item);
       }
 
-      const enriched: AssistantMerchantResult[] = results.map((row) => {
+      const enriched: AssistantMerchantResult[] = results.map(({ opensAt, ...row }) => {
         const insight = insightById.get(row.merchantId);
-        const signals = buildSignals(insight);
+        const signals = buildSignals(insight, undefined, opensAt);
         return {
           ...row,
           ...(signals && { signals }),

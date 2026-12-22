@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isOpenNow, wallClockAt, type BusinessWallClock } from './merchants-hours.rules.ts';
+import {
+  isOpenNow,
+  nextOpening,
+  wallClockAt,
+  type BusinessWallClock,
+} from './merchants-hours.rules.ts';
 
 const ARGENTINA = 'America/Argentina/Buenos_Aires';
 
@@ -104,5 +109,70 @@ describe('isOpenNow', () => {
     expect(
       isOpenNow([saturdayOvernight], wallClockAt(new Date('2026-12-06T05:30:00Z'), ARGENTINA)),
     ).toBe(false);
+  });
+});
+
+describe('nextOpening', () => {
+  const weekday = (dayOfWeek: number, opensAt: string, closesAt: string) => ({
+    dayOfWeek,
+    opensAt,
+    closesAt,
+  });
+
+  it('rn40 hoy: la apertura de más tarde del mismo día', () => {
+    expect(nextOpening([weekday(3, '20:00', '23:30')], at(3, '15:10'))).toEqual({
+      day: 'today',
+      time: '20:00',
+    });
+  });
+
+  it('rn40 mañana: cuando hoy ya no abre', () => {
+    expect(
+      nextOpening([weekday(3, '09:00', '12:00'), weekday(4, '09:00', '12:00')], at(3, '13:00')),
+    ).toEqual({
+      day: 'tomorrow',
+      time: '09:00',
+    });
+  });
+
+  it('rn40 elige la más cercana entre varias franjas del día, en cualquier orden', () => {
+    const hours = [weekday(3, '21:00', '23:00'), weekday(3, '12:00', '15:00')];
+
+    expect(nextOpening(hours, at(3, '10:00'))).toEqual({ day: 'today', time: '12:00' });
+    expect(nextOpening(hours, at(3, '16:00'))).toEqual({ day: 'today', time: '21:00' });
+  });
+
+  it('rn40 una franja que cruza la medianoche cuenta desde su comienzo', () => {
+    expect(nextOpening([weekday(3, '22:00', '02:00')], at(3, '20:00'))).toEqual({
+      day: 'today',
+      time: '22:00',
+    });
+  });
+
+  it('rn40 el sábado a la noche, un comercio que abre el domingo abre "mañana"', () => {
+    expect(nextOpening([weekday(0, '10:00', '14:00')], at(6, '22:00'))).toEqual({
+      day: 'tomorrow',
+      time: '10:00',
+    });
+  });
+
+  it('rn40 si abre pasado mañana o más tarde, no lo informa', () => {
+    expect(nextOpening([weekday(5, '10:00', '14:00')], at(3, '22:00'))).toBeUndefined();
+  });
+
+  it('sin horarios no hay próxima apertura', () => {
+    expect(nextOpening([], at(3, '10:00'))).toBeUndefined();
+  });
+
+  it('rn40 una franja de la semana siguiente que cae mañana da la vuelta a la semana', () => {
+    // Hoy es sábado a las 23:00 y el comercio solo abre los domingos.
+    expect(nextOpening([weekday(0, '00:00', '23:59')], at(6, '23:00'))).toEqual({
+      day: 'tomorrow',
+      time: '00:00',
+    });
+  });
+
+  it('rn40 una franja que ya empezó no cuenta como próxima apertura', () => {
+    expect(nextOpening([weekday(3, '12:00', '13:00')], at(3, '12:30'))).toBeUndefined();
   });
 });

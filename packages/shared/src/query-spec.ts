@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { placeSlugSchema } from './agent-catalog.ts';
 import {
+  ASSISTANT_CLARIFICATION_QUESTION_MAX,
   assistantClarificationAnswerSchema,
-  assistantClarificationDimensionSchema,
+  assistantModelClarificationDimensionSchema,
 } from './assistant.ts';
 import { menuItemTagSchema } from './menu.ts';
 import {
@@ -169,14 +170,18 @@ export const querySpecAmbiguitySchema = z.strictObject({
   type: querySpecAmbiguityTypeSchema,
   field: z.string().trim().min(1).max(40).optional(),
   rawValue: z.string().trim().min(1).max(100).optional(),
+  // Pregunta libre que propone el modelo para esta ambigüedad; el servidor la valida (#333, RN-42).
+  question: z.string().trim().min(1).max(ASSISTANT_CLARIFICATION_QUESTION_MAX).optional(),
   options: z.array(querySpecAmbiguityOptionSchema).max(6).default([]),
 });
 export type QuerySpecAmbiguity = z.output<typeof querySpecAmbiguitySchema>;
 
-// Repregunta cerrada compatible con #278 hasta la repregunta libre en #333 (RN-30, RN-31).
+// Repregunta que propone el modelo (#278, #333): solo las dimensiones cerradas que puede emitir, y
+// `question` es texto crudo que el servidor valida antes de mostrarlo (RN-30, RN-42).
 export const querySpecClarificationSchema = z
   .strictObject({
-    dimension: assistantClarificationDimensionSchema,
+    dimension: assistantModelClarificationDimensionSchema,
+    question: z.string().trim().min(1).max(ASSISTANT_CLARIFICATION_QUESTION_MAX).optional(),
     options: z
       .array(z.union([z.string().max(40), z.int()]))
       .min(2)

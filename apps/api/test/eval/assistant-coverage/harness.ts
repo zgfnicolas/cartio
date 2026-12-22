@@ -58,6 +58,10 @@ export type RunnerResult = {
   outcome: RunnerOutcome;
   cards: AssistantRecommendationCard[];
   querySpec?: AssistantQuerySpec | undefined;
+  /** Dimensión de la repregunta, si repreguntó (#333). */
+  clarificationDimension?: string | undefined;
+  /** Restricciones que el servidor sacó para encontrar algo (#333). */
+  relaxed?: readonly string[] | undefined;
   errorReason?: string | undefined;
   retryAfterSeconds?: number | undefined;
   firstStatusMs: number | undefined;
@@ -230,6 +234,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
         toolResults: run.toolResults,
         plan: run.plan,
         clarification: run.clarification,
+        relaxed: run.relaxed,
       });
       const outcome: RunnerOutcome =
         presentation.event === 'reply'
@@ -242,6 +247,11 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
         outcome,
         cards: presentation.event === 'reply' ? presentation.data.recommendations : [],
         querySpec: run.plan,
+        ...(presentation.event === 'clarification' && {
+          clarificationDimension: presentation.data.dimension,
+        }),
+        ...(presentation.event === 'reply' &&
+          presentation.data.relaxed && { relaxed: presentation.data.relaxed }),
         firstStatusMs,
         totalMs: performance.now() - startedAt,
         modelCalls: calls,

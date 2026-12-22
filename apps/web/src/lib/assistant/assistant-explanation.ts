@@ -1,4 +1,8 @@
-import type { AssistantRecommendationCard, AssistantSearchCriteria } from '@cartio/shared';
+import type {
+  AssistantRecommendationCard,
+  AssistantRelaxedConstraint,
+  AssistantSearchCriteria,
+} from '@cartio/shared';
 
 import { MENU_ITEM_TAG_LABELS, formatPriceRange } from '@/lib/merchant-labels';
 import {
@@ -124,6 +128,15 @@ export function formatCriteria(criteria: AssistantSearchCriteria | undefined): s
       `que aceptan ${joinList(criteria.paymentMethods.map((m) => MERCHANT_PAYMENT_METHOD_LABELS[m].toLocaleLowerCase('es-AR')))}`,
     );
   }
+  if (criteria.excludeDietaryTags && criteria.excludeDietaryTags.length > 0) {
+    parts.push(
+      `sin ${joinList(criteria.excludeDietaryTags.map((tag) => MENU_ITEM_TAG_LABELS[tag].toLocaleLowerCase('es-AR')))}`,
+    );
+  }
+  if (criteria.excludeTypes && criteria.excludeTypes.length > 0) {
+    parts.push(`que no sean ${joinList(criteria.excludeTypes.map((type) => TYPE_PLURALS[type]))}`);
+  }
+  if (criteria.place) parts.push(`en ${criteria.place.name}`);
   if (criteria.hasReward) parts.push('con recompensas activas');
   if (criteria.isNew) parts.push('nuevos en Cartio');
   if (criteria.occasion) parts.push(OCCASION_CRITERIA_PHRASES[criteria.occasion]);
@@ -146,6 +159,44 @@ export function formatCriteria(criteria: AssistantSearchCriteria | undefined): s
   if (criteria.sort) parts.push(SORT_PHRASES[criteria.sort]);
 
   return `Busqué ${parts.join(' ')}`;
+}
+
+// Lo que el servidor sacó para encontrar algo (#333): una lista cerrada de códigos, con el texto acá.
+const RELAXED_LABELS = {
+  open_now: 'abierto ahora',
+  price: 'el precio pedido',
+  distance: 'la cercanía',
+  place: 'la zona',
+  score: 'el puntaje mínimo',
+  services: 'los servicios',
+  payment_methods: 'el medio de pago',
+  type: 'el tipo de comercio',
+  category: 'la categoría',
+  wait_time: 'la espera máxima',
+  aspect_score: 'el puntaje por aspecto',
+  occasion: 'la ocasión',
+  meal_time: 'el momento de la comida',
+  service_mode: 'la modalidad',
+  reward: 'las recompensas',
+  new: 'que sea nuevo',
+} as const satisfies Record<AssistantRelaxedConstraint, string>;
+
+/**
+ * Qué no se cumple en una respuesta relajada: "No se cumple: abierto ahora y el precio pedido".
+ * Devuelve `undefined` si no se relajó nada.
+ */
+export function formatRelaxed(
+  relaxed: readonly AssistantRelaxedConstraint[] | undefined,
+): string | undefined {
+  if (!relaxed || relaxed.length === 0) return undefined;
+  return `No se cumple: ${joinList(relaxed.map((code) => RELAXED_LABELS[code]))}.`;
+}
+
+/** "Abre hoy a las 20:00": la próxima apertura de un comercio cerrado, calculada por el servidor (RN-40). */
+export function formatOpensAt(card: AssistantRecommendationCard): string | undefined {
+  const opensAt = card.signals?.opensAt;
+  if (!opensAt || card.openNow === true) return undefined;
+  return `Abre ${opensAt.day === 'today' ? 'hoy' : 'mañana'} a las ${opensAt.time}`;
 }
 
 export type HighlightItem = { key: string; text: string; ariaLabel?: string };

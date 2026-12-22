@@ -271,6 +271,62 @@ describe('createAssistantSearchService (#332)', () => {
     });
   });
 
+  it('rn40 searchDishes y searchMerchants llevan la próxima apertura en las señales, no dentro del comercio (#333)', async () => {
+    const { merchants, service } = setup();
+    merchants.getSummaries.mockResolvedValueOnce(
+      new Map([
+        [
+          MERCHANT_A,
+          {
+            typeSlug: 'restaurant',
+            priceRange: 2,
+            openNow: false,
+            opensAt: { day: 'today', time: '20:00' },
+            averageScore: 4.4,
+            reviewCount: 5,
+            isNew: false,
+          },
+        ],
+      ]),
+    );
+
+    const dishes = await service.searchDishes(
+      { query: 'milanga', near: false, openNow: false, limit: 5 },
+      undefined,
+    );
+
+    const dish = dishes.results.find((item) => item.merchantId === MERCHANT_A);
+    expect(dish?.signals).toMatchObject({ opensAt: { day: 'today', time: '20:00' } });
+    expect(dish?.merchant).toMatchObject({ openNow: false });
+    expect(dish?.merchant).not.toHaveProperty('opensAt');
+
+    merchants.search.mockResolvedValueOnce({
+      results: [
+        {
+          merchantId: MERCHANT_A,
+          slug: 'a',
+          name: 'Local A',
+          typeSlug: 'restaurant',
+          averageScore: 4.4,
+          reviewCount: 5,
+          isNew: false,
+          adjustedScore: 4.3,
+          openNow: false,
+          opensAt: { day: 'tomorrow', time: '09:00' },
+        },
+      ],
+    });
+    const found = await service.searchMerchants(
+      { near: false, openNow: false, limit: 5 },
+      undefined,
+    );
+
+    expect(found.results[0]?.signals).toMatchObject({
+      opensAt: { day: 'tomorrow', time: '09:00' },
+    });
+    expect(found.results[0]).not.toHaveProperty('opensAt');
+  });
+
   it('searchMerchants filtra usando merchant_insights (ocasión, espera, recompensa)', async () => {
     const { merchants, catalog, service } = setup();
     catalog.getMerchantInsights.mockResolvedValueOnce({

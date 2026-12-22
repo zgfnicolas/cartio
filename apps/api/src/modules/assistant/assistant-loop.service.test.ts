@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantQueryRequest } from '@cartio/shared';
+import { assistantQuerySpecSchema, type AssistantQueryRequest } from '@cartio/shared';
 import { createAssistantTools, type AssistantToolServices } from './assistant-tools.ts';
 import type { AssistantPlanCacheTransaction } from './assistant-plan-cache.repository.ts';
 import { createAssistantLoopService } from './assistant-loop.service.ts';
@@ -1336,6 +1336,7 @@ describe('createAssistantLoopService', () => {
         });
       const understanding: AssistantQueryUnderstandingService = {
         getPrompt,
+        getPlaces: vi.fn(() => Promise.resolve([])),
         linkEntities: vi.fn<AssistantQueryUnderstandingService['linkEntities']>((spec) =>
           Promise.resolve(spec),
         ),
@@ -1362,6 +1363,443 @@ describe('createAssistantLoopService', () => {
         }),
         undefined,
       );
+    });
+  });
+
+  describe('relajación de restricciones (#333)', () => {
+    const plan = (value: unknown) => finalMessage(JSON.stringify(value));
+
+    function setupRelaxation(responses: AssistantCompletionResponse[]) {
+      const base = setup(responses);
+      const service = createAssistantLoopService({
+        models: modelsFromClient(base.client),
+        tools: createAssistantTools(base.calls),
+      });
+      return { ...base, service };
+    }
+    const empty = { results: [] };
+
+    it('rn30 sin resultados saca "abierto ahora" y lo informa, sin otra ronda del modelo', async () => {
+      const { service, calls, requests } = setupRelaxation([
+        plan({ target: 'dish', keywords: ['café'], hard: { openNow: true } }),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchDishes).mockResolvedValueOnce(empty);
+
+      const result = await service.run({ question: 'un café abierto ahora' });
+
+      expect(result.relaxed).toEqual(['open_now']);
+      expect(result.plan?.hard.openNow).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(calls.searchDishes).mock.calls[0]?.[0]).toMatchObject({ openNow: true });
+      expect(vi.mocked(calls.searchDishes).mock.calls[1]?.[0]).toMatchObject({ openNow: false });
+      expect(result.toolCalls).toBe(2);
+      // Comprensión y respuesta final: ninguna ronda del modelo en el medio.
+      expect(requests).toHaveLength(2);
+    });
+
+    it('rn30 saca de a una restricción, en orden, hasta que aparece algo', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({
+          target: 'dish',
+          keywords: ['café'],
+          hard: { services: ['wifi'], openNow: true, priceRanges: [1] },
+        }),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchDishes).mockResolvedValueOnce(empty).mockResolvedValueOnce(empty);
+
+      const result = await service.run({ question: 'un café barato abierto con wifi' });
+
+      expect(result.relaxed).toEqual(['services', 'open_now']);
+      expect(result.plan?.hard).toMatchObject({ priceRanges: [1] });
+      expect(result.plan?.hard.services).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(3);
+    });
+
+    it('rn31 como mucho tres intentos de relajación y después abstención, sin llamar al modelo', async () => {
+      const { service, calls, requests } = setupRelaxation([
+        plan({
+          target: 'dish',
+          keywords: ['café'],
+          hard: { services: ['wifi'], minScore: 4, openNow: true, priceRanges: [1] },
+        }),
+      ]);
+      vi.mocked(calls.searchDishes).mockResolvedValue(empty);
+
+      const result = await service.run({ question: 'un café perfecto' });
+
+      expect(calls.searchDishes).toHaveBeenCalledTimes(4);
+      expect(result.answer.answerable).toBe(false);
+      expect(result.relaxed).toBeUndefined();
+      expect(result.toolCalls).toBe(4);
+      expect(requests).toHaveLength(1);
+    });
+
+    it('rn30 nunca relaja la dieta: sin nada más para aflojar, la respuesta sigue siendo vegana o se abstiene', async () => {
+      const { service, calls, requests } = setupRelaxation([
+        plan({
+          target: 'dish',
+          keywords: ['milanesa'],
+          hard: { dietaryTags: ['vegan'], openNow: true },
+        }),
+      ]);
+      vi.mocked(calls.searchDishes).mockResolvedValue(empty);
+
+      const result = await service.run({ question: 'milanesa vegana abierta ahora' });
+
+      expect(calls.searchDishes).toHaveBeenCalledTimes(2);
+      for (const call of vi.mocked(calls.searchDishes).mock.calls) {
+        expect(call[0]).toMatchObject({ dietaryTags: ['vegan'] });
+      }
+      expect(result.answer.answerable).toBe(false);
+      expect(requests).toHaveLength(1);
+    });
+
+    it('con resultados en la primera búsqueda no relaja nada', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({ target: 'dish', keywords: ['café'], hard: { openNow: true } }),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'un café abierto ahora' });
+
+      expect(result.relaxed).toBeUndefined();
+      expect(result.plan?.hard.openNow).toBe(true);
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin restricciones para aflojar conserva el comportamiento anterior: el modelo usa las rondas', async () => {
+      const { service, calls, requests } = setupRelaxation([
+        plan({ target: 'dish', keywords: ['café'] }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchDishes).mockResolvedValueOnce(empty);
+
+      const result = await service.run({ question: 'un café' });
+
+      expect(result.relaxed).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
+      expect(requests).toHaveLength(3);
+    });
+
+    it('si la búsqueda falla no se relaja: se marca el fallo', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({ target: 'dish', keywords: ['café'], hard: { openNow: true } }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchDishes).mockRejectedValueOnce(new Error('caída'));
+
+      const result = await service.run({ question: 'un café abierto ahora' });
+
+      expect(result.toolFailures).toBe(true);
+      expect(result.relaxed).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla una búsqueda ya relajada se corta: no hay tercera llamada ni se informa relajación', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({
+          target: 'dish',
+          keywords: ['café'],
+          hard: { openNow: true, services: ['wifi'], minScore: 4 },
+        }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchDishes)
+        .mockResolvedValueOnce(empty)
+        .mockRejectedValueOnce(new Error('caída'));
+
+      const result = await service.run({ question: 'un café con wifi abierto' });
+
+      expect(result.toolFailures).toBe(true);
+      expect(result.relaxed).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(2);
+    });
+
+    it('rn30 también relaja la búsqueda de comercios, con el tope de tres intentos', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({
+          target: 'merchant',
+          keywords: ['café'],
+          hard: { paymentMethods: ['credit'], services: ['wifi'], minScore: 4, openNow: true },
+        }),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchMerchants)
+        .mockResolvedValueOnce({ results: [] })
+        .mockResolvedValueOnce({ results: [] })
+        .mockResolvedValueOnce({ results: [] })
+        .mockResolvedValueOnce({
+          results: [
+            {
+              merchantId: MERCHANT_ID,
+              slug: 'la-esquina',
+              name: 'La Esquina',
+              typeSlug: 'cafe',
+              averageScore: 4.5,
+              reviewCount: 8,
+              isNew: false,
+              adjustedScore: 4.3,
+              openNow: true,
+            },
+          ],
+        });
+
+      const result = await service.run({ question: 'un café con wifi, crédito y 4 estrellas' });
+
+      expect(result.relaxed).toEqual(['payment_methods', 'services', 'score']);
+      expect(calls.searchMerchants).toHaveBeenCalledTimes(4);
+      expect(result.plan?.hard.openNow).toBe(true);
+    });
+
+    it('las búsquedas puntuales (merchant_info) no se relajan', async () => {
+      const { service, calls } = setupRelaxation([
+        plan({
+          target: 'merchant_info',
+          entities: [{ kind: 'merchant', text: 'La Esquina' }],
+          hard: { openNow: true },
+        }),
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+
+      const result = await service.run({ question: 'qué hay en La Esquina' });
+
+      expect(result.relaxed).toBeUndefined();
+      expect(calls.searchDishes).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ambigüedad confirmada por el servidor (#333)', () => {
+    const CAFE_ID = '11111111-1111-4111-8111-111111111111';
+    const BAR_ID = '22222222-2222-4222-8222-222222222222';
+    const COSTANERA_ID = '33333333-3333-4333-8333-333333333333';
+    const PLACES = [
+      {
+        id: COSTANERA_ID,
+        slug: 'costanera',
+        name: 'Costanera',
+        aliases: [],
+        center: { longitude: -58.83, latitude: -27.47 },
+        radiusMeters: 800,
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        slug: 'peatonal-junin',
+        name: 'Peatonal Junín',
+        aliases: [],
+        center: { longitude: -58.84, latitude: -27.47 },
+        radiusMeters: 400,
+      },
+    ];
+    const tostado = {
+      target: 'dish',
+      keywords: ['café'],
+      entities: [{ kind: 'merchant', text: 'Tostado' }],
+      ambiguity: [
+        {
+          type: 'entity_multiple',
+          field: 'entities',
+          rawValue: 'Tostado',
+          options: [
+            { label: 'Tostado Café', value: CAFE_ID, entityId: CAFE_ID },
+            { label: 'Tostado Bar', value: BAR_ID, entityId: BAR_ID },
+          ],
+        },
+        { type: 'entity_multiple', question: '¿Cuál Tostado decís, el café o el bar?' },
+      ],
+    };
+
+    const plan = (value: unknown) => finalMessage(JSON.stringify(value));
+
+    // El servicio de comprensión es el que arma la especificación ya vinculada: acá se la fija.
+    function setupUnderstood(
+      spec: Record<string, unknown>,
+      responses: AssistantCompletionResponse[] = [finalMessage(ANSWER)],
+    ) {
+      const base = setup([plan(spec), ...responses]);
+      const understanding: AssistantQueryUnderstandingService = {
+        getPrompt: vi.fn(() => Promise.resolve('PROMPT')),
+        getPlaces: vi.fn(() => Promise.resolve(PLACES)),
+        linkEntities: vi.fn<AssistantQueryUnderstandingService['linkEntities']>((value) =>
+          Promise.resolve(value),
+        ),
+        understand: vi.fn(() =>
+          Promise.resolve({
+            spec: assistantQuerySpecSchema.parse(spec),
+            droppedFields: {},
+          }),
+        ),
+      };
+      const service = createAssistantLoopService({
+        models: modelsFromClient(base.client),
+        understanding,
+        tools: createAssistantTools(base.calls),
+        planning: true,
+      });
+      return { ...base, service, understanding };
+    }
+
+    it('rn31 una entidad con varios candidatos repregunta con los nombres de la base, sin buscar', async () => {
+      const { service, calls, requests } = setupUnderstood(tostado);
+
+      const result = await service.run({ question: 'un café en Tostado' });
+
+      expect(result.clarification).toEqual({
+        dimension: 'entity',
+        options: [
+          { value: CAFE_ID, label: 'Tostado Café' },
+          { value: BAR_ID, label: 'Tostado Bar' },
+        ],
+      });
+      // Las opciones las arma el servidor: la pregunta libre del modelo no acompaña a `entity`.
+      expect(result.clarification).not.toHaveProperty('question');
+      expect(requests).toHaveLength(1);
+      expect(calls.searchDishes).not.toHaveBeenCalled();
+    });
+
+    it('rn31 con dos repreguntas seguidas no repregunta: busca con la interpretación razonable', async () => {
+      const { service, calls } = setupUnderstood(tostado, [noToolMessage(), finalMessage(ANSWER)]);
+
+      const result = await service.run({ question: 'un café en Tostado' }, undefined, undefined, {
+        allowClarification: false,
+      });
+
+      expect(result.clarification).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
+    });
+
+    it('rn30 responder la repregunta revalida el candidato y busca con ese comercio', async () => {
+      const { service, calls } = setupUnderstood({ ...tostado, target: 'merchant', hard: {} }, [
+        noToolMessage(),
+        finalMessage(ANSWER),
+      ]);
+      vi.mocked(calls.searchMerchants).mockResolvedValue({ results: [] });
+
+      const result = await service.run({
+        question: 'un café en Tostado',
+        history: [{ question: 'un café en Tostado', outcome: 'clarification' }],
+        clarificationAnswer: { dimension: 'entity', value: BAR_ID },
+      });
+
+      expect(result.clarification).toBeUndefined();
+      expect(result.plan?.entities[0]).toMatchObject({ resolvedId: BAR_ID });
+    });
+
+    it('rn30 un candidato que el servidor no ofreció se ignora', async () => {
+      const { service } = setupUnderstood(tostado, [noToolMessage(), finalMessage(ANSWER)]);
+
+      const result = await service.run({
+        question: 'un café en Tostado',
+        history: [{ question: 'un café en Tostado', outcome: 'clarification' }],
+        clarificationAnswer: {
+          dimension: 'entity',
+          value: '99999999-9999-4999-8999-999999999999',
+        },
+      });
+
+      expect(result.plan?.entities[0]?.resolvedId).toBeUndefined();
+    });
+
+    it('rn31 cercanía sin ubicación repregunta con lugares; con dos repreguntas seguidas se abstiene', async () => {
+      const near = { target: 'dish', keywords: ['café'], hard: { near: true } };
+      const first = setupUnderstood(near);
+
+      const result = await first.service.run({ question: 'un café cerca' });
+
+      expect(result.clarification).toMatchObject({
+        dimension: 'place',
+        options: [
+          { value: 'costanera', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ],
+      });
+      expect(first.calls.searchDishes).not.toHaveBeenCalled();
+
+      const blocked = setupUnderstood(near);
+      const abstained = await blocked.service.run(
+        { question: 'un café cerca' },
+        undefined,
+        undefined,
+        { allowClarification: false },
+      );
+      expect(abstained.clarification).toBeUndefined();
+      expect(abstained.toolResults).toEqual([{ ok: false, error: 'location_unavailable' }]);
+    });
+
+    it('rn30 elegir un lugar lo vincula a la búsqueda y reemplaza la cercanía', async () => {
+      const { service, calls } = setupUnderstood(
+        { target: 'dish', keywords: ['café'], hard: { near: true } },
+        [noToolMessage(), finalMessage(ANSWER)],
+      );
+
+      const result = await service.run({
+        question: 'un café cerca',
+        history: [{ question: 'un café cerca', outcome: 'clarification' }],
+        clarificationAnswer: { dimension: 'place', value: 'costanera' },
+      });
+
+      expect(result.plan?.hard).toMatchObject({ placeSlug: 'costanera', placeId: COSTANERA_ID });
+      expect(result.plan?.hard.near).toBeUndefined();
+      expect(vi.mocked(calls.searchDishes).mock.calls[0]?.[0]).toMatchObject({
+        placeSlug: 'costanera',
+      });
+    });
+
+    it('rn30 unidad dudosa repregunta y, si no se puede, usa el monto que cae en el catálogo', async () => {
+      const dubious = {
+        target: 'dish',
+        keywords: ['milanesa'],
+        ambiguity: [
+          {
+            type: 'dubious_price_unit',
+            field: 'hard.maxPriceCents',
+            rawValue: 'menos de 10',
+            options: [
+              { label: '$ 10', value: '1000' },
+              { label: '$ 10.000', value: '1000000' },
+            ],
+          },
+        ],
+      };
+      const asked = await setupUnderstood(dubious).service.run({
+        question: 'milanesa por menos de 10',
+      });
+      expect(asked.clarification).toEqual({
+        dimension: 'price_amount',
+        field: 'maxPriceCents',
+        options: [1_000, 1_000_000],
+      });
+
+      const forced = setupUnderstood(dubious, [noToolMessage(), finalMessage(ANSWER)]);
+      const answered = await forced.service.run(
+        { question: 'milanesa por menos de 10' },
+        undefined,
+        undefined,
+        { allowClarification: false },
+      );
+      expect(answered.plan?.hard.maxPriceCents).toBe(1_000_000);
+    });
+
+    it('un pedido claro con un filtro concreto responde aunque el modelo haya marcado ambigüedad', async () => {
+      const { service, calls } = setupUnderstood(
+        {
+          target: 'dish',
+          keywords: ['milanesa'],
+          ambiguity: [{ type: 'vague_request' }],
+          clarification: { dimension: 'sort', options: ['price_asc', 'score'] },
+        },
+        [noToolMessage(), finalMessage(ANSWER)],
+      );
+
+      const result = await service.run({ question: 'milanesa' });
+
+      expect(result.clarification).toBeUndefined();
+      expect(calls.searchDishes).toHaveBeenCalledTimes(1);
     });
   });
 

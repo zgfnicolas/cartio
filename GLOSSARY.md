@@ -188,8 +188,12 @@ Una pregunta de un **Cliente** al **Asistente**; cuenta para su límite diario, 
 _Evitar_: prompt, mensaje, chat
 
 **Repregunta** (`Clarification`):
-La aclaración que pide el **Asistente** cuando la pregunta es muy abierta, con 2 a 4 opciones cerradas. No descuenta de las 20 consultas diarias; como máximo 2 seguidas.
+La aclaración que pide el **Asistente** cuando la pregunta es ambigua (y el servidor lo confirma), con 2 a 4 opciones cerradas y, a veces, una pregunta libre ya validada. No descuenta de las 20 consultas diarias; como máximo 2 seguidas.
 _Evitar_: pregunta de seguimiento, confirmación
+
+**Relajación de restricciones** (`Relaxation`):
+Cuando una búsqueda no da resultados, el servidor saca restricciones de a una, en un orden fijo y hasta 3, y avisa cuáles (`relaxed`). Nunca relaja dietas, exclusiones ni comercios o platos pedidos por nombre (RN-30).
+_Evitar_: aflojar filtros, resultado aproximado
 
 **Refinamiento** (`Refinement`):
 Un cambio sobre la última respuesta del **Asistente** ("Más barato", "Abierto ahora", "Cerca mío"). Cuenta como una consulta con respuesta.

@@ -154,7 +154,19 @@ async function runAndComplete(
     toolResults: result.toolResults,
     plan: result.plan,
     clarification: result.clarification,
+    relaxed: result.relaxed,
+    redactionExceptions: exceptions,
   });
+  if (presentation.event === 'clarification' && presentation.questionRejection) {
+    // Solo el motivo: el texto del modelo no se registra (RN-42).
+    dependencies.logger.warn(
+      {
+        event: 'assistant.clarification_question_rejected',
+        reason: presentation.questionRejection,
+      },
+      'Se descartó la pregunta libre del modelo y se usa la repregunta cerrada',
+    );
+  }
   deadline.assertActive();
   const completed = await dependencies.quota.complete(
     customerId,

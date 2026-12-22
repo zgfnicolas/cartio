@@ -649,6 +649,141 @@ describe('repregunta (#278)', () => {
   });
 });
 
+describe('relajación (#333)', () => {
+  const answer = modelAnswer([{ merchantId: MERCHANT_A, reviewIds: [], reasons: ['match'] }]);
+  const results = [merchantResult(MERCHANT_A, 'a', 'Local A', 4.5)];
+
+  it('rn30 lo relajado cambia el mensaje fijo y se informa con códigos cerrados', () => {
+    const presentation = buildAssistantPresentation({
+      question: 'algo abierto ahora',
+      answer,
+      toolResults: results,
+      relaxed: ['open_now', 'price'],
+    });
+
+    expect(presentation).toMatchObject({
+      event: 'reply',
+      data: {
+        message: 'No encontré todo lo que pediste. Esto es lo más cercano.',
+        relaxed: ['open_now', 'price'],
+      },
+    });
+  });
+
+  it('sin relajación el mensaje y los datos son los de siempre', () => {
+    for (const relaxed of [undefined, []]) {
+      const presentation = buildAssistantPresentation({
+        question: 'algo',
+        answer,
+        toolResults: results,
+        relaxed,
+      });
+
+      expect(presentation).toMatchObject({
+        event: 'reply',
+        data: { message: 'Soy la IA de Cartio. Encontré estas opciones para vos.' },
+      });
+      if (presentation.event === 'reply') expect(presentation.data).not.toHaveProperty('relaxed');
+    }
+  });
+});
+
+describe('repregunta libre y dimensiones del servidor (#333)', () => {
+  const clarify = (
+    clarification: Parameters<typeof buildAssistantPresentation>[0]['clarification'],
+  ) =>
+    buildAssistantPresentation({
+      question: 'un café en Tostado',
+      answer: modelAnswer([], false),
+      toolResults: [],
+      clarification,
+    });
+
+  it('rn30 la pregunta libre que pasa el filtro sale junto a las opciones cerradas', () => {
+    const presentation = clarify({
+      dimension: 'sort',
+      options: ['price_asc', 'score'],
+      question: '¿Priorizo el precio o el puntaje?',
+    });
+
+    expect(presentation).toMatchObject({
+      event: 'clarification',
+      data: {
+        dimension: 'sort',
+        options: ['price_asc', 'score'],
+        question: '¿Priorizo el precio o el puntaje?',
+      },
+    });
+    expect(presentation).not.toHaveProperty('questionRejection');
+  });
+
+  it('rn42 una pregunta con datos personales o enlaces no sale: queda la cerrada y se informa el motivo', () => {
+    for (const [question, reason] of [
+      ['¿Te llamo al 379 4123456 para confirmar?', 'personal_data'],
+      ['¿Mirás https://ejemplo.com antes de elegir?', 'forbidden'],
+      ['Elegí una de estas opciones', 'format'],
+      ['¿Qué?', 'length'],
+    ] as const) {
+      const presentation = clarify({
+        dimension: 'sort',
+        options: ['price_asc', 'score'],
+        question,
+      });
+
+      expect(presentation).toMatchObject({
+        event: 'clarification',
+        data: { dimension: 'sort', options: ['price_asc', 'score'] },
+        questionRejection: reason,
+      });
+      if (presentation.event === 'clarification') {
+        expect(presentation.data).not.toHaveProperty('question');
+      }
+    }
+  });
+
+  it('rn30 entity, place y price_amount salen con los valores que armó el servidor', () => {
+    const CAFE = '11111111-1111-4111-8111-111111111111';
+    const BAR = '22222222-2222-4222-8222-222222222222';
+
+    expect(
+      clarify({
+        dimension: 'entity',
+        options: [
+          { value: CAFE, label: 'Tostado Café' },
+          { value: BAR, label: 'Tostado Bar' },
+        ],
+      }),
+    ).toMatchObject({ event: 'clarification', data: { dimension: 'entity' } });
+    expect(
+      clarify({
+        dimension: 'place',
+        options: [
+          { value: 'costanera', label: 'Costanera' },
+          { value: 'centro', label: 'Centro' },
+        ],
+      }),
+    ).toMatchObject({ event: 'clarification', data: { dimension: 'place' } });
+    expect(
+      clarify({ dimension: 'price_amount', field: 'maxPriceCents', options: [1_000, 1_000_000] }),
+    ).toMatchObject({
+      event: 'clarification',
+      data: { dimension: 'price_amount', field: 'maxPriceCents' },
+    });
+  });
+
+  it('rn30 opciones de entity que no son ids se descartan y se abstiene', () => {
+    expect(
+      clarify({
+        dimension: 'entity',
+        options: [
+          { value: 'Tostado Café', label: 'Tostado Café' },
+          { value: 'Tostado Bar', label: 'Tostado Bar' },
+        ],
+      }).event,
+    ).toBe('abstention');
+  });
+});
+
 describe('evidencia de herramientas ampliadas (#332)', () => {
   it('rn30 recoge evidencia y signals de get_merchant_details, get_menu, compare_merchants y find_rewards', () => {
     const REWARD_ID = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';

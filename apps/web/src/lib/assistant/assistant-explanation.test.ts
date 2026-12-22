@@ -1,7 +1,12 @@
 import type { AssistantRecommendationCard } from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 
-import { formatCriteria, formatHighlights } from './assistant-explanation';
+import {
+  formatCriteria,
+  formatHighlights,
+  formatOpensAt,
+  formatRelaxed,
+} from './assistant-explanation';
 
 const card = (extra: Partial<AssistantRecommendationCard> = {}): AssistantRecommendationCard => ({
   merchantId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
@@ -255,5 +260,58 @@ describe('formatHighlights', () => {
       },
     });
     expect(formatHighlights(unverified)).toEqual([]);
+  });
+});
+
+describe('lo que entendí, con lugar y exclusiones (#333)', () => {
+  it('suma el lugar del catálogo y lo que se excluyó', () => {
+    expect(
+      formatCriteria({
+        kind: 'dish',
+        dietaryTags: ['vegan'],
+        excludeDietaryTags: ['spicy'],
+        excludeTypes: ['fast_food'],
+        place: { slug: 'costanera', name: 'Costanera' },
+        openNow: true,
+      }),
+    ).toBe(
+      'Busqué platos con opciones vegano sin picante que no sean locales de comida rápida en Costanera abiertos ahora',
+    );
+  });
+});
+
+describe('formatRelaxed (#333)', () => {
+  it('rn30 dice qué no se cumple, con el texto de la web para cada código cerrado', () => {
+    expect(formatRelaxed(['open_now'])).toBe('No se cumple: abierto ahora.');
+    expect(formatRelaxed(['open_now', 'price', 'distance'])).toBe(
+      'No se cumple: abierto ahora, el precio pedido y la cercanía.',
+    );
+  });
+
+  it('sin nada relajado no hay aviso', () => {
+    expect(formatRelaxed(undefined)).toBeUndefined();
+    expect(formatRelaxed([])).toBeUndefined();
+  });
+});
+
+describe('formatOpensAt (#333)', () => {
+  it('rn40 informa la próxima apertura de un comercio cerrado, hoy o mañana', () => {
+    expect(
+      formatOpensAt(
+        card({ openNow: false, signals: { opensAt: { day: 'today', time: '20:00' } } }),
+      ),
+    ).toBe('Abre hoy a las 20:00');
+    expect(
+      formatOpensAt(
+        card({ openNow: false, signals: { opensAt: { day: 'tomorrow', time: '09:30' } } }),
+      ),
+    ).toBe('Abre mañana a las 09:30');
+  });
+
+  it('no la informa si el comercio está abierto o el servidor no la mandó', () => {
+    expect(
+      formatOpensAt(card({ openNow: true, signals: { opensAt: { day: 'today', time: '20:00' } } })),
+    ).toBeUndefined();
+    expect(formatOpensAt(card({ openNow: false }))).toBeUndefined();
   });
 });

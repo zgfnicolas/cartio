@@ -3,9 +3,12 @@ import {
   type AssistantQuerySpec,
   type AssistantRecommendationCard,
   type AssistantRecommendationSignals,
+  type AssistantRelaxedConstraint,
   type AssistantStreamEvent,
 } from '@cartio/shared';
+import { validateClarificationQuestion } from './assistant-clarification.rules.ts';
 import { cardHighlights, planCriteria } from './assistant-explanation.rules.ts';
+import type { PlannedQuerySpecClarification } from './assistant-query-understanding.rules.ts';
 import {
   rankAssistantCandidates,
   type RankableAssistantCandidate,
@@ -23,6 +26,8 @@ import type {
 const REPLY_MESSAGE = 'Soy la IA de Cartio. Encontré estas opciones para vos.';
 const ABSTENTION_MESSAGE = 'No encontré eso en Cartio';
 const LOCATION_REQUIRED_MESSAGE = 'Necesito tu ubicación para buscar cerca tuyo';
+// Texto fijo del servidor: lo relajado nunca se presenta como si cumpliera lo pedido (#333, RN-30).
+const RELAXED_REPLY_MESSAGE = 'No encontré todo lo que pediste. Esto es lo más cercano.';
 
 type MerchantEvidence = Omit<AssistantRecommendationCard, 'menuItem' | 'reviews'>;
 type MenuItemEvidence = {
@@ -60,6 +65,8 @@ export type AssistantPresentation =
       data: AssistantClarification;
       invalidCitations: false;
       discardedRecommendations: 0;
+      /** Por qué se descartó la pregunta libre del modelo (se usa la cerrada); nunca lleva el texto (RN-42). */
+      questionRejection?: 'length' | 'format' | 'personal_data' | 'forbidden';
     };
 
 function merchantEvidenceFromSearch(result: AssistantMerchantResult): MerchantEvidence {
@@ -431,25 +438,39 @@ export function buildAssistantPresentation({
   toolResults,
   plan,
   clarification,
+  relaxed,
+  redactionExceptions = [],
 }: {
   question: string;
   answer: AssistantModelAnswer;
   toolResults: readonly AssistantToolExecution[];
   plan?: AssistantQuerySpec | undefined;
-  /** Repregunta del bucle (#278): ya viene validada, sin texto del modelo (RN-30). */
-  clarification?: { dimension: string; options: Array<string | number> } | undefined;
+  /** Repregunta del bucle (#278, #333): las opciones salen del servidor; la pregunta libre es del modelo. */
+  clarification?: PlannedQuerySpecClarification | undefined;
+  /** Restricciones que el servidor sacó para encontrar algo (#333); `plan` ya viene sin ellas. */
+  relaxed?: readonly AssistantRelaxedConstraint[] | undefined;
+  /** Nombres del catálogo que el anonimizador no tacha al revisar la pregunta libre (RN-42). */
+  redactionExceptions?: readonly string[];
 }): AssistantPresentation {
-  // Defensa: aunque el bucle ya filtró las opciones, lo que sale al cliente pasa por el esquema.
-  const validClarification = clarification
-    ? assistantClarificationDataSchema.safeParse(clarification)
-    : undefined;
-  if (validClarification?.success) {
-    return {
-      event: 'clarification',
-      data: validClarification.data,
-      invalidCitations: false,
-      discardedRecommendations: 0,
-    };
+  if (clarification) {
+    // La pregunta libre la escribió el modelo: solo sale si pasa el filtro de salida (RN-30, RN-42).
+    const verdict = validateClarificationQuestion(clarification.question, redactionExceptions);
+    const closed = { ...clarification };
+    delete closed.question;
+    // Defensa: lo que sale al cliente pasa por el esquema, que valida cada opción.
+    const validClarification = assistantClarificationDataSchema.safeParse({
+      ...closed,
+      ...(verdict?.ok && { question: verdict.question }),
+    });
+    if (validClarification.success) {
+      return {
+        event: 'clarification',
+        data: validClarification.data,
+        invalidCitations: false,
+        discardedRecommendations: 0,
+        ...(verdict && !verdict.ok && { questionRejection: verdict.reason }),
+      };
+    }
   }
   // RN-30: si la búsqueda falló por falta de ubicación, explicamos el motivo con texto fijo del servidor.
   if (!answer.answerable) {
@@ -498,7 +519,12 @@ export function buildAssistantPresentation({
   const criteria = planCriteria(plan);
   return {
     event: 'reply',
-    data: { message: REPLY_MESSAGE, recommendations: ordered, ...(criteria && { criteria }) },
+    data: {
+      message: relaxed && relaxed.length > 0 ? RELAXED_REPLY_MESSAGE : REPLY_MESSAGE,
+      recommendations: ordered,
+      ...(criteria && { criteria }),
+      ...(relaxed && relaxed.length > 0 && { relaxed: [...relaxed] }),
+    },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,
   };

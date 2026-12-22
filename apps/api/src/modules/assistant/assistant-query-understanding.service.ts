@@ -1,4 +1,4 @@
-import type { AgentVocabulary, AssistantQuerySpec, QuerySpecEntity } from '@cartio/shared';
+import type { AgentVocabulary, AssistantQuerySpec, Place, QuerySpecEntity } from '@cartio/shared';
 import type { Logger } from 'pino';
 import { DEFAULT_SEARCH_SYNONYMS } from './assistant-search-synonyms.catalog.ts';
 import type { AssistantCatalogService } from './assistant-catalog.service.ts';
@@ -144,6 +144,11 @@ export function createAssistantQueryUnderstandingService({
   return {
     async getPrompt(): Promise<string> {
       return (await loadResources()).prompt;
+    },
+
+    /** Lugares curados del catálogo, para ofrecerlos cuando piden "cerca" sin ubicación (#333). */
+    async getPlaces(): Promise<readonly Place[]> {
+      return (await loadResources()).vocabulary.places;
     },
 
     linkEntities,

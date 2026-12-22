@@ -408,6 +408,54 @@ describe('createAssistantService', () => {
     );
   });
 
+  it('rn42 descarta la pregunta libre con datos personales, la registra sin texto y guarda solo la dimensión', async () => {
+    const clarifying: AssistantLoopResult = {
+      ...loopResult,
+      answer: { answerable: false, message: '', recommendations: [] },
+      toolResults: [],
+      toolsUsed: [],
+      clarification: {
+        dimension: 'sort',
+        options: ['price_asc', 'score'],
+        question: '¿Te llamo al 379 4123456 para confirmar?',
+      },
+    };
+    const { service, quota, logger } = setup(clarifying);
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: 'algo para comer' },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation).toMatchObject({ event: 'clarification' });
+    expect(result.presentation.data).not.toHaveProperty('question');
+    expect(logger.warn).toHaveBeenCalledWith(
+      { event: 'assistant.clarification_question_rejected', reason: 'personal_data' },
+      expect.any(String),
+    );
+    expect(quota.complete).toHaveBeenCalledWith(
+      CUSTOMER_ID,
+      'reservation-1',
+      'clarification:sort',
+      [],
+      expect.anything(),
+    );
+  });
+
+  it('rn30 la relajación del bucle llega al evento de respuesta como lista cerrada', async () => {
+    const { service } = setup({ ...loopResult, relaxed: ['open_now'] });
+
+    const result = await service.ask(
+      CUSTOMER_ID,
+      { question: 'un café abierto ahora' },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+    );
+
+    expect(result.presentation).toMatchObject({ event: 'reply' });
+    expect(result.presentation.data).toMatchObject({ relaxed: ['open_now'] });
+  });
+
   it('rn30 una repregunta con opciones inválidas no sale: se trata como abstención', async () => {
     const invalid: AssistantLoopResult = {
       ...loopResult,
