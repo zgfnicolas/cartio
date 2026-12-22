@@ -264,6 +264,7 @@ function logResult(request: Request, result: Awaited<ReturnType<AssistantService
         results: metrics.resultCount,
         rounds: metrics.rounds,
         durationMs: metrics.durationMs,
+        planCacheStatus: metrics.planCacheStatus,
       },
       'El asistente se abstuvo',
     );
@@ -275,6 +276,7 @@ function logResult(request: Request, result: Awaited<ReturnType<AssistantService
         event: 'assistant.clarified',
         dimension: presentation.data.dimension,
         durationMs: metrics.durationMs,
+        planCacheStatus: metrics.planCacheStatus,
       },
       'El asistente repreguntó',
     );
@@ -289,6 +291,7 @@ function logResult(request: Request, result: Awaited<ReturnType<AssistantService
       durationMs: metrics.durationMs,
       promptTokens: metrics.promptTokens,
       completionTokens: metrics.completionTokens,
+      planCacheStatus: metrics.planCacheStatus,
     },
     'El asistente respondió con evidencia',
   );

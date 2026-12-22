@@ -20,6 +20,8 @@ import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-bac
 import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
+import { createAssistantPlanCacheRepository } from './modules/assistant/assistant-plan-cache.repository.ts';
+import { createAssistantPlanCacheService } from './modules/assistant/assistant-plan-cache.service.ts';
 import { createAssistantProviderChainService } from './modules/assistant/assistant-provider-chain.service.ts';
 import { createAssistantProviderStateRepository } from './modules/assistant/assistant-provider-state.repository.ts';
 import { createProviderLanguageModel } from './modules/assistant/assistant-providers.registry.ts';
@@ -348,6 +350,11 @@ const assistantProviderChain =
         logger,
       })
     : null;
+const assistantPlanCacheService = createAssistantPlanCacheService({
+  repository: createAssistantPlanCacheRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+  logger,
+});
 const assistantService = createAssistantService({
   catalogNames: createCachedCatalogNames(() =>
     createAssistantCatalogNamesRepository(db).listNames(),
@@ -359,6 +366,7 @@ const assistantService = createAssistantService({
   }),
   loop: createAssistantLoopService({
     providerChain: assistantProviderChain,
+    planCache: assistantPlanCacheService,
     tools: assistantTools,
   }),
   context: createAssistantContextService({

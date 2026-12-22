@@ -20,6 +20,7 @@
     "eval:search": "vitest run --config vitest.eval.config.ts",
     "eval:assistant": "vitest run --config vitest.eval-assistant.config.ts",
     "eval:coverage": "vitest run --config vitest.eval-coverage.config.ts",
+    "eval:plan-cache": "vitest run --config vitest.eval-plan-cache.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",

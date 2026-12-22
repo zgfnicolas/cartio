@@ -45,16 +45,16 @@ Ningún proveedor externo, herramienta ni pantalla pública recibe datos persona
 - **Consecuencia para el agente:** nada que no esté en una columna `*_redacted` llega a una herramienta, a un embedding o a un proveedor. Un test de defensa en profundidad cubre cada herramienta, cada insight y la API pública.
 - **Qué proveedor recibe qué:** a uno que entrena con los datos solo le llega texto anonimizado y nunca un historial ni memorias.
 
-## Caché de planes (#326, D9)
-La regla de negocio de la caché y de su límite (RN-44 en el spec) la crea #326 en su PR.
-**Se cachean las especificaciones de búsqueda ya validadas, no las respuestas.** Las herramientas siempre buscan con los datos actuales, así que un plato que se agotó nunca aparece por la caché.
+## Caché de planes (#326 ya hecho, RN-45, D9)
+Regla de negocio vigente: RN-45 (renumerada desde RN-44 porque #324 ocupó ese número).
+**Se cachean las especificaciones de búsqueda ya validadas (`assistantPlanSchema`, a actualizar con `#331`), no las respuestas.** Las herramientas siempre buscan con los datos actuales (`near` y horarios se evalúan en vivo), así que un plato que se agotó nunca aparece por la caché.
 
-- **Tabla:** `assistant_plan_cache(question_normalized unique, embedding vector(384), spec jsonb, prompt_version, hits, last_used_at)`, con índice HNSW (`pgvector-retrieval`).
-- **Texto anonimizado:** `question_normalized` y su `embedding` salen de la pregunta ya anonimizada; nunca se guarda texto sin anonimizar.
-- **Búsqueda:** primero la coincidencia exacta del texto normalizado y después la similitud, con un umbral calibrado con **pares opuestos** ("con TACC" y "sin TACC" no pueden dar el mismo plan).
-- **Cuándo no se usa:** con contexto de conversación, con memoria aplicada o con ambigüedad. Se versiona por `prompt_version`: cambiar el prompt invalida.
-- **Limpieza:** en la próxima escritura, sin cron (D11).
-- **Qué ahorra:** la llamada de comprensión, que es la más cara en tokens.
+- **Tabla:** `assistant_plan_cache(question_normalized unique, embedding vector(384), spec jsonb, prompt_version, hits, created_at, last_used_at)`, con índice HNSW (`pgvector-retrieval`).
+- **Texto anonimizado:** `question_normalized` y su `embedding` salen de la pregunta ya anonimizada; nunca se guarda texto sin anonimizar y se revalida `containsPersonalData` en lectura/escritura.
+- **Búsqueda:** primero la coincidencia exacta del texto normalizado y después la similitud coseno en `pgvector` con umbral calibrado (`0.935`) más una guardia determinista de polaridad y modificadores críticos ("con TACC" y "sin TACC" o "café barato" y "café caro" no pueden compartir plan).
+- **Cuándo no se usa:** con contexto o historial de conversación, con memorias aplicadas, con parche (`refine`/`clarificationAnswer`), con repregunta (`clarification`) o `out_of_scope`. Se versiona por `prompt_version` (incluye `REDACTION_VERSION` y el hash del prompt): cambiar el prompt o la anonimización invalida.
+- **Limpieza:** en transacción en cada escritura, sin cron (D11); degrada a `miss`/`error` con `assistant.plan_cache_failed` sin cortar la consulta.
+- **Qué ahorra:** la llamada de planificación, que es la más cara en tokens.
 
 ## Memoria del cliente (#327 y #328, D12, HU-28)
 La regla de negocio de la memoria (RN-43 en el spec) la crea #327 en su PR.
