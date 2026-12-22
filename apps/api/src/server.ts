@@ -20,7 +20,9 @@ import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-bac
 import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
-import { createAssistantModels } from './modules/assistant/assistant-model.ts';
+import { createAssistantProviderChainService } from './modules/assistant/assistant-provider-chain.service.ts';
+import { createAssistantProviderStateRepository } from './modules/assistant/assistant-provider-state.repository.ts';
+import { createProviderLanguageModel } from './modules/assistant/assistant-providers.registry.ts';
 import { AssistantLoopError } from './modules/assistant/assistant-loop.errors.ts';
 import { createAssistantLoopService } from './modules/assistant/assistant-loop.service.ts';
 import { createAssistantQuotaRepository } from './modules/assistant/assistant-quota.repository.ts';
@@ -335,8 +337,17 @@ const assistantTools = createAssistantTools(
       ),
   },
 );
-// Sin LLM_API_KEY no hay modelos y el bucle responde "no disponible".
-const assistantModels = createAssistantModels(env);
+// Sin proveedores configurados con clave, el bucle responde "no disponible".
+const assistantProviderChain =
+  env.ASSISTANT_PROVIDER_CHAIN.length > 0
+    ? createAssistantProviderChainService({
+        entries: env.ASSISTANT_PROVIDER_CHAIN,
+        stateRepository: createAssistantProviderStateRepository(db),
+        createModel: (entry) =>
+          createProviderLanguageModel(entry, { groqBaseUrl: env.LLM_BASE_URL }),
+        logger,
+      })
+    : null;
 const assistantService = createAssistantService({
   catalogNames: createCachedCatalogNames(() =>
     createAssistantCatalogNamesRepository(db).listNames(),
@@ -344,10 +355,10 @@ const assistantService = createAssistantService({
   quota: createAssistantQuotaService({
     repository: createAssistantQuotaRepository(db),
     timeZone: env.BUSINESS_TZ,
-    dailyTokenLimit: env.ASSISTANT_DAILY_TOKEN_LIMIT,
+    dailyTokenLimit: assistantProviderChain ? null : env.ASSISTANT_DAILY_TOKEN_LIMIT,
   }),
   loop: createAssistantLoopService({
-    models: assistantModels,
+    providerChain: assistantProviderChain,
     tools: assistantTools,
   }),
   context: createAssistantContextService({

@@ -10,6 +10,8 @@ import {
 } from '../../../test/support/assistant-model-from-client.ts';
 import { createAssistantModels } from './assistant-model.ts';
 import { AssistantProviderError } from './assistant-loop.errors.ts';
+import { createAssistantProviderChainService } from './assistant-provider-chain.service.ts';
+import type { AssistantProviderStateRecord } from './assistant-provider-chain.rules.ts';
 
 const MERCHANT_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const MENU_ITEM_ID = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
@@ -1186,6 +1188,278 @@ describe('createAssistantLoopService', () => {
       expect(result.rounds).toBe(1);
       // El plan, una ronda del modelo (sin llamadas) y la respuesta final.
       expect(requests).toHaveLength(3);
+    });
+  });
+
+  describe('cadena de proveedores (#324)', () => {
+    it('rn44 cambia de proveedor tras un 429 en la primera llamada y completa la respuesta con el respaldo', async () => {
+      const rateLimitClient: AssistantCompletionClient = {
+        createChatCompletion: vi.fn(() =>
+          Promise.reject(
+            Object.assign(new Error('rate limit'), {
+              status: 429,
+              headers: { 'retry-after': '12' },
+            }),
+          ),
+        ),
+      };
+      const okClient: AssistantCompletionClient = {
+        createChatCompletion: vi
+          .fn()
+          .mockResolvedValueOnce(noToolMessage())
+          .mockResolvedValueOnce(
+            finalMessage(
+              JSON.stringify({
+                answerable: false,
+                message: 'No encontré resultados.',
+                recommendations: [],
+              }),
+            ),
+          ),
+      };
+
+      const persistedStates = new Map<string, AssistantProviderStateRecord>();
+      const stateRepository = {
+        findByKeys: vi.fn((keys: readonly string[]) => {
+          const result = new Map<string, AssistantProviderStateRecord>();
+          for (const key of keys) {
+            const state = persistedStates.get(key);
+            if (state) result.set(key, state);
+          }
+          return Promise.resolve(result);
+        }),
+        recordPause: vi.fn(
+          (input: {
+            providerKey: string;
+            pausedUntil: Date;
+            pauseReason: AssistantProviderStateRecord['pauseReason'];
+            now: Date;
+          }) => {
+            persistedStates.set(input.providerKey, {
+              providerKey: input.providerKey,
+              pausedUntil: input.pausedUntil,
+              pauseReason: input.pauseReason,
+              tokensUsedToday: 0,
+              usageDay: input.now.toISOString().slice(0, 10),
+            });
+            return Promise.resolve();
+          },
+        ),
+        recordTokenUsage: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const now = new Date('2026-12-21T15:00:00.000Z');
+      const providerChain = createAssistantProviderChainService({
+        entries: [
+          {
+            key: 'groq:openai/gpt-oss-120b',
+            provider: 'groq',
+            model: 'openai/gpt-oss-120b',
+            apiKey: 'gsk_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: true },
+          },
+          {
+            key: 'groq:openai/gpt-oss-20b',
+            provider: 'groq',
+            model: 'openai/gpt-oss-20b',
+            apiKey: 'gsk_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: true },
+          },
+        ],
+        stateRepository,
+        createModel: (entry) =>
+          Promise.resolve(
+            modelsFromClient(entry.model === 'openai/gpt-oss-120b' ? rateLimitClient : okClient)
+              .primary,
+          ),
+        now: () => now,
+      });
+
+      const service = createAssistantLoopService({
+        providerChain,
+        tools: emptyTools(),
+        planning: false,
+      });
+
+      const result = await service.run({ question: '¿Dónde hay café?' });
+      expect(result.answer.answerable).toBe(false);
+      expect(rateLimitClient.createChatCompletion).toHaveBeenCalledTimes(1);
+      expect(stateRepository.recordPause).toHaveBeenCalledTimes(1);
+      expect(stateRepository.recordPause).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerKey: 'groq:openai/gpt-oss-120b',
+          pauseReason: 'rate_limit_minute',
+        }),
+      );
+      expect(stateRepository.recordTokenUsage).toHaveBeenCalledWith({
+        providerKey: 'groq:openai/gpt-oss-20b',
+        tokens: 120,
+        now,
+      });
+    });
+
+    it('rn44 con planning=true salta de Groq 429 a OpenRouter con jsonMode=false y completa la recomendación', async () => {
+      const now = new Date('2026-12-21T15:00:00.000Z');
+      const persistedStates = new Map<string, AssistantProviderStateRecord>();
+      const stateRepository = {
+        findByKeys: vi.fn((keys: readonly string[]) => {
+          const result = new Map<string, AssistantProviderStateRecord>();
+          for (const key of keys) {
+            const state = persistedStates.get(key);
+            if (state) result.set(key, state);
+          }
+          return Promise.resolve(result);
+        }),
+        recordPause: vi.fn(
+          (input: {
+            providerKey: string;
+            pausedUntil: Date;
+            pauseReason: AssistantProviderStateRecord['pauseReason'];
+            now: Date;
+          }) => {
+            persistedStates.set(input.providerKey, {
+              providerKey: input.providerKey,
+              pausedUntil: input.pausedUntil,
+              pauseReason: input.pauseReason,
+              tokensUsedToday: 0,
+              usageDay: input.now.toISOString().slice(0, 10),
+            });
+            return Promise.resolve();
+          },
+        ),
+        recordTokenUsage: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const openRouterRequests: AssistantCompletionRequest[] = [];
+      const groqClient: AssistantCompletionClient = {
+        createChatCompletion: vi.fn(() =>
+          Promise.reject(
+            Object.assign(new Error('rate limit'), {
+              status: 429,
+              headers: { 'retry-after': '30' },
+            }),
+          ),
+        ),
+      };
+      const openRouterClient: AssistantCompletionClient = {
+        createChatCompletion: vi.fn((req: AssistantCompletionRequest) => {
+          openRouterRequests.push(req);
+          if (openRouterRequests.length === 1) {
+            return Promise.resolve(
+              finalMessage(
+                JSON.stringify({
+                  intent: 'dish',
+                  query: 'café',
+                }),
+              ),
+            );
+          }
+          return Promise.resolve(
+            finalMessage(
+              JSON.stringify({
+                answerable: true,
+                message: 'Encontré café.',
+                recommendations: [
+                  { menuItemId: MENU_ITEM_ID, merchantId: MERCHANT_ID, reviewIds: [] },
+                ],
+              }),
+            ),
+          );
+        }),
+      };
+
+      const providerChain = createAssistantProviderChainService({
+        entries: [
+          {
+            key: 'groq:openai/gpt-oss-120b',
+            provider: 'groq',
+            model: 'openai/gpt-oss-120b',
+            apiKey: 'gsk_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: true },
+          },
+          {
+            key: 'openrouter:z-ai/glm-5.3:free',
+            provider: 'openrouter',
+            model: 'z-ai/glm-5.3:free',
+            apiKey: 'sk_or_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: false },
+          },
+        ],
+        stateRepository,
+        createModel: (entry) =>
+          Promise.resolve(
+            modelsFromClient(entry.provider === 'groq' ? groqClient : openRouterClient).primary,
+          ),
+        now: () => now,
+      });
+
+      const { calls } = setup([]);
+      const service = createAssistantLoopService({
+        providerChain,
+        tools: createAssistantTools(calls),
+        planning: true,
+      });
+
+      const result = await service.run({ question: '¿Dónde hay café?' });
+      expect(result.answer.answerable).toBe(true);
+      expect(result.answer.recommendations).toEqual([
+        { menuItemId: MENU_ITEM_ID, merchantId: MERCHANT_ID, reviewIds: [], reasons: [] },
+      ]);
+      expect(groqClient.createChatCompletion).toHaveBeenCalledTimes(1);
+      expect(openRouterRequests).toHaveLength(2);
+      expect(openRouterRequests[0]?.responseFormat).toBeUndefined();
+      expect(openRouterRequests[1]?.responseFormat).toBeUndefined();
+    });
+
+    it('rn42 y rn44 con historial pasa allowTrainingProviders=false y propaga provider_chain_exhausted sin llamar al proveedor', async () => {
+      const now = new Date('2026-12-21T15:00:00.000Z');
+      const stateRepository = {
+        findByKeys: vi.fn().mockResolvedValue(new Map()),
+        recordPause: vi.fn().mockResolvedValue(undefined),
+        recordTokenUsage: vi.fn().mockResolvedValue(undefined),
+      };
+      const createModelSpy = vi.fn(() =>
+        Promise.resolve(modelsFromClient(setup([]).client).primary),
+      );
+      const providerChain = createAssistantProviderChainService({
+        entries: [
+          {
+            key: 'openrouter:z-ai/glm-5.3:free',
+            provider: 'openrouter',
+            model: 'z-ai/glm-5.3:free',
+            apiKey: 'sk_or_1',
+            dailyTokenLimit: 100_000,
+            capabilities: { tools: true, jsonMode: true },
+          },
+        ],
+        stateRepository,
+        createModel: createModelSpy,
+        now: () => now,
+      });
+      const service = createAssistantLoopService({
+        providerChain,
+        tools: emptyTools(),
+        planning: false,
+      });
+
+      await expect(
+        service.run({ question: '¿Y con patio?' }, undefined, undefined, {
+          contextBlock: '<conversation_context>turno previo</conversation_context>',
+        }),
+      ).rejects.toMatchObject({ reason: 'provider_chain_exhausted' });
+      expect(createModelSpy).not.toHaveBeenCalled();
+
+      const disabledService = createAssistantLoopService({
+        providerChain: null,
+        tools: emptyTools(),
+      });
+      await expect(disabledService.run({ question: '¿Dónde hay café?' })).rejects.toMatchObject({
+        reason: 'provider_unavailable',
+      });
     });
   });
 });

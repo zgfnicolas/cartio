@@ -52,10 +52,10 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
 | nodemailer | 10.6.2 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana. **Excepción por seguridad:** toda versión ≥ 10.4.1 tiene menos de un mes; se fija la última de 10.x el día de la instalación (10.6.2 el 2026-12-03, #34; la 10.6.3 tenía menos de 3 días y `.npmrc` no la instala). Se carga con `import()` dinámico solo cuando el transporte es SMTP, así producción nunca la ejecuta |
 | ai | 7.1.13 | — | Bucle del asistente en la API: `generateText` con herramientas, `stopWhen`, `tool`, `jsonSchema` y `ai/test` para los tests (ADR 0015). Lo usa el bucle del servidor desde #323 y el eval de cobertura | Es el paquete central: se actualiza junto con los `@ai-sdk/*`. Sin LangChain ni LangGraph. Suma unos 12 MB de RSS: el presupuesto de memoria de Render se mide después del deploy de #323. Están en `dependencies`: Render las instala porque el servidor las usa |
-| @ai-sdk/groq | 4.0.98 | — | Proveedor Groq de AI SDK, **en uso desde #323** (`assistant-model.ts`); principal de la cadena (ADR 0015) | Groq valida los argumentos de las herramientas en su servidor: se manda el esquema relajado. Es el único proveedor que carga el servidor hasta #324 |
-| @openrouter/ai-sdk-provider | 3.1.0 | — | Proveedor OpenRouter (respaldo; los modelos `:free` suelen entrenar con los datos: solo texto anonimizado) | — |
-| @ai-sdk/cerebras | 3.0.109 | — | Proveedor Cerebras, **apagado** (ya no tiene plan gratuito sin tarjeta) | Se puede sacar si nadie lo enciende |
-| @ai-sdk/openai-compatible | 3.0.108 | — | Cualquier API compatible con OpenAI (Gemini y Mistral, apagados, por `baseURL`) | — |
+| @ai-sdk/groq | 4.0.98 | — | Proveedor Groq de AI SDK, **en uso desde #323** y cargado dinámicamente desde `assistant-providers.registry.ts` (#324, ADR 0015) | Groq valida los argumentos de las herramientas en su servidor: se manda el esquema relajado |
+| @openrouter/ai-sdk-provider | 3.1.0 | — | Proveedor OpenRouter de respaldo cargado dinámicamente por `ASSISTANT_PROVIDER_CHAIN` (#324; los modelos `:free` suelen entrenar con los datos: solo texto anonimizado y sin contexto personal) | — |
+| @ai-sdk/cerebras | 3.0.109 | — | Proveedor Cerebras, **bloqueado por `needsCard: true`** (ya no tiene plan gratuito sin tarjeta) | Se puede sacar si nadie lo enciende |
+| @ai-sdk/openai-compatible | 3.0.108 | — | Adaptador compatible con OpenAI cargado dinámicamente para Google (Gemini) y Mistral cuando entran en `ASSISTANT_PROVIDER_CHAIN` | — |
 | @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
 | @supabase/storage-js | 2.119.2 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
 | vitest | 5.1.1 | 5.0.5 | Tests | — |
@@ -140,7 +140,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | Render | API (prueba y producción) | 512 MB y 0,1 CPU; 750 h por mes compartidas; duerme a los 15 min; **SMTP bloqueado**; sin *pre-deploy command* |
 | Vercel (Hobby) | Web | Rewrite externo con 120 s de timeout y caché según `Cache-Control`; vistas previas sin login: Hobby no permite miembros y la Deployment Protection está desactivada (#205) |
 | Supabase | Base y Storage | 2 proyectos activos; 500 MB de base; 1 GB de Storage; pausa tras una semana sin actividad |
-| Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, 1.000 por día y 8.000 tokens por minuto |
+| Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, ~100 por día medidos en ADR 0015 (`1.000` nominal) y 8.000 tokens por minuto |
 | Mailjet | Mails de cuenta | 200 por día; remitente validado sin dominio propio; riesgo de spam |
 
 ## Descartados

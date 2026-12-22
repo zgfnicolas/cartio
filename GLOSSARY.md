@@ -207,6 +207,14 @@ _Evitar_: barrio suelto, POI, punto de interés
 Catálogo único en español de tipos de comercio, categorías activas, etiquetas, servicios, medios de pago, ocasiones, momentos, modos de servicio, esperas y **Lugares**, junto con sus alias (`AgentVocabulary`).
 _Evitar_: diccionario ad-hoc, taxonomía
 
+**Cadena de proveedores** (`ProviderChain`):
+Secuencia ordenada de proveedor y modelo (`ASSISTANT_PROVIDER_CHAIN`) con la que el **Asistente** selecciona una entrada disponible por llamada al modelo y salta a la siguiente ante cuota agotada o falla transitoria (`RN-44`).
+_Evitar_: lista de modelos, pool de APIs
+
+**Pausa de proveedor** (`ProviderPause`):
+Inhabilitación temporal persistida en `assistant_provider_state` para una entrada `<provider>:<model>` cuando devuelve `429`, error transitorio o error de credencial/modelo hasta que vence `paused_until` (`RN-44`).
+_Evitar_: bloqueo, ban, circuit breaker global
+
 ## Tiempo
 
 **Día de negocio** (`businessDate`):

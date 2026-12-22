@@ -180,6 +180,28 @@ describe('createAssistantService', () => {
     expect(quota.complete).not.toHaveBeenCalled();
   });
 
+  it('rn31 y rn44 libera una reserva si se agota toda la cadena de proveedores', async () => {
+    const { service, quota, failLoop } = setup();
+    const chainExhausted = new AssistantLoopError('provider_chain_exhausted', {
+      retryAfterSeconds: 300,
+    });
+    failLoop(chainExhausted);
+
+    await expect(
+      service.ask(
+        CUSTOMER_ID,
+        { question: '¿Dónde hay café?' },
+        {
+          signal: new AbortController().signal,
+          onProgress: () => {},
+        },
+      ),
+    ).rejects.toBe(chainExhausted);
+
+    expect(quota.release).toHaveBeenCalledWith(CUSTOMER_ID, 'reservation-1');
+    expect(quota.complete).not.toHaveBeenCalled();
+  });
+
   it('rn31 libera la reserva cuando se cancela por desconexión del cliente', async () => {
     const abortableRun: AssistantLoopService['run'] = (_input, signal) =>
       new Promise<AssistantLoopResult>((_resolve, reject) => {

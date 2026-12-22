@@ -1,11 +1,23 @@
 import { APICallError } from 'ai';
 
+export class AssistantProviderChainExhaustedError extends Error {
+  readonly reason = 'provider_chain_exhausted' as const;
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(options: { retryAfterSeconds?: number | undefined } = {}) {
+    super('No hay proveedores disponibles en la cadena del asistente');
+    this.name = 'AssistantProviderChainExhaustedError';
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
+}
+
 export type AssistantLoopFailure =
   | 'cancelled'
   | 'shutting_down'
   | 'deadline_exceeded'
   | 'context_too_large'
   | 'provider_rate_limited'
+  | 'provider_chain_exhausted'
   | 'provider_unavailable'
   | 'tool_unavailable'
   | 'invalid_response';
@@ -45,6 +57,14 @@ export class AssistantProviderError extends Error {
 export function mapProviderError(error: unknown): AssistantLoopError {
   const inner = unwrapAssistantError(error);
   if (inner instanceof AssistantLoopError) return inner;
+  if (inner instanceof AssistantProviderChainExhaustedError) {
+    return new AssistantLoopError('provider_chain_exhausted', {
+      ...(inner.retryAfterSeconds === undefined
+        ? {}
+        : { retryAfterSeconds: inner.retryAfterSeconds }),
+      cause: inner,
+    });
+  }
   const provider = inner instanceof AssistantProviderError ? inner : toProviderError(inner);
   if (provider.reason === 'rate_limited') {
     return new AssistantLoopError('provider_rate_limited', {
@@ -62,7 +82,11 @@ export function mapProviderError(error: unknown): AssistantLoopError {
 export function unwrapAssistantError(error: unknown): unknown {
   let current: unknown = error;
   for (let depth = 0; depth < 4; depth += 1) {
-    if (current instanceof AssistantLoopError || current instanceof AssistantProviderError) {
+    if (
+      current instanceof AssistantLoopError ||
+      current instanceof AssistantProviderError ||
+      current instanceof AssistantProviderChainExhaustedError
+    ) {
       return current;
     }
     if (typeof current !== 'object' || current === null) return error;

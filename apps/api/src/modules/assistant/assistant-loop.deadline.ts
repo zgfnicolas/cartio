@@ -49,7 +49,12 @@ export function raceWithAssistantDeadline<T>(
   promise: Promise<T>,
   deadline: AssistantDeadline,
 ): Promise<T> {
-  deadline.assertActive();
+  try {
+    deadline.assertActive();
+  } catch (error) {
+    void promise.catch(() => {});
+    throw error;
+  }
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       try {

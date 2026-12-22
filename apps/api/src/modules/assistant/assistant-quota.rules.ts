@@ -39,7 +39,7 @@ type EvaluateAssistantQuotaInput = {
   queries: readonly AssistantQuotaQuery[];
   /** Tokens de todo el servidor desde el inicio del día de negocio (tope blando, #278). */
   serverTokensToday?: number;
-  serverTokenLimit?: number;
+  serverTokenLimit?: number | null;
 };
 
 type ZonedParts = {
@@ -223,9 +223,8 @@ export function evaluateAssistantQuota({
     };
   }
 
-  // RN-31: tope diario de tokens del servidor, cerca del límite de Groq. Es blando: dos clientes en
-  // paralelo pueden pasarlo por una consulta, porque el lock es por cliente.
-  if (serverTokensToday >= serverTokenLimit) {
+  // RN-31: tope diario global de respaldo cuando no corre la cadena por proveedor (RN-44).
+  if (serverTokenLimit !== null && serverTokensToday >= serverTokenLimit) {
     return {
       reason: 'server_busy',
       retryAfterSeconds: secondsUntilBusinessDayReset(now, timeZone),

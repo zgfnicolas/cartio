@@ -48,7 +48,7 @@ type AssistantQuotaServiceDeps = {
   repository: Pick<AssistantQuotaRepository, 'transaction'>;
   timeZone?: string;
   now?: () => Date;
-  dailyTokenLimit?: number;
+  dailyTokenLimit?: number | null;
 };
 
 export function createAssistantQuotaService({
@@ -70,7 +70,10 @@ export function createAssistantQuotaService({
           customerId,
           new Date(reservedAt.getTime() - RECENT_QUERY_WINDOW_MS),
         );
-        const serverTokensToday = await tx.sumTokensSince(businessDayStart(reservedAt, timeZone));
+        const serverTokensToday =
+          dailyTokenLimit === null
+            ? 0
+            : await tx.sumTokensSince(businessDayStart(reservedAt, timeZone));
         const block = evaluateAssistantQuota({
           now: reservedAt,
           timeZone,

@@ -267,6 +267,19 @@ describe('assistantStreamEventSchema', () => {
         id: eventId,
         event: 'error',
         data: {
+          code: 'assistant_server_busy',
+          message: 'El asistente llegó a su límite de hoy. Volvé a probar mañana',
+          status: 503,
+          retryAfterSeconds: 120,
+        },
+      }).success,
+      true,
+    );
+    assert.equal(
+      assistantStreamEventSchema.safeParse({
+        id: eventId,
+        event: 'error',
+        data: {
           code: 'assistant_shutting_down',
           message: 'El asistente se está reiniciando. Probá de nuevo más tarde',
           status: 503,

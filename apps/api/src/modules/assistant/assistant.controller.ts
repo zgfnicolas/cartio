@@ -100,6 +100,13 @@ function asError(error: unknown): ApiError {
           'El asistente está saturado. Probá de nuevo más tarde',
           error.retryAfterSeconds ?? 60,
         );
+      case 'provider_chain_exhausted':
+        return new ApiError(
+          503,
+          'assistant_server_busy',
+          'El asistente llegó a su límite de hoy. Volvé a probar mañana',
+          error.retryAfterSeconds ?? 60,
+        );
       case 'provider_unavailable':
         return new ApiError(
           503,
@@ -141,6 +148,7 @@ function errorEventData(error: ApiError): AssistantErrorData {
 
   const code: AssistantErrorData['code'] =
     error.code === 'assistant_provider_rate_limited' ||
+    error.code === 'assistant_server_busy' ||
     error.code === 'assistant_shutting_down' ||
     error.code === 'assistant_unavailable' ||
     error.code === 'assistant_timeout' ||

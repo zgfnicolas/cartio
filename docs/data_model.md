@@ -73,6 +73,7 @@ erDiagram
 | `favorites` | Favorito | Comercios marcados por el cliente |
 | `places` | Lugar | Zonas y puntos de referencia curados con su centro y radio para búsquedas por ubicación del asistente (`#325`) |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
+| `assistant_provider_state` | — | Estado de pausas y consumo diario de tokens por entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`) |
 | `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
 El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`, más las vistas de solo lectura en `agent-catalog-views.ts`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
@@ -342,7 +343,7 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 
 ### `assistant_queries`
 
-Registra el uso del asistente y permite reservar la cuota antes de consultar herramientas o Groq.
+Registra el uso del asistente y permite reservar la cuota antes de consultar herramientas o proveedores de IA.
 
 | Columna | Tipo | Nulo | Significado |
 |---|---|---|---|
@@ -352,13 +353,13 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 | `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
 | `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa. En una repregunta guarda `clarification:<dimensión>` |
 | `kind` | TEXT (`reply`, `abstention` o `clarification`) | No | Cómo terminó la consulta; las filas anteriores a #278 quedan como `reply` (CHECK `ck_assistant_queries_kind`) |
-| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens de Groq que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
+| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens del proveedor de IA que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
 | `created_at` | TIMESTAMPTZ | No | Momento en que se reservó la consulta |
 
 - La cuota cuenta hasta 20 respuestas (`reply` o `abstention`) por día de negocio argentino, un tope técnico de 40 filas completadas por día contando las repreguntas, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una repregunta no descuenta de las 20; una falla libera la reserva y no consume cupo.
-- Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
+- Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con el asistente. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
 - Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
-- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día de todo el servidor (tope `ASSISTANT_DAILY_TOKEN_LIMIT`). La ubicación no se guarda en esta tabla.
+- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día en modo sin cadena (`ASSISTANT_DAILY_TOKEN_LIMIT`); con la cadena activa (`RN-44`), el consumo diario se controla por proveedor en `assistant_provider_state`. La ubicación no se guarda en esta tabla.
 
 ### `places` y vistas del catálogo (`merchant_insights`, `menu_item_insights`, #325)
 
@@ -366,6 +367,21 @@ Registra el uso del asistente y permite reservar la cuota antes de consultar her
 - **Funciones parametrizadas y vistas SQL sin crons (plan `#320`, D11):** definidas en la migración `0010` (`merchant_insights_for_redaction(p_redaction_version)` y `menu_item_insights_for_redaction(p_redaction_version)`), expuestas también como vistas `WITH (security_invoker = true)` (`merchant_insights` y `menu_item_insights`) declaradas con `.existing()` en `agent-catalog-views.ts` (sin re-exportar en `schema/index.ts` para evitar lecturas accidentales desde la API). Las vistas fijan el literal `p_redaction_version = 1` solo para inspección SQL manual; la API consulta siempre las funciones pasando `REDACTION_VERSION` de `@cartio/shared` para fallar cerrado si la versión sube sin migración (`RN-42`), y si sube `REDACTION_VERSION` debe crearse una migración que actualice las vistas. Las funciones aplican `RN-15`, `RN-24`, `RN-26` y `RN-30` (solo comercios activos, productos no archivados, recompensas activas sobre productos no archivados y reseñas publicadas, no borradas, con `redaction_version = REDACTION_VERSION` y `body_redacted IS NOT NULL`):
   - `merchant_insights`: cantidad de reseñas visibles (`published_review_count`), promedios de subpuntajes, proporción de `would_return`, conteos de etiquetas de reseña, distribuciones de `occasion`/`meal_time`/`service_mode`, mediana de gasto por persona, espera típica, reseñas de los últimos 90 días, precios del menú disponible (mínimo, mediano, máximo), conteos por etiqueta alimentaria, categorías con platos disponibles, cantidad de recompensas activas y la recompensa más barata en sellos.
   - `menu_item_insights`: etiquetas, disponibilidad, precio, `score_sum`, `review_count` y `adjusted_score` desde `menu_items` (`RN-14`/`RN-15`), más `recommend_rate` y `recent_comments_redacted` (hasta 2 `comment_redacted` recientes no vacíos de reseñas elegibles filtradas por `redaction_version`, `RN-42`).
+
+### `assistant_provider_state`
+
+Guarda el estado operativo de cada entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`, migración `0011`) para que las pausas por cuota agotada y el contador diario de tokens sobrevivan a reinicios de Render sin tareas programadas.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `provider_key` | TEXT (3..160 caracteres) | No | Clave primaria con formato `<provider>:<model>` (por ejemplo `groq:openai/gpt-oss-120b`) |
+| `paused_until` | TIMESTAMPTZ | Sí | Instante hasta el cual el proveedor queda en pausa para esa entrada (`NULL` si está disponible) |
+| `pause_reason` | TEXT | Sí | Motivo de la pausa: `rate_limit_minute`, `rate_limit_daily` o `transient` (`CHECK ck_assistant_provider_state_pause_reason`) |
+| `tokens_used_today` | INTEGER (>= 0) | No | Tokens acumulados para el día `usage_day` (`CHECK ck_assistant_provider_state_tokens`) |
+| `usage_day` | DATE | No | Día **UTC** al que corresponde `tokens_used_today` (`RN-44`, excepción a `RN-40`); se reinicia automáticamente cuando entra una escritura de un día UTC posterior |
+| `updated_at` | TIMESTAMPTZ | No | Última actualización del estado |
+
+- No almacena preguntas, respuestas ni datos personales (`RN-42`).
 
 ## Políticas referenciales
 
@@ -403,6 +419,6 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
-| `assistant_queries.question`, `.answer` | Personal | La pregunta se envía a Groq; las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
+| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, los proveedores de IA reciben las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
+| `assistant_queries.question`, `.answer` | Personal | La pregunta ya anonimizada (`RN-42`) se envía a los proveedores activos de la cadena (`RN-44`, excluyendo los que entrenan si hay contexto); las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |

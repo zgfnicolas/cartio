@@ -7,6 +7,7 @@ import {
   toProviderError,
   unwrapAssistantError,
 } from './assistant-loop.errors.ts';
+import { AssistantProviderChainExhaustedError } from './assistant-provider-chain.service.ts';
 
 function apiError(
   statusCode: number | undefined,
@@ -122,5 +123,18 @@ describe('mapProviderError', () => {
     const deadline = new AssistantLoopError('deadline_exceeded');
     expect(mapProviderError(deadline)).toBe(deadline);
     expect(mapProviderError(new Error('envoltorio', { cause: deadline }))).toBe(deadline);
+  });
+
+  it('rn44 mapea el agotamiento de la cadena a provider_chain_exhausted conservando retryAfterSeconds', () => {
+    const exhausted = new AssistantProviderChainExhaustedError({ retryAfterSeconds: 180 });
+    const mapped = mapProviderError(new Error('envoltorio', { cause: exhausted }));
+    expect(mapped.reason).toBe('provider_chain_exhausted');
+    expect(mapped.retryAfterSeconds).toBe(180);
+
+    const retryWrapped = mapProviderError({
+      lastError: new AssistantProviderChainExhaustedError(),
+    });
+    expect(retryWrapped.reason).toBe('provider_chain_exhausted');
+    expect(retryWrapped.retryAfterSeconds).toBeUndefined();
   });
 });

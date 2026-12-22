@@ -173,6 +173,7 @@ export type AssistantQueryRequest = z.infer<typeof assistantQueryRequestSchema>;
 const assistantStreamErrorSchema = z.strictObject({
   code: z.enum([
     'assistant_provider_rate_limited',
+    'assistant_server_busy',
     'assistant_shutting_down',
     'assistant_unavailable',
     'assistant_timeout',
