@@ -29,7 +29,12 @@ describe('app', () => {
       openapi: string;
       paths: Record<
         string,
-        { post?: { description?: string; responses?: Record<string, unknown> } }
+        Partial<
+          Record<
+            'get' | 'post' | 'put' | 'delete',
+            { description?: string; responses?: Record<string, unknown> }
+          >
+        >
       >;
     };
     assert.equal(document.openapi, '3.1.0');
@@ -42,6 +47,10 @@ describe('app', () => {
     assert.ok('/api/v1/auth/logout' in document.paths);
     assert.ok('/api/v1/merchants/onboarding-requests' in document.paths);
     assert.ok('/api/v1/assistant/queries' in document.paths);
+    assert.ok(document.paths['/api/v1/assistant/memories']?.get?.responses?.['200']);
+    assert.ok(document.paths['/api/v1/assistant/memories']?.delete?.responses?.['204']);
+    assert.ok(document.paths['/api/v1/assistant/memories/settings']?.put?.responses?.['200']);
+    assert.ok(document.paths['/api/v1/assistant/memories/{memoryId}']?.delete?.responses?.['404']);
     assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['200']);
     assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['409']);
     assert.ok(document.paths['/api/v1/assistant/queries']?.post?.responses?.['502']);

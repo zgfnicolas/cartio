@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -11,6 +13,7 @@ import {
   smallint,
   text,
   unique,
+  uniqueIndex,
   uuid,
   vector,
 } from 'drizzle-orm/pg-core';
@@ -130,6 +133,89 @@ export const assistantPlanCache = pgTable(
       sql`char_length(prompt_version) BETWEEN 1 AND 64`,
     ),
     check('ck_assistant_plan_cache_hits', sql`hits >= 0`),
+  ],
+);
+
+// Consentimiento de la memoria de preferencias del asistente (RN-43, #327). Sin fila = apagada.
+// Apagarla borra las memorias del cliente en la misma transacción.
+export const assistantMemorySettings = pgTable(
+  'assistant_memory_settings',
+  {
+    customerId: uuid().notNull(),
+    enabled: boolean().notNull().default(false),
+    consentedAt: timestamptz(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_assistant_memory_settings', columns: [t.customerId] }),
+    foreignKey({
+      name: 'fk_assistant_memory_settings_customer',
+      columns: [t.customerId],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    check('ck_assistant_memory_settings_consent', sql`NOT enabled OR consented_at IS NOT NULL`),
+  ],
+);
+
+// Preferencias del cliente con claves cerradas (RN-43, #327). `kind = 'fact'` queda para #328.
+// Una fila activa por cliente y clave en diet, budget, area y occasion_default; una por valor en
+// avoid, likes_type y dislikes_type. La limpieza de vencidas corre en la próxima escritura (sin cron).
+export const assistantMemories = pgTable(
+  'assistant_memories',
+  {
+    id: id(),
+    customerId: uuid().notNull(),
+    kind: text().$type<'preference'>().notNull().default('preference'),
+    key: text()
+      .$type<
+        'diet' | 'avoid' | 'budget' | 'area' | 'likes_type' | 'dislikes_type' | 'occasion_default'
+      >()
+      .notNull(),
+    value: text().notNull(),
+    polarity: text().$type<'positive' | 'negative'>().notNull().default('positive'),
+    source: text().$type<'explicit' | 'inferred'>().notNull(),
+    status: text().$type<'active' | 'pending'>().notNull(),
+    confidence: doublePrecision().notNull().default(1),
+    seenCount: integer().notNull().default(1),
+    // Último día de negocio (RN-40) en que se vio: dos días distintos activan lo deducido.
+    lastSeenDay: date({ mode: 'string' }).notNull(),
+    lastUsedAt: timestamptz().notNull().defaultNow(),
+    expiresAt: timestamptz().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_assistant_memories', columns: [t.id] }),
+    foreignKey({
+      name: 'fk_assistant_memories_customer',
+      columns: [t.customerId],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    uniqueIndex('uq_assistant_memories_active_single')
+      .on(t.customerId, t.key)
+      .where(sql`status = 'active' AND key IN ('diet', 'budget', 'area', 'occasion_default')`),
+    uniqueIndex('uq_assistant_memories_active_multi')
+      .on(t.customerId, t.key, t.value)
+      .where(sql`status = 'active' AND key IN ('avoid', 'likes_type', 'dislikes_type')`),
+    uniqueIndex('uq_assistant_memories_pending')
+      .on(t.customerId, t.key, t.value)
+      .where(sql`status = 'pending'`),
+    index('ix_assistant_memories_customer_status').on(t.customerId, t.status),
+    index('ix_assistant_memories_customer_expires').on(t.customerId, t.expiresAt),
+    check('ck_assistant_memories_kind', sql`kind IN ('preference')`),
+    check(
+      'ck_assistant_memories_key',
+      sql`key IN ('diet', 'avoid', 'budget', 'area', 'likes_type', 'dislikes_type', 'occasion_default')`,
+    ),
+    check('ck_assistant_memories_value_length', sql`char_length(value) BETWEEN 1 AND 60`),
+    check('ck_assistant_memories_polarity', sql`polarity IN ('positive', 'negative')`),
+    check('ck_assistant_memories_source', sql`source IN ('explicit', 'inferred')`),
+    check('ck_assistant_memories_status', sql`status IN ('active', 'pending')`),
+    check('ck_assistant_memories_confidence', sql`confidence BETWEEN 0 AND 1`),
+    check('ck_assistant_memories_seen_count', sql`seen_count >= 1`),
+    check('ck_assistant_memories_expires', sql`expires_at > created_at`),
+    // Lo explícito se activa de inmediato; solo lo deducido puede quedar pendiente.
+    check('ck_assistant_memories_pending_inferred', sql`status = 'active' OR source = 'inferred'`),
   ],
 );
 

@@ -1,5 +1,6 @@
 import {
   assistantClarificationDataSchema,
+  type AssistantAppliedPreference,
   type AssistantQuerySpec,
   type AssistantRecommendationCard,
   type AssistantRecommendationSignals,
@@ -431,6 +432,7 @@ export function buildAssistantPresentation({
   toolResults,
   plan,
   clarification,
+  appliedPreferences,
 }: {
   question: string;
   answer: AssistantModelAnswer;
@@ -438,6 +440,8 @@ export function buildAssistantPresentation({
   plan?: AssistantQuerySpec | undefined;
   /** Repregunta del bucle (#278): ya viene validada, sin texto del modelo (RN-30). */
   clarification?: { dimension: string; options: Array<string | number> } | undefined;
+  /** Preferencias de la memoria que el servidor aplicó (RN-43): la web dice "Tuve en cuenta que …". */
+  appliedPreferences?: readonly AssistantAppliedPreference[] | undefined;
 }): AssistantPresentation {
   // Defensa: aunque el bucle ya filtró las opciones, lo que sale al cliente pasa por el esquema.
   const validClarification = clarification
@@ -498,7 +502,13 @@ export function buildAssistantPresentation({
   const criteria = planCriteria(plan);
   return {
     event: 'reply',
-    data: { message: REPLY_MESSAGE, recommendations: ordered, ...(criteria && { criteria }) },
+    data: {
+      message: REPLY_MESSAGE,
+      recommendations: ordered,
+      ...(criteria && { criteria }),
+      ...(appliedPreferences &&
+        appliedPreferences.length > 0 && { appliedPreferences: [...appliedPreferences] }),
+    },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,
   };

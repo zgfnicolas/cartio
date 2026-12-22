@@ -21,7 +21,13 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 
 beforeEach(() => {
   history.replaceState(null, '', '/perfil');
-  server.use(http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })),
+    // RN-43: la memoria del asistente se muestra en el perfil del cliente; apagada por defecto.
+    http.get(apiUrl('/assistant/memories'), () =>
+      HttpResponse.json({ enabled: false, memories: [] }),
+    ),
+  );
 });
 
 afterEach(() => {

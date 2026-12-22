@@ -260,6 +260,15 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Verificación:** `SELECT count(*) FROM search_synonyms;` (debe devolver 56 tras poblarla).
 - **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
 
+### Migración 0014 (memoria de preferencias, #327)
+
+- **Orden de despliegue recomendado:** desplegar `apps/web` (Vercel), aplicar la migración `0014` y habilitar RLS en Supabase, y recién después desplegar la API nueva. Si la API se despliega antes, las consultas siguen funcionando (la lectura de la memoria falla cerrada y se trata como apagada, con `assistant.memory_load_failed`), pero los endpoints `/api/v1/assistant/memories` responden error hasta que existan las tablas.
+- Crea `assistant_memory_settings` (consentimiento por cliente) y `assistant_memories` (preferencias, con checks de clave, polaridad, origen, estado y vencimiento, e índices únicos parciales). Ver `docs/data_model.md`.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre las dos tablas (`ALTER TABLE public.assistant_memory_settings ENABLE ROW LEVEL SECURITY;` y `ALTER TABLE public.assistant_memories ENABLE ROW LEVEL SECURITY;`). Son datos sensibles.
+- **Datos iniciales:** ninguno; la memoria arranca apagada para todos.
+- **Verificación:** `SELECT count(*) FROM assistant_memories;` y `SELECT count(*) FROM assistant_memory_settings;` (deben devolver 0 al desplegar).
+- **Revertir:** desplegar la versión anterior del código; las tablas nuevas no interfieren con versiones previas.
+
 ## Seed
 
 - **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:

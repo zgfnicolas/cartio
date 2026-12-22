@@ -116,6 +116,13 @@ export default function TermsPage() {
             30 días; si no volvés a usar el asistente, pueden quedar guardadas más tiempo.
           </li>
           <li>
+            <strong>Memoria del asistente</strong>, solo si la activás desde tu perfil: guarda tus
+            preferencias (dieta y restricciones, zona, presupuesto y tipos de Comercio que te gustan
+            o no) para filtrar tus búsquedas. Las restricciones de salud son datos sensibles (Ley
+            25.326). No guarda tus conversaciones. Apagarla borra todo, también podés borrarlas de a
+            una o todas desde el perfil, y se borran si te das de baja.
+          </li>
+          <li>
             <strong>Dirección IP</strong>, para limitar los intentos repetidos y proteger el
             servicio. Queda en los registros técnicos del servidor por un tiempo limitado, junto con
             datos de tu navegador (como su versión).
@@ -245,8 +252,8 @@ export default function TermsPage() {
             contraseña deja de servir y se borra tu foto de perfil;
           </li>
           <li>
-            perdés tus Sellos, se borran tus Favoritos y tus consultas al asistente, y se cancelan
-            tus Canjes pendientes;
+            perdés tus Sellos, se borran tus Favoritos, tus consultas al asistente y sus
+            preferencias guardadas, y se cancelan tus Canjes pendientes;
           </li>
           <li>si trabajás en un Comercio, dejás de ser parte de su equipo;</li>
           <li>

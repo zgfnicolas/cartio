@@ -16,6 +16,7 @@ import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
+import { AssistantMemorySection } from './assistant-memory-section';
 import { ProfileNameForm } from './profile-name-form';
 import { ProfilePhoto } from './profile-photo';
 
@@ -129,6 +130,8 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
             <ProfileNameForm profile={profile} />
             {/* RN-27: el admin no usa favoritos. */}
             {profile.role === 'customer' && <AccessList emailVerified={profile.emailVerified} />}
+            {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
+            {profile.role === 'customer' && <AssistantMemorySection />}
             {profile.role === 'admin' && <Link href="/admin/comercios">Administrar comercios</Link>}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <LogoutButton />

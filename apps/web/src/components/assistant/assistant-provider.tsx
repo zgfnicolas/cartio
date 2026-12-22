@@ -187,6 +187,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           message: terminal.data.message,
           recommendations: terminal.data.recommendations,
           criteria: terminal.data.criteria,
+          appliedPreferences: terminal.data.appliedPreferences,
           ...trace(turn),
         }));
         setAnnouncement('Llegó una respuesta con referencias de Cartio.');
