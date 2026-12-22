@@ -947,37 +947,8 @@ export function legacySortFromQuerySpec(
   }
 }
 
-const DIETARY_TAG_SEARCH_TERMS: Record<
-  NonNullable<AssistantQuerySpec['hard']['dietaryTags']>[number],
-  string
-> = {
-  gluten_free: 'sin tacc',
-  vegan: 'vegano',
-  vegetarian: 'vegetariano',
-  spicy: 'picante',
-  lactose_free: 'sin lactosa',
-};
-
-function appendDietaryTerms(
-  baseQuery: string | undefined,
-  dietaryTags: AssistantQuerySpec['hard']['dietaryTags'],
-): string | undefined {
-  if (!dietaryTags || dietaryTags.length === 0) return baseQuery;
-  const baseNormalized = baseQuery ? normalizeUnderstandingTerm(baseQuery) : '';
-  const additions: string[] = [];
-  for (const tag of dietaryTags) {
-    const term = DIETARY_TAG_SEARCH_TERMS[tag];
-    if (!baseNormalized.includes(normalizeUnderstandingTerm(term))) {
-      additions.push(term);
-    }
-  }
-  if (additions.length === 0) return baseQuery;
-  return [baseQuery, ...additions].filter(Boolean).join(' ').trim();
-}
-
 /**
- * Puente determinista desde `AssistantQuerySpec` hacia las 4 herramientas vigentes (#276).
- * En #332 se reemplaza por las 9 herramientas nuevas del catálogo.
+ * Traduce `AssistantQuerySpec` a la primera llamada determinista sobre las 9 herramientas del agente (#332).
  */
 export function querySpecToToolCall(
   spec: AssistantQuerySpec,
@@ -985,42 +956,69 @@ export function querySpecToToolCall(
 ): PlannedToolCall | undefined {
   if (spec.target === 'out_of_scope') return undefined;
 
-  const { hard } = spec;
+  const { hard, exclude } = spec;
   const merchantFilters = {
-    ...(hard.types?.[0] !== undefined && { type: hard.types[0] }),
+    ...(hard.types?.length && { types: hard.types }),
+    ...(exclude.types?.length && { excludeTypes: exclude.types }),
+    ...(exclude.merchantIds?.length && { excludeMerchantIds: exclude.merchantIds }),
     ...(hard.openNow !== undefined && { openNow: hard.openNow }),
     ...(hard.at !== undefined && { at: hard.at }),
     ...(hard.priceRanges !== undefined && { priceRanges: hard.priceRanges }),
     ...(hard.services !== undefined && { services: hard.services }),
     ...(hard.paymentMethods !== undefined && { paymentMethods: hard.paymentMethods }),
     ...(hard.minScore !== undefined && { minScore: hard.minScore }),
+    ...(hard.placeSlug !== undefined && { placeSlug: hard.placeSlug }),
+    ...(hard.maxDistanceMeters !== undefined && { maxDistanceMeters: hard.maxDistanceMeters }),
+    ...(spec.sort.length > 0 && { sort: spec.sort }),
+    ...(spec.soft.length > 0 && { soft: spec.soft }),
   };
   const near = Boolean(hard.near);
+  const merchantEntities = spec.entities.filter((entity) => entity.kind === 'merchant');
+  const resolvedMerchantIds = [
+    ...new Set(
+      merchantEntities
+        .map((entity) => entity.resolvedId)
+        .filter((id): id is string => id !== undefined),
+    ),
+  ];
+  const dishEntity = spec.entities.find((entity) => entity.kind === 'dish');
+  const queryText =
+    spec.keywords.join(' ').trim() ||
+    spec.semantic ||
+    (question.trim().length >= 2 ? question.trim() : undefined);
 
   switch (spec.target) {
     case 'review_insight': {
-      const queryText = spec.keywords.join(' ').trim() || spec.semantic || question;
       return {
-        name: 'search_reviews',
-        arguments: { query: queryText, limit: QUERY_RESULT_LIMIT },
+        name: 'search_review_insights',
+        arguments: {
+          ...(queryText !== undefined && queryText.length >= 2 && { query: queryText }),
+          ...(resolvedMerchantIds[0] !== undefined && { merchantId: resolvedMerchantIds[0] }),
+          ...(dishEntity?.resolvedId !== undefined && { menuItemId: dishEntity.resolvedId }),
+          limit: QUERY_RESULT_LIMIT,
+        },
       };
     }
     case 'merchant_info': {
-      const merchantEntity = spec.entities.find((entity) => entity.kind === 'merchant');
-      const queryText =
-        merchantEntity?.resolvedName ??
-        merchantEntity?.text ??
-        (spec.keywords.join(' ').trim() || spec.semantic || question);
+      if (resolvedMerchantIds[0]) {
+        return {
+          name: 'get_merchant_details',
+          arguments: { merchantId: resolvedMerchantIds[0] },
+        };
+      }
+      const merchantQuery = merchantEntities[0]?.text ?? queryText ?? question;
       return {
         name: 'search_merchants',
-        arguments: { query: queryText, near: false, limit: 3 },
+        arguments: { query: merchantQuery, near: false, limit: 3 },
       };
     }
-    case 'merchant':
-    case 'compare':
-    case 'reward': {
-      const baseQuery = spec.keywords.join(' ').trim() || spec.semantic;
-      const queryText = appendDietaryTerms(baseQuery, hard.dietaryTags);
+    case 'compare': {
+      if (resolvedMerchantIds.length >= 2 && resolvedMerchantIds.length <= 4) {
+        return {
+          name: 'compare_merchants',
+          arguments: { merchantIds: resolvedMerchantIds },
+        };
+      }
       return {
         name: 'search_merchants',
         arguments: {
@@ -1031,21 +1029,54 @@ export function querySpecToToolCall(
         },
       };
     }
-    case 'dish': {
-      const dishEntity = spec.entities.find((entity) => entity.kind === 'dish');
-      const baseQuery =
-        dishEntity?.resolvedName ??
-        (spec.keywords.join(' ').trim() || spec.semantic || hard.categories?.[0] || question);
-      const queryText = appendDietaryTerms(baseQuery, hard.dietaryTags) ?? question;
+    case 'reward': {
       return {
-        name: 'search_menu_items',
+        name: 'find_rewards',
         arguments: {
-          query: queryText,
+          ...(queryText !== undefined && queryText.length >= 2 && { query: queryText }),
+          ...(resolvedMerchantIds[0] !== undefined && { merchantId: resolvedMerchantIds[0] }),
+          ...(hard.types?.length && { merchantTypes: hard.types }),
+          limit: QUERY_RESULT_LIMIT,
+        },
+      };
+    }
+    case 'merchant': {
+      return {
+        name: 'search_merchants',
+        arguments: {
+          ...(queryText !== undefined && queryText.length >= 2 && { query: queryText }),
+          ...merchantFilters,
+          ...(hard.dietaryTags?.length && { dietaryTags: hard.dietaryTags }),
+          ...(hard.minAspectScore !== undefined && { minAspectScore: hard.minAspectScore }),
+          ...(hard.occasion !== undefined && { occasion: hard.occasion }),
+          ...(hard.mealTime !== undefined && { mealTime: hard.mealTime }),
+          ...(hard.serviceMode !== undefined && { serviceMode: hard.serviceMode }),
+          ...(hard.maxWaitTime !== undefined && { maxWaitTime: hard.maxWaitTime }),
+          ...(hard.maxSpendPerPersonCents !== undefined && {
+            maxSpendPerPersonCents: hard.maxSpendPerPersonCents,
+          }),
+          ...(hard.hasReward !== undefined && { hasReward: hard.hasReward }),
+          ...(hard.isNew !== undefined && { isNew: hard.isNew }),
+          near,
+          limit: QUERY_RESULT_LIMIT,
+        },
+      };
+    }
+    case 'dish': {
+      const dishQuery =
+        dishEntity?.resolvedName ?? (spec.keywords.join(' ').trim() || spec.semantic || undefined);
+      return {
+        name: 'search_dishes',
+        arguments: {
+          ...(dishQuery !== undefined && dishQuery.length >= 2 && { query: dishQuery }),
           ...merchantFilters,
           ...(hard.minPriceCents !== undefined && { minPriceCents: hard.minPriceCents }),
           ...(hard.maxPriceCents !== undefined && { maxPriceCents: hard.maxPriceCents }),
-          ...(hard.categories?.[0] !== undefined && { category: hard.categories[0] }),
-          sort: legacySortFromQuerySpec(spec),
+          ...(hard.categories?.length && { categories: hard.categories }),
+          ...(exclude.categories?.length && { excludeCategories: exclude.categories }),
+          ...(hard.dietaryTags?.length && { dietaryTags: hard.dietaryTags }),
+          ...(exclude.dietaryTags?.length && { excludeDietaryTags: exclude.dietaryTags }),
+          ...(exclude.terms?.length && { excludeTerms: exclude.terms }),
           near,
           limit: QUERY_RESULT_LIMIT,
         },

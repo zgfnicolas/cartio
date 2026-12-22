@@ -47,12 +47,24 @@ export function getToolName(name: string): AssistantToolName | undefined {
 function shouldExposeDistanceToModel(name: AssistantToolName, rawArgs: unknown): boolean {
   if (typeof rawArgs !== 'object' || rawArgs === null) return false;
   const record = rawArgs as Record<string, unknown>;
-  if (name === 'search_merchants') return record['near'] === true;
-  if (name === 'search_menu_items') return record['near'] === true || record['sort'] === 'distance';
+  if (name === 'search_merchants' || name === 'search_dishes') {
+    if (record['near'] === true) return true;
+    if (typeof record['placeSlug'] === 'string' && record['placeSlug'].length > 0) return true;
+    const firstSort: unknown = Array.isArray(record['sort']) ? record['sort'][0] : undefined;
+    if (
+      typeof firstSort === 'object' &&
+      firstSort !== null &&
+      (firstSort as Record<string, unknown>)['by'] === 'distance'
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 
-function omitDistance<T extends { distanceMeters?: number }>(row: T): Omit<T, 'distanceMeters'> {
+function omitDistance<T extends { distanceMeters?: number | undefined }>(
+  row: T,
+): Omit<T, 'distanceMeters'> {
   const copy = { ...row };
   delete copy.distanceMeters;
   return copy;
@@ -62,7 +74,7 @@ function omitDistance<T extends { distanceMeters?: number }>(row: T): Omit<T, 'd
 // las tarjetas del servidor conservan `distanceMeters` en `result.toolResults`.
 function stripDistanceForModel(execution: AssistantToolExecution): AssistantToolExecution {
   if (!execution.ok) return execution;
-  if (execution.tool === 'search_merchants' || execution.tool === 'search_menu_items') {
+  if (execution.tool === 'search_merchants' || execution.tool === 'search_dishes') {
     return {
       ...execution,
       result: { results: execution.result.results.map(omitDistance) },

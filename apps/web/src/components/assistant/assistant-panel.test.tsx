@@ -57,7 +57,7 @@ function installReply() {
     http.post(apiUrl('/assistant/queries'), async ({ request }) => {
       question = await request.json();
       return sse(
-        sseEvent('status', { phase: 'searching', tool: 'search_menu_items' }) +
+        sseEvent('status', { phase: 'searching', tool: 'search_dishes' }) +
           sseEvent('reply', {
             message: 'Encontré una opción en Cartio.',
             recommendations: [
@@ -559,13 +559,13 @@ describe('AssistantPanel · progreso de la consulta', () => {
     const { user } = await openPanel();
     await ask(user, '¿Qué dicen del servicio?');
 
-    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    stream.send('status', { phase: 'searching', tool: 'search_review_insights' });
     expect(await screen.findAllByText('Leyendo reseñas de clientes…')).toHaveLength(3);
     expect(
       within(screen.getByRole('status')).getByText('Leyendo reseñas de clientes…'),
     ).toBeTruthy();
 
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
     expect(await screen.findAllByText('Buscando platos en los menús…')).toHaveLength(3);
     expect(screen.queryByText('Leyendo reseñas de clientes…')).toBeNull();
 
@@ -602,9 +602,9 @@ describe('AssistantPanel · progreso de la consulta', () => {
     const { user } = await openPanel();
     await ask(user, '¿Dónde hay milanesas baratas?');
 
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
-    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
+    stream.send('status', { phase: 'searching', tool: 'search_review_insights' });
     await screen.findAllByText('Leyendo reseñas de clientes…');
 
     const toggle = screen.getByRole('button', { name: 'Ver pasos' });

@@ -62,12 +62,20 @@ function countToolResults(results: AssistantLoopResult['toolResults']): number {
   return results.reduce((count, execution) => {
     if (!execution.ok) return count;
     switch (execution.tool) {
-      case 'search_menu_items':
+      case 'search_dishes':
       case 'search_merchants':
-      case 'search_reviews':
+      case 'search_review_insights':
+      case 'find_rewards':
         return count + execution.result.results.length;
-      case 'get_merchant':
+      case 'get_merchant_details':
+      case 'get_menu':
         return count + (execution.result.result ? execution.result.result.menuItems.length + 1 : 0);
+      case 'compare_merchants':
+        return count + execution.result.merchants.length;
+      case 'resolve_place':
+        return count + execution.result.matches.length;
+      case 'list_vocabulary':
+        return count + 1;
     }
   }, 0);
 }

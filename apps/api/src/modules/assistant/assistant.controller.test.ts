@@ -193,7 +193,7 @@ describe('createAssistantController', () => {
 
   it('rn30 incluye la herramienta en el status de búsqueda y la omite en las demás fases (#264)', async () => {
     const ask: AssistantService['ask'] = async (_id, _input, callbacks) => {
-      await callbacks.onProgress('searching', { tool: 'search_reviews' });
+      await callbacks.onProgress('searching', { tool: 'search_review_insights' });
       await callbacks.onProgress('generating');
       await callbacks.onProgress('validating');
       return reply;
@@ -209,7 +209,7 @@ describe('createAssistantController', () => {
 
     const frames = parseFrames(response);
     expect(frames[0]).toMatch(
-      /^id: [0-9a-f-]+\nevent: status\ndata: \{"phase":"searching","tool":"search_reviews"\}$/,
+      /^id: [0-9a-f-]+\nevent: status\ndata: \{"phase":"searching","tool":"search_review_insights"\}$/,
     );
     expect(frames[1]).toMatch(/\ndata: \{"phase":"generating"\}$/);
     expect(frames[2]).toMatch(/\ndata: \{"phase":"validating"\}$/);

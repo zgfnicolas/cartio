@@ -1,5 +1,6 @@
 import { generateText } from 'ai';
 import { createAssistantLoopService } from './assistant-loop.service.ts';
+import { DEFAULT_AGENT_VOCABULARY } from './assistant-query-understanding.prompt.ts';
 import { createAssistantTools } from './assistant-tools.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAssistantModels } from './assistant-model.ts';
@@ -105,11 +106,16 @@ describe('createAssistantModels', () => {
     );
     const models = createAssistantModels(env);
     const tools = createAssistantTools({
-      searchMenuItems: () => Promise.resolve({ results: [] }),
+      searchDishes: () => Promise.resolve({ results: [] }),
       searchMerchants: () => Promise.resolve({ results: [] }),
-      searchReviews: () => Promise.resolve({ results: [] }),
-      getMerchantProfile: () => Promise.resolve(null),
-      getMerchantMenu: () => Promise.resolve({ menuItems: [], menuTruncated: false }),
+      searchReviewInsights: () => Promise.resolve({ results: [] }),
+      getMerchantDetails: () => Promise.resolve(null),
+      getMenu: () => Promise.resolve(null),
+      compareMerchants: () => Promise.resolve({ merchants: [], truncated: false }),
+      findRewards: () => Promise.resolve({ results: [] }),
+      resolvePlace: () => Promise.resolve({ matches: [] }),
+      listVocabulary: () =>
+        Promise.resolve({ vocabulary: DEFAULT_AGENT_VOCABULARY, truncated: false }),
     });
     await createAssistantLoopService({ models, tools }).run({ question: 'Busco café' });
 

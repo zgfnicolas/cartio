@@ -9,26 +9,33 @@ import type { z } from 'zod';
 import { normalizeSearchText } from '../../lib/search-text.ts';
 import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
 import {
-  rankMerchantsByText,
+  rankMerchantsByTextWithRelevance,
   resolveOpenAtWeekMinute,
   type AssistantMoment,
 } from './merchants-assistant.rules.ts';
 import type { MerchantAssistantRepository } from './merchants-assistant.repository.ts';
 
-/** Filtros del comercio que también usa la búsqueda de platos (#276). */
+/** Filtros del comercio que también usa la búsqueda de platos (#276, #332). */
 export type MerchantAssistantFilterInput = {
-  type?: z.infer<typeof merchantTypeSchema>;
+  type?: z.infer<typeof merchantTypeSchema> | undefined;
+  types?: readonly z.infer<typeof merchantTypeSchema>[] | undefined;
+  excludeTypes?: readonly z.infer<typeof merchantTypeSchema>[] | undefined;
+  excludeMerchantIds?: readonly string[] | undefined;
+  eligibleMerchantIds?: readonly string[] | undefined;
+  isNew?: boolean | undefined;
   openNow: boolean;
-  at?: AssistantMoment;
-  minScore?: number;
-  priceRanges?: readonly number[];
-  services?: readonly string[];
-  paymentMethods?: readonly string[];
+  at?: AssistantMoment | undefined;
+  minScore?: number | undefined;
+  priceRanges?: readonly number[] | undefined;
+  services?: readonly string[] | undefined;
+  paymentMethods?: readonly string[] | undefined;
   near: boolean;
+  maxDistanceMeters?: number | undefined;
 };
 
 export type MerchantAssistantSearchInput = MerchantAssistantFilterInput & {
-  query?: string;
+  query?: string | undefined;
+  lexicalQuery?: string | undefined;
   limit: number;
 };
 
@@ -61,13 +68,20 @@ export function createMerchantAssistantService({
     });
     return {
       ...(input.type !== undefined && { type: input.type }),
+      ...(input.types?.length && { types: input.types }),
+      ...(input.excludeTypes?.length && { excludeTypes: input.excludeTypes }),
+      ...(input.excludeMerchantIds?.length && { excludeMerchantIds: input.excludeMerchantIds }),
+      ...(input.eligibleMerchantIds !== undefined && {
+        eligibleMerchantIds: input.eligibleMerchantIds,
+      }),
+      ...(input.isNew !== undefined && { isNew: input.isNew }),
       ...(openAtWeekMinute !== undefined && { openAtWeekMinute }),
       ...(input.minScore !== undefined && { minScore: input.minScore }),
       ...(input.priceRanges?.length && { priceRanges: input.priceRanges }),
       ...(input.services?.length && { services: input.services }),
       ...(input.paymentMethods?.length && { paymentMethods: input.paymentMethods }),
       ...(roundedLocation && { location: roundedLocation }),
-      radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+      radiusMeters: input.maxDistanceMeters ?? NEARBY_DEFAULT_RADIUS_METERS,
     };
   }
 
@@ -105,19 +119,24 @@ export function createMerchantAssistantService({
       const clock = wallClockAt(now(), timeZone);
       const filters = catalogFilters(input, location);
       const text = input.query === undefined ? '' : normalizeSearchText(input.query);
+      const lexicalText =
+        input.lexicalQuery === undefined ? undefined : normalizeSearchText(input.lexicalQuery);
       const { primary, fuzzy } = await repository.searchActive({
         ...(text !== '' && { text }),
+        ...(lexicalText !== undefined && lexicalText !== '' && { lexicalText }),
         ...filters,
         near: input.near,
         limit: input.limit,
         candidateLimit:
-          input.near || text !== '' ? Math.min(Math.max(input.limit * 4, 20), 40) : input.limit,
+          input.near || text !== '' || (lexicalText ?? '') !== ''
+            ? Math.min(Math.max(input.limit * 4, 20), 40)
+            : input.limit,
       });
       // Con texto manda la relevancia (RN-15 desempata); sin texto, el puntaje ajustado.
-      const rankedRows =
-        text !== ''
-          ? rankMerchantsByText({ primary, fuzzy })
-          : input.near
+      const hasText = text !== '' || (lexicalText ?? '') !== '';
+      const rankedWithScore = hasText
+        ? rankMerchantsByTextWithRelevance({ primary, fuzzy })
+        : (input.near
             ? primary.toSorted(
                 (first, second) =>
                   second.adjustedScore - first.adjustedScore ||
@@ -125,10 +144,11 @@ export function createMerchantAssistantService({
                     (second.distanceMeters ?? Number.POSITIVE_INFINITY) ||
                   first.merchantId.localeCompare(second.merchantId),
               )
-            : primary;
+            : primary
+          ).map((item) => ({ item, relevanceScore: undefined }));
 
       return {
-        results: rankedRows.slice(0, input.limit).map((row) => ({
+        results: rankedWithScore.slice(0, input.limit).map(({ item: row, relevanceScore }) => ({
           merchantId: row.merchantId,
           slug: row.slug,
           name: row.name,
@@ -136,6 +156,7 @@ export function createMerchantAssistantService({
           ...toScoreSummary(row.scoreSum, row.reviewCount),
           adjustedScore: row.adjustedScore,
           openNow: isOpenNow(row.openingHours, clock),
+          ...(relevanceScore !== undefined && { relevanceScore }),
           ...(row.distanceMeters !== undefined && {
             distanceMeters: row.distanceMeters,
           }),
@@ -160,6 +181,35 @@ export function createMerchantAssistantService({
           closesAt: closesAt.slice(0, 5),
         })),
       };
+    },
+
+    async getPublicSummariesByIds(merchantIds: readonly string[]) {
+      if (merchantIds.length === 0) return [];
+      const rows = await repository.findPublicSummariesByIds(merchantIds);
+      const clock = wallClockAt(now(), timeZone);
+      const byId = new Map(
+        rows.map((row) => {
+          const { scoreSum, openingHours, typeSlug, ...profile } = row;
+          return [
+            row.merchantId,
+            {
+              ...profile,
+              typeSlug: merchantTypeSchema.parse(typeSlug),
+              ...toScoreSummary(scoreSum, row.reviewCount),
+              openNow: isOpenNow(openingHours, clock),
+              openingHours: openingHours.map(({ dayOfWeek, opensAt, closesAt }) => ({
+                dayOfWeek,
+                opensAt: opensAt.slice(0, 5),
+                closesAt: closesAt.slice(0, 5),
+              })),
+            },
+          ] as const;
+        }),
+      );
+      return merchantIds.flatMap((id) => {
+        const entry = byId.get(id);
+        return entry ? [entry] : [];
+      });
     },
   };
 }

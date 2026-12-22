@@ -48,7 +48,7 @@ const toolResults: AssistantToolExecution[] = [
   merchantResult(MERCHANT_A, 'la-esquina', 'La Esquina', 4.3),
   {
     ok: true,
-    tool: 'search_menu_items',
+    tool: 'search_dishes',
     result: {
       results: [
         {
@@ -70,7 +70,7 @@ const toolResults: AssistantToolExecution[] = [
   },
   {
     ok: true,
-    tool: 'search_reviews',
+    tool: 'search_review_insights',
     result: {
       results: [
         {
@@ -297,7 +297,7 @@ describe('buildAssistantPresentation', () => {
       adjustedScore = 4,
     ): AssistantToolExecution => ({
       ok: true,
-      tool: 'search_menu_items',
+      tool: 'search_dishes',
       result: {
         results: [
           {
@@ -570,7 +570,7 @@ describe('buildAssistantPresentation', () => {
       },
       {
         ok: true,
-        tool: 'search_menu_items',
+        tool: 'search_dishes',
         result: {
           results: [
             {
@@ -646,5 +646,144 @@ describe('repregunta (#278)', () => {
     });
 
     expect(presentation.event).toBe('abstention');
+  });
+});
+
+describe('evidencia de herramientas ampliadas (#332)', () => {
+  it('rn30 recoge evidencia y signals de get_merchant_details, get_menu, compare_merchants y find_rewards', () => {
+    const REWARD_ID = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';
+    const result = buildAssistantPresentation({
+      question: 'Compara cafés con premio',
+      answer: modelAnswer([
+        {
+          merchantId: MERCHANT_A,
+          menuItemId: MENU_A,
+          reviewIds: [],
+          reasons: ['dietary', 'reward', 'ambience'],
+        },
+        {
+          merchantId: MERCHANT_B,
+          reviewIds: [],
+          reasons: ['work', 'popular'],
+        },
+      ]),
+      toolResults: [
+        {
+          ok: true,
+          tool: 'get_merchant_details',
+          result: {
+            result: {
+              merchantId: MERCHANT_A,
+              slug: 'la-esquina',
+              name: 'La Esquina',
+              typeSlug: 'cafe',
+              averageScore: 4.6,
+              reviewCount: 10,
+              isNew: false,
+              adjustedScore: 4.4,
+              openNow: true,
+              description: null,
+              address: 'Junín 100',
+              priceRange: 2,
+              services: ['wifi'],
+              paymentMethods: ['cash'],
+              openingHours: [],
+              menuItems: [],
+              menuTruncated: false,
+              signals: { ambienceScore: 4.5, dietaryTags: ['vegan'] },
+            },
+          },
+        },
+        {
+          ok: true,
+          tool: 'get_menu',
+          result: {
+            result: {
+              merchantId: MERCHANT_A,
+              menuTruncated: false,
+              menuItems: [
+                {
+                  menuItemId: MENU_A,
+                  categoryName: 'Cafetería',
+                  name: 'Latte de avena',
+                  description: null,
+                  priceCents: 3200,
+                  tags: ['vegan'],
+                  averageScore: 4.7,
+                  reviewCount: 5,
+                  isNew: false,
+                  adjustedScore: 4.4,
+                },
+              ],
+            },
+          },
+        },
+        {
+          ok: true,
+          tool: 'find_rewards',
+          result: {
+            results: [
+              {
+                rewardId: REWARD_ID,
+                name: 'Latte gratis',
+                description: null,
+                stampCost: 5,
+                merchantId: MERCHANT_A,
+                merchantSlug: 'la-esquina',
+                merchantName: 'La Esquina',
+                merchantTypeSlug: 'cafe',
+                menuItemId: MENU_A,
+                menuItemName: 'Latte de avena',
+                menuItemPriceCents: 3200,
+                menuItemAverageScore: 4.7,
+                menuItemReviewCount: 5,
+                menuItemAdjustedScore: 4.4,
+                categoryName: 'Cafetería',
+              },
+            ],
+          },
+        },
+        {
+          ok: true,
+          tool: 'compare_merchants',
+          result: {
+            truncated: false,
+            merchants: [
+              {
+                profile: {
+                  merchantId: MERCHANT_B,
+                  slug: 'el-horno',
+                  name: 'El Horno',
+                  typeSlug: 'cafe',
+                  averageScore: 4.4,
+                  reviewCount: 12,
+                  isNew: false,
+                  adjustedScore: 4.2,
+                  openNow: true,
+                  description: null,
+                  address: 'Salta 200',
+                  priceRange: 2,
+                  services: ['wifi'],
+                  paymentMethods: ['debit'],
+                  openingHours: [],
+                },
+                signals: { recentReviews90d: 8, verifiedTags: ['work_friendly'] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event === 'reply') {
+      const first = result.data.recommendations[0];
+      const second = result.data.recommendations[1];
+      expect(first?.menuItem?.tags).toEqual(['vegan']);
+      expect(first?.menuItem?.adjustedScore).toBe(4.4);
+      expect(first?.signals?.featuredReward).toEqual({ name: 'Latte gratis', stampCost: 5 });
+      expect(first?.highlights).toEqual(['dietary', 'ambience', 'reward']);
+      expect(second?.highlights).toEqual(['work', 'popular']);
+    }
   });
 });

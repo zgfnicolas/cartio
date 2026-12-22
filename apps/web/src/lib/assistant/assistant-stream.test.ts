@@ -66,12 +66,12 @@ describe('lector SSE del asistente', () => {
 
     await readAssistantStream(
       responseFromText(
-        `${eventFrame('status', { phase: 'searching', tool: 'search_reviews' })}${eventFrame('status', { phase: 'generating' })}${abstention}`,
+        `${eventFrame('status', { phase: 'searching', tool: 'search_review_insights' })}${eventFrame('status', { phase: 'generating' })}${abstention}`,
       ),
       (event) => tools.push(event.data.tool),
     );
 
-    expect(tools).toEqual(['search_reviews', undefined]);
+    expect(tools).toEqual(['search_review_insights', undefined]);
     await expect(
       readAssistantStream(
         responseFromText(eventFrame('status', { phase: 'searching', tool: 'drop_all_tables' })),
@@ -79,7 +79,9 @@ describe('lector SSE del asistente', () => {
     ).rejects.toMatchObject({ code: 'invalid_response' });
     await expect(
       readAssistantStream(
-        responseFromText(eventFrame('status', { phase: 'generating', tool: 'search_reviews' })),
+        responseFromText(
+          eventFrame('status', { phase: 'generating', tool: 'search_review_insights' }),
+        ),
       ),
     ).rejects.toMatchObject({ code: 'invalid_response' });
   });

@@ -103,6 +103,113 @@ describe('cardHighlights', () => {
   it('match siempre tiene respaldo: es la coincidencia con lo que se pidió', () => {
     expect(cardHighlights(card(), ['match'])).toEqual(['match']);
   });
+
+  it('rn30 valida los 11 highlights ampliados solo cuando existe evidencia verificada en la tarjeta', () => {
+    const rich = card({
+      isNew: true,
+      menuItem: { ...menuItem, tags: ['vegan'] },
+      signals: {
+        dietaryTags: ['vegan', 'gluten_free'],
+        ambienceScore: 4.5,
+        serviceScore: 4.3,
+        valueScore: 4.1,
+        typicalWaitTime: 'under_10',
+        featuredReward: { name: 'Café gratis', stampCost: 5 },
+        recentReviews90d: 12,
+        verifiedTags: ['generous_portions', 'family_friendly', 'work_friendly'],
+      },
+    });
+
+    expect(cardHighlights(rich, ['dietary', 'ambience', 'service', 'speed']).slice(0, 4)).toEqual([
+      'dietary',
+      'ambience',
+      'service',
+      'speed',
+    ]);
+    expect(cardHighlights(rich, ['value', 'portions', 'family', 'work']).slice(0, 4)).toEqual([
+      'value',
+      'portions',
+      'family',
+      'work',
+    ]);
+    expect(cardHighlights(rich, ['reward', 'popular', 'new'])).toEqual([
+      'reward',
+      'popular',
+      'new',
+    ]);
+
+    const weak = card({
+      isNew: false,
+      signals: {
+        ambienceScore: 3.9,
+        serviceScore: 3.5,
+        valueScore: 3.9,
+        typicalWaitTime: 'from_20_to_40',
+        recentReviews90d: 4,
+        verifiedTags: [],
+      },
+    });
+    expect(
+      cardHighlights(weak, [
+        'dietary',
+        'ambience',
+        'service',
+        'speed',
+        'value',
+        'portions',
+        'family',
+        'work',
+        'reward',
+        'popular',
+        'new',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('rn30 suma los highlights ampliados implicados por el plan cuando la tarjeta los respalda', () => {
+    const targetCard = card({
+      isNew: true,
+      distanceMeters: 250,
+      menuItem: { ...menuItem, tags: ['gluten_free'] },
+      signals: {
+        ambienceScore: 4.4,
+        serviceScore: 4.2,
+        valueScore: 4.3,
+        typicalWaitTime: 'from_10_to_20',
+        featuredReward: { name: '2x1', stampCost: 4 },
+        recentReviews90d: 9,
+        verifiedTags: ['generous_portions', 'family_friendly', 'work_friendly'],
+      },
+    });
+
+    expect(
+      cardHighlights(
+        targetCard,
+        [],
+        spec({
+          target: 'reward',
+          hard: {
+            placeSlug: 'costanera',
+            dietaryTags: ['gluten_free'],
+            occasion: 'family',
+            isNew: true,
+          },
+          sort: [{ by: 'popularity', direction: 'desc' }],
+        }),
+      ),
+    ).toEqual(['distance', 'dietary', 'family', 'reward']);
+
+    // RN-30: un plato sin etiquetas no recibe el highlight dietary por más que otro plato del comercio sea vegano.
+    expect(
+      cardHighlights(
+        card({
+          menuItem: { ...menuItem, tags: [] },
+          signals: { dietaryTags: ['vegan', 'gluten_free'] },
+        }),
+        ['dietary'],
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('planCriteria', () => {
@@ -167,5 +274,63 @@ describe('planCriteria', () => {
   it('no hay criterios sin especificación o con una pregunta fuera de tema', () => {
     expect(planCriteria(undefined)).toBeUndefined();
     expect(planCriteria(spec({ target: 'out_of_scope' }))).toBeUndefined();
+  });
+
+  it('rn30 informa criterios ampliados solo cuando el servidor realmente los aplica', () => {
+    expect(
+      planCriteria(
+        spec({
+          target: 'reward',
+          hard: { types: ['cafe'], hasReward: true, dietaryTags: ['vegan'] },
+          sort: [{ by: 'popularity', direction: 'desc' }],
+        }),
+      ),
+    ).toEqual({
+      kind: 'reward',
+      type: 'cafe',
+    });
+
+    expect(
+      planCriteria(
+        spec({
+          target: 'compare',
+          entities: [
+            { kind: 'merchant', text: 'Local 1', resolvedId: MERCHANT },
+            {
+              kind: 'merchant',
+              text: 'Local 2',
+              resolvedId: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2',
+            },
+          ],
+          hard: { openNow: true },
+        }),
+      ),
+    ).toEqual({ kind: 'compare' });
+
+    expect(
+      planCriteria(
+        spec({
+          target: 'compare',
+          hard: {
+            occasion: 'work',
+            mealTime: 'afternoon_snack',
+            serviceMode: 'dine_in',
+            maxWaitTime: 'from_10_to_20',
+            maxSpendPerPersonCents: 1_500_000,
+            isNew: true,
+          },
+          sort: [{ by: 'wait_time', direction: 'asc' }],
+        }),
+      ),
+    ).toEqual({
+      kind: 'compare',
+      maxSpendPerPersonCents: 1_500_000,
+      isNew: true,
+      occasion: 'work',
+      mealTime: 'afternoon_snack',
+      serviceMode: 'dine_in',
+      maxWaitTime: 'from_10_to_20',
+      sort: 'wait_time',
+    });
   });
 });

@@ -27,11 +27,16 @@ import { createAssistantLoopService } from '../../../src/modules/assistant/assis
 import { createAssistantQueryUnderstandingService } from '../../../src/modules/assistant/assistant-query-understanding.service.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import { createAssistantSearchService } from '../../../src/modules/assistant/assistant-search.service.ts';
-import { createAssistantTools } from '../../../src/modules/assistant/assistant-tools.ts';
+import {
+  createAssistantTools,
+  type AssistantToolExecution,
+} from '../../../src/modules/assistant/assistant-tools.ts';
 import { createMenuAssistantRepository } from '../../../src/modules/menu/menu-assistant.repository.ts';
 import { createMenuAssistantService } from '../../../src/modules/menu/menu-assistant.service.ts';
 import { createMerchantAssistantRepository } from '../../../src/modules/merchants/merchants-assistant.repository.ts';
 import { createMerchantAssistantService } from '../../../src/modules/merchants/merchants-assistant.service.ts';
+import { createRedemptionsAssistantRepository } from '../../../src/modules/redemptions/redemptions-assistant.repository.ts';
+import { createRedemptionsAssistantService } from '../../../src/modules/redemptions/redemptions-assistant.service.ts';
 import { createReviewsAssistantRepository } from '../../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../../src/modules/reviews/reviews-assistant.service.ts';
 import type { CoverageConversation } from './types.ts';
@@ -119,6 +124,14 @@ function resultNames(result: unknown): string {
   return names.length > 0 ? ` [${names.join(' | ')}]` : '';
 }
 
+function resultCountForDiagnosis(execution: AssistantToolExecution & { ok: true }): number {
+  if ('results' in execution.result) return execution.result.results.length;
+  if ('merchants' in execution.result) return execution.result.merchants.length;
+  if ('matches' in execution.result) return execution.result.matches.length;
+  if ('vocabulary' in execution.result) return 1;
+  return execution.result.result ? 1 : 0;
+}
+
 /** Las herramientas reales del asistente sobre la base de pruebas, compartidas por los runners. */
 export function createEvalTools(db: Db) {
   const menu = createMenuAssistantService({
@@ -133,20 +146,21 @@ export function createEvalTools(db: Db) {
     repository: createReviewsAssistantRepository(db),
     embedQuery: (text) => passageEmbedder.embedQuery(text),
   });
-  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276).
-  const search = createAssistantSearchService({ menu, merchants });
-  const tools = createAssistantTools({
-    ...search,
-    searchReviews: (input) =>
-      opinions.search({
-        query: input.query,
-        limit: input.limit,
-        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
-      }),
-    getMerchantProfile: (merchantId) => merchants.getPublicSummary(merchantId),
-    getMerchantMenu: (merchantId) => menu.getAvailableByMerchant(merchantId),
+  const redemptions = createRedemptionsAssistantService({
+    repository: createRedemptionsAssistantRepository(db),
   });
-  return tools;
+  const catalog = createAssistantCatalogService({
+    repository: createAssistantCatalogRepository(db),
+  });
+  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276, #332).
+  const search = createAssistantSearchService({
+    menu,
+    merchants,
+    reviews: opinions,
+    redemptions,
+    catalog,
+  });
+  return createAssistantTools(search);
 }
 
 /** Cuenta las llamadas al proveedor (primario y respaldo) para el reporte del eval. */
@@ -242,7 +256,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
             run.toolResults
               .map((execution) =>
                 execution.ok
-                  ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : execution.result.result ? 1 : 0}${resultNames(execution.result)}`
+                  ? `${execution.tool}=${resultCountForDiagnosis(execution)}${resultNames(execution.result)}`
                   : `error:${execution.error}`,
               )
               .join(', ') || 'ninguna'

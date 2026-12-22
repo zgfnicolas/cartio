@@ -28,10 +28,14 @@ import {
   createAssistantTools,
   type AssistantToolExecution,
 } from '../../src/modules/assistant/assistant-tools.ts';
+import { createAssistantCatalogRepository } from '../../src/modules/assistant/assistant-catalog.repository.ts';
+import { createAssistantCatalogService } from '../../src/modules/assistant/assistant-catalog.service.ts';
 import { createMenuAssistantRepository } from '../../src/modules/menu/menu-assistant.repository.ts';
 import { createMenuAssistantService } from '../../src/modules/menu/menu-assistant.service.ts';
 import { createMerchantAssistantRepository } from '../../src/modules/merchants/merchants-assistant.repository.ts';
 import { createMerchantAssistantService } from '../../src/modules/merchants/merchants-assistant.service.ts';
+import { createRedemptionsAssistantRepository } from '../../src/modules/redemptions/redemptions-assistant.repository.ts';
+import { createRedemptionsAssistantService } from '../../src/modules/redemptions/redemptions-assistant.service.ts';
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
 import {
@@ -175,19 +179,21 @@ function setupAssistant() {
     repository: createReviewsAssistantRepository(db),
     embedQuery: (text) => passageEmbedder.embedQuery(text),
   });
-  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276).
-  const search = createAssistantSearchService({ menu, merchants });
-  const tools = createAssistantTools({
-    ...search,
-    searchReviews: (input) =>
-      opinions.search({
-        query: input.query,
-        limit: input.limit,
-        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
-      }),
-    getMerchantProfile: (merchantId) => merchants.getPublicSummary(merchantId),
-    getMerchantMenu: (merchantId) => menu.getAvailableByMerchant(merchantId),
+  const redemptions = createRedemptionsAssistantService({
+    repository: createRedemptionsAssistantRepository(db),
   });
+  const catalog = createAssistantCatalogService({
+    repository: createAssistantCatalogRepository(db),
+  });
+  // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276, #332).
+  const search = createAssistantSearchService({
+    menu,
+    merchants,
+    reviews: opinions,
+    redemptions,
+    catalog,
+  });
+  const tools = createAssistantTools(search);
 
   const groq = createAssistantModels({
     LLM_API_KEY: apiKey,
@@ -272,7 +278,7 @@ function setupAssistant() {
               run.toolResults
                 .map((execution) =>
                   execution.ok
-                    ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : execution.result.result ? 1 : 0}${resultNames(execution)}`
+                    ? `${execution.tool}=${'results' in execution.result ? execution.result.results.length : 'merchants' in execution.result ? execution.result.merchants.length : 'matches' in execution.result ? execution.result.matches.length : 'vocabulary' in execution.result ? 1 : execution.result.result ? 1 : 0}${resultNames(execution)}`
                     : `error:${execution.error}`,
                 )
                 .join(', ') || 'ninguna'

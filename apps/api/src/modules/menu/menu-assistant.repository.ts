@@ -2,6 +2,7 @@ import type { MerchantLocation } from '@cartio/shared';
 import { ADJUSTED_SCORE_PRIOR_WEIGHT } from '@cartio/shared';
 import {
   and,
+  arrayContains,
   cosineDistance,
   desc,
   eq,
@@ -10,23 +11,32 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
+import { normalizeSearchText } from '../../lib/search-text.ts';
 import { anyWordTsQuery, TRIGRAM_MIN_SIMILARITY, trigramSimilarity } from '../../db/text-search.ts';
 import { menuCategories, menuItems, merchants } from '../../db/schema/index.ts';
 
 export type MenuAssistantSearchFilters = {
-  embedding: number[];
+  embedding?: number[];
   /** Texto de la consulta ya normalizado (`normalizeSearchText`): va a la búsqueda por palabras y a los trigramas. */
   text: string;
+  /** Consulta expandida con sinónimos para el canal léxico `search_tsv` (#332). */
+  lexicalText?: string;
   maxPriceCents?: number;
   minPriceCents?: number;
   /** Solo platos de estos comercios (ya filtrados por tipo, horario, servicios…). */
   merchantIds?: readonly string[];
   /** Categoría pedida ("postres"), normalizada: coincide por palabras o por trigramas. */
   category?: string;
+  categories?: readonly string[];
+  dietaryTags?: readonly string[];
+  excludeDietaryTags?: readonly string[];
+  excludeCategories?: readonly string[];
+  excludeTerms?: readonly string[];
   location?: MerchantLocation;
   near?: boolean;
   radiusMeters: number;
@@ -38,9 +48,11 @@ export type MenuAssistantCandidate = {
   merchantId: string;
   merchantSlug: string;
   merchantName: string;
+  categoryName?: string;
   name: string;
   description: string | null;
   priceCents: number;
+  tags?: string[];
   scoreSum: number;
   reviewCount: number;
   adjustedScore: number;
@@ -62,6 +74,7 @@ export type MenuAssistantMenuItem = {
   name: string;
   description: string | null;
   priceCents: number;
+  tags: string[];
   scoreSum: number;
   reviewCount: number;
   adjustedScore: number;
@@ -114,6 +127,45 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
           sql`(${menuCategories.searchTsv} @@ ${anyWordTsQuery(filters.category)} OR ${gte(trigramSimilarity(filters.category, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
         );
       }
+      if (filters.categories?.length) {
+        const categoryConditions = filters.categories
+          .map((cat) => normalizeSearchText(cat))
+          .filter((cat) => cat.length > 0)
+          .map(
+            (cat) =>
+              sql`(${menuCategories.searchTsv} @@ ${anyWordTsQuery(cat)} OR ${gte(trigramSimilarity(cat, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
+          );
+        const categoryOr = or(...categoryConditions);
+        if (categoryOr) conditions.push(categoryOr);
+      }
+      if (filters.dietaryTags?.length) {
+        conditions.push(arrayContains(menuItems.tags, [...filters.dietaryTags]));
+      }
+      if (filters.excludeDietaryTags?.length) {
+        for (const tag of filters.excludeDietaryTags) {
+          conditions.push(sql`NOT (${tag} = ANY(${menuItems.tags}))`);
+        }
+      }
+      if (filters.excludeCategories?.length) {
+        for (const category of filters.excludeCategories) {
+          const normalized = normalizeSearchText(category);
+          if (normalized.length > 0) {
+            conditions.push(
+              sql`NOT (${menuCategories.searchTsv} @@ ${anyWordTsQuery(normalized)} OR ${gte(trigramSimilarity(normalized, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
+            );
+          }
+        }
+      }
+      if (filters.excludeTerms?.length) {
+        for (const term of filters.excludeTerms) {
+          const normalized = normalizeSearchText(term);
+          if (normalized.length > 0) {
+            conditions.push(
+              sql`strpos(f_unaccent(lower(${menuItems.name} || ' ' || COALESCE(${menuItems.description}, ''))), ${normalized}) = 0`,
+            );
+          }
+        }
+      }
 
       const origin = filters.location
         ? sql`ST_SetSRID(
@@ -127,22 +179,26 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
         );
       }
 
-      const distance = cosineDistance(menuItems.embedding, filters.embedding);
+      const distance = filters.embedding
+        ? cosineDistance(menuItems.embedding, filters.embedding)
+        : undefined;
       const columns = {
         menuItemId: menuItems.id,
         merchantId: merchants.id,
         merchantSlug: merchants.slug,
         merchantName: merchants.name,
+        categoryName: menuCategories.name,
         name: menuItems.name,
         description: menuItems.description,
         priceCents: menuItems.priceCents,
+        tags: menuItems.tags,
         scoreSum: menuItems.scoreSum,
         reviewCount: menuItems.reviewCount,
         adjustedScore: adjustedProductScore.mapWith(Number),
         // NULL <=> vector da NULL: el plato sin embedding no tiene distancia.
-        cosineDistance: distance.mapWith((value: unknown) =>
-          value === null ? null : Number(value),
-        ),
+        cosineDistance: distance
+          ? distance.mapWith((value: unknown) => (value === null ? null : Number(value)))
+          : sql<number | null>`NULL::float8`,
         ...(origin && {
           distanceMeters: sql<number>`
             round(ST_Distance((${merchants.location}::geography), ${origin}))::int
@@ -157,8 +213,10 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
           .innerJoin(menuCategories, eq(menuCategories.id, menuItems.categoryId))
           .where(and(...conditions, ...where));
 
-      const hasText = filters.text.length > 0;
-      const tsQuery = anyWordTsQuery(filters.text);
+      const lexicalText = filters.lexicalText ?? filters.text;
+      const hasLexical = lexicalText.length > 0;
+      const hasFuzzy = filters.text.length > 0;
+      const tsQuery = anyWordTsQuery(lexicalText);
       // El plato también se encuentra por su categoría (#276: "hamburgesa" → categoría
       // "Hamburguesas"), pero una coincidencia en el nombre vale más que una en la categoría.
       const textRank = sql`(
@@ -170,18 +228,27 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
         ${CATEGORY_WEIGHT_TRIGRAM}::float8 * ${trigramSimilarity(filters.text, sql`${menuCategories.name}`)}
       )`;
 
+      if (!distance && !hasLexical && !hasFuzzy) {
+        const lexical = await search([])
+          .orderBy(desc(adjustedProductScore), menuItems.id)
+          .limit(filters.candidateLimit);
+        return { semantic: [], lexical, fuzzy: [] };
+      }
+
       const [semantic, lexical, fuzzy] = await Promise.all([
-        search([isNotNull(menuItems.embedding)])
-          .orderBy(distance, desc(adjustedProductScore), menuItems.id)
-          .limit(filters.candidateLimit),
-        hasText
+        distance
+          ? search([isNotNull(menuItems.embedding)])
+              .orderBy(distance, desc(adjustedProductScore), menuItems.id)
+              .limit(filters.candidateLimit)
+          : Promise.resolve([]),
+        hasLexical
           ? search([
               sql`(${menuItems.searchTsv} @@ ${tsQuery} OR ${menuCategories.searchTsv} @@ ${tsQuery})`,
             ])
               .orderBy(desc(textRank), desc(adjustedProductScore), menuItems.id)
               .limit(filters.candidateLimit)
           : Promise.resolve([]),
-        hasText
+        hasFuzzy
           ? search([gte(similarity, TRIGRAM_MIN_SIMILARITY)])
               .orderBy(desc(similarity), desc(adjustedProductScore), menuItems.id)
               .limit(filters.candidateLimit)
@@ -215,7 +282,24 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
     async findAvailableByMerchant(
       merchantId: string,
       limit: number,
+      category?: string,
+      dietaryTags?: readonly string[],
     ): Promise<MenuAssistantMenuItem[]> {
+      const normalizedCategory = category ? normalizeSearchText(category) : '';
+      const conditions: SQL[] = [
+        eq(merchants.id, merchantId),
+        eq(merchants.active, true),
+        isNull(menuItems.archivedAt),
+        eq(menuItems.available, true),
+      ];
+      if (normalizedCategory.length > 0) {
+        conditions.push(
+          sql`(${menuCategories.searchTsv} @@ ${anyWordTsQuery(normalizedCategory)} OR ${gte(trigramSimilarity(normalizedCategory, sql`${menuCategories.name}`), TRIGRAM_MIN_SIMILARITY)})`,
+        );
+      }
+      if (dietaryTags?.length) {
+        conditions.push(arrayContains(menuItems.tags, [...dietaryTags]));
+      }
       return db
         .select({
           menuItemId: menuItems.id,
@@ -223,6 +307,7 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
           name: menuItems.name,
           description: menuItems.description,
           priceCents: menuItems.priceCents,
+          tags: menuItems.tags,
           scoreSum: menuItems.scoreSum,
           reviewCount: menuItems.reviewCount,
           adjustedScore: adjustedProductScore.mapWith(Number),
@@ -230,14 +315,7 @@ export function createMenuAssistantRepository(db: Pick<Db, 'select'>) {
         .from(menuItems)
         .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
         .innerJoin(menuCategories, eq(menuCategories.id, menuItems.categoryId))
-        .where(
-          and(
-            eq(merchants.id, merchantId),
-            eq(merchants.active, true),
-            isNull(menuItems.archivedAt),
-            eq(menuItems.available, true),
-          ),
-        )
+        .where(and(...conditions))
         .orderBy(menuCategories.sortOrder, menuItems.sortOrder, menuItems.id)
         .limit(limit);
     },

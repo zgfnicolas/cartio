@@ -1,6 +1,6 @@
 import type { AssistantRecommendationCard, AssistantSearchCriteria } from '@cartio/shared';
 
-import { formatPriceRange } from '@/lib/merchant-labels';
+import { MENU_ITEM_TAG_LABELS, formatPriceRange } from '@/lib/merchant-labels';
 import {
   DAY_OF_WEEK_LABELS,
   MERCHANT_PAYMENT_METHOD_LABELS,
@@ -8,6 +8,12 @@ import {
   formatPriceArs,
   formatScore,
 } from '@/lib/merchant-profile/format';
+import {
+  MEAL_TIME_LABELS,
+  REVIEW_TAG_LABELS,
+  SERVICE_MODE_LABELS,
+  WAIT_TIME_LABELS,
+} from '@/lib/merchant-profile/review-format';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 
 // El servidor manda códigos y filtros verificados, nunca frases (RN-30). Acá se arma el texto con
@@ -18,6 +24,8 @@ const SUBJECTS = {
   merchant: 'comercios',
   reviews: 'reseñas',
   merchant_info: 'un comercio',
+  reward: 'recompensas',
+  compare: 'comercios para comparar',
 } as const satisfies Record<AssistantSearchCriteria['kind'], string>;
 
 // Plural de cada tipo: "Busqué heladerías", o "platos en heladerías" cuando se piden platos.
@@ -34,7 +42,18 @@ const SORT_PHRASES = {
   price_desc: 'ordenados del más caro al más barato',
   score: 'ordenados por puntaje',
   distance: 'ordenados por cercanía',
+  popularity: 'ordenados por popularidad',
+  novelty: 'priorizando los nuevos',
+  wait_time: 'ordenados por menor espera',
 } as const satisfies Record<NonNullable<AssistantSearchCriteria['sort']>, string>;
+
+const OCCASION_CRITERIA_PHRASES = {
+  solo: 'para ir solo',
+  couple: 'para ir en pareja',
+  family: 'para ir en familia',
+  friends: 'para ir con amigos',
+  work: 'para trabajar',
+} as const satisfies Record<NonNullable<AssistantSearchCriteria['occasion']>, string>;
 
 function joinList(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
@@ -75,8 +94,20 @@ export function formatCriteria(criteria: AssistantSearchCriteria | undefined): s
   const parts: string[] = [subject];
 
   if (criteria.kind !== 'merchant' && typePlural) parts.push(`en ${typePlural}`);
+  if (criteria.dietaryTags && criteria.dietaryTags.length > 0) {
+    parts.push(
+      `con opciones ${joinList(
+        criteria.dietaryTags.map((tag) =>
+          tag === 'gluten_free' ? 'sin TACC' : MENU_ITEM_TAG_LABELS[tag].toLocaleLowerCase('es-AR'),
+        ),
+      )}`,
+    );
+  }
   const price = pricePhrase(criteria);
   if (price) parts.push(price);
+  if (criteria.maxSpendPerPersonCents !== undefined) {
+    parts.push(`de hasta ${formatPriceArs(criteria.maxSpendPerPersonCents)} por persona`);
+  }
   if (criteria.priceRanges) {
     parts.push(`de rango ${criteria.priceRanges.map(formatPriceRange).join(' o ')}`);
   }
@@ -91,6 +122,22 @@ export function formatCriteria(criteria: AssistantSearchCriteria | undefined): s
   if (criteria.paymentMethods) {
     parts.push(
       `que aceptan ${joinList(criteria.paymentMethods.map((m) => MERCHANT_PAYMENT_METHOD_LABELS[m].toLocaleLowerCase('es-AR')))}`,
+    );
+  }
+  if (criteria.hasReward) parts.push('con recompensas activas');
+  if (criteria.isNew) parts.push('nuevos en Cartio');
+  if (criteria.occasion) parts.push(OCCASION_CRITERIA_PHRASES[criteria.occasion]);
+  if (criteria.mealTime) {
+    parts.push(`para ${MEAL_TIME_LABELS[criteria.mealTime].toLocaleLowerCase('es-AR')}`);
+  }
+  if (criteria.serviceMode) {
+    parts.push(
+      `con modalidad ${SERVICE_MODE_LABELS[criteria.serviceMode].toLocaleLowerCase('es-AR')}`,
+    );
+  }
+  if (criteria.maxWaitTime) {
+    parts.push(
+      `con espera de ${WAIT_TIME_LABELS[criteria.maxWaitTime].toLocaleLowerCase('es-AR')}`,
     );
   }
   if (criteria.at) parts.push(momentPhrase(criteria.at));
@@ -144,6 +191,89 @@ export function formatHighlights(card: AssistantRecommendationCard): HighlightIt
         break;
       case 'match':
         items.push({ key: highlight, text: 'Coincide con lo que pediste' });
+        break;
+      case 'dietary': {
+        // RN-30: si la tarjeta cita un plato puntual, valida solo contra sus propias etiquetas.
+        const tags =
+          card.menuItem !== undefined
+            ? (card.menuItem.tags ?? [])
+            : (card.signals?.dietaryTags ?? []);
+        if (tags.length > 0) {
+          items.push({
+            key: highlight,
+            text: tags.map((tag) => MENU_ITEM_TAG_LABELS[tag]).join(' · '),
+          });
+        }
+        break;
+      }
+      case 'ambience':
+        if (card.signals?.ambienceScore !== undefined && card.signals.ambienceScore >= 4) {
+          items.push({
+            key: highlight,
+            text: `Ambiente ${formatScore(card.signals.ambienceScore)}`,
+          });
+        }
+        break;
+      case 'service':
+        if (card.signals?.serviceScore !== undefined && card.signals.serviceScore >= 4) {
+          items.push({
+            key: highlight,
+            text: `Atención ${formatScore(card.signals.serviceScore)}`,
+          });
+        }
+        break;
+      case 'speed':
+        if (
+          card.signals?.typicalWaitTime === 'under_10' ||
+          card.signals?.typicalWaitTime === 'from_10_to_20'
+        ) {
+          items.push({
+            key: highlight,
+            text: `Espera: ${WAIT_TIME_LABELS[card.signals.typicalWaitTime]}`,
+          });
+        }
+        break;
+      case 'value':
+        if (card.signals?.valueScore !== undefined && card.signals.valueScore >= 4) {
+          items.push({
+            key: highlight,
+            text: `Precio-calidad ${formatScore(card.signals.valueScore)}`,
+          });
+        }
+        break;
+      case 'portions':
+        if (card.signals?.verifiedTags?.includes('generous_portions')) {
+          items.push({ key: highlight, text: REVIEW_TAG_LABELS.generous_portions });
+        }
+        break;
+      case 'family':
+        if (card.signals?.verifiedTags?.includes('family_friendly')) {
+          items.push({ key: highlight, text: REVIEW_TAG_LABELS.family_friendly });
+        }
+        break;
+      case 'work':
+        if (card.signals?.verifiedTags?.includes('work_friendly')) {
+          items.push({ key: highlight, text: REVIEW_TAG_LABELS.work_friendly });
+        }
+        break;
+      case 'reward':
+        if (card.signals?.featuredReward) {
+          const { name, stampCost } = card.signals.featuredReward;
+          items.push({
+            key: highlight,
+            text: `Recompensa: ${name} (${stampCost} ${stampCost === 1 ? 'sello' : 'sellos'})`,
+          });
+        }
+        break;
+      case 'popular':
+        if ((card.signals?.recentReviews90d ?? 0) >= 5) {
+          items.push({ key: highlight, text: 'Muy elegido recientemente' });
+        }
+        break;
+      case 'new':
+        if (card.isNew === true) {
+          items.push({ key: highlight, text: 'Nuevo en Cartio' });
+        }
         break;
     }
   }

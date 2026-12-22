@@ -9,16 +9,19 @@ import {
   openingHours,
   reviews,
 } from '../../src/db/schema/index.ts';
+import { createAssistantCatalogRepository } from '../../src/modules/assistant/assistant-catalog.repository.ts';
+import { createAssistantCatalogService } from '../../src/modules/assistant/assistant-catalog.service.ts';
 import { createAssistantSearchService } from '../../src/modules/assistant/assistant-search.service.ts';
 import {
   createAssistantTools,
   type AssistantToolName,
-  type AssistantToolServices,
 } from '../../src/modules/assistant/assistant-tools.ts';
 import { createMenuAssistantRepository } from '../../src/modules/menu/menu-assistant.repository.ts';
 import { createMenuAssistantService } from '../../src/modules/menu/menu-assistant.service.ts';
 import { createMerchantAssistantRepository } from '../../src/modules/merchants/merchants-assistant.repository.ts';
 import { createMerchantAssistantService } from '../../src/modules/merchants/merchants-assistant.service.ts';
+import { createRedemptionsAssistantRepository } from '../../src/modules/redemptions/redemptions-assistant.repository.ts';
+import { createRedemptionsAssistantService } from '../../src/modules/redemptions/redemptions-assistant.service.ts';
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
 import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
@@ -115,17 +118,20 @@ function setupTools(onToolError: (tool: AssistantToolName, error: unknown) => vo
     repository: createReviewsAssistantRepository(db),
     embedQuery: () => Promise.resolve(queryVector),
   });
+  const redemptionService = createRedemptionsAssistantService({
+    repository: createRedemptionsAssistantRepository(db),
+  });
+  const catalogService = createAssistantCatalogService({
+    repository: createAssistantCatalogRepository(db),
+  });
   const searchService = createAssistantSearchService({
     menu: menuService,
     merchants: merchantService,
+    reviews: reviewService,
+    redemptions: redemptionService,
+    catalog: catalogService,
   });
-  const services: AssistantToolServices = {
-    ...searchService,
-    searchReviews: reviewService.search.bind(reviewService),
-    getMerchantProfile: merchantService.getPublicSummary.bind(merchantService),
-    getMerchantMenu: menuService.getAvailableByMerchant.bind(menuService),
-  };
-  return createAssistantTools(services, { onToolError });
+  return createAssistantTools(searchService, { onToolError });
 }
 
 describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () => {
@@ -174,7 +180,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     });
 
     const tools = setupTools();
-    const response = await tools.execute('search_menu_items', {
+    const response = await tools.execute('search_dishes', {
       query: 'asado',
       maxPriceCents: 6000,
       limit: 1,
@@ -182,7 +188,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
 
     expect(response).toMatchObject({
       ok: true,
-      tool: 'search_menu_items',
+      tool: 'search_dishes',
       result: {
         results: [
           {
@@ -226,7 +232,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
       'search_merchants',
       {
         query: 'café',
-        type: 'cafe',
+        types: ['cafe'],
         openNow: true,
         near: true,
         limit: 5,
@@ -265,7 +271,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
 
     const response = await setupTools().execute(
       'search_merchants',
-      { query: 'café', type: 'cafe', near: false, limit: 5 },
+      { query: 'café', types: ['cafe'], near: false, limit: 5 },
       { location: { longitude: -58.834, latitude: -27.467 } },
     );
 
@@ -321,13 +327,12 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     }
     const tools = setupTools();
     const search = async (filters: Record<string, unknown>) => {
-      const response = await tools.execute('search_menu_items', {
+      const response = await tools.execute('search_dishes', {
         query: 'asado',
         limit: 10,
         ...filters,
       });
-      if (!response.ok || response.tool !== 'search_menu_items')
-        throw new Error('falló la búsqueda');
+      if (!response.ok || response.tool !== 'search_dishes') throw new Error('falló la búsqueda');
       return response.result.results;
     };
 
@@ -336,7 +341,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
       services: ['wifi'],
       paymentMethods: ['debit'],
       priceRanges: [1, 2],
-      type: 'restaurant',
+      types: ['restaurant'],
     });
     expect(sundayNight.map((row) => row.merchantName)).toEqual(['Parrilla abierta de noche']);
     expect(sundayNight[0]?.merchant).toMatchObject({
@@ -379,13 +384,13 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     }
 
     const response = await setupTools().execute(
-      'search_menu_items',
+      'search_dishes',
       { query: 'asado', near: true, services: ['wifi'] },
       { location: { longitude: -58.834, latitude: -27.467 } },
     );
 
-    expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
-    if (response.ok && response.tool === 'search_menu_items') {
+    expect(response).toMatchObject({ ok: true, tool: 'search_dishes' });
+    if (response.ok && response.tool === 'search_dishes') {
       expect(response.result.results.map((row) => row.merchantName)).toEqual(['Cerca']);
     }
   });
@@ -399,13 +404,13 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     await createTestMenuItem(far.id, { name: 'Asado de tira', embedding: queryVector });
 
     const response = await setupTools().execute(
-      'search_menu_items',
+      'search_dishes',
       { query: 'asado', near: false, services: ['wifi'] },
       { location: { longitude: -58.834, latitude: -27.467 } },
     );
 
-    expect(response).toMatchObject({ ok: true, tool: 'search_menu_items' });
-    if (response.ok && response.tool === 'search_menu_items') {
+    expect(response).toMatchObject({ ok: true, tool: 'search_dishes' });
+    if (response.ok && response.tool === 'search_dishes') {
       expect(response.result.results.map((row) => row.merchantName)).toEqual(['Lejos']);
       expect(response.result.results[0]?.distanceMeters).toBeGreaterThan(10_000);
     }
@@ -445,7 +450,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     const merchant = await createTestMerchant({ services: ['wifi'] });
     await createTestMenuItem(merchant.id, { name: 'Asado de tira', embedding: queryVector });
 
-    const response = await setupTools().execute('search_menu_items', {
+    const response = await setupTools().execute('search_dishes', {
       query: 'asado',
       services: ['parking'],
     });
@@ -457,7 +462,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     const tools = setupTools();
 
     expect(
-      await tools.execute('search_menu_items', {
+      await tools.execute('search_dishes', {
         query: 'asado',
         at: { day: 9, time: '21:00' },
       }),
@@ -467,7 +472,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     ).toEqual({ ok: false, error: 'invalid_arguments' });
   });
 
-  it('rn42 defensa en profundidad: search_reviews no entrega datos personales de una reseña', async () => {
+  it('rn42 defensa en profundidad: search_review_insights no entrega datos personales de una reseña', async () => {
     const merchant = await createTestMerchant({ name: 'Comercio visible' });
     const personal = ['juan.perez@gmail.com', '11-5555-1234', '35.123.456'];
     await createTestReview(merchant.id, {
@@ -477,9 +482,14 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
       ),
     });
 
-    const response = await setupTools().execute('search_reviews', { query: 'asado', limit: 5 });
+    const response = await setupTools().execute('search_review_insights', {
+      query: 'asado',
+      limit: 5,
+    });
 
-    if (!response.ok || response.tool !== 'search_reviews') throw new Error('Falta la respuesta');
+    if (!response.ok || response.tool !== 'search_review_insights') {
+      throw new Error('Falta la respuesta');
+    }
     expect(response.result.results).toHaveLength(1);
     const text = JSON.stringify(response);
     for (const value of personal) expect(text).not.toContain(value);
@@ -505,14 +515,14 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     });
     await createTestReview(inactiveMerchant.id);
 
-    const response = await setupTools().execute('search_reviews', {
+    const response = await setupTools().execute('search_review_insights', {
       query: 'asado',
       limit: 5,
     });
 
     expect(response).toMatchObject({
       ok: true,
-      tool: 'search_reviews',
+      tool: 'search_review_insights',
       result: {
         results: [
           {
@@ -524,7 +534,7 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
         ],
       },
     });
-    if (response.ok && response.tool === 'search_reviews') {
+    if (response.ok && response.tool === 'search_review_insights') {
       expect(response.result.results[0]?.excerpt).toHaveLength(300);
       expect(response.result.results[0]).not.toHaveProperty('customerId');
       expect(response.result.results[0]).not.toHaveProperty('visitId');
@@ -543,13 +553,13 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
     await createTestMenuItem(merchant.id, { name: 'Agotado', available: false });
     await createTestMenuItem(merchant.id, { name: 'Archivado', archivedAt: now() });
 
-    const response = await setupTools().execute('get_merchant', {
+    const response = await setupTools().execute('get_merchant_details', {
       merchantId: merchant.id,
     });
 
     expect(response).toMatchObject({
       ok: true,
-      tool: 'get_merchant',
+      tool: 'get_merchant_details',
       result: {
         result: {
           merchantId: merchant.id,
@@ -560,14 +570,63 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
         },
       },
     });
-    if (response.ok && response.tool === 'get_merchant') {
+    if (response.ok && response.tool === 'get_merchant_details') {
       expect(response.result.result).not.toHaveProperty('location');
       expect(response.result.result).not.toHaveProperty('phone');
     }
 
     const inactiveMerchant = await createTestMerchant({ active: false });
     await expect(
-      setupTools().execute('get_merchant', { merchantId: inactiveMerchant.id }),
-    ).resolves.toEqual({ ok: true, tool: 'get_merchant', result: { result: null } });
+      setupTools().execute('get_merchant_details', { merchantId: inactiveMerchant.id }),
+    ).resolves.toEqual({ ok: true, tool: 'get_merchant_details', result: { result: null } });
+  });
+
+  it('lista la carta filtrada con get_menu y compara comercios activos con compare_merchants', async () => {
+    const first = await createTestMerchant({ name: 'Bodegón Uno', scoreSum: 18, reviewCount: 4 });
+    const second = await createTestMerchant({ name: 'Bodegón Dos', scoreSum: 15, reviewCount: 4 });
+    const inactive = await createTestMerchant({ name: 'Bodegón Inactivo', active: false });
+    await createTestMenuItem(first.id, {
+      name: 'Fainá vegana',
+      tags: ['vegan'],
+      available: true,
+    });
+    await createTestMenuItem(first.id, {
+      name: 'Milanesa clásica',
+      tags: [],
+      available: true,
+    });
+    const tools = setupTools();
+
+    const menuResponse = await tools.execute('get_menu', {
+      merchantId: first.id,
+      dietaryTags: ['vegan'],
+    });
+    expect(menuResponse).toMatchObject({
+      ok: true,
+      tool: 'get_menu',
+      result: {
+        result: {
+          merchantId: first.id,
+          menuItems: [{ name: 'Fainá vegana', tags: ['vegan'] }],
+        },
+      },
+    });
+
+    const compareResponse = await tools.execute('compare_merchants', {
+      merchantIds: [first.id, second.id, inactive.id],
+    });
+    expect(compareResponse).toMatchObject({
+      ok: true,
+      tool: 'compare_merchants',
+      result: {
+        truncated: false,
+      },
+    });
+    if (compareResponse.ok && compareResponse.tool === 'compare_merchants') {
+      expect(compareResponse.result.merchants.map((entry) => entry.profile.merchantId)).toEqual([
+        first.id,
+        second.id,
+      ]);
+    }
   });
 });
