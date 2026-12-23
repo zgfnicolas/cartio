@@ -3,7 +3,11 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 import { createAssistantDeadline } from './assistant-loop.deadline.ts';
 import { createLoopTools, type LoopToolState } from './assistant-loop.tools.ts';
-import type { AssistantToolExecution, AssistantToolExecutor } from './assistant-tools.ts';
+import {
+  searchDishesToolInputSchema,
+  type AssistantToolExecution,
+  type AssistantToolExecutor,
+} from './assistant-tools.ts';
 
 const usage = {
   inputTokens: { total: 3, noCache: 3, cacheRead: undefined, cacheWrite: undefined },
@@ -169,6 +173,19 @@ describe('createLoopTools', () => {
     expect(execute.mock.calls[0]?.[1]).toEqual({ query: 'milanesa' });
   });
 
+  it('rn30 un sort que llega como objeto se ejecuta como arreglo de uno (#360)', async () => {
+    const { execute } = await run({
+      steps: [
+        toolCalls([search({ query: 'pizza', sort: { by: 'score', direction: 'desc' } })]),
+        done,
+      ],
+    });
+    expect(execute.mock.calls[0]?.[1]).toEqual({
+      query: 'pizza',
+      sort: [{ by: 'score', direction: 'desc' }],
+    });
+  });
+
   it('rn31 solo se ejecutan dos llamadas por ronda: la tercera es tool_limit y no cuenta', async () => {
     const { state, execute, progress } = await run({
       steps: [
@@ -203,6 +220,22 @@ describe('createLoopTools', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(state.toolResults).toEqual([{ ok: false, error: 'invalid_arguments' }]);
     expect(state.toolFailures).toBe(false);
+  });
+
+  it('rn30 un sort string no se envuelve y el esquema Zod del ejecutor lo rechaza (#360)', async () => {
+    const { state, execute } = await run({
+      steps: [toolCalls([search({ query: 'pizza', sort: 'score' })]), done],
+      execute: (name, args) => {
+        void name;
+        return Promise.resolve(
+          searchDishesToolInputSchema.safeParse(args).success
+            ? menuResult(120)
+            : { ok: false, error: 'invalid_arguments' },
+        );
+      },
+    });
+    expect(execute.mock.calls[0]?.[1]).toEqual({ query: 'pizza', sort: 'score' });
+    expect(state.toolResults).toEqual([{ ok: false, error: 'invalid_arguments' }]);
   });
 
   it('argumentos demasiado largos no llegan al ejecutor', async () => {

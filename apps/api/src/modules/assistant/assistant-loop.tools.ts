@@ -12,7 +12,7 @@ import {
   MAX_TOOL_RESULT_BYTES,
   serializeToolResult,
 } from './assistant-loop.rules.ts';
-import { ASSISTANT_MODEL_TOOL_SCHEMAS, dropNullProperties } from './assistant-tools.schema.ts';
+import { ASSISTANT_MODEL_TOOL_SCHEMAS, normalizeModelArguments } from './assistant-tools.schema.ts';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
   type AssistantToolExecution,
@@ -204,7 +204,7 @@ export function createLoopTools({
     };
     if (invalid) return failure(invalid);
     if (!name) return failure('unknown_tool');
-    const args = dropNullProperties(rawArgs);
+    const args = normalizeModelArguments(name, rawArgs);
     if (byteLength(JSON.stringify(args) ?? '') > MAX_ARGUMENT_BYTES) {
       return failure('invalid_arguments');
     }

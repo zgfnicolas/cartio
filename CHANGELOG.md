@@ -25,6 +25,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - Plan del asistente agéntico (`#320`): `docs/plans/2026-12-20_ai-agent.md` define el spec 19 (AI SDK, catálogo completo de datos, comprensión de la consulta, ranking, repreguntas, cadena de proveedores gratuitos, memoria y anonimización) y sus 14 tickets. Solo documentación.
 - Documentación del modo portfolio (`#318`): `docs/deployment.md` explica cómo dejar la API de producción siempre despierta dentro del plan gratuito de Render (suspender `cartio-api-dev`, monitor externo sobre `/api/health/ready`, control de las 750 horas), cómo volver al modo normal y qué no garantiza.
 
+### Corregido
+- Llamadas a herramientas rechazadas por el proveedor (`#360`, RN-30): con un solo criterio, el modelo mandaba `sort` o `soft` como objeto y Groq rechazaba la llamada con un 400 `tool_use_failed`, lo que obligaba a reintentar con el modelo de respaldo. El esquema del modelo acepta el objeto suelto y el servidor lo envuelve en un arreglo antes de validar; el Zod de las herramientas no cambia. El eval de cobertura aclara que su runner por defecto es el asistente de producción y que `EVAL_RUNNER=ai-sdk` es la prueba técnica de #321.
+
 ## [0.2.0-beta.6] - 2026-12-20
 
 Solo documentación: sin cambios de código, de la API ni de la base de datos.
