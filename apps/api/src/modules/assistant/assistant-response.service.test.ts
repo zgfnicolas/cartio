@@ -1005,3 +1005,376 @@ describe('tarjeta con el progreso de sellos (#334, RN-06, RN-30)', () => {
     expect(serialized).not.toContain(REWARD_NEAR);
   });
 });
+
+describe('respuesta del servidor cuando el modelo se abstiene con resultados (#360)', () => {
+  const MERCHANT_C = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';
+  const MERCHANT_D = '07070707-0707-4707-8707-070707070707';
+  const MENU_B = '18181818-1818-4818-8818-181818181818';
+  const MENU_C = '29292929-2929-4929-8929-292929292929';
+
+  const spec = (overrides: Record<string, unknown> = {}) =>
+    assistantQuerySpecSchema.parse({
+      target: 'merchant',
+      keywords: [],
+      entities: [],
+      hard: {},
+      exclude: {},
+      soft: [],
+      sort: [],
+      ambiguity: [],
+      ...overrides,
+    });
+
+  const favorite = (merchantId: string, name: string) => ({
+    merchantId,
+    slug: name.toLowerCase().replaceAll(' ', '-'),
+    name,
+    typeSlug: 'cafe' as const,
+    averageScore: 4.5,
+    reviewCount: 8,
+    isNew: false,
+    adjustedScore: 4.3,
+    openNow: true,
+  });
+
+  const dish = (menuItemId: string, merchantId: string, name: string, categoryName: string) => ({
+    menuItemId,
+    merchantId,
+    merchantSlug: `comercio-${merchantId.slice(0, 4)}`,
+    merchantName: `Comercio ${merchantId.slice(0, 4)}`,
+    categoryName,
+    name,
+    description: null,
+    priceCents: 2500,
+    averageScore: 4.5,
+    reviewCount: 8,
+    isNew: false,
+    adjustedScore: 4.3,
+    similarity: 0.8,
+  });
+
+  const favorites: AssistantToolExecution = {
+    ok: true,
+    tool: 'my_favorites',
+    result: {
+      results: [
+        favorite(MERCHANT_A, 'Helados Yasí'),
+        favorite(MERCHANT_B, 'Casa Lapacho'),
+        favorite(MERCHANT_C, 'Gelato Litoral'),
+        favorite(MERCHANT_D, 'La Espiga'),
+      ],
+    },
+  };
+
+  it('rn30 con my_favorites arma hasta 3 tarjetas en el orden de la herramienta y lo marca', () => {
+    const result = buildAssistantPresentation({
+      question: 'mis comercios favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [favorites],
+      plan: spec({ hard: { scope: 'mine' } }),
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event !== 'reply') return;
+    expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+      MERCHANT_A,
+      MERCHANT_B,
+      MERCHANT_C,
+    ]);
+    expect(result.answeredByServer).toBe(true);
+    expect(result.data.message).toBe('Soy la IA de Cartio. Encontré estas opciones para vos.');
+    expect(JSON.stringify(result.data)).not.toContain('answeredByServer');
+  });
+
+  it('rn30 con un pedido solo de filtros recomienda los platos con su menuItemId', () => {
+    const result = buildAssistantPresentation({
+      question: 'algo vegano en mis favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [
+        {
+          ok: true,
+          tool: 'search_dishes',
+          result: { results: [dish(MENU_B, MERCHANT_A, 'Cookie vegana de avena', 'Panadería')] },
+        },
+      ],
+      plan: spec({ target: 'dish', hard: { dietaryTags: ['vegan'], scope: 'mine' } }),
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event !== 'reply') return;
+    expect(result.data.recommendations[0]?.menuItem?.menuItemId).toBe(MENU_B);
+    expect(result.answeredByServer).toBe(true);
+  });
+
+  it('rn30 con palabras clave solo cuenta los resultados que las contienen, también por categoría', () => {
+    const result = buildAssistantPresentation({
+      question: 'una pizza barata',
+      answer: modelAnswer([], false),
+      toolResults: [
+        {
+          ok: true,
+          tool: 'search_dishes',
+          result: {
+            results: [
+              dish(MENU_A, MERCHANT_A, 'Empanada de carne', 'Empanadas'),
+              dish(MENU_B, MERCHANT_B, 'Calabresa', 'Pizzas'),
+              dish(MENU_C, MERCHANT_C, 'Pizza de muzzarella', 'Al horno'),
+            ],
+          },
+        },
+      ],
+      plan: spec({ target: 'dish', keywords: ['pizza'] }),
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event !== 'reply') return;
+    expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([
+      MERCHANT_B,
+      MERCHANT_C,
+    ]);
+  });
+
+  it('rn30 si ningún resultado contiene la palabra clave, la abstención se mantiene', () => {
+    const result = buildAssistantPresentation({
+      question: '¿dónde hay sushi?',
+      answer: modelAnswer([], false),
+      toolResults: [
+        {
+          ok: true,
+          tool: 'search_dishes',
+          result: { results: [dish(MENU_A, MERCHANT_A, 'Empanada de carne', 'Empanadas')] },
+        },
+      ],
+      plan: spec({ target: 'dish', keywords: ['sushi'] }),
+    });
+
+    expect(result.event).toBe('abstention');
+  });
+
+  it('rn30 sin plan la abstención del modelo se mantiene aunque haya resultados', () => {
+    const result = buildAssistantPresentation({
+      question: 'mis comercios favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [favorites],
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: { message: 'No encontré eso en Cartio' },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+
+  it('rn30 los textos fijos de ubicación y de datos propios no cambian', () => {
+    const plan = spec({ hard: { scope: 'mine' } });
+    const location = buildAssistantPresentation({
+      question: 'cerca mío',
+      answer: modelAnswer([], false),
+      toolResults: [favorites, { ok: false, error: 'location_unavailable' }],
+      plan,
+    });
+    const personal = buildAssistantPresentation({
+      question: 'mis favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [{ ok: false, error: 'no_personal_data' }],
+      plan,
+    });
+
+    expect(location.event === 'abstention' && location.data.reason).toBe('location_required');
+    expect(personal.event === 'abstention' && personal.data.reason).toBe('no_personal_data');
+  });
+
+  const dishes = (...results: ReturnType<typeof dish>[]): AssistantToolExecution => ({
+    ok: true,
+    tool: 'search_dishes',
+    result: { results },
+  });
+  const ids = (result: ReturnType<typeof buildAssistantPresentation>) =>
+    result.event === 'reply' ? result.data.recommendations.map(({ merchantId }) => merchantId) : [];
+
+  it('rn30 con un plan sin ningún criterio la abstención se mantiene', () => {
+    const result = buildAssistantPresentation({
+      question: 'recomendame algo',
+      answer: modelAnswer([], false),
+      toolResults: [favorites],
+      plan: spec({ hard: { scope: 'all', openNow: false } }),
+    });
+
+    expect(result.event).toBe('abstention');
+  });
+
+  it('rn30 un comercio nombrado que no está en los resultados mantiene la abstención', () => {
+    const result = buildAssistantPresentation({
+      question: '¿qué tiene Sushi Club?',
+      answer: modelAnswer([], false),
+      toolResults: [favorites],
+      plan: spec({ entities: [{ kind: 'merchant', text: 'Sushi Club' }] }),
+    });
+
+    expect(result.event).toBe('abstention');
+  });
+
+  it('rn30 un comercio nombrado que sí está en los resultados se recomienda', () => {
+    const result = buildAssistantPresentation({
+      question: '¿qué tal Gelato Litoral?',
+      answer: modelAnswer([], false),
+      toolResults: [favorites],
+      plan: spec({ entities: [{ kind: 'merchant', text: 'gelato litoral' }] }),
+    });
+
+    expect(ids(result)).toEqual([MERCHANT_C]);
+  });
+
+  it('rn30 la palabra clave cuenta al comienzo de una palabra, sin tildes y en singular o plural', () => {
+    const plan = (keyword: string) => spec({ target: 'dish', keywords: [keyword] });
+    const results = [
+      dishes(
+        dish(MENU_A, MERCHANT_A, 'Ensalada César', 'Ensaladas'),
+        dish(MENU_B, MERCHANT_B, 'Empanada de carne', 'Al horno'),
+        dish(MENU_C, MERCHANT_C, 'Café con leche', 'Cafetería'),
+      ),
+    ];
+    const run = (keyword: string) =>
+      ids(
+        buildAssistantPresentation({
+          question: keyword,
+          answer: modelAnswer([], false),
+          toolResults: results,
+          plan: plan(keyword),
+        }),
+      );
+
+    expect(run('sal')).toEqual([]);
+    expect(run('empanadas')).toEqual([MERCHANT_B]);
+    expect(run('cafe')).toEqual([MERCHANT_C]);
+  });
+
+  it('rn30 una sola tarjeta por comercio aunque traiga varios platos suyos', () => {
+    const result = buildAssistantPresentation({
+      question: 'algo vegano',
+      answer: modelAnswer([], false),
+      toolResults: [
+        dishes(
+          dish(MENU_A, MERCHANT_A, 'Cookie vegana', 'Panadería'),
+          dish(MENU_B, MERCHANT_A, 'Budín vegano', 'Panadería'),
+          dish(MENU_C, MERCHANT_B, 'Pan de campo', 'Panadería'),
+        ),
+      ],
+      plan: spec({ target: 'dish', hard: { dietaryTags: ['vegan'] } }),
+    });
+
+    expect(ids(result)).toEqual([MERCHANT_A, MERCHANT_B]);
+  });
+
+  it('rn30 manda la última búsqueda: si quedó vacía, la abstención se mantiene', () => {
+    const result = buildAssistantPresentation({
+      question: 'mis comercios favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [favorites, { ok: true, tool: 'my_favorites', result: { results: [] } }],
+      plan: spec({ hard: { scope: 'mine' } }),
+    });
+
+    expect(result.event).toBe('abstention');
+  });
+
+  it('rn30 una herramienta que no recomienda (get_menu) no arma tarjetas y no tapa la búsqueda anterior', () => {
+    const menu: AssistantToolExecution = {
+      ok: true,
+      tool: 'get_menu',
+      result: { merchantId: MERCHANT_A, categories: [] },
+    } as unknown as AssistantToolExecution;
+    const plan = spec({ hard: { scope: 'mine' } });
+
+    const onlyMenu = buildAssistantPresentation({
+      question: 'mis favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [menu],
+      plan,
+    });
+    const afterSearch = buildAssistantPresentation({
+      question: 'mis favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [favorites, menu],
+      plan,
+    });
+
+    expect(onlyMenu.event).toBe('abstention');
+    expect(ids(afterSearch)).toEqual([MERCHANT_A, MERCHANT_B, MERCHANT_C]);
+  });
+
+  it('rn30 también arma tarjetas con search_merchants, my_stamps y find_rewards', () => {
+    const merchants: AssistantToolExecution = {
+      ok: true,
+      tool: 'search_merchants',
+      result: { results: [favorite(MERCHANT_B, 'Casa Lapacho')] },
+    };
+    const stamps: AssistantToolExecution = {
+      ok: true,
+      tool: 'my_stamps',
+      result: {
+        results: [
+          {
+            merchantId: MERCHANT_C,
+            merchantSlug: 'gelato-litoral',
+            merchantName: 'Gelato Litoral',
+            merchantTypeSlug: 'ice_cream_shop',
+            balance: 3,
+            expiringSoon: 0,
+            nextExpirationAt: null,
+            rewards: [],
+          },
+        ],
+      },
+    };
+    const rewards: AssistantToolExecution = {
+      ok: true,
+      tool: 'find_rewards',
+      result: {
+        results: [
+          {
+            rewardId: '3a3a3a3a-3a3a-43a3-83a3-3a3a3a3a3a3a',
+            name: 'Café gratis',
+            description: null,
+            stampCost: 5,
+            merchantId: MERCHANT_D,
+            merchantSlug: 'la-espiga',
+            merchantName: 'La Espiga',
+            merchantTypeSlug: 'bakery',
+            menuItemId: MENU_A,
+            menuItemName: 'Café',
+            menuItemPriceCents: 2000,
+            categoryName: 'Cafetería',
+          },
+        ],
+      },
+    };
+    const run = (execution: AssistantToolExecution, plan: ReturnType<typeof spec>) =>
+      ids(
+        buildAssistantPresentation({
+          question: 'x',
+          answer: modelAnswer([], false),
+          toolResults: [execution],
+          plan,
+        }),
+      );
+
+    expect(run(merchants, spec({ hard: { openNow: true } }))).toEqual([MERCHANT_B]);
+    expect(run(stamps, spec({ target: 'reward', hard: { scope: 'mine' } }))).toEqual([MERCHANT_C]);
+    expect(run(rewards, spec({ target: 'reward', keywords: ['cafe'] }))).toEqual([MERCHANT_D]);
+  });
+
+  it('rn30 si el modelo responde, sus recomendaciones mandan y no se marca answeredByServer', () => {
+    const result = buildAssistantPresentation({
+      question: 'mis comercios favoritos',
+      answer: modelAnswer([{ merchantId: MERCHANT_D, reviewIds: [] }]),
+      toolResults: [favorites],
+      plan: spec({ hard: { scope: 'mine' } }),
+    });
+
+    expect(result.event).toBe('reply');
+    if (result.event !== 'reply') return;
+    expect(result.data.recommendations.map(({ merchantId }) => merchantId)).toEqual([MERCHANT_D]);
+    expect(result.answeredByServer).toBeUndefined();
+  });
+});

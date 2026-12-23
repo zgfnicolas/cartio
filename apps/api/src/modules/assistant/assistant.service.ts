@@ -315,6 +315,20 @@ async function runAndComplete(
   await recordMemory(dependencies, customerId, input, result, exceptions);
   await recordFacts(dependencies, customerId, input, result, exceptions);
 
+  if (presentation.event === 'reply' && presentation.answeredByServer) {
+    // RN-30 (#360): el modelo se abstuvo con resultados y las tarjetas salieron de la búsqueda del servidor.
+    dependencies.logger.warn(
+      {
+        event: 'assistant.answered_by_server',
+        customerId,
+        tools: result.toolsUsed,
+        rounds: result.rounds,
+        recommendations: presentation.data.recommendations.length,
+      },
+      'El modelo se abstuvo con resultados y respondió el servidor',
+    );
+  }
+
   if (presentation.invalidCitations) {
     dependencies.logger.warn(
       {

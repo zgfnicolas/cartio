@@ -272,6 +272,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
           `answerable=${run.answer.answerable}`,
           `recomendaciones del modelo=${run.answer.recommendations.length}`,
           `citas inválidas=${presentation.invalidCitations}`,
+          `respuesta del servidor=${presentation.event === 'reply' && presentation.answeredByServer === true}`,
           `herramientas: ${
             run.toolResults
               .map((execution) =>
