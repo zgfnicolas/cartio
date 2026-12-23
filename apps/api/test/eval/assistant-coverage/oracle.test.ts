@@ -2,7 +2,9 @@
 // pregunta se puede responder (o que no, si se espera abstención) con los datos del seed, y que el
 // oráculo no da conjuntos triviales. Si el seed cambia y una pregunta queda sin respuesta, falla acá.
 import { describe, expect, it } from 'vitest';
+import { DEMO_CUSTOMER } from '../../../src/db/seed/catalog/people.ts';
 import { generateSeed } from '../../../src/db/seed/generate.ts';
+import { seedId } from '../../../src/db/seed/ids.ts';
 import { acceptable, buildWorld, distanceMeters } from './oracle.ts';
 import { coverageQuestions } from './questions/index.ts';
 import { MIN_QUESTIONS_PER_DIMENSION, VARIABLE_DIMENSIONS } from './types.ts';
@@ -94,5 +96,57 @@ describe('preguntas del eval de cobertura', () => {
     expect(distanceMeters(a, b)).toBeCloseTo(distanceMeters(b, a), 6);
     expect(distanceMeters(a, b)).toBeGreaterThan(1_000);
     expect(distanceMeters(a, b)).toBeLessThan(2_000);
+  });
+});
+
+describe('datos del propio cliente de demo (#334, RN-06, RN-24)', () => {
+  const ana = seedId(`user:${DEMO_CUSTOMER}`);
+  const activeIds = new Set(world.merchants.keys());
+  const merchantIds = (personal: 'mine' | 'with_stamps') =>
+    acceptable(world, { hard: { target: 'merchant', personal } }).merchantIds;
+
+  it('rn24 los favoritos y los sellos del oráculo son solo del cliente de demo y de comercios activos', () => {
+    const expectedFavorites = seed.favorites
+      .filter((row) => row.customerId === ana && activeIds.has(row.merchantId))
+      .map((row) => row.merchantId);
+
+    expect(world.customer.favoriteIds.size).toBeGreaterThan(0);
+    expect(new Set(expectedFavorites)).toEqual(world.customer.favoriteIds);
+    for (const id of [...world.customer.favoriteIds, ...world.customer.stampMerchantIds]) {
+      expect(activeIds.has(id)).toBe(true);
+    }
+  });
+
+  it('rn06 un comercio cuenta con sellos solo si tiene alguno vigente: sin canjear, sin vencer y sin anular', () => {
+    const valid = new Set(
+      seed.stamps
+        .filter(
+          (row) =>
+            row.customerId === ana &&
+            !row.redemptionId &&
+            !row.voidedAt &&
+            new Date(row.expiresAt) > world.now &&
+            activeIds.has(row.merchantId),
+        )
+        .map((row) => row.merchantId),
+    );
+
+    expect(world.customer.stampMerchantIds.size).toBeGreaterThan(0);
+    expect(world.customer.stampMerchantIds).toEqual(valid);
+    expect(merchantIds('with_stamps')).toEqual(valid);
+  });
+
+  it('mine es la unión de favoritos y comercios con sellos, y se combina con los demás filtros', () => {
+    const union = new Set([...world.customer.favoriteIds, ...world.customer.stampMerchantIds]);
+    expect(merchantIds('mine')).toEqual(union);
+
+    const cafes = acceptable(world, {
+      hard: { target: 'merchant', personal: 'mine', types: ['cafe'] },
+    }).merchantIds;
+    for (const id of cafes) {
+      expect(union.has(id)).toBe(true);
+      expect(world.merchants.get(id)?.type).toBe('cafe');
+    }
+    expect(cafes.size).toBeLessThanOrEqual(union.size);
   });
 });

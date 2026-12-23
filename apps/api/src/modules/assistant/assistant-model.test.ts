@@ -114,6 +114,9 @@ describe('createAssistantModels', () => {
       compareMerchants: () => Promise.resolve({ merchants: [], truncated: false }),
       findRewards: () => Promise.resolve({ results: [] }),
       resolvePlace: () => Promise.resolve({ matches: [] }),
+      listMyMerchantIds: () => Promise.resolve([]),
+      listMyFavorites: () => Promise.resolve({ results: [] }),
+      listMyStamps: () => Promise.resolve({ results: [] }),
       listVocabulary: () =>
         Promise.resolve({ vocabulary: DEFAULT_AGENT_VOCABULARY, truncated: false }),
     });

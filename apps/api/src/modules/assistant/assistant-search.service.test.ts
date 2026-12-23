@@ -198,7 +198,10 @@ function setup(eligible: string[] | undefined = [MERCHANT_A, MERCHANT_B]) {
 
   const redemptions = {
     findActiveRewards: vi.fn().mockResolvedValue({ results: [] }),
+    listCustomerStampCards: vi.fn().mockResolvedValue({ cards: [] }),
+    listStampMerchantIds: vi.fn().mockResolvedValue([]),
   };
+  const favorites = { listActiveMerchantIds: vi.fn().mockResolvedValue([] as string[]) };
 
   const catalog = {
     getMerchantInsights: vi.fn().mockResolvedValue({
@@ -222,8 +225,16 @@ function setup(eligible: string[] | undefined = [MERCHANT_A, MERCHANT_B]) {
     merchants,
     reviews,
     redemptions,
+    favorites,
     catalog,
-    service: createAssistantSearchService({ menu, merchants, reviews, redemptions, catalog }),
+    service: createAssistantSearchService({
+      menu,
+      merchants,
+      reviews,
+      redemptions,
+      favorites,
+      catalog,
+    }),
   };
 }
 
@@ -466,5 +477,120 @@ describe('createAssistantSearchService (#332)', () => {
     const details = await service.getMerchantDetails(MERCHANT_A);
     expect(details?.menuTruncated).toBe(true);
     expect(Buffer.byteLength(JSON.stringify(details), 'utf8')).toBeLessThanOrEqual(6_144);
+  });
+});
+
+describe('datos del propio cliente en la búsqueda (#334, RN-30)', () => {
+  const CUSTOMER = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
+  const FAVORITE = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1';
+  const STAMPED = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
+
+  it('rn30 listMyMerchantIds une favoritos y sellos sin repetir, favoritos primero', async () => {
+    const { favorites, redemptions, service } = setup();
+    favorites.listActiveMerchantIds.mockResolvedValue([FAVORITE, STAMPED]);
+    redemptions.listStampMerchantIds.mockResolvedValue([STAMPED, MERCHANT_A]);
+
+    await expect(service.listMyMerchantIds(CUSTOMER)).resolves.toEqual([
+      FAVORITE,
+      STAMPED,
+      MERCHANT_A,
+    ]);
+    expect(favorites.listActiveMerchantIds).toHaveBeenCalledWith(CUSTOMER);
+    expect(redemptions.listStampMerchantIds).toHaveBeenCalledWith(CUSTOMER);
+  });
+
+  it('rn30 searchDishes con restrictToMerchantIds los pasa como comercios elegibles', async () => {
+    const { merchants, service } = setup();
+
+    await service.searchDishes(
+      { query: 'vegano', near: false, openNow: false, limit: 5 },
+      undefined,
+      [FAVORITE],
+    );
+    expect(merchants.findEligibleMerchantIds).toHaveBeenCalledWith(
+      expect.objectContaining({ eligibleMerchantIds: [FAVORITE] }),
+      undefined,
+    );
+
+    await service.searchDishes(
+      { query: 'vegano', near: false, openNow: false, limit: 5 },
+      undefined,
+    );
+    const lastFilters = merchants.findEligibleMerchantIds.mock.lastCall?.[0] as object;
+    expect(lastFilters).not.toHaveProperty('eligibleMerchantIds');
+  });
+
+  it('rn30 searchMerchants con restrictToMerchantIds lo cruza con los insights, nunca los pisa', async () => {
+    const { merchants, service } = setup();
+
+    await service.searchMerchants({ near: false, openNow: false, limit: 5 }, undefined, [FAVORITE]);
+    expect(merchants.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eligibleMerchantIds: [FAVORITE] }),
+      undefined,
+    );
+
+    await service.searchMerchants({ near: false, openNow: false, limit: 5 }, undefined, []);
+    expect(merchants.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eligibleMerchantIds: [] }),
+      undefined,
+    );
+  });
+
+  it('rn30 listMyFavorites no busca si el cliente no tiene favoritos', async () => {
+    const { favorites, merchants, service } = setup();
+    favorites.listActiveMerchantIds.mockResolvedValue([]);
+    merchants.search.mockClear();
+
+    await expect(
+      service.listMyFavorites(CUSTOMER, { openNow: false, limit: 5 }, undefined),
+    ).resolves.toEqual({ results: [] });
+    expect(merchants.search).not.toHaveBeenCalled();
+  });
+
+  it('rn30 listMyFavorites busca solo entre los favoritos del cliente', async () => {
+    const { favorites, merchants, service } = setup();
+    favorites.listActiveMerchantIds.mockResolvedValue([MERCHANT_A]);
+
+    const { results } = await service.listMyFavorites(
+      CUSTOMER,
+      { openNow: true, types: ['restaurant'], limit: 3 },
+      undefined,
+    );
+
+    expect(favorites.listActiveMerchantIds).toHaveBeenCalledWith(CUSTOMER);
+    expect(merchants.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        eligibleMerchantIds: [MERCHANT_A],
+        openNow: true,
+        types: ['restaurant'],
+      }),
+      undefined,
+    );
+    expect(results.map((result) => result.merchantId)).toEqual([MERCHANT_A]);
+  });
+
+  it('rn06 listMyStamps pasa el cliente de la sesión y el plazo al servicio de cartones', async () => {
+    const { redemptions, service } = setup();
+    const card = {
+      merchantId: STAMPED,
+      merchantSlug: 'cafe',
+      merchantName: 'Café',
+      merchantTypeSlug: 'cafe',
+      balance: 4,
+      expiringSoon: 1,
+      nextExpirationAt: '2027-01-10T15:00:00.000Z',
+      rewards: [],
+    };
+    redemptions.listCustomerStampCards.mockResolvedValue({ cards: [card] });
+
+    await expect(
+      service.listMyStamps(CUSTOMER, { merchantId: STAMPED, expiringWithinDays: 15, limit: 4 }),
+    ).resolves.toEqual({ results: [card] });
+    expect(redemptions.listCustomerStampCards).toHaveBeenCalledWith({
+      customerId: CUSTOMER,
+      merchantId: STAMPED,
+      withinDays: 15,
+      limit: 4,
+    });
   });
 });

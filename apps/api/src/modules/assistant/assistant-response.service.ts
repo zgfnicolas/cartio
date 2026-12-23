@@ -22,12 +22,14 @@ import type {
   AssistantMenuItemResult,
   AssistantReviewResult,
   AssistantRewardResult,
+  AssistantStampCardResult,
   AssistantToolExecution,
 } from './assistant-tools.ts';
 
 const REPLY_MESSAGE = 'Soy la IA de Cartio. Encontré estas opciones para vos.';
 const ABSTENTION_MESSAGE = 'No encontré eso en Cartio';
 const LOCATION_REQUIRED_MESSAGE = 'Necesito tu ubicación para buscar cerca tuyo';
+const NO_PERSONAL_DATA_MESSAGE = 'Todavía no tenés comercios favoritos ni sellos en Cartio';
 // Texto fijo del servidor: lo relajado nunca se presenta como si cumpliera lo pedido (#333, RN-30).
 const RELAXED_REPLY_MESSAGE = 'No encontré todo lo que pediste. Esto es lo más cercano.';
 
@@ -142,6 +144,38 @@ function merchantEvidenceFromReward(result: AssistantRewardResult): MerchantEvid
   };
 }
 
+// El cartón del propio cliente (#334, RN-06): perfil público y el avance hacia la recompensa más
+// cercana. Los números salen del servidor; la web arma la frase (RN-30).
+function merchantEvidenceFromStampCard(card: AssistantStampCardResult): MerchantEvidence {
+  const nearest = card.rewards.reduce<AssistantStampCardResult['rewards'][number] | undefined>(
+    (best, reward) =>
+      best === undefined ||
+      reward.stampsNeeded < best.stampsNeeded ||
+      (reward.stampsNeeded === best.stampsNeeded && reward.stampCost < best.stampCost)
+        ? reward
+        : best,
+    undefined,
+  );
+  return {
+    merchantId: card.merchantId,
+    slug: card.merchantSlug,
+    name: card.merchantName,
+    href: `/comercios/${encodeURIComponent(card.merchantSlug)}`,
+    typeSlug: card.merchantTypeSlug,
+    ...(nearest && {
+      signals: {
+        featuredReward: { name: nearest.name, stampCost: nearest.stampCost },
+        stampProgress: {
+          balance: card.balance,
+          rewardName: nearest.name,
+          stampsNeeded: nearest.stampsNeeded,
+          expiringSoon: card.expiringSoon,
+        },
+      },
+    }),
+  };
+}
+
 function mergeSignals(
   existing: AssistantRecommendationSignals | undefined,
   incoming: AssistantRecommendationSignals | undefined,
@@ -208,6 +242,7 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
     if (!execution.ok) continue;
     switch (execution.tool) {
       case 'search_merchants':
+      case 'my_favorites':
         for (const result of execution.result.results) {
           addMerchant(evidence, merchantEvidenceFromSearch(result));
         }
@@ -292,6 +327,11 @@ function collectEvidence(toolResults: readonly AssistantToolExecution[]): Eviden
               },
             });
           }
+        }
+        break;
+      case 'my_stamps':
+        for (const card of execution.result.results) {
+          addMerchant(evidence, merchantEvidenceFromStampCard(card));
         }
         break;
       case 'resolve_place':
@@ -410,6 +450,10 @@ function hasLocationUnavailable(toolResults: readonly AssistantToolExecution[]):
   );
 }
 
+function hasNoPersonalData(toolResults: readonly AssistantToolExecution[]): boolean {
+  return toolResults.some((execution) => !execution.ok && execution.error === 'no_personal_data');
+}
+
 function abstention(discardedRecommendations: number): AssistantPresentation {
   return {
     event: 'abstention',
@@ -486,6 +530,15 @@ export function buildAssistantPresentation({
       return {
         event: 'abstention',
         data: { message: LOCATION_REQUIRED_MESSAGE, reason: 'location_required' },
+        invalidCitations: false,
+        discardedRecommendations: 0,
+      };
+    }
+    // #334: texto fijo del servidor; no depende de lo que diga el modelo.
+    if (hasNoPersonalData(toolResults)) {
+      return {
+        event: 'abstention',
+        data: { message: NO_PERSONAL_DATA_MESSAGE, reason: 'no_personal_data' },
         invalidCitations: false,
         discardedRecommendations: 0,
       };

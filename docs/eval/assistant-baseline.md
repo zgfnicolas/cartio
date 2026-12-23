@@ -8,11 +8,11 @@ Medida del asistente que hay hoy (bucle propio sobre Groq, sin AI SDK), con el e
 |---|---|
 | Fecha | 2026-12-20 |
 | Modelo | `openai/gpt-oss-120b` (respaldo `openai/gpt-oss-20b`) en Groq, capa gratuita |
-| Subconjunto | `smoke`: 34 de las 251 preguntas, al menos una por dimensión |
+| Subconjunto | `smoke`: 37 de las 278 preguntas, al menos una por dimensión |
 | "Ahora" | domingo 2026-12-13 15:00 (Argentina) |
 | Duración y costo | 16 minutos, 85.492 tokens (2.514 por pregunta), 0 errores del proveedor |
 
-La corrida completa (251 preguntas) son unos 630.000 tokens, no los 1,5 millones que se estimaron al planificar: con unos 200.000 por día de la capa gratuita, entra en 4 días por tandas con `EVAL_ONLY`. **Falta correrla**: esta línea de base es la del `smoke`.
+La corrida completa (278 preguntas; las 7 de `personal`, #334, y las de #327 a #333 se miden al cierre del spec) son unos 630.000 tokens, no los 1,5 millones que se estimaron al planificar: con unos 200.000 por día de la capa gratuita, entra en 4 días por tandas con `EVAL_ONLY`. **Falta correrla**: esta línea de base es la del `smoke`.
 
 ## Resultado total (34 preguntas)
 
@@ -55,7 +55,7 @@ Con una o dos preguntas por dimensión, **el porcentaje por dimensión no signif
 ```powershell
 cd <raíz del repositorio>
 $env:LLM_API_KEY = Read-Host "Clave de Groq"
-$env:EVAL_SUBSET = "smoke"   # sin esta variable corre las 251
+$env:EVAL_SUBSET = "smoke"   # sin esta variable corre las 278
 npm run eval:coverage -w apps/api
 Remove-Item Env:LLM_API_KEY
 ```

@@ -2,7 +2,9 @@
 // por el asistente, qué comercios y platos cumplen lo que pide una pregunta. Reusa las reglas puras
 // del dominio (puntaje ajustado RN-15, "abierto ahora" RN-40 y RN-41) en vez de reescribirlas.
 import { adjustedScore, globalAverage, toScoreSummary } from '@cartio/shared';
+import { DEMO_CUSTOMER } from '../../../src/db/seed/catalog/people.ts';
 import { BUSINESS_TZ, type SeedData } from '../../../src/db/seed/generate.ts';
+import { seedId } from '../../../src/db/seed/ids.ts';
 import {
   resolveOpenAtWeekMinute,
   type AssistantMoment,
@@ -36,6 +38,8 @@ const RECENT_REVIEW_DAYS = 90;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const DEFAULT_IDEAL_SIZE = 3;
+/** Ventana de "por vencer" de `my_stamps` (#334, RN-06). */
+export const EXPIRING_STAMP_DAYS = 30;
 
 const ASPECTS: readonly ReviewAspect[] = [
   'food',
@@ -88,8 +92,18 @@ export type DishFacts = {
   adjustedScore: number;
 };
 
+/** Lo que el cliente de demo tiene en Cartio (#334): solo comercios activos (RN-24). */
+export type CustomerFacts = {
+  favoriteIds: ReadonlySet<string>;
+  /** Comercios donde tiene al menos un sello vigente: sin canjear, sin vencer y de visitas no anuladas (RN-06). */
+  stampMerchantIds: ReadonlySet<string>;
+  /** Comercios con algún sello vigente que vence dentro de `EXPIRING_STAMP_DAYS` días. */
+  expiringStampMerchantIds: ReadonlySet<string>;
+};
+
 export type World = {
   now: Date;
+  customer: CustomerFacts;
   merchants: ReadonlyMap<string, MerchantFacts>;
   dishes: readonly DishFacts[];
 };
@@ -254,7 +268,33 @@ export function buildWorld(seed: SeedData, now: Date): World {
     };
   });
 
-  return { now, merchants, dishes };
+  const customerId = seedId(`user:${DEMO_CUSTOMER}`);
+  // Sellos vigentes del cliente de demo (RN-06): sin canjear, sin vencer y de visitas no anuladas.
+  const validStamps = seed.stamps.filter(
+    (row) =>
+      row.customerId === customerId &&
+      merchants.has(row.merchantId) &&
+      !row.redemptionId &&
+      !row.voidedAt &&
+      row.expiresAt !== undefined &&
+      new Date(row.expiresAt) > now,
+  );
+  const expiringBefore = now.getTime() + EXPIRING_STAMP_DAYS * MS_PER_DAY;
+  const customer: CustomerFacts = {
+    favoriteIds: new Set(
+      seed.favorites
+        .filter((row) => row.customerId === customerId && merchants.has(row.merchantId))
+        .map((row) => row.merchantId),
+    ),
+    stampMerchantIds: new Set(validStamps.map((row) => row.merchantId)),
+    expiringStampMerchantIds: new Set(
+      validStamps
+        .filter((row) => new Date(row.expiresAt).getTime() <= expiringBefore)
+        .map((row) => row.merchantId),
+    ),
+  };
+
+  return { now, customer, merchants, dishes };
 }
 
 export function distanceMeters(from: MerchantLocation, to: MerchantLocation): number {
@@ -286,6 +326,17 @@ function openAt(world: World, merchant: MerchantFacts, moment: AssistantMoment |
 const hasAny = (text: string, keywords: readonly string[] | undefined) =>
   keywords === undefined || keywords.some((keyword) => text.includes(normalizeForEval(keyword)));
 
+function isPersonal(
+  customer: CustomerFacts,
+  merchantId: string,
+  personal: HardSpec['personal'],
+): boolean {
+  if (personal === undefined) return true;
+  if (personal === 'with_stamps') return customer.stampMerchantIds.has(merchantId);
+  if (personal === 'expiring_stamps') return customer.expiringStampMerchantIds.has(merchantId);
+  return customer.favoriteIds.has(merchantId) || customer.stampMerchantIds.has(merchantId);
+}
+
 function merchantPasses(
   world: World,
   merchant: MerchantFacts,
@@ -295,6 +346,7 @@ function merchantPasses(
 ): boolean {
   const wantsOpen = hard.openNow === true || hard.at !== undefined;
   return (
+    isPersonal(world.customer, merchant.id, hard.personal) &&
     (hard.types === undefined || hard.types.includes(merchant.type)) &&
     !(exclude?.types ?? []).includes(merchant.type) &&
     hasAny(merchant.nameNormalized, hard.merchantNameKeywords) &&

@@ -72,6 +72,8 @@ function countToolResults(results: AssistantLoopResult['toolResults']): number {
       case 'search_merchants':
       case 'search_review_insights':
       case 'find_rewards':
+      case 'my_favorites':
+      case 'my_stamps':
         return count + execution.result.results.length;
       case 'get_merchant_details':
       case 'get_menu':
@@ -254,6 +256,8 @@ async function runAndComplete(
   const memory = await loadMemory(dependencies, customerId);
   const facts = memory.enabled ? await loadFacts(dependencies, customerId, input.question) : [];
   const result = await dependencies.loop.run(input, deadline.signal, callbacks.onProgress, {
+    // #334: el id de la sesión, nunca uno que venga en la pregunta.
+    customerId,
     contextBlock,
     allowClarification,
     ...(dependencies.memory && {

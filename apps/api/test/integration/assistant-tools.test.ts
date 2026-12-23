@@ -2,12 +2,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../../src/db/client.ts';
 import {
+  favorites,
   menuCategories,
   menuItems,
   merchantTypes,
   type merchants,
   openingHours,
   reviews,
+  rewards,
 } from '../../src/db/schema/index.ts';
 import { createAssistantCatalogRepository } from '../../src/modules/assistant/assistant-catalog.repository.ts';
 import { createAssistantCatalogService } from '../../src/modules/assistant/assistant-catalog.service.ts';
@@ -21,10 +23,12 @@ import { createMenuAssistantService } from '../../src/modules/menu/menu-assistan
 import { createMerchantAssistantRepository } from '../../src/modules/merchants/merchants-assistant.repository.ts';
 import { createMerchantAssistantService } from '../../src/modules/merchants/merchants-assistant.service.ts';
 import { createRedemptionsAssistantRepository } from '../../src/modules/redemptions/redemptions-assistant.repository.ts';
+import { createMerchantFavoritesRepository } from '../../src/modules/merchants/merchants-favorites.repository.ts';
+import { createMerchantFavoritesService } from '../../src/modules/merchants/merchants-favorites.service.ts';
 import { createRedemptionsAssistantService } from '../../src/modules/redemptions/redemptions-assistant.service.ts';
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
-import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+import { createMerchant, createStamp, createUser, createVisit } from '../support/fixtures.ts';
 import { redactedReview } from './redacted-columns.ts';
 
 const db = createDb(inject('databaseUrl'));
@@ -124,11 +128,17 @@ function setupTools(onToolError: (tool: AssistantToolName, error: unknown) => vo
   const catalogService = createAssistantCatalogService({
     repository: createAssistantCatalogRepository(db),
   });
+  // Solo se leen los ids de favoritos del cliente de la sesión (#334); sin sesión no se consulta.
+  const favorites = createMerchantFavoritesService({
+    repository: createMerchantFavoritesRepository(db),
+    storage: { publicUrl: (path: string) => path },
+  });
   const searchService = createAssistantSearchService({
     menu: menuService,
     merchants: merchantService,
     reviews: reviewService,
     redemptions: redemptionService,
+    favorites,
     catalog: catalogService,
   });
   return createAssistantTools(searchService, { onToolError });
@@ -628,5 +638,157 @@ describe('herramientas del asistente en PostgreSQL con pgvector y PostGIS', () =
         second.id,
       ]);
     }
+  });
+});
+
+describe('herramientas personales y scope mine en PostgreSQL (#334, RN-30)', () => {
+  async function personalWorld() {
+    const customer = await createUser(db);
+    const other = await createUser(db);
+    const staff = await createUser(db, { name: 'Empleado de prueba' });
+    const favorite = await createTestMerchant({ name: 'Café Favorito' });
+    const stamped = await createTestMerchant({ name: 'Café Con Sellos' });
+    const stranger = await createTestMerchant({ name: 'Café Ajeno' });
+    const inactive = await createTestMerchant({ name: 'Café Cerrado', active: false });
+    const dishes = new Map<string, string>();
+    for (const merchant of [favorite, stamped, stranger, inactive]) {
+      await createTestMenuItem(merchant.id, { name: `Tostado vegano ${merchant.name}` });
+      dishes.set(merchant.id, merchant.name);
+    }
+    const [item] = await db
+      .select({ id: menuItems.id })
+      .from(menuItems)
+      .where(sql`${menuItems.merchantId} = ${stamped.id}`);
+    if (!item) throw new Error('No se creó el plato de prueba');
+    await db.insert(rewards).values({
+      merchantId: stamped.id,
+      menuItemId: item.id,
+      stampCost: 5,
+      name: 'Tostado gratis',
+    });
+    let day = 0;
+    async function stamp(owner: string, merchantId: string) {
+      day += 1;
+      const visit = await createVisit(db, {
+        customerId: owner,
+        merchantId,
+        staffId: staff.id,
+        businessDate: `2026-11-${String(day).padStart(2, '0')}`,
+      });
+      await createStamp(db, visit);
+    }
+    await db.insert(favorites).values([
+      { customerId: customer.id, merchantId: favorite.id },
+      { customerId: customer.id, merchantId: inactive.id },
+      { customerId: other.id, merchantId: stranger.id },
+    ]);
+    await stamp(customer.id, stamped.id);
+    await stamp(customer.id, stamped.id);
+    await stamp(other.id, stranger.id);
+    return { customer, other, favorite, stamped, stranger, inactive };
+  }
+
+  it('rn30 scope mine en search_merchants solo devuelve favoritos y comercios con sellos del cliente de la sesión', async () => {
+    const world = await personalWorld();
+    const tools = setupTools();
+
+    const mine = await tools.execute(
+      'search_merchants',
+      { scope: 'mine', limit: 10 },
+      { customerId: world.customer.id },
+    );
+    const theirs = await tools.execute(
+      'search_merchants',
+      { scope: 'mine', limit: 10 },
+      { customerId: world.other.id },
+    );
+
+    expect(mine).toMatchObject({ ok: true, tool: 'search_merchants' });
+    const ids = (execution: typeof mine) =>
+      execution.ok && execution.tool === 'search_merchants'
+        ? execution.result.results.map((row) => row.merchantId).toSorted()
+        : [];
+    expect(ids(mine)).toEqual([world.favorite.id, world.stamped.id].toSorted());
+    expect(ids(theirs)).toEqual([world.stranger.id]);
+  });
+
+  it('rn30 scope mine en search_dishes solo trae platos de los comercios del cliente y respeta los demás filtros', async () => {
+    const world = await personalWorld();
+    const tools = setupTools();
+
+    const result = await tools.execute(
+      'search_dishes',
+      { query: 'tostado vegano', scope: 'mine', limit: 10 },
+      { customerId: world.customer.id },
+    );
+
+    expect(result.ok && result.tool === 'search_dishes').toBe(true);
+    const merchantIds =
+      result.ok && result.tool === 'search_dishes'
+        ? result.result.results.map((row) => row.merchantId).toSorted()
+        : [];
+    expect(merchantIds).toEqual([world.favorite.id, world.stamped.id].toSorted());
+    expect(merchantIds).not.toContain(world.stranger.id);
+    expect(merchantIds).not.toContain(world.inactive.id);
+  });
+
+  it('rn30 scope mine sin favoritos ni sellos responde no_personal_data, y sin sesión no consulta', async () => {
+    await personalWorld();
+    const loner = await createUser(db);
+    const tools = setupTools();
+
+    await expect(
+      tools.execute('search_merchants', { scope: 'mine' }, { customerId: loner.id }),
+    ).resolves.toEqual({ ok: false, error: 'no_personal_data' });
+    await expect(tools.execute('search_merchants', { scope: 'mine' }, {})).resolves.toEqual({
+      ok: false,
+      error: 'personal_data_unavailable',
+    });
+  });
+
+  it('rn24 my_favorites trae solo los favoritos activos del cliente y no mira el customerId de los argumentos', async () => {
+    const world = await personalWorld();
+    const tools = setupTools();
+    const context = { customerId: world.customer.id };
+
+    const response = await tools.execute('my_favorites', { limit: 10 }, context);
+    expect(response).toMatchObject({ ok: true, tool: 'my_favorites' });
+    expect(
+      response.ok && response.tool === 'my_favorites'
+        ? response.result.results.map((row) => row.merchantId)
+        : [],
+    ).toEqual([world.favorite.id]);
+
+    await expect(
+      tools.execute('my_favorites', { customerId: world.other.id }, context),
+    ).resolves.toEqual({ ok: false, error: 'invalid_arguments' });
+  });
+
+  it('rn06 my_stamps devuelve el saldo y lo que falta para la recompensa, solo del cliente de la sesión', async () => {
+    const world = await personalWorld();
+    const tools = setupTools();
+
+    const mine = await tools.execute('my_stamps', {}, { customerId: world.customer.id });
+    const theirs = await tools.execute('my_stamps', {}, { customerId: world.other.id });
+
+    expect(mine).toMatchObject({
+      ok: true,
+      tool: 'my_stamps',
+      result: {
+        results: [
+          {
+            merchantId: world.stamped.id,
+            balance: 2,
+            expiringSoon: 0,
+            rewards: [{ name: 'Tostado gratis', stampCost: 5, stampsNeeded: 3 }],
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(mine)).not.toContain(world.other.id);
+    expect(theirs).toMatchObject({
+      ok: true,
+      result: { results: [{ merchantId: world.stranger.id, balance: 1 }] },
+    });
   });
 });

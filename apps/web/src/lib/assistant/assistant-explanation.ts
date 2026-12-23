@@ -199,6 +199,21 @@ export function formatOpensAt(card: AssistantRecommendationCard): string | undef
   return `Abre ${opensAt.day === 'today' ? 'hoy' : 'mañana'} a las ${opensAt.time}`;
 }
 
+export function formatStampProgress(progress: {
+  balance: number;
+  rewardName: string;
+  stampsNeeded: number;
+  expiringSoon: number;
+}): string {
+  const stamps = `${progress.balance} ${progress.balance === 1 ? 'sello' : 'sellos'}`;
+  const status =
+    progress.stampsNeeded === 0
+      ? `ya podés canjear ${progress.rewardName}`
+      : `te ${progress.stampsNeeded === 1 ? 'falta 1 sello' : `faltan ${progress.stampsNeeded} sellos`} para ${progress.rewardName}`;
+  const expiring = progress.expiringSoon > 0 ? ` · ${progress.expiringSoon} por vencer` : '';
+  return `Tenés ${stamps}: ${status}${expiring}`;
+}
+
 export type HighlightItem = { key: string; text: string; ariaLabel?: string };
 
 /**
@@ -308,7 +323,10 @@ export function formatHighlights(card: AssistantRecommendationCard): HighlightIt
         }
         break;
       case 'reward':
-        if (card.signals?.featuredReward) {
+        if (card.signals?.stampProgress) {
+          // #334: el avance del propio cartón; los números y el nombre salen del servidor (RN-30).
+          items.push({ key: highlight, text: formatStampProgress(card.signals.stampProgress) });
+        } else if (card.signals?.featuredReward) {
           const { name, stampCost } = card.signals.featuredReward;
           items.push({
             key: highlight,

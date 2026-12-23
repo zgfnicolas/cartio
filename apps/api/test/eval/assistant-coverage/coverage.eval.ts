@@ -19,7 +19,9 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb } from '../../../src/db/client.ts';
 import { merchants } from '../../../src/db/schema/index.ts';
+import { DEMO_CUSTOMER } from '../../../src/db/seed/catalog/people.ts';
 import { generateSeed } from '../../../src/db/seed/generate.ts';
+import { seedId } from '../../../src/db/seed/ids.ts';
 import { createGroqRunner, EVAL_NOW, prepareEvalDatabase, type RunnerResult } from './harness.ts';
 import { buildWorld } from './oracle.ts';
 import { coverageQuestions } from './questions/index.ts';
@@ -68,6 +70,9 @@ const world = buildWorld(
   generateSeed({ now: EVAL_NOW, passwordHashes: { demo: 'hash-demo', admin: 'hash-admin' } }),
   EVAL_NOW,
 );
+
+// Como en producción, siempre hay sesión: las herramientas personales leen los datos de este cliente (#334).
+const demoCustomerId = seedId(`user:${DEMO_CUSTOMER}`);
 
 const db = createDb(inject('databaseUrl'));
 
@@ -137,7 +142,7 @@ describe.skipIf(!apiKey)('eval de cobertura del asistente con el proveedor real'
         const tokenPause = ((previous.tokens || 3_000) / tokensPerMinute) * 60_000;
         await sleep(Math.max(pauseMs, tokenPause));
       }
-      const result = await runner.ask(question);
+      const result = await runner.ask({ ...question, customerId: demoCustomerId });
       // Con un 429 que sigue después de reintentar (o con un `retry-after` largo) la cuota se agotó:
       // no es un resultado del asistente. Se corta y se informa qué falta correr.
       if (result.errorReason === 'provider_rate_limited') {

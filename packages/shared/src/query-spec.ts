@@ -26,6 +26,14 @@ export const QUERY_SPEC_TARGETS = [
 export const querySpecTargetSchema = z.enum(QUERY_SPEC_TARGETS);
 export type QuerySpecTarget = z.infer<typeof querySpecTargetSchema>;
 
+/**
+ * Alcance de la búsqueda (#334): `mine` la limita a los comercios del propio cliente (favoritos y
+ * donde tiene sellos). El servidor resuelve los ids con la sesión; el modelo nunca los manda.
+ */
+export const QUERY_SPEC_SCOPES = ['all', 'mine'] as const;
+export const querySpecScopeSchema = z.enum(QUERY_SPEC_SCOPES);
+export type QuerySpecScope = z.infer<typeof querySpecScopeSchema>;
+
 export const QUERY_SPEC_ENTITY_KINDS = ['merchant', 'dish', 'category', 'place'] as const;
 export const querySpecEntityKindSchema = z.enum(QUERY_SPEC_ENTITY_KINDS);
 export type QuerySpecEntityKind = z.infer<typeof querySpecEntityKindSchema>;
@@ -133,6 +141,7 @@ export const querySpecHardSchema = z.strictObject({
   maxWaitTime: waitTimeSchema.optional(),
   hasReward: z.boolean().optional(),
   isNew: z.boolean().optional(),
+  scope: querySpecScopeSchema.optional(),
 });
 export type QuerySpecHard = z.infer<typeof querySpecHardSchema>;
 

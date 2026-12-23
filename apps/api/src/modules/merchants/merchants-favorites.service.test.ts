@@ -4,6 +4,7 @@ import type {
   MerchantFavoritesRepository,
 } from './merchants-favorites.repository.ts';
 import {
+  ASSISTANT_FAVORITES_LIMIT,
   createMerchantFavoritesService,
   FavoriteCustomerNotFoundError,
   FavoriteMerchantNotFoundError,
@@ -56,6 +57,9 @@ function setup(
     listActiveByCustomer: vi
       .fn<MerchantFavoritesRepository['listActiveByCustomer']>()
       .mockResolvedValue(options.rows ?? [makeRow()]),
+    listActiveMerchantIds: vi
+      .fn<MerchantFavoritesRepository['listActiveMerchantIds']>()
+      .mockResolvedValue([]),
     transaction: <T>(operation: (transaction: FavoriteTransaction) => Promise<T>) => operation(tx),
     remove: vi.fn<MerchantFavoritesRepository['remove']>().mockResolvedValue(undefined),
   };
@@ -70,6 +74,27 @@ function setup(
   });
   return { service, repository, tx, storage };
 }
+
+describe('favoritos del cliente para el asistente (#334)', () => {
+  it('rn24 pide los ids del propio cliente con el tope del asistente y devuelve solo ids', async () => {
+    const { service, repository } = setup();
+    repository.listActiveMerchantIds.mockResolvedValue([merchantId]);
+
+    const ids = await service.listActiveMerchantIds(customerId);
+
+    expect(ids).toEqual([merchantId]);
+    expect(repository.listActiveMerchantIds).toHaveBeenCalledExactlyOnceWith(
+      customerId,
+      ASSISTANT_FAVORITES_LIMIT,
+    );
+  });
+
+  it('rn24 sin favoritos devuelve una lista vacía', async () => {
+    const { service } = setup();
+
+    expect(await service.listActiveMerchantIds(customerId)).toEqual([]);
+  });
+});
 
 describe('favoritos del cliente', () => {
   it('rn14 marca como Nuevo con menos de 3 reseñas, calcula Puntuación desde 3 y resuelve imágenes', async () => {

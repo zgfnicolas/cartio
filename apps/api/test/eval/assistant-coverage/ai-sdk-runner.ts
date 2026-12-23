@@ -123,6 +123,7 @@ export function createAiSdkRunner(
             execute: async (input: unknown) => {
               const execution = await tools.execute(definition.name, input, {
                 ...(location && { location }),
+                ...(question.customerId && { customerId: question.customerId }),
               });
               executions.push(execution);
               return execution;

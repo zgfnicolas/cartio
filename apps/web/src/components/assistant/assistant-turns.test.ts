@@ -70,6 +70,7 @@ describe('searchSummary', () => {
       'Buscó en cartas, comparaciones y recompensas',
     ],
     [['resolve_place', 'list_vocabulary'], 'Buscó en zonas y el catálogo'],
+    [['my_favorites', 'my_stamps'], 'Buscó en tus favoritos y tus sellos'],
   ] as const)('con %j dice "%s"', (tools, expected) => {
     expect(searchSummary(tools)).toBe(expected);
   });

@@ -510,7 +510,11 @@ describe('createAssistantService', () => {
       expect.objectContaining({ question: 'algo para comer' }),
       expect.any(AbortSignal),
       expect.any(Function),
-      { contextBlock: '<conversation_context>…</conversation_context>', allowClarification: false },
+      {
+        customerId: CUSTOMER_ID,
+        contextBlock: '<conversation_context>…</conversation_context>',
+        allowClarification: false,
+      },
     );
   });
 
@@ -533,6 +537,7 @@ describe('createAssistantService', () => {
 
     expect(result.presentation.event).toBe('reply');
     expect(loop.run).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), {
+      customerId: CUSTOMER_ID,
       contextBlock: undefined,
       allowClarification: true,
     });

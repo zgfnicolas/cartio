@@ -44,6 +44,7 @@ export const VARIABLE_DIMENSIONS = [
   'novelty',
   'popularity',
   'places',
+  'personal',
 ] as const;
 
 /** Preguntas que mezclan variables o miden otra habilidad: no son una variable del catálogo. */
@@ -148,6 +149,12 @@ export type HardSpec = {
   wouldReturnShare?: number;
   /** Reseñas publicadas en los últimos 90 días, como mínimo. */
   minRecentReviews?: number;
+  /**
+   * Datos del propio cliente de demo (#334): `mine` son sus favoritos activos y los comercios donde
+   * tiene sellos vigentes; `with_stamps`, solo los segundos; `expiring_stamps`, los que tienen algún sello
+   * vigente que vence en los próximos 30 días (RN-06, RN-24).
+   */
+  personal?: 'mine' | 'with_stamps' | 'expiring_stamps';
   /** Cerca de un lugar con nombre (Costanera, Peatonal Junín…), sin que la persona comparta su ubicación. */
   nearPlace?: { location: MerchantLocation; radiusMeters: number };
 };

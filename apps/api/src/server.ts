@@ -331,6 +331,7 @@ const assistantSearchService = createAssistantSearchService({
   merchants: merchantAssistantService,
   reviews: reviewsAssistantService,
   redemptions: redemptionsAssistantService,
+  favorites: favoritesService,
   catalog: assistantCatalogService,
 });
 const assistantTools = createAssistantTools(assistantSearchService, {

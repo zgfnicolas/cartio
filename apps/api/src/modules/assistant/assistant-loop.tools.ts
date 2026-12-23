@@ -44,6 +44,18 @@ export function getToolName(name: string): AssistantToolName | undefined {
   return ASSISTANT_TOOL_DEFINITIONS.find((definition) => definition.name === name)?.name;
 }
 
+/** Herramientas del propio cliente o búsquedas acotadas a sus comercios (#334). */
+function usesPersonalData(name: AssistantToolName, rawArgs: unknown): boolean {
+  if (name === 'my_favorites' || name === 'my_stamps') return true;
+  return readArgField(rawArgs, 'scope') === 'mine';
+}
+
+/** Un campo de los argumentos sin validar: el modelo puede mandar cualquier cosa. */
+function readArgField(rawArgs: unknown, key: string): unknown {
+  if (typeof rawArgs !== 'object' || rawArgs === null) return undefined;
+  return (rawArgs as Record<string, unknown>)[key];
+}
+
 function shouldExposeDistanceToModel(name: AssistantToolName, rawArgs: unknown): boolean {
   if (typeof rawArgs !== 'object' || rawArgs === null) return false;
   const record = rawArgs as Record<string, unknown>;
@@ -98,12 +110,18 @@ export function createLoopTools({
   deadline,
   state,
   onProgress,
+  customerId,
+  onPersonalData,
 }: {
   executor: AssistantToolExecutor;
   input: AssistantQueryRequest;
   deadline: AssistantDeadline;
   state: LoopToolState;
   onProgress: AssistantProgressHandler | undefined;
+  /** El cliente de la sesión (#334): lo pone el servidor; el modelo nunca lo manda ni lo ve. */
+  customerId?: string | undefined;
+  /** Se llama antes de ejecutar algo que lee datos del cliente (RN-42, RN-44). */
+  onPersonalData?: (() => void) | undefined;
 }) {
   const modelResults: ModelToolResult[] = [];
   let callIndex = 0;
@@ -192,8 +210,12 @@ export function createLoopTools({
     }
 
     deadline.assertActive();
+    if (usesPersonalData(name, args)) onPersonalData?.();
     const execution = await raceWithAssistantDeadline(
-      executor.execute(name, args, input.location ? { location: input.location } : {}),
+      executor.execute(name, args, {
+        ...(input.location && { location: input.location }),
+        ...(customerId && { customerId }),
+      }),
       deadline,
     );
     if (!execution.ok) {

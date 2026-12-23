@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assistantQuerySpecSchema } from './index.ts';
+import { assistantQuerySpecSchema, QUERY_SPEC_SCOPES } from './index.ts';
 
 const UUID_1 = '11111111-1111-4111-8111-111111111111';
 const UUID_2 = '22222222-2222-4222-8222-222222222222';
@@ -202,5 +202,25 @@ describe('assistantQuerySpecSchema (#331)', () => {
 
     assert.equal(ambiguity('¿Qué tipo de lugar buscás?'), true);
     assert.equal(ambiguity('a'.repeat(161)), false);
+  });
+});
+
+describe('scope de la búsqueda (#334)', () => {
+  it('rn30 acepta scope all o mine dentro de hard y no trae ids de comercios', () => {
+    assert.deepEqual([...QUERY_SPEC_SCOPES], ['all', 'mine']);
+    const mine = assistantQuerySpecSchema.parse({ target: 'dish', hard: { scope: 'mine' } });
+    assert.equal(mine.hard.scope, 'mine');
+    assert.equal(assistantQuerySpecSchema.parse({ target: 'dish' }).hard.scope, undefined);
+  });
+
+  it('rn30 rechaza un scope desconocido y un scope fuera de hard', () => {
+    assert.equal(
+      assistantQuerySpecSchema.safeParse({ target: 'dish', hard: { scope: 'everyone' } }).success,
+      false,
+    );
+    assert.equal(
+      assistantQuerySpecSchema.safeParse({ target: 'dish', scope: 'mine' }).success,
+      false,
+    );
   });
 });

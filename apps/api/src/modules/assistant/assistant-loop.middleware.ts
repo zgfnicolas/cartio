@@ -93,7 +93,8 @@ export function createChainLoopModel({
 }: {
   providerChain: Pick<AssistantProviderChainService, 'executeCall'>;
   deadline: AssistantDeadline;
-  allowTrainingProviders?: boolean | undefined;
+  // Una función se evalúa en cada intento: sirve cuando la privacidad cambia durante la consulta (#334).
+  allowTrainingProviders?: boolean | (() => boolean) | undefined;
   providerTimeoutMs?: number;
 }): ChainLanguageModel {
   return {
@@ -153,7 +154,10 @@ export function createChainLoopModel({
         {
           requireTools: Boolean(params.tools?.length),
           requireJsonMode: false,
-          allowTrainingProviders,
+          allowTrainingProviders:
+            typeof allowTrainingProviders === 'function'
+              ? allowTrainingProviders()
+              : allowTrainingProviders,
           signal: deadline.signal,
         },
       );

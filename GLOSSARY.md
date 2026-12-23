@@ -123,6 +123,14 @@ _Evitar_: point, seal, punto
 Las condiciones de un **Comercio** para sus **Sellos**, como el vencimiento.
 _Evitar_: loyalty card, plan de fidelidad
 
+**Mis comercios** (`mine`):
+Los **Favoritos** activos de un **Cliente** más los **Comercios** donde tiene **Sellos** vigentes. Es el alcance que el asistente usa cuando alguien pide "mis favoritos" o "mis lugares" (RN-30).
+_Evitar_: guardados, lugares frecuentes
+
+**Sello por vencer**:
+Un **Sello** vigente que vence dentro de los próximos 30 días (RN-06). El asistente lo cuenta en el avance del **Cartón** (`stampProgress`).
+_Evitar_: sello caducado (un sello vencido ya no cuenta)
+
 **Cartón** (`StampCard`):
 La vista de los **Sellos** vigentes de un **Cliente** en un **Comercio**.
 _Evitar_: tarjeta, wallet
