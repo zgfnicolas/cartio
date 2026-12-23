@@ -36,7 +36,7 @@ Además de las preferencias con clave cerrada de `#327`, el asistente recuerda *
    - **Sin índice vectorial** (criterio del issue): la búsqueda es exacta y filtrada por `customer_id`, que ya tiene índice; con un tope de unas decenas de filas por cliente, el escaneo secuencial del subconjunto es más rápido y exacto que HNSW.
 
 2. **Extracción en la misma llamada de comprensión (`#331`), sin llamadas extra:**
-   - `memoryCandidates` de `#327` suma la variante `{ kind: 'fact', text, importance, evidence, sameAs?, contradicts? }`, validada con Zod (`packages/shared/src/query-spec.ts` o donde `#327` la deje).
+   - Un campo propio `factCandidates`, separado de `memoryCandidates` de `#327` (así no se toca su parseo), con `{ text, source, importance, evidence, sameAs?, contradicts? }`, validado con Zod en `packages/shared/src/assistant-memory.ts`.
    - `text`: una frase corta en tercera persona, en español, sobre los gustos o hábitos del propio cliente.
    - `evidence`: la frase exacta de la pregunta que lo respalda, igual que en `#327`.
    - `sameAs` y `contradicts`: ids opacos de una memoria que el plan recibió (decisión 4), mutuamente excluyentes. El servidor solo acepta ids que mandó en esa misma solicitud.
@@ -110,7 +110,7 @@ Además de las preferencias con clave cerrada de `#327`, el asistente recuerda *
    - Ajustar este plan a los nombres reales que dejó `#327` (tabla, servicio, esquema de candidatos, endpoints, migración siguiente).
 
 1. **Calibración primero (`apps/api/test/eval/`) (hecha).**
-   - Pares etiquetados (unos 40: duplicados, contradicciones y temas distintos) y `eval:memory-facts` con el modelo local.
+   - Pares etiquetados (35 medidos: duplicados, contradicciones y temas distintos) y `eval:memory-facts` con el modelo local.
    - Fija `FACT_DUPLICATE_THRESHOLD` (0,97) y `FACT_RELATED_THRESHOLD` (0,90). `FACT_RECALL_MIN_SIMILARITY` se fija en la fase 4, con preguntas reales contra datos (la calibración de pares dato-dato no sirve para pregunta-dato).
    - Va primero porque, si el modelo no separa duplicados de contradicciones, el diseño de la decisión 4 cambia.
 
@@ -141,6 +141,7 @@ Además de las preferencias con clave cerrada de `#327`, el asistente recuerda *
 7. **Medición y cierre.**
    - Golden set con datos libres y corrida comparativa (decisión 9), con resultados anotados acá.
    - **Preparado (hecho):** 8 casos `f01`–`f08` en `test/eval/assistant-questions.ts` (tope de precio, abierto ahora, tipo de comercio, dato irrelevante, la pregunta manda, dato con forma de instrucción, dos datos juntos, sin dato relevante) y el interruptor `EVAL_FACTS=on|off` en `assistant.eval.ts`; el informe suma datos usados y datos nuevos por pregunta. Quedan fuera de `eval:coverage`.
+   - **Excepción al criterio de salida (decisión del usuario, 2026-12-22):** la corrida comparativa se difiere al cierre del spec. Hasta entonces el PR #358 no cumple el criterio «mejora medida» del issue; si la medición no mejora, el código se retira (decisión 3 de «Decisiones tomadas»).
    - **Pendiente:** correr las dos pasadas con `LLM_API_KEY` real (`EVAL_ONLY=fact`, una con `EVAL_FACTS=off` y otra con `on`) y anotar acá exactitud, cumplimiento de condiciones y tokens por consulta. Límite: la línea de base conserva la sección de datos en el prompt (solo omite los datos), así que mide el efecto de los datos y no el costo del prompt extra.
    - Según el resultado, PR o cierre sin merge.
 

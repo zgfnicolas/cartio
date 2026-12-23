@@ -23,7 +23,13 @@ const factColumns = {
 type FactRow = Omit<StoredFact, 'importance'> & { importance: number | null };
 
 // `importance` es obligatoria en los `fact` (check de la base); si faltara, se toma la más baja.
-const toStoredFact = (row: FactRow): StoredFact => ({ ...row, importance: row.importance ?? 1 });
+const toStoredFact = (row: FactRow): StoredFact => {
+  // `ck_assistant_memories_importance` lo hace obligatorio en los `fact`: si falta, hay datos corruptos.
+  if (row.importance === null) {
+    throw new Error('Dato libre sin importancia: el check de la base debería impedirlo');
+  }
+  return { ...row, importance: row.importance };
+};
 
 const memoryColumns = {
   id: assistantMemories.id,

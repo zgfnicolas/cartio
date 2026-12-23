@@ -135,63 +135,78 @@ describe('memoria de preferencias en PostgreSQL (RN-43)', () => {
     ).rejects.toThrow();
   });
 
-  it('rn43 los datos libres exigen embedding, importancia y largo propio y no tienen clave', async () => {
-    const vector = `[${Array.from({ length: 384 }, (_, index) => (index === 0 ? 1 : 0)).join(',')}]`;
-    const insertFact = (
-      text: string,
-      extra = '',
-      embedding: string | null = vector,
-      importance = 2,
-    ) =>
-      db.execute(
-        sql.raw(
-          `INSERT INTO assistant_memories (customer_id, kind, key, value, source, status, last_seen_day, expires_at, embedding, importance${extra ? ', ' + extra.split('=')[0] : ''})
-           VALUES ('${CUSTOMER}', 'fact', ${extra ? "'diet'" : 'NULL'}, '${text}', 'explicit', 'active', '2026-12-22', now() + interval '1 day', ${embedding ? `'${embedding}'` : 'NULL'}, ${importance}${extra ? ', ' + extra.split('=')[1] : ''})`,
-        ),
-      );
+  const unit = (index: number) =>
+    `[${Array.from({ length: 384 }, (_, position) => (position === index ? 1 : 0)).join(',')}]`;
 
-    await insertFact('Evita lugares ruidosos');
+  /** La fila se inserta con parámetros; el error del check trae el nombre del constraint en `cause`. */
+  const insertMemory = (row: {
+    kind: 'preference' | 'fact';
+    key: string | null;
+    value: string;
+    embedding?: string | null;
+    importance?: number | null;
+  }) =>
+    db.execute(
+      sql`INSERT INTO assistant_memories (customer_id, kind, key, value, source, status, last_seen_day, expires_at, embedding, importance)
+          VALUES (${CUSTOMER}, ${row.kind}, ${row.key}, ${row.value}, 'explicit', 'active', '2026-12-22', now() + interval '1 day',
+                  ${row.embedding ?? null}::vector, ${row.importance ?? null})`,
+    );
+
+  const constraintOf = async (pending: Promise<unknown>): Promise<string | undefined> => {
+    try {
+      await pending;
+    } catch (error) {
+      return (error as { cause?: { constraint?: string } }).cause?.constraint;
+    }
+    return undefined;
+  };
+
+  it('rn43 los datos libres exigen embedding, importancia y largo propio y no tienen clave', async () => {
+    const fact = (overrides: Partial<Parameters<typeof insertMemory>[0]> = {}) =>
+      insertMemory({
+        kind: 'fact',
+        key: null,
+        value: 'Evita lugares ruidosos',
+        embedding: unit(0),
+        importance: 2,
+        ...overrides,
+      });
+
+    await fact();
     // Varios datos libres parecidos conviven: no hay unicidad por valor.
-    await insertFact('Evita lugares ruidosos');
-    await expect(insertFact('Evita lugares ruidosos', '', null)).rejects.toThrow();
-    await expect(insertFact('Evita lugares ruidosos', '', vector, 4)).rejects.toThrow();
-    await expect(insertFact('corto')).rejects.toThrow();
-    await expect(insertFact('x'.repeat(161))).rejects.toThrow();
-    await expect(insertFact('Evita lugares ruidosos', 'seen_count=1')).rejects.toThrow();
+    await fact();
+    expect(await constraintOf(fact({ embedding: null }))).toBe(
+      'ck_assistant_memories_fact_embedding',
+    );
+    expect(await constraintOf(fact({ importance: 4 }))).toBe('ck_assistant_memories_importance');
+    expect(await constraintOf(fact({ value: 'corto' }))).toBe('ck_assistant_memories_value_length');
+    expect(await constraintOf(fact({ value: 'x'.repeat(161) }))).toBe(
+      'ck_assistant_memories_value_length',
+    );
+    expect(await constraintOf(fact({ key: 'diet' }))).toBe('ck_assistant_memories_key');
   });
 
   it('rn43 una preferencia no admite embedding, importancia ni quedar sin clave', async () => {
-    const vector = `[${Array.from({ length: 384 }, () => 0).join(',')}]`;
-    await expect(
-      db.execute(
-        sql.raw(
-          `INSERT INTO assistant_memories (customer_id, key, value, source, status, last_seen_day, expires_at, embedding)
-           VALUES ('${CUSTOMER}', 'diet', 'vegan', 'explicit', 'active', '2026-12-22', now() + interval '1 day', '${vector}')`,
-        ),
-      ),
-    ).rejects.toThrow();
-    await expect(
-      db.execute(
-        sql`INSERT INTO assistant_memories (customer_id, key, value, source, status, last_seen_day, expires_at, importance)
-            VALUES (${CUSTOMER}, 'diet', 'vegan', 'explicit', 'active', '2026-12-22', now() + interval '1 day', 2)`,
-      ),
-    ).rejects.toThrow();
-    await expect(
-      db.execute(
-        sql`INSERT INTO assistant_memories (customer_id, key, value, source, status, last_seen_day, expires_at)
-            VALUES (${CUSTOMER}, NULL, 'vegan', 'explicit', 'active', '2026-12-22', now() + interval '1 day')`,
-      ),
-    ).rejects.toThrow();
+    const preference = (overrides: Partial<Parameters<typeof insertMemory>[0]> = {}) =>
+      insertMemory({ kind: 'preference', key: 'diet', value: 'vegan', ...overrides });
+
+    expect(await constraintOf(preference({ embedding: unit(0) }))).toBe(
+      'ck_assistant_memories_fact_embedding',
+    );
+    expect(await constraintOf(preference({ importance: 2 }))).toBe(
+      'ck_assistant_memories_importance',
+    );
+    expect(await constraintOf(preference({ key: null }))).toBe('ck_assistant_memories_key');
   });
 
   it('rn43 el listado de preferencias ignora los datos libres', async () => {
-    const vector = `[${Array.from({ length: 384 }, () => 0).join(',')}]`;
-    await db.execute(
-      sql.raw(
-        `INSERT INTO assistant_memories (customer_id, kind, key, value, source, status, last_seen_day, expires_at, embedding, importance)
-         VALUES ('${CUSTOMER}', 'fact', NULL, 'Evita lugares ruidosos', 'explicit', 'active', '2026-12-22', now() + interval '1 day', '${vector}', 2)`,
-      ),
-    );
+    await insertMemory({
+      kind: 'fact',
+      key: null,
+      value: 'Evita lugares ruidosos',
+      embedding: unit(0),
+      importance: 2,
+    });
     expect(await repository.list(CUSTOMER)).toEqual([]);
   });
 

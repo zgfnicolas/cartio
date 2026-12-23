@@ -113,7 +113,8 @@ describe('datos libres en PostgreSQL (RN-43, #328)', () => {
     await write(OTHER, [fact('Prefiere mesas al aire libre')]);
     await write(CUSTOMER, [fact('Le gusta el café de especialidad')]);
     await db.execute(
-      sql`UPDATE assistant_memories SET expires_at = now() - interval '1 second', created_at = now() - interval '2 days'
+      sql`UPDATE assistant_memories SET expires_at = ${NOW.toISOString()}::timestamptz - interval '1 second',
+            created_at = ${NOW.toISOString()}::timestamptz - interval '2 days'
           WHERE customer_id = ${CUSTOMER} AND value = 'Le gusta el café de especialidad'`,
     );
 
@@ -128,6 +129,45 @@ describe('datos libres en PostgreSQL (RN-43, #328)', () => {
     await write(CUSTOMER, [fact('Evita los lugares ruidosos')]);
     const result = await rows(CUSTOMER);
     expect(result.rows).toHaveLength(1);
+  });
+
+  it('rn43 un dato deducido repetido otro día de negocio refresca el uso y pasa de pendiente a activo (RN-40)', async () => {
+    table.set('Prefiere los cafés tranquilos', vector(0));
+    const inferred = fact('Prefiere los cafés tranquilos', { source: 'inferred' });
+    const at = (iso: string) =>
+      createAssistantMemoryFactsService({
+        repository,
+        embedQuery,
+        logger,
+        now: () => new Date(iso),
+      });
+    const times = () =>
+      db.execute<{ status: string; seen_count: number; last_used_at: Date }>(
+        sql`SELECT status, seen_count, last_used_at FROM assistant_memories WHERE kind = 'fact'`,
+      );
+    const record = (service: ReturnType<typeof at>) =>
+      service.record({
+        customerId: CUSTOMER,
+        question: inferred.evidence,
+        candidates: [inferred],
+      });
+
+    await record(at('2026-12-22T15:00:00.000Z'));
+    const [first] = (await times()).rows;
+    expect(first).toMatchObject({ status: 'pending', seen_count: 1 });
+
+    // El mismo día de negocio no la activa.
+    await record(at('2026-12-22T18:00:00.000Z'));
+    expect((await times()).rows[0]).toMatchObject({ status: 'pending', seen_count: 1 });
+
+    // Otro día de Argentina: suma una vista, se activa y se refresca el último uso.
+    await record(at('2026-12-23T15:00:00.000Z'));
+    const [third] = (await times()).rows;
+    expect(third).toMatchObject({ status: 'active', seen_count: 2 });
+    expect(new Date(third?.last_used_at ?? 0).getTime()).toBeGreaterThan(
+      new Date(first?.last_used_at ?? 0).getTime(),
+    );
+    expect((await rows(CUSTOMER)).rows).toHaveLength(1);
   });
 
   it('rn43 una contradicción explícita marcada por el plan reemplaza el texto y el embedding', async () => {
@@ -173,8 +213,26 @@ describe('datos libres en PostgreSQL (RN-43, #328)', () => {
       ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((p) => write(CUSTOMER, batch(p))),
     );
     const count = (await rows(CUSTOMER)).rows.length;
-    expect(count).toBeLessThanOrEqual(FACT_MAX_PER_CUSTOMER);
-    expect(count).toBeGreaterThan(0);
+    expect(count).toBe(FACT_MAX_PER_CUSTOMER);
+  });
+
+  it('rn43 al pasar el tope se borra el de menor puntaje y se conserva el más importante', async () => {
+    for (let n = 1; n <= FACT_MAX_PER_CUSTOMER; n += 1) {
+      await write(CUSTOMER, [fact(`Le gusta el plato número ${n} de la casa`, { importance: 2 })]);
+    }
+    expect((await rows(CUSTOMER)).rows).toHaveLength(FACT_MAX_PER_CUSTOMER);
+
+    // Menos importante que todos: el que sobra es el recién llegado.
+    await write(CUSTOMER, [fact('Prefiere el servicio rápido siempre', { importance: 1 })]);
+    let values = (await rows(CUSTOMER)).rows.map((row) => row.value);
+    expect(values).toHaveLength(FACT_MAX_PER_CUSTOMER);
+    expect(values).not.toContain('Prefiere el servicio rápido siempre');
+
+    // Más importante que todos: entra y sale uno de los de menor puntaje.
+    await write(CUSTOMER, [fact('Nunca come en lugares con humo', { importance: 3 })]);
+    values = (await rows(CUSTOMER)).rows.map((row) => row.value);
+    expect(values).toHaveLength(FACT_MAX_PER_CUSTOMER);
+    expect(values).toContain('Nunca come en lugares con humo');
   });
 
   it('rn43 apagar la memoria borra los datos libres y no se vuelve a guardar nada', async () => {
