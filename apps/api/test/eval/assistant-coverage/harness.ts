@@ -22,7 +22,7 @@ import {
   createAssistantModels,
   type AssistantModels,
 } from '../../../src/modules/assistant/assistant-model.ts';
-import { wrapLanguageModel } from 'ai';
+import { APICallError, wrapLanguageModel } from 'ai';
 import { createAssistantLoopService } from '../../../src/modules/assistant/assistant-loop.service.ts';
 import { createAssistantQueryUnderstandingService } from '../../../src/modules/assistant/assistant-query-understanding.service.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
@@ -272,6 +272,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
           `answerable=${run.answer.answerable}`,
           `recomendaciones del modelo=${run.answer.recommendations.length}`,
           `citas inválidas=${presentation.invalidCitations}`,
+          `respuesta del servidor=${presentation.event === 'reply' && presentation.answeredByServer === true}`,
           `herramientas: ${
             run.toolResults
               .map((execution) =>
@@ -301,6 +302,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
         firstStatusMs,
         totalMs: performance.now() - startedAt,
         modelCalls: calls,
+        diagnosis: providerFailureDiagnosis(error),
       };
     }
   }
@@ -326,4 +328,36 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
       return result;
     },
   };
+}
+
+/**
+ * Estado HTTP y código de error del proveedor detrás de un error del asistente, para distinguir una
+ * clave inválida (401), un modelo inexistente (404) o un rechazo de la llamada (400). Solo el código del
+ * cuerpo de la respuesta, nunca el pedido ni la clave.
+ */
+export function providerFailureDiagnosis(error: unknown): string {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (typeof current === 'object' && current !== null && !seen.has(current)) {
+    seen.add(current);
+    if (APICallError.isInstance(current)) {
+      let code: string | undefined;
+      try {
+        const body: unknown = JSON.parse(current.responseBody ?? '');
+        const inner =
+          typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
+        if (typeof inner === 'object' && inner !== null) {
+          const value =
+            ('code' in inner && inner.code) || ('type' in inner && inner.type) || undefined;
+          code = typeof value === 'string' ? value : undefined;
+        }
+      } catch {
+        code = undefined;
+      }
+      return `proveedor: HTTP ${current.statusCode ?? 'sin respuesta'}${code ? ` · ${code}` : ''}`;
+    }
+    const next = current as { cause?: unknown; lastError?: unknown; errors?: unknown[] };
+    current = next.cause ?? next.lastError ?? next.errors?.at(-1);
+  }
+  return 'proveedor: sin detalle HTTP';
 }

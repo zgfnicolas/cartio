@@ -15,6 +15,7 @@ En el `smoke` del eval de cobertura (2026-12-23), 22 de 37 preguntas fallaron po
 ## Fases
 1. **Código y tests (hecha).** `assistant-tools.schema.ts`, `assistant-loop.tools.ts`, `ai-sdk-runner.ts`; tests en `assistant-tools.schema.test.ts` y `assistant-loop.tools.test.ts`.
 2. **Docs (hecha).** `docs/sad.md`, `docs/eval/assistant-baseline.md`, encabezado de `coverage.eval.ts`, CHANGELOG.
+3. **Respuesta del servidor si el modelo se abstiene (hecha).** Agregada en este mismo PR a pedido del usuario, sin ticket nuevo. En la sonda del eval con el runner de producción, 4 de 5 preguntas terminaron en abstención con resultados válidos de la búsqueda del servidor. `buildAssistantPresentation` arma hasta 3 tarjetas con la última búsqueda de recomendación, con una guarda de palabras clave para las búsquedas con texto. Guardas: plan con al menos un criterio, y coincidencia al comienzo de palabra con las palabras clave y las entidades nombradas. Log `assistant.answered_by_server`. Archivos: `assistant-response.service.ts` y su test, `assistant.service.ts` (log), `test/eval/assistant-coverage/harness.ts` (diagnóstico). RN-30 actualizada en `docs/business_rules.md`.
 
 ## Verificación
 `npm run lint:changed`, `npm run typecheck -w @cartio/api`, unitarios de `src/modules/assistant` y `test/eval/assistant-coverage`, e integración de `assistant-tools.test.ts`. Sin migraciones ni cambios en `packages/shared`.

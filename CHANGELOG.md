@@ -27,6 +27,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Corregido
 - Llamadas a herramientas rechazadas por el proveedor (`#360`, RN-30): con un solo criterio, el modelo mandaba `sort` o `soft` como objeto y Groq rechazaba la llamada con un 400 `tool_use_failed`, lo que obligaba a reintentar con el modelo de respaldo. El esquema del modelo acepta el objeto suelto y el servidor lo envuelve en un arreglo antes de validar; el Zod de las herramientas no cambia. El eval de cobertura aclara que su runner por defecto es el asistente de producción y que `EVAL_RUNNER=ai-sdk` es la prueba técnica de #321.
+- Abstenciones con resultados válidos (`#360`, RN-30): el modelo respondía `answerable=false` aunque la búsqueda del servidor había traído resultados que cumplían (4 de 5 en la sonda del eval). Ahora el servidor muestra hasta 3 de esos resultados en su orden, con una guarda de palabras clave para no presentar vecinos semánticos de algo que no existe en el catálogo.
 
 ## [0.2.0-beta.6] - 2026-12-20
 
