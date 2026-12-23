@@ -1,6 +1,6 @@
 'use client';
 
-import type { AssistantMemory } from '@cartio/shared';
+import type { AssistantFactMemory, AssistantMemory } from '@cartio/shared';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 
@@ -96,6 +96,43 @@ function MemoryRow({
   );
 }
 
+function FactRow({
+  fact,
+  onDelete,
+  deleting,
+}: {
+  fact: AssistantFactMemory;
+  onDelete: (fact: AssistantFactMemory) => void;
+  deleting: boolean;
+}) {
+  const pending = fact.status === 'pending';
+  return (
+    <li className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="font-sans font-semibold break-words text-ink">{fact.text}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {pending && <Badge variant="tag">Pendiente</Badge>}
+          <p className="font-sans text-xs text-ink-muted">
+            {pending
+              ? 'Lo deducimos de tus preguntas; se activa si lo repetís otro día.'
+              : fact.source === 'explicit'
+                ? 'Lo dijiste vos.'
+                : 'Lo deducimos de tus preguntas.'}
+          </p>
+        </div>
+      </div>
+      <Button
+        variant="secondary"
+        disabled={deleting}
+        aria-label={`Borrar: ${fact.text}`}
+        onClick={() => onDelete(fact)}
+      >
+        Borrar
+      </Button>
+    </li>
+  );
+}
+
 /**
  * Memoria del asistente en el perfil (RN-43, HU-28). Apagada por defecto: el texto explica qué se
  * guarda, que las restricciones de salud son datos sensibles (Ley 25.326) y cómo borrarlo. Apagarla
@@ -112,12 +149,14 @@ export function AssistantMemorySection() {
   const list = memories.data;
   const enabled = list?.enabled ?? false;
   const items = list?.memories ?? [];
+  const facts = list?.facts ?? [];
+  const total = items.length + facts.length;
   const busy = setEnabled.isPending || deleteAll.isPending;
   const mutationError = setEnabled.error ?? deleteOne.error ?? deleteAll.error;
 
   function toggle(next: boolean) {
     // Apagar con preferencias guardadas las borra: se confirma antes.
-    if (!next && items.length > 0) {
+    if (!next && total > 0) {
       setConfirm('disable');
       return;
     }
@@ -153,8 +192,9 @@ export function AssistantMemorySection() {
             >
               <p>
                 Si la activás, el asistente guarda lo que contás sobre tus gustos: dieta y
-                restricciones, zona y presupuesto, y los tipos de comercio que te gustan o no. Las
-                usa para filtrar tus búsquedas y te avisa cuándo lo hace. No guarda tus
+                restricciones, zona y presupuesto, y los tipos de comercio que te gustan o no.
+                También puede guardar frases sobre tus gustos, como "evito los lugares ruidosos".
+                Las usa para entender mejor tus búsquedas y te avisa cuándo lo hace. No guarda tus
                 conversaciones. Está apagada hasta que la actives.
               </p>
               <p>
@@ -202,25 +242,50 @@ export function AssistantMemorySection() {
           </div>
         ) : !enabled ? (
           <Banner tone="neutral">La memoria está apagada: el asistente no guarda nada.</Banner>
-        ) : items.length === 0 ? (
+        ) : total === 0 ? (
           <Banner tone="neutral">
             Todavía no recuerda nada. Cuando le cuentes tus gustos, los vas a ver acá.
           </Banner>
         ) : (
           <div className="flex flex-col gap-3">
-            <ul
-              aria-label="Preferencias que recuerda el asistente"
-              className="divide-y-2 divide-line-muted rounded-md border-2 border-ink"
-            >
-              {items.map((memory) => (
-                <MemoryRow
-                  key={memory.id}
-                  memory={memory}
-                  deleting={deleteOne.isPending && deleteOne.variables === memory.id}
-                  onDelete={(target) => deleteOne.mutate(target.id)}
-                />
-              ))}
-            </ul>
+            {items.length > 0 && (
+              <ul
+                aria-label="Preferencias que recuerda el asistente"
+                className="divide-y-2 divide-line-muted rounded-md border-2 border-ink"
+              >
+                {items.map((memory) => (
+                  <MemoryRow
+                    key={memory.id}
+                    memory={memory}
+                    deleting={deleteOne.isPending && deleteOne.variables === memory.id}
+                    onDelete={(target) => deleteOne.mutate(target.id)}
+                  />
+                ))}
+              </ul>
+            )}
+            {facts.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3
+                  id="assistant-memory-facts-heading"
+                  className="font-display text-base font-bold"
+                >
+                  Otras cosas que recuerdo
+                </h3>
+                <ul
+                  aria-labelledby="assistant-memory-facts-heading"
+                  className="divide-y-2 divide-line-muted rounded-md border-2 border-ink"
+                >
+                  {facts.map((fact) => (
+                    <FactRow
+                      key={fact.id}
+                      fact={fact}
+                      deleting={deleteOne.isPending && deleteOne.variables === fact.id}
+                      onDelete={(target) => deleteOne.mutate(target.id)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
             <Button
               variant="secondary"
               className="self-start"
@@ -249,8 +314,8 @@ export function AssistantMemorySection() {
           </DialogTitle>
           <DialogDescription>
             {confirm === 'disable'
-              ? 'Al apagarla se borran todas tus preferencias guardadas y el asistente deja de recordar.'
-              : 'Se borran todas tus preferencias guardadas. La memoria sigue activada.'}{' '}
+              ? 'Al apagarla se borran todas tus preferencias y frases guardadas y el asistente deja de recordar.'
+              : 'Se borran todas tus preferencias y frases guardadas. La memoria sigue activada.'}{' '}
             No se puede deshacer.
           </DialogDescription>
           <div className="flex flex-wrap gap-2">

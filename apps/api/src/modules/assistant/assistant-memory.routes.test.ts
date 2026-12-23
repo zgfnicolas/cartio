@@ -25,11 +25,12 @@ const LIST = {
       expiresAt: '2027-03-22T15:00:00.000Z',
     },
   ],
+  facts: [],
 } as const;
 
 function setup(user: AuthenticatedUser | undefined) {
   const service = {
-    list: vi.fn(() => Promise.resolve({ ...LIST, memories: [...LIST.memories] })),
+    list: vi.fn(() => Promise.resolve({ ...LIST, memories: [...LIST.memories], facts: [] })),
     setEnabled: vi.fn(() => Promise.resolve()),
     deleteOne: vi.fn((_customerId: string, memoryId: string) =>
       Promise.resolve(memoryId === MEMORY_ID),

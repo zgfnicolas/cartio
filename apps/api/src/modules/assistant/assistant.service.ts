@@ -10,6 +10,7 @@ import type {
   PlanCacheStatus,
 } from './assistant-loop.service.ts';
 import type { AssistantContextService } from './assistant-context.service.ts';
+import type { AssistantMemoryFactsService } from './assistant-memory-facts.service.ts';
 import type { AssistantMemoryService } from './assistant-memory.service.ts';
 import type { AssistantQuotaService } from './assistant-quota.service.ts';
 import {
@@ -25,6 +26,8 @@ type AssistantServiceDependencies = {
   context?: Pick<AssistantContextService, 'build'>;
   /** Memoria de preferencias del cliente (RN-43, #327); sin ella el asistente no recuerda nada. */
   memory?: Pick<AssistantMemoryService, 'load' | 'record'>;
+  /** Datos libres del cliente (RN-43, #328); sin él solo se recuerdan las preferencias. */
+  memoryFacts?: Pick<AssistantMemoryFactsService, 'recall' | 'record'>;
   /** Nombres del catálogo que el anonimizador no tacha (RN-42, #322); sin ellos se tacha de más. */
   catalogNames?: CatalogNames;
   logger: Pick<Logger, 'warn' | 'error'>;
@@ -181,6 +184,59 @@ async function recordMemory(
   }
 }
 
+// RN-43, #328: los datos libres también son una ayuda; si falla la recuperación se responde sin ellos.
+async function loadFacts(
+  dependencies: AssistantServiceDependencies,
+  customerId: string,
+  question: string,
+): Promise<Array<{ id: string; text: string }>> {
+  if (!dependencies.memoryFacts) return [];
+  try {
+    const recalled = await dependencies.memoryFacts.recall({ customerId, question });
+    return recalled.map(({ fact }) => ({ id: fact.id, text: fact.text }));
+  } catch (error) {
+    dependencies.logger.warn(
+      {
+        event: 'assistant.memory_recall_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'No se pudieron recuperar los datos libres del cliente',
+    );
+    return [];
+  }
+}
+
+// Se escribe después de armar la respuesta y, si falla, la respuesta no cambia (RN-43).
+async function recordFacts(
+  dependencies: AssistantServiceDependencies,
+  customerId: string,
+  input: AssistantQueryRequest,
+  result: AssistantLoopResult,
+  exceptions: readonly string[],
+): Promise<void> {
+  if (!dependencies.memoryFacts) return;
+  if (result.factCandidates.length === 0 && result.factsUsed.length === 0) return;
+  try {
+    await dependencies.memoryFacts.record({
+      customerId,
+      question: input.question,
+      candidates: result.factCandidates,
+      offeredIds: new Set(result.offeredFactIds),
+      usedIds: result.factsUsed,
+      exceptions,
+    });
+  } catch (error) {
+    dependencies.logger.warn(
+      {
+        event: 'assistant.memory_write_failed',
+        kind: 'fact',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'No se pudo guardar la memoria del cliente',
+    );
+  }
+}
+
 async function runAndComplete(
   dependencies: AssistantServiceDependencies,
   deadline: AssistantDeadline,
@@ -196,12 +252,14 @@ async function runAndComplete(
   deadline.assertActive();
   const contextBlock = await buildContext(dependencies, input);
   const memory = await loadMemory(dependencies, customerId);
+  const facts = memory.enabled ? await loadFacts(dependencies, customerId, input.question) : [];
   const result = await dependencies.loop.run(input, deadline.signal, callbacks.onProgress, {
     contextBlock,
     allowClarification,
     ...(dependencies.memory && {
       memoryEnabled: memory.enabled,
       preferences: memory.preferences,
+      facts,
     }),
   });
   deadline.assertActive();
@@ -220,6 +278,11 @@ async function runAndComplete(
       value,
       label,
     })),
+    // #328: solo los datos libres que se le mostraron al modelo y que dijo haber usado, con su propio texto.
+    appliedFacts: facts
+      .filter((fact) => result.factsUsed.includes(fact.id))
+      .slice(0, 5)
+      .map(({ text }) => ({ text })),
   });
   if (presentation.event === 'clarification' && presentation.questionRejection) {
     // Solo el motivo: el texto del modelo no se registra (RN-42).
@@ -246,6 +309,7 @@ async function runAndComplete(
   // RN-31: cuántas consultas con respuesta le quedan hoy; la web lo avisa desde 5.
   const withRemaining = withRemainingToday(presentation, completed.remainingToday);
   await recordMemory(dependencies, customerId, input, result, exceptions);
+  await recordFacts(dependencies, customerId, input, result, exceptions);
 
   if (presentation.invalidCitations) {
     dependencies.logger.warn(
@@ -281,6 +345,7 @@ export function createAssistantService({
   loop,
   context,
   memory,
+  memoryFacts,
   catalogNames,
   logger,
   deadlineMs = 20_000,
@@ -310,6 +375,7 @@ export function createAssistantService({
             loop,
             ...(context && { context }),
             ...(memory && { memory }),
+            ...(memoryFacts && { memoryFacts }),
             logger,
             deadlineMs,
             now,

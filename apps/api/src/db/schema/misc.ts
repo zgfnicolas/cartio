@@ -157,20 +157,19 @@ export const assistantMemorySettings = pgTable(
   ],
 );
 
-// Preferencias del cliente con claves cerradas (RN-43, #327). `kind = 'fact'` queda para #328.
+// Memorias del cliente (RN-43): preferencias con claves cerradas (#327) y datos libres con embedding (#328).
 // Una fila activa por cliente y clave en diet, budget, area y occasion_default; una por valor en
-// avoid, likes_type y dislikes_type. La limpieza de vencidas corre en la próxima escritura (sin cron).
+// avoid, likes_type y dislikes_type. Los `fact` no tienen clave y no entran en esos índices. La limpieza de vencidas corre en la próxima escritura (sin cron).
 export const assistantMemories = pgTable(
   'assistant_memories',
   {
     id: id(),
     customerId: uuid().notNull(),
-    kind: text().$type<'preference'>().notNull().default('preference'),
-    key: text()
-      .$type<
-        'diet' | 'avoid' | 'budget' | 'area' | 'likes_type' | 'dislikes_type' | 'occasion_default'
-      >()
-      .notNull(),
+    kind: text().$type<'preference' | 'fact'>().notNull().default('preference'),
+    // Nula para `fact`; obligatoria para `preference`.
+    key: text().$type<
+      'diet' | 'avoid' | 'budget' | 'area' | 'likes_type' | 'dislikes_type' | 'occasion_default'
+    >(),
     value: text().notNull(),
     polarity: text().$type<'positive' | 'negative'>().notNull().default('positive'),
     source: text().$type<'explicit' | 'inferred'>().notNull(),
@@ -181,6 +180,9 @@ export const assistantMemories = pgTable(
     lastSeenDay: date({ mode: 'string' }).notNull(),
     lastUsedAt: timestamptz().notNull().defaultNow(),
     expiresAt: timestamptz().notNull(),
+    // Solo `fact`: embedding del texto ya anonimizado (multilingual-e5-small) e importancia 1..3.
+    embedding: vector({ dimensions: 384 }),
+    importance: smallint(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -193,21 +195,33 @@ export const assistantMemories = pgTable(
     }).onDelete('restrict'),
     uniqueIndex('uq_assistant_memories_active_single')
       .on(t.customerId, t.key)
-      .where(sql`status = 'active' AND key IN ('diet', 'budget', 'area', 'occasion_default')`),
+      .where(
+        sql`kind = 'preference' AND status = 'active' AND key IN ('diet', 'budget', 'area', 'occasion_default')`,
+      ),
     uniqueIndex('uq_assistant_memories_active_multi')
       .on(t.customerId, t.key, t.value)
-      .where(sql`status = 'active' AND key IN ('avoid', 'likes_type', 'dislikes_type')`),
+      .where(
+        sql`kind = 'preference' AND status = 'active' AND key IN ('avoid', 'likes_type', 'dislikes_type')`,
+      ),
     uniqueIndex('uq_assistant_memories_pending')
       .on(t.customerId, t.key, t.value)
-      .where(sql`status = 'pending'`),
+      .where(sql`kind = 'preference' AND status = 'pending'`),
     index('ix_assistant_memories_customer_status').on(t.customerId, t.status),
     index('ix_assistant_memories_customer_expires').on(t.customerId, t.expiresAt),
-    check('ck_assistant_memories_kind', sql`kind IN ('preference')`),
+    check('ck_assistant_memories_kind', sql`kind IN ('preference', 'fact')`),
     check(
       'ck_assistant_memories_key',
-      sql`key IN ('diet', 'avoid', 'budget', 'area', 'likes_type', 'dislikes_type', 'occasion_default')`,
+      sql`(kind = 'preference') = (key IS NOT NULL) AND (key IS NULL OR key IN ('diet', 'avoid', 'budget', 'area', 'likes_type', 'dislikes_type', 'occasion_default'))`,
     ),
-    check('ck_assistant_memories_value_length', sql`char_length(value) BETWEEN 1 AND 60`),
+    check(
+      'ck_assistant_memories_value_length',
+      sql`char_length(value) BETWEEN (CASE WHEN kind = 'fact' THEN 8 ELSE 1 END) AND (CASE WHEN kind = 'fact' THEN 160 ELSE 60 END)`,
+    ),
+    check('ck_assistant_memories_fact_embedding', sql`(kind = 'fact') = (embedding IS NOT NULL)`),
+    check(
+      'ck_assistant_memories_importance',
+      sql`(kind = 'fact') = (importance IS NOT NULL) AND (importance IS NULL OR importance BETWEEN 1 AND 3)`,
+    ),
     check('ck_assistant_memories_polarity', sql`polarity IN ('positive', 'negative')`),
     check('ck_assistant_memories_source', sql`source IN ('explicit', 'inferred')`),
     check('ck_assistant_memories_status', sql`status IN ('active', 'pending')`),

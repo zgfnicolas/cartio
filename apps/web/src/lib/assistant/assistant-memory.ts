@@ -1,4 +1,4 @@
-import type { AssistantAppliedPreference } from '@cartio/shared';
+import type { AssistantAppliedFact, AssistantAppliedPreference } from '@cartio/shared';
 
 /** "sos vegano" → "Sos vegano": el texto de la API va en minúscula para armar frases. */
 export function capitalizeLabel(label: string): string {
@@ -19,4 +19,16 @@ export function formatAppliedPreferences(
       ? labels[0]
       : `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`;
   return `Tuve en cuenta que ${joined}.`;
+}
+
+/**
+ * "Tuve en cuenta lo que me contaste: "Evita los lugares ruidosos"." Cada frase es el propio dato guardado
+ * del cliente (RN-43, #328), nunca texto del modelo. Sin datos usados no hay línea.
+ */
+export function formatAppliedFacts(
+  facts: readonly Pick<AssistantAppliedFact, 'text'>[] | undefined,
+): string | undefined {
+  const texts = (facts ?? []).map(({ text }) => text.trim()).filter(Boolean);
+  if (texts.length === 0) return undefined;
+  return `Tuve en cuenta lo que me contaste: ${texts.map((text) => `"${text}"`).join('; ')}.`;
 }

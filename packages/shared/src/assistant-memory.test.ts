@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  assistantAppliedFactSchema,
   assistantAppliedPreferenceSchema,
+  assistantFactCandidateSchema,
+  assistantFactMemorySchema,
   assistantMemoryCandidateSchema,
   assistantMemoryListResponseSchema,
   assistantMemorySettingsRequestSchema,
@@ -159,5 +162,109 @@ describe('contratos de la API de memoria (RN-43)', () => {
     assert.equal(reply([]).success, false);
     assert.equal(reply(new Array(20).fill(preference)).success, true);
     assert.equal(reply(new Array(21).fill(preference)).success, false);
+  });
+});
+
+describe('assistantFactCandidateSchema (RN-43, #328)', () => {
+  const fact = {
+    text: 'Evita los lugares ruidosos',
+    source: 'explicit',
+    importance: 2,
+    evidence: 'evito los lugares ruidosos',
+  };
+
+  it('rn43 acepta un dato libre con sus campos', () => {
+    assert.equal(assistantFactCandidateSchema.safeParse(fact).success, true);
+    assert.equal(assistantFactCandidateSchema.safeParse({ ...fact, sameAs: 'm1' }).success, true);
+  });
+
+  it('rn43 rechaza texto fuera de 8 a 160 caracteres e importancia inválida', () => {
+    assert.equal(assistantFactCandidateSchema.safeParse({ ...fact, text: 'corto' }).success, false);
+    assert.equal(
+      assistantFactCandidateSchema.safeParse({ ...fact, text: 'x'.repeat(161) }).success,
+      false,
+    );
+    assert.equal(assistantFactCandidateSchema.safeParse({ ...fact, importance: 4 }).success, false);
+  });
+
+  it('rn43 rechaza campos extra y referencias que no son m1..m99', () => {
+    assert.equal(assistantFactCandidateSchema.safeParse({ ...fact, key: 'diet' }).success, false);
+    for (const ref of ['0', 'm0', 'f1', 'm100', '8c1e6f1e-0000-4000-8000-000000000000']) {
+      assert.equal(assistantFactCandidateSchema.safeParse({ ...fact, sameAs: ref }).success, false);
+    }
+  });
+
+  it('rn43 sameAs y contradicts son excluyentes', () => {
+    assert.equal(
+      assistantFactCandidateSchema.safeParse({ ...fact, sameAs: 'm1', contradicts: 'm2' }).success,
+      false,
+    );
+  });
+});
+
+describe('datos libres en el contrato (RN-43, #328)', () => {
+  const stored = {
+    id: '8c1e6f1e-0000-4000-8000-000000000000',
+    text: 'Evita los lugares ruidosos',
+    source: 'explicit',
+    status: 'active',
+    lastUsedAt: '2026-12-22T15:00:00.000Z',
+    expiresAt: '2027-06-20T15:00:00.000Z',
+  };
+
+  it('rn43 el listado acepta datos libres y, sin ellos, devuelve una lista vacía (compatible con una API anterior)', () => {
+    const withFacts = assistantMemoryListResponseSchema.parse({
+      enabled: true,
+      memories: [],
+      facts: [stored],
+    });
+    assert.equal(withFacts.facts.length, 1);
+    const legacy = assistantMemoryListResponseSchema.parse({ enabled: true, memories: [] });
+    assert.deepEqual(legacy.facts, []);
+  });
+
+  it('rn43 un dato libre rechaza campos extra, texto fuera de rango y más de 20', () => {
+    assert.equal(assistantFactMemorySchema.safeParse({ ...stored, key: 'diet' }).success, false);
+    assert.equal(assistantFactMemorySchema.safeParse({ ...stored, text: 'corto' }).success, false);
+    assert.equal(
+      assistantMemoryListResponseSchema.safeParse({
+        enabled: true,
+        memories: [],
+        facts: Array.from({ length: 21 }, () => stored),
+      }).success,
+      false,
+    );
+  });
+
+  it('rn43 el evento reply acepta appliedFacts de 1 a 5 y rechaza campos extra', () => {
+    const fact = { text: 'Evita los lugares ruidosos' };
+    assert.equal(assistantAppliedFactSchema.safeParse(fact).success, true);
+    assert.equal(assistantAppliedFactSchema.safeParse({ ...fact, id: 'x' }).success, false);
+    const reply = (appliedFacts: unknown) =>
+      assistantStreamEventSchema.safeParse({
+        id: '11111111-1111-4111-8111-111111111111',
+        event: 'reply',
+        data: {
+          message: 'Te recomiendo este lugar',
+          recommendations: [
+            {
+              merchantId: '22222222-2222-4222-8222-222222222222',
+              slug: 'la-esquina',
+              name: 'La Esquina',
+              href: '/comercios/la-esquina',
+              averageScore: 4.5,
+              reviewCount: 8,
+              adjustedScore: 4.3,
+              reviews: [],
+            },
+          ],
+          appliedFacts,
+        },
+      });
+    assert.equal(reply(undefined).success, true);
+    assert.equal(reply([fact]).success, true);
+    assert.equal(reply([]).success, false);
+    assert.equal(reply(new Array(5).fill(fact)).success, true);
+    assert.equal(reply(new Array(6).fill(fact)).success, false);
   });
 });

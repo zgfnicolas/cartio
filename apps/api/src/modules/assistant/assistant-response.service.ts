@@ -1,5 +1,6 @@
 import {
   assistantClarificationDataSchema,
+  type AssistantAppliedFact,
   type AssistantAppliedPreference,
   type AssistantQuerySpec,
   type AssistantRecommendationCard,
@@ -442,6 +443,7 @@ export function buildAssistantPresentation({
   relaxed,
   redactionExceptions = [],
   appliedPreferences,
+  appliedFacts,
 }: {
   question: string;
   answer: AssistantModelAnswer;
@@ -455,6 +457,8 @@ export function buildAssistantPresentation({
   redactionExceptions?: readonly string[];
   /** Preferencias de la memoria que el servidor aplicó (RN-43): la web dice "Tuve en cuenta que …". */
   appliedPreferences?: readonly AssistantAppliedPreference[] | undefined;
+  /** Datos libres de la memoria que el modelo usó (RN-43, #328): la web dice "Tuve en cuenta lo que me contaste". */
+  appliedFacts?: readonly AssistantAppliedFact[] | undefined;
 }): AssistantPresentation {
   if (clarification) {
     // La pregunta libre la escribió el modelo: solo sale si pasa el filtro de salida (RN-30, RN-42).
@@ -530,6 +534,7 @@ export function buildAssistantPresentation({
       ...(relaxed && relaxed.length > 0 && { relaxed: [...relaxed] }),
       ...(appliedPreferences &&
         appliedPreferences.length > 0 && { appliedPreferences: [...appliedPreferences] }),
+      ...(appliedFacts && appliedFacts.length > 0 && { appliedFacts: [...appliedFacts] }),
     },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,

@@ -256,6 +256,8 @@ export function parseRawQuerySpec(content: string | null): RawQuerySpecParseResu
   const cleaned: Record<string, unknown> = { ...parsedJson };
   // Los candidatos de memoria no son parte de la especificación (RN-43): se leen aparte.
   delete cleaned['memoryCandidates'];
+  delete cleaned['factCandidates'];
+  delete cleaned['factsUsed'];
 
   if (Array.isArray(cleaned['entities'])) {
     const keptEntities: unknown[] = [];
@@ -1355,4 +1357,24 @@ export function extractRawMemoryCandidates(content: string | null): unknown {
   } catch {
     return undefined;
   }
+}
+
+function extractRawField(content: string | null, field: string): unknown {
+  if (content === null || byteLength(content) > MAX_QUERY_SPEC_BYTES) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(content);
+    return isPlainRecord(parsed) ? parsed[field] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Datos libres crudos del JSON de comprensión (RN-43, #328); el servidor los valida aparte. */
+export function extractRawFactCandidates(content: string | null): unknown {
+  return extractRawField(content, 'factCandidates');
+}
+
+/** Referencias crudas de los datos que el modelo dice haber usado (RN-43, #328). */
+export function extractRawFactsUsed(content: string | null): unknown {
+  return extractRawField(content, 'factsUsed');
 }

@@ -47,6 +47,7 @@ export function isMultiValueMemoryKey(key: AssistantMemoryKey): boolean {
 
 export const ASSISTANT_MEMORY_MAX_PER_CUSTOMER = 20;
 export const ASSISTANT_MEMORY_MAX_CANDIDATES = 5;
+export const ASSISTANT_FACT_MAX_CANDIDATES = 3;
 
 const dietValueSchema = z.enum(['gluten_free', 'vegan', 'vegetarian', 'lactose_free']);
 // Un término acotado (etiqueta, categoría o plato) que la persona nombró en su pregunta: el servidor exige
@@ -94,6 +95,29 @@ export const assistantMemoryCandidateSchema = z
   });
 export type AssistantMemoryCandidate = z.infer<typeof assistantMemoryCandidateSchema>;
 
+/** Referencia corta (`m1`, `m2`…) a un dato libre que el servidor le mostró al modelo en esta solicitud. */
+export const assistantFactRefSchema = z.string().regex(/^m[1-9]\d?$/);
+
+/**
+ * Dato libre que propone el modelo en la comprensión (#328): una frase corta sobre los gustos o hábitos
+ * del propio cliente. Es solo una propuesta; el servidor la clasifica con reglas (RN-43). `sameAs` y
+ * `contradicts` apuntan a un dato recuperado y son excluyentes.
+ */
+export const assistantFactCandidateSchema = z
+  .strictObject({
+    text: z.string().trim().min(8).max(160),
+    source: assistantMemorySourceSchema,
+    importance: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    evidence: z.string().trim().min(2).max(200),
+    sameAs: assistantFactRefSchema.optional(),
+    contradicts: assistantFactRefSchema.optional(),
+  })
+  .refine((candidate) => !(candidate.sameAs && candidate.contradicts), {
+    message: 'sameAs y contradicts son excluyentes',
+    path: ['contradicts'],
+  });
+export type AssistantFactCandidate = z.infer<typeof assistantFactCandidateSchema>;
+
 /** Preferencia guardada, tal como la ve el cliente en su perfil. */
 export const assistantMemorySchema = z.strictObject({
   id: z.uuid(),
@@ -108,9 +132,22 @@ export const assistantMemorySchema = z.strictObject({
 });
 export type AssistantMemory = z.infer<typeof assistantMemorySchema>;
 
+/** Dato libre guardado (#328), tal como lo ve el cliente en su perfil: su propio texto, ya anonimizado. */
+export const assistantFactMemorySchema = z.strictObject({
+  id: z.uuid(),
+  text: z.string().min(8).max(160),
+  source: assistantMemorySourceSchema,
+  status: assistantMemoryStatusSchema,
+  lastUsedAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+export type AssistantFactMemory = z.infer<typeof assistantFactMemorySchema>;
+
 export const assistantMemoryListResponseSchema = z.strictObject({
   enabled: z.boolean(),
   memories: z.array(assistantMemorySchema).max(ASSISTANT_MEMORY_MAX_PER_CUSTOMER),
+  // `default([])`: una web nueva contra una API anterior a #328 sigue funcionando.
+  facts: z.array(assistantFactMemorySchema).max(ASSISTANT_MEMORY_MAX_PER_CUSTOMER).default([]),
 });
 export type AssistantMemoryListResponse = z.infer<typeof assistantMemoryListResponseSchema>;
 
@@ -126,6 +163,10 @@ export const assistantAppliedPreferenceSchema = z.strictObject({
   label: z.string().min(1).max(120),
 });
 export type AssistantAppliedPreference = z.infer<typeof assistantAppliedPreferenceSchema>;
+
+/** Dato libre que el modelo usó para entender una consulta (#328): la respuesta lo dice con sus palabras. */
+export const assistantAppliedFactSchema = z.strictObject({ text: z.string().min(8).max(160) });
+export type AssistantAppliedFact = z.infer<typeof assistantAppliedFactSchema>;
 
 const DIET_LABELS: Record<z.infer<typeof dietValueSchema>, string> = {
   vegan: 'sos vegano',

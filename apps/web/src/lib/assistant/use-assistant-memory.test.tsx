@@ -81,6 +81,7 @@ describe('memoria del asistente (RN-43)', () => {
     expect(tab.queryClient.getQueryData(assistantMemoryKeys.list)).toEqual({
       enabled: true,
       memories: [],
+      facts: [],
     });
   });
 
@@ -97,6 +98,7 @@ describe('memoria del asistente (RN-43)', () => {
     tab.queryClient.setQueryData(assistantMemoryKeys.list, {
       enabled: true,
       memories: [memory, other],
+      facts: [],
     });
     const { result } = renderHook(() => useDeleteAssistantMemory(), { wrapper });
 
@@ -106,6 +108,40 @@ describe('memoria del asistente (RN-43)', () => {
     expect(tab.queryClient.getQueryData(assistantMemoryKeys.list)).toEqual({
       enabled: true,
       memories: [other],
+      facts: [],
+    });
+  });
+
+  it('rn43 borrar un dato libre lo saca de la lista cacheada y no toca las preferencias', async () => {
+    const FACT_ID = '33333333-3333-4333-8333-333333333333';
+    const fact = {
+      id: FACT_ID,
+      text: 'Evita los lugares ruidosos',
+      source: 'explicit',
+      status: 'active',
+      lastUsedAt: '2026-12-22T15:00:00.000Z',
+      expiresAt: '2027-06-20T15:00:00.000Z',
+    };
+    server.use(
+      http.delete(
+        apiUrl(`/assistant/memories/${FACT_ID}`),
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    const { tab, wrapper } = setup();
+    tab.queryClient.setQueryData(assistantMemoryKeys.list, {
+      enabled: true,
+      memories: [memory],
+      facts: [fact],
+    });
+    const { result } = renderHook(() => useDeleteAssistantMemory(), { wrapper });
+
+    await act(() => result.current.mutateAsync(FACT_ID));
+
+    expect(tab.queryClient.getQueryData(assistantMemoryKeys.list)).toEqual({
+      enabled: true,
+      memories: [memory],
+      facts: [],
     });
   });
 
@@ -114,7 +150,11 @@ describe('memoria del asistente (RN-43)', () => {
       http.delete(apiUrl('/assistant/memories'), () => new HttpResponse(null, { status: 204 })),
     );
     const { tab, wrapper } = setup();
-    tab.queryClient.setQueryData(assistantMemoryKeys.list, { enabled: true, memories: [memory] });
+    tab.queryClient.setQueryData(assistantMemoryKeys.list, {
+      enabled: true,
+      memories: [memory],
+      facts: [],
+    });
     const { result } = renderHook(() => useDeleteAllAssistantMemories(), { wrapper });
 
     await act(() => result.current.mutateAsync());
@@ -122,6 +162,7 @@ describe('memoria del asistente (RN-43)', () => {
     expect(tab.queryClient.getQueryData(assistantMemoryKeys.list)).toEqual({
       enabled: true,
       memories: [],
+      facts: [],
     });
   });
 
@@ -132,7 +173,11 @@ describe('memoria del asistente (RN-43)', () => {
       ),
     );
     const { tab, wrapper } = setup();
-    tab.queryClient.setQueryData(assistantMemoryKeys.list, { enabled: true, memories: [memory] });
+    tab.queryClient.setQueryData(assistantMemoryKeys.list, {
+      enabled: true,
+      memories: [memory],
+      facts: [],
+    });
     const { result } = renderHook(() => useDeleteAssistantMemory(), { wrapper });
 
     await act(async () => {
@@ -144,6 +189,7 @@ describe('memoria del asistente (RN-43)', () => {
     expect(tab.queryClient.getQueryData(assistantMemoryKeys.list)).toEqual({
       enabled: true,
       memories: [memory],
+      facts: [],
     });
   });
 });

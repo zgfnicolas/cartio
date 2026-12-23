@@ -1,5 +1,6 @@
 import {
   ASSISTANT_HISTORY_MAX_TURNS,
+  type AssistantAppliedFact,
   type AssistantAppliedPreference,
   type AssistantClarificationAnswer,
   type AssistantHistoryTurn,
@@ -61,6 +62,8 @@ export type AssistantTurn =
       relaxed?: AssistantRelaxedConstraint[] | undefined;
       /** Preferencias de la memoria que el servidor aplicó (RN-43): "Tuve en cuenta que …". */
       appliedPreferences?: AssistantAppliedPreference[] | undefined;
+      /** Datos libres de la memoria que el asistente usó (RN-43, #328): "Tuve en cuenta lo que me contaste". */
+      appliedFacts?: AssistantAppliedFact[] | undefined;
     } & Trace)
   | (Base & {
       state: 'abstention';

@@ -679,6 +679,10 @@ it('mantiene el error del logo al subir y reintentar la portada', async () => {
 it('ofrece el panel desde el perfil a quien es dueño', async () => {
   serveProfile(buildProfile({ emailVerified: true }));
   server.use(
+    // RN-43: el perfil del cliente muestra la memoria del asistente (apagada por defecto).
+    http.get(apiUrl('/assistant/memories'), () =>
+      HttpResponse.json({ enabled: false, memories: [] }),
+    ),
     http.get(apiUrl('/me/merchant-memberships'), () =>
       HttpResponse.json({
         items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }],

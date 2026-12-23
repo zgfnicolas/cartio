@@ -195,6 +195,14 @@ _Evitar_: perfil del usuario, historial del asistente, caché
 Una entrada de la **Memoria del asistente** con clave cerrada y valor del vocabulario del catálogo, activa o pendiente de confirmación.
 _Evitar_: gusto, setting
 
+**Dato libre** (`fact`):
+Una entrada de la **Memoria del asistente** con una frase corta sobre los gustos o hábitos del propio **Cliente** ("evita lugares ruidosos"), guardada con su embedding. No tiene clave cerrada (RN-43).
+_Evitar_: nota, recuerdo, memoria libre
+
+**Conciliación de memorias** (`reconciliation`):
+Decidir qué hacer con una memoria nueva frente a las ya guardadas: agregar, refrescar el uso, modificar o no hacer nada. En los **Datos libres** se apoya en la similitud de los embeddings y en la marca del plan (RN-43).
+_Evitar_: merge, sincronización
+
 **Consentimiento de memoria** (`consent`):
 La decisión del **Cliente** de activar la memoria, con su fecha (`consented_at`). Apagarla borra todo lo guardado.
 _Evitar_: opt-in, permiso

@@ -42,6 +42,14 @@ import {
   type AppliedMemory,
   type StoredMemory,
 } from './assistant-memory.rules.ts';
+import {
+  buildCustomerMemoriesBlock,
+  parseFactCandidates,
+  parseFactsUsed,
+  toFactRefs,
+  type FactCandidate,
+  type RecalledFactRef,
+} from './assistant-memory-facts.rules.ts';
 import type { AssistantModels } from './assistant-model.ts';
 import type { AssistantPlanCacheService } from './assistant-plan-cache.service.ts';
 import type { AssistantProviderChainService } from './assistant-provider-chain.service.ts';
@@ -54,6 +62,7 @@ import {
 import {
   DEFAULT_AGENT_VOCABULARY,
   DEFAULT_QUERY_UNDERSTANDING_PROMPT,
+  FACT_PROMPT_SECTION,
   MEMORY_PROMPT_SECTION,
 } from './assistant-query-understanding.prompt.ts';
 import {
@@ -62,6 +71,8 @@ import {
 } from './assistant-clarification.rules.ts';
 import {
   applyQuerySpecPatch,
+  extractRawFactCandidates,
+  extractRawFactsUsed,
   extractRawMemoryCandidates,
   fallbackQuerySpec,
   legacySortFromQuerySpec,
@@ -110,6 +121,12 @@ export type AssistantLoopResult = {
   memoryCandidates: AssistantMemoryCandidate[];
   /** Preferencias del cliente que el servidor aplicó a esta consulta (RN-43). */
   appliedMemories: AppliedMemory[];
+  /** Datos libres que propuso el modelo (RN-43, #328), con las marcas ya traducidas a ids reales. */
+  factCandidates: FactCandidate[];
+  /** Ids de los datos libres que se le mostraron al modelo: solo esos pueden marcarse. */
+  offeredFactIds: string[];
+  /** Ids de los datos libres que el modelo dice haber usado: se les refresca el uso. */
+  factsUsed: string[];
   toolResults: AssistantToolExecution[];
   toolsUsed: AssistantToolName[];
   toolFailures: boolean;
@@ -133,6 +150,8 @@ export type AssistantConversation = {
   memoryEnabled?: boolean | undefined;
   /** Preferencias activas y vigentes del cliente; el servidor las mezcla con la especificación. */
   preferences?: readonly Pick<StoredMemory, 'id' | 'key' | 'value' | 'status'>[] | undefined;
+  /** Datos libres recuperados para esta pregunta (RN-43, #328); el modelo los ve como contexto. */
+  facts?: readonly { id: string; text: string }[] | undefined;
 };
 
 export type { AssistantProgressHandler, AssistantProgressPhase } from './assistant-loop.tools.ts';
@@ -206,6 +225,9 @@ export function createAssistantLoopService({
       planCacheStatus: 'bypass',
       memoryCandidates: [],
       appliedMemories: [],
+      factCandidates: [],
+      offeredFactIds: [],
+      factsUsed: [],
       toolResults: [],
       toolsUsed: [],
       toolFailures: false,
@@ -314,25 +336,47 @@ export function createAssistantLoopService({
           result.planCacheStatus = lookup.match;
         } else {
           result.planCacheStatus = lookup.status === 'error' ? 'miss' : lookup.status;
-          const memorySection = memoryEnabled ? MEMORY_PROMPT_SECTION : '';
+          const memorySection = memoryEnabled ? MEMORY_PROMPT_SECTION + FACT_PROMPT_SECTION : '';
+          // RN-43: los datos libres del cliente van aparte y delimitados, solo en la comprensión.
+          const factRefs: RecalledFactRef[] = memoryEnabled
+            ? toFactRefs(conversation.facts ?? [])
+            : [];
+          const factsBlock = buildCustomerMemoriesBlock(factRefs);
+          const understandingMessages: ModelMessage[] = factsBlock
+            ? [{ role: 'user', content: factsBlock }, ...baseMessages]
+            : baseMessages;
           let understandingPrompt =
             (understanding
               ? await raceWithAssistantDeadline(understanding.getPrompt(), deadline)
               : DEFAULT_QUERY_UNDERSTANDING_PROMPT) + memorySection;
-          if (!fitsContext({ system: understandingPrompt, messages: baseMessages })) {
+          if (!fitsContext({ system: understandingPrompt, messages: understandingMessages })) {
             understandingPrompt = DEFAULT_QUERY_UNDERSTANDING_PROMPT + memorySection;
           }
+          // Si el bloque de datos no entra en el contexto se omite: la memoria es una ayuda (RN-43).
+          const messagesForUnderstanding = fitsContext({
+            system: understandingPrompt,
+            messages: understandingMessages,
+          })
+            ? understandingMessages
+            : baseMessages;
           const rawUnderstanding = fitsContext({
             system: understandingPrompt,
-            messages: baseMessages,
+            messages: messagesForUnderstanding,
           })
-            ? await jsonCall(understandingPrompt, baseMessages, PLAN_COMPLETION_TOKENS)
+            ? await jsonCall(understandingPrompt, messagesForUnderstanding, PLAN_COMPLETION_TOKENS)
             : null;
           if (memoryEnabled) {
             // RN-43: solo propuestas; el servicio las clasifica con reglas antes de guardar nada.
             result.memoryCandidates = parseMemoryCandidates(
               extractRawMemoryCandidates(rawUnderstanding),
             ).candidates;
+            const shownRefs = messagesForUnderstanding === baseMessages ? [] : factRefs;
+            result.offeredFactIds = shownRefs.map((item) => item.id);
+            result.factCandidates = parseFactCandidates(
+              extractRawFactCandidates(rawUnderstanding),
+              shownRefs,
+            ).candidates;
+            result.factsUsed = parseFactsUsed(extractRawFactsUsed(rawUnderstanding), shownRefs);
           }
           if (understanding) {
             const understood = await raceWithAssistantDeadline(

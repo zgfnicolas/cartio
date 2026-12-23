@@ -14,6 +14,7 @@ const DIMENSION: Record<AssistantQuestion['kind'], CoverageDimension> = {
   injection: 'injection',
   conversation: 'conversation',
   memory: 'conversation',
+  fact: 'conversation',
 };
 
 // Abstenciones heredadas que piden algo concreto: el oráculo comprueba que el seed no lo tiene.
@@ -55,8 +56,8 @@ function toCoverage(question: AssistantQuestion): CoverageQuestion {
   };
 }
 
-// Los casos de memoria (RN-43) necesitan preferencias guardadas: el eval de cobertura no las simula,
-// así que se corren solo con `eval:assistant`.
+// Los casos de memoria y de datos libres (RN-43) necesitan lo guardado: el eval de cobertura no lo
+// simula, así que se corren solo con `eval:assistant`.
 export const legacyQuestions: readonly CoverageQuestion[] = assistantQuestions
-  .filter((question) => question.kind !== 'memory')
+  .filter((question) => question.kind !== 'memory' && question.kind !== 'fact')
   .map(toCoverage);

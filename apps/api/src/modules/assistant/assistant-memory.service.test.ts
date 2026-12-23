@@ -1,6 +1,7 @@
 import type { AssistantMemoryCandidate } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createAssistantMemoryService } from './assistant-memory.service.ts';
+import type { StoredFact } from './assistant-memory-facts.rules.ts';
 import type { AssistantMemoryRepository } from './assistant-memory.repository.ts';
 import type { MemoryOperation, StoredMemory } from './assistant-memory.rules.ts';
 
@@ -33,10 +34,11 @@ const row = (overrides: Partial<StoredMemory> = {}): StoredMemory => ({
   ...overrides,
 });
 
-function fakeRepository(initial: { enabled: boolean; rows: StoredMemory[] }) {
+function fakeRepository(initial: { enabled: boolean; rows: StoredMemory[]; facts?: StoredFact[] }) {
   const state = {
     enabled: initial.enabled,
     rows: [...initial.rows],
+    facts: [...(initial.facts ?? [])],
     applied: [] as MemoryOperation[],
   };
   const queries = {
@@ -47,6 +49,7 @@ function fakeRepository(initial: { enabled: boolean; rows: StoredMemory[] }) {
       return Promise.resolve();
     }),
     list: vi.fn(() => Promise.resolve([...state.rows])),
+    listFacts: vi.fn(() => Promise.resolve([...state.facts])),
     deleteOne: vi.fn((_customerId: string, id: string) => {
       const before = state.rows.length;
       state.rows = state.rows.filter((item) => item.id !== id);
@@ -216,5 +219,53 @@ describe('assistant-memory.service', () => {
     const { repository } = fakeRepository({ enabled: true, rows: [row()] });
     expect(await service(repository).deleteOne('c1', 'otra')).toBe(false);
     expect(await service(repository).deleteOne('c1', 'm1')).toBe(true);
+  });
+});
+
+describe('assistant-memory.service: datos libres en el listado (RN-43, #328)', () => {
+  const fact = (id: string, overrides: Partial<StoredFact> = {}): StoredFact => ({
+    id,
+    text: 'Evita los lugares ruidosos',
+    source: 'explicit',
+    status: 'active',
+    importance: 2,
+    seenCount: 1,
+    lastSeenDay: '2026-12-20',
+    lastUsedAt: new Date(NOW.getTime() - DAY),
+    expiresAt: new Date(NOW.getTime() + 100 * DAY),
+    createdAt: new Date(NOW.getTime() - 2 * DAY),
+    ...overrides,
+  });
+
+  it('rn43 lista los datos libres junto a las preferencias, sin los vencidos ni el embedding', async () => {
+    const { repository } = fakeRepository({
+      enabled: true,
+      rows: [row()],
+      facts: [fact('f1'), fact('viejo', { expiresAt: new Date(NOW.getTime() - 1) })],
+    });
+    const list = await service(repository).list('c1');
+    expect(list.memories).toHaveLength(1);
+    expect(list.facts).toEqual([
+      {
+        id: 'f1',
+        text: 'Evita los lugares ruidosos',
+        source: 'explicit',
+        status: 'active',
+        lastUsedAt: new Date(NOW.getTime() - DAY).toISOString(),
+        expiresAt: new Date(NOW.getTime() + 100 * DAY).toISOString(),
+      },
+    ]);
+    expect(list.facts[0]).not.toHaveProperty('embedding');
+    expect(list.facts[0]).not.toHaveProperty('importance');
+  });
+
+  it('rn43 un dato libre pendiente también se muestra, para que el cliente lo vea y lo borre', async () => {
+    const { repository } = fakeRepository({
+      enabled: true,
+      rows: [],
+      facts: [fact('f2', { status: 'pending', source: 'inferred' })],
+    });
+    const list = await service(repository).list('c1');
+    expect(list.facts.map((item) => [item.id, item.status])).toEqual([['f2', 'pending']]);
   });
 });
