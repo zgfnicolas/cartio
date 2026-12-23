@@ -18,7 +18,11 @@ import {
   assistantModelAnswerSchema,
   type AssistantModelAnswer,
 } from '../../../src/modules/assistant/assistant-answer.schema.ts';
-import { relaxJsonSchema } from '../../../src/modules/assistant/assistant-tools.schema.ts';
+import {
+  ASSISTANT_MODEL_TOOL_SCHEMAS,
+  normalizeModelArguments,
+  relaxJsonSchema,
+} from '../../../src/modules/assistant/assistant-tools.schema.ts';
 import { ASSISTANT_SYSTEM_PROMPT } from '../../../src/modules/assistant/assistant-prompt.ts';
 import { buildAssistantPresentation } from '../../../src/modules/assistant/assistant-response.service.ts';
 import {
@@ -115,16 +119,19 @@ export function createAiSdkRunner(
           definition.name,
           tool({
             description: definition.description,
+            // Los mismos esquemas y la misma normalización que el bucle de producción (#360).
             inputSchema: jsonSchema(
-              relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })) as Parameters<
-                typeof jsonSchema
-              >[0],
+              ASSISTANT_MODEL_TOOL_SCHEMAS[definition.name] as Parameters<typeof jsonSchema>[0],
             ),
             execute: async (input: unknown) => {
-              const execution = await tools.execute(definition.name, input, {
-                ...(location && { location }),
-                ...(question.customerId && { customerId: question.customerId }),
-              });
+              const execution = await tools.execute(
+                definition.name,
+                normalizeModelArguments(definition.name, input),
+                {
+                  ...(location && { location }),
+                  ...(question.customerId && { customerId: question.customerId }),
+                },
+              );
               executions.push(execution);
               return execution;
             },

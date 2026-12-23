@@ -41,10 +41,75 @@ export function dropNullProperties(value: unknown): unknown {
   );
 }
 
+type JsonSchemaNode = { type?: unknown; items?: unknown; properties?: Record<string, unknown> };
+
+function isObjectArray(node: unknown): node is JsonSchemaNode & { items: JsonSchemaNode } {
+  if (typeof node !== 'object' || node === null) return false;
+  const { type, items } = node as JsonSchemaNode;
+  return (
+    type === 'array' &&
+    typeof items === 'object' &&
+    items !== null &&
+    (items as JsonSchemaNode).type === 'object'
+  );
+}
+
+/**
+ * Propiedades de primer nivel que son arreglos de objetos (`sort`, `soft`), por herramienta. Con un
+ * solo criterio, el modelo suele mandar el objeto suelto en lugar de un arreglo de uno (#360): Groq
+ * valida el tipo en su servidor y rechaza toda la llamada con un 400 `tool_use_failed`.
+ */
+const SINGLE_OBJECT_ARRAY_KEYS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  ASSISTANT_TOOL_DEFINITIONS.map((definition) => {
+    const { properties = {} } = z.toJSONSchema(definition.parameters, {
+      io: 'input',
+    }) as JsonSchemaNode;
+    const keys = Object.entries(properties)
+      .filter(([, property]) => isObjectArray(property))
+      .map(([key]) => key);
+    return [definition.name, new Set(keys)];
+  }),
+);
+
+/** En el esquema del modelo, esas propiedades aceptan el arreglo o un objeto suelto. */
+function acceptSingleObject(name: string, schema: unknown): unknown {
+  const keys = SINGLE_OBJECT_ARRAY_KEYS.get(name);
+  const node = schema as JsonSchemaNode;
+  if (!keys || keys.size === 0 || !node.properties) return schema;
+  const properties = Object.fromEntries(
+    Object.entries(node.properties).map(([key, property]) => {
+      if (!keys.has(key) || !isObjectArray(property)) return [key, property];
+      return [key, { anyOf: [property, property.items] }];
+    }),
+  );
+  return { ...node, properties };
+}
+
+/**
+ * Normaliza los argumentos que manda el modelo antes de que el ejecutor los valide con el esquema Zod
+ * completo, que no cambia: descarta los `null` y envuelve en un arreglo un objeto suelto en `sort` o
+ * `soft` (#360). Cualquier otra forma inválida sigue llegando tal cual y termina en `invalid_arguments`.
+ */
+export function normalizeModelArguments(name: string, rawArgs: unknown): unknown {
+  const args = dropNullProperties(rawArgs);
+  const keys = SINGLE_OBJECT_ARRAY_KEYS.get(name);
+  if (!keys || typeof args !== 'object' || args === null || Array.isArray(args)) return args;
+  return Object.fromEntries(
+    Object.entries(args).map(([key, value]) =>
+      keys.has(key) && typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? [key, [value]]
+        : [key, value],
+    ),
+  );
+}
+
 /** Esquema JSON que recibe el modelo por herramienta: Zod sigue siendo la única fuente. */
 export const ASSISTANT_MODEL_TOOL_SCHEMAS = Object.fromEntries(
   ASSISTANT_TOOL_DEFINITIONS.map((definition) => [
     definition.name,
-    relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })),
+    acceptSingleObject(
+      definition.name,
+      relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })),
+    ),
   ]),
 );

@@ -38,7 +38,9 @@ import { createAiSdkRunner } from './ai-sdk-runner.ts';
 import { readKey, resolveProvider } from './providers.ts';
 import { smokeQuestions } from './subset.ts';
 
-// EVAL_RUNNER=ai-sdk corre el mismo eval con AI SDK (#321); sin esa variable, con el asistente actual.
+// Sin EVAL_RUNNER corre el asistente de producción (`createAssistantLoopService`, el mismo de la API).
+// EVAL_RUNNER=ai-sdk corre la prueba técnica de #321 (`generateText` directo, sin comprensión, repreguntas,
+// relajación ni cadena de proveedores): sirve para comparar modelos, no para medir el producto.
 const runnerKind = process.env['EVAL_RUNNER']?.trim() === 'ai-sdk' ? 'ai-sdk' : 'actual';
 const provider = resolveProvider(process.env['EVAL_PROVIDER']?.trim() || 'groq');
 const apiKey = runnerKind === 'ai-sdk' ? readKey(provider) : process.env['LLM_API_KEY']?.trim();

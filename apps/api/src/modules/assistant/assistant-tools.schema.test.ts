@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { dropNullProperties, relaxJsonSchema } from './assistant-tools.schema.ts';
-import { ASSISTANT_TOOL_DEFINITIONS } from './assistant-tools.ts';
+import {
+  ASSISTANT_MODEL_TOOL_SCHEMAS,
+  dropNullProperties,
+  normalizeModelArguments,
+  relaxJsonSchema,
+} from './assistant-tools.schema.ts';
+import { ASSISTANT_TOOL_DEFINITIONS, searchDishesToolInputSchema } from './assistant-tools.ts';
 
 describe('relaxJsonSchema', () => {
   it('quita las restricciones de rango y formato, anidadas incluidas', () => {
@@ -78,5 +83,87 @@ describe('dropNullProperties', () => {
     expect(dropNullProperties(['a', null])).toEqual(['a', null]);
     expect(dropNullProperties('texto')).toBe('texto');
     expect(dropNullProperties(null)).toBeNull();
+  });
+});
+
+type ModelProperty = { type?: string; anyOf?: Array<{ type?: string }> };
+const modelProperties = (name: string) =>
+  (ASSISTANT_MODEL_TOOL_SCHEMAS[name] as { properties: Record<string, ModelProperty> }).properties;
+
+describe('esquema del modelo con un objeto suelto (#360)', () => {
+  it('rn30 sort y soft aceptan un arreglo o un objeto suelto en las dos búsquedas', () => {
+    for (const name of ['search_dishes', 'search_merchants']) {
+      for (const key of ['sort', 'soft']) {
+        const property = modelProperties(name)[key];
+        expect(property?.anyOf?.map((option) => option.type)).toEqual(['array', 'object']);
+      }
+    }
+  });
+
+  it('ninguna otra propiedad cambia de forma respecto del esquema relajado', () => {
+    for (const definition of ASSISTANT_TOOL_DEFINITIONS) {
+      const relaxed = relaxJsonSchema(z.toJSONSchema(definition.parameters, { io: 'input' })) as {
+        properties: Record<string, unknown>;
+      };
+      for (const [key, property] of Object.entries(modelProperties(definition.name))) {
+        if (property.anyOf && ['sort', 'soft'].includes(key)) continue;
+        expect(property).toEqual(relaxed.properties[key]);
+      }
+    }
+  });
+});
+
+describe('normalizeModelArguments', () => {
+  it('rn30 envuelve en un arreglo un sort o un soft que llega como objeto', () => {
+    expect(
+      normalizeModelArguments('search_dishes', {
+        query: 'pizza',
+        sort: { by: 'score', direction: 'desc' },
+        soft: { preference: 'cheap', weight: 1 },
+      }),
+    ).toEqual({
+      query: 'pizza',
+      sort: [{ by: 'score', direction: 'desc' }],
+      soft: [{ preference: 'cheap', weight: 1 }],
+    });
+  });
+
+  it('deja igual un arreglo y sigue descartando los null', () => {
+    expect(
+      normalizeModelArguments('search_merchants', {
+        sort: [{ by: 'price', direction: 'asc' }],
+        maxSpendPerPersonCents: null,
+      }),
+    ).toEqual({ sort: [{ by: 'price', direction: 'asc' }] });
+  });
+
+  it('no envuelve otras formas inválidas: el esquema Zod las sigue rechazando', () => {
+    const asString = normalizeModelArguments('search_dishes', { sort: 'score' });
+    expect(asString).toEqual({ sort: 'score' });
+    expect(searchDishesToolInputSchema.safeParse(asString).success).toBe(false);
+
+    const tooMany = normalizeModelArguments('search_dishes', {
+      sort: [{ by: 'score' }, { by: 'price' }, { by: 'distance' }, { by: 'novelty' }],
+    });
+    expect(searchDishesToolInputSchema.safeParse(tooMany).success).toBe(false);
+  });
+
+  it('no toca herramientas sin arreglos de objetos ni objetos que sí lo son', () => {
+    // Se elige por la forma del esquema, no por nombre: sigue valiendo si una herramienta cambia.
+    const withoutObjectArrays = ASSISTANT_TOOL_DEFINITIONS.map(({ name }) => name).filter((name) =>
+      Object.values(modelProperties(name)).every((property) => !property.anyOf),
+    );
+    expect(withoutObjectArrays.length).toBeGreaterThan(0);
+    for (const name of withoutObjectArrays) {
+      expect(normalizeModelArguments(name, { sort: { by: 'score' } })).toEqual({
+        sort: { by: 'score' },
+      });
+    }
+    expect(normalizeModelArguments('herramienta_inexistente', { sort: { by: 'score' } })).toEqual({
+      sort: { by: 'score' },
+    });
+
+    const args = { merchantId: 'x', minAspectScore: { aspect: 'service', min: 4 } };
+    expect(normalizeModelArguments('search_merchants', args)).toEqual(args);
   });
 });

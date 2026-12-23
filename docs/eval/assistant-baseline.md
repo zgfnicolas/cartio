@@ -14,6 +14,8 @@ Medida del asistente que hay hoy (bucle propio sobre Groq, sin AI SDK), con el e
 
 La corrida completa (278 preguntas; las 7 de `personal`, #334, y las de #327 a #333 se miden al cierre del spec) son unos 630.000 tokens, no los 1,5 millones que se estimaron al planificar: con unos 200.000 por día de la capa gratuita, entra en 4 días por tandas con `EVAL_ONLY`. **Falta correrla**: esta línea de base es la del `smoke`.
 
+**Costo con el agente del spec 19:** esa cuenta es del bucle anterior. Con 11 herramientas y 4 o 5 llamadas por pregunta, la prueba técnica de #321 (`EVAL_RUNNER=ai-sdk`) gastó unos 18.000 tokens por pregunta respondida (2026-12-23): una cuenta gratuita de Groq (200.000 tokens por día, ventana móvil de 24 h) alcanza para unas diez. El costo del asistente de producción, con primer paso determinista y caché de planes, se mide en la próxima corrida.
+
 ## Resultado total (34 preguntas)
 
 | Métrica | Valor |
@@ -60,9 +62,11 @@ npm run eval:coverage -w apps/api
 Remove-Item Env:LLM_API_KEY
 ```
 
-Con AI SDK (#321), además:
+Sin `EVAL_RUNNER`, el eval corre **el asistente de producción**: el mismo `createAssistantLoopService` de la API, con comprensión de la consulta, primer paso determinista, repreguntas, relajación y la clave en `LLM_API_KEY`. Es el que se usa para medir el producto.
 
-- `EVAL_RUNNER=ai-sdk` usa el bucle de AI SDK; sin esa variable corre el asistente actual.
+Prueba técnica de AI SDK (#321), para comparar modelos y proveedores:
+
+- `EVAL_RUNNER=ai-sdk` corre `ai-sdk-runner.ts`: `generateText` directo con las herramientas, sin comprensión, sin repreguntas ni relajación y sin la cadena de proveedores. No mide el producto (en la corrida del 2026-12-23 dio 0 % de repreguntas y de relajación por construcción).
 - `EVAL_PROVIDER` elige el proveedor (`groq` por defecto u `openrouter`) y `EVAL_MODEL`, el modelo.
 - La clave sale de `GROQ_API_KEY` o `LLM_API_KEY` (Groq) y de `OPENROUTER_API_KEY` (OpenRouter). Limpiá `EVAL_MODEL` y `EVAL_ONLY` entre corridas con otro proveedor.
 - `EVAL_MAX_RETRIES` (0 a 6) deja que el SDK espere el `retry-after` de un 429; por defecto no reintenta.

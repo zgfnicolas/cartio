@@ -1,0 +1,23 @@
+# Plan #360 · Tolerar `sort` y `soft` como objeto en las herramientas de búsqueda
+
+Corrección del spec 19 (`#320`). Rama `fix/360-sort-objeto-herramientas` desde `develop`. Regla: RN-30.
+
+## Problema
+En el `smoke` del eval de cobertura (2026-12-23), 22 de 37 preguntas fallaron porque el modelo (`gpt-oss-120b` en Groq) mandó `sort` como objeto (`{"by": "score", ...}`) en vez de arreglo. Groq valida los tipos del esquema de la herramienta en su servidor y rechaza toda la llamada con un 400 `tool_use_failed`. `relaxJsonSchema` ya saca rangos y formatos por esa razón, pero no los tipos. En producción, `assistant-loop.errors.ts` lo trata como `transient` y la cadena reintenta con el modelo de respaldo: una llamada más, más tokens y más latencia.
+
+## Decisiones
+1. **Se tolera en el borde con el modelo, no en el contrato.** Zod sigue siendo la única fuente y no cambia: `sort` es arreglo de hasta 3 y `soft` de hasta 8.
+2. **Esquema del modelo:** las propiedades de primer nivel que son arreglo de objetos se detectan desde el esquema generado (hoy `sort` y `soft` de `search_dishes` y `search_merchants`, sin lista a mano) y pasan a `anyOf: [arreglo, objeto]`.
+3. **Normalización:** `normalizeModelArguments(name, args)` descarta los `null` (lo que hacía `dropNullProperties`) y envuelve el objeto suelto en un arreglo de uno. Cualquier otra forma inválida llega tal cual al ejecutor y termina en `invalid_arguments`.
+4. **El runner prototipo del eval** (`ai-sdk-runner.ts`) reutiliza `ASSISTANT_MODEL_TOOL_SCHEMAS` y `normalizeModelArguments`, para no divergir de producción.
+5. **Docs:** el runner por defecto del eval es el asistente de producción; `EVAL_RUNNER=ai-sdk` es la prueba técnica de #321, que no mide el producto. Se anota el costo por pregunta del agente.
+
+## Fases
+1. **Código y tests (hecha).** `assistant-tools.schema.ts`, `assistant-loop.tools.ts`, `ai-sdk-runner.ts`; tests en `assistant-tools.schema.test.ts` y `assistant-loop.tools.test.ts`.
+2. **Docs (hecha).** `docs/sad.md`, `docs/eval/assistant-baseline.md`, encabezado de `coverage.eval.ts`, CHANGELOG.
+
+## Verificación
+`npm run lint:changed`, `npm run typecheck -w @cartio/api`, unitarios de `src/modules/assistant` y `test/eval/assistant-coverage`, e integración de `assistant-tools.test.ts`. Sin migraciones ni cambios en `packages/shared`.
+
+## Fuera de alcance
+El modelo, el prompt, la expectativa de `mi01` y el formato de respuesta del runner prototipo.
