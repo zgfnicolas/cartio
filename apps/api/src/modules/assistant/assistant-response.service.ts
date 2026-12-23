@@ -57,6 +57,8 @@ export type AssistantPresentation =
       /** Se descartó alguna recomendación por citar evidencia que no existe (#277). */
       invalidCitations: boolean;
       discardedRecommendations: number;
+      /** El modelo se abstuvo y las tarjetas salen de la búsqueda del servidor (#360). Interno: no va al cliente. */
+      answeredByServer?: true;
     }
   | {
       event: 'abstention';
@@ -454,6 +456,130 @@ function hasNoPersonalData(toolResults: readonly AssistantToolExecution[]): bool
   return toolResults.some((execution) => !execution.ok && execution.error === 'no_personal_data');
 }
 
+const MAX_SERVER_RECOMMENDATIONS = 3;
+// Entidades que se nombran con texto y pueden no existir; `place` es un filtro de zona, no un nombre.
+const NAMED_ENTITY_KINDS = new Set<string>(['merchant', 'dish', 'category']);
+
+type ServerCandidate = {
+  merchantId: string;
+  menuItemId?: string;
+  texts: (string | null | undefined)[];
+};
+
+function normalizeText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
+/** Palabras sin tildes ni mayúsculas, separadas por un espacio y con uno adelante. */
+function toWords(text: string): string {
+  const words = normalizeText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+  return ` ${words.join(' ')}`;
+}
+
+/**
+ * Alguno de los términos aparece al comienzo de una palabra de los textos del resultado, sin tildes
+ * ni mayúsculas y en singular o plural: "pizza" coincide con "Pizzas", pero "sal" no con "ensalada".
+ */
+function matchesTerms(texts: ServerCandidate['texts'], terms: readonly string[]): boolean {
+  const haystack = toWords(texts.filter((text) => text).join(' '));
+  return terms.some((term) => {
+    const base = toWords(term).trimStart();
+    const stems = [base, base.replace(/es$/u, ''), base.replace(/s$/u, '')].filter(
+      (stem) => stem.length >= 3,
+    );
+    return stems.some((stem) => haystack.includes(` ${stem}`));
+  });
+}
+
+/** Resultados de una herramienta de recomendación; `undefined` para cualquier otra. */
+function toServerCandidates(execution: AssistantToolExecution): ServerCandidate[] | undefined {
+  if (!execution.ok) return undefined;
+  switch (execution.tool) {
+    case 'search_dishes':
+      return execution.result.results.map((dish) => ({
+        merchantId: dish.merchantId,
+        menuItemId: dish.menuItemId,
+        texts: [dish.name, dish.categoryName, dish.description, dish.merchantName],
+      }));
+    case 'search_merchants':
+    case 'my_favorites':
+      return execution.result.results.map((merchant) => ({
+        merchantId: merchant.merchantId,
+        texts: [merchant.name],
+      }));
+    case 'my_stamps':
+      return execution.result.results.map((card) => ({
+        merchantId: card.merchantId,
+        texts: [card.merchantName],
+      }));
+    case 'find_rewards':
+      return execution.result.results.map((reward) => ({
+        merchantId: reward.merchantId,
+        texts: [reward.name, reward.menuItemName, reward.categoryName, reward.merchantName],
+      }));
+    default:
+      return undefined;
+  }
+}
+
+function hasHardCriterion(value: unknown): boolean {
+  if (value === undefined || value === false || value === 'all') return false;
+  return !Array.isArray(value) || value.length > 0;
+}
+
+/** Un plan sin ningún criterio no filtra nada: sus resultados no responden a lo pedido. */
+function hasCriterion(plan: AssistantQuerySpec): boolean {
+  return (
+    plan.keywords.length > 0 ||
+    plan.entities.length > 0 ||
+    Object.values(plan.hard).some(hasHardCriterion)
+  );
+}
+
+/**
+ * RN-30 (#360): el modelo se abstuvo aunque la última búsqueda que ejecutó el servidor trajo resultados.
+ * Esos resultados ya cumplen los filtros duros del plan (SQL) y vienen ordenados por el ranking del
+ * servidor (#332), así que se recomiendan hasta 3, sin datos fuera de ellos. Guardas:
+ * - el plan tiene que traer al menos un criterio;
+ * - con palabras clave, solo cuentan los resultados que las contienen;
+ * - con un comercio, plato o categoría nombrados, solo los que nombran a alguno.
+ * La búsqueda es híbrida y puede devolver vecinos semánticos de algo que no existe en el catálogo.
+ */
+function serverRecommendations(
+  toolResults: readonly AssistantToolExecution[],
+  plan: AssistantQuerySpec,
+): AssistantModelAnswer['recommendations'] {
+  if (!hasCriterion(plan)) return [];
+  const candidates = toolResults
+    .map(toServerCandidates)
+    .findLast((found): found is ServerCandidate[] => found !== undefined);
+  if (!candidates) return [];
+  const entityTerms = plan.entities
+    .filter((entity) => NAMED_ENTITY_KINDS.has(entity.kind))
+    .map((entity) => entity.resolvedName ?? entity.text);
+  const merchants = new Set<string>();
+  const recommendations: AssistantModelAnswer['recommendations'] = [];
+  for (const candidate of candidates) {
+    if (recommendations.length >= MAX_SERVER_RECOMMENDATIONS) break;
+    if (merchants.has(candidate.merchantId)) continue;
+    if (plan.keywords.length > 0 && !matchesTerms(candidate.texts, plan.keywords)) continue;
+    if (entityTerms.length > 0 && !matchesTerms(candidate.texts, entityTerms)) continue;
+    merchants.add(candidate.merchantId);
+    recommendations.push({
+      merchantId: candidate.merchantId,
+      ...(candidate.menuItemId && { menuItemId: candidate.menuItemId }),
+      reviewIds: [],
+      reasons: ['match'],
+    });
+  }
+  return recommendations;
+}
+
 function abstention(discardedRecommendations: number): AssistantPresentation {
   return {
     event: 'abstention',
@@ -543,8 +669,12 @@ export function buildAssistantPresentation({
         discardedRecommendations: 0,
       };
     }
-    return abstention(0);
   }
+
+  const fromServer = !answer.answerable && plan ? serverRecommendations(toolResults, plan) : [];
+  if (!answer.answerable && fromServer.length === 0) return abstention(0);
+  const answeredByServer = !answer.answerable;
+  const chosen = answeredByServer ? fromServer : answer.recommendations;
 
   const evidence = collectEvidence(toolResults);
   const merchantIds = new Set<string>();
@@ -555,7 +685,7 @@ export function buildAssistantPresentation({
 
   // RN-30: cada recomendación se valida por separado. La que cita evidencia inexistente, de otro
   // comercio o repetida se descarta sola; las válidas quedan (#277).
-  for (const recommendation of answer.recommendations) {
+  for (const recommendation of chosen) {
     const card = merchantIds.has(recommendation.merchantId)
       ? undefined
       : makeCard(recommendation, evidence, seenMenuItems, seenReviews);
@@ -591,5 +721,6 @@ export function buildAssistantPresentation({
     },
     invalidCitations: discarded > 0,
     discardedRecommendations: discarded,
+    ...(answeredByServer && { answeredByServer: true as const }),
   };
 }
