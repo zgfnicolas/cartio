@@ -39,6 +39,9 @@ const loopResult: AssistantLoopResult = {
   planCacheStatus: 'miss',
   memoryCandidates: [],
   appliedMemories: [],
+  factCandidates: [],
+  offeredFactIds: [],
+  factsUsed: [],
   toolResults: [MERCHANT_TOOL_RESULT],
   toolsUsed: ['search_merchants'],
   toolFailures: false,
@@ -52,6 +55,7 @@ function setup(
   runOverride?: AssistantLoopService['run'],
   catalogNames?: () => Promise<readonly string[]>,
   memory?: NonNullable<Parameters<typeof createAssistantService>[0]['memory']>,
+  memoryFacts?: NonNullable<Parameters<typeof createAssistantService>[0]['memoryFacts']>,
 ) {
   const order: string[] = [];
   let failLoop: Error | undefined;
@@ -86,6 +90,7 @@ function setup(
     now: () => 100,
     ...(catalogNames && { catalogNames }),
     ...(memory && { memory }),
+    ...(memoryFacts && { memoryFacts }),
   });
 
   return {
@@ -651,6 +656,182 @@ describe('memoria de preferencias en la consulta (RN-43, #327)', () => {
     await expect(service.ask(CUSTOMER_ID, { question: 'Soy vegano' }, callbacks())).rejects.toThrow(
       'proveedor caído',
     );
+    expect(record).not.toHaveBeenCalled();
+  });
+});
+
+describe('datos libres en la consulta (RN-43, #328)', () => {
+  const callbacks = () => ({ signal: new AbortController().signal, onProgress: vi.fn() });
+  const enabledMemory = {
+    load: vi.fn(() => Promise.resolve({ enabled: true, preferences: [] })),
+    record: vi.fn(() => Promise.resolve({ operations: 0 })),
+  };
+  const withFacts = (extra = {}) => ({
+    ...loopResult,
+    factCandidates: [
+      {
+        text: 'Evita los lugares ruidosos',
+        source: 'explicit' as const,
+        importance: 2 as const,
+        evidence: 'evito los lugares ruidosos',
+      },
+    ],
+    offeredFactIds: ['f1'],
+    factsUsed: ['f1'],
+    ...extra,
+  });
+  const recalled = [
+    {
+      similarity: 0.9,
+      fact: { id: 'f1', text: 'Prefiere lugares tranquilos' },
+    },
+  ];
+
+  it('rn43 recupera los datos libres, se los pasa al bucle y guarda después de responder', async () => {
+    const recall = vi.fn(() => Promise.resolve(recalled));
+    const record = vi.fn(() => Promise.resolve({ operations: 1 }));
+    const { service, loop, order } = setup(withFacts(), undefined, undefined, enabledMemory, {
+      recall,
+      record,
+    } as never);
+
+    await service.ask(CUSTOMER_ID, { question: 'Evito los lugares ruidosos' }, callbacks());
+
+    expect(recall).toHaveBeenCalledWith({
+      customerId: CUSTOMER_ID,
+      question: 'Evito los lugares ruidosos',
+    });
+    expect(loop.run).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ facts: [{ id: 'f1', text: 'Prefiere lugares tranquilos' }] }),
+    );
+    const [recorded] = record.mock.calls[0] as unknown as [
+      { offeredIds: Set<string>; usedIds: string[]; customerId: string },
+    ];
+    expect([...recorded.offeredIds]).toEqual(['f1']);
+    expect(recorded.usedIds).toEqual(['f1']);
+    expect(recorded.customerId).toBe(CUSTOMER_ID);
+    expect(order.at(-1)).toMatch(/^complete:/);
+  });
+
+  it('rn43 con la memoria apagada no recupera ni guarda datos libres', async () => {
+    const recall = vi.fn(() => Promise.resolve(recalled));
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const off = {
+      load: vi.fn(() => Promise.resolve({ enabled: false, preferences: [] })),
+      record: vi.fn(() => Promise.resolve({ operations: 0 })),
+    };
+    const { service } = setup(loopResult, undefined, undefined, off, {
+      recall,
+      record,
+    } as never);
+
+    await service.ask(CUSTOMER_ID, { question: '¿Dónde como?' }, callbacks());
+
+    expect(recall).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('rn43 si falla la recuperación responde sin datos libres y lo registra sin texto', async () => {
+    const recall = vi.fn(() => Promise.reject(new Error('modelo no disponible')));
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const { service, loop, logger } = setup(loopResult, undefined, undefined, enabledMemory, {
+      recall,
+      record,
+    });
+
+    const result = await service.ask(CUSTOMER_ID, { question: '¿Dónde como?' }, callbacks());
+
+    expect(result.presentation.event).toBe('reply');
+    expect(loop.run).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ facts: [] }),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.memory_recall_failed' }),
+      expect.any(String),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('modelo no disponible');
+  });
+
+  it('rn43 si la escritura de datos libres falla, la respuesta sale igual', async () => {
+    const recall = vi.fn(() => Promise.resolve([]));
+    const record = vi.fn(() => Promise.reject(new Error('caída de la base')));
+    const { service, logger } = setup(withFacts(), undefined, undefined, enabledMemory, {
+      recall,
+      record,
+    });
+
+    const result = await service.ask(CUSTOMER_ID, { question: 'Evito el ruido' }, callbacks());
+
+    expect(result.presentation.event).toBe('reply');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.memory_write_failed', kind: 'fact' }),
+      expect.any(String),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('caída de la base');
+  });
+
+  it('rn43 la respuesta dice qué datos libres tuvo en cuenta: solo los usados y con su propio texto', async () => {
+    const recall = vi.fn(() =>
+      Promise.resolve([
+        { similarity: 0.9, fact: { id: 'f1', text: 'Prefiere lugares tranquilos' } },
+        { similarity: 0.85, fact: { id: 'f2', text: 'Le gusta el café de especialidad' } },
+      ]),
+    );
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    // El modelo usó f1 y nombró un id que no se le mostró: ese no aparece.
+    const { service } = setup(
+      { ...loopResult, factsUsed: ['f1', 'ajeno'], offeredFactIds: ['f1', 'f2'] },
+      undefined,
+      undefined,
+      enabledMemory,
+      { recall, record } as never,
+    );
+
+    const result = await service.ask(CUSTOMER_ID, { question: 'Un café tranquilo' }, callbacks());
+
+    expect(result.presentation.event).toBe('reply');
+    if (result.presentation.event === 'reply') {
+      expect(result.presentation.data.appliedFacts).toEqual([
+        { text: 'Prefiere lugares tranquilos' },
+      ]);
+    }
+  });
+
+  it('rn43 si no se usó ningún dato libre la respuesta no trae appliedFacts', async () => {
+    const recall = vi.fn(() =>
+      Promise.resolve([
+        { similarity: 0.9, fact: { id: 'f1', text: 'Prefiere lugares tranquilos' } },
+      ]),
+    );
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const { service } = setup(loopResult, undefined, undefined, enabledMemory, {
+      recall,
+      record,
+    } as never);
+
+    const result = await service.ask(CUSTOMER_ID, { question: 'Un café' }, callbacks());
+
+    if (result.presentation.event === 'reply') {
+      expect(result.presentation.data).not.toHaveProperty('appliedFacts');
+    }
+  });
+
+  it('rn43 sin candidatos ni datos usados no escribe', async () => {
+    const recall = vi.fn(() => Promise.resolve(recalled));
+    const record = vi.fn(() => Promise.resolve({ operations: 0 }));
+    const { service } = setup(loopResult, undefined, undefined, enabledMemory, {
+      recall,
+      record,
+    } as never);
+
+    await service.ask(CUSTOMER_ID, { question: '¿Dónde como?' }, callbacks());
+
     expect(record).not.toHaveBeenCalled();
   });
 });

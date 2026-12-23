@@ -418,15 +418,15 @@ Consentimiento del cliente para la memoria del asistente (`RN-43`, `#327`, migra
 
 ### `assistant_memories`
 
-Preferencias del cliente que el asistente puede aplicar a sus búsquedas (`RN-43`, `#327`, migración `0014`). Solo existen con la memoria activada; apagarla o darse de baja borra todas las filas del cliente.
+Memorias del cliente que el asistente puede aplicar a sus búsquedas (`RN-43`): preferencias con clave cerrada (`#327`, migración `0014`) y datos libres con embedding (`#328`, migración `0015`). Solo existen con la memoria activada; apagarla o darse de baja borra todas las filas del cliente.
 
 | Columna | Tipo | Nulo | Significado |
 |---|---|---|---|
 | `id` | UUID | No | Clave primaria |
 | `customer_id` | UUID | No | FK a `users` (`ON DELETE RESTRICT`) |
-| `kind` | TEXT | No | Hoy solo `preference` (`ck_assistant_memories_kind`); `fact` queda para `#328` |
-| `key` | TEXT | No | Clave cerrada: `diet`, `avoid`, `budget`, `area`, `likes_type`, `dislikes_type`, `occasion_default` (`ck_assistant_memories_key`) |
-| `value` | TEXT (1..60) | No | Valor validado contra el vocabulario del catálogo (`ck_assistant_memories_value_length`) |
+| `kind` | TEXT | No | `preference` (clave cerrada) o `fact` (dato libre, `#328`) (`ck_assistant_memories_kind`) |
+| `key` | TEXT | Sí | Clave cerrada: `diet`, `avoid`, `budget`, `area`, `likes_type`, `dislikes_type`, `occasion_default`. Obligatoria en `preference` y nula en `fact` (`ck_assistant_memories_key`) |
+| `value` | TEXT (1..60 en `preference`, 8..160 en `fact`) | No | En `preference`, valor validado contra el vocabulario del catálogo; en `fact`, la frase ya anonimizada (`ck_assistant_memories_value_length`) |
 | `polarity` | TEXT | No | `positive` o `negative` (`ck_assistant_memories_polarity`) |
 | `source` | TEXT | No | `explicit` (lo dijo el cliente) o `inferred` (`ck_assistant_memories_source`) |
 | `status` | TEXT | No | `active` o `pending`; lo deducido queda pendiente hasta repetirse otro día (`ck_assistant_memories_status`, `pending_inferred`) |
@@ -434,11 +434,13 @@ Preferencias del cliente que el asistente puede aplicar a sus búsquedas (`RN-43
 | `seen_count` | INTEGER (>= 1) | No | Cuántos días distintos se vio la preferencia (`ck_assistant_memories_seen_count`) |
 | `last_seen_day` | DATE | No | Último día de negocio en que se vio (`RN-40`) |
 | `last_used_at` | TIMESTAMPTZ | No | Última vez que se aplicó; define el vencimiento |
-| `expires_at` | TIMESTAMPTZ | No | Vence a los 90 días (explícita), 30 (inferida activa) o 14 (pendiente); `ck_assistant_memories_expires` exige `expires_at > created_at` |
+| `expires_at` | TIMESTAMPTZ | No | `preference`: vence a los 90 días (explícita), 30 (inferida activa) o 14 (pendiente). `fact`: 180 días sin uso (explícito), 30 (deducido) o 14 (pendiente). `ck_assistant_memories_expires` exige `expires_at > created_at` |
+| `embedding` | VECTOR(384) | Sí | Solo `fact`: embedding del texto anonimizado con `multilingual-e5-small` (`ck_assistant_memories_fact_embedding`). Sin índice vectorial: la búsqueda es exacta y filtrada por `customer_id` |
+| `importance` | SMALLINT (1..3) | Sí | Solo `fact`: entra en el puntaje de retención (`ck_assistant_memories_importance`) |
 | `created_at`, `updated_at` | TIMESTAMPTZ | No | Alta y último cambio |
 
-- Índices únicos parciales: una fila activa por `(customer_id, key)` para `diet`, `budget`, `area` y `occasion_default` (`uq_assistant_memories_active_single`); una por `(customer_id, key, value)` para `avoid`, `likes_type` y `dislikes_type` (`uq_assistant_memories_active_multi`); y una pendiente por `(customer_id, key, value)` (`uq_assistant_memories_pending`). Más `ix_assistant_memories_customer_status` y `ix_assistant_memories_customer_expires`.
-- Tope de 20 por cliente; lo vencido y lo que sobra se limpia en la próxima escritura, sin tareas programadas.
+- Índices únicos parciales (solo `kind = 'preference'`; los `fact` no tienen unicidad por valor): una fila activa por `(customer_id, key)` para `diet`, `budget`, `area` y `occasion_default` (`uq_assistant_memories_active_single`); una por `(customer_id, key, value)` para `avoid`, `likes_type` y `dislikes_type` (`uq_assistant_memories_active_multi`); y una pendiente por `(customer_id, key, value)` (`uq_assistant_memories_pending`). Más `ix_assistant_memories_customer_status` y `ix_assistant_memories_customer_expires`.
+- Tope de 20 preferencias por cliente y, aparte, de 20 datos libres (`fact`) por cliente, que borra el de menor puntaje; lo vencido y lo que sobra se limpia en la próxima escritura, sin tareas programadas.
 - Son datos sensibles cuando hay restricciones de salud (Ley 25.326): no se guardan conversaciones ni datos personales (`RN-42`), el cliente las ve y las borra desde `/api/v1/assistant/memories`.
 
 ### `search_synonyms`

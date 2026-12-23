@@ -11,6 +11,8 @@
 //   Remove-Item Env:LLM_API_KEY
 // Variables opcionales: EVAL_ONLY (ids o tipos separados por coma, p. ej. "c01,typo"),
 // EVAL_PAUSE_MS (pausa entre preguntas, 8000 por defecto, por el límite de la capa gratuita),
+// EVAL_FACTS=off (los casos de datos libres corren sin ellos: línea de base de solo preferencias; con
+// "on", por defecto, los datos libres se le pasan al plan, #328),
 // LLM_BASE_URL, LLM_MODEL y LLM_FALLBACK_MODEL (los mismos valores por defecto que la API).
 import type { AssistantRecommendationCard } from '@cartio/shared';
 import { afterAll, beforeAll, describe, inject, it } from 'vitest';
@@ -61,6 +63,7 @@ const tokensPerMinute = Number(process.env['EVAL_TPM'] ?? 6_000);
 const MAX_RATE_LIMIT_RETRIES = 3;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 120;
+const withFacts = (process.env['EVAL_FACTS'] ?? 'on').trim().toLowerCase() !== 'off';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const only = (process.env['EVAL_ONLY'] ?? '')
   .split(',')
@@ -85,6 +88,9 @@ type QuestionResult = {
   totalMs: number;
   groqCalls: number;
   tokens: number;
+  /** Datos libres que el plan dijo haber usado y candidatos nuevos que propuso (#328). */
+  factsUsed?: number;
+  factCandidates?: number;
   toolsUsed: string[];
   /** Veces que se reintentó por el límite de Groq; los tiempos son los del último intento. */
   retries: number;
@@ -233,6 +239,10 @@ function setupAssistant() {
             // RN-43: con memoria, el servidor mezcla las preferencias guardadas en la consulta.
             ...(memory && {
               memoryEnabled: true,
+              ...(withFacts &&
+                memory.facts && {
+                  facts: memory.facts.map((text, index) => ({ id: `eval-fact-${index}`, text })),
+                }),
               preferences: memory.preferences.map((preference, index) => ({
                 id: `eval-memory-${index}`,
                 key: preference.key as StoredMemory['key'],
@@ -299,6 +309,8 @@ function setupAssistant() {
             }`,
           ].join(' · '),
           tokens: run.usage.promptTokens + run.usage.completionTokens,
+          factsUsed: run.factsUsed.length,
+          factCandidates: run.factCandidates.length,
           toolsUsed: run.toolsUsed,
         };
       } catch (error) {
@@ -418,7 +430,7 @@ describe.skipIf(!apiKey)('evaluación del asistente completo con Groq real', () 
     }
 
     console.log(
-      `\n=== Modelo: ${model} (respaldo ${fallbackModel}) · ahora = ${NOW.toISOString()} ===`,
+      `\n=== Modelo: ${model} (respaldo ${fallbackModel}) · ahora = ${NOW.toISOString()} · datos libres: ${withFacts ? 'on' : 'off'} ===`,
     );
     console.log('\n=== Detalle por pregunta ===');
     console.table(
@@ -436,6 +448,8 @@ describe.skipIf(!apiKey)('evaluación del asistente completo con Groq real', () 
         llamadas: row.groqCalls,
         reintentos: row.retries,
         herramientas: row.toolsUsed.join(', ') || '—',
+        'datos usados': row.factsUsed ?? '—',
+        'datos nuevos': row.factCandidates ?? '—',
       })),
     );
 
@@ -468,6 +482,7 @@ describe.skipIf(!apiKey)('evaluación del asistente completo con Groq real', () 
       'injection',
       'conversation',
       'memory',
+      'fact',
     ];
     console.table(
       Object.fromEntries(

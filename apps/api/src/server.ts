@@ -38,6 +38,7 @@ import { createAssistantService } from './modules/assistant/assistant.service.ts
 import { createAssistantCatalogNamesRepository } from './modules/assistant/assistant-catalog-names.repository.ts';
 import { createCachedCatalogNames } from './modules/assistant/assistant-redaction.ts';
 import { createAssistantContextService } from './modules/assistant/assistant-context.service.ts';
+import { createAssistantMemoryFactsService } from './modules/assistant/assistant-memory-facts.service.ts';
 import { createAssistantMemoryRepository } from './modules/assistant/assistant-memory.repository.ts';
 import { createAssistantMemoryService } from './modules/assistant/assistant-memory.service.ts';
 import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
@@ -369,8 +370,15 @@ const assistantMemoryService = createAssistantMemoryService({
   timeZone: env.BUSINESS_TZ,
   logger,
 });
+const assistantMemoryFactsService = createAssistantMemoryFactsService({
+  repository: createAssistantMemoryRepository(db),
+  embedQuery: (text) => passageEmbedder.embedQuery(text),
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
 const assistantService = createAssistantService({
   memory: assistantMemoryService,
+  memoryFacts: assistantMemoryFactsService,
   catalogNames: createCachedCatalogNames(() =>
     createAssistantCatalogNamesRepository(db).listNames(),
   ),

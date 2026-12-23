@@ -1,5 +1,6 @@
 import {
   describeAssistantMemory,
+  type AssistantFactMemory,
   type AssistantMemory,
   type AssistantMemoryCandidate,
   type AssistantMemoryListResponse,
@@ -12,6 +13,7 @@ import {
   type CandidateDropReason,
   type StoredMemory,
 } from './assistant-memory.rules.ts';
+import type { StoredFact } from './assistant-memory-facts.rules.ts';
 import type { AssistantMemoryRepository } from './assistant-memory.repository.ts';
 
 type AssistantMemoryDeps = {
@@ -49,6 +51,17 @@ function toApiMemory(row: StoredMemory): AssistantMemory | undefined {
   };
 }
 
+function toApiFact(row: StoredFact): AssistantFactMemory {
+  return {
+    id: row.id,
+    text: row.text,
+    source: row.source,
+    status: row.status,
+    lastUsedAt: row.lastUsedAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+  };
+}
+
 export function createAssistantMemoryService({
   repository,
   logger,
@@ -62,15 +75,18 @@ export function createAssistantMemoryService({
 
     /** Lo que ve el cliente en su perfil: sin lo vencido. */
     async list(customerId: string): Promise<AssistantMemoryListResponse> {
-      const [enabled, rows] = await Promise.all([
+      const [enabled, rows, factRows] = await Promise.all([
         repository.isEnabled(customerId),
         repository.list(customerId),
+        repository.listFacts(customerId),
       ]);
       const current = now().getTime();
       const memories = rows
         .filter((row) => row.expiresAt.getTime() > current)
         .flatMap((row) => toApiMemory(row) ?? []);
-      return { enabled, memories };
+      // Datos libres (#328): su propio texto, ya anonimizado; los vencidos no se muestran.
+      const facts = factRows.filter((row) => row.expiresAt.getTime() > current).map(toApiFact);
+      return { enabled, memories, facts };
     },
 
     /** Activar o apagar. Apagar borra todo lo guardado en la misma transacción (RN-43). */

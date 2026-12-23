@@ -400,6 +400,25 @@ describe('AssistantPanel · conversación', () => {
     await expectNoAxeViolations(baseElement);
   });
 
+  it('rn43 dice qué datos libres de la memoria usó el asistente, con el texto del cliente', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user, baseElement } = await openPanel();
+    await ask(user, 'Un café para trabajar');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      appliedFacts: [{ text: 'Evita los lugares ruidosos' }],
+      recommendations: [card(merchantId, 'Verde Sur')],
+    });
+    stream.close();
+
+    expect(
+      await screen.findByText('Tuve en cuenta lo que me contaste: "Evita los lugares ruidosos".'),
+    ).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
+  });
+
   it('rn43 sin preferencias aplicadas no aparece la línea "Tuve en cuenta"', async () => {
     installProfile();
     installReply();

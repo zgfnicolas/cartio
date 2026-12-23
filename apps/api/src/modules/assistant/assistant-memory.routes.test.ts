@@ -1,3 +1,4 @@
+import type { AssistantFactMemory } from '@cartio/shared';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,11 +26,18 @@ const LIST = {
       expiresAt: '2027-03-22T15:00:00.000Z',
     },
   ],
+  facts: [],
 } as const;
 
 function setup(user: AuthenticatedUser | undefined) {
   const service = {
-    list: vi.fn(() => Promise.resolve({ ...LIST, memories: [...LIST.memories] })),
+    list: vi.fn(() =>
+      Promise.resolve({
+        ...LIST,
+        memories: [...LIST.memories],
+        facts: [] as AssistantFactMemory[],
+      }),
+    ),
     setEnabled: vi.fn(() => Promise.resolve()),
     deleteOne: vi.fn((_customerId: string, memoryId: string) =>
       Promise.resolve(memoryId === MEMORY_ID),
@@ -94,6 +102,25 @@ describe('rutas de la memoria del asistente (RN-43)', () => {
     expect(service.list).toHaveBeenCalledWith('customer-1');
   });
 
+  it('rn43 el listado incluye los datos libres con su texto y sin embedding ni importancia', async () => {
+    const fact = {
+      id: '33333333-3333-4333-8333-333333333333',
+      text: 'Evita los lugares ruidosos',
+      source: 'explicit',
+      status: 'active',
+      lastUsedAt: '2026-12-22T15:00:00.000Z',
+      expiresAt: '2027-06-20T15:00:00.000Z',
+    } as const;
+    const { http, service } = setup(customer);
+    service.list.mockResolvedValueOnce({ ...LIST, memories: [], facts: [fact] });
+
+    const response = await http.get(base).expect(200);
+
+    expect(response.body).toMatchObject({ facts: [fact] });
+    expect(JSON.stringify(response.body)).not.toContain('embedding');
+    expect(JSON.stringify(response.body)).not.toContain('importance');
+  });
+
   it('rn43 activar y apagar usan el id de la sesión y devuelven el estado nuevo', async () => {
     const { http, service } = setup(customer);
 
@@ -122,6 +149,17 @@ describe('rutas de la memoria del asistente (RN-43)', () => {
 
     const missing = await http.delete(`${base}/22222222-2222-4222-8222-222222222222`).expect(404);
     expect(missing.body).toMatchObject({ code: 'memory_not_found', status: 404 });
+  });
+
+  it('rn43 borrar un dato libre ajeno responde 404 problem+json y no revela que existe', async () => {
+    const { http, service } = setup(customer);
+    const foreignFact = '44444444-4444-4444-8444-444444444444';
+
+    const response = await http.delete(`${base}/${foreignFact}`).expect(404);
+
+    expect(service.deleteOne).toHaveBeenCalledWith('customer-1', foreignFact);
+    expect(response.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(response.body).toMatchObject({ code: 'memory_not_found', status: 404 });
   });
 
   it('rn43 un id que no es uuid responde 400 sin consultar', async () => {

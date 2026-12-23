@@ -98,16 +98,16 @@ export function normalizeMemoryText(text: string): string {
 }
 
 // Marcadores de un pedido de este momento: no dicen nada de los gustos de la persona.
-const MOMENTARY_PATTERN =
+export const MOMENTARY_PATTERN =
   /\b(hoy|esta noche|esta tarde|esta manana|ahora mismo|ahorita|manana|pasado manana|este finde|este fin de semana|esta vez|por esta vez|por hoy|por ahora|de momento|en este momento|el sabado|el domingo|el viernes|la semana que viene)\b/u;
 
 /** La cláusula (entre signos de puntuación) de la pregunta donde aparece la frase de respaldo. */
-function clauseContaining(question: string, evidence: string): string {
+export function clauseContaining(question: string, evidence: string): string {
   const clauses = question.split(/[,.;:!?¿¡]+|\bpero\b/u).map((clause) => clause.trim());
   return clauses.find((clause) => clause.includes(evidence)) ?? evidence;
 }
 
-function hasPersonalData(text: string, exceptions: readonly string[]): boolean {
+export function hasPersonalData(text: string, exceptions: readonly string[]): boolean {
   return redact(text, { exceptions }).redacted;
 }
 

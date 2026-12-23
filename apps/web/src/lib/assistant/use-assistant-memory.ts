@@ -59,7 +59,11 @@ export function useDeleteAssistantMemory() {
       queryClient.setQueryData<AssistantMemoryListResponse>(
         assistantMemoryKeys.list,
         (list) =>
-          list && { ...list, memories: list.memories.filter((memory) => memory.id !== memoryId) },
+          list && {
+            ...list,
+            memories: list.memories.filter((memory) => memory.id !== memoryId),
+            facts: list.facts.filter((fact) => fact.id !== memoryId),
+          },
       ),
   });
 }
@@ -72,7 +76,7 @@ export function useDeleteAllAssistantMemories() {
     onSuccess: () =>
       queryClient.setQueryData<AssistantMemoryListResponse>(
         assistantMemoryKeys.list,
-        (list) => list && { ...list, memories: [] },
+        (list) => list && { ...list, memories: [], facts: [] },
       ),
   });
 }

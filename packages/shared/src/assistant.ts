@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { placeSlugSchema } from './agent-catalog.ts';
-import { assistantAppliedPreferenceSchema } from './assistant-memory.ts';
+import {
+  assistantAppliedFactSchema,
+  assistantAppliedPreferenceSchema,
+} from './assistant-memory.ts';
 import { menuItemTagSchema } from './menu.ts';
 import {
   merchantLocationSchema,
@@ -410,6 +413,8 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
       remainingToday: assistantRemainingTodaySchema.optional(),
       // Preferencias de la memoria del cliente que el servidor aplicó (RN-43, #327).
       appliedPreferences: z.array(assistantAppliedPreferenceSchema).min(1).max(20).optional(),
+      // Datos libres que se tuvieron en cuenta (RN-43, #328).
+      appliedFacts: z.array(assistantAppliedFactSchema).min(1).max(5).optional(),
     }),
   }),
   z.strictObject({

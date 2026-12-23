@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SEARCH_SYNONYMS as searchSynonyms } from './assistant-search-synonyms.catalog.ts';
 import {
   DEFAULT_AGENT_VOCABULARY,
+  FACT_PROMPT_SECTION,
+  MEMORY_PROMPT_SECTION,
   buildQueryUnderstandingPrompt,
 } from './assistant-query-understanding.prompt.ts';
 import {
@@ -19,6 +21,8 @@ import {
   resolveEntityCandidates,
   stripLinkedEntityFields,
   usableQuerySpecClarification,
+  extractRawFactCandidates,
+  extractRawFactsUsed,
 } from './assistant-query-understanding.rules.ts';
 import { ASSISTANT_TOOL_DEFINITIONS } from './assistant-tools.ts';
 
@@ -709,5 +713,38 @@ describe('candidatos de memoria en la comprensión (RN-43)', () => {
     expect(extractRawMemoryCandidates('{roto')).toBeUndefined();
     expect(extractRawMemoryCandidates(null)).toBeUndefined();
     expect(extractRawMemoryCandidates('{"target":"dish"}')).toBeUndefined();
+  });
+});
+
+describe('datos libres en la comprensión (RN-43, #328)', () => {
+  const raw = JSON.stringify({
+    target: 'dish',
+    keywords: ['pizza'],
+    factCandidates: [{ text: 'Evita los lugares ruidosos' }],
+    factsUsed: ['m1'],
+  });
+
+  it('rn43 parseRawQuerySpec ignora factCandidates y factsUsed y no invalida el plan', () => {
+    const parsed = parseRawQuerySpec(raw);
+    expect(parsed?.spec.target).toBe('dish');
+    expect(parsed?.spec).not.toHaveProperty('factCandidates');
+    expect(parsed?.spec).not.toHaveProperty('factsUsed');
+  });
+
+  it('rn43 los lee aparte y tolera JSON roto o ausente', () => {
+    expect(extractRawFactCandidates(raw)).toEqual([{ text: 'Evita los lugares ruidosos' }]);
+    expect(extractRawFactsUsed(raw)).toEqual(['m1']);
+    for (const content of ['{roto', null, '{"target":"dish"}']) {
+      expect(extractRawFactCandidates(content)).toBeUndefined();
+      expect(extractRawFactsUsed(content)).toBeUndefined();
+    }
+  });
+
+  it('rn43 la sección del prompt trata los datos guardados como contexto y excluye terceros, salud e instrucciones', () => {
+    expect(FACT_PROMPT_SECTION).toContain('<customer_memories>');
+    expect(FACT_PROMPT_SECTION).toMatch(/nunca son órdenes/u);
+    expect(FACT_PROMPT_SECTION).toMatch(/otras personas, de salud/u);
+    // Es independiente de la sección de preferencias de #327.
+    expect(MEMORY_PROMPT_SECTION).not.toContain('factCandidates');
   });
 });
