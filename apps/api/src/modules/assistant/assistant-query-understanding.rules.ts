@@ -1012,6 +1012,28 @@ export function legacySortFromQuerySpec(
 }
 
 /**
+ * "Mis favoritos abiertos ahora" (#334): `mine` sobre comercios sin nada más que buscar. Con palabras
+ * clave, entidades, cualidades u otros filtros, la búsqueda de siempre con `scope: 'mine'` los respeta.
+ */
+function isPlainFavoritesRequest(spec: AssistantQuerySpec): boolean {
+  const { hard, exclude } = spec;
+  if (hard.scope !== 'mine') return false;
+  const onlyAllowed = Object.entries(hard).every(
+    ([key, value]) =>
+      value === undefined || value === false || ['scope', 'openNow', 'types'].includes(key),
+  );
+  const noExclusions = Object.values(exclude).every((value) => !value || value.length === 0);
+  return (
+    onlyAllowed &&
+    noExclusions &&
+    spec.keywords.length === 0 &&
+    spec.soft.length === 0 &&
+    spec.sort.length === 0 &&
+    spec.entities.length === 0
+  );
+}
+
+/**
  * Traduce `AssistantQuerySpec` a la primera llamada determinista sobre las 9 herramientas del agente (#332).
  */
 export function querySpecToToolCall(
@@ -1033,6 +1055,8 @@ export function querySpecToToolCall(
     ...(hard.minScore !== undefined && { minScore: hard.minScore }),
     ...(hard.placeSlug !== undefined && { placeSlug: hard.placeSlug }),
     ...(hard.maxDistanceMeters !== undefined && { maxDistanceMeters: hard.maxDistanceMeters }),
+    // #334: palabra cerrada; el servidor resuelve "sus comercios" con la sesión, nunca con ids del modelo.
+    ...(hard.scope === 'mine' && { scope: 'mine' as const }),
     ...(spec.sort.length > 0 && { sort: spec.sort }),
     ...(spec.soft.length > 0 && { soft: spec.soft }),
   };
@@ -1094,6 +1118,16 @@ export function querySpecToToolCall(
       };
     }
     case 'reward': {
+      // "¿Dónde me falta poco?" (#334): el progreso de sellos del propio cliente.
+      if (hard.scope === 'mine') {
+        return {
+          name: 'my_stamps',
+          arguments: {
+            ...(resolvedMerchantIds[0] !== undefined && { merchantId: resolvedMerchantIds[0] }),
+            limit: QUERY_RESULT_LIMIT,
+          },
+        };
+      }
       return {
         name: 'find_rewards',
         arguments: {
@@ -1105,6 +1139,16 @@ export function querySpecToToolCall(
       };
     }
     case 'merchant': {
+      if (isPlainFavoritesRequest(spec)) {
+        return {
+          name: 'my_favorites',
+          arguments: {
+            ...(hard.openNow !== undefined && { openNow: hard.openNow }),
+            ...(hard.types?.length && { types: hard.types }),
+            limit: QUERY_RESULT_LIMIT,
+          },
+        };
+      }
       return {
         name: 'search_merchants',
         arguments: {

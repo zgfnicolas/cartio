@@ -8,12 +8,18 @@ export class FavoriteCustomerNotFoundError extends Error {}
 export class FavoriteMerchantNotFoundError extends Error {}
 
 export type MerchantFavoritesServiceDeps = {
-  repository: Pick<MerchantFavoritesRepository, 'listActiveByCustomer' | 'transaction' | 'remove'>;
+  repository: Pick<
+    MerchantFavoritesRepository,
+    'listActiveByCustomer' | 'listActiveMerchantIds' | 'transaction' | 'remove'
+  >;
   storage: Pick<ImageStorage, 'publicUrl'>;
   now?: () => Date;
   // El composition root pasa env.BUSINESS_TZ; el default simplifica los tests (RN-40).
   timeZone?: string;
 };
+
+// Tope de favoritos que el asistente considera (#334): sobra para una persona y acota la consulta.
+export const ASSISTANT_FAVORITES_LIMIT = 100;
 
 export function createMerchantFavoritesService({
   repository,
@@ -44,6 +50,12 @@ export function createMerchantFavoritesService({
         }),
       );
       return { items };
+    },
+
+    // Ids de los favoritos activos del propio cliente para el asistente (#334, RN-24). El id sale de la
+    // sesión del servidor, nunca de un argumento del modelo. Sin favoritos devuelve `[]`.
+    async listActiveMerchantIds(customerId: string): Promise<string[]> {
+      return repository.listActiveMerchantIds(customerId, ASSISTANT_FAVORITES_LIMIT);
     },
 
     async addFavorite(customerId: string, merchantId: string): Promise<void> {

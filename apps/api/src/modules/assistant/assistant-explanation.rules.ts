@@ -125,7 +125,9 @@ function hasEvidence(highlight: AssistantHighlight, card: AssistantRecommendatio
     case 'work':
       return card.signals?.verifiedTags?.includes('work_friendly') === true;
     case 'reward':
-      return card.signals?.featuredReward !== undefined;
+      return (
+        card.signals?.featuredReward !== undefined || card.signals?.stampProgress !== undefined
+      );
     case 'popular':
       return (card.signals?.recentReviews90d ?? 0) >= 5;
     case 'new':

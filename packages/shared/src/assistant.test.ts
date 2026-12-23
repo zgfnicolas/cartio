@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   ASSISTANT_TOOL_NAMES,
   assistantQueryRequestSchema,
+  assistantRecommendationSignalsSchema,
   assistantStreamEventSchema,
 } from './assistant.ts';
 
@@ -48,7 +49,7 @@ describe('assistantStreamEventSchema', () => {
   const eventId = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
   const merchantId = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 
-  it('rn30 acepta las 9 herramientas nuevas solo mientras se busca y rechaza legadas o desconocidas', () => {
+  it('rn30 acepta las 11 herramientas solo mientras se busca y rechaza legadas o desconocidas', () => {
     const status = (data: unknown) =>
       assistantStreamEventSchema.safeParse({ id: eventId, event: 'status', data }).success;
 
@@ -60,6 +61,10 @@ describe('assistantStreamEventSchema', () => {
     assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), false);
     assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), false);
     assert.equal(status({ phase: 'searching', tool: 'delete_everything' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'my_favorites' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'my_stamps' }), true);
+    // Ninguna herramienta personal recibe el id del cliente: las 11 son las únicas aceptadas.
+    assert.equal(ASSISTANT_TOOL_NAMES.length, 11);
     assert.equal(status({ phase: 'generating', tool: 'search_dishes' }), false);
     assert.equal(status({ phase: 'validating', tool: 'search_merchants' }), false);
     assert.equal(status({ phase: 'searching', tool: 'search_dishes', extra: 1 }), false);
@@ -208,6 +213,12 @@ describe('assistantStreamEventSchema', () => {
                 valueScore: 4.2,
                 typicalWaitTime: 'under_10',
                 featuredReward: { name: 'Café gratis', stampCost: 5 },
+                stampProgress: {
+                  balance: 3,
+                  rewardName: 'Café gratis',
+                  stampsNeeded: 2,
+                  expiringSoon: 1,
+                },
                 recentReviews90d: 8,
                 verifiedTags: ['work_friendly', 'generous_portions'],
               },
@@ -337,6 +348,17 @@ describe('assistantStreamEventSchema', () => {
           remainingToday: 5,
         }),
         true,
+      );
+      assert.equal(
+        abstention({
+          message: 'Todavía no tenés comercios favoritos ni sellos en Cartio',
+          reason: 'no_personal_data',
+        }),
+        true,
+      );
+      assert.equal(
+        abstention({ message: 'No encontré eso en Cartio', reason: 'otra_razon' }),
+        false,
       );
       assert.equal(abstention({ message: 'Otro texto del modelo' }), false);
       assert.equal(
@@ -671,5 +693,21 @@ describe('conversación del asistente (#278)', () => {
       assert.equal(abstention(-1), false);
       assert.equal(abstention(2.5), false);
     });
+  });
+});
+
+describe('stampProgress de la tarjeta (#334, RN-06)', () => {
+  const signals = (stampProgress: unknown) =>
+    assistantRecommendationSignalsSchema.safeParse({ stampProgress });
+
+  it('rn06 acepta el progreso del cartón y rechaza valores fuera de rango o campos de más', () => {
+    const progress = { balance: 3, rewardName: 'Café gratis', stampsNeeded: 2, expiringSoon: 1 };
+    assert.equal(signals(progress).success, true);
+    assert.equal(signals({ ...progress, stampsNeeded: 0 }).success, true);
+    assert.equal(signals({ ...progress, balance: -1 }).success, false);
+    assert.equal(signals({ ...progress, stampsNeeded: 51 }).success, false);
+    assert.equal(signals({ ...progress, rewardName: '' }).success, false);
+    // Nunca viaja el id del cliente ni de otra persona.
+    assert.equal(signals({ ...progress, customerId: 'x' }).success, false);
   });
 });

@@ -3,7 +3,8 @@ import type { AssistantQuerySpec, AssistantRelaxedConstraint } from '@cartio/sha
 // Relajación de restricciones (#333, RN-30): si lo duro no trae resultados, el servidor saca de a una
 // restricción, en un orden fijo de menor a mayor importancia según el tipo de pedido, y avisa cuál sacó.
 // Nunca se relajan la dieta (dato de salud), las exclusiones ni los comercios o platos que el cliente
-// nombró. La zona sí puede relajarse (después de la cercanía y antes del precio): se informa como `place`.
+// nombró, ni `scope: 'mine'` (#334): aflojarlo mostraría comercios que no son del cliente.
+// La zona sí puede relajarse (después de la cercanía y antes del precio): se informa como `place`.
 
 /** Intentos de relajación por consulta: cada uno cuenta como ronda y como llamada (RN-31). */
 export const MAX_RELAXATION_ATTEMPTS = 3;
@@ -81,8 +82,10 @@ export function relaxationTarget(spec: AssistantQuerySpec): RelaxationTarget | u
   switch (spec.target) {
     case 'dish':
     case 'merchant':
-    case 'reward':
       return spec.target;
+    case 'reward':
+      // `my_stamps` (#334) muestra el cartón del cliente tal cual: no hay nada para aflojar.
+      return spec.hard.scope === 'mine' ? undefined : spec.target;
     default:
       // review_insight, merchant_info y compare buscan una cosa puntual: no hay nada para aflojar.
       return undefined;

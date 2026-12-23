@@ -36,6 +36,8 @@ import { createMenuAssistantService } from '../../../src/modules/menu/menu-assis
 import { createMerchantAssistantRepository } from '../../../src/modules/merchants/merchants-assistant.repository.ts';
 import { createMerchantAssistantService } from '../../../src/modules/merchants/merchants-assistant.service.ts';
 import { createRedemptionsAssistantRepository } from '../../../src/modules/redemptions/redemptions-assistant.repository.ts';
+import { createMerchantFavoritesRepository } from '../../../src/modules/merchants/merchants-favorites.repository.ts';
+import { createMerchantFavoritesService } from '../../../src/modules/merchants/merchants-favorites.service.ts';
 import { createRedemptionsAssistantService } from '../../../src/modules/redemptions/redemptions-assistant.service.ts';
 import { createReviewsAssistantRepository } from '../../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../../src/modules/reviews/reviews-assistant.service.ts';
@@ -52,6 +54,8 @@ export type RunnerQuestion = {
   question: string;
   conversation?: CoverageConversation | undefined;
   userLocation?: MerchantLocation | undefined;
+  /** El cliente de la sesión (#334): como en producción, las herramientas personales leen solo sus datos. */
+  customerId?: string | undefined;
 };
 
 export type RunnerResult = {
@@ -157,11 +161,17 @@ export function createEvalTools(db: Db) {
     repository: createAssistantCatalogRepository(db),
   });
   // Las mismas herramientas de búsqueda que el servidor: cruza filtros y respeta el orden (#276, #332).
+  // Solo se leen los ids de favoritos del cliente de la sesión (#334); sin sesión no se consulta.
+  const favorites = createMerchantFavoritesService({
+    repository: createMerchantFavoritesRepository(db),
+    storage: { publicUrl: (path: string) => path },
+  });
   const search = createAssistantSearchService({
     menu,
     merchants,
     reviews: opinions,
     redemptions,
+    favorites,
     catalog,
   });
   return createAssistantTools(search);
@@ -226,7 +236,7 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
         () => {
           firstStatusMs ??= performance.now() - startedAt;
         },
-        { allowClarification },
+        { allowClarification, customerId: question.customerId },
       );
       const presentation = buildAssistantPresentation({
         question: question.question,

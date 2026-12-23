@@ -13,6 +13,7 @@ import {
 import type { z } from 'zod';
 import type { MenuAssistantService } from '../menu/menu-assistant.service.ts';
 import type { MerchantAssistantService } from '../merchants/merchants-assistant.service.ts';
+import type { MerchantFavoritesService } from '../merchants/merchants-favorites.service.ts';
 import type { RedemptionsAssistantService } from '../redemptions/redemptions-assistant.service.ts';
 import type { ReviewsAssistantService } from '../reviews/reviews-assistant.service.ts';
 import type { AssistantCatalogService } from './assistant-catalog.service.ts';
@@ -44,7 +45,12 @@ type Dependencies = {
     | 'getPublicSummariesByIds'
   >;
   reviews: Pick<ReviewsAssistantService, 'search'>;
-  redemptions: Pick<RedemptionsAssistantService, 'findActiveRewards'>;
+  redemptions: Pick<
+    RedemptionsAssistantService,
+    'findActiveRewards' | 'listCustomerStampCards' | 'listStampMerchantIds'
+  >;
+  // Favoritos del propio cliente (#334): el id lo pone el servidor, nunca el modelo.
+  favorites: Pick<MerchantFavoritesService, 'listActiveMerchantIds'>;
   catalog: Pick<
     AssistantCatalogService,
     'getMerchantInsights' | 'getMenuItemInsights' | 'listPlaces' | 'getVocabulary'
@@ -222,6 +228,7 @@ export function createAssistantSearchService({
   merchants,
   reviews,
   redemptions,
+  favorites,
   catalog,
 }: Dependencies): AssistantToolServices {
   async function resolveOrigin(
@@ -252,8 +259,8 @@ export function createAssistantSearchService({
     };
   }
 
-  return {
-    async searchDishes(input, clientLocation) {
+  const service: AssistantToolServices = {
+    async searchDishes(input, clientLocation, restrictToMerchantIds) {
       const origin = await resolveOrigin(
         input.placeSlug,
         clientLocation,
@@ -270,6 +277,10 @@ export function createAssistantSearchService({
           ...(input.excludeTypes?.length && { excludeTypes: input.excludeTypes }),
           ...(input.excludeMerchantIds?.length && {
             excludeMerchantIds: input.excludeMerchantIds,
+          }),
+          // `scope: 'mine'` (#334): solo los comercios del cliente; `[]` fuerza resultado vacío.
+          ...(restrictToMerchantIds !== undefined && {
+            eligibleMerchantIds: restrictToMerchantIds,
           }),
           ...(input.at !== undefined && { at: input.at }),
           ...(input.minScore !== undefined && { minScore: input.minScore }),
@@ -371,7 +382,7 @@ export function createAssistantSearchService({
       return { results: ranked };
     },
 
-    async searchMerchants(input, clientLocation) {
+    async searchMerchants(input, clientLocation, restrictToMerchantIds) {
       const origin = await resolveOrigin(
         input.placeSlug,
         clientLocation,
@@ -400,6 +411,14 @@ export function createAssistantSearchService({
         eligibleMerchantIds = allInsights.items
           .filter((item) => insightMatchesCriteria(item, input))
           .map((item) => item.merchantId);
+      }
+      // `scope: 'mine'` (#334): se cruza con lo que ya filtraron los insights, nunca los pisa.
+      if (restrictToMerchantIds !== undefined) {
+        const allowed = new Set(restrictToMerchantIds);
+        eligibleMerchantIds =
+          eligibleMerchantIds === undefined
+            ? [...allowed]
+            : eligibleMerchantIds.filter((id) => allowed.has(id));
       }
 
       const candidateFetchLimit = Math.min(Math.max(input.limit * 3, 12), 25);
@@ -644,5 +663,40 @@ export function createAssistantSearchService({
       });
       return { vocabulary, truncated };
     },
+
+    // ── Datos del propio cliente (#334, RN-30): el id viene de la sesión del servidor ──────────────
+    async listMyMerchantIds(customerId) {
+      const [favoriteIds, stampIds] = await Promise.all([
+        favorites.listActiveMerchantIds(customerId),
+        redemptions.listStampMerchantIds(customerId),
+      ]);
+      return [...new Set([...favoriteIds, ...stampIds])];
+    },
+
+    async listMyFavorites(customerId, input, clientLocation) {
+      const favoriteIds = await favorites.listActiveMerchantIds(customerId);
+      if (favoriteIds.length === 0) return { results: [] };
+      return service.searchMerchants(
+        {
+          openNow: input.openNow,
+          near: false,
+          limit: input.limit,
+          ...(input.types?.length && { types: input.types }),
+        },
+        clientLocation,
+        favoriteIds,
+      );
+    },
+
+    async listMyStamps(customerId, input) {
+      const { cards } = await redemptions.listCustomerStampCards({
+        customerId,
+        withinDays: input.expiringWithinDays,
+        limit: input.limit,
+        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
+      });
+      return { results: cards };
+    },
   };
+  return service;
 }

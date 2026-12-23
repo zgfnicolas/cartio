@@ -39,7 +39,7 @@
 | Reseñar una visita propia y pedir la URL firmada para sus fotos (verificado) | | ✓ | | | |
 | Editar su reseña (48 h) y borrarla | | ✓ | | | |
 | Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
-| Consultar al asistente de IA (verificado) | | ✓ | | | |
+| Consultar al asistente de IA (verificado); puede usar sus propios favoritos, sellos y recompensas, nunca los de otra persona (RN-30) | | ✓ | | | |
 | Activar la memoria del asistente, ver y borrar sus preferencias (RN-43; no exige el email verificado, borrar es un derecho) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
 | Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |

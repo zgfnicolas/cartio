@@ -373,3 +373,16 @@ describe('planCriteria', () => {
     });
   });
 });
+
+describe('motivo reward con el avance de sellos (#334)', () => {
+  it('rn30 se muestra con solo stampProgress y no sin ninguna señal de recompensa', () => {
+    const withProgress = card({
+      signals: {
+        stampProgress: { balance: 3, rewardName: 'Café gratis', stampsNeeded: 2, expiringSoon: 0 },
+      },
+    });
+
+    expect(cardHighlights(withProgress, ['reward'])).toEqual(['reward']);
+    expect(cardHighlights(card(), ['reward'])).toEqual([]);
+  });
+});

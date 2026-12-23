@@ -7,7 +7,7 @@ const MERCHANT_ID_2 = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 const merchantLocation = { longitude: -58.83, latitude: -27.47 };
 
 function setup() {
-  const mocks: AssistantToolServices = {
+  const mocks = {
     searchDishes: vi.fn<AssistantToolServices['searchDishes']>().mockResolvedValue({ results: [] }),
     searchMerchants: vi
       .fn<AssistantToolServices['searchMerchants']>()
@@ -24,16 +24,21 @@ function setup() {
       .mockResolvedValue({ merchants: [], truncated: false }),
     findRewards: vi.fn<AssistantToolServices['findRewards']>().mockResolvedValue({ results: [] }),
     resolvePlace: vi.fn<AssistantToolServices['resolvePlace']>().mockResolvedValue({ matches: [] }),
+    listMyMerchantIds: vi.fn<AssistantToolServices['listMyMerchantIds']>().mockResolvedValue([]),
+    listMyFavorites: vi
+      .fn<AssistantToolServices['listMyFavorites']>()
+      .mockResolvedValue({ results: [] }),
+    listMyStamps: vi.fn<AssistantToolServices['listMyStamps']>().mockResolvedValue({ results: [] }),
     listVocabulary: vi.fn<AssistantToolServices['listVocabulary']>().mockResolvedValue({
       vocabulary: { ...STATIC_AGENT_VOCABULARY, menuCategories: [], places: [] },
       truncated: false,
     }),
-  };
+  } satisfies AssistantToolServices;
   return { mocks, tools: createAssistantTools(mocks) };
 }
 
 describe('createAssistantTools (#332)', () => {
-  it('expone exactamente las nueve herramientas del catálogo del agente', () => {
+  it('expone exactamente las once herramientas del catálogo del agente', () => {
     const { tools } = setup();
     expect(tools.definitions.map(({ name }) => name)).toEqual([...ASSISTANT_TOOL_NAMES]);
   });
@@ -200,6 +205,149 @@ describe('createAssistantTools (#332)', () => {
     await expect(tools.execute('delete_review', {}, {})).resolves.toEqual({
       ok: false,
       error: 'unknown_tool',
+    });
+  });
+
+  describe('herramientas personales (#334, RN-30)', () => {
+    const SESSION_CUSTOMER = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
+    const OTHER_CUSTOMER = 'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2';
+
+    it('rn30 rechaza un customerId en los argumentos y no consulta ningún servicio', async () => {
+      const { mocks, tools } = setup();
+      const context = { customerId: SESSION_CUSTOMER };
+
+      for (const [name, args] of [
+        ['my_favorites', { customerId: OTHER_CUSTOMER }],
+        ['my_stamps', { customerId: OTHER_CUSTOMER }],
+        ['search_dishes', { query: 'vegano', customerId: OTHER_CUSTOMER }],
+        ['search_merchants', { customerId: OTHER_CUSTOMER, scope: 'mine' }],
+      ] as const) {
+        await expect(tools.execute(name, args, context)).resolves.toEqual({
+          ok: false,
+          error: 'invalid_arguments',
+        });
+      }
+      expect(mocks.listMyFavorites).not.toHaveBeenCalled();
+      expect(mocks.listMyStamps).not.toHaveBeenCalled();
+      expect(mocks.listMyMerchantIds).not.toHaveBeenCalled();
+      expect(mocks.searchDishes).not.toHaveBeenCalled();
+      expect(mocks.searchMerchants).not.toHaveBeenCalled();
+    });
+
+    it('rn30 sin cliente en la sesión no consulta datos personales', async () => {
+      const { mocks, tools } = setup();
+
+      for (const [name, args] of [
+        ['my_favorites', {}],
+        ['my_stamps', {}],
+        ['search_dishes', { query: 'vegano', scope: 'mine' }],
+        ['search_merchants', { scope: 'mine' }],
+      ] as const) {
+        await expect(tools.execute(name, args, {})).resolves.toEqual({
+          ok: false,
+          error: 'personal_data_unavailable',
+        });
+      }
+      expect(mocks.listMyFavorites).not.toHaveBeenCalled();
+      expect(mocks.listMyStamps).not.toHaveBeenCalled();
+      expect(mocks.listMyMerchantIds).not.toHaveBeenCalled();
+      expect(mocks.searchDishes).not.toHaveBeenCalled();
+      expect(mocks.searchMerchants).not.toHaveBeenCalled();
+    });
+
+    it('rn30 usa el cliente de la sesión y aplica los valores por defecto', async () => {
+      const { mocks, tools } = setup();
+      mocks.listMyMerchantIds.mockResolvedValue([MERCHANT_ID_1]);
+      const context = { customerId: SESSION_CUSTOMER };
+
+      await expect(tools.execute('my_stamps', {}, context)).resolves.toEqual({
+        ok: true,
+        tool: 'my_stamps',
+        result: { results: [] },
+      });
+      expect(mocks.listMyStamps).toHaveBeenCalledWith(SESSION_CUSTOMER, {
+        expiringWithinDays: 30,
+        limit: 5,
+      });
+
+      await tools.execute('my_favorites', { openNow: true }, context);
+      expect(mocks.listMyFavorites).toHaveBeenCalledWith(
+        SESSION_CUSTOMER,
+        { openNow: true, limit: 5 },
+        undefined,
+      );
+    });
+
+    it('rn30 scope mine resuelve los comercios con la sesión y scope all no cambia nada', async () => {
+      const { mocks, tools } = setup();
+      mocks.listMyMerchantIds.mockResolvedValue([MERCHANT_ID_1, MERCHANT_ID_2]);
+      const context = { customerId: SESSION_CUSTOMER };
+
+      await tools.execute('search_merchants', { scope: 'mine' }, context);
+      expect(mocks.listMyMerchantIds).toHaveBeenCalledWith(SESSION_CUSTOMER);
+      expect(mocks.searchMerchants).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'mine' }),
+        undefined,
+        [MERCHANT_ID_1, MERCHANT_ID_2],
+      );
+
+      await tools.execute('search_dishes', { query: 'vegano', scope: 'mine' }, context);
+      expect(mocks.searchDishes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'mine' }),
+        undefined,
+        [MERCHANT_ID_1, MERCHANT_ID_2],
+      );
+
+      mocks.listMyMerchantIds.mockClear();
+      await tools.execute('search_merchants', { scope: 'all' }, context);
+      await tools.execute('search_merchants', {}, context);
+      expect(mocks.listMyMerchantIds).not.toHaveBeenCalled();
+      expect(mocks.searchMerchants).toHaveBeenLastCalledWith(expect.anything(), undefined);
+    });
+
+    it('rn30 sin favoritos ni sellos no busca y responde no_personal_data', async () => {
+      const { mocks, tools } = setup();
+      mocks.listMyMerchantIds.mockResolvedValue([]);
+      const context = { customerId: SESSION_CUSTOMER };
+      const expected = { ok: false, error: 'no_personal_data' };
+
+      await expect(tools.execute('search_merchants', { scope: 'mine' }, context)).resolves.toEqual(
+        expected,
+      );
+      await expect(
+        tools.execute('search_dishes', { query: 'vegano', scope: 'mine' }, context),
+      ).resolves.toEqual(expected);
+      await expect(tools.execute('my_favorites', {}, context)).resolves.toEqual(expected);
+      await expect(tools.execute('my_stamps', {}, context)).resolves.toEqual(expected);
+      expect(mocks.searchMerchants).not.toHaveBeenCalled();
+      expect(mocks.searchDishes).not.toHaveBeenCalled();
+    });
+
+    it('rn30 con favoritos pero sin coincidencias devuelve vacío, no no_personal_data', async () => {
+      const { mocks, tools } = setup();
+      mocks.listMyMerchantIds.mockResolvedValue([MERCHANT_ID_1]);
+
+      await expect(
+        tools.execute('my_favorites', { openNow: true }, { customerId: SESSION_CUSTOMER }),
+      ).resolves.toEqual({ ok: true, tool: 'my_favorites', result: { results: [] } });
+    });
+
+    it('rn30 un my_stamps con comercio sin sellos pero con otros comercios del cliente da vacío', async () => {
+      const { mocks, tools } = setup();
+      mocks.listMyMerchantIds.mockResolvedValue([MERCHANT_ID_1]);
+
+      await expect(
+        tools.execute('my_stamps', { merchantId: MERCHANT_ID_2 }, { customerId: SESSION_CUSTOMER }),
+      ).resolves.toEqual({ ok: true, tool: 'my_stamps', result: { results: [] } });
+    });
+
+    it('rechaza un scope que no sea all ni mine y no lee datos personales', async () => {
+      const { mocks, tools } = setup();
+      await expect(
+        tools.execute('search_merchants', { scope: 'todos' }, { customerId: SESSION_CUSTOMER }),
+      ).resolves.toEqual({ ok: false, error: 'invalid_arguments' });
+      expect(mocks.listMyMerchantIds).not.toHaveBeenCalled();
+      expect(mocks.searchMerchants).not.toHaveBeenCalled();
     });
   });
 });

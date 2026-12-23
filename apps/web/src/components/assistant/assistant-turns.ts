@@ -68,7 +68,7 @@ export type AssistantTurn =
   | (Base & {
       state: 'abstention';
       message: string;
-      reason?: 'location_required' | undefined;
+      reason?: 'location_required' | 'no_personal_data' | undefined;
     } & Trace)
   | (Base & { state: 'clarification'; clarification: ClarificationData } & Trace)
   | (Base & { state: 'error'; error: AssistantErrorInfo })
@@ -91,6 +91,8 @@ const toolMessages: Record<AssistantToolName, string> = {
   find_rewards: 'Buscando recompensas activas…',
   resolve_place: 'Ubicando la zona pedida…',
   list_vocabulary: 'Consultando el catálogo de Cartio…',
+  my_favorites: 'Revisando tus comercios favoritos…',
+  my_stamps: 'Revisando tus sellos y recompensas…',
 };
 
 // Dónde buscó, para el resumen de una consulta terminada ("Buscó en menús y reseñas").
@@ -104,6 +106,8 @@ const toolSources: Record<AssistantToolName, string> = {
   find_rewards: 'recompensas',
   resolve_place: 'zonas',
   list_vocabulary: 'el catálogo',
+  my_favorites: 'tus favoritos',
+  my_stamps: 'tus sellos',
 };
 
 export const CONNECTING_MESSAGE = 'Conectando con el asistente…';

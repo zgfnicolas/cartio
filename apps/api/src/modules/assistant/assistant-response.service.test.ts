@@ -1,3 +1,4 @@
+import { assistantQuerySpecSchema } from '@cartio/shared';
 import { describe, expect, it } from 'vitest';
 import { assistantModelAnswerSchema } from './assistant-answer.schema.ts';
 import type { AssistantToolExecution } from './assistant-tools.ts';
@@ -920,5 +921,87 @@ describe('evidencia de herramientas ampliadas (#332)', () => {
       expect(first?.highlights).toEqual(['dietary', 'ambience', 'reward']);
       expect(second?.highlights).toEqual(['work', 'popular']);
     }
+  });
+});
+
+describe('sin datos propios (#334, RN-30)', () => {
+  it('rn30 responde con el texto fijo y la razón cuando no hay favoritos ni sellos', () => {
+    const result = buildAssistantPresentation({
+      question: 'algo vegano en mis favoritos',
+      answer: modelAnswer([], false),
+      toolResults: [{ ok: false, error: 'no_personal_data' }],
+    });
+
+    expect(result).toEqual({
+      event: 'abstention',
+      data: {
+        message: 'Todavía no tenés comercios favoritos ni sellos en Cartio',
+        reason: 'no_personal_data',
+      },
+      invalidCitations: false,
+      discardedRecommendations: 0,
+    });
+  });
+});
+
+describe('tarjeta con el progreso de sellos (#334, RN-06, RN-30)', () => {
+  const REWARD_NEAR = 'f6f6f6f6-f6f6-4f6f-8f6f-f6f6f6f6f6f6';
+  const REWARD_FAR = 'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5';
+  const stampCard = (merchantId: string, name: string, rewards: unknown[], balance = 3) => ({
+    merchantId,
+    merchantSlug: name.toLowerCase().replaceAll(' ', '-'),
+    merchantName: name,
+    merchantTypeSlug: 'cafe' as const,
+    balance,
+    expiringSoon: 2,
+    nextExpirationAt: '2027-01-10T15:00:00.000Z',
+    rewards,
+  });
+  const present = (results: unknown[]) =>
+    buildAssistantPresentation({
+      question: '¿dónde me falta poco para una recompensa?',
+      answer: modelAnswer([
+        { merchantId: MERCHANT_A, reviewIds: [], reasons: ['reward'] },
+        { merchantId: MERCHANT_B, reviewIds: [], reasons: ['reward'] },
+      ]),
+      toolResults: [{ ok: true, tool: 'my_stamps', result: { results } } as AssistantToolExecution],
+      plan: assistantQuerySpecSchema.parse({ target: 'reward', hard: { scope: 'mine' } }),
+    });
+
+  it('rn06 la tarjeta lleva el avance hacia la recompensa más cercana y el motivo reward', () => {
+    const result = present([
+      stampCard(MERCHANT_A, 'La Esquina', [
+        { rewardId: REWARD_FAR, name: 'Torta gratis', stampCost: 8, stampsNeeded: 5 },
+        { rewardId: REWARD_NEAR, name: 'Café gratis', stampCost: 5, stampsNeeded: 2 },
+      ]),
+      stampCard(MERCHANT_B, 'El Horno', []),
+    ]);
+
+    expect(result.event).toBe('reply');
+    if (result.event !== 'reply') return;
+    const [first, second] = result.data.recommendations;
+    expect(first?.signals?.stampProgress).toEqual({
+      balance: 3,
+      rewardName: 'Café gratis',
+      stampsNeeded: 2,
+      expiringSoon: 2,
+    });
+    expect(first?.highlights).toEqual(['reward']);
+    // Sin recompensas activas no hay nada que mostrar del avance.
+    expect(second?.signals?.stampProgress).toBeUndefined();
+    expect(second?.highlights).toBeUndefined();
+  });
+
+  it('rn30 la tarjeta no lleva ids del cliente ni fechas internas', () => {
+    const result = present([
+      stampCard(MERCHANT_A, 'La Esquina', [
+        { rewardId: REWARD_NEAR, name: 'Café gratis', stampCost: 5, stampsNeeded: 2 },
+      ]),
+    ]);
+
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('customerId');
+    expect(serialized).not.toContain('nextExpirationAt');
+    expect(serialized).not.toContain(REWARD_NEAR);
   });
 });

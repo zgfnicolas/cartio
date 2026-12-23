@@ -137,6 +137,8 @@ export type AssistantLoopResult = {
 
 /** Conversación corta de la pestaña (#278). */
 export type AssistantConversation = {
+  /** El cliente de la sesión (#334): las herramientas personales leen solo sus datos. Nunca sale de la pregunta. */
+  customerId?: string | undefined;
   /** Bloque de datos con el contexto ya validado por el servidor (RN-30). */
   contextBlock?: string | undefined;
   /** `false` cuando ya hubo dos repreguntas seguidas (RN-31): la vuelta tiene que resolver. */
@@ -215,6 +217,8 @@ export function createAssistantLoopService({
     const { contextBlock, allowClarification = true } = conversation;
     const memoryEnabled = conversation.memoryEnabled === true;
     const memoriesInUse = memoryEnabled || conversation.hasMemoriesApplied === true;
+    // RN-42, RN-44: desde que una herramienta lee datos del cliente, ya no se usan proveedores que entrenan.
+    let personalDataInUse = false;
     // Lo que el modelo ve de la pregunta. El historial de herramientas lo arma AI SDK en las rondas.
     const baseMessages: ModelMessage[] = [
       ...(contextBlock ? [{ role: 'user' as const, content: contextBlock }] : []),
@@ -242,13 +246,23 @@ export function createAssistantLoopService({
             providerChain,
             deadline,
             // RN-42, RN-44: ni contexto de charla ni memorias del cliente llegan a proveedores que entrenan.
-            allowTrainingProviders: !contextBlock && !memoriesInUse,
+            allowTrainingProviders: () => !contextBlock && !memoriesInUse && !personalDataInUse,
           })
         : models
           ? createLoopModel({ models, deadline })
           : undefined;
       if (!model) throw new AssistantProviderError('unavailable');
-      const loop = createLoopTools({ executor: tools, input, deadline, state: result, onProgress });
+      const loop = createLoopTools({
+        executor: tools,
+        input,
+        deadline,
+        state: result,
+        onProgress,
+        customerId: conversation.customerId,
+        onPersonalData: () => {
+          personalDataInUse = true;
+        },
+      });
 
       // Una llamada al modelo con los topes comunes: sin reintentos del SDK (el respaldo y el 429 los
       // decide el middleware), con el plazo de la consulta y los tokens contados por paso (RN-31).
@@ -516,6 +530,12 @@ export function createAssistantLoopService({
         }
         // RN-31: esta es la primera de las rondas del bucle; la ejecuta el servidor, no el modelo.
         let outcome = await runPlannedCall(planned);
+        // #334: sin favoritos ni sellos no hay nada que relajar ni que preguntarle al modelo.
+        const lastOutcome = result.toolResults.at(-1);
+        if (lastOutcome && !lastOutcome.ok && lastOutcome.error === 'no_personal_data') {
+          result.answer = { answerable: false, message: '', recommendations: [] };
+          return result;
+        }
         let finalPlan = plan;
         // RN-30: sin resultados, el servidor saca de a una restricción en un orden fijo. El modelo no
         // reformula: así nada se afloja sin que quede dicho. Con lo que sale, la respuesta lo informa.

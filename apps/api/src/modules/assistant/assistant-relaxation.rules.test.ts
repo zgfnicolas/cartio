@@ -143,3 +143,43 @@ describe('assistant-relaxation.rules', () => {
     expect(MAX_RELAXATION_ATTEMPTS).toBe(3);
   });
 });
+
+describe('scope mine en la relajación (#334, RN-30)', () => {
+  it('rn30 ninguna relajación saca scope mine, ni siquiera hasta quedarse sin restricciones', () => {
+    const { codes, final } = relaxAll(
+      spec({
+        target: 'dish',
+        hard: {
+          scope: 'mine',
+          openNow: true,
+          near: true,
+          types: ['cafe'],
+          services: ['wifi'],
+          maxPriceCents: 5000,
+        },
+      }),
+    );
+
+    expect(codes.length).toBeGreaterThan(0);
+    expect(final.hard.scope).toBe('mine');
+  });
+
+  it('rn30 conserva scope mine en cada paso de comercios', () => {
+    let current = spec({
+      target: 'merchant',
+      hard: { scope: 'mine', openNow: true, services: ['wifi'], hasReward: true },
+    });
+    for (let step = nextRelaxation(current); step; step = nextRelaxation(current)) {
+      expect(step.spec.hard.scope).toBe('mine');
+      current = step.spec;
+    }
+  });
+
+  it('rn30 las recompensas propias (my_stamps) no tienen nada para aflojar', () => {
+    const mine = spec({ target: 'reward', hard: { scope: 'mine', types: ['cafe'] } });
+
+    expect(relaxationTarget(mine)).toBeUndefined();
+    expect(nextRelaxation(mine)).toBeUndefined();
+    expect(relaxationTarget(spec({ target: 'reward', hard: { types: ['cafe'] } }))).toBe('reward');
+  });
+});

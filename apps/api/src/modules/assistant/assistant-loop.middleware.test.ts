@@ -379,6 +379,23 @@ describe('createChainLoopModel', () => {
       }),
     );
     await expect(closedDefaultModel.doStream({ prompt })).rejects.toThrow(/doGenerate/);
+
+    // #334: una función se evalúa en cada intento, para retirar el permiso a mitad de la consulta.
+    let allowed = true;
+    const perCallSpy = vi.fn().mockRejectedValue(new AssistantLoopError('deadline_exceeded'));
+    const perCallModel = createChainLoopModel({
+      providerChain: { executeCall: perCallSpy },
+      deadline: freshDeadline,
+      allowTrainingProviders: () => allowed,
+    });
+    await expect(perCallModel.doGenerate({ prompt })).rejects.toBeInstanceOf(AssistantLoopError);
+    allowed = false;
+    await expect(perCallModel.doGenerate({ prompt })).rejects.toBeInstanceOf(AssistantLoopError);
+    expect(
+      perCallSpy.mock.calls.map(
+        ([, options]) => (options as { allowTrainingProviders: boolean }).allowTrainingProviders,
+      ),
+    ).toEqual([true, false]);
     deadline.dispose();
     freshDeadline.dispose();
   });

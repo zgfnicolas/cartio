@@ -11,6 +11,7 @@ import {
   popularityQuestions,
   rewardQuestions,
 } from './loyalty-novelty-places.ts';
+import { personalQuestions } from './personal.ts';
 import { priceQuestions } from './price.ts';
 import {
   aspectQuestions,
@@ -53,6 +54,7 @@ export const coverageQuestions: readonly CoverageQuestion[] = [
   ...noveltyQuestions,
   ...popularityQuestions,
   ...placeQuestions,
+  ...personalQuestions,
   ...languageQuestions,
   ...ambiguityQuestions,
   ...ambiguityKindQuestions,

@@ -748,3 +748,61 @@ describe('datos libres en la comprensión (RN-43, #328)', () => {
     expect(MEMORY_PROMPT_SECTION).not.toContain('factCandidates');
   });
 });
+
+describe('querySpecToToolCall con scope mine (#334)', () => {
+  const parse = (value: unknown) => parseRawQuerySpec(JSON.stringify(value))!.spec;
+
+  it('rn30 recompensas propias van a my_stamps, sin tipos ni ids de cliente', () => {
+    const call = querySpecToToolCall(
+      parse({ target: 'reward', hard: { scope: 'mine', types: ['cafe'] } }),
+      '¿dónde me falta poco para una recompensa?',
+    );
+
+    expect(call).toEqual({ name: 'my_stamps', arguments: { limit: 5 } });
+    expect(JSON.stringify(call)).not.toContain('customerId');
+  });
+
+  it('rn30 "mis favoritos abiertos ahora" va a my_favorites', () => {
+    const call = querySpecToToolCall(
+      parse({ target: 'merchant', hard: { scope: 'mine', openNow: true, types: ['cafe'] } }),
+      'mis favoritos abiertos ahora',
+    );
+
+    expect(call).toEqual({
+      name: 'my_favorites',
+      arguments: { openNow: true, types: ['cafe'], limit: 5 },
+    });
+  });
+
+  it('rn30 con palabras clave, cualidades o más filtros se usa la búsqueda de siempre con scope mine', () => {
+    for (const merchant of [
+      { target: 'merchant', keywords: ['tranquilo'], hard: { scope: 'mine' } },
+      { target: 'merchant', hard: { scope: 'mine', services: ['wifi'] } },
+      { target: 'merchant', hard: { scope: 'mine' }, soft: [{ preference: 'quiet', weight: 0.8 }] },
+    ]) {
+      const call = querySpecToToolCall(parse(merchant), 'cafés tranquilos de mis favoritos');
+      expect(call?.name).toBe('search_merchants');
+      expect(call?.arguments).toMatchObject({ scope: 'mine' });
+    }
+
+    const dishes = querySpecToToolCall(
+      parse({
+        target: 'dish',
+        keywords: ['tostado'],
+        hard: { scope: 'mine', dietaryTags: ['vegan'] },
+      }),
+      'algo vegano en mis favoritos',
+    );
+    expect(dishes?.name).toBe('search_dishes');
+    expect(dishes?.arguments).toMatchObject({ scope: 'mine', dietaryTags: ['vegan'] });
+  });
+
+  it('sin scope mine no cambia nada: recompensas y comercios siguen igual', () => {
+    expect(querySpecToToolCall(parse({ target: 'reward' }), 'recompensas')?.name).toBe(
+      'find_rewards',
+    );
+    const merchants = querySpecToToolCall(parse({ target: 'merchant' }), 'comercios');
+    expect(merchants?.name).toBe('search_merchants');
+    expect(merchants?.arguments).not.toHaveProperty('scope');
+  });
+});

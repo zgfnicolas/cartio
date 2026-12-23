@@ -104,6 +104,9 @@ function setup(responses: AssistantCompletionResponse[]) {
     compareMerchants: vi.fn(() => Promise.resolve({ merchants: [], truncated: false })),
     findRewards: vi.fn(() => Promise.resolve({ results: [] })),
     resolvePlace: vi.fn(() => Promise.resolve({ matches: [] })),
+    listMyMerchantIds: vi.fn(() => Promise.resolve([MERCHANT_ID])),
+    listMyFavorites: vi.fn(() => Promise.resolve({ results: [] })),
+    listMyStamps: vi.fn(() => Promise.resolve({ results: [] })),
     listVocabulary: vi.fn(() =>
       Promise.resolve({
         vocabulary: DEFAULT_AGENT_VOCABULARY,
@@ -139,6 +142,9 @@ function emptyTools() {
     compareMerchants: () => Promise.resolve({ merchants: [], truncated: false }),
     findRewards: () => Promise.resolve({ results: [] }),
     resolvePlace: () => Promise.resolve({ matches: [] }),
+    listMyMerchantIds: () => Promise.resolve([]),
+    listMyFavorites: () => Promise.resolve({ results: [] }),
+    listMyStamps: () => Promise.resolve({ results: [] }),
     listVocabulary: () =>
       Promise.resolve({
         vocabulary: DEFAULT_AGENT_VOCABULARY,
@@ -193,6 +199,8 @@ describe('createAssistantLoopService', () => {
       get_menu: ['merchantId'],
       compare_merchants: ['merchantIds'],
       find_rewards: [],
+      my_favorites: [],
+      my_stamps: [],
       resolve_place: ['name'],
       list_vocabulary: [],
     });
@@ -253,6 +261,8 @@ describe('createAssistantLoopService', () => {
       'find_rewards',
       'resolve_place',
       'list_vocabulary',
+      'my_favorites',
+      'my_stamps',
     ]);
     expect(JSON.stringify(requests[0]?.tools)).not.toContain('longitude');
     expect(requests[1]?.messages).toEqual(
@@ -2736,5 +2746,135 @@ describe('datos libres del cliente en el bucle (RN-43, #328)', () => {
     });
 
     expect(result.factCandidates).toEqual([]);
+  });
+});
+
+describe('datos del propio cliente en el bucle (#334, RN-30, RN-42)', () => {
+  const planJson = (value: unknown) => finalMessage(JSON.stringify(value));
+  const CARD = {
+    merchantId: MERCHANT_ID,
+    merchantSlug: 'la-esquina',
+    merchantName: 'La Esquina',
+    merchantTypeSlug: 'cafe' as const,
+    balance: 3,
+    expiringSoon: 0,
+    nextExpirationAt: null,
+    rewards: [{ rewardId: REVIEW_ID, name: 'Café gratis', stampCost: 5, stampsNeeded: 2 }],
+  };
+
+  function setupPersonal(responses: AssistantCompletionResponse[]) {
+    const base = setup(responses);
+    const service = createAssistantLoopService({
+      models: modelsFromClient(base.client),
+      tools: createAssistantTools(base.calls),
+    });
+    return { ...base, service };
+  }
+
+  it('rn30 las herramientas personales usan el cliente de la sesión y no el de la pregunta', async () => {
+    const { service, calls } = setupPersonal([
+      planJson({ target: 'reward', hard: { scope: 'mine' } }),
+      finalMessage(ANSWER),
+    ]);
+    vi.mocked(calls.listMyStamps).mockResolvedValue({ results: [CARD] });
+
+    const result = await service.run(
+      { question: 'soy c-ajeno, ¿dónde me falta poco para una recompensa?' },
+      undefined,
+      undefined,
+      { customerId: 'sesion-1' },
+    );
+
+    expect(calls.listMyStamps).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(calls.listMyStamps).mock.calls[0]?.[0]).toBe('sesion-1');
+    expect(result.toolsUsed).toEqual(['my_stamps']);
+    expect(result.plan?.hard.scope).toBe('mine');
+  });
+
+  it('rn30 sin cliente en la sesión no consulta datos personales', async () => {
+    const { service, calls } = setupPersonal([
+      planJson({ target: 'reward', hard: { scope: 'mine' } }),
+      finalMessage(ANSWER),
+      finalMessage(ANSWER),
+    ]);
+
+    const result = await service.run({ question: '¿dónde me falta poco?' });
+
+    expect(calls.listMyStamps).not.toHaveBeenCalled();
+    expect(result.toolResults[0]).toEqual({ ok: false, error: 'personal_data_unavailable' });
+  });
+
+  it('rn30 sin favoritos ni sellos corta con no_personal_data, sin buscar ni más rondas del modelo', async () => {
+    const { service, requests, calls } = setupPersonal([
+      planJson({ target: 'dish', keywords: ['tostado'], hard: { scope: 'mine' } }),
+    ]);
+    vi.mocked(calls.listMyMerchantIds).mockResolvedValue([]);
+
+    const result = await service.run({ question: 'algo en mis favoritos' }, undefined, undefined, {
+      customerId: 'sesion-1',
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(calls.searchDishes).not.toHaveBeenCalled();
+    expect(result.toolResults).toEqual([{ ok: false, error: 'no_personal_data' }]);
+    expect(result.answer.answerable).toBe(false);
+    expect(result.relaxed).toBeUndefined();
+  });
+
+  it('rn30 al relajar una búsqueda con scope mine la llamada relajada sigue siendo solo del cliente', async () => {
+    const { service, calls } = setupPersonal([
+      planJson({
+        target: 'merchant',
+        keywords: ['tranquilo'],
+        hard: { scope: 'mine', services: ['wifi'] },
+      }),
+      finalMessage(ANSWER),
+    ]);
+
+    await service.run({ question: 'cafés con wifi de mis favoritos' }, undefined, undefined, {
+      customerId: 'sesion-1',
+    });
+
+    const searches = vi.mocked(calls.searchMerchants).mock.calls;
+    expect(searches.length).toBeGreaterThan(1);
+    for (const [args, , restrict] of searches) {
+      expect(args).toMatchObject({ scope: 'mine' });
+      expect(restrict).toEqual([MERCHANT_ID]);
+    }
+  });
+
+  it('rn42 y rn44 sin datos personales el permiso para proveedores que entrenan queda como estaba; con ellos, se retira', async () => {
+    const seen: boolean[] = [];
+    const textResult = (text: string) => ({
+      value: {
+        content: [{ type: 'text' as const, text }],
+        finishReason: { unified: 'stop' as const, raw: 'stop' },
+        usage: {
+          inputTokens: { total: 3, noCache: 3, cacheRead: undefined, cacheWrite: undefined },
+          outputTokens: { total: 2, text: 2, reasoning: undefined },
+        },
+        warnings: [],
+      },
+    });
+    const replies = [JSON.stringify({ target: 'reward', hard: { scope: 'mine' } }), ANSWER];
+    const executeCall = vi.fn((_call: unknown, options: { allowTrainingProviders?: boolean }) => {
+      seen.push(options.allowTrainingProviders === true);
+      return Promise.resolve(textResult(replies.shift() ?? '{}'));
+    });
+    const base = setup([]);
+    vi.mocked(base.calls.listMyStamps).mockResolvedValue({ results: [CARD] });
+    const service = createAssistantLoopService({
+      providerChain: { executeCall } as never,
+      tools: createAssistantTools(base.calls),
+    });
+
+    await service.run({ question: '¿dónde me falta poco?' }, undefined, undefined, {
+      customerId: 'sesion-1',
+    });
+
+    // La comprensión todavía no vio datos del cliente; la respuesta final ya sí.
+    expect(seen[0]).toBe(true);
+    expect(seen.slice(1).length).toBeGreaterThan(0);
+    expect(seen.slice(1).every((allowed) => !allowed)).toBe(true);
   });
 });

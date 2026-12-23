@@ -315,3 +315,51 @@ describe('formatOpensAt (#333)', () => {
     expect(formatOpensAt(card({ openNow: false }))).toBeUndefined();
   });
 });
+
+describe('motivo reward con el avance de sellos (#334)', () => {
+  const progress = (
+    extra: Partial<{ balance: number; stampsNeeded: number; expiringSoon: number }>,
+  ) =>
+    card({
+      highlights: ['reward'],
+      signals: {
+        featuredReward: { name: 'Café gratis', stampCost: 5 },
+        stampProgress: {
+          balance: 3,
+          rewardName: 'Café gratis',
+          stampsNeeded: 2,
+          expiringSoon: 0,
+          ...extra,
+        },
+      },
+    });
+
+  it('rn06 dice cuántos sellos tiene y cuántos le faltan', () => {
+    expect(formatHighlights(progress({}))).toEqual([
+      { key: 'reward', text: 'Tenés 3 sellos: te faltan 2 sellos para Café gratis' },
+    ]);
+    expect(formatHighlights(progress({ balance: 4, stampsNeeded: 1 }))[0]?.text).toBe(
+      'Tenés 4 sellos: te falta 1 sello para Café gratis',
+    );
+    expect(formatHighlights(progress({ balance: 1 }))[0]?.text).toBe(
+      'Tenés 1 sello: te faltan 2 sellos para Café gratis',
+    );
+  });
+
+  it('rn06 avisa cuando ya puede canjear y cuántos sellos están por vencer', () => {
+    expect(formatHighlights(progress({ balance: 5, stampsNeeded: 0, expiringSoon: 2 }))).toEqual([
+      { key: 'reward', text: 'Tenés 5 sellos: ya podés canjear Café gratis · 2 por vencer' },
+    ]);
+  });
+
+  it('sin avance de sellos conserva el texto de la recompensa del catálogo', () => {
+    expect(
+      formatHighlights(
+        card({
+          highlights: ['reward'],
+          signals: { featuredReward: { name: 'Café gratis', stampCost: 5 } },
+        }),
+      ),
+    ).toEqual([{ key: 'reward', text: 'Recompensa: Café gratis (5 sellos)' }]);
+  });
+});

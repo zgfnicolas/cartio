@@ -76,6 +76,15 @@ export const assistantRecommendationSignalsSchema = z.strictObject({
       stampCost: z.int().min(1).max(50),
     })
     .optional(),
+  // Progreso del cartón del propio cliente (#334, RN-06): lo arma el servidor desde `my_stamps`.
+  stampProgress: z
+    .strictObject({
+      balance: z.int().min(0).max(10_000),
+      rewardName: z.string().min(1).max(80),
+      stampsNeeded: z.int().min(0).max(50),
+      expiringSoon: z.int().min(0).max(10_000),
+    })
+    .optional(),
   recentReviews90d: z.int().nonnegative().optional(),
   verifiedTags: z.array(reviewTagSchema).max(7).optional(),
   // Próxima apertura de un comercio cerrado, en hora de negocio (RN-40). La calcula el servidor (#333).
@@ -304,6 +313,9 @@ export const ASSISTANT_TOOL_NAMES = [
   'find_rewards',
   'resolve_place',
   'list_vocabulary',
+  // Datos del propio cliente (#334): el id sale de la sesión del servidor, nunca de un argumento.
+  'my_favorites',
+  'my_stamps',
 ] as const;
 
 export const assistantToolNameSchema = z.enum(ASSISTANT_TOOL_NAMES);
@@ -424,8 +436,10 @@ export const assistantStreamEventSchema = z.discriminatedUnion('event', [
       message: z.enum([
         'No encontré eso en Cartio',
         'Necesito tu ubicación para buscar cerca tuyo',
+        // Datos del propio cliente (#334): no tiene favoritos ni sellos para buscar "entre los suyos".
+        'Todavía no tenés comercios favoritos ni sellos en Cartio',
       ]),
-      reason: z.literal('location_required').optional(),
+      reason: z.enum(['location_required', 'no_personal_data']).optional(),
       remainingToday: assistantRemainingTodaySchema.optional(),
     }),
   }),
