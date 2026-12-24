@@ -182,3 +182,32 @@ describe('createAssistantQueryUnderstandingService', () => {
     expect(logger.warn).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('sinónimos del catálogo base con la tabla (#360)', () => {
+  it('rn30 la tabla de la base completa el catálogo base: un sinónimo nuevo del catálogo rige sin re-seed', async () => {
+    const service = createAssistantQueryUnderstandingService({
+      catalog: {
+        getVocabulary: vi
+          .fn()
+          .mockResolvedValue({ vocabulary: VOCABULARY, truncated: false, bytes: 100 }),
+      },
+      repository: {
+        listSynonyms: vi
+          .fn()
+          .mockResolvedValue([
+            { term: 'milanga', targetKind: 'canonical_term', targetValue: 'milanesa' },
+          ]),
+        findCandidates: vi.fn().mockResolvedValue([]),
+      },
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+
+    const result = await service.understand({
+      question: 'un restaurante con milanga',
+      rawContent: JSON.stringify({ target: 'merchant', keywords: ['milanga'] }),
+    });
+
+    expect(result?.spec.hard.types).toEqual(['restaurant']);
+    expect(result?.spec.keywords).toEqual(expect.arrayContaining(['milanga', 'milanesa']));
+  });
+});

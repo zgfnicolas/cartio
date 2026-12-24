@@ -15,6 +15,7 @@ import {
 import {
   normalizeQuerySpec,
   parseRawQuerySpec,
+  mergeSynonyms,
   resolveEntityCandidates,
   type SearchSynonymEntry,
 } from './assistant-query-understanding.rules.ts';
@@ -72,7 +73,8 @@ export function createAssistantQueryUnderstandingService({
     let synonyms: SearchSynonymEntry[] = DEFAULT_SEARCH_SYNONYMS.map((entry) => ({ ...entry }));
     try {
       const dbSynonyms = await repository.listSynonyms();
-      if (dbSynonyms.length > 0) synonyms = dbSynonyms;
+      // #360: la tabla completa el catálogo base, no lo reemplaza; si repite un término, gana la tabla.
+      if (dbSynonyms.length > 0) synonyms = mergeSynonyms(synonyms, dbSynonyms);
     } catch (error) {
       logger.warn(
         {

@@ -4,7 +4,7 @@ import {
   AssistantLoopError,
   AssistantProviderError,
 } from '../../../src/modules/assistant/assistant-loop.errors.ts';
-import { providerFailureDiagnosis } from './harness.ts';
+import { providerFailureDiagnosis, rateLimitWaitSeconds } from './harness.ts';
 
 const apiError = (statusCode: number | undefined, responseBody?: string) =>
   new APICallError({
@@ -40,5 +40,22 @@ describe('providerFailureDiagnosis', () => {
       'proveedor: HTTP sin respuesta',
     );
     expect(providerFailureDiagnosis(new Error('otro'))).toBe('proveedor: sin detalle HTTP');
+  });
+});
+
+describe('rateLimitWaitSeconds (#360)', () => {
+  it('el primer reintento respeta el retry-after corto y desde el segundo espera el minuto completo', () => {
+    expect(rateLimitWaitSeconds(1, 9)).toBe(9);
+    expect(rateLimitWaitSeconds(2, 9)).toBe(60);
+    expect(rateLimitWaitSeconds(5, 11)).toBe(60);
+    expect(rateLimitWaitSeconds(2, 90)).toBe(90);
+    expect(rateLimitWaitSeconds(5, 9)).toBe(60);
+    expect(rateLimitWaitSeconds(1, 120)).toBe(120);
+  });
+
+  it('sin retry-after espera 60 s, y corta con la cuota diaria o después de 5 reintentos', () => {
+    expect(rateLimitWaitSeconds(1, undefined)).toBe(60);
+    expect(rateLimitWaitSeconds(1, 300)).toBeUndefined();
+    expect(rateLimitWaitSeconds(6, 9)).toBeUndefined();
   });
 });

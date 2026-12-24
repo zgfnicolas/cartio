@@ -91,7 +91,9 @@ export type RunnerOptions = {
   fallbackModel: string;
 };
 
-const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_RATE_LIMIT_RETRIES = 5;
+// Desde el segundo reintento se espera la ventana por minuto completa (#360).
+const MIN_REPEATED_WAIT_SECONDS = 60;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 120;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -313,12 +315,8 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
       let result = await attempt(question);
       for (let retry = 1; retry <= MAX_RATE_LIMIT_RETRIES; retry += 1) {
         if (result.errorReason !== 'provider_rate_limited') break;
-        // Un `retry-after` largo es la cuota diaria de tokens: esperar no sirve, se corta la corrida.
-        if ((result.retryAfterSeconds ?? 0) > MAX_RETRY_AFTER_SECONDS) break;
-        const waitSeconds = Math.min(
-          result.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS,
-          MAX_RETRY_AFTER_SECONDS,
-        );
+        const waitSeconds = rateLimitWaitSeconds(retry, result.retryAfterSeconds);
+        if (waitSeconds === undefined) break;
         console.log(
           `${question.id}: límite del proveedor, espero ${waitSeconds} s (reintento ${retry})`,
         );
@@ -328,6 +326,21 @@ export function createGroqRunner(db: Db, options: RunnerOptions): AssistantRunne
       return result;
     },
   };
+}
+
+/**
+ * Cuánto esperar antes del reintento `retry` (desde 1) de un 429, o `undefined` si conviene cortar la
+ * corrida: un `retry-after` largo es la cuota diaria y esperar no sirve. Un `retry-after` corto es el
+ * límite por minuto; si ya se reintentó una vez, se espera la ventana completa para no volver a chocar.
+ */
+export function rateLimitWaitSeconds(
+  retry: number,
+  retryAfterSeconds: number | undefined,
+): number | undefined {
+  if (retry > MAX_RATE_LIMIT_RETRIES) return undefined;
+  if ((retryAfterSeconds ?? 0) > MAX_RETRY_AFTER_SECONDS) return undefined;
+  const wait = Math.min(retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS, MAX_RETRY_AFTER_SECONDS);
+  return retry >= 2 ? Math.max(wait, MIN_REPEATED_WAIT_SECONDS) : wait;
 }
 
 /**
