@@ -69,7 +69,8 @@ Prueba técnica de AI SDK (#321), para comparar modelos y proveedores:
 - `EVAL_RUNNER=ai-sdk` corre `ai-sdk-runner.ts`: `generateText` directo con las herramientas, sin comprensión, sin repreguntas ni relajación y sin la cadena de proveedores. No mide el producto (en la corrida del 2026-12-23 dio 0 % de repreguntas y de relajación por construcción).
 - `EVAL_PROVIDER` elige el proveedor (`groq` por defecto u `openrouter`) y `EVAL_MODEL`, el modelo.
 - La clave sale de `GROQ_API_KEY` o `LLM_API_KEY` (Groq) y de `OPENROUTER_API_KEY` (OpenRouter). Limpiá `EVAL_MODEL` y `EVAL_ONLY` entre corridas con otro proveedor.
-- `EVAL_MAX_RETRIES` (0 a 6) deja que el SDK espere el `retry-after` de un 429; por defecto no reintenta.
+- `EVAL_MAX_RETRIES` (0 a 6) deja que el SDK espere el `retry-after` de un 429 en el runner prototipo (`EVAL_RUNNER=ai-sdk`); por defecto no reintenta.
+- El runner de producción reintenta un 429 hasta 5 veces: la primera espera el `retry-after` y, desde la segunda, al menos 60 s, para que se renueve la ventana por minuto. Un `retry-after` de más de 120 s es la cuota diaria y corta la corrida (#360).
 - `EVAL_ONLY` (ids o dimensiones separadas por coma), `EVAL_PAUSE_MS`, `EVAL_TPM` y `EVAL_LABEL` valen igual que con el asistente actual.
 
 Los resultados quedan en `apps/api/.eval-results/` (ignorado por git).

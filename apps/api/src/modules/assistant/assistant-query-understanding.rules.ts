@@ -818,7 +818,11 @@ export function normalizeQuerySpec(params: {
   for (const entry of orderedSynonyms) {
     const normalizedTerm = normalizeUnderstandingTerm(entry.term);
     if (!normalizedTerm) continue;
-    const pattern = new RegExp(`(?<!\\p{L})${escapeRegExp(normalizedTerm)}(?!\\p{L})`, 'u');
+    // #360: en singular o plural ("postre" también encuentra "postres").
+    const pattern = new RegExp(
+      `(?<!\\p{L})${escapeRegExp(normalizedTerm)}(?:es|s)?(?!\\p{L})`,
+      'u',
+    );
     const match = pattern.exec(normalizedQuestion);
     if (!match) continue;
     // "sin tacc" / "sin gluten" / "sin lactosa" son etiquetas positivas salvo negación externa ("no sin tacc").
@@ -1034,6 +1038,41 @@ function isPlainFavoritesRequest(spec: AssistantQuerySpec): boolean {
 }
 
 /**
+ * #360: el catálogo base más la tabla `search_synonyms`. La tabla agrega términos y, si repite uno del
+ * catálogo (sin tildes ni mayúsculas), lo reemplaza; así un sinónimo nuevo del catálogo rige sin re-seed.
+ */
+export function mergeSynonyms(
+  base: readonly SearchSynonymEntry[],
+  table: readonly SearchSynonymEntry[],
+): SearchSynonymEntry[] {
+  const merged = new Map<string, SearchSynonymEntry>();
+  for (const entry of [...base, ...table])
+    merged.set(normalizeUnderstandingTerm(entry.term), entry);
+  return [...merged.values()];
+}
+
+function hasFilterValue(value: unknown): boolean {
+  if (value === undefined || value === false || value === 'all') return false;
+  return !Array.isArray(value) || value.length > 0;
+}
+
+/**
+ * RN-30 (#360): sin palabras clave ni entidades, el texto de búsqueda sería la pregunta o su resumen
+ * ("que acepte transferencia", "algo abierto ahora"). Si el plan ya trae filtros concretos, ese texto
+ * no agrega nada y la búsqueda por palabras lo exige: devolvería 0. En ese caso las búsquedas de platos y
+ * comercios van solo por filtros; las recompensas no cambian (su texto busca el nombre del premio).
+ */
+function searchesByFiltersOnly(spec: AssistantQuerySpec): boolean {
+  if (spec.keywords.some((keyword) => keyword.trim().length > 0) || spec.entities.length > 0) {
+    return false;
+  }
+  return (
+    Object.values(spec.hard).some(hasFilterValue) ||
+    Object.values(spec.exclude).some(hasFilterValue)
+  );
+}
+
+/**
  * Traduce `AssistantQuerySpec` a la primera llamada determinista sobre las 9 herramientas del agente (#332).
  */
 export function querySpecToToolCall(
@@ -1074,6 +1113,7 @@ export function querySpecToToolCall(
     spec.keywords.join(' ').trim() ||
     spec.semantic ||
     (question.trim().length >= 2 ? question.trim() : undefined);
+  const searchText = searchesByFiltersOnly(spec) ? undefined : queryText;
 
   switch (spec.target) {
     case 'review_insight': {
@@ -1152,7 +1192,7 @@ export function querySpecToToolCall(
       return {
         name: 'search_merchants',
         arguments: {
-          ...(queryText !== undefined && queryText.length >= 2 && { query: queryText }),
+          ...(searchText !== undefined && searchText.length >= 2 && { query: searchText }),
           ...merchantFilters,
           ...(hard.dietaryTags?.length && { dietaryTags: hard.dietaryTags }),
           ...(hard.minAspectScore !== undefined && { minAspectScore: hard.minAspectScore }),
@@ -1171,8 +1211,10 @@ export function querySpecToToolCall(
       };
     }
     case 'dish': {
-      const dishQuery =
-        dishEntity?.resolvedName ?? (spec.keywords.join(' ').trim() || spec.semantic || undefined);
+      const dishQuery = searchesByFiltersOnly(spec)
+        ? undefined
+        : (dishEntity?.resolvedName ??
+          (spec.keywords.join(' ').trim() || spec.semantic || undefined));
       return {
         name: 'search_dishes',
         arguments: {

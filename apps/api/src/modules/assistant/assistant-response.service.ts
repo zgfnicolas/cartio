@@ -473,6 +473,8 @@ function normalizeText(text: string): string {
     .toLowerCase();
 }
 
+const MIN_INNER_STEM_LENGTH = 5;
+
 /** Palabras sin tildes ni mayúsculas, separadas por un espacio y con uno adelante. */
 function toWords(text: string): string {
   const words = normalizeText(text)
@@ -482,8 +484,9 @@ function toWords(text: string): string {
 }
 
 /**
- * Alguno de los términos aparece al comienzo de una palabra de los textos del resultado, sin tildes
- * ni mayúsculas y en singular o plural: "pizza" coincide con "Pizzas", pero "sal" no con "ensalada".
+ * Alguno de los términos aparece en los textos del resultado, sin tildes ni mayúsculas y en singular o
+ * plural. Una raíz corta tiene que empezar una palabra ("sal" no coincide con "ensalada"); desde
+ * `MIN_INNER_STEM_LENGTH` letras también vale dentro de una ("pizza" coincide con "Prepizza", #360).
  */
 function matchesTerms(texts: ServerCandidate['texts'], terms: readonly string[]): boolean {
   const haystack = toWords(texts.filter((text) => text).join(' '));
@@ -492,7 +495,9 @@ function matchesTerms(texts: ServerCandidate['texts'], terms: readonly string[])
     const stems = [base, base.replace(/es$/u, ''), base.replace(/s$/u, '')].filter(
       (stem) => stem.length >= 3,
     );
-    return stems.some((stem) => haystack.includes(` ${stem}`));
+    return stems.some((stem) =>
+      haystack.includes(stem.length >= MIN_INNER_STEM_LENGTH ? stem : ` ${stem}`),
+    );
   });
 }
 
@@ -537,7 +542,9 @@ function hasCriterion(plan: AssistantQuerySpec): boolean {
   return (
     plan.keywords.length > 0 ||
     plan.entities.length > 0 ||
-    Object.values(plan.hard).some(hasHardCriterion)
+    Object.values(plan.hard).some(hasHardCriterion) ||
+    // #360: "algo que no sea helado" también acota lo pedido.
+    Object.values(plan.exclude).some(hasHardCriterion)
   );
 }
 
@@ -545,7 +552,7 @@ function hasCriterion(plan: AssistantQuerySpec): boolean {
  * RN-30 (#360): el modelo se abstuvo aunque la última búsqueda que ejecutó el servidor trajo resultados.
  * Esos resultados ya cumplen los filtros duros del plan (SQL) y vienen ordenados por el ranking del
  * servidor (#332), así que se recomiendan hasta 3, sin datos fuera de ellos. Guardas:
- * - el plan tiene que traer al menos un criterio;
+ * - el plan tiene que traer al menos un criterio (un filtro, una exclusión, una palabra clave o una entidad);
  * - con palabras clave, solo cuentan los resultados que las contienen;
  * - con un comercio, plato o categoría nombrados, solo los que nombran a alguno.
  * La búsqueda es híbrida y puede devolver vecinos semánticos de algo que no existe en el catálogo.

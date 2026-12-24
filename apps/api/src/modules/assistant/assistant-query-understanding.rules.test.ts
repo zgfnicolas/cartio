@@ -14,6 +14,7 @@ import {
   extractRawMemoryCandidates,
   extractMomentHints,
   fallbackQuerySpec,
+  mergeSynonyms,
   needsQuerySpecRefinement,
   normalizeQuerySpec,
   parseRawQuerySpec,
@@ -804,5 +805,144 @@ describe('querySpecToToolCall con scope mine (#334)', () => {
     const merchants = querySpecToToolCall(parse({ target: 'merchant' }), 'comercios');
     expect(merchants?.name).toBe('search_merchants');
     expect(merchants?.arguments).not.toHaveProperty('scope');
+  });
+});
+
+describe('texto de búsqueda y sinónimos del smoke (#360)', () => {
+  const parse = (value: unknown) => parseRawQuerySpec(JSON.stringify(value))!.spec;
+  const normalize = (value: unknown, question: string) =>
+    normalizeQuerySpec({
+      spec: parse(value),
+      question,
+      synonyms: searchSynonyms,
+      vocabulary: {
+        ...VOCABULARY,
+        menuCategories: [
+          ...VOCABULARY.menuCategories,
+          { key: 'postres', label: 'Postres', aliases: [] },
+        ],
+      },
+    }).spec;
+
+  it('rn30 "que acepte transferencia" busca solo por el filtro, sin la pregunta como texto', () => {
+    const call = querySpecToToolCall(
+      parse({ target: 'merchant', hard: { paymentMethods: ['transfer'] } }),
+      'que acepte transferencia',
+    );
+
+    expect(call?.name).toBe('search_merchants');
+    expect(call?.arguments).toMatchObject({ paymentMethods: ['transfer'] });
+    expect(call?.arguments).not.toHaveProperty('query');
+  });
+
+  it('rn30 "algo abierto ahora" busca platos solo con openNow, sin el resumen como texto', () => {
+    const call = querySpecToToolCall(
+      parse({ target: 'dish', semantic: 'algo abierto ahora', hard: { openNow: true } }),
+      'algo abierto ahora',
+    );
+
+    expect(call?.name).toBe('search_dishes');
+    expect(call?.arguments).toMatchObject({ openNow: true });
+    expect(call?.arguments).not.toHaveProperty('query');
+  });
+
+  it('rn30 una exclusión también cuenta como filtro: "algo que no sea helado" va sin texto', () => {
+    const call = querySpecToToolCall(
+      parse({
+        target: 'dish',
+        semantic: 'algo que no sea helado',
+        exclude: { types: ['ice_cream_shop'] },
+      }),
+      'quiero comer algo pero que no sea helado',
+    );
+
+    expect(call?.arguments).toMatchObject({ excludeTypes: ['ice_cream_shop'] });
+    expect(call?.arguments).not.toHaveProperty('query');
+  });
+
+  it('rn30 las recompensas conservan el texto aunque haya filtros: busca el nombre del premio', () => {
+    expect(
+      querySpecToToolCall(
+        parse({ target: 'reward', hard: { types: ['cafe'] } }),
+        'premios en cafés',
+      )?.arguments,
+    ).toMatchObject({ query: 'premios en cafés', merchantTypes: ['cafe'] });
+  });
+
+  it('rn30 el plural solo agrega "s" o "es" al término: no coincide con otra palabra más larga', () => {
+    expect(normalize({ target: 'dish' }, 'algo de postrecitos').hard.categories).toBeUndefined();
+  });
+
+  it('rn30 con palabras clave o sin filtros, el texto se mantiene', () => {
+    expect(
+      querySpecToToolCall(
+        parse({ target: 'dish', keywords: ['pizza'], hard: { openNow: true } }),
+        'pizza abierta ahora',
+      )?.arguments,
+    ).toMatchObject({ query: 'pizza', openNow: true });
+    expect(
+      querySpecToToolCall(parse({ target: 'merchant' }), 'un lugar lindo')?.arguments,
+    ).toMatchObject({ query: 'un lugar lindo' });
+    expect(
+      querySpecToToolCall(parse({ target: 'merchant', hard: { scope: 'all' } }), 'un lugar lindo')
+        ?.arguments,
+    ).toMatchObject({ query: 'un lugar lindo' });
+    // El plan de respaldo lleva la pregunta como palabra clave: sigue buscando por texto.
+    expect(
+      querySpecToToolCall(
+        { ...fallbackQuerySpec('café barato'), hard: { near: true } },
+        'café barato',
+      )?.arguments,
+    ).toMatchObject({ query: 'café barato' });
+  });
+
+  it('rn30 los sinónimos valen en singular o plural: "algo de postres" trae la categoría Postres', () => {
+    expect(normalize({ target: 'dish' }, 'algo de postres').hard.categories).toEqual(['Postres']);
+    expect(normalize({ target: 'merchant' }, 'restaurantes con terraza').hard.types).toEqual([
+      'restaurant',
+    ]);
+  });
+
+  it('rn30 "un restaurante" y "un café" piden el tipo de comercio, también en un pedido de plato', () => {
+    expect(
+      normalize({ target: 'merchant' }, 'un restaurante con puntaje de 4,5 o más').hard.types,
+    ).toEqual(['restaurant']);
+    expect(
+      normalize({ target: 'dish', keywords: ['café'] }, 'un café cerca mío').hard.types,
+    ).toEqual(['cafe']);
+    // Decisión de #360: "café" se lee como el lugar, también si piden un plato ("un café con leche").
+    expect(
+      normalize({ target: 'dish', keywords: ['café con leche'] }, 'un café con leche').hard.types,
+    ).toEqual(['cafe']);
+    // "cafetería" sigue siendo el mismo tipo, sin duplicarlo.
+    expect(normalize({ target: 'merchant' }, 'una cafetería').hard.types).toEqual(['cafe']);
+  });
+
+  it('rn30 una negación de un sinónimo en plural excluye en vez de pedir', () => {
+    const spec = normalize({ target: 'dish' }, 'un menú sin postres');
+    expect(spec.exclude.categories).toEqual(['Postres']);
+    expect(spec.hard.categories).toBeUndefined();
+  });
+
+  it('rn30 mergeSynonyms suma la tabla al catálogo base y la tabla gana si repite un término', () => {
+    const merged = mergeSynonyms(
+      [
+        { term: 'Café', targetKind: 'merchant_type', targetValue: 'cafe' },
+        { term: 'postre', targetKind: 'menu_category', targetValue: 'Postres' },
+      ],
+      [{ term: 'cafe', targetKind: 'canonical_term', targetValue: 'cafe' }],
+    );
+
+    expect(merged).toHaveLength(2);
+    expect(merged).toContainEqual({
+      term: 'cafe',
+      targetKind: 'canonical_term',
+      targetValue: 'cafe',
+    });
+    expect(merged).toContainEqual({
+      term: 'postre',
+      targetKind: 'menu_category',
+      targetValue: 'Postres',
+    });
   });
 });

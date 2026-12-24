@@ -71,6 +71,10 @@ export const DEFAULT_SEARCH_SYNONYMS: readonly SearchSynonymSeed[] = [
   { term: 'panaderia', targetKind: 'merchant_type', targetValue: 'bakery' },
   { term: 'rotiseria', targetKind: 'merchant_type', targetValue: 'fast_food' },
   { term: 'parrilla', targetKind: 'merchant_type', targetValue: 'restaurant' },
+  // #360: "un restaurante" y "un café" piden el lugar; "café" se lee como cafetería.
+  { term: 'restaurante', targetKind: 'merchant_type', targetValue: 'restaurant' },
+  { term: 'restaurant', targetKind: 'merchant_type', targetValue: 'restaurant' },
+  { term: 'cafe', targetKind: 'merchant_type', targetValue: 'cafe' },
 
   // Servicios, medios de pago, ocasiones, momentos y rasgos de reseñas.
   { term: 'para llevar', targetKind: 'service', targetValue: 'takeaway' },

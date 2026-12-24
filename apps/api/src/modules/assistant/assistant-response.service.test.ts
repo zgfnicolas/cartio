@@ -1364,6 +1364,45 @@ describe('respuesta del servidor cuando el modelo se abstiene con resultados (#3
     expect(run(rewards, spec({ target: 'reward', keywords: ['cafe'] }))).toEqual([MERCHANT_D]);
   });
 
+  it('rn30 un plan solo con exclusiones también responde desde el servidor (#360)', () => {
+    const result = buildAssistantPresentation({
+      question: 'quiero comer algo pero que no sea helado',
+      answer: modelAnswer([], false),
+      toolResults: [
+        dishes(
+          dish(MENU_A, MERCHANT_A, 'Sopa paraguaya', 'Platos'),
+          dish(MENU_B, MERCHANT_B, 'Mandioca y queso', 'Platos'),
+        ),
+      ],
+      plan: spec({ target: 'dish', exclude: { types: ['ice_cream_shop'] } }),
+    });
+
+    expect(ids(result)).toEqual([MERCHANT_A, MERCHANT_B]);
+  });
+
+  it('rn30 desde 5 letras la palabra clave vale dentro de una palabra ("pizza" en "Prepizza"), no antes', () => {
+    const run = (keyword: string) =>
+      ids(
+        buildAssistantPresentation({
+          question: keyword,
+          answer: modelAnswer([], false),
+          toolResults: [
+            dishes(
+              dish(MENU_A, MERCHANT_A, 'Prepizza (2)', 'Para llevar'),
+              dish(MENU_B, MERCHANT_B, 'Ensalada César', 'Ensaladas'),
+            ),
+          ],
+          plan: spec({ target: 'dish', keywords: [keyword] }),
+        }),
+      );
+
+    expect(run('pizza')).toEqual([MERCHANT_A]);
+    expect(run('sal')).toEqual([]);
+    // 4 letras dentro de una palabra no alcanzan ("lada" en "Ensalada"); 5 que no aparecen, tampoco.
+    expect(run('lada')).toEqual([]);
+    expect(run('sushi')).toEqual([]);
+  });
+
   it('rn30 si el modelo responde, sus recomendaciones mandan y no se marca answeredByServer', () => {
     const result = buildAssistantPresentation({
       question: 'mis comercios favoritos',
