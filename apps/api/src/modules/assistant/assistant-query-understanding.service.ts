@@ -52,23 +52,50 @@ export function createAssistantQueryUnderstandingService({
 }: AssistantQueryUnderstandingDeps) {
   let cached: CachedResources | undefined;
 
-  async function loadResources(): Promise<CachedResources> {
-    const currentMs = now();
-    if (cached && currentMs < cached.expiresAt) return cached;
-
-    let vocabulary: AgentVocabulary = DEFAULT_AGENT_VOCABULARY;
+  async function loadVocabulary(maxBytes?: number): Promise<AgentVocabulary> {
+    const scope = maxBytes === undefined ? 'full' : 'prompt';
     try {
-      vocabulary = (await catalog.getVocabulary({ maxBytes: PROMPT_VOCABULARY_MAX_BYTES }))
-        .vocabulary;
+      const loaded =
+        maxBytes === undefined
+          ? await catalog.getVocabulary()
+          : await catalog.getVocabulary({ maxBytes });
+      if (scope === 'full' && loaded.truncated) {
+        // El completo también tiene un tope general: si se corta, alguna categoría o lugar real se
+        // descartaría al validar. Solo conteos, sin texto libre (RN-42).
+        logger.warn(
+          {
+            event: 'assistant.vocabulary_truncated',
+            menuCategories: loaded.vocabulary.menuCategories.length,
+            places: loaded.vocabulary.places.length,
+          },
+          'El vocabulario completo del catálogo se recortó; puede descartar valores reales',
+        );
+      }
+      return loaded.vocabulary;
     } catch (error) {
       logger.warn(
         {
           event: 'assistant.vocabulary_load_failed',
+          scope,
           errorName: error instanceof Error ? error.name : 'UnknownError',
         },
         'No se pudo cargar el vocabulario dinámico; se usa el vocabulario estático',
       );
+      return DEFAULT_AGENT_VOCABULARY;
     }
+  }
+
+  async function loadResources(): Promise<CachedResources> {
+    const currentMs = now();
+    if (cached && currentMs < cached.expiresAt) return cached;
+
+    // #360: el prompt lleva el vocabulario recortado a su tope, pero la validación, los lugares y las
+    // zonas de la memoria usan el catálogo completo. Con el recortado, categorías reales ("Postres") y
+    // todos los lugares quedaban afuera y el servidor los descartaba (RN-30).
+    const [vocabulary, promptVocabulary] = await Promise.all([
+      loadVocabulary(),
+      loadVocabulary(PROMPT_VOCABULARY_MAX_BYTES),
+    ]);
 
     let synonyms: SearchSynonymEntry[] = DEFAULT_SEARCH_SYNONYMS.map((entry) => ({ ...entry }));
     try {
@@ -88,7 +115,7 @@ export function createAssistantQueryUnderstandingService({
     const next: CachedResources = {
       vocabulary,
       synonyms,
-      prompt: buildQueryUnderstandingPrompt(vocabulary),
+      prompt: buildQueryUnderstandingPrompt(promptVocabulary),
       expiresAt: currentMs + cacheTtlMs,
     };
     cached = next;

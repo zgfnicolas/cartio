@@ -88,7 +88,8 @@ describe('createAssistantQueryUnderstandingService', () => {
     });
 
     // Segunda llamada dentro del TTL reutiliza la caché sin volver a consultar catálogo ni sinónimos.
-    expect(getVocabulary).toHaveBeenCalledTimes(1);
+    // #360: un vocabulario completo para validar y otro recortado para el prompt, por carga.
+    expect(getVocabulary).toHaveBeenCalledTimes(2);
     expect(listSynonyms).toHaveBeenCalledTimes(1);
 
     // RN-42: el log estructurado informa solo campos y conteos, nunca texto de la pregunta.
@@ -104,7 +105,7 @@ describe('createAssistantQueryUnderstandingService', () => {
     // Al vencer el TTL refresca recursos.
     nowMs = 15_000;
     await service.getPrompt();
-    expect(getVocabulary).toHaveBeenCalledTimes(2);
+    expect(getVocabulary).toHaveBeenCalledTimes(4);
     expect(listSynonyms).toHaveBeenCalledTimes(2);
   });
 
@@ -179,7 +180,8 @@ describe('createAssistantQueryUnderstandingService', () => {
         ],
       },
     ]);
-    expect(logger.warn).toHaveBeenCalledTimes(3);
+    // El vocabulario falla en sus dos cargas (validación y prompt), más sinónimos y vinculación.
+    expect(logger.warn).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -209,5 +211,92 @@ describe('sinónimos del catálogo base con la tabla (#360)', () => {
 
     expect(result?.spec.hard.types).toEqual(['restaurant']);
     expect(result?.spec.keywords).toEqual(expect.arrayContaining(['milanga', 'milanesa']));
+  });
+});
+
+describe('vocabulario completo para validar y recortado para el prompt (#360)', () => {
+  it('rn30 una categoría o un lugar que no entran en el prompt se validan igual contra el catálogo completo', async () => {
+    const full: AgentVocabulary = {
+      ...VOCABULARY,
+      menuCategories: [
+        ...VOCABULARY.menuCategories,
+        { key: 'postres', label: 'Postres', aliases: ['postres'] },
+      ],
+    };
+    const trimmed: AgentVocabulary = { ...VOCABULARY, menuCategories: [], places: [] };
+    const getVocabulary = vi.fn((options?: { maxBytes?: number }) =>
+      Promise.resolve({
+        vocabulary: options?.maxBytes === undefined ? full : trimmed,
+        truncated: options?.maxBytes !== undefined,
+        bytes: 100,
+      }),
+    );
+    const service = createAssistantQueryUnderstandingService({
+      catalog: { getVocabulary },
+      repository: {
+        listSynonyms: vi.fn().mockResolvedValue([]),
+        findCandidates: vi.fn().mockResolvedValue([]),
+      },
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+
+    const result = await service.understand({
+      question: 'algo de postres',
+      rawContent: JSON.stringify({ target: 'dish', semantic: 'algo de postres' }),
+    });
+
+    expect(result?.spec.hard.categories).toEqual(['Postres']);
+    expect(await service.getPrompt()).not.toContain('Postres');
+    expect((await service.getPlaces()).map((place) => place.slug)).toEqual(['costanera-norte']);
+    expect(getVocabulary).toHaveBeenCalledWith();
+    expect(getVocabulary).toHaveBeenCalledWith({ maxBytes: 6_144 });
+  });
+});
+
+describe('avisos del vocabulario (#360)', () => {
+  const build = (getVocabulary: (options?: { maxBytes?: number }) => Promise<unknown>) => {
+    const logger = { info: vi.fn(), warn: vi.fn() };
+    const service = createAssistantQueryUnderstandingService({
+      catalog: { getVocabulary } as never,
+      repository: {
+        listSynonyms: vi.fn().mockResolvedValue([]),
+        findCandidates: vi.fn().mockResolvedValue([]),
+      },
+      logger,
+    });
+    return { service, logger };
+  };
+
+  it('rn30 si solo falla la carga completa, valida con el vocabulario estático y no inventa categorías', async () => {
+    const { service, logger } = build((options) =>
+      options?.maxBytes === undefined
+        ? Promise.reject(new Error('db caída'))
+        : Promise.resolve({ vocabulary: VOCABULARY, truncated: false, bytes: 100 }),
+    );
+
+    const result = await service.understand({
+      question: 'unas milanesas',
+      rawContent: JSON.stringify({ target: 'dish', hard: { categories: ['Minutas'] } }),
+    });
+
+    expect(result?.spec.hard.categories).toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'assistant.vocabulary_load_failed', scope: 'full' }),
+      expect.any(String),
+    );
+  });
+
+  it('rn42 avisa con conteos, sin texto libre, si el vocabulario completo viene truncado', async () => {
+    const { service, logger } = build(() =>
+      Promise.resolve({ vocabulary: VOCABULARY, truncated: true, bytes: 100 }),
+    );
+
+    await service.getPrompt();
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      { event: 'assistant.vocabulary_truncated', menuCategories: 1, places: 1 },
+      expect.any(String),
+    );
   });
 });
