@@ -9,7 +9,7 @@ nvm use                 # Node 26
 docker compose up -d    # PostgreSQL (PostGIS + pgvector), pgAdmin, Mailpit
 npm ci                  # dependencias (nunca npm install en CI)
 npm run dev             # web :5173 y API :3000
-npm run build           # compila los workspaces (shared y API); falla si no corre nada
+npm run build           # compila los workspaces (shared, API y web); falla si no corre nada
 npm test                # tests de scripts/ y de los workspaces; falla si no corre nada
 npm run lint            # ESLint + Prettier en todo el repo
 npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto a origin/develop
@@ -26,7 +26,10 @@ npm run db:seed         # recarga los datos de demo (con permiso)
 npm run agents:sync     # regenera reglas, skills y agentes de cada herramienta desde .agents/
 node --test "scripts/**/*.test.mjs"   # tests del guardia y del sync
 ```
-Verificación en dos niveles: durante cada fase del ticket usá los comandos acotados (`npm run lint:changed`, `npm run typecheck -w <workspace>` y tests afectados con `test:web:changed` / `test:api:unit` / archivo puntual); antes de abrir el PR verificá el workspace afectado (`npm run lint:changed`, `npm run typecheck`, `npm run build` si corresponde y tests del workspace: en `apps/api`, `npm test -w apps/api` con Testcontainers cuando tocás base/integración). Si cambiás `packages/shared`, `eslint.config.mjs` o `tsconfig.base.json` (o hasta que esté activo el CI de `#105`), corré `npm run lint` completo. La corrida total del monorepo va en CI y antes de cada release.
+Verificación en tres niveles (estrictamente acotada al alcance del trabajo):
+- **Durante cada fase y al corregir un fallo puntual:** ejecutá únicamente `npm run lint:changed`, `npm run typecheck -w <workspace>` del workspace editado y los **archivos de test puntuales afectados** (por ejemplo `npx vitest run --project unit <archivo>` o `--project integration <archivo>` en `apps/api`, `npm run test:web:changed` en `apps/web`, o `node --test <archivo>` en `@cartio/shared`).
+- **Antes de abrir un PR:** verificá **solo los archivos y workspaces tocados por el ticket**: `npm run lint:changed`, `npm run typecheck -w <workspace>` por cada workspace modificado, `npm run build -w @cartio/shared` si cambió `packages/shared` (y `-w apps/api` o `-w apps/web` solo si ese workspace fue tocado y requiere build), `npm run db:check` si cambió `src/db/schema/` o `drizzle/`, y únicamente los tests unitarios/integración de los módulos tocados (una sola vez al cierre). **Prohibido en tickets:** no corras `npm run lint`, `npm run format:check`, `npm run typecheck` (global), `npm run build` (global) ni `npm test` (global), ni compiles o testees `apps/web` si el ticket no tocó `apps/web` (ni `apps/api` si no tocó `apps/api`). Excepción: `eslint.config.mjs`, `tsconfig.base.json` o `scripts/`.
+- **Release (`release/*`) y CI:** recién en `release/*` (y en GitHub Actions) se corre la validación completa del monorepo (`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, `npm test`).
 Si un comando todavía no existe, el proyecto está en armado: revisá el plan activo en docs/plans/.
 
 ## Estructura

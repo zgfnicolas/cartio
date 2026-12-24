@@ -64,6 +64,55 @@
       "when": 1797397610184,
       "tag": "0008_assistant_conversation",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797802848524,
+      "tag": "0009_pii_redaction",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797860069522,
+      "tag": "0010_agent_catalog_places_and_insights",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797883112207,
+      "tag": "0011_assistant_provider_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797913705220,
+      "tag": "0012_assistant_plan_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797940222179,
+      "tag": "0013_search_synonyms",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797963116098,
+      "tag": "0014_assistant_memories",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797974961906,
+      "tag": "0015_assistant_memory_facts",
+      "breakpoints": true
     }
   ]
 }

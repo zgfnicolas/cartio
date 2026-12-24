@@ -7,6 +7,7 @@ import { createMerchantAssistantService } from '../../src/modules/merchants/merc
 import { createReviewsAssistantRepository } from '../../src/modules/reviews/reviews-assistant.repository.ts';
 import { createReviewsAssistantService } from '../../src/modules/reviews/reviews-assistant.service.ts';
 import { createMerchant, createUser, createVisit } from '../support/fixtures.ts';
+import { redactedReview } from './redacted-columns.ts';
 
 // Búsqueda de comercios y reseñas del asistente (#275): palabras y trigramas además del
 // significado. El embedding de la consulta es siempre el mismo vector; cada reseña tiene el suyo.
@@ -125,6 +126,10 @@ async function createReview(
       body: 'La atención fue muy buena y volvería sin dudas a este lugar. '.repeat(2),
       embedding: unrelatedVector,
       ...overrides,
+      ...redactedReview({
+        body: 'La atención fue muy buena y volvería sin dudas a este lugar. '.repeat(2),
+        ...overrides,
+      }),
     })
     .returning();
   if (!review) throw new Error('No se pudo crear la reseña de prueba');

@@ -1,8 +1,10 @@
 # Concurrencia, cancelación, CPU, streams y memoria
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Concurrencia acotada sin dependencias
 ```ts
-// apps/api/src/shared/concurrencia.ts
+// Ejemplo (no existe en el repo): apps/api/src/lib/concurrency.ts
 export async function mapLimit<T, R>(
   items: Iterable<T>,
   limit: number,
@@ -44,19 +46,25 @@ const reply = await service.ask(req.user.id, body.question, signal);
 - Pasá el `signal` al `fetch`, a los loops largos y a los workers. `Promise.race` con un timer no cancela nada.
 - Cada request tiene un presupuesto de tiempo que se reparte entre las dependencias y es más chico que `requestTimeout`.
 
-## Cliente HTTP saliente (Groq, Supabase Storage)
+## Clientes salientes (proveedor de IA, Supabase Storage)
+**Proveedor de IA:** va por AI SDK (ADR 0015, desde #323), no con un `fetch` a mano. El timeout y la cancelación se pasan con `abortSignal`, y los reintentos los decide la cadena, no el SDK.
 ```ts
-const res = await fetch(`${env.LLM_BASE_URL}/chat/completions`, {
-  method: 'POST',
-  headers: { authorization: `Bearer ${env.LLM_API_KEY}`, 'content-type': 'application/json' },
-  body: JSON.stringify(payload),
-  signal, // siempre: sin timeout propio, undici espera minutos
-});
-if (res.status === 429) throw new DependencyError('Límite del proveedor de IA', { status: 429 }); // plan gratuito de Groq
-if (!res.ok) throw new DependencyError('El proveedor de IA respondió con error', { status: res.status });
-const data = ReplyLlmSchema.parse(await res.json()); // la respuesta de un tercero es input no confiable
+try {
+  const result = await generateText({
+    model,                         // del registro de proveedores
+    tools, stopWhen, prompt,
+    maxRetries: 0,                 // un 429 se informa tal cual: la cadena (#324) decide
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(remainingMs)]), // siempre un timeout propio
+  });
+} catch (error) {
+  // APICallError trae statusCode, responseHeaders (retry-after) y responseBody: se clasifica y
+  // el texto del proveedor es input no confiable (se loguea con tope, nunca al cliente)
+  throw toDependencyError(error);
+}
 ```
-- Reintentos solo en fallas transitorias (429, 502, 503, 504, conexión cortada), con backoff + jitter, respetando `Retry-After`, y nunca sobre operaciones que no son idempotentes. Detalle en `api-engineering`.
+**Storage y el resto:** `fetch` con `signal` (sin timeout propio, undici espera minutos) y la respuesta de un tercero parseada con Zod, que es input no confiable.
+
+- Reintentos solo en fallas transitorias (429, 502, 503, 504, conexión cortada; en la IA, el reintento y el cambio de proveedor son de la cadena), con backoff + jitter, respetando `Retry-After`, y nunca sobre operaciones que no son idempotentes. Detalle en `api-engineering`.
 - Fallback seguro por dominio: si la IA no responde, un mensaje de "no disponible", nunca una respuesta inventada (RN-30).
 
 ## CPU: worker threads

@@ -39,6 +39,7 @@ const reply: AssistantServiceResult = {
     toolCalls: 1,
     promptTokens: 40,
     completionTokens: 20,
+    planCacheStatus: 'exact',
   },
 };
 
@@ -186,11 +187,13 @@ describe('createAssistantController', () => {
     expect(logs).not.toContain(INPUT.question);
     expect(logs).not.toContain('-58.3816');
     expect(logs).not.toContain('-34.6037');
+    const responded = request.logs.find((entry) => entry.fields['event'] === 'assistant.responded');
+    expect(responded).toMatchObject({ level: 'info', fields: { planCacheStatus: 'exact' } });
   });
 
   it('rn30 incluye la herramienta en el status de búsqueda y la omite en las demás fases (#264)', async () => {
     const ask: AssistantService['ask'] = async (_id, _input, callbacks) => {
-      await callbacks.onProgress('searching', { tool: 'search_reviews' });
+      await callbacks.onProgress('searching', { tool: 'search_review_insights' });
       await callbacks.onProgress('generating');
       await callbacks.onProgress('validating');
       return reply;
@@ -206,7 +209,7 @@ describe('createAssistantController', () => {
 
     const frames = parseFrames(response);
     expect(frames[0]).toMatch(
-      /^id: [0-9a-f-]+\nevent: status\ndata: \{"phase":"searching","tool":"search_reviews"\}$/,
+      /^id: [0-9a-f-]+\nevent: status\ndata: \{"phase":"searching","tool":"search_review_insights"\}$/,
     );
     expect(frames[1]).toMatch(/\ndata: \{"phase":"generating"\}$/);
     expect(frames[2]).toMatch(/\ndata: \{"phase":"validating"\}$/);
@@ -283,7 +286,37 @@ describe('createAssistantController', () => {
     expect(frames[0]).toMatch(/^id: [0-9a-f-]+\nevent: clarification\ndata: /);
     expect(frames[0]).toContain('"options":["price_asc","score"]');
     const clarified = request.logs.find((entry) => entry.fields['event'] === 'assistant.clarified');
-    expect(clarified).toMatchObject({ level: 'info', fields: { dimension: 'sort' } });
+    expect(clarified).toMatchObject({
+      level: 'info',
+      fields: { dimension: 'sort', planCacheStatus: 'exact' },
+    });
+    expect(JSON.stringify(request.logs)).not.toContain(INPUT.question);
+  });
+
+  it('rn45 registra planCacheStatus en assistant.no_results ante abstención', async () => {
+    const abstention: AssistantServiceResult = {
+      presentation: {
+        event: 'abstention',
+        data: { message: 'No encontré eso en Cartio', remainingToday: 18 },
+        invalidCitations: false,
+        discardedRecommendations: 0,
+      },
+      metrics: { ...reply.metrics, planCacheStatus: 'bypass' },
+    };
+    const response = new FakeResponse();
+    const request = new FakeRequest();
+
+    await createHandler(() => Promise.resolve(abstention))(
+      CUSTOMER_ID,
+      INPUT,
+      response as unknown as Response,
+      request as unknown as Request,
+    );
+
+    const noResults = request.logs.find(
+      (entry) => entry.fields['event'] === 'assistant.no_results',
+    );
+    expect(noResults).toMatchObject({ level: 'info', fields: { planCacheStatus: 'bypass' } });
     expect(JSON.stringify(request.logs)).not.toContain(INPUT.question);
   });
 
@@ -389,6 +422,42 @@ describe('createAssistantController', () => {
     expect(frames[1]).toContain('event: error');
     expect(frames[1]).toContain('"status":503');
     expect(frames[1]).toContain('"retryAfterSeconds":45');
+  });
+
+  it('rn44 devuelve 503 assistant_server_busy cuando toda la cadena está agotada antes y después de abrir SSE', async () => {
+    const preStreamRes = new FakeResponse();
+    const preStream = createHandler(() =>
+      Promise.reject(new AssistantLoopError('provider_chain_exhausted')),
+    )(
+      CUSTOMER_ID,
+      INPUT,
+      preStreamRes as unknown as Response,
+      new FakeRequest() as unknown as Request,
+    );
+    await expect(preStream).rejects.toMatchObject({
+      status: 503,
+      code: 'assistant_server_busy',
+      retryAfterSeconds: 60,
+    });
+    expect(preStreamRes.headersSent).toBe(false);
+
+    const sseResponse = new FakeResponse();
+    await createHandler(async (_id, _input, callbacks) => {
+      await callbacks.onProgress('searching');
+      throw new AssistantLoopError('provider_chain_exhausted', { retryAfterSeconds: 75 });
+    })(
+      CUSTOMER_ID,
+      INPUT,
+      sseResponse as unknown as Response,
+      new FakeRequest() as unknown as Request,
+    );
+    expect(sseResponse.statusCode).toBe(200);
+    const frames = parseFrames(sseResponse);
+    expect(frames).toHaveLength(2);
+    expect(frames[1]).toContain('event: error');
+    expect(frames[1]).toContain('"code":"assistant_server_busy"');
+    expect(frames[1]).toContain('"status":503');
+    expect(frames[1]).toContain('"retryAfterSeconds":75');
   });
 
   it('mantiene el stream activo con heartbeats durante una operación lenta', async () => {

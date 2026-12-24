@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
 import { Card } from '@/components/ui/card';
-import { formatHighlights } from '@/lib/assistant/assistant-explanation';
+import { formatHighlights, formatOpensAt } from '@/lib/assistant/assistant-explanation';
 import { formatPriceArs, formatScore } from '@/lib/merchant-profile/format';
 import { MERCHANT_TYPE_LABELS } from '@/lib/merchant-labels';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
@@ -46,6 +46,7 @@ export function AssistantRecommendationCard({
   const details = [
     typeLabel,
     card.openNow === undefined ? undefined : card.openNow ? 'Abierto ahora' : 'Cerrado ahora',
+    formatOpensAt(card),
   ].filter(Boolean);
 
   return (

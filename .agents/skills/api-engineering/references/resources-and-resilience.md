@@ -1,5 +1,7 @@
 # Recursos, concurrencia, caché y resiliencia
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Paginación por cursor (keyset)
 ```ts
 // Cursor opaco atado al orden y a los filtros
@@ -53,10 +55,10 @@ if (!updated) throw new PreconditionFailedError();        // 412: recargá y rei
 `POST` → `202 Accepted` + `Location: /api/v1/operaciones/{id}`. El recurso tiene los estados `pendiente → en_curso → ok | error`, la misma autorización que el recurso final y un vencimiento documentado. Si hace falta progreso en vivo, SSE sobre ese recurso.
 
 ## SSE (respuesta de la IA en vivo)
-`text/event-stream`, un `id:` por evento, un heartbeat (comentario) cada 15–30 s, la desconexión del cliente aborta la llamada a Groq y la autenticación es la misma Bearer de siempre (se consume con `fetch` y un lector de stream, no con `EventSource`, que no manda headers).
+`text/event-stream`, un `id:` por evento, un heartbeat (comentario) cada 15–30 s, la desconexión del cliente aborta la llamada al proveedor de IA y la autenticación es la misma Bearer de siempre (se consume con `fetch` y un lector de stream, no con `EventSource`, que no manda headers).
 
 ## Dependencias remotas
-**Presupuesto de tiempo** (ejemplo para la IA): 20 s en total → base 1 s, búsqueda vectorial 1 s, Groq 15 s y el resto de margen. El timeout de cada dependencia es menor o igual a lo que queda del presupuesto.
+**Presupuesto de tiempo** (ejemplo para la IA): 20 s en total → base 1 s, búsqueda vectorial 1 s, proveedor de IA 15 s y el resto de margen. El timeout de cada dependencia es menor o igual a lo que queda del presupuesto.
 
 ```ts
 const RETRYABLE = new Set([429, 502, 503, 504]);

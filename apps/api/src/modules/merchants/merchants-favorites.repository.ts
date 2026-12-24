@@ -95,6 +95,19 @@ export function createMerchantFavoritesRepository(db: Db) {
       }));
     },
 
+    // Solo los ids de los favoritos activos, los más recientes primero (#334, RN-24). El asistente los
+    // usa para acotar su búsqueda: el horario y el puntaje salen de su propia consulta.
+    async listActiveMerchantIds(customerId: string, limit: number): Promise<string[]> {
+      const rows = await db
+        .select({ merchantId: favorites.merchantId })
+        .from(favorites)
+        .innerJoin(merchants, eq(merchants.id, favorites.merchantId))
+        .where(and(eq(favorites.customerId, customerId), eq(merchants.active, true)))
+        .orderBy(desc(favorites.createdAt), asc(favorites.merchantId))
+        .limit(limit);
+      return rows.map((row) => row.merchantId);
+    },
+
     transaction<T>(operation: (transaction: FavoriteTransaction) => Promise<T>): Promise<T> {
       return db.transaction((tx) => operation(createFavoriteTransaction(tx)));
     },

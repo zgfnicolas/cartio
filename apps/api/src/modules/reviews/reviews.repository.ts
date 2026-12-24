@@ -6,8 +6,11 @@ import type {
   UpdateReviewRequest,
   WaitTime,
 } from '@cartio/shared';
+import { REDACTION_VERSION } from '@cartio/shared';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
+import { redactText } from './reviews-redaction.ts';
+import { selectRedactionExceptions } from './reviews-redaction.repository.ts';
 import {
   menuItems,
   merchantMembers,
@@ -91,6 +94,18 @@ const reviewMenuItemColumns = {
 
 // Lo editable de una reseña (RN-13): todo menos la visita; los productos van aparte.
 export type ReviewContentUpdate = Omit<UpdateReviewRequest, 'items'>;
+// Los embeddings salen solo del texto anonimizado con la versión vigente (RN-42, #322): una fila
+// sin anonimizar no entra hasta que el reprocesamiento la actualice.
+const redactedCurrent = and(
+  eq(reviews.redactionVersion, REDACTION_VERSION),
+  isNotNull(reviews.bodyRedacted),
+);
+const embeddingSourceColumns = {
+  id: reviews.id,
+  title: reviews.titleRedacted,
+  body: sql<string>`${reviews.bodyRedacted}`,
+};
+
 export type ReviewEmbeddingSource = {
   id: string;
   title: string | null;
@@ -272,6 +287,7 @@ export function createReviewsTransaction(tx: TransactionDb) {
     },
 
     async insertReview(input: InsertReviewInput) {
+      const exceptions = await selectRedactionExceptions(tx, input.merchantId);
       try {
         const [created] = await tx
           .insert(reviews)
@@ -293,6 +309,9 @@ export function createReviewsTransaction(tx: TransactionDb) {
             tags: [...input.tags],
             title: input.title,
             body: input.body,
+            titleRedacted: redactText(input.title, exceptions),
+            bodyRedacted: redactText(input.body, exceptions),
+            redactionVersion: REDACTION_VERSION,
             wouldReturn: input.wouldReturn,
             createdAt: input.createdAt,
           })
@@ -313,6 +332,7 @@ export function createReviewsTransaction(tx: TransactionDb) {
       merchantId: string,
       items: readonly InsertReviewMenuItemInput[],
     ) {
+      const exceptions = await selectRedactionExceptions(tx, merchantId);
       return tx
         .insert(reviewMenuItems)
         .values(
@@ -324,6 +344,8 @@ export function createReviewsTransaction(tx: TransactionDb) {
             score: item.score,
             tags: [...item.tags],
             comment: item.comment,
+            customNameRedacted: redactText(item.customName, exceptions),
+            commentRedacted: redactText(item.comment, exceptions),
             recommends: item.recommends,
           })),
         )
@@ -434,12 +456,34 @@ export function createReviewsTransaction(tx: TransactionDb) {
       embeddingTextChanged = false,
     ) {
       const { tags, ...fields } = content;
+      // RN-42: se recalculan título y cuerpo anonimizados a partir del texto resultante y se deja la
+      // fila con la versión vigente, aunque se edite solo uno. Así el reprocesamiento no la pisa.
+      const [current] = await tx
+        .select({
+          merchantId: reviews.merchantId,
+          title: reviews.title,
+          body: reviews.body,
+          redactionVersion: reviews.redactionVersion,
+        })
+        .from(reviews)
+        .where(eq(reviews.id, reviewId));
+      if (!current) throw new Error('No se pudo actualizar la reseña');
+      const exceptions = await selectRedactionExceptions(tx, current.merchantId);
+      const title = fields.title !== undefined ? fields.title : current.title;
+      const body = fields.body !== undefined ? fields.body : current.body;
       const [updated] = await tx
         .update(reviews)
         .set({
           ...fields,
+          titleRedacted: redactText(title, exceptions),
+          bodyRedacted: redactText(body, exceptions),
+          redactionVersion: REDACTION_VERSION,
           ...(tags !== undefined && { tags: [...tags] }),
-          ...(embeddingTextChanged && { embedding: null }),
+          // El embedding sale del texto anonimizado: si cambió, o si la fila venía de una versión
+          // anterior, se anula para que se recalcule.
+          ...((embeddingTextChanged || current.redactionVersion < REDACTION_VERSION) && {
+            embedding: null,
+          }),
           editedAt,
         })
         .where(eq(reviews.id, reviewId))
@@ -478,10 +522,15 @@ export function createReviewsRepository(db: Db) {
   return {
     async findReviewEmbeddingSource(reviewId: string): Promise<ReviewEmbeddingSource | undefined> {
       const [review] = await db
-        .select({ id: reviews.id, title: reviews.title, body: reviews.body })
+        .select(embeddingSourceColumns)
         .from(reviews)
         .where(
-          and(eq(reviews.id, reviewId), eq(reviews.status, 'published'), isNull(reviews.deletedAt)),
+          and(
+            eq(reviews.id, reviewId),
+            eq(reviews.status, 'published'),
+            isNull(reviews.deletedAt),
+            redactedCurrent,
+          ),
         );
       return review;
     },
@@ -491,10 +540,11 @@ export function createReviewsRepository(db: Db) {
       afterId?: string,
     ): Promise<ReviewEmbeddingSource[]> {
       return db
-        .select({ id: reviews.id, title: reviews.title, body: reviews.body })
+        .select(embeddingSourceColumns)
         .from(reviews)
         .where(
           and(
+            redactedCurrent,
             isNull(reviews.embedding),
             eq(reviews.status, 'published'),
             isNull(reviews.deletedAt),
@@ -512,8 +562,9 @@ export function createReviewsRepository(db: Db) {
         .where(
           and(
             eq(reviews.id, source.id),
-            sql`${reviews.title} IS NOT DISTINCT FROM ${source.title}`,
-            eq(reviews.body, source.body),
+            sql`${reviews.titleRedacted} IS NOT DISTINCT FROM ${source.title}`,
+            eq(reviews.bodyRedacted, source.body),
+            redactedCurrent,
             eq(reviews.status, 'published'),
             isNull(reviews.deletedAt),
             isNull(reviews.embedding),

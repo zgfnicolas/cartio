@@ -16,22 +16,31 @@ import {
   passageEmbedder,
 } from './modules/assistant/assistant-embeddings.ts';
 import { reconcileMissingEmbeddings } from './modules/assistant/assistant-embeddings-reconcile.ts';
+import { backfillReviewRedaction } from './modules/reviews/reviews-redaction-backfill.ts';
+import { createReviewsRedactionRepository } from './modules/reviews/reviews-redaction.repository.ts';
 import { runEmbeddingsStartup } from './modules/assistant/assistant-embeddings-startup.ts';
 import { createAssistantController } from './modules/assistant/assistant.controller.ts';
-import { createGroqCompletionClient } from './modules/assistant/assistant-groq.client.ts';
-import {
-  AssistantLoopError,
-  AssistantProviderError,
-} from './modules/assistant/assistant-loop.errors.ts';
-import {
-  createAssistantLoopService,
-  type AssistantCompletionClient,
-} from './modules/assistant/assistant-loop.service.ts';
+import { createAssistantCatalogRepository } from './modules/assistant/assistant-catalog.repository.ts';
+import { createAssistantCatalogService } from './modules/assistant/assistant-catalog.service.ts';
+import { createAssistantEntityLinkingRepository } from './modules/assistant/assistant-entity-linking.repository.ts';
+import { createAssistantPlanCacheRepository } from './modules/assistant/assistant-plan-cache.repository.ts';
+import { createAssistantPlanCacheService } from './modules/assistant/assistant-plan-cache.service.ts';
+import { createAssistantQueryUnderstandingService } from './modules/assistant/assistant-query-understanding.service.ts';
+import { createAssistantProviderChainService } from './modules/assistant/assistant-provider-chain.service.ts';
+import { createAssistantProviderStateRepository } from './modules/assistant/assistant-provider-state.repository.ts';
+import { createProviderLanguageModel } from './modules/assistant/assistant-providers.registry.ts';
+import { AssistantLoopError } from './modules/assistant/assistant-loop.errors.ts';
+import { createAssistantLoopService } from './modules/assistant/assistant-loop.service.ts';
 import { createAssistantQuotaRepository } from './modules/assistant/assistant-quota.repository.ts';
 import { createAssistantQuotaService } from './modules/assistant/assistant-quota.service.ts';
 import { createAssistantRouter } from './modules/assistant/assistant.routes.ts';
 import { createAssistantService } from './modules/assistant/assistant.service.ts';
+import { createAssistantCatalogNamesRepository } from './modules/assistant/assistant-catalog-names.repository.ts';
+import { createCachedCatalogNames } from './modules/assistant/assistant-redaction.ts';
 import { createAssistantContextService } from './modules/assistant/assistant-context.service.ts';
+import { createAssistantMemoryFactsService } from './modules/assistant/assistant-memory-facts.service.ts';
+import { createAssistantMemoryRepository } from './modules/assistant/assistant-memory.repository.ts';
+import { createAssistantMemoryService } from './modules/assistant/assistant-memory.service.ts';
 import { createAssistantSearchService } from './modules/assistant/assistant-search.service.ts';
 import { createAssistantTools } from './modules/assistant/assistant-tools.ts';
 import {
@@ -98,6 +107,8 @@ import { createStampCardsRouter } from './modules/redemptions/redemptions-cards.
 import { createStampCardsService } from './modules/redemptions/redemptions-cards.service.ts';
 import { createRedemptionCancellationRepository } from './modules/redemptions/redemptions-cancellation.repository.ts';
 import { createRedemptionCancellationService } from './modules/redemptions/redemptions-cancellation.service.ts';
+import { createRedemptionsAssistantRepository } from './modules/redemptions/redemptions-assistant.repository.ts';
+import { createRedemptionsAssistantService } from './modules/redemptions/redemptions-assistant.service.ts';
 import { createCashierRedemptionRepository } from './modules/redemptions/redemptions-cashier.repository.ts';
 import { createCashierRedemptionsRouter } from './modules/redemptions/redemptions-cashier.routes.ts';
 import { createCashierRedemptionService } from './modules/redemptions/redemptions-cashier.service.ts';
@@ -309,48 +320,79 @@ const reviewsAssistantService = createReviewsAssistantService({
   repository: createReviewsAssistantRepository(db),
   embedQuery: (query) => passageEmbedder.embedQuery(query),
 });
+const redemptionsAssistantService = createRedemptionsAssistantService({
+  repository: createRedemptionsAssistantRepository(db),
+});
+const assistantCatalogService = createAssistantCatalogService({
+  repository: createAssistantCatalogRepository(db),
+});
 const assistantSearchService = createAssistantSearchService({
   menu: menuAssistantService,
   merchants: merchantAssistantService,
+  reviews: reviewsAssistantService,
+  redemptions: redemptionsAssistantService,
+  favorites: favoritesService,
+  catalog: assistantCatalogService,
 });
-const assistantTools = createAssistantTools(
-  {
-    ...assistantSearchService,
-    searchReviews: (input) =>
-      reviewsAssistantService.search({
-        query: input.query,
-        limit: input.limit,
-        ...(input.merchantId !== undefined && { merchantId: input.merchantId }),
-      }),
-    getMerchantProfile: (merchantId) => merchantAssistantService.getPublicSummary(merchantId),
-    getMerchantMenu: (merchantId) => menuAssistantService.getAvailableByMerchant(merchantId),
-  },
-  {
-    onToolError: (tool, error) =>
-      logger.warn(
-        {
-          event: 'assistant.tool_failed',
-          tool,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-        },
-        'Falló una herramienta del asistente',
-      ),
-  },
-);
-const completionClient: AssistantCompletionClient = createGroqCompletionClient(env) ?? {
-  createChatCompletion: () => Promise.reject(new AssistantProviderError('unavailable')),
-};
+const assistantTools = createAssistantTools(assistantSearchService, {
+  onToolError: (tool, error) =>
+    logger.warn(
+      {
+        event: 'assistant.tool_failed',
+        tool,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló una herramienta del asistente',
+    ),
+});
+// Sin proveedores configurados con clave, el bucle responde "no disponible".
+const assistantProviderChain =
+  env.ASSISTANT_PROVIDER_CHAIN.length > 0
+    ? createAssistantProviderChainService({
+        entries: env.ASSISTANT_PROVIDER_CHAIN,
+        stateRepository: createAssistantProviderStateRepository(db),
+        createModel: (entry) =>
+          createProviderLanguageModel(entry, { groqBaseUrl: env.LLM_BASE_URL }),
+        logger,
+      })
+    : null;
+const assistantPlanCacheService = createAssistantPlanCacheService({
+  repository: createAssistantPlanCacheRepository(db),
+  embedQuery: (query) => passageEmbedder.embedQuery(query),
+  logger,
+});
+const assistantQueryUnderstandingService = createAssistantQueryUnderstandingService({
+  catalog: assistantCatalogService,
+  repository: createAssistantEntityLinkingRepository(db),
+  logger,
+});
+const assistantMemoryService = createAssistantMemoryService({
+  repository: createAssistantMemoryRepository(db),
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
+const assistantMemoryFactsService = createAssistantMemoryFactsService({
+  repository: createAssistantMemoryRepository(db),
+  embedQuery: (text) => passageEmbedder.embedQuery(text),
+  timeZone: env.BUSINESS_TZ,
+  logger,
+});
 const assistantService = createAssistantService({
+  memory: assistantMemoryService,
+  memoryFacts: assistantMemoryFactsService,
+  catalogNames: createCachedCatalogNames(() =>
+    createAssistantCatalogNamesRepository(db).listNames(),
+  ),
   quota: createAssistantQuotaService({
     repository: createAssistantQuotaRepository(db),
     timeZone: env.BUSINESS_TZ,
-    dailyTokenLimit: env.ASSISTANT_DAILY_TOKEN_LIMIT,
+    dailyTokenLimit: assistantProviderChain ? null : env.ASSISTANT_DAILY_TOKEN_LIMIT,
   }),
   loop: createAssistantLoopService({
-    client: completionClient,
+    providerChain: assistantProviderChain,
+    planCache: assistantPlanCacheService,
+    understanding: assistantQueryUnderstandingService,
     tools: assistantTools,
-    model: env.LLM_MODEL,
-    fallbackModel: env.LLM_FALLBACK_MODEL,
   }),
   context: createAssistantContextService({
     merchants: merchantAssistantService,
@@ -365,6 +407,7 @@ const assistant = createAssistantRouter({
     shutdownSignal: assistantShutdown.signal,
   }),
   authenticate: authenticate ?? authUnavailable,
+  memory: { service: assistantMemoryService },
 });
 const profile = createProfileRouter({
   service: createProfileService({
@@ -599,8 +642,34 @@ server.headersTimeout = 66_000;
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'API escuchando');
-  void preloadEmbeddings();
+  void startBackgroundTasks();
 });
+
+/**
+ * Tareas de arranque, en segundo plano y en orden (RN-42, #322): primero se anonimizan las reseñas
+ * pendientes y después se completan los embeddings, así salen del texto anonimizado. Un fallo se
+ * registra y no tumba el proceso; se reintenta en el próximo arranque.
+ */
+async function startBackgroundTasks() {
+  const redactionRepository = createReviewsRedactionRepository(db);
+  try {
+    await backfillReviewRedaction({
+      repository: redactionRepository,
+      loadExceptions: (merchantId) => redactionRepository.listExceptions(merchantId),
+      logger,
+      signal: assistantShutdown.signal,
+    });
+  } catch (error) {
+    logger.warn(
+      {
+        event: 'reviews.redaction_backfill_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Falló la anonimización de reseñas pendientes',
+    );
+  }
+  await preloadEmbeddings();
+}
 
 /**
  * Calienta el modelo de embeddings y completa los pendientes, en segundo plano y sin demorar el

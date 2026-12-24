@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assistantQueryRequestSchema, assistantStreamEventSchema } from './assistant.ts';
+import {
+  ASSISTANT_TOOL_NAMES,
+  assistantQueryRequestSchema,
+  assistantRecommendationSignalsSchema,
+  assistantStreamEventSchema,
+} from './assistant.ts';
 
 describe('assistantQueryRequestSchema', () => {
   it('acepta una pregunta y ubicación válidas y recorta la pregunta', () => {
@@ -44,17 +49,25 @@ describe('assistantStreamEventSchema', () => {
   const eventId = 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4';
   const merchantId = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 
-  it('rn30 acepta la herramienta solo mientras se busca y solo si el servidor la conoce', () => {
+  it('rn30 acepta las 11 herramientas solo mientras se busca y rechaza legadas o desconocidas', () => {
     const status = (data: unknown) =>
       assistantStreamEventSchema.safeParse({ id: eventId, event: 'status', data }).success;
 
-    assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), true);
-    assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), true);
+    for (const tool of ASSISTANT_TOOL_NAMES) {
+      assert.equal(status({ phase: 'searching', tool }), true);
+    }
     assert.equal(status({ phase: 'searching' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'search_menu_items' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'search_reviews' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'get_merchant' }), false);
     assert.equal(status({ phase: 'searching', tool: 'delete_everything' }), false);
-    assert.equal(status({ phase: 'generating', tool: 'search_reviews' }), false);
+    assert.equal(status({ phase: 'searching', tool: 'my_favorites' }), true);
+    assert.equal(status({ phase: 'searching', tool: 'my_stamps' }), true);
+    // Ninguna herramienta personal recibe el id del cliente: las 11 son las únicas aceptadas.
+    assert.equal(ASSISTANT_TOOL_NAMES.length, 11);
+    assert.equal(status({ phase: 'generating', tool: 'search_dishes' }), false);
     assert.equal(status({ phase: 'validating', tool: 'search_merchants' }), false);
-    assert.equal(status({ phase: 'searching', tool: 'search_reviews', extra: 1 }), false);
+    assert.equal(status({ phase: 'searching', tool: 'search_dishes', extra: 1 }), false);
   });
 
   it('valida el framing tipado de estado y respuesta del servidor', () => {
@@ -136,23 +149,122 @@ describe('assistantStreamEventSchema', () => {
         data: { message: 'Soy la IA de Cartio. Encontré estas opciones para vos.', ...data },
       }).success;
 
-    it('acepta motivos de la lista cerrada y criterios con valores cerrados', () => {
+    it('acepta lo relajado, la próxima apertura y los criterios con lugar y exclusiones (#333)', () => {
       assert.equal(
         reply({
-          recommendations: [card({ highlights: ['price', 'score', 'open_now', 'distance'] })],
+          recommendations: [
+            card({ signals: { opensAt: { day: 'today', time: '20:00' } }, openNow: false }),
+          ],
+          relaxed: ['open_now'],
+          criteria: {
+            kind: 'dish',
+            dietaryTags: ['vegan'],
+            excludeDietaryTags: ['spicy'],
+            excludeTypes: ['fast_food'],
+            place: { slug: 'costanera', name: 'Costanera' },
+          },
+        }),
+        true,
+      );
+    });
+
+    it('rn30 rechaza restricciones relajadas fuera de la lista, vacías o de más de tres', () => {
+      const recommendations = [card()];
+      assert.equal(reply({ recommendations, relaxed: ['dieta'] }), false);
+      assert.equal(reply({ recommendations, relaxed: [] }), false);
+      assert.equal(
+        reply({ recommendations, relaxed: ['open_now', 'price', 'distance', 'score'] }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { opensAt: { day: 'ayer', time: '20:00' } } })],
+        }),
+        false,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { opensAt: { day: 'today', time: '25:00' } } })],
+        }),
+        false,
+      );
+    });
+
+    it('acepta motivos de la lista cerrada ampliada, signals verificadas y criterios cerrados (#332)', () => {
+      assert.equal(
+        reply({
+          recommendations: [
+            card({
+              highlights: ['dietary', 'ambience', 'speed', 'reward'],
+              menuItem: {
+                menuItemId: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2',
+                name: 'Milanesa sin TACC',
+                description: null,
+                priceCents: 850_000,
+                tags: ['gluten_free'],
+                averageScore: 4.5,
+                reviewCount: 4,
+                adjustedScore: 4.3,
+              },
+              signals: {
+                dietaryTags: ['gluten_free'],
+                ambienceScore: 4.4,
+                serviceScore: 4.5,
+                valueScore: 4.2,
+                typicalWaitTime: 'under_10',
+                featuredReward: { name: 'Café gratis', stampCost: 5 },
+                stampProgress: {
+                  balance: 3,
+                  rewardName: 'Café gratis',
+                  stampsNeeded: 2,
+                  expiringSoon: 1,
+                },
+                recentReviews90d: 8,
+                verifiedTags: ['work_friendly', 'generous_portions'],
+              },
+            }),
+          ],
           criteria: {
             kind: 'dish',
             maxPriceCents: 1_000_000,
+            maxSpendPerPersonCents: 1_200_000,
+            dietaryTags: ['gluten_free'],
             openNow: true,
             at: { day: 0, time: '21:00' },
             services: ['wifi'],
             paymentMethods: ['debit'],
             priceRanges: [1, 2],
+            hasReward: true,
+            isNew: false,
+            occasion: 'family',
+            mealTime: 'dinner',
+            serviceMode: 'dine_in',
+            maxWaitTime: 'from_10_to_20',
             sort: 'price_asc',
             near: true,
           },
         }),
         true,
+      );
+      assert.equal(
+        reply({
+          recommendations: [
+            card({
+              highlights: ['service', 'value', 'portions', 'family'],
+            }),
+            card({
+              highlights: ['work', 'popular', 'new', 'match'],
+            }),
+          ],
+          criteria: { kind: 'compare', sort: 'wait_time' },
+        }),
+        true,
+      );
+      assert.equal(
+        reply({
+          recommendations: [card({ signals: { unknownField: true } })],
+        }),
+        false,
       );
     });
 
@@ -237,6 +349,17 @@ describe('assistantStreamEventSchema', () => {
         }),
         true,
       );
+      assert.equal(
+        abstention({
+          message: 'Todavía no tenés comercios favoritos ni sellos en Cartio',
+          reason: 'no_personal_data',
+        }),
+        true,
+      );
+      assert.equal(
+        abstention({ message: 'No encontré eso en Cartio', reason: 'otra_razon' }),
+        false,
+      );
       assert.equal(abstention({ message: 'Otro texto del modelo' }), false);
       assert.equal(
         abstention({
@@ -258,6 +381,19 @@ describe('assistantStreamEventSchema', () => {
           message: 'El asistente está saturado. Probá de nuevo más tarde.',
           status: 503,
           retryAfterSeconds: 45,
+        },
+      }).success,
+      true,
+    );
+    assert.equal(
+      assistantStreamEventSchema.safeParse({
+        id: eventId,
+        event: 'error',
+        data: {
+          code: 'assistant_server_busy',
+          message: 'El asistente llegó a su límite de hoy. Volvé a probar mañana',
+          status: 503,
+          retryAfterSeconds: 120,
         },
       }).success,
       true,
@@ -434,15 +570,112 @@ describe('conversación del asistente (#278)', () => {
       assert.equal(clarification({ dimension: 'inventada', options: ['a', 'b'] }), false);
     });
 
-    it('no acepta texto libre ni campos de más', () => {
+    it('no acepta campos de más', () => {
       assert.equal(
-        clarification({
-          dimension: 'sort',
-          options: ['price_asc', 'score'],
-          question: '¿Priorizo precio o puntaje?',
-        }),
+        clarification({ dimension: 'sort', options: ['price_asc', 'score'], texto: 'hola' }),
         false,
       );
+    });
+
+    it('rn30 acepta la pregunta libre de hasta 160 caracteres, opcional', () => {
+      const options = ['price_asc', 'score'];
+      assert.equal(
+        clarification({ dimension: 'sort', options, question: '¿Priorizo precio o puntaje?' }),
+        true,
+      );
+      assert.equal(clarification({ dimension: 'sort', options, question: 'a'.repeat(160) }), true);
+      assert.equal(clarification({ dimension: 'sort', options, question: 'a'.repeat(161) }), false);
+      assert.equal(clarification({ dimension: 'sort', options, question: '   ' }), false);
+    });
+
+    it('rn30 acepta entity y place con nombre y valor, y rechaza valores inválidos o repetidos', () => {
+      const first = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+      const other = '7d6a3b2e-1c4f-4e8a-9b0d-2f5a6c7e8d91';
+      const entity = (options: unknown) =>
+        clarification({ dimension: 'entity', question: '¿Cuál Tostado decís?', options });
+      assert.equal(
+        entity([
+          { value: first, label: 'Tostado Café' },
+          { value: other, label: 'Tostado Bar' },
+        ]),
+        true,
+      );
+      assert.equal(
+        entity([
+          { value: first, label: 'Tostado Café' },
+          { value: first, label: 'Tostado Bar' },
+        ]),
+        false,
+      );
+      assert.equal(
+        entity([
+          { value: 'no-es-uuid', label: 'Tostado Café' },
+          { value: other, label: 'Tostado Bar' },
+        ]),
+        false,
+      );
+      const place = (options: unknown) => clarification({ dimension: 'place', options });
+      assert.equal(
+        place([
+          { value: 'costanera', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ]),
+        true,
+      );
+      assert.equal(
+        place([
+          { value: 'Costanera!', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ]),
+        false,
+      );
+    });
+
+    it('rn30 acepta price_amount con el campo afectado y montos válidos', () => {
+      assert.equal(
+        clarification({
+          dimension: 'price_amount',
+          field: 'maxPriceCents',
+          options: [1_000, 1_000_000],
+        }),
+        true,
+      );
+      assert.equal(
+        clarification({ dimension: 'price_amount', options: [1_000, 1_000_000] }),
+        false,
+      );
+      assert.equal(
+        clarification({ dimension: 'price_amount', field: 'maxPriceCents', options: [0, 1_000] }),
+        false,
+      );
+    });
+  });
+
+  describe('respuesta a las repreguntas nuevas (#333)', () => {
+    const history = [
+      { question: 'algo en Tostado', outcome: 'clarification', dimension: 'entity' },
+    ];
+    const request = (clarificationAnswer: unknown) =>
+      assistantQueryRequestSchema.safeParse({
+        question: 'algo en Tostado',
+        history,
+        clarificationAnswer,
+      }).success;
+
+    it('acepta entity, place y price_amount con su tipo de valor', () => {
+      assert.equal(
+        request({ dimension: 'entity', value: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1' }),
+        true,
+      );
+      assert.equal(request({ dimension: 'place', value: 'costanera' }), true);
+      assert.equal(request({ dimension: 'price_amount', value: 1_000_000 }), true);
+    });
+
+    it('rn30 rechaza valores que no son de la dimensión', () => {
+      assert.equal(request({ dimension: 'entity', value: 'Tostado' }), false);
+      assert.equal(request({ dimension: 'place', value: 12 }), false);
+      assert.equal(request({ dimension: 'price_amount', value: -5 }), false);
+      assert.equal(request({ dimension: 'price_amount', value: 'barato' }), false);
     });
   });
 
@@ -460,5 +693,21 @@ describe('conversación del asistente (#278)', () => {
       assert.equal(abstention(-1), false);
       assert.equal(abstention(2.5), false);
     });
+  });
+});
+
+describe('stampProgress de la tarjeta (#334, RN-06)', () => {
+  const signals = (stampProgress: unknown) =>
+    assistantRecommendationSignalsSchema.safeParse({ stampProgress });
+
+  it('rn06 acepta el progreso del cartón y rechaza valores fuera de rango o campos de más', () => {
+    const progress = { balance: 3, rewardName: 'Café gratis', stampsNeeded: 2, expiringSoon: 1 };
+    assert.equal(signals(progress).success, true);
+    assert.equal(signals({ ...progress, stampsNeeded: 0 }).success, true);
+    assert.equal(signals({ ...progress, balance: -1 }).success, false);
+    assert.equal(signals({ ...progress, stampsNeeded: 51 }).success, false);
+    assert.equal(signals({ ...progress, rewardName: '' }).success, false);
+    // Nunca viaja el id del cliente ni de otra persona.
+    assert.equal(signals({ ...progress, customerId: 'x' }).success, false);
   });
 });

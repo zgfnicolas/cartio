@@ -1,5 +1,8 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { REDACTION_VERSION } from '@cartio/shared';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
+import { redactText } from './reviews-redaction.ts';
+import { selectRedactionExceptions } from './reviews-redaction.repository.ts';
 import {
   merchantMembers,
   merchants,
@@ -64,12 +67,21 @@ function pgError(error: unknown): { code?: string; constraint?: string } | undef
 
 const replyColumns = {
   reviewId: reviewReplies.reviewId,
-  body: reviewReplies.body,
+  // El dueño ve la respuesta anonimizada, también cuando la escribe (RN-42, #322).
+  body: sql<string>`${reviewReplies.bodyRedacted}`,
   createdAt: reviewReplies.createdAt,
   editedAt: reviewReplies.editedAt,
 };
 
 function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransaction {
+  // Excepciones del catálogo del comercio al que pertenece la reseña (RN-42, #322).
+  const exceptionsFor = async (reviewId: string) => {
+    const [review] = await tx
+      .select({ merchantId: reviews.merchantId })
+      .from(reviews)
+      .where(eq(reviews.id, reviewId));
+    return review ? selectRedactionExceptions(tx, review.merchantId) : [];
+  };
   return {
     async hasActiveVerifiedUser(userId: string): Promise<boolean> {
       // RN-22, RN-23, RN-27: usuario activo y con email verificado; se bloquea primero el usuario.
@@ -140,6 +152,8 @@ function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransacti
             reviewId: input.reviewId,
             userId: input.userId,
             body: input.body,
+            bodyRedacted: redactText(input.body, await exceptionsFor(input.reviewId)),
+            redactionVersion: REDACTION_VERSION,
             createdAt: input.createdAt,
           })
           .returning(replyColumns);
@@ -162,6 +176,8 @@ function createReviewRepliesTransaction(tx: TransactionDb): ReviewReplyTransacti
         .set({
           userId: input.userId,
           body: input.body,
+          bodyRedacted: redactText(input.body, await exceptionsFor(input.reviewId)),
+          redactionVersion: REDACTION_VERSION,
           editedAt: input.editedAt,
         })
         .where(eq(reviewReplies.reviewId, input.reviewId))

@@ -161,7 +161,7 @@ Las mismas reglas se aplican en cinco momentos:
 
 - `npm test` corre los tests de `scripts/` (el guardia, el sync de los agentes, `run-changed` y los scripts del tablero) y los de cada workspace: unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers. Para iterar rápido sin Docker: `npm run test:api:unit` y `npm run test:web:changed`.
 - Todo PR con lógica nueva incluye tests **en el mismo ticket**: unitarios y de servicio siempre, y de integración con Testcontainers cuando la regla la garantiza la base. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
-- En la semana 3 se suma un único E2E con Playwright que recorre el guion de `docs/demo-script.md`.
+- Pendiente (todavía sin instalar Playwright): se suma un único E2E con Playwright que recorre el guion de `docs/demo-script.md`.
 
 ## Documentación
 

@@ -82,7 +82,7 @@ module.exports = {
 ## Lo que ninguna herramienta ve (revisión de PR)
 - Lógica de negocio en controladores, rutas, middlewares o repositorios.
 - Un servicio que devuelve filas de la base tal cual en vez de un DTO.
-- Una transacción abierta en el controlador, o un correo o una llamada a Groq dentro de una transacción.
+- Una transacción abierta en el controlador, o un correo o una llamada al proveedor de IA dentro de una transacción.
 - Un módulo que lee tablas de otro "porque es más rápido", sin una consulta documentada como contrato.
 - `shared/` o `lib/` creciendo como basurero con lógica de dominio.
 - El usuario o el comercio tomados del body en vez del token.

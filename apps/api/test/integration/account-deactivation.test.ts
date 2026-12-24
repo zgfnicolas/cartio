@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } fro
 import { createApp } from '../../src/app.ts';
 import { createDb } from '../../src/db/client.ts';
 import {
+  assistantMemories,
+  assistantMemorySettings,
   assistantQueries,
   favorites,
   idempotencyKeys,
@@ -255,6 +257,37 @@ describe('baja del cliente (RN-23)', () => {
     await db
       .insert(assistantQueries)
       .values({ customerId: user.id, question: 'Consulta de prueba' });
+    await db.insert(assistantMemorySettings).values({
+      customerId: user.id,
+      enabled: true,
+      consentedAt: context.now(),
+    });
+    await db.insert(assistantMemories).values({
+      customerId: user.id,
+      key: 'diet',
+      value: 'vegan',
+      source: 'explicit',
+      status: 'active',
+      lastSeenDay: '2026-01-02',
+      createdAt: context.now(),
+      lastUsedAt: context.now(),
+      expiresAt: new Date(context.now().getTime() + 86_400_000),
+    });
+    // RN-43 (#328): un dato libre con su embedding también se borra con la baja.
+    await db.insert(assistantMemories).values({
+      customerId: user.id,
+      kind: 'fact',
+      key: null,
+      value: 'Evita los lugares ruidosos',
+      embedding: Array.from({ length: 384 }, (_, index) => (index === 0 ? 1 : 0)),
+      importance: 2,
+      source: 'explicit',
+      status: 'active',
+      lastSeenDay: '2026-01-02',
+      createdAt: context.now(),
+      lastUsedAt: context.now(),
+      expiresAt: new Date(context.now().getTime() + 86_400_000),
+    });
     await db.insert(idempotencyKeys).values({
       userId: user.id,
       key: 'test-key',
@@ -319,6 +352,9 @@ describe('baja del cliente (RN-23)', () => {
     expect(await db.select().from(verificationTokens)).toHaveLength(0);
     expect(await db.select().from(favorites)).toHaveLength(0);
     expect(await db.select().from(assistantQueries)).toHaveLength(0);
+    // RN-43: la baja borra las preferencias, los datos libres y el consentimiento.
+    expect(await db.select().from(assistantMemories)).toHaveLength(0);
+    expect(await db.select().from(assistantMemorySettings)).toHaveLength(0);
     expect(await db.select().from(idempotencyKeys)).toHaveLength(0);
     expect(await db.select().from(merchantMembers)).toHaveLength(0);
     expect(await db.select().from(redemptions).where(eq(redemptions.code, '031452'))).toMatchObject(

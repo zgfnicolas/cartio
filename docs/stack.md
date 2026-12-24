@@ -4,7 +4,7 @@ Qué usa Cartio, en qué versión exacta y por qué. Cómo se elige una versión
 
 **Relevado el 2026-11-28** en el registro de npm y los security advisories de GitHub. Las versiones se vuelven a verificar al instalarlas (Fase 1 del plan base), aplicando la política: si salió un parche o un aviso nuevo, manda el dato del día de la instalación, y esta tabla se actualiza en el mismo PR.
 
-**Revisado el 2026-12-01 (#113):** ninguna versión fijada de una dependencia directa tiene avisos, está `deprecated` ni es beta o RC. La única excepción transitiva es la de drizzle-kit (ver su fila). Los parches que salieron después del relevamiento se revisan el día de la instalación (Fase 1 del plan base).
+**Revisado el 2026-12-21 (#347), contra los `package.json`:** las versiones de esta tabla son las instaladas. Revisión anterior, el 2026-12-01 (#113): ninguna versión fijada de una dependencia directa tiene avisos, está `deprecated` ni es beta o RC. La única excepción transitiva es la de drizzle-kit (ver su fila). Los parches que salieron después del relevamiento se revisan el día de la instalación (Fase 1 del plan base).
 
 Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un aviso obliga a algo más nuevo que lo habitual (excepción por seguridad).
 
@@ -51,13 +51,17 @@ Columna **Mín. seguro**: la versión más baja sin avisos conocidos, cuando un 
 | jose | 6.2.18 | - | JWT | Publica parches muy seguido: cualquier 6.2.x reciente sirve |
 | argon2 | 0.45.2 | — | Hash de contraseñas (argon2id) | `@node-rs/argon2` 2.2.2, alternativa válida |
 | nodemailer | 10.6.2 | 10.4.1 | Correo SMTP **solo en local** (Mailpit) | En prueba y producción los mails salen por la API HTTPS de Mailjet con `fetch`, sin SDK (ADR 0005, nota 2026-11-30). Muchos avisos en 2026: revisar cada semana. **Excepción por seguridad:** toda versión ≥ 10.4.1 tiene menos de un mes; se fija la última de 10.x el día de la instalación (10.6.2 el 2026-12-03, #34; la 10.6.3 tenía menos de 3 días y `.npmrc` no la instala). Se carga con `import()` dinámico solo cuando el transporte es SMTP, así producción nunca la ejecuta |
-| openai | 7.52.0 | — | SDK contra la API de Groq (ADR 0006); modelo principal `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` (`LLM_FALLBACK_MODEL`) | Groq es compatible con el SDK (`baseURL` `https://api.groq.com/openai/v1`), sin `logprobs`, `logit_bias` ni `messages[].name`. Probar la v7 al empezar el asistente |
+| ai | 7.1.13 | — | Bucle del asistente en la API: `generateText` con herramientas, `stopWhen`, `tool`, `jsonSchema` y `ai/test` para los tests (ADR 0015). Lo usa el bucle del servidor desde #323 y el eval de cobertura | Es el paquete central: se actualiza junto con los `@ai-sdk/*`. Sin LangChain ni LangGraph. Suma unos 12 MB de RSS: el presupuesto de memoria de Render se mide después del deploy de #323. Están en `dependencies`: Render las instala porque el servidor las usa |
+| @ai-sdk/groq | 4.0.98 | — | Proveedor Groq de AI SDK, **en uso desde #323** y cargado dinámicamente desde `assistant-providers.registry.ts` (#324, ADR 0015) | Groq valida los argumentos de las herramientas en su servidor: se manda el esquema relajado |
+| @openrouter/ai-sdk-provider | 3.1.0 | — | Proveedor OpenRouter de respaldo cargado dinámicamente por `ASSISTANT_PROVIDER_CHAIN` (#324; los modelos `:free` suelen entrenar con los datos: solo texto anonimizado y sin contexto personal) | — |
+| @ai-sdk/cerebras | 3.0.109 | — | Proveedor Cerebras, **bloqueado por `needsCard: true`** (ya no tiene plan gratuito sin tarjeta) | Se puede sacar si nadie lo enciende |
+| @ai-sdk/openai-compatible | 3.0.108 | — | Adaptador compatible con OpenAI cargado dinámicamente para Google (Gemini) y Mistral cuando entran en `ASSISTANT_PROVIDER_CHAIN` | — |
 | @huggingface/transformers | 4.3.2 | — | Embeddings `multilingual-e5-small` **cuantizado (int8)**, unos 118 MB | Instala binarios nativos (`onnxruntime-node`, `sharp`); el lock tiene que resolver `sharp` ≥ 0.35.5 |
-| @supabase/storage-js | 2.119.0 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
-| vitest | 5.1.0 | 5.0.5 | Tests | — |
+| @supabase/storage-js | 2.119.2 | — | URLs firmadas de Storage | `@supabase/supabase-js` completo, innecesario para solo Storage |
+| vitest | 5.1.1 | 5.0.5 | Tests | — |
 | vite | 8.4.0 | — | Peer de Vitest en `apps/api` | Vitest lo requiere para resolver su runtime en el monorepo |
 | supertest | 7.3.2 | — | Tests HTTP | — |
-| testcontainers, @testcontainers/postgresql | 12.2.1 | — | PostgreSQL real en los tests | Las dos en la misma versión |
+| testcontainers, @testcontainers/postgresql | 12.2.2 | — | PostgreSQL real en los tests | Las dos en la misma versión |
 | @types/express, @types/pg, @types/supertest, @types/nodemailer | 5.0.6, 8.23.1, 7.2.1, 8.0.2 | — | Tipos | — |
 
 **Resuelto sin dependencia** (#113):
@@ -84,29 +88,29 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 |---|---|---|---|---|
 | next | 16.4.6 | 16.4.5 | Framework: rutas por carpetas de `app/`, build con Turbopack, servidor en Vercel | **Excepción por seguridad:** toda versión sin avisos tiene menos de un mes (16.4.5 es del 2026-11-03). Avisos casi todos los meses desde diciembre de 2025, incluidas ejecuciones remotas de código en RSC, en el optimizador de imágenes y en `next/og`: Server Actions solo en formularios públicos sin sesión (`/sumar-comercio` y los de contraseña, ADR 0014), `images.unoptimized: true` y sin `next/og` (ADR 0013) |
 | react, react-dom | 19.3.1 | 19.3.1 | UI | Con App Router sí se usan React Server Components: la 19.3.1 corrige la ejecución remota de código de octubre de 2026 |
-| @tanstack/react-query | 5.107.1 | — | Datos del servidor, pedidos desde el navegador | — |
-| react-hook-form | 7.91.0 | — | Formularios | La 8 está en beta. Instalada el 2026-12-07 (#163): publicada el 2026-10-23, sin avisos y con peer de React 19 |
+| @tanstack/react-query | 5.108.2 | — | Datos del servidor, pedidos desde el navegador | — |
+| react-hook-form | 7.92.0 | — | Formularios | La 8 está en beta. Instalada el 2026-12-07 (#163): publicada el 2026-10-23, sin avisos y con peer de React 19 |
 | @hookform/resolvers | 5.9.2 | — | Resolver de Zod 4 | Las 6 y 7 no aportan nada para Zod. Instalada el 2026-12-07 (#163): publicada el 2026-10-17, sin avisos y con peer de Zod `^3.25.0 \|\| ^4.0.0` |
 | tailwindcss, @tailwindcss/postcss | 4.3.5 | — | Estilos; Next procesa el CSS con PostCSS | Los dos en la misma versión. `@tailwindcss/postcss` trae `postcss`; se agrega aparte solo si #69 muestra que hace falta |
 | radix-ui | 1.8.1 | — | Primitivas de shadcn/ui | El paquete unificado, el que usa shadcn hoy |
 | get-nonce | 1.0.1 | — | Pasa el nonce de la CSP al `<style>` que inserta el diálogo de Radix al trabar el scroll (#70) | Es el paquete que lee `react-style-singleton`, dependencia de Radix: la misma versión, una sola copia. Librería terminada: sin dependencias, sin avisos y sin releases desde 2020. Descartado: `style-src 'unsafe-inline'` en producción (en desarrollo sí va, sin nonce, por #185) |
 | class-variance-authority | 0.7.1 | — | Variantes de componentes | Sin releases desde 2024, pero shadcn lo sigue usando |
 | clsx | 2.1.1 | — | Clases condicionales | Librería terminada |
-| tailwind-merge | 3.7.0 | — | Fusión de clases de Tailwind v4 | — |
-| lucide-react | 1.70.0 | — | Íconos | Instalada el 2026-12-05 (#70) con 29 días; cumple el mes desde el 2026-12-06 |
+| tailwind-merge | 3.7.1 | — | Fusión de clases de Tailwind v4 | — |
+| lucide-react | 1.77.0 | — | Íconos | Instalada el 2026-12-05 (#70) con 29 días; cumple el mes desde el 2026-12-06 |
 | leaflet | 1.9.4 | — | Mapa | Librería terminada: la línea 1.x es la final y la 2.0 sigue en beta. Instalada el 2026-12-13 (#97), sin avisos. Solo en el navegador: `next/dynamic` con `ssr: false` |
 | react-leaflet | 5.0.0 | — | Leaflet en React | Librería terminada: peers `react ^19` y `leaflet ^1.9`. No soporta Leaflet 2. **Licencia Hippocratic-2.1**, no MIT: permite el uso con condiciones éticas, sin conflicto para el proyecto (#141). Instalada el 2026-12-13 (#97), sin avisos |
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license"). Instalada el 2026-12-13 (#97), sin avisos |
-| barcode-detector | 3.2.3 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. Instalada el 2026-12-11 (#80), sin avisos. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
+| barcode-detector | 3.2.4 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. Instalada el 2026-12-11 (#80), sin avisos. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
 | qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Instalada el 2026-12-11 (#79), sin avisos. Descartado: `qrcode`, con repo inactivo |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
-| @testing-library/user-event | 14.6.8 | — | Interacciones en tests | — |
-| axe-core | 4.14.0 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | La misma versión que trae `@axe-core/playwright` 4.14.0 (`~4.14.0`): una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
-| msw | 3.0.4 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
+| @testing-library/user-event | 14.6.13 | — | Interacciones en tests | — |
+| axe-core | 4.14.1 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | Cuando se instale `@axe-core/playwright` (pendiente), tiene que traer esta misma versión: una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
+| msw | 3.0.7 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
-| vitest | 5.1.0 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |
+| vitest | 5.1.1 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |
 | vite | 8.4.0 | 8.3.7 | Peer de Vitest, solo para los tests | Ya no es el bundler. La misma versión que la API |
-| @vitejs/plugin-react | 6.2.1 | — | JSX en Vitest | Peer `vite ^8` |
+| @vitejs/plugin-react | 6.3.0 | — | JSX en Vitest | Peer `vite ^8` |
 | @types/react, @types/react-dom, @types/leaflet | 19.3.0, 19.3.0, 1.9.22 | — | Tipos | `@types/leaflet` instalada el 2026-12-13 (#97), sin avisos |
 
 Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs/design.md`).
@@ -116,18 +120,18 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | Paquete | Versión | Mín. seguro | Para qué | Descartado / nota |
 |---|---|---|---|---|
 | typescript | 6.0.3 | — | Tipos | La 7 (`latest`) todavía no la soporta typescript-eslint: la versión fijada (8.72.1) y la última publicada (8.74.0) exigen `typescript <6.1.0`. `.github/dependabot.yml` ignora las mayores de `typescript` para que no la proponga cada semana (#117). **Condición de salida:** typescript-eslint con soporte para TypeScript 7; ese día se saca la regla |
-| eslint, @eslint/js | 10.14.0, 10.0.1 | — | Lint | — |
-| typescript-eslint | 8.72.1 | — | Lint con tipos | Peer `typescript <6.1.0` |
+| eslint, @eslint/js | 10.16.0, 10.0.1 | — | Lint | — |
+| typescript-eslint | 8.74.0 | — | Lint con tipos | Peer `typescript <6.1.0` |
 | eslint-plugin-react-hooks | 7.1.1 | — | Reglas de hooks | — |
 | @next/eslint-plugin-next | 16.4.6 | — | Reglas de Next para `apps/web` (ADR 0013) | Siempre en la misma versión que `next`. Descartado: `eslint-config-next`, que trae su propia configuración y choca con la de la raíz |
 | eslint-config-prettier | 10.1.8 | — | Apaga reglas que choca con Prettier | — |
-| prettier | 3.9.10 | 3.9.10 | Formato | 3.9.0 a 3.9.9 tienen un aviso. No formatea `*.md`: alinea las tablas con espacios y agranda los documentos (ver `.prettierignore`, #28) |
+| prettier | 3.10.1 | 3.9.10 | Formato | 3.9.0 a 3.9.9 tienen un aviso. No formatea `*.md`: alinea las tablas con espacios y agranda los documentos (ver `.prettierignore`, #28) |
 | husky | 9.1.7 | — | Hooks de Git (`pre-commit`, `commit-msg`, `pre-push`) | Sin releases desde 2024, funciona. Alternativa: lefthook |
-| lint-staged | 17.6.0 | — | Lint y formato de lo modificado | — |
+| lint-staged | 17.6.1 | — | Lint y formato de lo modificado | — |
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |
-| concurrently | 10.0.6 | — | `npm run dev` de API y web | La 10.0.7 tenía 25 días al instalar (#28): se usa la 10.0.6, con las mismas dependencias. Dependabot propone la 10.0.7 con su cooldown |
+| concurrently | 10.0.7 | — | `npm run dev` de API y web | Se instaló la 10.0.6 por tener la 10.0.7 solo 25 días (#28); Dependabot la actualizó a la 10.0.7 |
 | @types/node | 26.6.6 | — | Tipos de Node 26 | — |
-| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Obligatorios desde la semana 3 |
+| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Pendientes: todavía no están instalados (no hay E2E ni axe sobre el navegador). La accesibilidad hoy se prueba con axe-core en Vitest |
 
 ## Servicios externos (planes gratuitos, relevado el 2026-11-30)
 
@@ -136,7 +140,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | Render | API (prueba y producción) | 512 MB y 0,1 CPU; 750 h por mes compartidas; duerme a los 15 min; **SMTP bloqueado**; sin *pre-deploy command* |
 | Vercel (Hobby) | Web | Rewrite externo con 120 s de timeout y caché según `Cache-Control`; vistas previas sin login: Hobby no permite miembros y la Deployment Protection está desactivada (#205) |
 | Supabase | Base y Storage | 2 proyectos activos; 500 MB de base; 1 GB de Storage; pausa tras una semana sin actividad |
-| Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, 1.000 por día y 8.000 tokens por minuto |
+| Groq | LLM | `gpt-oss-120b`: unos 30 pedidos por minuto, ~100 por día medidos en ADR 0015 (`1.000` nominal) y 8.000 tokens por minuto |
 | Mailjet | Mails de cuenta | 200 por día; remitente validado sin dominio propio; riesgo de spam |
 
 ## Descartados
@@ -157,7 +161,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @vitejs/plugin-basic-ssl | `next dev --experimental-https` (`npm run dev:https`) |
 | @tailwindcss/vite | Next usa PostCSS: `@tailwindcss/postcss` |
 | @fontsource-variable/bricolage-grotesque, @fontsource-variable/inter, @fontsource/space-mono | `next/font/google`, servidas desde el propio sitio |
-| ai, @ai-sdk/react (Vercel AI SDK) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
+| @ai-sdk/react y el protocolo "UI Message Stream" (Vercel AI SDK **en la web**; `ai` sí se usa en la API, ADR 0015) | Obligan a la API a hablar el protocolo "UI Message Stream" y están pensados para chats con historial, y el contexto corto de RN-31 (#278) es de 3 vueltas en memoria que arma la propia web. Lector propio del SSE (ADR 0013) |
 | eslint-config-next | Ver `@next/eslint-plugin-next` |
 | Jest (`next/jest`) | Vitest ya está en la API |
 | @vercel/config | Descartado en #31: `apps/web/vercel.json` ya resuelve `$API_ORIGIN` y `$PROXY_SECRET` por entorno con `routes` y `transforms`, sin `vercel.ts` |
@@ -165,7 +169,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 ## Riesgos abiertos
 
 1. ~~**PostGIS en Supabase:**~~ **Cerrado (#31):** confirmados PostGIS `3.3.7` y pgvector `0.8.2` en `cartio-prod`.
-2. **openai v7 con Groq:** compatible según Groq; probar la v7 antes de construir el asistente.
+2. ~~**openai v7 con Groq:**~~ **Reemplazado (ADR 0015, #321):** el bucle pasa a AI SDK 7 con una cadena de proveedores gratuitos. Memoria medida en local: pico máximo de 469 MB con AI SDK en la prueba de #321, pegado al umbral de 470 MB, y 374 MB con el bucle real en #323 (Windows); se mide el servidor real después del deploy de #323. El SDK `openai` se dio de baja en #323.
 3. ~~**`barcode-detector`:**~~ **Decidido (#141):** el `.wasm` se copia a `public/` en el build de la web.
 4. ~~**`@huggingface/transformers`:**~~ **Mitigado (#31):** en Render Free (512 MB), con `ONNXRUNTIME_NODE_INSTALL=skip`, `Xenova/multilingual-e5-small` (`q8`) carga en 37,9 s y estabiliza en **422,6 MB RSS** (pico **436,2 MB**), dejando ~75–90 MB de margen. Cargar el modelo (desde #266, al arrancar y en segundo plano) en una sola instancia y vigilar el RSS al sumar el resto de los módulos.
 5. **Paquetes con avisos frecuentes:** `nodemailer`, `next` y `react` (casi todos los meses desde diciembre de 2025); Dependabot semanal y revisar los advisories de GitHub, no solo `npm audit`.

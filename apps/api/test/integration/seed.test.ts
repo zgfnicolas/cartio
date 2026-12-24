@@ -65,6 +65,7 @@ describe('seed de demo (#104): lo que carga', () => {
         'review_flags',
         'favorites',
         'assistant_queries',
+        'places',
       ].map(async (table) => expect(await count(table), table).toBeGreaterThan(0)),
     );
   });
@@ -202,6 +203,11 @@ describe('seed de demo (#104): las verificaciones detectan datos inválidos', ()
           SELECT id FROM stamps WHERE customer_id = ${ana} AND merchant_id = ${merchantA}
             AND redemption_id IS NULL AND voided_at IS NULL AND expires_at > ${NOW.toISOString()}::timestamptz
           LIMIT 1)`),
+    ],
+    [
+      'catálogo (#325): menos de 10 lugares en places',
+      /Catálogo \(#325\)/,
+      (tx) => tx.execute(sql`DELETE FROM places WHERE id IN (SELECT id FROM places LIMIT 5)`),
     ],
   ];
 

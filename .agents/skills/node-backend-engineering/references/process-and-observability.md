@@ -2,7 +2,7 @@
 
 ## Contexto por request (AsyncLocalStorage)
 ```ts
-// apps/api/src/shared/contexto.ts
+// Ejemplo (no existe en el repo): apps/api/src/lib/request-context.ts
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { RequestHandler } from 'express';
 
@@ -55,7 +55,7 @@ Sin servicios pagos de APM: logs JSON en la consola de Render. OpenTelemetry es 
 | Tipo | Ejemplos | Tratamiento |
 |---|---|---|
 | Esperado | Validación, no encontrado, conflicto de RN | Error de dominio → RFC 9457 |
-| De dependencia | Timeout de Groq, base caída | `DependencyError` con `cause` → 502/503, o fallback seguro |
+| De dependencia | Timeout de Groq, base caída | error con `cause` → `ApiError` 503 (o fallback seguro); `DependencyError` es patrón opcional |
 | De programación | `undefined` inesperado, invariante rota | No se oculta: 500, log y fix |
 | Fatal | `uncaughtException`, rechazo sin manejar | Log + terminar; Render reinicia el proceso |
 

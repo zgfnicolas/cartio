@@ -11,13 +11,13 @@
   - condiciones para transferir datos al exterior: Supabase, Render, Vercel y Groq procesan fuera de Argentina ⚖️.
 - Hay una reforma de la ley en trámite, pero no crea obligaciones actuales.
 - **Ley 24.240 de Defensa del Consumidor:** información clara y trato digno. El botón de arrepentimiento y el de baja aplican a contrataciones a distancia; Cartio no cobra, pero si un día cobra, aplican ⚖️.
-- **Ley 11.723 de Propiedad Intelectual:** fotos y textos de los usuarios (ver legal-ugc-ia.md).
+- **Ley 11.723 de Propiedad Intelectual:** fotos y textos de los usuarios (ver legal-ugc-ai.md).
 
 Para un proyecto de curso, el objetivo realista es que el diseño **cumpla los principios** y que quede documentado qué haría falta en un lanzamiento real (por ejemplo, el registro ante la AAIP).
 
 ## Inventario como código
 ```
-compliance/
+compliance/   # propuesta: todavía no existe en el repo
 ├── data-inventory.yaml   # qué dato, de dónde, para qué, a quién va, cuánto se guarda, cómo se borra
 ├── vendors.yaml          # terceros: qué reciben, dónde procesan, para qué, enlace a sus términos
 ├── legal-docs.yaml       # documentos: versión, vigencia, revisión

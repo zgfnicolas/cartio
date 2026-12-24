@@ -1,8 +1,11 @@
 import {
   ASSISTANT_HISTORY_MAX_TURNS,
+  type AssistantAppliedFact,
+  type AssistantAppliedPreference,
   type AssistantClarificationAnswer,
   type AssistantHistoryTurn,
   type AssistantRefinement,
+  type AssistantRelaxedConstraint,
   type AssistantRecommendationCard as Recommendation,
   type AssistantSearchCriteria,
   type AssistantStreamEvent,
@@ -38,7 +41,12 @@ type Trace = { steps: AssistantStep[]; tools: AssistantToolName[] };
  */
 export type FollowUp =
   | { kind: 'refine'; refine: AssistantRefinement }
-  | { kind: 'answer'; answer: AssistantClarificationAnswer };
+  | {
+      kind: 'answer';
+      answer: AssistantClarificationAnswer;
+      /** El texto del chip tocado: un comercio o una zona se llaman como en la base (#333). */
+      label?: string | undefined;
+    };
 
 type Base = { id: string; question: string; followUp?: FollowUp | undefined };
 
@@ -50,11 +58,17 @@ export type AssistantTurn =
       recommendations: Recommendation[];
       /** Los filtros con los que buscó el servidor, para el resumen de arriba de la lista (#277). */
       criteria?: AssistantSearchCriteria | undefined;
+      /** Lo que el servidor sacó para encontrar algo: nunca se presenta como si cumpliera (#333, RN-30). */
+      relaxed?: AssistantRelaxedConstraint[] | undefined;
+      /** Preferencias de la memoria que el servidor aplicó (RN-43): "Tuve en cuenta que …". */
+      appliedPreferences?: AssistantAppliedPreference[] | undefined;
+      /** Datos libres de la memoria que el asistente usó (RN-43, #328): "Tuve en cuenta lo que me contaste". */
+      appliedFacts?: AssistantAppliedFact[] | undefined;
     } & Trace)
   | (Base & {
       state: 'abstention';
       message: string;
-      reason?: 'location_required' | undefined;
+      reason?: 'location_required' | 'no_personal_data' | undefined;
     } & Trace)
   | (Base & { state: 'clarification'; clarification: ClarificationData } & Trace)
   | (Base & { state: 'error'; error: AssistantErrorInfo })
@@ -66,20 +80,34 @@ const phaseMessages: Record<AssistantPhase, string> = {
   validating: 'Verificando las referencias…',
 };
 
-// Qué está haciendo el servidor de verdad mientras busca (#264); sin herramienta, el texto genérico.
+// Qué está haciendo el servidor de verdad mientras busca (#264, #332); sin herramienta, el texto genérico.
 const toolMessages: Record<AssistantToolName, string> = {
-  search_menu_items: 'Buscando platos en los menús…',
+  search_dishes: 'Buscando platos en los menús…',
   search_merchants: 'Buscando comercios…',
-  search_reviews: 'Leyendo reseñas de clientes…',
-  get_merchant: 'Revisando la ficha del comercio…',
+  search_review_insights: 'Leyendo reseñas de clientes…',
+  get_merchant_details: 'Revisando la ficha del comercio…',
+  get_menu: 'Revisando la carta del comercio…',
+  compare_merchants: 'Comparando comercios…',
+  find_rewards: 'Buscando recompensas activas…',
+  resolve_place: 'Ubicando la zona pedida…',
+  list_vocabulary: 'Consultando el catálogo de Cartio…',
+  my_favorites: 'Revisando tus comercios favoritos…',
+  my_stamps: 'Revisando tus sellos y recompensas…',
 };
 
 // Dónde buscó, para el resumen de una consulta terminada ("Buscó en menús y reseñas").
 const toolSources: Record<AssistantToolName, string> = {
-  search_menu_items: 'menús',
+  search_dishes: 'menús',
   search_merchants: 'comercios',
-  search_reviews: 'reseñas',
-  get_merchant: 'fichas de comercios',
+  search_review_insights: 'reseñas',
+  get_merchant_details: 'fichas de comercios',
+  get_menu: 'cartas',
+  compare_merchants: 'comparaciones',
+  find_rewards: 'recompensas',
+  resolve_place: 'zonas',
+  list_vocabulary: 'el catálogo',
+  my_favorites: 'tus favoritos',
+  my_stamps: 'tus sellos',
 };
 
 export const CONNECTING_MESSAGE = 'Conectando con el asistente…';
@@ -265,7 +293,9 @@ export function errorInfoFrom(error: unknown): AssistantErrorInfo {
 /** Lo que se ve en la burbuja del cliente: el texto del chip o la pregunta que escribió. */
 export function turnLabel(turn: Pick<AssistantTurn, 'question' | 'followUp'>): string {
   if (turn.followUp?.kind === 'refine') return REFINEMENT_LABELS[turn.followUp.refine];
-  if (turn.followUp?.kind === 'answer') return answerLabel(turn.followUp.answer);
+  if (turn.followUp?.kind === 'answer') {
+    return turn.followUp.label ?? answerLabel(turn.followUp.answer);
+  }
   return turn.question;
 }
 

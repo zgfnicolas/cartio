@@ -1,5 +1,7 @@
 # Seguridad y límites en Express
 
+> Los errores de los ejemplos (`ConflictError`, `NotFoundError`, `ForbiddenError`, `DependencyError`, `AppError`) son nombres de referencia, no clases del repo: en Cartio cada módulo lanza su error (`ReviewError`, `RedemptionError`, `CheckoutError`…) y el controlador lo traduce a `ApiError(status, code, title)` (`apps/api/src/middlewares/problem.ts`).
+
 ## Políticas de permisos
 Cartio tiene tres políticas (`.agents/rules/api.md`). Todas van en la ruta, antes del validador:
 
@@ -22,7 +24,7 @@ Cartio tiene tres políticas (`.agents/rules/api.md`). Todas van en la ruta, ant
 Render corre una sola instancia, así que alcanza con el store en memoria de `express-rate-limit`. Si un día hay más de una instancia, el store tiene que ser compartido (PostgreSQL); con varias réplicas, el de memoria deja de limitar.
 
 ```ts
-// apps/api/src/shared/http/rate-limit.ts
+// Ejemplo (el límite real se arma en apps/api/src/app.ts):
 import { rateLimit } from 'express-rate-limit';
 
 const enProblemJson = { // el 429 sale con el mismo formato que el resto de los errores

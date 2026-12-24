@@ -53,6 +53,8 @@ export async function prefetchMerchantProfile(
     >({
       queryKey: merchantProfileKeys.reviews(slug),
       initialPageParam: undefined,
+      // Mismo cursor que el hook de la pantalla: la consulta hidratada tiene que ser la misma.
+      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
       queryFn: () => fetchOrThrow(`${base}/reviews`, publicReviewListResponseSchema),
     }),
   ]);

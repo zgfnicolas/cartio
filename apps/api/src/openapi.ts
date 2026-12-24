@@ -1,6 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  assistantMemoryIdParamsSchema,
+  assistantMemoryListResponseSchema,
+  assistantMemorySettingsRequestSchema,
   assistantQueryRequestSchema,
   checkoutPreviewResponseSchema,
   checkoutQrRequestSchema,
@@ -231,6 +234,72 @@ registry.registerPath({
     },
     504: { description: 'Se agotó el tiempo de la consulta' },
   },
+});
+
+const memoriesPath = `${assistantPaths.base}${assistantPaths.memories}`;
+const memoryProblems = {
+  401: profileUnauthorized,
+  403: { description: 'Se requiere un Cliente' },
+  429: rateLimitResponse,
+};
+
+registry.registerPath({
+  method: 'get',
+  path: memoriesPath,
+  description:
+    'Preferencias que el asistente recordó del Cliente y si la memoria está activada (RN-43). Sin caché.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    200: {
+      description: 'Estado de la memoria y preferencias vigentes',
+      content: { 'application/json': { schema: assistantMemoryListResponseSchema } },
+    },
+    ...memoryProblems,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: `${assistantPaths.base}${assistantPaths.memorySettings}`,
+  description:
+    'Activa o apaga la memoria (apagada por defecto). Apagarla borra todas las preferencias guardadas (RN-43).',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: assistantMemorySettingsRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Estado nuevo de la memoria',
+      content: { 'application/json': { schema: assistantMemoryListResponseSchema } },
+    },
+    400: { description: 'El cuerpo no es válido' },
+    ...memoryProblems,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: `${assistantPaths.base}/memories/{memoryId}`,
+  description: 'Borra una preferencia del Cliente. Una ajena o inexistente responde 404 (RN-43).',
+  security: [{ bearerToken: [] }],
+  request: { params: assistantMemoryIdParamsSchema },
+  responses: {
+    204: { description: 'La preferencia se borró' },
+    400: { description: 'El id no es válido' },
+    404: { description: 'No hay una preferencia tuya con ese id' },
+    ...memoryProblems,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: memoriesPath,
+  description: 'Borra todas las preferencias del Cliente sin apagar la memoria (RN-43).',
+  security: [{ bearerToken: [] }],
+  responses: { 204: { description: 'Las preferencias se borraron' }, ...memoryProblems },
 });
 
 registry.registerPath({

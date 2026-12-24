@@ -7,14 +7,24 @@ import {
 } from '@cartio/shared';
 
 import { MERCHANT_TYPE_LABELS, formatPriceRange } from '@/lib/merchant-labels';
-import { MERCHANT_SERVICE_LABELS } from '@/lib/merchant-profile/format';
+import { MERCHANT_SERVICE_LABELS, formatPriceArs } from '@/lib/merchant-profile/format';
 
-// La repregunta llega con una dimensión y valores cerrados, nunca con frases (RN-30, #278). El texto
-// de la pregunta y el de cada opción se arman acá.
-export type ClarificationData = Omit<
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+// La repregunta llega con una dimensión y valores cerrados (RN-30, #278, #333). El texto de cada opción
+// se arma acá, salvo el nombre de un comercio, plato o lugar, que sale de la base. La pregunta libre
+// (`question`) ya la validó el servidor: sin ella se usa la cerrada de cada dimensión.
+export type ClarificationData = DistributiveOmit<
   Extract<AssistantStreamEvent, { event: 'clarification' }>['data'],
   'remainingToday'
 >;
+
+/** Una opción lista para mostrar: la respuesta validada y el texto del chip. */
+export type ClarificationOption = {
+  key: string;
+  answer: AssistantClarificationAnswer;
+  label: string;
+};
 
 const SORT_LABELS = {
   price_asc: 'Más barato',
@@ -37,17 +47,37 @@ export function answerLabel(answer: AssistantClarificationAnswer): string {
       return answer.value === 'open_now' ? 'Abierto ahora' : 'Cuando sea';
     case 'price_range':
       return formatPriceRange(answer.value);
+    case 'price_amount':
+      return formatPriceArs(answer.value);
+    // El nombre sale de la opción que mandó el servidor; esto es solo el respaldo.
+    case 'entity':
+      return 'Esta opción';
+    case 'place':
+      return 'Esta zona';
   }
 }
 
-/** Las opciones de la repregunta como respuestas ya validadas; las que no cumplen el esquema se descartan. */
-export function clarificationAnswers(data: ClarificationData): AssistantClarificationAnswer[] {
-  return data.options.flatMap((value) => {
+/**
+ * Las opciones de la repregunta con su texto. Cada una pasa por el esquema de respuesta: la que no
+ * cumple (valor de otra dimensión, id inválido) se descarta (RN-30).
+ */
+export function clarificationOptions(data: ClarificationData): ClarificationOption[] {
+  const raw: Array<{ value: unknown; label?: string }> = data.options.map((option) =>
+    typeof option === 'object' ? option : { value: option },
+  );
+  return raw.flatMap(({ value, label }) => {
     const parsed = assistantClarificationAnswerSchema.safeParse({
       dimension: data.dimension,
       value,
     });
-    return parsed.success ? [parsed.data] : [];
+    if (!parsed.success) return [];
+    return [
+      {
+        key: String(parsed.data.value),
+        answer: parsed.data,
+        label: label ?? answerLabel(parsed.data),
+      },
+    ];
   });
 }
 
@@ -57,9 +87,14 @@ const QUESTIONS: Record<AssistantClarificationDimension, string> = {
   type: '¿Qué tipo de lugar buscás?',
   moment: '¿Para cuándo?',
   price_range: '¿Qué rango de precio te sirve?',
+  entity: '¿A cuál te referís?',
+  price_amount: '¿Qué monto querés decir?',
+  place: '¿Dónde querés buscar?',
 };
 
 export function clarificationQuestion(data: ClarificationData): string {
+  // La pregunta libre del servidor, ya validada (#333); si falta, la cerrada de la dimensión.
+  if (data.question) return data.question;
   const sorts: readonly unknown[] = data.options;
   if (data.dimension === 'sort' && sorts.length === 2) {
     if (sorts.includes('price_asc') && sorts.includes('score'))

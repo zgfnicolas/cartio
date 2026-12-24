@@ -64,8 +64,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Tema oscuro.
 - Sucursales: cada una es un comercio independiente, con sus propios sellos.
 - Feriados y cierres temporales en los horarios.
-- Preferencias del usuario (vegano, sin TACC) para el asistente.
-- Historial persistente de conversaciones con el asistente (hay un contexto corto de la pestaña, solo en memoria: #278, RN-31).
+- Historial persistente de conversaciones con el asistente (hay un contexto corto de la pestaña, solo en memoria: #278, RN-31). Lo único que se guarda, y solo si el cliente lo activa, son sus preferencias y frases cortas sobre sus gustos (HU-28, RN-43).
 - Invitaciones de empleados sin cuenta, cambio de email y suspensión de cuentas por el admin.
 - Funcionamiento sin conexión.
 
@@ -264,6 +263,20 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
   - el rango de precio, los servicios y los medios de pago;
   - los horarios, con franjas que pasan la medianoche y la opción de abrir las 24 h (RN-41).
 - Las imágenes son JPG, PNG o WebP de 2 MB como máximo, reducidas en el celular.
+
+**HU-28 — Memoria de preferencias del asistente (opcional)**
+- Como cliente, puedo activar desde mi perfil que el asistente recuerde mis preferencias (dieta y restricciones, zona y presupuesto, tipos de comercio que me gustan y que no) para no repetirlas en cada pregunta. Está apagada por defecto.
+- Antes de activarla leo qué se guarda, que las restricciones de salud son datos sensibles (Ley 25.326) y cómo borrarlo.
+- Con la memoria activada, el asistente detecta mis preferencias en lo que le escribo, las usa como filtros y me avisa qué tuvo en cuenta ("Tuve en cuenta que sos vegano"). Lo que pido en la pregunta siempre pesa más que lo que recuerda.
+- Con la memoria activada también puede recordar frases cortas sobre mis gustos ("evito los lugares ruidosos"), que veo con mis palabras en "Otras cosas que recuerdo" y me avisa cuándo las usó ("Tuve en cuenta lo que me contaste"). No guarda datos de otras personas ni de salud como frases.
+- Veo todo lo que recuerda, borro una preferencia, una frase o todo, y puedo apagar la memoria: apagarla borra lo guardado. Al darme de baja se borra todo (RN-43).
+
+**HU-29 — Datos personales en los textos libres**
+- Como cliente, si escribo un teléfono, un mail o un DNI en una reseña o en una pregunta al asistente, no se publica ni se manda a un servicio externo: se reemplaza por una etiqueta (RN-42).
+- Como autor, veo mi reseña tal como la escribí; el resto ve la versión anonimizada.
+- Como dueño, veo las reseñas y mis respuestas ya anonimizadas.
+- Como administrador, veo el original al revisar una denuncia (RN-16).
+- La anonimización es de mejor esfuerzo: no garantiza anonimato total, y la web no lo promete.
 
 ## 7. Requisitos no funcionales
 

@@ -198,7 +198,7 @@ Firma de commits opcional con SSH: `gpg.format = ssh`, `user.signingkey` con la 
 | Recuperar un commit perdido tras reset o rebase | `git reflog` → `git switch -c rescate <sha>` |
 | Encontrar qué commit rompió un test | `git bisect start` → `git bisect bad` → `git bisect good <ref>` → `git bisect run npm test -w apps/api` |
 | Arreglo urgente sin tocar el árbol actual | `git worktree add ../cartio-hotfix -b hotfix/vX.Y.Z origin/main` |
-| Commiteé un `.env` o una clave | 1. Rotar ya (Supabase, Groq, secreto JWT) · 2. Avisar al equipo · 3. Limpiar la historia con `git filter-repo`, coordinado |
+| Commiteé un `.env` o una clave | 1. Rotar ya (Supabase, claves de IA como Groq u OpenRouter, secreto JWT) · 2. Avisar al equipo · 3. Limpiar la historia con `git filter-repo`, coordinado |
 | Choque de mayúsculas en Windows | `git mv agents.md tmp.md && git mv tmp.md AGENTS.md` |
 
 - **Arreglo urgente en producción:** `hotfix/vX.Y.Z` desde `main` → PR a `main` → CI en verde → merge commit y tag → Render y Vercel despliegan solos → PR **de `main` a `develop`** con merge commit. Si no da el tiempo, rollback por redeploy (ver [cicd-github-actions](../../cicd-github-actions/SKILL.md)).

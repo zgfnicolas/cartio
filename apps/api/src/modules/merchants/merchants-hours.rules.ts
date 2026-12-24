@@ -66,3 +66,31 @@ export function isOpenNow(
     );
   });
 }
+
+export type NextOpening = {
+  day: 'today' | 'tomorrow';
+  time: string; // HH:mm, en hora de negocio
+};
+
+const formatTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+// La próxima apertura de un comercio que ahora está cerrado, solo si cae hoy o mañana (RN-40): sirve para
+// decir "abre hoy a las 20:00". Con franjas que pasan la medianoche cuenta el comienzo de la franja.
+export function nextOpening(
+  hours: readonly OpeningHourRange[],
+  { dayOfWeek, minutes }: BusinessWallClock,
+): NextOpening | undefined {
+  const now = dayOfWeek * MINUTES_PER_DAY + minutes;
+  let next: number | undefined;
+  for (const range of hours) {
+    const start = range.dayOfWeek * MINUTES_PER_DAY + toMinutes(range.opensAt);
+    for (const candidate of [start, start + MINUTES_PER_WEEK]) {
+      if (candidate > now && (next === undefined || candidate < next)) next = candidate;
+    }
+  }
+  if (next === undefined) return undefined;
+  const daysAhead = Math.floor(next / MINUTES_PER_DAY) - dayOfWeek;
+  if (daysAhead !== 0 && daysAhead !== 1) return undefined;
+  return { day: daysAhead === 0 ? 'today' : 'tomorrow', time: formatTime(next % MINUTES_PER_DAY) };
+}

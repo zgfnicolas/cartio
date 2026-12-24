@@ -57,7 +57,7 @@ function installReply() {
     http.post(apiUrl('/assistant/queries'), async ({ request }) => {
       question = await request.json();
       return sse(
-        sseEvent('status', { phase: 'searching', tool: 'search_menu_items' }) +
+        sseEvent('status', { phase: 'searching', tool: 'search_dishes' }) +
           sseEvent('reply', {
             message: 'Encontré una opción en Cartio.',
             recommendations: [
@@ -380,6 +380,55 @@ describe('AssistantPanel · conversación', () => {
     await expectNoAxeViolations(baseElement);
   });
 
+  it('rn43 dice qué preferencias de la memoria tuvo en cuenta el servidor y pasa axe', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user, baseElement } = await openPanel();
+    await ask(user, '¿Dónde hay pizza?');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      appliedPreferences: [
+        { key: 'diet', value: 'vegan', label: 'sos vegano' },
+        { key: 'avoid', value: 'maní', label: 'evitás maní' },
+      ],
+      recommendations: [card(merchantId, 'Verde Sur')],
+    });
+    stream.close();
+
+    expect(await screen.findByText('Tuve en cuenta que sos vegano y evitás maní.')).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('rn43 dice qué datos libres de la memoria usó el asistente, con el texto del cliente', async () => {
+    installProfile();
+    const stream = heldStream();
+    const { user, baseElement } = await openPanel();
+    await ask(user, 'Un café para trabajar');
+
+    stream.send('reply', {
+      message: 'Encontré esto en Cartio.',
+      appliedFacts: [{ text: 'Evita los lugares ruidosos' }],
+      recommendations: [card(merchantId, 'Verde Sur')],
+    });
+    stream.close();
+
+    expect(
+      await screen.findByText('Tuve en cuenta lo que me contaste: "Evita los lugares ruidosos".'),
+    ).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('rn43 sin preferencias aplicadas no aparece la línea "Tuve en cuenta"', async () => {
+    installProfile();
+    installReply();
+    const { user } = await openPanel();
+    await ask(user, '¿Dónde hay café?');
+
+    await screen.findByRole('link', { name: /Café Sur/ });
+    expect(screen.queryByText(/Tuve en cuenta/)).toBeNull();
+  });
+
   it('sin criterios ni motivos no muestra el resumen ni el "Por qué"', async () => {
     installProfile();
     installReply();
@@ -559,13 +608,13 @@ describe('AssistantPanel · progreso de la consulta', () => {
     const { user } = await openPanel();
     await ask(user, '¿Qué dicen del servicio?');
 
-    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    stream.send('status', { phase: 'searching', tool: 'search_review_insights' });
     expect(await screen.findAllByText('Leyendo reseñas de clientes…')).toHaveLength(3);
     expect(
       within(screen.getByRole('status')).getByText('Leyendo reseñas de clientes…'),
     ).toBeTruthy();
 
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
     expect(await screen.findAllByText('Buscando platos en los menús…')).toHaveLength(3);
     expect(screen.queryByText('Leyendo reseñas de clientes…')).toBeNull();
 
@@ -602,9 +651,9 @@ describe('AssistantPanel · progreso de la consulta', () => {
     const { user } = await openPanel();
     await ask(user, '¿Dónde hay milanesas baratas?');
 
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
-    stream.send('status', { phase: 'searching', tool: 'search_menu_items' });
-    stream.send('status', { phase: 'searching', tool: 'search_reviews' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
+    stream.send('status', { phase: 'searching', tool: 'search_dishes' });
+    stream.send('status', { phase: 'searching', tool: 'search_review_insights' });
     await screen.findAllByText('Leyendo reseñas de clientes…');
 
     const toggle = screen.getByRole('button', { name: 'Ver pasos' });
@@ -964,6 +1013,134 @@ describe('AssistantPanel · conversación (#278)', () => {
     });
     await screen.findByText('Encontré una opción en Cartio.');
     expect(screen.queryByRole('list', { name: 'Opciones' })).toBeNull();
+  });
+
+  it('rn30 la repregunta libre del servidor reemplaza la cerrada y los candidatos salen de la base (#333)', async () => {
+    installProfile();
+    const tostadoCafe = '11111111-1111-4111-8111-111111111111';
+    const tostadoBar = '22222222-2222-4222-8222-222222222222';
+    const bodies = installQueue([
+      sseEvent('clarification', {
+        dimension: 'entity',
+        question: '¿Cuál Tostado decís, el café o el bar?',
+        options: [
+          { value: tostadoCafe, label: 'Tostado Café' },
+          { value: tostadoBar, label: 'Tostado Bar' },
+        ],
+      }),
+      cafeReply(),
+    ]);
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, 'un café en Tostado');
+
+    expect(await screen.findAllByText('¿Cuál Tostado decís, el café o el bar?')).toHaveLength(2);
+    expect(screen.queryByText('¿A cuál te referís?')).toBeNull();
+    await expectNoAxeViolations(baseElement);
+    await user.click(
+      within(screen.getByRole('list', { name: 'Opciones' })).getByRole('button', {
+        name: 'Tostado Bar',
+      }),
+    );
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toMatchObject({
+      question: 'un café en Tostado',
+      clarificationAnswer: { dimension: 'entity', value: tostadoBar },
+    });
+    // La burbuja del cliente dice el comercio que tocó.
+    expect(await screen.findAllByText('Tostado Bar')).not.toHaveLength(0);
+  });
+
+  it('rn30 un monto dudoso se elige en pesos y viaja en centavos (#333)', async () => {
+    installProfile();
+    const bodies = installQueue([
+      sseEvent('clarification', {
+        dimension: 'price_amount',
+        field: 'maxPriceCents',
+        options: [1_000, 1_000_000],
+      }),
+      cafeReply(),
+    ]);
+    const { user } = await openPanel();
+
+    await ask(user, 'milanesa por menos de 10');
+    const options = within(await screen.findByRole('list', { name: 'Opciones' }));
+    expect(options.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringMatching(/^\$\s?10$/),
+      expect.stringMatching(/^\$\s?10\.000$/),
+    ]);
+    await user.click(options.getAllByRole('button')[1] as HTMLElement);
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toMatchObject({
+      clarificationAnswer: { dimension: 'price_amount', value: 1_000_000 },
+    });
+  });
+
+  it('cercanía sin ubicación ofrece los lugares y "Usar mi ubicación" (#333)', async () => {
+    installProfile();
+    // jsdom no trae geolocalización: sin ella el chip de ubicación no se ofrece.
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: vi.fn() },
+    });
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: undefined });
+    const bodies = installQueue([
+      sseEvent('clarification', {
+        dimension: 'place',
+        options: [
+          { value: 'costanera', label: 'Costanera' },
+          { value: 'peatonal-junin', label: 'Peatonal Junín' },
+        ],
+      }),
+      cafeReply(),
+    ]);
+    const { user } = await openPanel();
+
+    await ask(user, 'un café cerca');
+
+    const options = within(await screen.findByRole('list', { name: 'Opciones' }));
+    expect(options.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Costanera',
+      'Peatonal Junín',
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Usar mi ubicación' }).length).toBeGreaterThan(0);
+    await user.click(options.getByRole('button', { name: 'Costanera' }));
+    Reflect.deleteProperty(navigator, 'geolocation');
+    Reflect.deleteProperty(navigator, 'permissions');
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toMatchObject({
+      clarificationAnswer: { dimension: 'place', value: 'costanera' },
+    });
+  });
+
+  it('rn30 una respuesta relajada dice qué no se cumple y cuándo abre el comercio (#333)', async () => {
+    installProfile();
+    installQueue([
+      cafeReply({
+        message: 'No encontré todo lo que pediste. Esto es lo más cercano.',
+        relaxed: ['open_now'],
+        recommendations: [
+          {
+            ...card(merchantId, 'Café Sur'),
+            typeSlug: 'cafe',
+            openNow: false,
+            signals: { opensAt: { day: 'today', time: '20:00' } },
+          },
+        ],
+        criteria: { kind: 'dish', dietaryTags: ['vegan'] },
+      }),
+    ]);
+    const { user, baseElement } = await openPanel();
+
+    await ask(user, 'algo vegano abierto ahora');
+
+    expect(await screen.findByText('No se cumple: abierto ahora.')).toBeTruthy();
+    expect(screen.getByText(/Abre hoy a las 20:00/)).toBeTruthy();
+    expect(screen.getByText(/Busqué platos con opciones vegano/)).toBeTruthy();
+    await expectNoAxeViolations(baseElement);
   });
 
   it.each([

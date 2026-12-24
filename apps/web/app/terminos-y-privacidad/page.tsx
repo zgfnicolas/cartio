@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
 };
 
-const lastUpdated = { iso: '2026-12-17', label: '17 de diciembre de 2026' };
+const lastUpdated = { iso: '2026-12-21', label: '21 de diciembre de 2026' };
 
 const sections = [
   { id: 'responsable', title: 'Quién es responsable de tus datos' },
@@ -104,7 +104,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Reseñas y sus fotos</strong>, que se publican con tu nombre de pila para que
-            otras personas las lean.
+            otras personas las lean. El texto se guarda como lo escribiste y también en una versión
+            anonimizada (ver más abajo): quienes la leen ven la anonimizada.
           </li>
           <li>
             <strong>Favoritos</strong>, para que encuentres rápido tus Comercios.
@@ -113,6 +114,13 @@ export default function TermsPage() {
             <strong>Consultas al asistente</strong> y el mensaje final, para procesar tu pregunta y
             controlar el límite de uso diario. Se purgan al iniciar otra consulta cuando superan los
             30 días; si no volvés a usar el asistente, pueden quedar guardadas más tiempo.
+          </li>
+          <li>
+            <strong>Memoria del asistente</strong>, solo si la activás desde tu perfil: guarda tus
+            preferencias (dieta y restricciones, zona, presupuesto y tipos de Comercio que te gustan
+            o no) para filtrar tus búsquedas. Las restricciones de salud son datos sensibles (Ley
+            25.326). No guarda tus conversaciones. Apagarla borra todo, también podés borrarlas de a
+            una o todas desde el perfil, y se borran si te das de baja.
           </li>
           <li>
             <strong>Dirección IP</strong>, para limitar los intentos repetidos y proteger el
@@ -130,8 +138,25 @@ export default function TermsPage() {
           El texto de tu pregunta y los datos públicos necesarios para responder se envían a{' '}
           <strong>Groq</strong>. No enviamos tu nombre, email ni tus coordenadas. Si usás una
           búsqueda cercana, Groq puede recibir la distancia calculada hasta los Comercios; la API
-          usa tu ubicación solo para esa consulta y no la guarda. No detectamos automáticamente los
-          datos personales que escribas, así que evitá incluir información que no quieras compartir.
+          usa tu ubicación solo para esa consulta y no la guarda.
+        </p>
+        <p>
+          <strong>Datos personales en lo que escribís.</strong> Antes de enviar tu pregunta al
+          asistente y de guardarla, tachamos lo que parece un dato personal: emails, teléfonos, DNI,
+          CUIT y CUIL, tarjetas, enlaces, usuarios de redes, direcciones personales y nombres de
+          pila. De tu pregunta guardamos solo la versión con esos datos tachados.
+        </p>
+        <p>
+          Con tus reseñas, los comentarios de cada plato y las respuestas de los Comercios hacemos
+          lo mismo, pero se guarda lo que se escribió y también una versión anonimizada. Quien
+          escribió la reseña ve su texto original, y el equipo de Cartio puede ver el original de
+          una reseña denunciada cuando la modera. El público, los Comercios (también cuando escriben
+          sus respuestas), el asistente y los proveedores de IA ven solo la versión anonimizada, y
+          los registros técnicos no guardan el texto que escribís.
+        </p>
+        <p>
+          Es un esfuerzo razonable, no una garantía: no siempre detectamos un nombre o una
+          dirección, así que evitá escribir información que no quieras compartir.
         </p>
         <p>
           <strong>Tu ubicación</strong> se usa solo cuando la activás para ordenar los Comercios por
@@ -227,8 +252,8 @@ export default function TermsPage() {
             contraseña deja de servir y se borra tu foto de perfil;
           </li>
           <li>
-            perdés tus Sellos, se borran tus Favoritos y tus consultas al asistente, y se cancelan
-            tus Canjes pendientes;
+            perdés tus Sellos, se borran tus Favoritos, tus consultas al asistente y sus
+            preferencias guardadas, y se cancelan tus Canjes pendientes;
           </li>
           <li>si trabajás en un Comercio, dejás de ser parte de su equipo;</li>
           <li>
@@ -238,8 +263,9 @@ export default function TermsPage() {
         </ul>
         <p>
           Se conservan tus visitas y el historial de tus Canjes, sin tu nombre ni tu email, porque
-          son parte del historial de cada Comercio. Si conservás las Reseñas, revisá que el texto no
-          tenga datos personales: siguen publicadas.
+          son parte del historial de cada Comercio. Si conservás las Reseñas, siguen publicadas con
+          los datos personales tachados cuando los detectamos, pero no es una garantía: revisá que
+          el texto no tenga datos personales.
         </p>
         <p>
           Si sos dueño de un Comercio, antes de darte de baja el equipo de Cartio tiene que

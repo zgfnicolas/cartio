@@ -6,7 +6,7 @@
 import pino from 'pino';
 import { env } from './config/env.ts';
 import { createApp } from './app.ts';
-import { createDeps } from './deps.ts';
+import { createDeps } from './deps.ts'; // ejemplo: no existe, el grafo real se arma en server.ts
 
 const logger = pino({ level: env.LOG_LEVEL });
 const deps = await createDeps(env, logger); // top-level await: válido en el entrypoint
@@ -35,7 +35,7 @@ process.once('SIGINT', () => void shutdown('SIGINT', 0));
 process.on('uncaughtException', (err) => { logger.fatal({ err }, 'uncaughtException'); void shutdown('uncaughtException', 1); });
 process.on('unhandledRejection', (reason) => { logger.fatal({ reason }, 'unhandledRejection'); void shutdown('unhandledRejection', 1); });
 ```
-- Toda llamada saliente (Groq, Supabase Storage, Mailjet) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
+- Toda llamada saliente (proveedor de IA, Supabase Storage, Mailjet) lleva su propio timeout (`AbortSignal.timeout`), menor que `requestTimeout`. En PostgreSQL, `statement_timeout`.
 - Si el cliente corta (`res.on('close')`), abortá el trabajo caro: sobre todo las respuestas de la IA.
 
 ## Event loop y CPU
@@ -45,7 +45,7 @@ process.on('unhandledRejection', (reason) => { logger.fatal({ reason }, 'unhandl
 | Hash de contraseñas síncrono | `argon2` async |
 | `JSON.parse`/`stringify` de payloads enormes | Límite de body; paginar |
 | Regex vulnerables (ReDoS) sobre input | Patrones simples y límites de largo |
-| Embeddings locales (`EMBEDDINGS_MODEL`) | Cargar el modelo una vez al arrancar; si medís lag, un worker thread |
+| Embeddings locales (`assistant-embeddings.ts`) | Cargar el modelo una vez al arrancar, en segundo plano, con una cola de concurrencia 1; un worker thread solo si medís lag (destino, no existe hoy) |
 | Loops sobre colecciones grandes en memoria | Paginar o resolverlo en la consulta |
 
 Medí el lag del event loop (ver `node-backend-engineering`). La memoria del plan gratuito es chica: no cargues archivos enteros. Las imágenes van directo a Supabase Storage con URLs firmadas.

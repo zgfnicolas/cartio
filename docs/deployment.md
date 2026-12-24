@@ -16,7 +16,7 @@ Cómo se despliega Cartio y cómo se aplican las migraciones. Las decisiones est
 | Datos | seed de demo | seed de demo | el mismo seed de demo: Cartio es una app demo sin usuarios reales, así que producción también lleva datos ficticios |
 
 - **Sin staging:** no hay rama de staging. `develop` se despliega sola al entorno de prueba.
-- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes. La de producción se mantiene despierta de 08:00 a 24:00 (Argentina) con `.github/workflows/render-keepalive.yml`, un ping cada 10 min a `/api/health/ready` por el rewrite de Vercel (unas 490 h al mes, para dejar horas a la de prueba); de noche duerme. Es de mejor esfuerzo: GitHub puede demorar o saltarse una ejecución, desactiva los workflows programados tras 60 días sin actividad en el repo y el primer ping con la API dormida da una corrida en rojo (503), que es esperable. El workflow corre solo desde `develop` y se puede lanzar a mano (`workflow_dispatch`).
+- **Las dos APIs duermen** a los 15 min sin tráfico: comparten 750 horas gratis por mes. Para dejar producción siempre despierta, ver [Modo portfolio](#modo-portfolio-producción-siempre-despierta). La de producción se mantiene despierta de 08:00 a 24:00 (Argentina) con `.github/workflows/render-keepalive.yml`, un ping cada 10 min a `/api/health/ready` por el rewrite de Vercel (unas 490 h al mes, para dejar horas a la de prueba); de noche duerme. Es de mejor esfuerzo: GitHub puede demorar o saltarse una ejecución, desactiva los workflows programados tras 60 días sin actividad en el repo y el primer ping con la API dormida da una corrida en rojo (503), que es esperable. El workflow corre solo desde `develop` y se puede lanzar a mano (`workflow_dispatch`).
 - **La rama de producción de Vercel se fija en `main`** (Settings → Environments → Production → Branch Tracking), aunque la rama por defecto del repo sea `develop`. En Vercel ya está así (confirmado el 2026-12-05): `develop` y las ramas de los tickets se despliegan como vistas previas. Render `cartio-api` (producción) despliega desde `main` desde el 2026-12-14 (#206), y `cartio-api-dev` (prueba), desde `develop`. Cada entorno tiene su API y su base.
 
 ## Acceso del equipo
@@ -33,7 +33,7 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 **Regla:** cada entorno tiene **sus propios secretos**. **Nunca se repiten** entre prueba y producción, así un token de prueba no vale en producción:
 - `JWT_SECRET`, `QR_TOKEN_SECRET` y `PROXY_SECRET`;
 - `DATABASE_URL`;
-- las claves de Mailjet, Groq y Supabase;
+- las claves de Mailjet, Supabase y los proveedores de IA configurados (`GROQ_API_KEY` / `LLM_API_KEY`, `OPENROUTER_API_KEY`, etc.);
 - `DEMO_SEED_PASSWORD` y `ADMIN_SEED_PASSWORD`.
 
 | Variable | Local | Prueba | Producción |
@@ -55,15 +55,20 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
 | `ONNXRUNTIME_NODE_INSTALL` (Render) | — | `skip` | `skip` (evita bajar binarios CUDA en Linux x64 durante `npm ci`) |
 | `PROXY_SECRET` | vacío (sin control) | secreto propio, de 32 caracteres o más | secreto propio, de 32 caracteres o más; también se carga en Vercel para el header `X-Proxy-Secret` del rewrite. Con `NODE_ENV=production`, si falta, la API no arranca |
 | `TRUST_PROXY_HOPS` | `0` | `4` | `4` (medido en #31: cliente → Vercel → Cloudflare → Render → app). Los Server Actions de `/sumar-comercio` (#302) y de pedir el enlace de recuperación (#310) llegan por otro camino (función de Vercel → Cloudflare → Render) y reenvían la IP del cliente en `X-Forwarded-For`: **verificar en `cartio-dev` que `req.ip` sea la del cliente** (en `/sumar-comercio`, el 4.º envío desde un dispositivo da 429 y un envío desde otro pasa; en `/recuperar-contrasena`, con emails distintos, el 11.º pedido en una hora desde un dispositivo da 429 y uno desde otro pasa) |
-| `LLM_API_KEY` | opcional: sin ella, el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`): si falta, la API no arranca | key de Groq propia de producción, distinta de la de prueba. **Obligatoria**, igual que en prueba |
+| `BUSINESS_TZ` | `America/Argentina/Buenos_Aires` | opcional, el mismo valor | opcional, el mismo valor. Define el día de negocio de las visitas y los límites diarios (RN-40) |
+| `LOG_LEVEL` | `debug` | `info` si no se define | `info` si no se define. Nivel de pino (`debug`, `info`, `warn`, `error`) |
+| `LLM_API_KEY` | opcional: sin ella (ni `GROQ_API_KEY`), el asistente responde `503 assistant_unavailable` | key de Groq propia de prueba. **Obligatoria** (`NODE_ENV=production`) salvo que otra entrada de `ASSISTANT_PROVIDER_CHAIN` tenga clave | key de Groq propia de producción, distinta de la de prueba. **Obligatoria** salvo otra clave activa en la cadena |
+| `ASSISTANT_PROVIDER_CHAIN` (#324) | opcional: deriva de `LLM_MODEL` y `LLM_FALLBACK_MODEL` sobre `groq` | lista ordenada `proveedor:modelo` (ej. `groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b,openrouter:z-ai/glm-5.3:free`) | mismo formato con los modelos aprobados por eval |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, `CEREBRAS_API_KEY` (#324) | opcionales; proveedores sin clave se saltean | claves de prueba para los proveedores habilitados en la cadena | claves de producción propias; nunca compartir entre entornos |
+| `GROQ_DAILY_TOKEN_LIMIT`, `OPENROUTER_DAILY_TOKEN_LIMIT`, `GOOGLE_DAILY_TOKEN_LIMIT`, `MISTRAL_DAILY_TOKEN_LIMIT`, `CEREBRAS_DAILY_TOKEN_LIMIT` (#324) | opcionales; usan `ASSISTANT_DAILY_TOKEN_LIMIT` | opcionales (enteros entre `10000` y `100000000`) | ajustados a la cuota diaria gratuita real de cada proveedor |
 | `EMBEDDINGS_PRELOAD` | `true` por defecto | `true` por defecto | `true` por defecto. Con `false` la API no carga el modelo ni completa embeddings pendientes al arrancar (queda la carga en la primera consulta). Mirar la memoria en Metrics tras un deploy: el pico medido es de unos 436 MB de 512 |
-| `ASSISTANT_DAILY_TOKEN_LIMIT` | `150000` por defecto | `150000` por defecto | `150000` por defecto (cerca del 75 % de los ~200.000 tokens diarios del plan gratuito de Groq). Entero entre 10.000 y 100.000.000. Al llegar, el asistente responde 503 `assistant_server_busy` con `Retry-After` hasta la medianoche de Argentina, sin descontar consultas (RN-31) |
+| `ASSISTANT_DAILY_TOKEN_LIMIT` | `150000` por defecto | `150000` por defecto | `150000` por defecto (cerca del 75 % de los ~200.000 tokens diarios del plan gratuito de Groq). Entero entre 10.000 y 100.000.000; funciona además como límite diario por defecto de cada proveedor de la cadena (`#324`). Al llegar, el asistente responde 503 `assistant_server_busy` con `Retry-After`, sin descontar consultas (RN-31, RN-44) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` | opcionales | opcionales | opcionales, con los valores por defecto de Groq (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` y `openai/gpt-oss-20b`). `LLM_BASE_URL` tiene que ser https y `LLM_FALLBACK_MODEL`, distinto de `LLM_MODEL` |
 | `DEMO_SEED_PASSWORD`, `ADMIN_SEED_PASSWORD` | cualquiera | propias de prueba | propias de producción, no las de prueba; la del admin, larga y distinta de la de los clientes. La demo queda online y no hay cuentas reales, así que no se rotan por la presentación: se rotan si se filtran |
 | `DEMO_MODE` (API) y `NEXT_PUBLIC_DEMO_MODE` (Web) | `false` por defecto | `false` por defecto (`true` si se habilita la demo en un clic) | `false` por defecto (`true` solo si se habilita la demo pública). Deben coincidir en API y Web: habilita `/demo` y `POST /api/v1/auth/demo-login` únicamente para las 4 cuentas `.invalid` del seed |
 
 - **Mails:** los enlaces de los mails se arman con `WEB_ORIGIN`. En prueba apuntan a la URL estable de `develop`, no a la de cada vista previa.
-- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres) y `JWT_SECRET` (≥ 32 bytes, desde #36) y `LLM_API_KEY` (la clave de Groq del asistente, desde #101), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
+- **Validación:** con `NODE_ENV=production`, `loadEnv` exige `DATABASE_URL`, `PROXY_SECRET` (≥ 32 caracteres), `JWT_SECRET` (≥ 32 bytes, desde #36) y al menos una clave utilizable en `ASSISTANT_PROVIDER_CHAIN` (`LLM_API_KEY`/`GROQ_API_KEY` por defecto, o cualquier clave de proveedor activo en la cadena, desde `#324`), y `loadMailConfig` exige `MAIL_TRANSPORT=mailjet`, las dos claves de Mailjet, `MAIL_FROM` y una `WEB_ORIGIN` https (desde #35). `loadStorageConfig` exige `SUPABASE_URL` (https) y `SUPABASE_SERVICE_ROLE_KEY` desde #40. Sin ellas, la API no arranca.
 
 ## Render (API)
 
@@ -85,6 +90,30 @@ La lista completa, con su descripción, está en `apps/api/.env.example` y `apps
   4. Con 503 en `/ready` y la API arriba, revisá si Supabase está pausado (ver la sección de Supabase).
   5. Antes de una demo, despertá el servicio con `/api/health/ready` unos minutos antes.
 - **`trust proxy`:** **`4` saltos** medidos el 2026-12-04 (`cliente → Vercel → Cloudflare → Render → app`; con 3 saltos `req.ip` seguía devolviendo la IP de Vercel).
+
+### Cadena de proveedores y modelos evaluados (#324)
+
+Mediciones de referencia documentadas en `docs/adr/0015-ai-sdk-and-free-provider-chain.md` (antes de la integración completa; la línea de base de 34 preguntas `smoke` de `eval:coverage` del bucle anterior está en `docs/eval/assistant-baseline.md`). Antes de habilitar un modelo nuevo (como `openrouter:z-ai/glm-5.3:free`) en producción, hay que correr `eval:assistant` y `eval:coverage` (`EVAL_SUBSET=smoke`) con claves reales y registrar los resultados acá:
+
+| Proveedor:modelo | Papel | Capacidades (`tools` / `jsonMode`) | Medición de referencia y estado (`ADR 0015`) |
+|---|---|---|---|
+| `groq:openai/gpt-oss-120b` | Principal | `true` / `true` | `ADR 0015`: `13` preguntas (`4` correctas, `100 %` de restricciones antes de `responder`), cupo ~`100` pedidos/día. Pendiente de corrida `eval:assistant` + `eval:coverage` con el bucle `#323` en el entorno de prueba. |
+| `groq:openai/gpt-oss-20b` | Secundario Groq (cupo propio) | `true` / `true` | `ADR 0015`: `10` preguntas (`40 %` exactitud, `100 %` restricciones, `2,6` llamadas/pregunta). Pendiente de corrida `eval:coverage` con `#323`. |
+| `openrouter:z-ai/glm-5.3:free` | Respaldo gratuito (solo texto anonimizado) | `true` / `false` (usa prompt JSON + Zod hasta implementar `responder`) | **Pendiente de aprobación para producción:** no activar en `ASSISTANT_PROVIDER_CHAIN` de prod sin correr `eval:assistant` y `eval:coverage` (`smoke`) con `OPENROUTER_API_KEY` real (`429` previo en `#321`). |
+
+### Modo portfolio: producción siempre despierta
+Para tener la app publicada sin fecha de fin (por ejemplo, en un portfolio) con los planes gratuitos. Condiciones y números verificados el 2026-12-20; antes de apoyarte en ellos, confirmalos en el panel de Render, porque el plan gratuito puede cambiar.
+
+- **La cuenta:** las 750 horas por mes las comparten todos los servicios gratuitos del workspace. Un mes de 31 días tiene 744 h: una sola API despierta las 24 h entra con 6 h de margen (en uno de 30 días, 720 h). Con dos APIs despiertas no alcanza. Por eso en este modo solo `cartio-api` consume horas.
+- **Pasos:**
+  1. En Render, suspender `cartio-api-dev` (Settings › Suspend). No se borra: una API suspendida no consume horas. Mientras esté suspendida, `cartio-dev.vercel.app` no funciona y Render no despliega `develop`.
+  2. En un monitor externo gratuito (UptimeRobot, cron-job.org u otro), un chequeo `GET https://cartio-ar.vercel.app/api/health/ready` cada 5 min, con la respuesta `200` como esperada. Pasa por el rewrite de Vercel y llega a Render, igual que el ping del workflow. Render duerme a los 15 min sin tráfico, así que cada 5 o 10 min alcanza.
+  3. Dejar `.github/workflows/render-keepalive.yml` como respaldo: no se puede confiar en él solo, porque GitHub saltea ejecuciones y desactiva los workflows programados tras 60 días sin actividad en el repo.
+  4. Después de la primera semana, mirar en el panel de Render las horas gratuitas consumidas y confirmar que no se acercan a 750.
+- **Efecto en la base:** `/api/health/ready` consulta la base de datos, así que el ping también genera actividad en Supabase. Es probable que evite la pausa por inactividad del plan gratuito, pero no está verificado: confirmalo en la sección de Supabase.
+- **Volver al modo normal:** reanudar `cartio-api-dev` en Render (Resume) y desplegar `develop`; pausar el chequeo del monitor o dejarlo solo en horario de uso (unas 490 h al mes con 08:00 a 24:00, lo que deja unas 250 h a la API de prueba).
+- **Lo que no garantiza:** Render puede reiniciar una instancia gratuita cuando quiera (deploys, mantenimiento) y ese primer pedido tarda como un arranque en frío; la web igual avisa y reintenta hasta 90 s (ver Arranque en frío). Tampoco cubre los cambios en las condiciones del plan gratuito de Render o de Supabase, ni los límites de Groq para el asistente.
+- **Alternativa de pago:** una instancia Render Starter no duerme y no depende de las horas gratuitas. El proyecto de curso usaba solo servicios gratuitos; para un portfolio es una decisión de la persona dueña.
 
 ## Vercel (web)
 
@@ -174,6 +203,7 @@ Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá e
 ### Checklist de cada migración
 
 1. La migración es compatible con el código que está corriendo (expand/contract). Una columna nueva obligatoria se agrega primero como nullable o con default.
+   - Si crea tablas nuevas en el esquema `public` (por ejemplo `places` en `0010`), habilitar RLS sin políticas en Supabase para mantener bloqueado el acceso por Data API.
 2. **Antes de mergear el ticket a `develop`**, aplicarla en la base de **prueba**:
    ```bash
    DATABASE_URL="<pooler de prueba, modo sesión>" npm run db:migrate
@@ -185,6 +215,60 @@ Cuando la API confirma una baja (#41) y falla el borrado en Storage, registrá e
 
 Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 
+### Migración 0009 (anonimización, #322)
+
+- Agrega columnas `*_redacted` y `redaction_version` a `reviews`, `review_replies` y `review_menu_items`, y recrea `search_tsv` y su índice `ix_reviews_search` desde las columnas anonimizadas. Bloquea `reviews` unos segundos.
+- **Compatibilidad:** hasta que la API nueva anonimiza, las reseñas existentes quedan con `redaction_version = 0` y la API y el asistente no las muestran (falla cerrado, RN-42). Por eso se despliega la API nueva justo después de la migración.
+- **No hace falta un paso manual de backfill:** al arrancar, la API anonimiza en segundo plano las reseñas y respuestas pendientes (unos segundos con cientos de filas) y después completa los embeddings. Es idempotente y no toca el original. Si querés correrlo sin reiniciar: `npm run backfill:redaction -w apps/api` muestra cuántas hay pendientes, y con `--apply` las procesa.
+- **Instancias solapadas y rollback:** mientras conviva código viejo con la base migrada (despliegue con dos instancias, o una vuelta atrás), el código viejo inserta reseñas sin las columnas anonimizadas: quedan con versión 0 y ocultas. La API nueva las anonimiza en el próximo arranque; si no querés esperar, `npm run backfill:redaction -w apps/api -- --apply`.
+- **Verificación:** después de desplegar, `SELECT count(*) FROM reviews WHERE redaction_version < 1;` tiene que dar 0 en pocos minutos.
+- **Revertir:** desplegar la versión anterior del código. Las columnas nuevas no molestan; el original no se modificó.
+
+### Migración 0010 (catálogo del agente, #325)
+
+- Crea la tabla `places` (con índices GiST espaciales y trigrama sobre `name`), las funciones SQL `STABLE` `merchant_insights_for_redaction(p_redaction_version)` y `menu_item_insights_for_redaction(p_redaction_version)`, y las vistas `WITH (security_invoker = true)` `merchant_insights` y `menu_item_insights`.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.places` (`ALTER TABLE public.places ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad y vistas con `REDACTION_VERSION`:** la API consulta siempre las funciones parametrizadas pasando `REDACTION_VERSION` desde `@cartio/shared` (falla cerrado bajo RN-42). Las vistas `merchant_insights` y `menu_item_insights` fijan el literal `p_redaction_version = 1` solo para inspección SQL manual: **no** consultarlas desde la API, y si `REDACTION_VERSION` sube en el futuro, crear una migración que las recree con la nueva versión.
+- **Datos iniciales de `places`:** en entornos nuevos o al recargar el seed (`npm run db:seed`), se cargan los 12 lugares de Corrientes capital. En bases existentes donde no se quiera reiniciar con el seed, cargar los 12 lugares con el catálogo de `apps/api/src/db/seed/catalog/places.ts` antes o después del despliegue (la app tolera `places` vacío devolviendo `[]`).
+- **Verificación:** `SELECT count(*) FROM places;` (debe devolver 12 tras cargar los lugares) y `SELECT count(*) FROM merchant_insights_for_redaction(1);`.
+- **Revertir:** desplegar la versión anterior del código; las vistas, funciones y la tabla `places` no afectan a endpoints previos.
+
+### Migración 0011 (cadena de proveedores, #324)
+
+- **Orden de despliegue obligatorio:** **aplicar primero la migración `0011` y habilitar RLS en Supabase antes de desplegar la API nueva**; cada consulta al asistente ejecuta `SELECT` sobre `assistant_provider_state`, por lo que desplegar la API antes de la migración rompe el asistente con 500.
+- Crea la tabla `assistant_provider_state` (`provider_key`, `paused_until`, `pause_reason`, `tokens_used_today`, `usage_day` en UTC, `updated_at`) para persistir pausas y tokens diarios de la cadena de proveedores del asistente entre reinicios de Render.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.assistant_provider_state` (`ALTER TABLE public.assistant_provider_state ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad:** si `ASSISTANT_PROVIDER_CHAIN` no se configura, la API deriva la cadena por defecto desde `LLM_MODEL` y `LLM_FALLBACK_MODEL` con `GROQ_API_KEY`/`LLM_API_KEY`.
+- **Verificación:** `SELECT count(*) FROM assistant_provider_state;` (0 filas iniciales hasta la primera llamada o pausa).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
+
+### Migración 0012 (caché semántico de planes, #326)
+
+- **Orden de despliegue recomendado:** aplicar primero la migración `0012` y habilitar RLS en Supabase antes de desplegar la API nueva. Si la API nueva se despliega antes de migrar, degrada de forma segura registrando `assistant.plan_cache_failed` (`warn`) y planificando con el LLM sin cortar las consultas.
+- Crea la tabla `assistant_plan_cache` (`question_normalized` único, `embedding vector(384)` con índice HNSW `ix_assistant_plan_cache_embedding`, `spec jsonb`, `prompt_version`, `hits`, `created_at`, `last_used_at`) para reutilizar planes validados de preguntas independientes ya anonimizadas (`RN-42`, `RN-45`).
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.assistant_plan_cache` (`ALTER TABLE public.assistant_plan_cache ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Compatibilidad:** la versión `prompt_version` (`spec-v1-r<REDACTION_VERSION>-<hash>`) incluye `REDACTION_VERSION` y el hash de `DEFAULT_QUERY_UNDERSTANDING_PROMPT`; con `#331` o al subir `REDACTION_VERSION`, las entradas previas quedan invalidadas automáticamente y se purgan en la próxima escritura.
+- **Verificación:** `SELECT count(*) FROM assistant_plan_cache;` (0 filas iniciales hasta el primer `miss` cacheable).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
+
+### Migración 0013 (sinónimos de búsqueda, #331)
+
+- **Orden de despliegue recomendado:** aplicar la migración `0013` y habilitar RLS en Supabase antes de desplegar la API nueva. Si la API se despliega antes o `search_synonyms` aún no tiene filas, `AssistantQueryUnderstandingService` degrada al catálogo por defecto en memoria sin cortar consultas.
+- Crea la tabla `search_synonyms` (`id` UUID, `term`, `target_kind`, `target_value`, `created_at`, con unicidad `uq_search_synonyms_term` sobre `(term)`, índice `ix_search_synonyms_target_kind` y checks de longitud y `target_kind`).
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre `public.search_synonyms` (`ALTER TABLE public.search_synonyms ENABLE ROW LEVEL SECURITY;`) en Supabase al aplicar la migración.
+- **Datos iniciales:** `npm run db:seed` carga las 56 entradas curadas de `apps/api/src/db/seed/catalog/search-synonyms.ts`; en bases existentes sin reinicio de seed, insertarlas de forma idempotente (`ON CONFLICT (term) DO NOTHING`).
+- **Verificación:** `SELECT count(*) FROM search_synonyms;` (debe devolver 56 tras poblarla).
+- **Revertir:** desplegar la versión anterior del código; la tabla nueva no interfiere con versiones previas.
+
+### Migración 0014 (memoria de preferencias, #327)
+
+- **Orden de despliegue recomendado:** desplegar `apps/web` (Vercel), aplicar la migración `0014` y habilitar RLS en Supabase, y recién después desplegar la API nueva. Si la API se despliega antes, las consultas siguen funcionando (la lectura de la memoria falla cerrada y se trata como apagada, con `assistant.memory_load_failed`), pero los endpoints `/api/v1/assistant/memories` responden error hasta que existan las tablas.
+- Crea `assistant_memory_settings` (consentimiento por cliente) y `assistant_memories` (preferencias, con checks de clave, polaridad, origen, estado y vencimiento, e índices únicos parciales). Ver `docs/data_model.md`.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre las dos tablas (`ALTER TABLE public.assistant_memory_settings ENABLE ROW LEVEL SECURITY;` y `ALTER TABLE public.assistant_memories ENABLE ROW LEVEL SECURITY;`). Son datos sensibles.
+- **Datos iniciales:** ninguno; la memoria arranca apagada para todos.
+- **Verificación:** `SELECT count(*) FROM assistant_memories;` y `SELECT count(*) FROM assistant_memory_settings;` (deben devolver 0 al desplegar).
+- **Revertir:** desplegar la versión anterior del código; las tablas nuevas no interfieren con versiones previas.
+
 ## Seed
 
 - **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:
@@ -194,7 +278,7 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 
   Rechaza también una `DATABASE_URL` con `?host=` en la consulta, que haría pasar una base remota por local. Todos los guardias están en `apps/api/src/db/seed/seed-config.ts`, con su test.
 - **Cuándo se corre** en prueba o producción: solo como una recarga deliberada, con permiso. **Nunca para despertar la base.** Borra todo lo cargado a mano (cuentas, sesiones, reseñas).
-- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
+- **Qué carga (#104):** 30 comercios ficticios de Corrientes capital, 12 zonas y puntos de referencia (`places`, #325), 56 sinónimos curados de búsqueda (`search_synonyms`, #331), con 42 personas, menús con fotos, unas 1.070 visitas con sus sellos, canjes, unas 390 reseñas (con fotos, respuestas y denuncias) y favoritos. Las fechas son relativas al día en que corre, así que cada recarga rejuvenece la demo. Catálogo de cuentas, roles y comercios, y qué probar con cada uno: [docs/demo-data.md](demo-data.md). Detalle y decisiones: `docs/plans/104-demo-seed.md`.
 - **Fotos:** el seed las sube al bucket `images` de Supabase Storage (unos 400 archivos, 47 MB, de los 1.024 MB del plan gratuito). Hace falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del **mismo proyecto** que `DATABASE_URL`: el seed lo comprueba (el id del proyecto tiene que estar en el usuario `postgres.<id>` del pooler o en el host) y se niega si no coincide, porque la clave de servicio escribe en ese Storage. Con una base local nunca sube fotos. Sin las claves carga los datos y avisa que no sube las fotos.
   - Las rutas son fijas y se suben con `upsert`: repetir el seed sobrescribe.
   - Antes de subir, prueba la conexión a la base y valida que estén todos los archivos de `apps/api/src/db/seed/assets/`; si algo falla, no sube ni borra nada.

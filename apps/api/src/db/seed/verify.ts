@@ -274,6 +274,16 @@ export function buildChecks({ now, today }: VerifyOptions): Check[] {
         WHERE i.menu_item_id = ${asado} AND r.status = 'published' AND r.deleted_at IS NULL`,
       8,
     ),
+    atLeast(
+      'Catálogo (#325): al menos 10 lugares cargados en places',
+      sql`SELECT count(*)::int FROM places`,
+      10,
+    ),
+    atLeast(
+      'Comprensión (#331): al menos 20 sinónimos cargados en search_synonyms',
+      sql`SELECT count(*)::int FROM search_synonyms`,
+      20,
+    ),
   ];
 }
 

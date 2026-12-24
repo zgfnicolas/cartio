@@ -9,6 +9,8 @@ next-env.d.ts
 *.tsbuildinfo
 # Pesos descargados de multilingual-e5-small durante el build de la API.
 apps/api/.cache/
+# Resultados de las corridas del eval de cobertura del asistente (#330).
+apps/api/.eval-results/
 
 # Tests
 playwright-report/

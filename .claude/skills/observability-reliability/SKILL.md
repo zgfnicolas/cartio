@@ -1,6 +1,6 @@
 ---
 name: observability-reliability
-description: Observabilidad y confiabilidad de Cartio sin servicios pagos — logs JSON con pino y requestId en la consola de Render, eventos de negocio con nombre estable (visita.registrada, canje.entregado, asistente.respondio), niveles correctos (validación, 404 y 409 en info; 502, 503 y 504 en warn; 500 en error, una sola vez y en el borde), redacción de contraseñas, tokens, cookies y ubicación, taxonomía de errores de dominio traducida a RFC 9457 con code estable, /api/health y /api/health/ready, objetivos simples para los recorridos de la demo, qué mirar cuando algo falla, runbook de la demo (Render dormida, Supabase pausado, Groq sin cuota), escenarios de falla con su evidencia, tests de logs sin secretos, y OpenTelemetry como decisión opcional. Usala siempre que agregues logs, un error nuevo, un endpoint de salud, una alerta o un monitoreo, investigues un fallo en producción o prepares la operación de la demo, aunque el pedido solo diga "loguear", "no sé qué pasó", "error 500", "monitoreo" o "¿cómo me entero si se cae?".
+description: Observabilidad y confiabilidad de Cartio sin servicios pagos — logs JSON con pino y requestId en la consola de Render, eventos de negocio con nombre estable (visit.registered, redemption.delivered, assistant.responded), niveles correctos (validación, 404 y 409 en info; 502, 503 y 504 en warn; 500 en error, una sola vez y en el borde), redacción de contraseñas, tokens, cookies y ubicación, taxonomía de errores de dominio traducida a RFC 9457 con code estable, /api/health y /api/health/ready, objetivos simples para los recorridos de la demo, qué mirar cuando algo falla, runbook de la demo (Render dormida, Supabase pausado, Groq sin cuota), escenarios de falla con su evidencia, tests de logs sin secretos, y OpenTelemetry como decisión opcional. Usala siempre que agregues logs, un error nuevo, un endpoint de salud, una alerta o un monitoreo, investigues un fallo en producción o prepares la operación de la demo, aunque el pedido solo diga "loguear", "no sé qué pasó", "error 500", "monitoreo" o "¿cómo me entero si se cae?".
 ---
 
 # Observabilidad y confiabilidad en Cartio
@@ -8,7 +8,7 @@ description: Observabilidad y confiabilidad de Cartio sin servicios pagos — lo
 Adaptada a Cartio. Mandan `AGENTS.md`, `docs/sad.md` (logs, errores y cierre ordenado) y el plan activo en `docs/plans/`. Ya implementan piezas que esta skill no repite:
 - `pino-http`, `X-Request-Id`, redacción, `/api/health` y el middleware RFC 9457: `express-backend-engineering`;
 - `AsyncLocalStorage`, métricas del event loop y errores fatales: `node-backend-engineering`;
-- `DependencyError` y fallbacks por dependencia: `web-performance-resilience`.
+- fallbacks por dependencia: `web-performance-resilience` (el breaker y la cadena de proveedores son destino, #324).
 
 **Prioridades:** que un fallo se pueda reconstruir desde el log → que nada sensible quede en el log → detectar antes de la demo → recuperar rápido → costo cero.
 

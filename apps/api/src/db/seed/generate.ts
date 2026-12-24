@@ -2,6 +2,8 @@
 // función pura de `now` (y de los hashes): con la misma entrada da exactamente las mismas filas,
 // así el seed es idempotente y los tests pueden comprobar sus reglas sin una base.
 import { isImagePath } from '../../lib/storage/storage.ts';
+import { places as placeCatalog } from './catalog/places.ts';
+import { searchSynonyms as searchSynonymCatalog } from './catalog/search-synonyms.ts';
 import { assistantQuestions } from './catalog/reviews.ts';
 import { addMs, createClock, DAY, HOUR } from './clock.ts';
 import {
@@ -13,6 +15,7 @@ import {
 } from './generate-activity.ts';
 import { generateCatalog, MERCHANT_TYPES } from './generate-catalog.ts';
 import { generateReviews } from './generate-reviews.ts';
+import { redactSeedReviews } from './redact-reviews.ts';
 import { seedId } from './ids.ts';
 import { createRng } from './random.ts';
 import type {
@@ -26,6 +29,7 @@ import type {
   MerchantTypeRow,
   OpeningHoursRow,
   PersonRt,
+  PlaceRow,
   QrTokenRow,
   RedemptionRow,
   ReviewFlagRow,
@@ -34,6 +38,7 @@ import type {
   ReviewReplyRow,
   ReviewRow,
   RewardRow,
+  SearchSynonymRow,
   SeedImage,
   StampProgramRow,
   StampRow,
@@ -73,6 +78,8 @@ export interface SeedData {
   reviewReplies: ReviewReplyRow[];
   reviewFlags: ReviewFlagRow[];
   favorites: FavoriteRow[];
+  places: PlaceRow[];
+  searchSynonyms: SearchSynonymRow[];
   assistantQueries: AssistantQueryRow[];
   /** Todas las imágenes que el seed sube al bucket. */
   images: SeedImage[];
@@ -98,6 +105,13 @@ export function generateSeed(options: GenerateOptions): SeedData {
   const stampState = buildStamps(visits);
   const redemptions = buildRedemptions(activity, stampState);
   const reviewOutput = generateReviews({ ...activity, visits, adminId: admin.id });
+  redactSeedReviews({
+    merchants: catalog.merchantRows,
+    menuItems: catalog.items,
+    reviews: reviewOutput.reviews,
+    reviewMenuItems: reviewOutput.reviewMenuItems,
+    reviewReplies: reviewOutput.reviewReplies,
+  });
 
   // Los agregados los calcula el seed, no la base (no hay triggers): solo reseñas publicadas y
   // no borradas (RN-14). Las CHECK de merchants y menu_items exigen que cierren.
@@ -180,6 +194,8 @@ export function generateSeed(options: GenerateOptions): SeedData {
     reviewReplies: reviewOutput.reviewReplies,
     reviewFlags: reviewOutput.reviewFlags,
     favorites: generateFavorites(activity, visitRows),
+    places: generatePlaces(options.now),
+    searchSynonyms: generateSearchSynonyms(options.now),
     assistantQueries: generateAssistantQueries(activity),
     images,
   };
@@ -229,6 +245,30 @@ function generateFavorites(ctx: SharedContext, visits: readonly VisitRow[]): Fav
     }
   }
   return rows;
+}
+
+// Lugares y zonas de Corrientes capital para el catálogo del asistente (#325).
+function generatePlaces(createdAt: Date): PlaceRow[] {
+  return placeCatalog.map((place) => ({
+    id: seedId(`place:${place.slug}`),
+    slug: place.slug,
+    name: place.name,
+    aliases: [...place.aliases],
+    center: { x: place.lon, y: place.lat },
+    radiusMeters: place.radiusMeters,
+    createdAt,
+  }));
+}
+
+// Diccionario curado de sinónimos y lunfardo para comprensión de consultas (#331).
+function generateSearchSynonyms(createdAt: Date): SearchSynonymRow[] {
+  return searchSynonymCatalog.map((entry) => ({
+    id: seedId(`synonym:${entry.term}`),
+    term: entry.term,
+    targetKind: entry.targetKind,
+    targetValue: entry.targetValue,
+    createdAt,
+  }));
 }
 
 // RN-31: el historial del asistente se guarda 30 días; el seed deja unas pocas consultas recientes.

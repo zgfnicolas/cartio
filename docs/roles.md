@@ -39,7 +39,8 @@
 | Reseñar una visita propia y pedir la URL firmada para sus fotos (verificado) | | ✓ | | | |
 | Editar su reseña (48 h) y borrarla | | ✓ | | | |
 | Denunciar una reseña (verificado) | | ✓ | ✓ | ✓ | |
-| Consultar al asistente de IA (verificado) | | ✓ | | | |
+| Consultar al asistente de IA (verificado); puede usar sus propios favoritos, sellos y recompensas, nunca los de otra persona (RN-30) | | ✓ | | | |
+| Activar la memoria del asistente, ver y borrar sus preferencias (RN-43; no exige el email verificado, borrar es un derecho) | | ✓ | | | |
 | Usar el **Modo caja** | | | ✓ | ✓ | |
 | Ver el nombre de pila y confirmar una visita con el QR del cliente (verificado) | | | ✓ | ✓ | |
 | Emitir y consultar el estado del propio QR del comercio (verificado) | | | ✓ | ✓ | |
@@ -57,6 +58,7 @@
 | Editar cualquier comercio y transferir el dueño | | | | | ✓ |
 | Ver todos los comercios, incluidos los desactivados, y desactivarlos o reactivarlos (RN-24) | | | | | ✓ |
 | Ver las denuncias, resolverlas y ocultar o restaurar reseñas (RN-16) | | | | | ✓ |
+| Ver el texto original de una reseña (RN-42): el autor, la suya; el admin, al moderar. Los demás roles, el público y el asistente ven solo la versión anonimizada | | ✓ | | | ✓ |
 
 **Notas:**
 - **"Cliente" en la matriz:** dueños y empleados también son clientes y pueden hacer todo lo de esa columna, **menos sumar sellos, pedir canjes o reseñar en el comercio donde son miembros** (RN-08); los favoritos sí se permiten.

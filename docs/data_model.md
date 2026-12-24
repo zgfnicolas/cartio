@@ -71,10 +71,16 @@ erDiagram
 | `reviews`, `review_menu_items`, `review_photos`, `review_replies` | Reseña, Foto de reseña, Respuesta a reseña | Reseñas verificadas y su detalle |
 | `review_flags` | Denuncia | Cola de moderación (RN-16) |
 | `favorites` | Favorito | Comercios marcados por el cliente |
+| `places` | Lugar | Zonas y puntos de referencia curados con su centro y radio para búsquedas por ubicación del asistente (`#325`) |
 | `assistant_queries` | Consulta al asistente | Registro de uso para RN-31; las consultas completas se purgan al siguiente pedido cuando superan 30 días |
-| `idempotency_keys` | — | Respuesta guardada de `POST /visits`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
+| `assistant_provider_state` | — | Estado de pausas y consumo diario de tokens por entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`) |
+| `assistant_plan_cache` | — | Caché semántico de especificaciones validadas del asistente sobre preguntas anonimizadas (`RN-45`, `#326`) |
+| `assistant_memory_settings` | Consentimiento de memoria | Una fila por cliente que decidió sobre la memoria del asistente: si está activada y desde cuándo (`RN-43`, `#327`) |
+| `assistant_memories` | Memoria del asistente | Preferencias del cliente con claves cerradas, activas o pendientes de confirmación (`RN-43`, `#327`) |
+| `search_synonyms` | Sinónimo de búsqueda | Diccionario curado de modismos y alias para normalización determinista de consultas (`#331`) |
+| `idempotency_keys` | — | Respuesta guardada de `POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /me/redemptions` y `POST /merchants/:merchantId/redemptions/deliver` por `Idempotency-Key`: un reintento devuelve la misma respuesta |
 
-El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
+El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un archivo por área: `auth`, `merchants`, `menu`, `loyalty`, `reviews`, `misc`, más las vistas de solo lectura en `agent-catalog-views.ts`). Abajo va el diccionario de las tablas centrales y de lo que el código no explica solo.
 
 ## Convenciones del esquema
 
@@ -105,10 +111,11 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - Una consulta sobre `reviews` repite el mismo predicado del índice parcial, para que lo use y no devuelva filas excluidas.
   - El embedding se recalcula cuando cambia el texto: alta y edición de reseñas y de productos.
 - **Búsqueda por palabras del asistente (#275):**
-  - `menu_items`, `merchants` y `reviews` llevan una columna generada `search_tsv` (`tsvector`, `GENERATED ALWAYS AS … STORED`, nunca se escribe desde la API): `to_tsvector('spanish', f_unaccent(…))` con el nombre (peso A) y la descripción (C) en platos y comercios, y el título (A) y el cuerpo (B) en reseñas. Sin tildes ni mayúsculas, y con el stemmer en español: "milanesas" y "Milanésa" dan el mismo lexema. Las `tags` quedan afuera: son slugs en inglés y siguen en el embedding.
+  - `menu_items`, `merchants` y `reviews` llevan una columna generada `search_tsv` (`tsvector`, `GENERATED ALWAYS AS … STORED`, nunca se escribe desde la API): `to_tsvector('spanish', f_unaccent(…))` con el nombre (peso A) y la descripción (C) en platos y comercios, y el título (A) y el cuerpo (B) anonimizados en reseñas (`title_redacted` y `body_redacted`, RN-42). Sin tildes ni mayúsculas, y con el stemmer en español: "milanesas" y "Milanésa" dan el mismo lexema. Las `tags` quedan afuera: son slugs en inglés y siguen en el embedding.
   - Índices GIN sobre `search_tsv` (`ix_menu_items_search`, `ix_merchants_search` y `ix_reviews_search`, este último parcial como el de embeddings: publicadas y no borradas) y GIN de trigramas sobre `f_unaccent(lower(name))` (`ix_menu_items_name_trgm`, `ix_merchants_name_trgm`) para los errores de ortografía.
   - `menu_categories` también lleva `search_tsv` (`to_tsvector('spanish', f_unaccent(name))`, #276), con su GIN (`ix_menu_categories_search`) y su índice de trigramas (`ix_menu_categories_name_trgm`): un plato se encuentra además por el nombre de su categoría ("hamburgesa" → "Hamburguesas"). Una coincidencia en el nombre del plato pesa más que una en la categoría.
   - Si cambia la expresión de `search_tsv`, una columna generada no se recalcula sola: se hace con una migración que crea la columna nueva, copia y borra la vieja (expand/contract).
+  - La migración 0009 (#322) hizo una excepción: como `reviews` es chica, borra y recrea `search_tsv` y su índice en una sola migración en lugar de expand/contract, y bloquea la tabla unos segundos.
   - Los índices de trigramas existen, pero el filtro por `word_similarity(...) >= umbral` no los usa; con el catálogo actual no importa. Si crece, hay que pasar al operador `<%` con `pg_trgm.word_similarity_threshold` fijado en la transacción.
 - **Tipos de comercio:** `merchant_types.slug` va en inglés (`restaurant`, `cafe`, `ice_cream_shop`, `fast_food`, `bakery`); `name` es el texto en español que se muestra.
 - **Puntuación cacheada (RN-14):** `score_sum` + `review_count` guardan siempre la suma y la cantidad de reseñas publicadas. La **Puntuación** es `score_sum / review_count`. "Nuevo" (menos de 3) se decide al mostrar. El **Puntaje ajustado** de RN-15 se calcula al consultar. Lo mantiene el servicio en la misma transacción que cambia la reseña.
@@ -314,7 +321,9 @@ Hay un único pendiente por cliente y comercio: `UNIQUE (customer_id, merchant_i
 | hidden_at, hidden_by, hidden_reason | TIMESTAMPTZ, UUID (FK users), TEXT | Sí | Quién la ocultó, cuándo y por qué |
 | deleted_at | TIMESTAMPTZ | Sí | Borrada por su autor o por su baja (RN-13, RN-23): no se ve ni cuenta. Sigue ocupando su visita (RN-11) |
 | embedding | vector(384) | Sí | Para el asistente; se recalcula al editar |
-| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (título y cuerpo) |
+| title_redacted, body_redacted | TEXT | Sí | Versión anonimizada de `title` y `body` (RN-42, #322). Es la única que ven el público, el dueño, el asistente y los embeddings; el original es del autor y de la moderación |
+| redaction_version | SMALLINT | No | Versión de las reglas con que se anonimizó (`REDACTION_VERSION`); 0 si todavía no se procesó. Una fila con versión menor a la vigente no se muestra ni se indexa (falla cerrado) |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente: sale de `title_redacted` (peso A) y `body_redacted` (B), nunca del original |
 | created_at, edited_at | TIMESTAMPTZ | No / Sí | RN-12, RN-13 |
 
 El servicio garantiza, porque la base no puede, que haya al menos un producto reseñado por reseña y que se respeten las ventanas de 7 días y de 48 h.
@@ -322,7 +331,8 @@ El servicio garantiza, porque la base no puede, que haya al menos un producto re
 ### `review_photos`, `review_replies` y `review_flags`
 
 - **`review_photos`:** hasta 3 por reseña (`sort_order` de 0 a 2). La columna `url` guarda la **ruta** del objeto que firmó la API (`reviews/<review_id>/<uuid>.<ext>`), no una URL: la URL pública del bucket la arma la API al responder, igual que con `users.photo_url` (RN-17, #62).
-- **`review_replies`:** una por reseña, del dueño (RN-18). La columna `user_id` registra al dueño que creó o editó por última vez la respuesta, la autorización consulta `merchant_members` (RN-20) y el borrado de la respuesta es físico.
+- **`review_replies`:** una por reseña, del dueño (RN-18). La columna `user_id` registra al dueño que creó o editó por última vez la respuesta, la autorización consulta `merchant_members` (RN-20) y el borrado de la respuesta es físico. Lleva `body_redacted` y `redaction_version` con el mismo criterio que las reseñas (RN-42): sin la versión vigente la respuesta no se muestra.
+- **`review_menu_items`:** `custom_name_redacted` y `comment_redacted` son la versión anonimizada del nombre libre y del comentario del plato (RN-42); se muestran solo si la reseña tiene la versión vigente.
 - **`review_flags`:**
   - una denuncia por usuario y reseña (RN-16);
   - el CHECK queda en `(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)`.
@@ -333,27 +343,120 @@ Guarda la respuesta de un `POST` con `Idempotency-Key`, para que un reintento de
 
 - **Clave primaria:** `(user_id, route, key)`, para que la misma clave no choque entre rutas.
 - **`request_hash`:** un reintento con la misma clave y otro cuerpo responde 422.
-- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /visits`, `POST /merchants/:merchantId/redemptions/deliver`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
+- **Vencimiento:** la respuesta se puede recuperar durante 24 h. En caja (`POST /merchants/:merchantId/visits`, `POST /merchants/:merchantId/visits/scan`, `POST /merchants/:merchantId/redemptions/deliver`) y al pedir un canje (`POST /me/redemptions`), operar con clave purga las filas vencidas del mismo usuario y ruta.
 
 ### `assistant_queries`
 
-Registra el uso del asistente y permite reservar la cuota antes de consultar herramientas o Groq.
+Registra el uso del asistente y permite reservar la cuota antes de consultar herramientas o proveedores de IA.
 
 | Columna | Tipo | Nulo | Significado |
 |---|---|---|---|
 | `id` | UUID | No | Identificador de la consulta |
 | `customer_id` | UUID (FK `users`, RESTRICT) | No | Cliente que hizo la consulta |
-| `question` | TEXT (1..500 caracteres) | No | Pregunta, enviada a Groq y no registrada en los logs |
+| `question` | TEXT (1..500 caracteres) | No | Pregunta ya anonimizada (RN-42): es la que se envía al proveedor de IA y se guarda; el original no se guarda ni se registra en los logs |
 | `tools_used` | JSONB, array de nombres | No | Herramientas que se usaron; empieza vacío |
 | `answer` | TEXT | Sí | Mensaje final del servidor; `NULL` mientras hay una reserva activa. En una repregunta guarda `clarification:<dimensión>` |
 | `kind` | TEXT (`reply`, `abstention` o `clarification`) | No | Cómo terminó la consulta; las filas anteriores a #278 quedan como `reply` (CHECK `ck_assistant_queries_kind`) |
-| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens de Groq que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
+| `prompt_tokens`, `completion_tokens` | INTEGER (>= 0) | No | Tokens del proveedor de IA que usó la consulta; 0 mientras es una reserva (CHECK `ck_assistant_queries_tokens`) |
 | `created_at` | TIMESTAMPTZ | No | Momento en que se reservó la consulta |
 
 - La cuota cuenta hasta 20 respuestas (`reply` o `abstention`) por día de negocio argentino, un tope técnico de 40 filas completadas por día contando las repreguntas, 3 por minuto móvil y una consulta en curso por Cliente (RN-31). Una abstención entregada cuenta; una repregunta no descuenta de las 20; una falla libera la reserva y no consume cupo.
-- Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con Groq. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
+- Al reservar, la transacción bloquea al Cliente verificado y crea la fila antes de cualquier trabajo con el asistente. La respuesta exitosa completa `answer` y `tools_used`; si el proceso deja una reserva abandonada, se considera vencida a los 2 min y se purga al reservar de nuevo.
 - Las filas completas de más de 30 días también se purgan al reservar otra consulta. No hay tarea programada, así que la retención es una purga al uso y no un vencimiento garantizado en tiempo real.
-- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día de todo el servidor (tope `ASSISTANT_DAILY_TOKEN_LIMIT`). La ubicación no se guarda en esta tabla.
+- El índice `ix_assistant_queries_customer_created` soporta las lecturas por Cliente y fecha, y `ix_assistant_queries_created`, la suma de tokens del día en modo sin cadena (`ASSISTANT_DAILY_TOKEN_LIMIT`); con la cadena activa (`RN-44`), el consumo diario se controla por proveedor en `assistant_provider_state`. La ubicación no se guarda en esta tabla.
+
+### `places` y vistas del catálogo (`merchant_insights`, `menu_item_insights`, #325)
+
+- **`places`:** zonas y puntos de referencia de Corrientes capital con `slug` único (`uq_places_slug`, `^[a-z0-9-]+$`), `name` (`ck_places_name_length`, `2..80`), `aliases` (`text[]`), `center` (`geometry(Point, 4326)`, con índices GiST `ix_places_center` e `ix_places_center_geography` y trigramas `ix_places_name_trgm`) y `radius_meters` (`100..20.000`).
+- **Funciones parametrizadas y vistas SQL sin crons (plan `#320`, D11):** definidas en la migración `0010` (`merchant_insights_for_redaction(p_redaction_version)` y `menu_item_insights_for_redaction(p_redaction_version)`), expuestas también como vistas `WITH (security_invoker = true)` (`merchant_insights` y `menu_item_insights`) declaradas con `.existing()` en `agent-catalog-views.ts` (sin re-exportar en `schema/index.ts` para evitar lecturas accidentales desde la API). Las vistas fijan el literal `p_redaction_version = 1` solo para inspección SQL manual; la API consulta siempre las funciones pasando `REDACTION_VERSION` de `@cartio/shared` para fallar cerrado si la versión sube sin migración (`RN-42`), y si sube `REDACTION_VERSION` debe crearse una migración que actualice las vistas. Las funciones aplican `RN-15`, `RN-24`, `RN-26` y `RN-30` (solo comercios activos, productos no archivados, recompensas activas sobre productos no archivados y reseñas publicadas, no borradas, con `redaction_version = REDACTION_VERSION` y `body_redacted IS NOT NULL`):
+  - `merchant_insights`: cantidad de reseñas visibles (`published_review_count`), promedios de subpuntajes, proporción de `would_return`, conteos de etiquetas de reseña, distribuciones de `occasion`/`meal_time`/`service_mode`, mediana de gasto por persona, espera típica, reseñas de los últimos 90 días, precios del menú disponible (mínimo, mediano, máximo), conteos por etiqueta alimentaria, categorías con platos disponibles, cantidad de recompensas activas y la recompensa más barata en sellos.
+  - `menu_item_insights`: etiquetas, disponibilidad, precio, `score_sum`, `review_count` y `adjusted_score` desde `menu_items` (`RN-14`/`RN-15`), más `recommend_rate` y `recent_comments_redacted` (hasta 2 `comment_redacted` recientes no vacíos de reseñas elegibles filtradas por `redaction_version`, `RN-42`).
+
+### `assistant_provider_state`
+
+Guarda el estado operativo de cada entrada (`<provider>:<model>`) de la cadena de proveedores de IA (`RN-44`, `#324`, migración `0011`) para que las pausas por cuota agotada y el contador diario de tokens sobrevivan a reinicios de Render sin tareas programadas.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `provider_key` | TEXT (3..160 caracteres) | No | Clave primaria con formato `<provider>:<model>` (por ejemplo `groq:openai/gpt-oss-120b`) |
+| `paused_until` | TIMESTAMPTZ | Sí | Instante hasta el cual el proveedor queda en pausa para esa entrada (`NULL` si está disponible) |
+| `pause_reason` | TEXT | Sí | Motivo de la pausa: `rate_limit_minute`, `rate_limit_daily` o `transient` (`CHECK ck_assistant_provider_state_pause_reason`) |
+| `tokens_used_today` | INTEGER (>= 0) | No | Tokens acumulados para el día `usage_day` (`CHECK ck_assistant_provider_state_tokens`) |
+| `usage_day` | DATE | No | Día **UTC** al que corresponde `tokens_used_today` (`RN-44`, excepción a `RN-40`); se reinicia automáticamente cuando entra una escritura de un día UTC posterior |
+| `updated_at` | TIMESTAMPTZ | No | Última actualización del estado |
+
+- No almacena preguntas, respuestas ni datos personales (`RN-42`).
+
+### `assistant_plan_cache`
+
+Almacena planes o especificaciones de búsqueda ya validadas para preguntas equivalentes (`RN-45`, `#326`, migración `0012`), evitando repetir la llamada de planificación al LLM mientras las herramientas siguen consultando la base en vivo (`RN-30`).
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID | No | Clave primaria (`pk_assistant_plan_cache`) |
+| `question_normalized` | TEXT (1..500 caracteres) | No | Pregunta anonimizada y normalizada (`uq_assistant_plan_cache_question`) |
+| `embedding` | VECTOR(384) | No | Embedding de consulta (`Xenova/multilingual-e5-small`, prefijo `query:`) con índice HNSW `ix_assistant_plan_cache_embedding` (`vector_cosine_ops`) |
+| `spec` | JSONB | No | Especificación o plan de búsqueda validado por el servidor |
+| `prompt_version` | TEXT (1..64 caracteres) | No | Versión del prompt de comprensión de la consulta que originó `spec` (prefijo `spec-v1-r<REDACTION_VERSION>-<hash>`, índice `ix_assistant_plan_cache_prompt_version`) |
+| `hits` | INTEGER (>= 0) | No | Cantidad de reutilizaciones de la entrada (`CHECK ck_assistant_plan_cache_hits`) |
+| `created_at` | TIMESTAMPTZ | No | Instante de creación de la entrada |
+| `last_used_at` | TIMESTAMPTZ | No | Último uso registrado; soporta el vencimiento y la poda (`ix_assistant_plan_cache_eviction` en `(last_used_at, hits)`) |
+
+- Solo almacena preguntas ya anonimizadas (`RN-42`), nunca preguntas originales, respuestas ni coordenadas/timestamps resueltos.
+- La invalidación por `prompt_version`, el vencimiento y el tope de filas se limpian en la próxima escritura, sin tareas programadas.
+
+### `assistant_memory_settings`
+
+Consentimiento del cliente para la memoria del asistente (`RN-43`, `#327`, migración `0014`). Sin fila, la memoria está apagada.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `customer_id` | UUID | No | Clave primaria y FK a `users` (`ON DELETE RESTRICT`); el cliente dueño de la decisión |
+| `enabled` | BOOLEAN (`DEFAULT false`) | No | Memoria activada; apagada por defecto |
+| `consented_at` | TIMESTAMPTZ | Sí | Cuándo la activó (`CHECK ck_assistant_memory_settings_consent`: `enabled` exige este dato) |
+| `updated_at` | TIMESTAMPTZ | No | Último cambio |
+
+### `assistant_memories`
+
+Memorias del cliente que el asistente puede aplicar a sus búsquedas (`RN-43`): preferencias con clave cerrada (`#327`, migración `0014`) y datos libres con embedding (`#328`, migración `0015`). Solo existen con la memoria activada; apagarla o darse de baja borra todas las filas del cliente.
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID | No | Clave primaria |
+| `customer_id` | UUID | No | FK a `users` (`ON DELETE RESTRICT`) |
+| `kind` | TEXT | No | `preference` (clave cerrada) o `fact` (dato libre, `#328`) (`ck_assistant_memories_kind`) |
+| `key` | TEXT | Sí | Clave cerrada: `diet`, `avoid`, `budget`, `area`, `likes_type`, `dislikes_type`, `occasion_default`. Obligatoria en `preference` y nula en `fact` (`ck_assistant_memories_key`) |
+| `value` | TEXT (1..60 en `preference`, 8..160 en `fact`) | No | En `preference`, valor validado contra el vocabulario del catálogo; en `fact`, la frase ya anonimizada (`ck_assistant_memories_value_length`) |
+| `polarity` | TEXT | No | `positive` o `negative` (`ck_assistant_memories_polarity`) |
+| `source` | TEXT | No | `explicit` (lo dijo el cliente) o `inferred` (`ck_assistant_memories_source`) |
+| `status` | TEXT | No | `active` o `pending`; lo deducido queda pendiente hasta repetirse otro día (`ck_assistant_memories_status`, `pending_inferred`) |
+| `confidence` | DOUBLE PRECISION (`DEFAULT 1`) | No | Entre 0 y 1 (`ck_assistant_memories_confidence`) |
+| `seen_count` | INTEGER (>= 1) | No | Cuántos días distintos se vio la preferencia (`ck_assistant_memories_seen_count`) |
+| `last_seen_day` | DATE | No | Último día de negocio en que se vio (`RN-40`) |
+| `last_used_at` | TIMESTAMPTZ | No | Última vez que se aplicó; define el vencimiento |
+| `expires_at` | TIMESTAMPTZ | No | `preference`: vence a los 90 días (explícita), 30 (inferida activa) o 14 (pendiente). `fact`: 180 días sin uso (explícito), 30 (deducido) o 14 (pendiente). `ck_assistant_memories_expires` exige `expires_at > created_at` |
+| `embedding` | VECTOR(384) | Sí | Solo `fact`: embedding del texto anonimizado con `multilingual-e5-small` (`ck_assistant_memories_fact_embedding`). Sin índice vectorial: la búsqueda es exacta y filtrada por `customer_id` |
+| `importance` | SMALLINT (1..3) | Sí | Solo `fact`: entra en el puntaje de retención (`ck_assistant_memories_importance`) |
+| `created_at`, `updated_at` | TIMESTAMPTZ | No | Alta y último cambio |
+
+- Índices únicos parciales (solo `kind = 'preference'`; los `fact` no tienen unicidad por valor): una fila activa por `(customer_id, key)` para `diet`, `budget`, `area` y `occasion_default` (`uq_assistant_memories_active_single`); una por `(customer_id, key, value)` para `avoid`, `likes_type` y `dislikes_type` (`uq_assistant_memories_active_multi`); y una pendiente por `(customer_id, key, value)` (`uq_assistant_memories_pending`). Más `ix_assistant_memories_customer_status` y `ix_assistant_memories_customer_expires`.
+- Tope de 20 preferencias por cliente y, aparte, de 20 datos libres (`fact`) por cliente, que borra el de menor puntaje; lo vencido y lo que sobra se limpia en la próxima escritura, sin tareas programadas.
+- Son datos sensibles cuando hay restricciones de salud (Ley 25.326): no se guardan conversaciones ni datos personales (`RN-42`), el cliente las ve y las borra desde `/api/v1/assistant/memories`.
+
+### `search_synonyms`
+
+Diccionario curado en base para normalización determinista de modismos argentinos y alias frecuentes hacia el vocabulario canónico del asistente (`#331`, migración `0013`).
+
+| Columna | Tipo | Nulo | Significado |
+|---|---|---|---|
+| `id` | UUID (`DEFAULT gen_random_uuid()`) | No | Identificador (`pk_search_synonyms`) |
+| `term` | TEXT (1..80 caracteres) | No | Expresión o modismo normalizado sin tildes y en minúsculas (`uq_search_synonyms_term`, `ck_search_synonyms_term_length`) |
+| `target_kind` | TEXT | No | Destino del mapeo (`ck_search_synonyms_target_kind`): `canonical_term`, `menu_item_tag`, `merchant_type`, `menu_category`, `service`, `payment_method`, `occasion`, `meal_time`, `service_mode`, `wait_time` o `review_tag` |
+| `target_value` | TEXT (1..80 caracteres) | No | Valor canónico de destino en `@cartio/shared`, categoría o término normalizado (`ck_search_synonyms_target_value_length`) |
+| `created_at` | TIMESTAMPTZ | No | Momento de alta |
+
+- Restricción única sobre `(term)` (`uq_search_synonyms_term`) e índice `ix_search_synonyms_target_kind` sobre `target_kind`.
+- El seed (`apps/api/src/modules/assistant/assistant-search-synonyms.catalog.ts`, re-exportado en `apps/api/src/db/seed/catalog/search-synonyms.ts`) carga 56 mapeos curados; no almacena datos personales ni entradas de usuarios (`RN-42`).
 
 ## Políticas referenciales
 
@@ -391,6 +494,8 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
-| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, Groq recibe las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
-| `assistant_queries.question`, `.answer` | Personal | La pregunta se envía a Groq; las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
+| Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, los proveedores de IA reciben las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
+| `assistant_queries.question`, `.answer` | Personal | La pregunta ya anonimizada (`RN-42`) se envía a los proveedores activos de la cadena (`RN-44`, excluyendo los que entrenan si hay contexto); las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
+| `assistant_plan_cache.question_normalized`, `.embedding` | Personal | Almacena únicamente preguntas independientes ya anonimizadas (`RN-42`, `RN-45`); cualquier cambio de `REDACTION_VERSION` invalida las filas previas y la poda al escribir elimina entradas vencidas (30 días) o fuera de tope |
+| `assistant_memories.value`, `assistant_memory_settings` | Sensible | Preferencias del cliente, que pueden revelar restricciones de salud (Ley 25.326). Solo existen con la memoria activada por el cliente (`RN-43`); se borran al apagarla o al darse de baja, no se loguean (los logs llevan motivos y cantidades) y con la memoria activada no se envían a proveedores que entrenan con los datos |
 | Reseñas y fotos | Pública | Se muestran con el nombre de pila del autor |
