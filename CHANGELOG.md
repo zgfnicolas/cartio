@@ -6,6 +6,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ### Agregado
 - Etiqueta con el rol de la sesión (`#369`, RN-27): Cliente, Dueño, Empleado o Admin, junto al avatar y en el perfil; la de dueño y la de empleado llevan a su panel o al Modo caja.
+- La tarjeta del mapa muestra el rango de precio del comercio (`#372`).
 
 ### Corregido
 - La tarjeta y la ficha del comercio muestran cuánto significa el rango de precio (por ejemplo, "$$ hasta $15.000 por persona"), no solo los signos.

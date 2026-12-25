@@ -287,7 +287,7 @@ El cartón de sellos es la pieza más importante de Cartio: muestra de un vistaz
 Los marcadores de la vista mapa son las mismas piezas de cartón que el resto de la app: círculo con borde de tinta y el logo o iniciales del comercio adentro.
 
 - Normal: círculo de 40 px, borde `stroke`, `shadow-sm`, logo sobre `paper` o iniciales sobre el tinte por comercio (`orange-soft` o `blue-soft`).
-- Seleccionado: círculo `orange` de 52 px con `stroke-thick` (`p-1` cuando tiene logo para dejar visible el aro naranja) y `shadow-md`; abre una tarjeta flotante abajo del mapa con nombre, tipo, distancia, puntaje o "Nuevo", estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+- Seleccionado: círculo `orange` de 52 px con `stroke-thick` (`p-1` cuando tiene logo para dejar visible el aro naranja) y `shadow-md`; abre una tarjeta flotante abajo del mapa con nombre, tipo, distancia, rango de precio (signos y referencia por persona), puntaje o "Nuevo", estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
 - Grupo (al alejar el zoom): círculo `blue` de 44 px con la cantidad de comercios en `mono` negrita blanco.
 - Ubicación del cliente: punto `blue` con aro `paper` y contorno de tinta.
 - Implementación: `L.divIcon` de Leaflet con HTML propio y las mismas clases de Tailwind (sin `style` inline, respetando la CSP); los grupos con `react-leaflet-cluster` y su `iconCreateFunction`.
