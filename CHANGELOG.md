@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Cambiado
+- Todos los platos del seed tienen descripción (`#370`, RN-30). Se ve en cada entorno después de volver a correr el seed y el backfill de embeddings.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado
