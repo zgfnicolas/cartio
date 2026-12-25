@@ -87,6 +87,8 @@ describe('/demo', screenTimeout, () => {
     screen.getByRole('heading', { level: 1, name: 'Probá Cartio en un clic' });
     expect(screen.getAllByRole('button', { name: /Entrar como/ })).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /administrador/ })).toBeNull();
+    const adminLogin = screen.getByRole('link', { name: 'ingresá con la cuenta de admin' });
+    expect(adminLogin.getAttribute('href')).toBe('/ingresar');
     await expectNoAxeViolations(container);
   });
 

@@ -217,7 +217,7 @@ Solo el admin desactiva o reactiva un comercio. Mientras está desactivado:
 - **Al reactivarlo,** vuelve la operación. Los canjes cancelados no se restituyen, y los sellos siguieron venciendo durante la desactivación.
 
 ### RN-27 — Roles excluyentes
-Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administrador modera y da de alta comercios, pero no suma sellos, no canjea, no reseña, no denuncia ni usa el asistente. **Tampoco puede ser dueño ni empleado** de un comercio: el alta, la transferencia y la búsqueda de empleados rechazan a un administrador. Un cliente puede ser, además, dueño o empleado de comercios.
+Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administrador modera y da de alta comercios, pero no suma sellos, no canjea, no reseña, no denuncia ni usa el asistente. **Tampoco puede ser dueño ni empleado** de un comercio: el alta, la transferencia y la búsqueda de empleados rechazan a un administrador. Un cliente puede ser, además, dueño o empleado de comercios. El administrador tampoco tiene acceso rápido de demo: entra solo con su contraseña (#368).
 
 ## Asistente de IA
 

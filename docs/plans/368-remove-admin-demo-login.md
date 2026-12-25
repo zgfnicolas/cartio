@@ -11,6 +11,19 @@ Con `DEMO_MODE=true`, cualquiera entraba como admin sin contraseña: podía desa
 ## Fases
 Una sola: esquema compartido, servicio, pantalla, tests y documentación.
 
+## Entrega
+Sale como hotfix `v0.2.0-beta.8` (rama desde `main`, PR a `main` y después de `main` a `develop`), porque la demo pública está expuesta.
+
+## Después del despliegue
+Las sesiones de admin que la demo ya emitió siguen vivas hasta vencer (`REFRESH_TOKEN_TTL_DAYS`, 7 días). En cada base que tuvo `DEMO_MODE=true`, una persona corre una de estas dos opciones:
+- **Volver a correr el seed** (recomendada): cierra las sesiones y deshace lo tocado como admin. Borra todo lo cargado a mano y no se puede revertir sin backup.
+- **Revocar solo las sesiones de admin**, si hay datos que conservar. No deshace los cambios; hay que revisarlos aparte.
+  ```sql
+  UPDATE sessions SET revoked_at = now()
+  FROM users
+  WHERE sessions.user_id = users.id AND users.role = 'admin' AND sessions.revoked_at IS NULL;
+  ```
+
 ## Verificación
 Lint de lo cambiado, typecheck de `api`, `web` y `shared`, tests del shared, de auth y de la web afectados.
 
