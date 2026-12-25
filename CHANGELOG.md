@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Corregido
+- La tarjeta y la ficha del comercio muestran cuánto significa el rango de precio (por ejemplo, "$$ hasta $15.000 por persona"), no solo los signos.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado

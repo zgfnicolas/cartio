@@ -90,7 +90,7 @@ Dos opciones en una caja con borde `stroke` y radio `radius-md`; la activa va en
 
 La de `09a-listado-mobile`, `02-home-mobile` y `11a-favoritos-mobile`. Es una tarjeta `paper` baja, **sin portada**:
 
-1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia · precio" en `body-sm` `ink-muted` ("Cafetería · 350 m · $$").
+1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia · precio" en `body-sm` `ink-muted`, con la referencia en pesos junto a los signos ("Cafetería · 350 m · $$ hasta $15.000 por persona"; el tablero muestra solo los signos).
 2. En el listado, el **corazón de favorito** arriba a la derecha (44 px de área, `aria-label` "Agregar a favoritos" / "Quitar de favoritos"). Marcado: corazón relleno `orange`. Sin marcar: corazón de trazo `ink`.
 3. Una fila de badges: estado de apertura (`Abierto ahora` / `Cerrado`) y, si el comercio tiene recompensas activas con producto no archivado (`RN-26`), su recompensa destacada de menor costo en `lime` con ícono de regalo (`"N sellos · <recompensa>"`, [#296](https://github.com/zgfnicolas/cartio/issues/296)).
 4. Una línea `line-muted` y debajo: la estrella `mustard` con la Puntuación y la cantidad de reseñas ("★ 4,6 (38)") o el badge "Nuevo"; a la derecha, los sellos del cliente en `mono-sm` ("5/8 sellos", "Sin sellos") o el badge `lime` "Recompensa lista".
