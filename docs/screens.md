@@ -286,7 +286,7 @@ Cada marcador es un botón con el nombre del comercio en un texto accesible (`"C
 1. Encabezado sobre la portada: "←" a la izquierda y el botón Secundario "Favorito" con corazón a la derecha (`aria-label` "Agregar a favoritos").
 2. **Portada** a todo el ancho, de unos 150 px de alto.
 3. `h1` con el nombre del comercio.
-4. Fila: badge de tipo, badge de precio ("$$") y "★ 4,6 (38 reseñas)".
+4. Fila: badge de tipo, badge de precio ("$$ hasta $15.000 por persona"; el tablero muestra solo los signos) y "★ 4,6 (38 reseñas)".
 5. Datos en `body-sm`: dirección; "● **Abierto** · hoy de 7:30 a 21:00"; servicios ("Para llevar · Wi-Fi · Mesas afuera"); medios de pago ("Efectivo · Débito · Crédito · Transferencia o QR").
 6. Acciones: "Cómo llegar" (Azul, HU-05) y "Llamar" (Secundario).
 7. Barra segmentada "Menú | Reseñas (38)" a todo el ancho; en el tablero está activa "Reseñas".
