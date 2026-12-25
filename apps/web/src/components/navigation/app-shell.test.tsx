@@ -348,6 +348,50 @@ describe('AppShell', () => {
   });
 });
 
+describe('AppShell: rol de la sesión (#369)', () => {
+  function spyMemberships(items: { role: 'owner' | 'staff' }[] = []) {
+    const spy = vi.fn(() =>
+      HttpResponse.json({
+        items: items.map(({ role }) => ({
+          merchantId: '0b6c5a1e-8f4e-4a57-9a3b-2c1d4e5f6a7b',
+          name: 'Café Aurora',
+          role,
+          active: true,
+        })),
+      }),
+    );
+    server.use(http.get(apiUrl('/me/merchant-memberships'), spy));
+    return spy;
+  }
+
+  it('el rol de las membresías llega a la barra: el dueño tiene el acceso al panel', async () => {
+    spyMemberships([{ role: 'owner' }]);
+    renderSignedInAt('/');
+
+    const link = await screen.findByRole('link', {
+      name: 'Dueño: ir al panel del dueño',
+      hidden: true,
+    });
+    expect(link.getAttribute('href')).toBe('/panel');
+  });
+
+  it('rn27 el admin se etiqueta como Admin y no se le piden las membresías', async () => {
+    const spy = spyMemberships();
+    renderSignedInAt('/', buildProfile({ role: 'admin' }));
+
+    expect(await screen.findByText('Admin')).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('rn22 a un cliente sin verificar no se le piden las membresías', async () => {
+    const spy = spyMemberships();
+    renderSignedInAt('/', buildProfile({ emailVerified: false }));
+
+    expect(await screen.findByText('Cliente')).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
 describe('isFlowRoute', () => {
   it('es verdadero en Escanear y Mi QR, y en lo que cuelga de ellos', () => {
     expect(isFlowRoute('/escanear')).toBe(true);
