@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- La tarjeta del mapa muestra el rango de precio del comercio (`#372`).
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado

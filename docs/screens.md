@@ -266,7 +266,7 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 2. Mapa de OpenStreetMap a todo el ancho, con su estilo por defecto y "© OpenStreetMap" abajo a la derecha.
 3. [Marcadores de `design.md`](design.md#marcador-del-mapa): comercios como círculos `paper` de 40 px con iniciales; el seleccionado en `orange` de 52 px; un grupo en `blue` con la cantidad ("4"); la ubicación del cliente como punto `blue` con aro.
 4. Botón cuadrado arriba a la derecha con ícono de mira (`aria-label` "Centrar en mi ubicación").
-5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · ★ 4,6 (38)" (o "Nuevo"), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · $$ hasta $15.000 por persona · ★ 4,6 (38)" (o "Nuevo"; el tablero no dibuja el precio), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
 6. Barra inferior del cliente.
 
 Cada marcador es un botón con el nombre del comercio en un texto accesible (`"Cafetería Andén — Centro"` o `", seleccionado"`; el grupo, `"4 comercios"`).

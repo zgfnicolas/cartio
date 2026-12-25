@@ -8,7 +8,12 @@ import { useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { MERCHANT_TYPE_LABELS } from '@/lib/merchant-labels';
+import {
+  formatPriceRange,
+  formatPriceRangeLabel,
+  MERCHANT_TYPE_LABELS,
+  PRICE_RANGE_REFERENCES,
+} from '@/lib/merchant-labels';
 import { buildDirectionsHref, formatScore } from '@/lib/merchant-profile/format';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 import { distanceMetersBetween } from '@/lib/merchants/map';
@@ -61,6 +66,16 @@ export function MerchantMapCard({ pin, userLocation, onClose }: MerchantMapCardP
                 </span>
               </>
             )}
+            <span aria-hidden="true">·</span>
+            <span>
+              <span aria-hidden="true">
+                <span className="font-mono font-bold text-ink">
+                  {formatPriceRange(pin.priceRange)}
+                </span>{' '}
+                {PRICE_RANGE_REFERENCES[pin.priceRange]} por persona
+              </span>
+              <span className="sr-only">{formatPriceRangeLabel(pin.priceRange)}</span>
+            </span>
             <span aria-hidden="true">·</span>
             {hasScore && pin.averageScore !== null ? (
               <span className="inline-flex items-center gap-1 font-sans font-semibold text-ink">
