@@ -7,6 +7,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ### Cambiado
 - Todos los platos del seed tienen descripción (`#370`, RN-30). Se ve en cada entorno después de volver a correr el seed y el backfill de embeddings.
 
+## [0.2.0-beta.8] - 2026-12-25
+
+### Seguridad
+- El acceso rápido de demo ya no permite entrar como administrador (`#368`, RN-27): `POST /api/v1/auth/demo-login` responde 400 a `role: 'admin'` y `/demo` muestra solo cliente, dueño y empleado.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado
