@@ -7,6 +7,11 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ### Agregado
 - Etiqueta con el rol de la sesión (`#369`, RN-27): Cliente, Dueño, Empleado o Admin, junto al avatar y en el perfil; la de dueño y la de empleado llevan a su panel o al Modo caja.
 
+## [0.2.0-beta.8] - 2026-12-25
+
+### Seguridad
+- El acceso rápido de demo ya no permite entrar como administrador (`#368`, RN-27): `POST /api/v1/auth/demo-login` responde 400 a `role: 'admin'` y `/demo` muestra solo cliente, dueño y empleado.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado

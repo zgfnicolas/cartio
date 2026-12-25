@@ -15,7 +15,6 @@ const DEMO_ACCOUNT_EMAILS: Readonly<Record<DemoRole, string>> = {
   customer: 'ana@cartio-demo.invalid',
   staff: 'bruno@cartio-demo.invalid',
   owner: 'carla@cartio-demo.invalid',
-  admin: 'admin@cartio-demo.invalid',
 };
 
 type AuthSessionErrorCode =
@@ -113,9 +112,9 @@ export function createAuthSessionsService({
       return repository.transaction(async (tx) => {
         // RN-23: solo usuarios activos (sin baja), bloqueados antes de emitir la sesión.
         const user = await tx.lockActiveUser(candidate.id);
-        // RN-27: el rol global del administrador queda aislado de las cuentas de cliente/comercio.
-        const expectedGlobalRole = role === 'admin' ? 'admin' : 'customer';
-        if (!user || user.role !== expectedGlobalRole) {
+        // RN-27: el acceso de demo nunca emite una sesión de administrador, que tiene poder sobre
+        // todos los comercios y reseñas; solo entran cuentas con rol global de cliente.
+        if (!user || user.role !== 'customer') {
           throw new AuthSessionError('demo_account_unavailable');
         }
         const createdAt = now();
