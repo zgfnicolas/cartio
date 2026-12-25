@@ -81,6 +81,7 @@ describe('POST /api/v1/auth/demo-login', () => {
 
   it.each([
     ['rol fuera de lista', { role: 'superadmin' }],
+    ['rol admin (RN-27)', { role: 'admin' }],
     ['campo extra email', { role: 'customer', email: 'otro@example.test' }],
     ['cuerpo vacío', {}],
   ])('rechaza con 400 %s sin invocar al servicio (#290)', async (_name, body) => {
@@ -99,7 +100,7 @@ describe('POST /api/v1/auth/demo-login', () => {
     mock.demoLogin.mockRejectedValueOnce(new AuthSessionError('demo_account_unavailable'));
     const { http } = setup({ demoMode: true, mock });
 
-    const response = await http.post(endpoint).send({ role: 'admin' });
+    const response = await http.post(endpoint).send({ role: 'owner' });
 
     expect(response.status).toBe(503);
     expect(response.headers['content-type']).toMatch(/application\/problem\+json/);

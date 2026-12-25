@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Seguridad
+- El acceso rápido de demo ya no permite entrar como administrador (`#368`, RN-27): `POST /api/v1/auth/demo-login` responde 400 a `role: 'admin'` y `/demo` muestra solo cliente, dueño y empleado.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado

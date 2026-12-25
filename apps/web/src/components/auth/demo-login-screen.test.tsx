@@ -63,7 +63,6 @@ describe('/demo', screenTimeout, () => {
     ['customer', 'Entrar como cliente', '/'],
     ['owner', 'Entrar como dueño', '/panel'],
     ['staff', 'Entrar como empleado', '/caja'],
-    ['admin', 'Entrar como administrador', '/admin/comercios'],
   ])(
     'permite ingresar como %s, guarda la sesión y redirige a %s (#290)',
     async (role, buttonLabel, expectedDestination) => {
@@ -81,12 +80,13 @@ describe('/demo', screenTimeout, () => {
     },
   );
 
-  it('muestra las cuatro tarjetas accesibles cuando el modo demo está habilitado (#290)', async () => {
+  it('muestra las tres tarjetas accesibles, sin administrador, cuando el modo demo está habilitado (#290)', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     const { container } = renderWithSession(<DemoPage />);
 
     screen.getByRole('heading', { level: 1, name: 'Probá Cartio en un clic' });
-    expect(screen.getAllByRole('button', { name: /Entrar como/ })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /Entrar como/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /administrador/ })).toBeNull();
     await expectNoAxeViolations(container);
   });
 
@@ -136,14 +136,12 @@ describe('/demo', screenTimeout, () => {
     const customerButton = screen.getByRole('button', { name: 'Entrar como cliente' });
     const ownerButton = screen.getByRole('button', { name: 'Entrar como dueño' });
     const staffButton = screen.getByRole('button', { name: 'Entrar como empleado' });
-    const adminButton = screen.getByRole('button', { name: 'Entrar como administrador' });
 
     try {
       await user.click(customerButton);
       await waitFor(() => expect(customerButton.getAttribute('aria-busy')).toBe('true'));
       expect(ownerButton.hasAttribute('disabled')).toBe(true);
       expect(staffButton.hasAttribute('disabled')).toBe(true);
-      expect(adminButton.hasAttribute('disabled')).toBe(true);
 
       await user.click(customerButton);
       expect(bodies).toHaveLength(1);

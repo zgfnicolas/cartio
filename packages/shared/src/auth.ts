@@ -48,7 +48,7 @@ export const loginRequestSchema = z.strictObject({
 
 export const sessionResponseSchema = z.strictObject({ accessToken: z.string().min(1) });
 
-export const DEMO_ROLES = ['customer', 'staff', 'owner', 'admin'] as const;
+export const DEMO_ROLES = ['customer', 'staff', 'owner'] as const;
 export const demoRoleSchema = z.enum(DEMO_ROLES);
 export type DemoRole = z.infer<typeof demoRoleSchema>;
 
