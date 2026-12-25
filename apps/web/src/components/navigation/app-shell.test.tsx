@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cashierPath, routes } from '@/lib/routes';
@@ -55,7 +55,11 @@ function renderSignedInAt(pathname: string, profile = buildProfile()) {
 
 beforeEach(() => {
   navigation.pathname = '/';
-  server.use(http.post(apiUrl('/auth/refresh'), () => problem(401, 'unauthenticated')));
+  server.use(
+    http.post(apiUrl('/auth/refresh'), () => problem(401, 'unauthenticated')),
+    // La etiqueta de rol (#369) pide las membresías de un cliente verificado.
+    http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })),
+  );
 });
 
 afterEach(() => {

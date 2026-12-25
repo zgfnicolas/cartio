@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Etiqueta con el rol de la sesión (`#369`, RN-27): Cliente, Dueño, Empleado o Admin, junto al avatar y en el perfil; la de dueño y la de empleado llevan a su panel o al Modo caja.
+
 ## [0.2.0-beta.7] - 2026-12-24
 
 ### Agregado

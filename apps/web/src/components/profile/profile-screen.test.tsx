@@ -546,3 +546,21 @@ describe('/perfil: quitar la foto', screenTimeout, () => {
     await expectNoAxeViolations(container.ownerDocument.body);
   });
 });
+
+describe('/perfil: rol de la sesión (#369)', screenTimeout, () => {
+  it('muestra Dueño en la tarjeta, con acceso al panel', async () => {
+    serveMe();
+    server.use(
+      http.get(apiUrl('/me/merchant-memberships'), () =>
+        HttpResponse.json({
+          items: [{ merchantId: userId, name: 'Café Aurora', role: 'owner', active: true }],
+        }),
+      ),
+    );
+    renderProfile();
+
+    const card = await screen.findByRole('region', { name: 'Ana' });
+    const link = await within(card).findByRole('link', { name: 'Dueño: ir al panel del dueño' });
+    expect(link.getAttribute('href')).toBe('/panel');
+  });
+});
