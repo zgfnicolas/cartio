@@ -9,6 +9,7 @@ import { EmailVerificationNotice } from '@/components/auth/email-verification-no
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { navigationAudiencesFor, navigationFor } from '@/lib/navigation/destinations';
+import { useSessionRole } from '@/lib/navigation/use-session-role';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +83,8 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { status } = useSession();
   const user = useCurrentUser();
+  // Sin barras (paneles, ingreso) no se piden las membresías.
+  const sessionRole = useSessionRole(hasNavigation(pathname) ? user.data : undefined);
 
   if (!hasNavigation(pathname)) return <>{children}</>;
 
@@ -111,6 +114,7 @@ function Shell({ children }: { children: ReactNode }) {
           account={account}
           user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
           userFailed={user.isError}
+          sessionRole={sessionRole}
         />
       </div>
       {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}

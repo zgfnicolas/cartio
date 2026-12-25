@@ -10,6 +10,7 @@ import {
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
   formatPriceRangeLabel,
+  PRICE_RANGE_REFERENCES,
 } from '@/lib/merchant-labels';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 import { merchantPath } from '@/lib/routes';
@@ -82,8 +83,13 @@ export function MerchantCard({
                 </>
               )}
               <Dot />
-              <span className="font-mono text-xs font-bold text-ink">
-                <span aria-hidden="true">{formatPriceRange(merchant.priceRange)}</span>
+              <span>
+                <span aria-hidden="true">
+                  <span className="font-mono text-xs font-bold text-ink">
+                    {formatPriceRange(merchant.priceRange)}
+                  </span>{' '}
+                  {PRICE_RANGE_REFERENCES[merchant.priceRange]} por persona
+                </span>
                 <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
               </span>
             </p>
