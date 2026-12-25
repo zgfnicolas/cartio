@@ -1,10 +1,12 @@
 import Link from 'next/link';
 
+import { RoleBadge } from '@/components/profile/role-badge';
 import { UserAvatar } from '@/components/profile/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isDemoModeEnabled } from '@/lib/demo-mode';
 import type { NavigationAccount, NavigationItem } from '@/lib/navigation/destinations';
+import type { SessionRole } from '@/lib/navigation/session-role';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +24,8 @@ export type TopNavProps = {
   user: TopNavUser | undefined;
   /** `GET /me` falló: sin nombre ni foto, la cuenta queda como un enlace "Perfil" y no como esqueleto. */
   userFailed?: boolean;
+  /** Rol de la sesión (#369); `undefined` mientras no se sabe. */
+  sessionRole?: SessionRole | undefined;
 };
 
 function AccountSlot({
@@ -78,7 +82,7 @@ function AccountSlot({
       // Incluye el nombre visible, así el control por voz lo encuentra diciendo lo que se ve.
       aria-label={`Tu perfil: ${user.name}`}
       className={cn(
-        'inline-flex min-h-11 max-w-56 items-center gap-2 rounded-md border-2 px-2',
+        'inline-flex min-h-11 max-w-56 min-w-0 items-center gap-2 rounded-md border-2 px-2',
         'font-sans text-sm font-semibold text-ink no-underline',
         account.current ? 'border-ink bg-blue-soft' : 'border-transparent',
       )}
@@ -94,7 +98,7 @@ function AccountSlot({
  * `md`, la barra superior del cliente: logo, destinos centrados con el actual subrayado en
  * `orange` y la cuenta a la derecha (docs/screens.md › Navegación).
  */
-export function TopNav({ items, account, user, userFailed = false }: TopNavProps) {
+export function TopNav({ items, account, user, userFailed = false, sessionRole }: TopNavProps) {
   return (
     <header className="border-b-2 border-ink bg-paper">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4 md:h-18">
@@ -118,7 +122,8 @@ export function TopNav({ items, account, user, userFailed = false }: TopNavProps
             ))}
           </ul>
         </nav>
-        <div className="ml-auto hidden md:flex">
+        <div className="ml-auto hidden min-w-0 items-center gap-2 md:flex">
+          {account.kind === 'user' && user && sessionRole && <RoleBadge role={sessionRole} />}
           <AccountSlot account={account} user={user} userFailed={userFailed} />
         </div>
       </div>
