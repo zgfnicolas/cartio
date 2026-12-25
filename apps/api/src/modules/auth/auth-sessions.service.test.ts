@@ -1,3 +1,4 @@
+import { DEMO_ROLES } from '@cartio/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccessTokenPrincipal } from '../../lib/access-token.ts';
 import type { AuthSessionsRepository, AuthSessionTransaction } from './auth-sessions.repository.ts';
@@ -145,7 +146,6 @@ describe('servicio de sesiones', () => {
     ['customer', 'ana@cartio-demo.invalid', 'customer'],
     ['staff', 'bruno@cartio-demo.invalid', 'customer'],
     ['owner', 'carla@cartio-demo.invalid', 'customer'],
-    ['admin', 'admin@cartio-demo.invalid', 'admin'],
   ] as const)(
     'resuelve el rol %s al correo fijo %s sin verificar contraseña (#290)',
     async (role, expectedEmail, expectedGlobalRole) => {
@@ -189,22 +189,30 @@ describe('servicio de sesiones', () => {
       code: 'demo_account_unavailable',
     });
 
-    const wrongAdminRole = setup({ demoMode: true });
-    await expect(wrongAdminRole.service.demoLogin({ role: 'admin' })).rejects.toMatchObject({
-      code: 'demo_account_unavailable',
-    });
-    expect(wrongAdminRole.tx.insertSession).not.toHaveBeenCalled();
-
     const adminUser = { ...user, role: 'admin' as const, emailVerifiedAt: now };
-    for (const nonAdminRole of ['customer', 'staff', 'owner'] as const) {
+    for (const demoRole of ['customer', 'staff', 'owner'] as const) {
       const wrongCustomerRole = setup({ demoMode: true });
       wrongCustomerRole.findActiveUserByEmail.mockResolvedValueOnce(adminUser);
       wrongCustomerRole.tx.lockActiveUser.mockResolvedValueOnce(adminUser);
-      await expect(
-        wrongCustomerRole.service.demoLogin({ role: nonAdminRole }),
-      ).rejects.toMatchObject({ code: 'demo_account_unavailable' });
+      await expect(wrongCustomerRole.service.demoLogin({ role: demoRole })).rejects.toMatchObject({
+        code: 'demo_account_unavailable',
+      });
       expect(wrongCustomerRole.tx.insertSession).not.toHaveBeenCalled();
     }
+  });
+
+  it('rn27 el acceso de demo nunca emite una sesión de admin', async () => {
+    const { service, tx, findActiveUserByEmail } = setup({ demoMode: true });
+    const adminUser = { ...user, role: 'admin' as const, emailVerifiedAt: now };
+    findActiveUserByEmail.mockResolvedValue(adminUser);
+    tx.lockActiveUser.mockResolvedValue(adminUser);
+
+    for (const role of DEMO_ROLES) {
+      await expect(service.demoLogin({ role })).rejects.toMatchObject({
+        code: 'demo_account_unavailable',
+      });
+    }
+    expect(tx.insertSession).not.toHaveBeenCalled();
   });
 
   it('rn22 emite emailVerified en false si la cuenta de demo no tiene email verificado (#290)', async () => {

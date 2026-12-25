@@ -2,7 +2,7 @@
 
 import type { DemoRole } from '@cartio/shared';
 import { useMutation } from '@tanstack/react-query';
-import { QrCode, ShieldCheck, Store, User, type LucideIcon } from 'lucide-react';
+import { QrCode, Store, User, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -56,20 +56,10 @@ const demoRoleOptions: readonly DemoRoleOption[] = [
     destination: routes.cashier,
     Icon: QrCode,
   },
-  {
-    role: 'admin',
-    title: 'Administrador',
-    description:
-      'Gestioná el alta y estado de los comercios de la plataforma y moderá las reseñas denunciadas.',
-    actionLabel: 'Entrar como administrador',
-    variant: 'secondary',
-    destination: routes.adminMerchants,
-    Icon: ShieldCheck,
-  },
 ];
 
 /**
- * Pantalla `/demo` (#290): permite entrar en un clic con una de las 4 cuentas fijas del seed sin
+ * Pantalla `/demo` (#290): permite entrar en un clic con una de las 3 cuentas fijas del seed sin
  * exponer contraseñas. Si `NEXT_PUBLIC_DEMO_MODE` no es `true`, bloquea el acceso y guía al ingreso.
  */
 export function DemoLoginScreen() {
@@ -168,6 +158,15 @@ export function DemoLoginScreen() {
           );
         })}
       </div>
+
+      <p className="text-ink-muted">
+        El panel de administración no está en el acceso rápido: modera comercios y reseñas de todos.
+        Para verlo,{' '}
+        <Link href={routes.login} className="font-semibold text-blue underline underline-offset-4">
+          ingresá con la cuenta de admin
+        </Link>
+        .
+      </p>
     </div>
   );
 }
