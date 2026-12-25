@@ -6,6 +6,7 @@ export {
   MERCHANT_TYPE_LABELS,
   formatPriceRange,
   formatPriceRangeLabel,
+  PRICE_RANGE_REFERENCES,
   type MenuItemTag,
   type MerchantPriceRange,
   type MerchantType,
