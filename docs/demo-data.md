@@ -24,7 +24,7 @@ En una base local, si no se define `ADMIN_SEED_PASSWORD`, el admin usa la de dem
 
 El formato del email es siempre `<usuario>@cartio-demo.invalid`; las cuentas de los guiones llevan el nombre corto (`ana@`, `bruno@`, `carla@`, `admin@`) y el resto, `nombre.apellido@`.
 
-> **Acceso rápido en un clic (#290):** cuando el entorno habilita `DEMO_MODE=true` en la API y `NEXT_PUBLIC_DEMO_MODE=true` en la web (apagados por defecto), se puede entrar sin contraseña con cualquiera de esas cuatro cuentas (`ana@`, `carla@`, `bruno@`, `admin@`) desde `/demo`.
+> **Acceso rápido en un clic (#290):** cuando el entorno habilita `DEMO_MODE=true` en la API y `NEXT_PUBLIC_DEMO_MODE=true` en la web (apagados por defecto), se puede entrar sin contraseña con las cuentas `ana@`, `carla@` y `bruno@` desde `/demo`. El admin queda afuera a propósito (#368, RN-27): modera comercios y reseñas de todos, así que entra solo con su contraseña desde `/ingresar`.
 
 ## Cuentas para empezar
 
