@@ -18,6 +18,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 beforeEach(() => {
   server.use(
     http.get(apiUrl('/merchants'), () => HttpResponse.json({ items: [], nextCursor: null })),
+    // La etiqueta de rol (#369) pide las membresías de un cliente verificado.
+    http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })),
     http.get(apiUrl('/me/favorites'), () =>
       HttpResponse.json(favoriteListResponseSchema.parse({ items: [] })),
     ),

@@ -64,4 +64,26 @@ describe('TopNav', () => {
     expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     await expectNoAxeViolations(container);
   });
+
+  it('muestra la etiqueta del rol, y la de dueño lleva al panel (#369)', async () => {
+    const account = { kind: 'user', href: routes.profile, current: false } as const;
+    const user = { name: 'Carla Medina', photoUrl: null };
+    const { container, rerender } = render(
+      <TopNav items={baseItems} account={account} user={user} sessionRole="customer" />,
+    );
+    screen.getByText('Cliente');
+    expect(screen.queryByRole('link', { name: /ir al/ })).toBeNull();
+
+    rerender(<TopNav items={baseItems} account={account} user={user} sessionRole="owner" />);
+    const panel = screen.getByRole('link', { name: 'Dueño: ir al panel del dueño' });
+    expect(panel.getAttribute('href')).toBe(routes.ownerPanel);
+    await expectNoAxeViolations(container);
+
+    rerender(<TopNav items={baseItems} account={account} user={user} sessionRole="staff" />);
+    const cashier = screen.getByRole('link', { name: 'Empleado: ir al Modo caja' });
+    expect(cashier.getAttribute('href')).toBe(routes.cashier);
+
+    rerender(<TopNav items={baseItems} account={account} user={user} />);
+    expect(screen.queryByText(/Cliente|Dueño|Empleado|Admin/)).toBeNull();
+  });
 });

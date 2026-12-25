@@ -13,12 +13,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
+import { useSessionRole } from '@/lib/navigation/use-session-role';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
 import { AssistantMemorySection } from './assistant-memory-section';
 import { ProfileNameForm } from './profile-name-form';
 import { ProfilePhoto } from './profile-photo';
+import { RoleBadge } from './role-badge';
 
 export type ProfileScreenProps = {
   /** Reduce la foto antes de subirla. En los tests, un doble: jsdom no tiene canvas. */
@@ -114,6 +116,7 @@ function LogoutButton() {
 function ProfileContent({ prepareImage }: ProfileScreenProps) {
   const user = useCurrentUser();
   const profile = user.data;
+  const sessionRole = useSessionRole(profile);
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6 sm:max-w-160 sm:py-8 lg:max-w-5xl">
@@ -124,7 +127,11 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
         // datos, los accesos y la sesión. En el celular y la tablet, todo en una columna.
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
           <div className="lg:sticky lg:top-4">
-            <ProfilePhoto profile={profile} prepareImage={prepareImage} />
+            <ProfilePhoto
+              profile={profile}
+              prepareImage={prepareImage}
+              roleBadge={sessionRole && <RoleBadge role={sessionRole} />}
+            />
           </div>
           <div className="flex flex-col gap-6 lg:max-w-2xl">
             <ProfileNameForm profile={profile} />
