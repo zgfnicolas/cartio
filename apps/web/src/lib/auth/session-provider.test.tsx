@@ -235,7 +235,7 @@ describe('demoLogin (#290)', () => {
     tab.queryClient.setQueryData(['me'], { name: 'Ana' });
 
     await act(async () => {
-      await expect(result.current.demoLogin({ role: 'admin' })).rejects.toMatchObject({
+      await expect(result.current.demoLogin({ role: 'staff' })).rejects.toMatchObject({
         status: 503,
         code: 'demo_account_unavailable',
       });

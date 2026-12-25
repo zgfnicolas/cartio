@@ -57,7 +57,7 @@ MVP completo y desplegado, en versión beta: la última publicada es `v0.2.0-bet
 
 - **Producción:** https://cartio-ar.vercel.app (web en Vercel, API en Render y base en Supabase, todo en planes gratuitos).
 - **Prueba:** https://cartio-dev.vercel.app, que sigue a la rama `develop`.
-- **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño de comercio, empleado (Modo caja) o administrador. Los usuarios de demo y qué probar con cada uno están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
+- **Demo:** los datos son ficticios (30 comercios de Corrientes capital, con menús, sellos y reseñas). Con el acceso rápido habilitado, `/demo` entra en un clic como cliente, dueño de comercio o empleado (Modo caja); el administrador entra solo con su contraseña. Los usuarios de demo y qué probar con cada uno están en [docs/demo-data.md](docs/demo-data.md), y el recorrido completo, en [docs/demo-script.md](docs/demo-script.md).
 - **Servidor y navegador:** los listados y la ficha se piden en el servidor, las rutas con sesión se protegen en `proxy.ts` y los formularios públicos usan Server Actions con `useActionState`; las pantallas con sesión corren en el navegador porque el access token vive en memoria. Detalle y números en [apps/web/README.md](apps/web/README.md#qué-corre-en-el-servidor-y-qué-en-el-navegador).
 - **Primera carga:** la API en el plan gratuito de Render se duerme sin uso y puede tardar cerca de un minuto en despertar. Mientras tanto, la web avisa y reintenta sola; si no carga, esperá unos segundos y recargá.
 
