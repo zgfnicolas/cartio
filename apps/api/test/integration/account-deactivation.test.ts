@@ -306,6 +306,7 @@ describe('baja del cliente (RN-23)', () => {
       refreshTokenHash: hashOpaqueAuthToken(token),
       createdAt,
       expiresAt,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0',
     });
     await db.insert(verificationTokens).values({
       userId: user.id,
@@ -348,7 +349,9 @@ describe('baja del cliente (RN-23)', () => {
       .set('Origin', webOrigin)
       .set('Cookie', `__Secure-refresh=${token}`)
       .expect(401);
-    expect(await db.select().from(sessions)).toMatchObject([{ revokedAt: context.now() }]);
+    expect(await db.select().from(sessions)).toMatchObject([
+      { revokedAt: context.now(), userAgent: null },
+    ]);
     expect(await db.select().from(verificationTokens)).toHaveLength(0);
     expect(await db.select().from(favorites)).toHaveLength(0);
     expect(await db.select().from(assistantQueries)).toHaveLength(0);

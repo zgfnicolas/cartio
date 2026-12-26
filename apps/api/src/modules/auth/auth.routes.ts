@@ -91,16 +91,19 @@ export function createAuthSessionsRouter(deps: AuthSessionsControllerDeps): Rout
 
   // El login es público. Refresh y logout se autorizan con la cookie del dispositivo.
   router.post(authPaths.login, async (req, res) => {
-    await controller.login(loginRequestSchema.parse(req.body), clientIp(req), res);
+    const input = loginRequestSchema.parse(req.body);
+    await controller.login(input, clientIp(req), req.get('User-Agent'), res);
   });
   if (deps.demoMode === true) {
     // El acceso rápido de demo solo se expone cuando el entorno lo habilita (#290).
     router.post(authPaths.demoLogin, async (req, res) => {
-      await controller.demoLogin(demoLoginRequestSchema.parse(req.body), clientIp(req), res);
+      const input = demoLoginRequestSchema.parse(req.body);
+      await controller.demoLogin(input, clientIp(req), req.get('User-Agent'), res);
     });
   }
   router.post(authPaths.refresh, checkOrigin, async (req, res) => {
-    await controller.refresh(readRefreshCookieOrClear(req.get('Cookie'), res), res);
+    const refreshToken = readRefreshCookieOrClear(req.get('Cookie'), res);
+    await controller.refresh(refreshToken, req.get('User-Agent'), res);
   });
   router.post(authPaths.logout, checkOrigin, async (req, res) => {
     await controller.logout(readRefreshCookieOrClear(req.get('Cookie'), res), res);

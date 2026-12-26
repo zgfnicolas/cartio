@@ -17,6 +17,13 @@ const DEMO_ACCOUNT_EMAILS: Readonly<Record<DemoRole, string>> = {
   owner: 'carla@cartio-demo.invalid',
 };
 
+export function isDemoAccountEmail(email: string): boolean {
+  return Object.values(DEMO_ACCOUNT_EMAILS).includes(email);
+}
+
+// El `User-Agent` lo manda el cliente: se guarda acotado.
+const MAX_USER_AGENT_LENGTH = 512;
+
 type AuthSessionErrorCode =
   | 'invalid_credentials'
   | 'unauthenticated'
@@ -55,6 +62,7 @@ async function issueSession(
   createdAt: Date,
   expiresAt: Date,
   signAccessToken: SignAccessToken,
+  userAgent: string | undefined,
 ): Promise<SessionCredentials> {
   const refreshToken = createOpaqueAuthToken();
   await tx.insertSession({
@@ -63,6 +71,7 @@ async function issueSession(
     refreshTokenHash: hashOpaqueAuthToken(refreshToken),
     createdAt,
     expiresAt,
+    ...(userAgent && { userAgent: userAgent.slice(0, MAX_USER_AGENT_LENGTH) }),
   });
   const accessToken = await signAccessToken({
     userId: user.id,
@@ -85,7 +94,10 @@ export function createAuthSessionsService({
   const refreshTokenTtlMs = refreshTokenTtlDays * DAY_MS;
 
   return {
-    async login({ email, password }: LoginRequest): Promise<SessionCredentials> {
+    async login(
+      { email, password }: LoginRequest,
+      userAgent?: string,
+    ): Promise<SessionCredentials> {
       if (!signAccessToken) throw new AuthSessionError('sessions_not_configured');
       const candidate = await repository.findActiveUserByEmail(email);
       const valid = await verifyPassword(candidate?.passwordHash ?? DUMMY_PASSWORD_HASH, password);
@@ -99,11 +111,12 @@ export function createAuthSessionsService({
         }
         const createdAt = now();
         const expiresAt = new Date(createdAt.getTime() + refreshTokenTtlMs);
-        return issueSession(tx, user, randomUUID(), createdAt, expiresAt, signAccessToken);
+        const familyId = randomUUID();
+        return issueSession(tx, user, familyId, createdAt, expiresAt, signAccessToken, userAgent);
       });
     },
 
-    async demoLogin({ role }: DemoLoginRequest): Promise<SessionCredentials> {
+    async demoLogin({ role }: DemoLoginRequest, userAgent?: string): Promise<SessionCredentials> {
       if (!demoMode) throw new AuthSessionError('demo_disabled');
       if (!signAccessToken) throw new AuthSessionError('sessions_not_configured');
       const candidate = await repository.findActiveUserByEmail(DEMO_ACCOUNT_EMAILS[role]);
@@ -120,11 +133,15 @@ export function createAuthSessionsService({
         const createdAt = now();
         const expiresAt = new Date(createdAt.getTime() + refreshTokenTtlMs);
         // RN-22: issueSession conserva emailVerified según emailVerifiedAt sin marcarlo como verificado.
-        return issueSession(tx, user, randomUUID(), createdAt, expiresAt, signAccessToken);
+        const familyId = randomUUID();
+        return issueSession(tx, user, familyId, createdAt, expiresAt, signAccessToken, userAgent);
       });
     },
 
-    async refresh(presentedToken: string | undefined): Promise<SessionCredentials> {
+    async refresh(
+      presentedToken: string | undefined,
+      userAgent?: string,
+    ): Promise<SessionCredentials> {
       if (!signAccessToken) throw new AuthSessionError('sessions_not_configured');
       if (!presentedToken) throw new AuthSessionError('unauthenticated');
       const refreshTokenHash = hashOpaqueAuthToken(presentedToken);
@@ -155,6 +172,7 @@ export function createAuthSessionsService({
           refreshedAt,
           session.expiresAt,
           signAccessToken,
+          userAgent,
         );
       });
 

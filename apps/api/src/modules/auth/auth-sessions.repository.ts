@@ -11,7 +11,7 @@ const loginUserColumns = {
 
 type NewSession = Pick<
   typeof sessions.$inferInsert,
-  'userId' | 'familyId' | 'refreshTokenHash' | 'createdAt' | 'expiresAt'
+  'userId' | 'familyId' | 'refreshTokenHash' | 'createdAt' | 'expiresAt' | 'userAgent'
 >;
 
 function createSessionTransaction(db: Pick<Db, 'insert' | 'select' | 'update'>) {

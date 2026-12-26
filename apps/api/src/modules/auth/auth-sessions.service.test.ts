@@ -69,6 +69,14 @@ function setup({
 }
 
 describe('servicio de sesiones', () => {
+  it('guarda el User-Agent recortado a 512 caracteres (#382)', async () => {
+    const { service, tx } = setup();
+
+    await service.login(credentials, 'x'.repeat(600));
+
+    expect(tx.insertSession.mock.calls[0]?.[0].userAgent).toHaveLength(512);
+  });
+
   it('rn22 permite iniciar sesión sin verificar y guarda el hash con plazo de siete días', async () => {
     const { service, tx, signAccessToken } = setup();
     const result = await service.login(credentials);

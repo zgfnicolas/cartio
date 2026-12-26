@@ -5,6 +5,8 @@ export type AuthenticatedUser = {
   id: string;
   role: GlobalRole;
   emailVerified: boolean;
+  /** Familia de la sesión del access token (`sid`); la usa la lista de sesiones (#382). */
+  familyId?: string;
 };
 
 export type AuthenticatedMembership = {

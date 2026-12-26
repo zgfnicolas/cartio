@@ -68,7 +68,7 @@ describe('POST /api/v1/auth/demo-login', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({ accessToken: 'jwt-demo-de-prueba' });
-    expect(demoLogin).toHaveBeenCalledExactlyOnceWith({ role: 'owner' });
+    expect(demoLogin).toHaveBeenCalledExactlyOnceWith({ role: 'owner' }, undefined);
     const cookies = response.headers['set-cookie'] as string[] | undefined;
     expect(cookies).toBeDefined();
     expect(cookies?.[0]).toContain(`${REFRESH_COOKIE_NAME}=`);
