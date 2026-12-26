@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, expect } from 'vitest';
 
 import { server } from './msw-server';
@@ -7,6 +7,10 @@ import { server } from './msw-server';
 // 'error'` solo lo anuncia y hace fallar el `fetch` como un error de red, que el código puede
 // atrapar (un refresh fallido, por ejemplo). Por eso además se anotan y se falla en `afterEach`.
 const unhandledRequests: string[] = [];
+
+// Con todos los archivos en paralelo, una pantalla puede tardar más del segundo que `findBy` y
+// `waitFor` esperan por defecto. Solo cambia cuánto se espera antes de dar un test por fallido.
+configure({ asyncUtilTimeout: 5_000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
