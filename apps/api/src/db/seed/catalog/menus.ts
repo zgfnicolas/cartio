@@ -375,7 +375,7 @@ export const menuTemplates: Record<string, MenuTemplate> = {
         {
           key: 'tallarines',
           name: 'Tallarines al huevo',
-          description: 'Pasta fresca al huevo, con la salsa que elijas.',
+          description: 'Pasta fresca al huevo, con salsa fileto o crema.',
           price: 12000,
           tags: ['vegetarian'],
           photo: 'pasta',
@@ -609,7 +609,7 @@ export const menuTemplates: Record<string, MenuTemplate> = {
         {
           key: 'gyozas',
           name: 'Gyozas de cerdo (5)',
-          description: 'Empanaditas japonesas de cerdo, selladas a la plancha.',
+          description: 'Bocados japoneses de masa rellena de cerdo, sellados a la plancha.',
           price: 9500,
           photo: 'gyoza',
         },
@@ -910,7 +910,7 @@ export const menuTemplates: Record<string, MenuTemplate> = {
         {
           key: 'agua-mineral',
           name: 'Agua mineral',
-          description: 'Botella de agua, con o sin gas.',
+          description: 'Botella de agua, natural o gasificada.',
           price: 2000,
         },
       ],
@@ -1575,7 +1575,7 @@ export const menuTemplates: Record<string, MenuTemplate> = {
         {
           key: 'chipa-medio-kilo',
           name: 'Chipá (1/2 kg)',
-          description: 'Medio kilo de chipá para compartir.',
+          description: 'Medio kilo de chipá de almidón de mandioca y queso, para compartir.',
           price: 6500,
           tags: ['vegetarian', 'gluten_free'],
           photo: 'chipa',
@@ -1592,7 +1592,8 @@ export const menuTemplates: Record<string, MenuTemplate> = {
         {
           key: 'chipa-anguja',
           name: 'Chipá anguja',
-          description: 'Variante tradicional de chipá, chica y crocante.',
+          description:
+            'Variante tradicional del chipá de almidón de mandioca y queso, chica y crocante.',
           price: 1800,
           tags: ['vegetarian', 'gluten_free'],
           photo: 'chipa',
