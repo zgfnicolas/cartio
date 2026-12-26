@@ -4,6 +4,10 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Pantalla "Sesiones" en el perfil (`#382`, HU-30): muestra dónde está abierta la cuenta (navegador, sistema y fechas) y deja cerrar una sesión o todas las demás. En una cuenta de demo se ve solo la propia.
+- La API suma `GET /api/v1/me/sessions`, `DELETE /api/v1/me/sessions/:sessionId` y `POST /api/v1/me/sessions/revoke-others`; el inicio de sesión y la renovación guardan el navegador, que la baja borra (RN-23).
+
 ### Cambiado
 - El precio de los comercios se muestra sin los signos `$` en la tarjeta, el mapa y la ficha: queda "Hasta $15.000 por persona", que en las tarjetas va en su propio renglón (`#381`).
 

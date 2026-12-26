@@ -25,6 +25,7 @@
 | Enviar solicitud para sumar un comercio (`/sumar-comercio`, #291) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
+| Ver sus sesiones y cerrarlas (HU-30; no exige el email verificado) | | ✓ | ✓ | ✓ | ✓ |
 | Verificar el email con el enlace de registro y elegir su contraseña (RN-22) | ✓ | ✓ | ✓ | ✓ | |
 | Pedir el enlace de recuperación y elegir una contraseña con el enlace propio (RN-22) | ✓ | | | | |
 | Definir la contraseña y verificar el email con el enlace de bienvenida del dueño (RN-20) | ✓ | | | | |
@@ -70,6 +71,7 @@
 ## Reglas especiales
 
 - La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia las cookies de sesión del navegador (la de refresh y la indicadora). Una cookie de refresh inválida en la renovación o el cierre devuelve `401` y también las limpia.
+- Las sesiones se filtran por el usuario y la familia del access token: cerrar la de otra persona responde `404`. En una cuenta de demo (`DEMO_MODE`) se ve y se cierra solo la propia, y "cerrar las demás" responde `403` `shared_account`.
 - En la verificación desde el enlace de registro, el token del correo identifica y autoriza la cuenta. La operación se puede completar desde otro dispositivo, sin iniciar sesión.
 - El reenvío de verificación requiere una sesión de cliente. El destinatario sale de la cuenta autenticada.
 - Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.

@@ -111,7 +111,7 @@ describe('/terminos-y-privacidad', { timeout: 15_000 }, () => {
   it('muestra la fecha de actualización y tiene su metadata, indexable', () => {
     render(<TermsPage />);
 
-    expect(screen.getByText('21 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-21');
+    expect(screen.getByText('26 de diciembre de 2026').getAttribute('datetime')).toBe('2026-12-26');
     expect(metadata.title).toBe('Términos y privacidad · Cartio');
     // Decisión 11 del plan: a diferencia de /verificar-email, esta página se indexa.
     expect(metadata.robots).toBeUndefined();

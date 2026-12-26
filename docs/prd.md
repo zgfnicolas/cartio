@@ -99,6 +99,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | HU-25 | dueño | anular una visita mal cargada | corregir un error de la caja | Media |
 | HU-26 | administrador | desactivar o reactivar un comercio y transferir su dueño | mantener la plataforma al día | Media |
 | HU-27 | dueño | cargar el perfil, las imágenes y los horarios de mi comercio | que la ficha esté completa | Alta |
+| HU-30 | usuario con sesión | ver dónde está abierta mi cuenta y cerrar esas sesiones | cortar un acceso que no reconozco | Media |
 
 ### Criterios de aceptación
 
@@ -277,6 +278,13 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Como dueño, veo las reseñas y mis respuestas ya anonimizadas.
 - Como administrador, veo el original al revisar una denuncia (RN-16).
 - La anonimización es de mejor esfuerzo: no garantiza anonimato total, y la web no lo promete.
+
+**HU-30 — Mis sesiones**
+- Como usuario con sesión (cualquier rol, con el email verificado o no), desde mi perfil veo las sesiones activas de mi cuenta: navegador y sistema, cuándo se abrió, última actividad y cuándo vence. La de este dispositivo va primera y marcada.
+- Puedo cerrar una, o todas menos la actual, con confirmación. La sesión cerrada deja de funcionar en el pedido siguiente.
+- Veo las últimas 10 sesiones cerradas o vencidas, solo para consultar.
+- En una cuenta de demo, que comparten varias personas, veo y cierro solo mi sesión.
+- No se muestra ni se guarda la dirección IP o la ubicación de cada sesión.
 
 ## 7. Requisitos no funcionales
 
