@@ -28,6 +28,8 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   test: {
+    // Mayor que la espera de `findBy` (test/setup.ts): si no, el test vence antes que ella.
+    testTimeout: 15_000,
     projects: [
       {
         extends: true,
