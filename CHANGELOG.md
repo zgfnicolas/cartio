@@ -4,6 +4,18 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.9] - 2026-12-25
+
+### Agregado
+- Etiqueta con el rol de la sesión (`#369`, RN-27): Cliente, Dueño, Empleado o Admin, junto al avatar y en el perfil; la de dueño y la de empleado llevan a su panel o al Modo caja.
+- La tarjeta del mapa muestra el rango de precio del comercio (`#372`).
+
+### Corregido
+- La tarjeta y la ficha del comercio muestran cuánto significa el rango de precio (por ejemplo, "$$ hasta $15.000 por persona"), no solo los signos.
+
+### Cambiado
+- Todos los platos del seed tienen descripción (`#370`, RN-30). Se ve en cada entorno después de volver a correr el seed y el backfill de embeddings.
+
 ## [0.2.0-beta.8] - 2026-12-25
 
 ### Seguridad

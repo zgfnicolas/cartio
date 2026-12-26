@@ -419,6 +419,11 @@ describe('MerchantMap', () => {
     const card = screen.getByRole('region', { name: 'Detalle de Café Sur' });
     expect(within(card).getByText('4,6')).toBeTruthy();
     expect(within(card).getByText('111 m')).toBeTruthy();
+    expect(within(card).getByText('$$')).toBeTruthy();
+    expect(within(card).getByText('Rango de precio: hasta $15.000 por persona')).toBeTruthy();
+    expect(
+      within(card).getByText('hasta $15.000 por persona', { exact: false, ignore: '.sr-only' }),
+    ).toBeTruthy();
     expect(within(card).getByText('Abierto ahora')).toBeTruthy();
 
     const profileLink = within(card).getByRole('link', { name: 'Ver ficha' });

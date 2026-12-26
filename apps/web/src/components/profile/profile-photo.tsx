@@ -2,7 +2,7 @@
 
 import type { ProfileResponse } from '@cartio/shared';
 import { Check } from 'lucide-react';
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { Badge } from '@/components/ui/badge';
@@ -30,13 +30,15 @@ const acceptedTypes = 'image/jpeg,image/png,image/webp';
 export type ProfilePhotoProps = {
   profile: ProfileResponse;
   prepareImage?: PrepareImage | undefined;
+  /** Etiqueta del rol (#369); en el celular es el único lugar donde se ve. */
+  roleBadge?: ReactNode;
 };
 
 /**
  * Foto de perfil (plan #74, decisiones 3 a 6 y 12): el avatar, un input de archivo con una etiqueta
  * que se ve como botón, y "Quitar foto" con confirmación. El progreso se anuncia en una región viva.
  */
-export function ProfilePhoto({ profile, prepareImage }: ProfilePhotoProps) {
+export function ProfilePhoto({ profile, prepareImage, roleBadge }: ProfilePhotoProps) {
   const { upload, remove } = useProfilePhoto(prepareImage ? { prepareImage } : {});
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,6 +79,7 @@ export function ProfilePhoto({ profile, prepareImage }: ProfilePhotoProps) {
             <h2 id="profile-photo-heading" className="font-display text-xl font-bold break-words">
               {profile.name}
             </h2>
+            {roleBadge && <div className="self-start">{roleBadge}</div>}
             <p className="font-sans text-sm break-all text-ink-muted">{profile.email}</p>
             {profile.emailVerified ? (
               <Badge variant="default" className="self-start text-success">

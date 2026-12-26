@@ -90,7 +90,7 @@ Dos opciones en una caja con borde `stroke` y radio `radius-md`; la activa va en
 
 La de `09a-listado-mobile`, `02-home-mobile` y `11a-favoritos-mobile`. Es una tarjeta `paper` baja, **sin portada**:
 
-1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia · precio" en `body-sm` `ink-muted` ("Cafetería · 350 m · $$").
+1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia · precio" en `body-sm` `ink-muted`, con la referencia en pesos junto a los signos ("Cafetería · 350 m · $$ hasta $15.000 por persona"; el tablero muestra solo los signos).
 2. En el listado, el **corazón de favorito** arriba a la derecha (44 px de área, `aria-label` "Agregar a favoritos" / "Quitar de favoritos"). Marcado: corazón relleno `orange`. Sin marcar: corazón de trazo `ink`.
 3. Una fila de badges: estado de apertura (`Abierto ahora` / `Cerrado`) y, si el comercio tiene recompensas activas con producto no archivado (`RN-26`), su recompensa destacada de menor costo en `lime` con ícono de regalo (`"N sellos · <recompensa>"`, [#296](https://github.com/zgfnicolas/cartio/issues/296)).
 4. Una línea `line-muted` y debajo: la estrella `mustard` con la Puntuación y la cantidad de reseñas ("★ 4,6 (38)") o el badge "Nuevo"; a la derecha, los sellos del cliente en `mono-sm` ("5/8 sellos", "Sin sellos") o el badge `lime` "Recompensa lista".
@@ -157,6 +157,7 @@ Detalles de cada barra:
   - **Visitante:** ve la barra del cliente con "Ingresar" en el lugar de "Perfil" (celular) o del avatar (escritorio), que lleva al login y vuelve a la pantalla de origen. En escritorio (`TopNav`), junto a "Ingresar" aparecen "Sumá tu comercio" y el enlace azul "Probar demo" (cuando `NEXT_PUBLIC_DEMO_MODE=true`); el Hero conserva la acción Primaria naranja. En la raíz `/`, cuando el visitante no tiene sesión iniciada (`status === 'visitor'`), se muestran arriba y abajo del directorio el Hero compacto con ejemplo ilustrativo del cartón de sellos y CTAs ("Probar demo en un clic" o "Explorar comercios", más "Sumá tu comercio"), la banda "Cómo funciona Cartio" y la banda "¿Tenés un comercio gastronómico?"; quienes ya tienen sesión (o mientras se verifica) ven directo el catálogo `Comercios` (`#296`).
   - **Footer (#296):** filtra los enlaces con las audiencias posibles de la sesión según RN-27. El administrador no ve destinos de cliente, y mientras se recupera la sesión o el perfil no llegó se muestran solo los enlaces comunes.
   - **Barra superior:** el destino actual lleva un subrayado `orange` de 3 px (lo pide el issue) y no la píldora `blue-soft` de los tableros de escritorio. Los destinos van como texto, sin íconos.
+  - **Etiqueta de rol ([#369](https://github.com/zgfnicolas/cartio/issues/369), sin diseño):** con sesión se ve "Cliente", "Dueño", "Empleado" o "Admin": en la tarjeta del perfil (en todos los tamaños) y, desde `md`, también a la izquierda del avatar en la barra superior. "Dueño" lleva al Panel del dueño y "Empleado", al Modo caja. No se muestra hasta saber el rol (RN-27).
   - **Panel del dueño ([#90](https://github.com/zgfnicolas/cartio/issues/90)):** lo montan las rutas `/panel/[merchantId]`, con los destinos que ya tienen pantalla, incluido Reseñas desde [#91](https://github.com/zgfnicolas/cartio/issues/91). Al pie, "Abrir Modo caja" y los enlaces "Cambiar de comercio" y "Volver a mi perfil" (sin diseño). En el celular, la barra inferior Menú · Sellos · Caja · Empleados · Más; "Más" abre una hoja con Perfil y horarios, Reseñas, Métricas y visitas, Cambiar de comercio y Volver a mi perfil (sin diseño). Un comercio desactivado muestra "Este comercio está desactivado." y quien no es dueño, "No tenés acceso a este comercio.", en los dos casos sin el panel.
   - **Panel del administrador:** `/admin/comercios`, sus rutas de alta y edición, y `/admin/denuncias` montan el panel. Se accede desde Perfil. La API controla el rol (RN-27).
 - **Mi QR en el celular:** el índice dice que se abre desde el inicio, y `12d-perfil-mobile` también lo lista en el perfil. Los dos accesos valen. No está en la barra inferior (#220).
@@ -266,7 +267,7 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 2. Mapa de OpenStreetMap a todo el ancho, con su estilo por defecto y "© OpenStreetMap" abajo a la derecha.
 3. [Marcadores de `design.md`](design.md#marcador-del-mapa): comercios como círculos `paper` de 40 px con iniciales; el seleccionado en `orange` de 52 px; un grupo en `blue` con la cantidad ("4"); la ubicación del cliente como punto `blue` con aro.
 4. Botón cuadrado arriba a la derecha con ícono de mira (`aria-label` "Centrar en mi ubicación").
-5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · ★ 4,6 (38)" (o "Nuevo"), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · $$ hasta $15.000 por persona · ★ 4,6 (38)" (o "Nuevo"; el tablero no dibuja el precio), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
 6. Barra inferior del cliente.
 
 Cada marcador es un botón con el nombre del comercio en un texto accesible (`"Cafetería Andén — Centro"` o `", seleccionado"`; el grupo, `"4 comercios"`).
@@ -285,7 +286,7 @@ Cada marcador es un botón con el nombre del comercio en un texto accesible (`"C
 1. Encabezado sobre la portada: "←" a la izquierda y el botón Secundario "Favorito" con corazón a la derecha (`aria-label` "Agregar a favoritos").
 2. **Portada** a todo el ancho, de unos 150 px de alto.
 3. `h1` con el nombre del comercio.
-4. Fila: badge de tipo, badge de precio ("$$") y "★ 4,6 (38 reseñas)".
+4. Fila: badge de tipo, badge de precio ("$$ hasta $15.000 por persona"; el tablero muestra solo los signos) y "★ 4,6 (38 reseñas)".
 5. Datos en `body-sm`: dirección; "● **Abierto** · hoy de 7:30 a 21:00"; servicios ("Para llevar · Wi-Fi · Mesas afuera"); medios de pago ("Efectivo · Débito · Crédito · Transferencia o QR").
 6. Acciones: "Cómo llegar" (Azul, HU-05) y "Llamar" (Secundario).
 7. Barra segmentada "Menú | Reseñas (38)" a todo el ancho; en el tablero está activa "Reseñas".

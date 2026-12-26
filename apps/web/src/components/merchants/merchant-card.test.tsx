@@ -41,6 +41,8 @@ describe('MerchantCard', () => {
     screen.getByText('Av. Corrientes 1234');
     screen.getByText('Abierto ahora');
     screen.getByText('Rango de precio: hasta $15.000 por persona');
+    // La referencia en pesos también se ve, no solo la oye el lector de pantalla.
+    screen.getByText('hasta $15.000 por persona', { exact: false, ignore: '.sr-only' });
     screen.getByText('$$');
     expect(link.textContent).toContain('Puntuación 4,5');
     expect(link.textContent).toContain('(12 reseñas)');
