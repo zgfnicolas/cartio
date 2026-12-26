@@ -55,7 +55,7 @@ erDiagram
 | Tabla | Término del glosario | Para qué |
 |---|---|---|
 | `users` | Usuario | Cuentas: email, hash de contraseña, nombre, rol global (`customer` o `admin`), email verificado, términos aceptados y baja |
-| `sessions` | Sesión | Una fila por refresh hasheado. Las rotaciones de un login comparten familia y vencimiento absoluto. El cierre de sesión y la reutilización revocan esa familia. |
+| `sessions` | Sesión | Una fila por refresh hasheado. Las rotaciones de un login comparten familia y vencimiento absoluto. El cierre de sesión, la reutilización y el cierre desde Mis sesiones (HU-30) revocan esa familia. `user_agent` guarda el `User-Agent` del login o de la renovación, recortado a 512 caracteres. |
 | `verification_tokens` | — | Tokens hasheados de un solo uso. El tipo `email_verification` se usa para verificar el email en el registro y en la bienvenida del dueño (24 h). El tipo `password_reset` se usa para recuperar la contraseña (1 h). |
 | `merchant_types` | Tipo de comercio | Lista cerrada: restaurante, cafetería, heladería, comida rápida, panadería |
 | `merchants` | Comercio | Perfil, ubicación (`geometry(Point, 4326)`), contacto, servicios, medios de pago, rango de precio, puntuación cacheada y estado activo |
@@ -135,7 +135,7 @@ Se definen una sola vez como enums de Zod en `packages/shared`. En la base se gu
 
 ### Rango de precio (`merchants.price_range`)
 
-Gasto por persona que declara el dueño. No se calcula desde el menú. Las referencias se ajustan en el seed.
+Gasto por persona que declara el dueño. No se calcula desde el menú. Las referencias se ajustan en el seed. Los signos se ven en los filtros y el asistente; la tarjeta, el mapa y la ficha muestran solo el gasto (#381).
 
 | Valor | Se muestra | Gasto por persona |
 |---|---|---|
@@ -476,7 +476,7 @@ Diccionario curado en base para normalización determinista de modismos argentin
 
 En una sola transacción:
 - **`users`:** `email` pasa a `deleted-<id>@invalid`, `name` pasa a "Usuario dado de baja", `password_hash` se reemplaza por un valor que no corresponde a ninguna contraseña, y `photo_url` y `preferences` se vacían. Se completa `deactivated_at`.
-- **`sessions`:** todas revocadas.
+- **`sessions`:** todas revocadas y `user_agent` vacío.
 - **`verification_tokens`:** se borran.
 - **`stamps`:** los disponibles se marcan como vencidos (`expires_at = now()`).
 - **`redemptions`:** las pendientes pasan a `cancelled`.
@@ -494,6 +494,7 @@ La transacción captura primero las referencias de las fotos involucradas. Una v
 | `users.email` | Personal | Visible solo para el propio usuario y el admin. Se anonimiza con la baja |
 | `users.password_hash` | Credencial | argon2id; nunca sale de la API ni de los logs |
 | `sessions`, `verification_tokens` | Credencial | Solo se guardan hasheados |
+| `sessions.user_agent` | Personal | Lo ve solo su dueño, traducido a navegador y sistema; el texto no sale de la API. Se vacía con la baja |
 | Ubicación del cliente | Personal | Viaja solo en memoria en búsquedas, consultas del asistente (si el cliente la activó con permiso previo, #279) y en el escaneo del QR del comercio. No se guarda y los logs la redactan; en búsqueda cercana, los proveedores de IA reciben las distancias calculadas, no las coordenadas (`location`, `latitude`, `longitude`, `lat`, `lng`) |
 | `assistant_queries.question`, `.answer` | Personal | La pregunta ya anonimizada (`RN-42`) se envía a los proveedores activos de la cadena (`RN-44`, excluyendo los que entrenan si hay contexto); las filas se purgan al siguiente pedido después de 30 días, no por una tarea programada |
 | `assistant_plan_cache.question_normalized`, `.embedding` | Personal | Almacena únicamente preguntas independientes ya anonimizadas (`RN-42`, `RN-45`); cualquier cambio de `REDACTION_VERSION` invalida las filas previas y la poda al escribir elimina entradas vencidas (30 días) o fuera de tope |

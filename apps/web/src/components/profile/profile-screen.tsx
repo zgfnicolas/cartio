@@ -95,6 +95,23 @@ function AccessList({ emailVerified }: { emailVerified: boolean }) {
   );
 }
 
+/** #382: todos los roles, también sin el email verificado, ven dónde está abierta su cuenta. */
+function SessionsAccess() {
+  return (
+    <nav aria-label="Seguridad">
+      <Card className="p-0">
+        <Link
+          href={routes.sessions}
+          className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
+        >
+          Sesiones
+          <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+        </Link>
+      </Card>
+    </nav>
+  );
+}
+
 function LogoutButton() {
   const { logout } = useSession();
   const logoutMutation = useMutation({ mutationFn: logout });
@@ -140,6 +157,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
             {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
             {profile.role === 'customer' && <AssistantMemorySection />}
             {profile.role === 'admin' && <Link href="/admin/comercios">Administrar comercios</Link>}
+            <SessionsAccess />
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <LogoutButton />
               {profile.role === 'customer' ? (

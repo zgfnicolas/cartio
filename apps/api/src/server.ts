@@ -54,6 +54,9 @@ import {
   createDeactivationTransaction,
 } from './modules/auth/auth-deactivation.repository.ts';
 import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
+import { createAccountSessionsRepository } from './modules/auth/auth-account-sessions.repository.ts';
+import { createAccountSessionsRouter } from './modules/auth/auth-account-sessions.routes.ts';
+import { createAccountSessionsService } from './modules/auth/auth-account-sessions.service.ts';
 import { createDeactivationService } from './modules/auth/auth-deactivation.service.ts';
 import { createProfileRepository } from './modules/auth/auth-profile.repository.ts';
 import { createProfileRouter } from './modules/auth/auth-profile.routes.ts';
@@ -418,6 +421,15 @@ const profile = createProfileRouter({
   }),
   ...(authenticate && { authenticate }),
 });
+profile.use(
+  createAccountSessionsRouter(
+    createAccountSessionsService({
+      repository: createAccountSessionsRepository(db),
+      demoMode: env.DEMO_MODE,
+    }),
+    authenticate,
+  ),
+);
 profile.use(
   createDeactivationRouter(
     createDeactivationService({

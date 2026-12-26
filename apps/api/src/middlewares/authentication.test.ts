@@ -52,6 +52,21 @@ describe('requireAuth', () => {
     expect(findActivePrincipal).toHaveBeenCalledOnce();
   });
 
+  it('suma la familia de la sesión cuando el token la trae', async () => {
+    const { app, tokens } = createProtectedApp({});
+    const familyId = 'a75bfaa3-fda9-4873-8377-ef5446611141';
+    const token = await tokens.sign({
+      userId: USER_ID,
+      role: 'customer',
+      emailVerified: true,
+      familyId,
+    });
+
+    const response = await request(app).get('/private').set('Authorization', `Bearer ${token}`);
+
+    expect(response.body).toMatchObject({ id: USER_ID, familyId });
+  });
+
   it('rn22 rechaza un access token emitido antes de verificar el email', async () => {
     const { app, tokens } = createProtectedApp({});
     const token = await tokens.sign({ userId: USER_ID, role: 'customer', emailVerified: false });

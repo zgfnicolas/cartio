@@ -9,10 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
-  formatPriceRange,
   formatPriceRangeLabel,
+  formatPriceRangeText,
   MERCHANT_TYPE_LABELS,
-  PRICE_RANGE_REFERENCES,
 } from '@/lib/merchant-labels';
 import { buildDirectionsHref, formatScore } from '@/lib/merchant-profile/format';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
@@ -67,16 +66,6 @@ export function MerchantMapCard({ pin, userLocation, onClose }: MerchantMapCardP
               </>
             )}
             <span aria-hidden="true">·</span>
-            <span>
-              <span aria-hidden="true">
-                <span className="font-mono font-bold text-ink">
-                  {formatPriceRange(pin.priceRange)}
-                </span>{' '}
-                {PRICE_RANGE_REFERENCES[pin.priceRange]} por persona
-              </span>
-              <span className="sr-only">{formatPriceRangeLabel(pin.priceRange)}</span>
-            </span>
-            <span aria-hidden="true">·</span>
             {hasScore && pin.averageScore !== null ? (
               <span className="inline-flex items-center gap-1 font-sans font-semibold text-ink">
                 <Star aria-hidden="true" className="size-3.5 fill-mustard text-ink" />
@@ -92,6 +81,10 @@ export function MerchantMapCard({ pin, userLocation, onClose }: MerchantMapCardP
                 Nuevo
               </Badge>
             )}
+          </p>
+          <p className="text-xs text-ink-muted">
+            <span aria-hidden="true">{formatPriceRangeText(pin.priceRange)}</span>
+            <span className="sr-only">{formatPriceRangeLabel(pin.priceRange)}</span>
           </p>
           {/* RN-41: estado abierto/cerrado según la hora de Argentina calculada por la API. */}
           <div className="pt-0.5">

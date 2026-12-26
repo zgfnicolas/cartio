@@ -43,7 +43,7 @@ export function requireAuth(deps: AuthenticationDeps): RequestHandler {
       return next(unauthenticated());
     }
 
-    req.user = principal;
+    req.user = { ...principal, ...(claims.familyId && { familyId: claims.familyId }) };
     return next();
   };
 }

@@ -41,9 +41,8 @@ import {
   buildDirectionsHref,
   buildPhoneHref,
   buildWhatsappHref,
-  formatPriceRange,
   formatPriceRangeLabel,
-  PRICE_RANGE_REFERENCES,
+  formatPriceRangeText,
   formatScore,
   formatTodayHours,
 } from '@/lib/merchant-profile/format';
@@ -203,10 +202,7 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
               {MERCHANT_TYPE_LABELS[merchant.typeSlug]}
             </Badge>
             <Badge variant="default">
-              <span aria-hidden="true">
-                <span className="font-mono font-bold">{formatPriceRange(merchant.priceRange)}</span>{' '}
-                {PRICE_RANGE_REFERENCES[merchant.priceRange]} por persona
-              </span>
+              <span aria-hidden="true">{formatPriceRangeText(merchant.priceRange)}</span>
               <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
             </Badge>
             {hasScore && merchant.averageScore !== null ? (

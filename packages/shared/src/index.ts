@@ -491,3 +491,14 @@ export {
   type RedactionOptions,
   type RedactionResult,
 } from './redaction/index.ts';
+export {
+  USER_SESSION_STATUSES,
+  revokeOtherSessionsRequestSchema,
+  userSessionListResponseSchema,
+  userSessionParamsSchema,
+  userSessionSchema,
+  userSessionStatusSchema,
+  type UserSession,
+  type UserSessionListResponse,
+  type UserSessionStatus,
+} from './sessions.ts';

@@ -8,9 +8,8 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
   MERCHANT_TYPE_LABELS,
-  formatPriceRange,
   formatPriceRangeLabel,
-  PRICE_RANGE_REFERENCES,
+  formatPriceRangeText,
 } from '@/lib/merchant-labels';
 import { formatDistance, formatDistanceAriaLabel } from '@/lib/merchants/distance';
 import { merchantPath } from '@/lib/routes';
@@ -39,8 +38,8 @@ function Dot() {
 }
 
 // Tarjeta baja del listado (docs/screens.md › Tarjeta de comercio): sin portada, con el logo o las
-// iniciales, "Tipo · distancia · $$", la dirección, el horario y, abajo de una línea, la
-// Puntuación o "Nuevo".
+// iniciales, "Tipo · distancia", el precio por persona, la dirección, el horario y, abajo de una
+// línea, la Puntuación o "Nuevo".
 export function MerchantCard({
   merchant,
   priority = false,
@@ -82,16 +81,10 @@ export function MerchantCard({
                   </span>
                 </>
               )}
-              <Dot />
-              <span>
-                <span aria-hidden="true">
-                  <span className="font-mono text-xs font-bold text-ink">
-                    {formatPriceRange(merchant.priceRange)}
-                  </span>{' '}
-                  {PRICE_RANGE_REFERENCES[merchant.priceRange]} por persona
-                </span>
-                <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
-              </span>
+            </p>
+            <p className="text-sm text-ink-muted">
+              <span aria-hidden="true">{formatPriceRangeText(merchant.priceRange)}</span>
+              <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
             </p>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
               <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
