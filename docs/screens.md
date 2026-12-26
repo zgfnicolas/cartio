@@ -90,7 +90,7 @@ Dos opciones en una caja con borde `stroke` y radio `radius-md`; la activa va en
 
 La de `09a-listado-mobile`, `02-home-mobile` y `11a-favoritos-mobile`. Es una tarjeta `paper` baja, **sin portada**:
 
-1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia · precio" en `body-sm` `ink-muted`, con la referencia en pesos junto a los signos ("Cafetería · 350 m · $$ hasta $15.000 por persona"; el tablero muestra solo los signos).
+1. Arriba: logo circular de 48 px con borde `stroke` y las **iniciales** del comercio en `display`, sobre un tinte (`orange-soft`, `blue-soft` o `lime`). A la derecha, el nombre en `h3` (hasta dos líneas) y debajo "Tipo · distancia" y, en otro renglón, el precio, en `body-sm` `ink-muted`. El precio es la referencia en pesos ("Hasta $15.000 por persona"), sin los signos que dibuja el tablero.
 2. En el listado, el **corazón de favorito** arriba a la derecha (44 px de área, `aria-label` "Agregar a favoritos" / "Quitar de favoritos"). Marcado: corazón relleno `orange`. Sin marcar: corazón de trazo `ink`.
 3. Una fila de badges: estado de apertura (`Abierto ahora` / `Cerrado`) y, si el comercio tiene recompensas activas con producto no archivado (`RN-26`), su recompensa destacada de menor costo en `lime` con ícono de regalo (`"N sellos · <recompensa>"`, [#296](https://github.com/zgfnicolas/cartio/issues/296)).
 4. Una línea `line-muted` y debajo: la estrella `mustard` con la Puntuación y la cantidad de reseñas ("★ 4,6 (38)") o el badge "Nuevo"; a la derecha, los sellos del cliente en `mono-sm` ("5/8 sellos", "Sin sellos") o el badge `lime` "Recompensa lista".
@@ -267,7 +267,7 @@ Pie: "Cancelar" (Secundario) y "Ver 6 comercios" (Primario, con la cantidad que 
 2. Mapa de OpenStreetMap a todo el ancho, con su estilo por defecto y "© OpenStreetMap" abajo a la derecha.
 3. [Marcadores de `design.md`](design.md#marcador-del-mapa): comercios como círculos `paper` de 40 px con iniciales; el seleccionado en `orange` de 52 px; un grupo en `blue` con la cantidad ("4"); la ubicación del cliente como punto `blue` con aro.
 4. Botón cuadrado arriba a la derecha con ícono de mira (`aria-label` "Centrar en mi ubicación").
-5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · $$ hasta $15.000 por persona · ★ 4,6 (38)" (o "Nuevo"; el tablero no dibuja el precio), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
+5. Tarjeta flotante abajo, sobre el mapa: nombre en `h3`, "Cafetería · 350 m · ★ 4,6 (38)" (o "Nuevo") y debajo "Hasta $15.000 por persona" (el tablero no dibuja el precio), estado abierto/cerrado, botón "Ver ficha" (`Secundario`) y botón "Cómo llegar" (`Azul`).
 6. Barra inferior del cliente.
 
 Cada marcador es un botón con el nombre del comercio en un texto accesible (`"Cafetería Andén — Centro"` o `", seleccionado"`; el grupo, `"4 comercios"`).
@@ -286,7 +286,7 @@ Cada marcador es un botón con el nombre del comercio en un texto accesible (`"C
 1. Encabezado sobre la portada: "←" a la izquierda y el botón Secundario "Favorito" con corazón a la derecha (`aria-label` "Agregar a favoritos").
 2. **Portada** a todo el ancho, de unos 150 px de alto.
 3. `h1` con el nombre del comercio.
-4. Fila: badge de tipo, badge de precio ("$$ hasta $15.000 por persona"; el tablero muestra solo los signos) y "★ 4,6 (38 reseñas)".
+4. Fila: badge de tipo, badge de precio ("Hasta $15.000 por persona"; el tablero muestra los signos) y "★ 4,6 (38 reseñas)".
 5. Datos en `body-sm`: dirección; "● **Abierto** · hoy de 7:30 a 21:00"; servicios ("Para llevar · Wi-Fi · Mesas afuera"); medios de pago ("Efectivo · Débito · Crédito · Transferencia o QR").
 6. Acciones: "Cómo llegar" (Azul, HU-05) y "Llamar" (Secundario).
 7. Barra segmentada "Menú | Reseñas (38)" a todo el ancho; en el tablero está activa "Reseñas".
@@ -812,7 +812,7 @@ Comparación entre el artefacto y la web de `develop` al 10/12/2026 (hasta #74, 
 | # | Diferencia | Artefacto | Web hoy | Resolución |
 | --- | --- | --- | --- | --- |
 | 1 | Color `cream` | `#fff6e9` | `#fff6e9` | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198): la web volvió al color del artefacto |
-| 2 | Tarjeta de comercio | Baja, sin portada, con logo de iniciales de 48 px, "tipo · distancia · precio" y, abajo de una línea, Puntuación y sellos | Con portada 16:9, badge de tipo, precio y dirección | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198) (fase 2): tarjeta baja, una columna en el celular y dos o tres desde `sm`. La dirección se queda, debajo de "Tipo · distancia · $$". El tinte de las iniciales es `orange-soft` o `blue-soft`, sin `lime` (manda la web). Los sellos llegan con [#81](https://github.com/zgfnicolas/cartio/issues/81) |
+| 2 | Tarjeta de comercio | Baja, sin portada, con logo de iniciales de 48 px, "tipo · distancia · precio" y, abajo de una línea, Puntuación y sellos | Con portada 16:9, badge de tipo, precio y dirección | Resuelta en [#198](https://github.com/zgfnicolas/cartio/issues/198) (fase 2): tarjeta baja, una columna en el celular y dos o tres desde `sm`. La dirección se queda, debajo de "Tipo · distancia" y del precio (sin los signos `$$` desde #381). El tinte de las iniciales es `orange-soft` o `blue-soft`, sin `lime` (manda la web). Los sellos llegan con [#81](https://github.com/zgfnicolas/cartio/issues/81) |
 | 3 | Inicio y Comercios | Pantallas distintas: Inicio (`02-home-mobile`) con Mis cartones y Comercios (`09a-listado-mobile`) con el listado | La raíz `/` es el listado, con el título "cartio" y una bajada | [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7); [#81](https://github.com/zgfnicolas/cartio/issues/81) (10.3) implementó `/mis-sellos` con cartones e historial y dejó Inicio (`/inicio`) para un ticket propio |
 | 4 | Navegación | Barra inferior en el celular, barra superior en escritorio, panel lateral para dueño y admin | Barras inferior y superior en toda la app, sin las del ingreso; panel lateral hecho pero sin montar. Destinos sin pantalla, apagados (ver Navegación) | Resuelta en [#186](https://github.com/zgfnicolas/cartio/issues/186) (8.7); cada ticket de pantalla enciende su destino. El panel del dueño se monta desde [#90](https://github.com/zgfnicolas/cartio/issues/90) |
 | 5 | Logo | "Zarpo" en el artefacto (ver Inconsistencias) | "cartio" en texto | Manda `design.md`; el ícono definitivo ya está ([#186](https://github.com/zgfnicolas/cartio/issues/186)) |

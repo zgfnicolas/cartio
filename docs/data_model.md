@@ -135,7 +135,7 @@ Se definen una sola vez como enums de Zod en `packages/shared`. En la base se gu
 
 ### Rango de precio (`merchants.price_range`)
 
-Gasto por persona que declara el dueño. No se calcula desde el menú. Las referencias se ajustan en el seed.
+Gasto por persona que declara el dueño. No se calcula desde el menú. Las referencias se ajustan en el seed. Los signos se ven en los filtros y el asistente; la tarjeta, el mapa y la ficha muestran solo el gasto (#381).
 
 | Valor | Se muestra | Gasto por persona |
 |---|---|---|
