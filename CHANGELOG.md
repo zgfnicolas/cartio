@@ -5,7 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Cambiado
-- El precio de los comercios se muestra sin los signos `$` en la tarjeta, el mapa y la ficha: queda "Hasta $15.000 por persona", en su propio renglón (`#381`).
+- El precio de los comercios se muestra sin los signos `$` en la tarjeta, el mapa y la ficha: queda "Hasta $15.000 por persona", que en las tarjetas va en su propio renglón (`#381`).
 
 ## [0.2.0-beta.9] - 2026-12-25
 

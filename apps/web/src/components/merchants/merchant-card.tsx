@@ -38,8 +38,8 @@ function Dot() {
 }
 
 // Tarjeta baja del listado (docs/screens.md › Tarjeta de comercio): sin portada, con el logo o las
-// iniciales, "Tipo · distancia · $$", la dirección, el horario y, abajo de una línea, la
-// Puntuación o "Nuevo".
+// iniciales, "Tipo · distancia", el precio por persona, la dirección, el horario y, abajo de una
+// línea, la Puntuación o "Nuevo".
 export function MerchantCard({
   merchant,
   priority = false,
