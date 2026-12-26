@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
 };
 
-const lastUpdated = { iso: '2026-12-21', label: '21 de diciembre de 2026' };
+const lastUpdated = { iso: '2026-12-26', label: '26 de diciembre de 2026' };
 
 const sections = [
   { id: 'responsable', title: 'Quién es responsable de tus datos' },
@@ -93,6 +93,12 @@ export default function TermsPage() {
           <li>
             <strong>Nombre, email y contraseña</strong>, para identificarte y mantener tu sesión. La
             contraseña se guarda transformada (como hash), nunca tal cual la escribiste.
+          </li>
+          <li>
+            <strong>Tus sesiones</strong>: cuándo ingresaste y lo que tu navegador informa de sí
+            mismo (navegador, sistema, versión y, en algunos celulares, el modelo), para que las
+            veas y puedas cerrarlas desde tu perfil. Ese dato del navegador se borra si te das de
+            baja.
           </li>
           <li>
             <strong>Foto de perfil</strong>, si decidís subir una.

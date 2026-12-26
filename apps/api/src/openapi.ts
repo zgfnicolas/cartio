@@ -125,6 +125,8 @@ import {
   updateMenuCategoryRequestSchema,
   updateMenuItemRequestSchema,
   verifyEmailRequestSchema,
+  userSessionListResponseSchema,
+  userSessionParamsSchema,
 } from '@cartio/shared';
 import { REFRESH_COOKIE_NAME } from './modules/auth/auth-cookie.ts';
 import { profilePaths } from './modules/auth/auth-profile.routes.ts';
@@ -136,6 +138,7 @@ import {
   emptyRedemptionQuerySchema,
 } from './modules/redemptions/redemptions.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
+import { accountSessionPaths } from './modules/auth/auth-account-sessions.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { reviewModerationPaths } from './modules/reviews/reviews-moderation.routes.ts';
@@ -768,6 +771,50 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'La contraseña es incorrecta o el rol no permite la baja' },
     409: { description: 'Primero tienen que transferir tu comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+// Sesiones propias (#382): todos los roles con sesión, también sin el email verificado (RN-22).
+registry.registerPath({
+  method: 'get',
+  path: `${profilePaths.base}${accountSessionPaths.collection}`,
+  description:
+    'Sesiones propias activas y las últimas 10 cerradas o vencidas. En una cuenta de demo, solo la actual.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    200: {
+      description: 'Sesiones propias',
+      content: { 'application/json': { schema: userSessionListResponseSchema } },
+    },
+    401: profileUnauthorized,
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'delete',
+  path: `${profilePaths.base}${accountSessionPaths.collection}/{sessionId}`,
+  description: 'Cierra una sesión propia. Su access token deja de servir en el próximo pedido.',
+  security: [{ bearerToken: [] }],
+  request: { params: userSessionParamsSchema },
+  responses: {
+    204: { description: 'Sesión cerrada' },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    404: { description: 'La sesión no existe, es de otro usuario o ya no está activa' },
+    503: sessionsUnavailable,
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${accountSessionPaths.revokeOthers}`,
+  description: 'Cierra todas las sesiones propias menos la actual.',
+  security: [{ bearerToken: [] }],
+  responses: {
+    204: { description: 'Las demás sesiones quedaron cerradas' },
+    400: { description: 'Revisá los datos enviados' },
+    401: profileUnauthorized,
+    403: { description: 'La cuenta de demo la comparten varias personas' },
     503: sessionsUnavailable,
   },
 });

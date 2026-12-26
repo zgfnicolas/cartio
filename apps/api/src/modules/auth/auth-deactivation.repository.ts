@@ -66,6 +66,8 @@ export function createDeactivationTransaction(db: TransactionDb) {
         .update(sessions)
         .set({ revokedAt: now })
         .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+      // RN-23: el dispositivo desde el que entraba no se conserva.
+      await db.update(sessions).set({ userAgent: null }).where(eq(sessions.userId, userId));
       await db.delete(verificationTokens).where(eq(verificationTokens.userId, userId));
     },
 

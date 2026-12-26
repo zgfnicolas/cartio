@@ -184,6 +184,9 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     expect(within(access).getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe(
       '/favoritos',
     );
+    expect(screen.getByRole('link', { name: 'Sesiones' }).getAttribute('href')).toBe(
+      '/perfil/sesiones',
+    );
     screen.getByRole('button', { name: 'Cerrar sesión' });
     expect(screen.getByRole('link', { name: 'Darme de baja' }).getAttribute('href')).toBe(
       '/perfil/baja',
@@ -232,6 +235,7 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     expect(screen.queryByRole('navigation', { name: 'Tus accesos' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Mi QR' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Darme de baja' })).toBeNull();
+    screen.getByRole('link', { name: 'Sesiones' });
     screen.getByRole('button', { name: 'Cerrar sesión' });
   });
 

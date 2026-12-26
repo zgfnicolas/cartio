@@ -20,7 +20,7 @@ Este documento describe, pantalla por pantalla, el diseño del MVP de Cartio tal
 - [Esqueletos y patrones comunes](#esqueletos-y-patrones-comunes)
 - [Navegación por rol y tamaño de pantalla](#navegación-por-rol-y-tamaño-de-pantalla)
 - [Decisiones de diseño](#decisiones-de-diseño)
-- [Pantallas por historia de usuario](#pantallas-por-historia-de-usuario) (HU-01 a HU-27)
+- [Pantallas por historia de usuario](#pantallas-por-historia-de-usuario) (HU-01 a HU-27 y HU-30)
 - [Inconsistencias dentro del artefacto](#inconsistencias-dentro-del-artefacto)
 - [Diferencias con lo implementado](#diferencias-con-lo-implementado)
 - [Tableros por historia](#tableros-por-historia)
@@ -791,6 +791,15 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 
 **Estados sin diseño:** guardado exitoso, error al subir una imagen y versión de celular del panel de perfil.
 
+### HU-30 — Ver y cerrar mis sesiones
+
+- **Tableros:** ninguno; el artefacto no dibuja esta pantalla.
+- **Ticket:** [#382](https://github.com/zgfnicolas/cartio/issues/382).
+
+**Acceso.** En `/perfil`, para todos los roles, la fila "Sesiones" arriba de "Cerrar sesión".
+
+**`/perfil/sesiones`.** "← Sesiones" y dos listas de tarjetas: "Activas" y "Cerradas y vencidas". Cada tarjeta lleva el dispositivo ("Chrome en Windows" o "Dispositivo sin identificar"), "Abierta el", "Última actividad" y, si está activa, "Vence el", en hora de Argentina (RN-40). La actual va primera con el badge "Este dispositivo"; las otras, "Cerrada" o "Vencida". Cada activa tiene el Secundario "Cerrar" y, si hay más de una, abajo va "Cerrar las demás". Las dos acciones piden confirmación en un diálogo; cerrar la actual lleva a ingresar. Cuentas de demo: banner informativo "Esta cuenta de demo la comparten varias personas" y solo la propia. Estados: carga (esqueleto) y error con "Reintentar".
+
 ## Inconsistencias dentro del artefacto
 
 El artefacto tiene algunas diferencias entre sus propios tableros. Hasta que se corrija el artefacto, se implementa lo que dice la columna "Qué vale".
@@ -943,3 +952,4 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-25 | dueño | `14d-panel-metricas-desktop`, `15c-admin-denuncias-desktop` | #90 |
 | HU-26 | administrador | `15a-admin-comercios-desktop`, `15d-admin-dialogos-desktop` | #92 |
 | HU-27 | dueño | `14a-panel-perfil-desktop` | #88 |
+| HU-30 | todos los roles con sesión | sin tablero | #382 |

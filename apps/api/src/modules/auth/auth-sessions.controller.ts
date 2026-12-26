@@ -59,9 +59,9 @@ export function createAuthSessionsController({
   }
 
   return {
-    async login(input: LoginRequest, ip: string, res: Response) {
+    async login(input: LoginRequest, ip: string, userAgent: string | undefined, res: Response) {
       const release = rateLimits.reserveLogin(ip, input.email);
-      const session = await service.login(input).catch((error: unknown) => {
+      const session = await service.login(input, userAgent).catch((error: unknown) => {
         if (!(error instanceof AuthSessionError && error.code === 'invalid_credentials')) release();
         return toApiError(error);
       });
@@ -69,14 +69,19 @@ export function createAuthSessionsController({
       sendSession(res, session);
     },
 
-    async demoLogin(input: DemoLoginRequest, ip: string, res: Response) {
+    async demoLogin(
+      input: DemoLoginRequest,
+      ip: string,
+      userAgent: string | undefined,
+      res: Response,
+    ) {
       rateLimits.consumeDemoLogin(ip);
-      const session = await service.demoLogin(input).catch(toApiError);
+      const session = await service.demoLogin(input, userAgent).catch(toApiError);
       sendSession(res, session);
     },
 
-    async refresh(refreshToken: string | undefined, res: Response) {
-      const session = await service.refresh(refreshToken).catch((error: unknown) => {
+    async refresh(refreshToken: string | undefined, userAgent: string | undefined, res: Response) {
+      const session = await service.refresh(refreshToken, userAgent).catch((error: unknown) => {
         // Sesión vencida, revocada o reutilizada: la web ya no tiene que tratarla como abierta.
         if (error instanceof AuthSessionError && error.code === 'unauthenticated') {
           clearSessionIndicatorCookie(res);
