@@ -60,6 +60,16 @@ export function formatPriceRange(priceRange: MerchantPriceRange): string {
   return '$'.repeat(priceRange);
 }
 
+function formatPriceRangePerPerson(priceRange: MerchantPriceRange): string {
+  return `${PRICE_RANGE_REFERENCES[priceRange]} por persona`;
+}
+
+/** El texto visible en la tarjeta, el mapa y la ficha: "Hasta $15.000 por persona". Sin los signos. */
+export function formatPriceRangeText(priceRange: MerchantPriceRange): string {
+  const text = formatPriceRangePerPerson(priceRange);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function formatPriceRangeLabel(priceRange: MerchantPriceRange): string {
-  return `Rango de precio: ${PRICE_RANGE_REFERENCES[priceRange]} por persona`;
+  return `Rango de precio: ${formatPriceRangePerPerson(priceRange)}`;
 }

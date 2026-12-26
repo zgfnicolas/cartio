@@ -5,6 +5,7 @@ import {
   PRICE_RANGE_REFERENCES,
   formatPriceRange,
   formatPriceRangeLabel,
+  formatPriceRangeText,
 } from './merchant-labels';
 
 // Las referencias son las de docs/data_model.md › Rango de precio, que sigue siendo la fuente.
@@ -31,5 +32,14 @@ describe('formatPriceRangeLabel', () => {
   it('el símbolo visible sigue siendo un $ por nivel', () => {
     expect(formatPriceRange(1)).toBe('$');
     expect(formatPriceRange(4)).toBe('$$$$');
+  });
+});
+
+describe('formatPriceRangeText', () => {
+  it.each([
+    [1, 'Hasta $8.000 por persona'],
+    [4, 'Más de $25.000 por persona'],
+  ] as const)('el rango %i se muestra sin signos, con el gasto por persona', (range, expected) => {
+    expect(formatPriceRangeText(range)).toBe(expected);
   });
 });

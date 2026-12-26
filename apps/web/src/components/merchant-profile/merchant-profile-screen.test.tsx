@@ -259,7 +259,8 @@ describe('MerchantProfileScreen', screenTimeout, () => {
         .some((element) => element.closest('[data-slot="badge"]')),
     ).toBe(true);
     within(article).getByText('Rango de precio: hasta $15.000 por persona');
-    within(article).getByText('hasta $15.000 por persona', { exact: false, ignore: '.sr-only' });
+    within(article).getByText('Hasta $15.000 por persona', { ignore: '.sr-only' });
+    expect(within(article).queryByText('$$')).toBeNull();
     expect(article.textContent).toContain('Puntuación 4,7');
     within(article).getByText('(18 reseñas)');
     within(article).getByText('Café de especialidad y pastelería casera.');
