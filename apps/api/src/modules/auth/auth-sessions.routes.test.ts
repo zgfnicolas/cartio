@@ -63,12 +63,15 @@ describe('POST /api/v1/auth/demo-login', () => {
   it('emite access token y cookie segura para un rol permitido con demoMode=true (#290)', async () => {
     const { http, demoLogin } = setup({ demoMode: true });
 
-    const response = await http.post(endpoint).send({ role: 'owner' });
+    const response = await http
+      .post(endpoint)
+      .set('User-Agent', 'navegador de prueba')
+      .send({ role: 'owner' });
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({ accessToken: 'jwt-demo-de-prueba' });
-    expect(demoLogin).toHaveBeenCalledExactlyOnceWith({ role: 'owner' }, undefined);
+    expect(demoLogin).toHaveBeenCalledExactlyOnceWith({ role: 'owner' }, 'navegador de prueba');
     const cookies = response.headers['set-cookie'] as string[] | undefined;
     expect(cookies).toBeDefined();
     expect(cookies?.[0]).toContain(`${REFRESH_COOKIE_NAME}=`);

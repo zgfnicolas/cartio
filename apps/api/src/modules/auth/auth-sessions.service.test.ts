@@ -77,6 +77,22 @@ describe('servicio de sesiones', () => {
     expect(tx.insertSession.mock.calls[0]?.[0].userAgent).toHaveLength(512);
   });
 
+  it('guarda el User-Agent también al renovar (#382)', async () => {
+    const { service, tx } = setup();
+
+    await service.refresh('a'.repeat(43), 'navegador renovado');
+
+    expect(tx.insertSession.mock.calls[0]?.[0].userAgent).toBe('navegador renovado');
+  });
+
+  it('guarda el User-Agent en el acceso de demo (#382)', async () => {
+    const { service, tx } = setup({ demoMode: true });
+
+    await service.demoLogin({ role: 'customer' }, 'navegador de demo');
+
+    expect(tx.insertSession.mock.calls[0]?.[0].userAgent).toBe('navegador de demo');
+  });
+
   it('rn22 permite iniciar sesión sin verificar y guarda el hash con plazo de siete días', async () => {
     const { service, tx, signAccessToken } = setup();
     const result = await service.login(credentials);

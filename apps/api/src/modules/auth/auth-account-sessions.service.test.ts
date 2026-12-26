@@ -33,6 +33,7 @@ function setup({
     lockActiveUser: vi
       .fn<AccountSessionsTransaction['lockActiveUser']>()
       .mockResolvedValue(email === null ? undefined : { email }),
+    hasActiveFamily: vi.fn<AccountSessionsTransaction['hasActiveFamily']>().mockResolvedValue(true),
     revokeActiveFamily: vi
       .fn<AccountSessionsTransaction['revokeActiveFamily']>()
       .mockResolvedValue(true),
@@ -82,7 +83,11 @@ describe('servicio de sesiones propias', () => {
 
     const { items } = await service.list(current);
 
-    expect(items).toHaveLength(11);
+    // El repositorio las entrega de la usada más recientemente a la más vieja.
+    expect(items.map(({ id }) => id)).toEqual([
+      currentId,
+      ...closed.slice(0, 10).map(({ familyId }) => familyId),
+    ]);
   });
 
   it('en una cuenta de demo solo muestra la sesión actual', async () => {
@@ -149,6 +154,19 @@ describe('servicio de sesiones propias', () => {
     await expect(service.revokeOthers({ userId, familyId: undefined })).rejects.toMatchObject({
       code: 'unauthenticated',
     });
+    expect(tx.revokeOtherFamilies).not.toHaveBeenCalled();
+  });
+
+  it('una sesión cerrada mientras esperaba el bloqueo ya no puede cerrar otras', async () => {
+    const { service, tx } = setup();
+    tx.hasActiveFamily.mockResolvedValue(false);
+
+    await expect(service.revoke(current, otherId)).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
+    await expect(service.revokeOthers(current)).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(tx.hasActiveFamily).toHaveBeenCalledWith(userId, currentId, now);
+    expect(tx.revokeActiveFamily).not.toHaveBeenCalled();
     expect(tx.revokeOtherFamilies).not.toHaveBeenCalled();
   });
 

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/api-error';
 import { formatSessionDate, sessionDeviceName } from '@/lib/auth/format-session';
 import { useSession } from '@/lib/auth/session-provider';
 import { useAccountSessions, useRevokeSessions } from '@/lib/auth/use-account-sessions';
@@ -93,12 +94,18 @@ function SessionList({ data: { items, sharedAccount } }: { data: UserSessionList
     }
     const target = confirmation === 'others' ? confirmation : { sessionId: confirmation.id };
     revoke.mutate(target, {
-      onSuccess: () => {
-        // El botón que abrió el diálogo puede no existir más: el foco va al título de la lista.
-        triggerRef.current = null;
-        setConfirmation(null);
+      onSuccess: closeAfterRevoking,
+      // 404: ya estaba cerrada. La lista se vuelve a pedir y lo muestra.
+      onError: (error) => {
+        if (error instanceof ApiError && error.code === 'not_found') closeAfterRevoking();
       },
     });
+  }
+
+  function closeAfterRevoking() {
+    // El botón que abrió el diálogo puede no existir más: el foco va al título de la lista.
+    triggerRef.current = null;
+    setConfirmation(null);
   }
 
   return (

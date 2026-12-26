@@ -78,6 +78,10 @@ describe('/perfil/sesiones', timeout, () => {
     const active = await screen.findByRole('region', { name: 'Activas' });
     expect(within(active).getAllByRole('listitem')).toHaveLength(2);
     within(active).getByText('Este dispositivo');
+    for (const label of ['Abierta el:', 'Última actividad:', 'Vence el:']) {
+      expect(within(active).getAllByText(label)).toHaveLength(2);
+    }
+    expect(within(active).getAllByText('26/12, 10:00')).toHaveLength(2);
     within(active).getByRole('button', { name: 'Cerrar la sesión de Safari en iOS' });
     within(active).getByRole('button', { name: 'Cerrar las demás' });
 
@@ -85,6 +89,7 @@ describe('/perfil/sesiones', timeout, () => {
     within(past).getByText('Firefox en Linux');
     within(past).getByText('Cerrada');
     expect(within(past).queryByRole('button')).toBeNull();
+    expect(within(past).queryByText('Vence el:')).toBeNull();
     await expectNoAxeViolations(container);
   });
 
@@ -183,6 +188,28 @@ describe('/perfil/sesiones', timeout, () => {
 
     const alert = await within(screen.getByRole('dialog')).findByRole('alert');
     expect(alert.textContent).toBe('El servicio no está disponible. Probá de nuevo en un momento');
+  });
+
+  it('si la sesión ya estaba cerrada, cierra el diálogo y actualiza la lista', async () => {
+    let items = [buildSession(), phone];
+    serveSessions(() => items);
+    server.use(
+      http.delete(apiUrl(`/me/sessions/${phone.id}`), () => {
+        items = [buildSession()];
+        return problem(404, 'not_found');
+      }),
+    );
+    const { user } = renderSessions();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Cerrar la sesión de Safari en iOS' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar sesión' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Safari en iOS')).toBeNull());
   });
 
   it('en una cuenta de demo explica por qué solo se ve la propia', async () => {

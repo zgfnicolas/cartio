@@ -282,8 +282,8 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 **HU-30 — Mis sesiones**
 - Como usuario con sesión (cualquier rol, con el email verificado o no), desde mi perfil veo las sesiones activas de mi cuenta: navegador y sistema, cuándo se abrió, última actividad y cuándo vence. La de este dispositivo va primera y marcada.
 - Puedo cerrar una, o todas menos la actual, con confirmación. La sesión cerrada deja de funcionar en el pedido siguiente.
-- Veo las últimas 10 sesiones cerradas o vencidas, solo para consultar.
-- En una cuenta de demo, que comparten varias personas, veo y cierro solo mi sesión.
+- Veo, solo para consultar, las 10 sesiones cerradas o vencidas que se usaron más recientemente.
+- En las tres cuentas del acceso rápido de demo (cliente, dueño y empleado), que comparten varias personas, veo y cierro solo mi sesión. Las demás cuentas del seed se tratan como cualquiera.
 - No se muestra ni se guarda la dirección IP o la ubicación de cada sesión.
 
 ## 7. Requisitos no funcionales

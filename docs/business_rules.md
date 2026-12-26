@@ -185,7 +185,7 @@ El dueño **agrega** como empleado a una persona que ya tiene cuenta con el emai
 
 ### RN-22 — Email verificado
 - **Plazos.** El enlace de verificación vence a las **24 h** y se puede reenviar hasta 3 veces por hora. El de recuperación de contraseña vence a **1 h**.
-- **Sin verificar**, un usuario solo puede navegar, editar su perfil, marcar **Favoritos** y darse de baja. No puede sumar sellos, canjear, reseñar, denunciar ni usar el asistente.
+- **Sin verificar**, un usuario solo puede navegar, editar su perfil, marcar **Favoritos**, ver y cerrar sus sesiones (HU-30) y darse de baja. No puede sumar sellos, canjear, reseñar, denunciar ni usar el asistente.
 - **Al verificar el email desde el enlace de registro**, la persona elige su contraseña. En una sola operación se consume el enlace, se verifica la cuenta, se guarda el nuevo hash y se cierran todas las sesiones previas. Los access tokens emitidos antes de verificar también dejan de servir.
 - **Email fijo.** El email no se puede cambiar en el MVP.
 
@@ -193,6 +193,7 @@ El dueño **agrega** como empleado a una persona que ya tiene cuenta con el emai
 El usuario puede darse de baja desde su perfil, confirmando con su contraseña. Es **irreversible**.
 - **Efectos de la baja:**
   - se cierran todas sus sesiones, y la API rechaza el access token vigente desde ese momento;
+  - se borra el dato del navegador guardado en sus sesiones;
   - su email y su nombre se reemplazan por datos anónimos, y la contraseña queda invalidada;
   - pierde sus sellos;
   - se cancelan sus canjes pendientes;

@@ -18,6 +18,15 @@ function createAccountSessionsTransaction(db: Pick<Db, 'select' | 'update'>) {
       return user;
     },
 
+    async hasActiveFamily(userId: string, familyId: string, now: Date) {
+      const [row] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(and(active(userId, now), eq(sessions.familyId, familyId)))
+        .limit(1);
+      return row !== undefined;
+    },
+
     /** `false` si la familia no es del usuario o ya no está activa. */
     async revokeActiveFamily(userId: string, familyId: string, now: Date) {
       const rows = await db

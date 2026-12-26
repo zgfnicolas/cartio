@@ -96,8 +96,9 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Tus sesiones</strong>: cuándo ingresaste y lo que tu navegador informa de sí
-            mismo (navegador, sistema y versión), para que las veas y puedas cerrarlas desde tu
-            perfil. Ese dato del navegador se borra si te das de baja.
+            mismo (navegador, sistema, versión y, en algunos celulares, el modelo), para que las
+            veas y puedas cerrarlas desde tu perfil. Ese dato del navegador se borra si te das de
+            baja.
           </li>
           <li>
             <strong>Foto de perfil</strong>, si decidís subir una.

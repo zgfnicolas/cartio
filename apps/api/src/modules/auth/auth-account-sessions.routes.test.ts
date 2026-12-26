@@ -62,7 +62,11 @@ describe('rutas de sesiones propias', () => {
       .delete(`${base}/abc`)
       .expect(400)
       .expect('Content-Type', /problem\+json/);
-    await http.post(`${base}/revoke-others`).send({ userId }).expect(400);
+    await http
+      .post(`${base}/revoke-others`)
+      .send({ userId })
+      .expect(400)
+      .expect('Content-Type', /problem\+json/);
 
     expect(service.revoke).not.toHaveBeenCalled();
     expect(service.revokeOthers).not.toHaveBeenCalled();

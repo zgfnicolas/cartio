@@ -90,6 +90,14 @@ function setup({ demoMode = false }: { demoMode?: boolean } = {}) {
         .set('Origin', webOrigin)
         .set('User-Agent', userAgent)
         .set('Cookie', cookie),
+    anonymous: () =>
+      [
+        http.get('/api/v1/me/sessions'),
+        http.delete('/api/v1/me/sessions/a75bfaa3-fda9-4873-8377-ef5446611141'),
+        http.post('/api/v1/me/sessions/revoke-others'),
+      ] as const,
+    refreshWithoutUserAgent: (cookie: string) =>
+      http.post('/api/v1/auth/refresh').set('Origin', webOrigin).set('Cookie', cookie),
     async list(accessToken: string) {
       const response = await http.get('/api/v1/me/sessions').set(bearer(accessToken)).expect(200);
       return userSessionListResponseSchema.parse(response.body);
@@ -120,7 +128,7 @@ describe('mis sesiones con PostgreSQL', () => {
     test.clock.advance(60_000);
     const desktop = await test.login('cliente@example.test');
     test.clock.advance(60_000);
-    // Una renovación sin `User-Agent` reconocible no suma una fila.
+    // Una renovación no suma una fila.
     const renewed = issued(await test.refresh(desktop.cookie).expect(200));
 
     const { items } = await test.list(renewed.accessToken);
@@ -131,6 +139,61 @@ describe('mis sesiones con PostgreSQL', () => {
     ]);
     expect(Date.parse(items[0]!.lastActiveAt)).toBeGreaterThan(Date.parse(items[0]!.startedAt));
     expect(phone.accessToken).not.toBe(renewed.accessToken);
+  });
+
+  it('la renovación actualiza el dispositivo, y sin User-Agent conserva el anterior', async () => {
+    const test = setup();
+    await createAccount();
+    const first = await test.login('cliente@example.test');
+    test.clock.advance(60_000);
+    const updated = issued(await test.refresh(first.cookie, firefoxLinux).expect(200));
+    expect((await test.list(updated.accessToken)).items).toMatchObject([{ browser: 'Firefox' }]);
+
+    test.clock.advance(60_000);
+    const silent = issued(await test.refreshWithoutUserAgent(updated.cookie).expect(200));
+
+    expect((await test.list(silent.accessToken)).items).toMatchObject([{ browser: 'Firefox' }]);
+  });
+
+  it('una sesión vencida figura como tal y ya no se puede cerrar', async () => {
+    const test = setup();
+    await createAccount();
+    const old = await test.login('cliente@example.test', firefoxLinux);
+    const oldId = (await test.list(old.accessToken)).items[0]!.id;
+    test.clock.advance(8 * 24 * 60 * 60_000);
+    const current = await test.login('cliente@example.test');
+
+    const { items } = await test.list(current.accessToken);
+
+    expect(items.map(({ status }) => status)).toEqual(['active', 'expired']);
+    await test
+      .revoke(current.accessToken, oldId)
+      .expect(404)
+      .expect('Content-Type', /problem\+json/);
+  });
+
+  it('sin access token las tres rutas responden 401', async () => {
+    const test = setup();
+
+    for (const pending of test.anonymous()) {
+      await pending.expect(401).expect('Content-Type', /problem\+json/);
+    }
+  });
+
+  it('dos "cerrar las demás" a la vez dejan una sesión abierta', async () => {
+    const test = setup();
+    const user = await createAccount();
+    const first = await test.login('cliente@example.test');
+    const second = await test.login('cliente@example.test');
+
+    const responses = await Promise.all([
+      test.revokeOthers(first.accessToken),
+      test.revokeOthers(second.accessToken),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([204, 401]);
+    const rows = await db.select().from(sessions).where(eq(sessions.userId, user.id));
+    expect(rows.filter(({ revokedAt }) => revokedAt === null)).toHaveLength(1);
   });
 
   it('cerrar una sesión corta su access token y su refresh en el momento', async () => {
@@ -185,10 +248,14 @@ describe('mis sesiones con PostgreSQL', () => {
     const desktop = await test.login('cliente@example.test');
     const phoneId = (await test.list(phone.accessToken)).items[0]!.id;
 
-    await Promise.all([
+    const [refreshed, revoked] = await Promise.all([
       test.refresh(phone.cookie, firefoxLinux),
       test.revoke(desktop.accessToken, phoneId),
     ]);
+
+    expect(revoked.status).toBe(204);
+    expect([200, 401]).toContain(refreshed.status);
+    if (refreshed.status === 200) await test.probe(issued(refreshed).accessToken).expect(401);
 
     const rows = await db.select().from(sessions).where(eq(sessions.userId, user.id));
     const family = rows.filter(({ familyId }) => familyId === phoneId);

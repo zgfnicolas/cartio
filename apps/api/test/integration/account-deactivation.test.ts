@@ -195,7 +195,7 @@ describe('baja del cliente (RN-23)', () => {
     await context.deactivate(adminToken).expect(403);
   });
 
-  it('anonimiza, cancela pendientes, vence sellos y bloquea de inmediato refresh y access', async () => {
+  it('rn23 anonimiza, cancela pendientes, vence sellos y bloquea de inmediato refresh y access', async () => {
     const context = setup();
     const avatarOwner = randomUUID();
     const avatarPath = `avatars/${avatarOwner}/${randomUUID()}.webp`;

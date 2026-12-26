@@ -1,5 +1,8 @@
 import type { UserSession, UserSessionListResponse, UserSessionStatus } from '@cartio/shared';
-import type { AccountSessionsRepository } from './auth-account-sessions.repository.ts';
+import type {
+  AccountSessionsRepository,
+  AccountSessionsTransaction,
+} from './auth-account-sessions.repository.ts';
 import { isDemoAccountEmail } from './auth-sessions.service.ts';
 import { describeUserAgent } from './auth-user-agent.ts';
 
@@ -32,6 +35,21 @@ export function createAccountSessionsService({
 }: AccountSessionsDeps) {
   // Las cuentas de demo las usan varias personas a la vez: nadie ve ni cierra las de otra.
   const isShared = (email: string) => demoMode && isDemoAccountEmail(email);
+
+  /**
+   * Bloquea al usuario y vuelve a validar la sesión que pide: `requireAuth` la miró antes del
+   * bloqueo, y mientras tanto otra pudo cerrarla.
+   */
+  async function lockRequester(
+    tx: AccountSessionsTransaction,
+    { userId, familyId }: CurrentSession,
+  ) {
+    const user = await tx.lockActiveUser(userId);
+    if (!user || (familyId && !(await tx.hasActiveFamily(userId, familyId, now())))) {
+      throw new AccountSessionError('unauthenticated');
+    }
+    return user;
+  }
 
   return {
     async list({ userId, familyId }: CurrentSession): Promise<UserSessionListResponse> {
@@ -70,10 +88,10 @@ export function createAccountSessionsService({
       return { items: [...activeSessions, ...past], sharedAccount };
     },
 
-    async revoke({ userId, familyId }: CurrentSession, targetFamilyId: string): Promise<void> {
+    async revoke(requester: CurrentSession, targetFamilyId: string): Promise<void> {
+      const { userId, familyId } = requester;
       await repository.transaction(async (tx) => {
-        const user = await tx.lockActiveUser(userId);
-        if (!user) throw new AccountSessionError('unauthenticated');
+        const user = await lockRequester(tx, requester);
         // En una cuenta compartida las sesiones ajenas no existen para quien pregunta.
         if (isShared(user.email) && targetFamilyId !== familyId) {
           throw new AccountSessionError('session_not_found');
@@ -88,8 +106,7 @@ export function createAccountSessionsService({
       // Sin saber cuál es la actual, "las demás" las cerraría todas.
       if (!familyId) throw new AccountSessionError('unauthenticated');
       await repository.transaction(async (tx) => {
-        const user = await tx.lockActiveUser(userId);
-        if (!user) throw new AccountSessionError('unauthenticated');
+        const user = await lockRequester(tx, { userId, familyId });
         if (isShared(user.email)) throw new AccountSessionError('shared_account');
         await tx.revokeOtherFamilies(userId, familyId, now());
       });
