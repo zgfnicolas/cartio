@@ -61,6 +61,13 @@ describe('generateSeed: volumen', () => {
   });
 });
 
+describe('generateSeed: menús', () => {
+  it('todo plato del seed tiene descripción (#370)', () => {
+    const missing = data.menuItems.filter((item) => !item.description?.trim());
+    expect(missing.map((item) => item.name)).toEqual([]);
+  });
+});
+
 describe('generateSeed: determinismo', () => {
   it('con la misma entrada da exactamente las mismas filas', () => {
     const again = generateSeed({ now: NOW, passwordHashes: hashes });
