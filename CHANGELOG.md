@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.11] - 2026-12-27
+
 ### Agregado
 - Tablero ampliado de estadísticas y OKRs del comercio en `/panel/[merchantId]/metricas` (100 % OLTP, sin OLAP ni pipelines): 6 pestañas (`Resumen y OKRs`, `Horarios y caja`, `Clientes`, `Fidelización`, `Menú y diagnóstico`, `Visitas recientes`), filtros combinables en URL hasta 366 días, anomalías MAD, heatmap 7×24, cohortes, radar, embudos, box-plot de gasto y clientes anonimizados (`Cliente #N`).
 - 8 endpoints bajo `/api/v1/merchants/:merchantId/metrics/{overview,operations,customers,loyalty,diagnosis,goals,export}` con `Cache-Control: no-store`, rate limits dedicados y tabla `merchant_okr_targets` + 6 índices (migración `0016`; aplicar migración y habilitar RLS en Supabase antes de desplegar la API nueva).
