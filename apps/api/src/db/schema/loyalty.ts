@@ -177,6 +177,9 @@ export const visits = pgTable(
     ), // RN-02
     unique('uq_visits_id_customer_merchant').on(t.id, t.customerId, t.merchantId), // FK de reviews
     index('ix_visits_merchant_created').on(t.merchantId, t.createdAt.desc()),
+    index('ix_visits_merchant_business_date')
+      .on(t.merchantId, t.businessDate)
+      .where(sql`voided = false`),
     index('ix_visits_customer_created').on(t.customerId, t.createdAt.desc()),
     check('ck_visits_staff_not_customer', sql`staff_id <> customer_id`), // RN-08
     check(
@@ -236,6 +239,10 @@ export const redemptions = pgTable(
       .on(t.customerId, t.merchantId)
       .where(sql`status = 'pending'`),
     unique('uq_redemptions_id_customer_merchant').on(t.id, t.customerId, t.merchantId), // FK de stamps
+    index('ix_redemptions_merchant_delivered')
+      .on(t.merchantId, t.deliveredAt.desc())
+      .where(sql`status = 'delivered'`),
+    index('ix_redemptions_merchant_created').on(t.merchantId, t.createdAt.desc()),
     index('ix_redemptions_customer_created').on(t.customerId, t.createdAt.desc()),
     check('ck_redemptions_code_format', sql`code ~ '^[0-9]{6}$'`),
     check('ck_redemptions_stamp_cost', sql`stamp_cost > 0`),
@@ -299,6 +306,10 @@ export const stamps = pgTable(
     index('ix_stamps_redemption')
       .on(t.redemptionId)
       .where(sql`redemption_id IS NOT NULL`),
+    index('ix_stamps_merchant_created').on(t.merchantId, t.createdAt.desc()),
+    index('ix_stamps_merchant_expires_active')
+      .on(t.merchantId, t.expiresAt)
+      .where(sql`redemption_id IS NULL AND voided_at IS NULL`),
     check('ck_stamps_expires_after_created', sql`expires_at > created_at`),
     check(
       'ck_stamps_voided_not_redeemed',

@@ -63,9 +63,11 @@ export function createApiClient({
     signal: AbortSignal | undefined,
     idempotencyKey?: string,
     stream = false,
+    accept?: string,
   ): Promise<Response> {
     const headers: Record<string, string> = {
-      Accept: stream ? 'text/event-stream' : 'application/json, application/problem+json',
+      Accept:
+        accept ?? (stream ? 'text/event-stream' : 'application/json, application/problem+json'),
     };
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     if (token !== null) headers.Authorization = `Bearer ${token}`;
@@ -203,10 +205,55 @@ export function createApiClient({
     return response;
   }
 
+  async function getText(
+    path: string,
+    options: { auth?: boolean; accept?: string; signal?: AbortSignal | undefined } = {},
+  ): Promise<{
+    text: string;
+    contentType: string | null;
+    contentDisposition: string | null;
+  }> {
+    const { auth = true, accept = '*/*', signal } = options;
+    const token = auth ? session.getAccessToken() : null;
+    let response = await send('GET', path, undefined, token, signal, undefined, false, accept);
+
+    if (auth && response.status === 401 && !sessionPaths.has(withoutQuery(path))) {
+      const error = await errorFrom(response, signal);
+      if (error.code !== 'unauthenticated') throw error;
+      await renewAccessToken(token);
+      signal?.throwIfAborted();
+      response = await send(
+        'GET',
+        path,
+        undefined,
+        session.getAccessToken(),
+        signal,
+        undefined,
+        false,
+        accept,
+      );
+    }
+
+    if (!response.ok) throw await errorFrom(response, signal);
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      signal?.throwIfAborted();
+      throw new ApiError(0, 'network_error');
+    }
+    return {
+      text,
+      contentType: response.headers.get('Content-Type'),
+      contentDisposition: response.headers.get('Content-Disposition'),
+    };
+  }
+
   // Las rutas van sin el prefijo `/api/v1`.
   return {
     get: <Result = void>(path: string, options: ReadOptions<Result> = {}) =>
       call<never, Result>('GET', path, options),
+    getText,
     post: <Body = never, Result = void>(path: string, options: WriteOptions<Body, Result> = {}) =>
       call('POST', path, options),
     postStream: <Body>(path: string, options: StreamWriteOptions<Body>) =>

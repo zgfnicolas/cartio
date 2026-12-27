@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { DEACTIVATED_AUTHOR_NAME } from '../../lib/short-name.ts';
+
+export { DEACTIVATED_AUTHOR_NAME };
 
 // Reglas puras del listado público de reseñas (HU-04, RN-23): sin I/O ni reloj implícito.
 
-export const DEACTIVATED_AUTHOR_NAME = 'Usuario dado de baja';
 const FALLBACK_AUTHOR_NAME = 'Cliente';
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 

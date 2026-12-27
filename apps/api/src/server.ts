@@ -87,6 +87,8 @@ import { createMerchantListingService } from './modules/merchants/merchants-list
 import { createMerchantMapRepository } from './modules/merchants/merchants-map.repository.ts';
 import { createMerchantMapRouter } from './modules/merchants/merchants-map.routes.ts';
 import { createMerchantMapService } from './modules/merchants/merchants-map.service.ts';
+import { createMerchantAnalyticsRepository } from './modules/merchants/merchants-analytics.repository.ts';
+import { createMerchantAnalyticsService } from './modules/merchants/merchants-analytics.service.ts';
 import { createMerchantMetricsRepository } from './modules/merchants/merchants-metrics.repository.ts';
 import { createMerchantMetricsRouter } from './modules/merchants/merchants-metrics.routes.ts';
 import { createMerchantMetricsService } from './modules/merchants/merchants-metrics.service.ts';
@@ -232,6 +234,11 @@ const merchantService = createMerchantService(
 const merchantMetricsService = createMerchantMetricsService({
   repository: createMerchantMetricsRepository(db),
   timeZone: env.BUSINESS_TZ,
+});
+const merchantAnalyticsService = createMerchantAnalyticsService({
+  repository: createMerchantAnalyticsRepository(db),
+  timeZone: env.BUSINESS_TZ,
+  logger,
 });
 const favoritesService = createMerchantFavoritesService({
   repository: createMerchantFavoritesRepository(db),
@@ -536,6 +543,7 @@ const app = createApp({
     merchantMetricsService,
     authenticate ?? authUnavailable,
     (userId, merchantId) => merchantService.findMembership(userId, merchantId),
+    merchantAnalyticsService,
   ),
   stampProgram: createStampProgramRouter(
     createStampProgramService({ repository: createStampProgramRepository(db) }),

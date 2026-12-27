@@ -103,6 +103,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | react-leaflet-cluster | 4.1.3 | — | Agrupar marcadores | Trae `leaflet.markercluster` 1.5.3; la 2.0 es demasiado nueva. MIT (en npm figura "see license"). Instalada el 2026-12-13 (#97), sin avisos |
 | barcode-detector | 3.2.4 | — | Lector de QR (polyfill de `BarcodeDetector` sobre zxing-wasm) | `html5-qrcode` y `qr-scanner` están abandonados. Instalada el 2026-12-11 (#80), sin avisos. El `.wasm` se copia a `public/` en el build y se sirve desde el propio sitio (ADR 0013) |
 | qrcode.react | 4.2.0 | — | Mostrar el QR (SVG) | Librería terminada: sin dependencias y con peer `react ^19`. Instalada el 2026-12-11 (#79), sin avisos. Descartado: `qrcode`, con repo inactivo |
+| write-excel-file | 4.1.23 | — | Exportar informes `.xlsx` multi-hoja en el navegador | Sin install scripts; se importa de forma diferida (`write-excel-file/browser`) solo al descargar Excel, sin sumar memoria en Render |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.13 | — | Interacciones en tests | — |
 | axe-core | 4.14.1 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | Cuando se instale `@axe-core/playwright` (pendiente), tiene que traer esta misma versión: una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
