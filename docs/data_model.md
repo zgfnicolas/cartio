@@ -60,6 +60,7 @@ erDiagram
 | `merchant_types` | Tipo de comercio | Lista cerrada: restaurante, cafetería, heladería, comida rápida, panadería |
 | `merchants` | Comercio | Perfil, ubicación (`geometry(Point, 4326)`), contacto, servicios, medios de pago, rango de precio, puntuación cacheada y estado activo |
 | `opening_hours` | Horario | Franjas de apertura por día de la semana (RN-41) |
+| `merchant_okr_targets` | Meta OKR | Metas personalizadas del dueño para evaluar KPIs del comercio |
 | `merchant_members` | Miembro del comercio | Quién es dueño (`owner`) o empleado (`staff`) de cada comercio |
 | `menu_categories`, `menu_items` | Categoría del menú, Producto | El menú; los productos llevan `embedding vector(384)` |
 | `stamp_programs` | Programa de sellos | Vencimiento de los sellos de cada comercio (RN-06) |
@@ -207,6 +208,17 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | score_sum, review_count | INTEGER | No | Suma y cantidad de la puntuación general de las reseñas publicadas (RN-14) |
 | active | BOOLEAN | No | `false` = **Comercio desactivado** (RN-24) |
 | search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (nombre y descripción) |
+
+### `merchant_okr_targets`
+
+Metas de OKR configuradas por el dueño para su tablero analítico sobre la OLTP (migración `0016_merchant_analytics_okr_targets`, que también agrega los índices parciales/compuestos `ix_visits_merchant_business_date`, `ix_redemptions_merchant_delivered`, `ix_redemptions_merchant_created`, `ix_stamps_merchant_created`, `ix_stamps_merchant_expires_active` e `ix_favorites_merchant_created`).
+
+| Campo | Tipo | Nulo | Descripción |
+|---|---|---|---|
+| `merchant_id`, `metric_key` | UUID, TEXT | No | PK compuesta; `metric_key` pertenece al catálogo cerrado de OKRs |
+| `target_value` | DOUBLE PRECISION | No | Meta positiva (`CHECK target_value > 0`) |
+| `period_kind` | TEXT | No | Horizonte (`monthly` o `quarterly`) |
+| `updated_by`, `updated_at` | UUID, TIMESTAMPTZ | No | Dueño que actualizó la meta y fecha de cambio |
 
 ### `menu_items`
 

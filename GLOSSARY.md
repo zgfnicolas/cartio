@@ -73,6 +73,10 @@ _Evitar_: precio promedio, categoría de precio
 Las franjas en que un **Comercio** está abierto, por día de la semana.
 _Evitar_: schedule, agenda
 
+**Meta OKR** (`OkrTarget`):
+El objetivo cuantitativo mensual o trimestral configurado por el **Dueño** (o sugerido por el catálogo) para seguir el avance del **Comercio** en el tablero de métricas.
+_Evitar_: objetivo genérico, target suelto
+
 **Categoría del menú** (`MenuCategory`):
 Una sección del menú de un **Comercio** que agrupa **Productos**.
 _Evitar_: rubro, sección

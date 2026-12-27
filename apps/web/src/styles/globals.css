@@ -229,3 +229,55 @@ body:has(.leaflet-container) .assistant-launcher {
     font-size: 11px;
   }
 }
+
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  .no-print,
+  nav,
+  .bottom-nav,
+  aside,
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'] {
+    display: none !important;
+  }
+
+  body,
+  .print-report * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background-color: var(--color-paper) !important;
+    color: var(--color-ink) !important;
+  }
+
+  [data-slot='card'] {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-section-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-report svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .print-report .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .print-report table {
+    min-width: 0 !important;
+    font-size: 0.75rem;
+  }
+}

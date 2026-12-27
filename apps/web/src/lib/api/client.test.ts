@@ -10,6 +10,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
+import { ApiError } from './api-error';
 import { createApiClient } from './client';
 import { maxAttempts } from './retry';
 import { createSession } from './session';
@@ -762,5 +763,70 @@ describe('reintentos', () => {
       { auth: 'Bearer viejo', key: 'clave-idempotencia-401' },
       { auth: 'Bearer nuevo', key: 'clave-idempotencia-401' },
     ]);
+  });
+});
+
+describe('getText', () => {
+  it('devuelve texto plano junto con Content-Type y Content-Disposition respetando Accept', async () => {
+    let seenAccept: string | null = null;
+    server.use(
+      http.get(url('/export-csv'), ({ request }) => {
+        seenAccept = request.headers.get('Accept');
+        return new HttpResponse('col1,col2\n1,2\n', {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="informe.csv"',
+          },
+        });
+      }),
+    );
+
+    const result = await setup('vigente').client.getText('/export-csv', {
+      auth: true,
+      accept: 'text/csv, application/problem+json',
+    });
+
+    expect(seenAccept).toBe('text/csv, application/problem+json');
+    expect(result).toEqual({
+      text: 'col1,col2\n1,2\n',
+      contentType: 'text/csv; charset=utf-8',
+      contentDisposition: 'attachment; filename="informe.csv"',
+    });
+  });
+
+  it('renueva el access token tras 401 y reintenta getText', async () => {
+    const auths: (string | null)[] = [];
+    server.use(
+      http.get(url('/export-auth'), ({ request }) => {
+        auths.push(request.headers.get('Authorization'));
+        if (request.headers.get('Authorization') !== 'Bearer nuevo') {
+          return problem(401, 'unauthenticated');
+        }
+        return new HttpResponse('ok', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }),
+      http.post(url('/auth/refresh'), () => sessionResponse('nuevo')),
+    );
+
+    const result = await setup('viejo').client.getText('/export-auth', { auth: true });
+    expect(result.text).toBe('ok');
+    expect(auths).toEqual(['Bearer viejo', 'Bearer nuevo']);
+  });
+
+  it('lanza ApiError ante un error problem+json y propaga abort', async () => {
+    server.use(http.get(url('/export-limit'), () => problem(429, 'rate_limited')));
+
+    await expect(setup('vigente').client.getText('/export-limit', { auth: true })).rejects.toThrow(
+      ApiError,
+    );
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      setup('vigente').client.getText('/export-limit', { auth: true, signal: controller.signal }),
+    ).rejects.toThrow();
   });
 });

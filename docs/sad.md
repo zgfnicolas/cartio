@@ -168,6 +168,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - fotos: 20 por día;
   - recuperación de contraseña y reenvío de la verificación: 3 por hora por email y 10 por hora por IP;
   - búsqueda de empleados (#50): 20 por hora por dueño, compartidas entre sus comercios. El alta consume el cupo antes de buscar el email, incluso si la cuenta no es elegible;
+  - lectura de analítica del comercio: 60 por minuto por dueño; actualización de metas OKR: 20 por minuto por dueño; exportación de métricas: 10 cada 5 minutos por dueño (`RateLimitError` con `Retry-After`);
   - asistente: 3 por minuto y una consulta por vez por cliente, además de las 20 por día (RN-31);
   - mails: 150 por día en total, de los 200 del plan gratuito; al llegar al tope solo salen las verificaciones;
   - cuerpo JSON: 100 kB como máximo (413);
@@ -223,13 +224,17 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Métricas del dueño (#68)
 
-- **Ruta:** `GET /api/v1/merchants/:merchantId/metrics`, siempre con `Cache-Control: no-store`.
-- **Permisos:** solo el dueño verificado del comercio activo (`requireAuth`, `requireMembership(['owner'])`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`.
-- **Cálculo al consultar:** últimos 30 días calendario inclusive en `BUSINESS_TZ` (RN-40), sin tablas nuevas:
+- **Rutas:** `GET /api/v1/merchants/:merchantId/metrics` (resumen compatible de 30 días) y las 8 operaciones del tablero analítico ampliado (100 % OLTP, sin OLAP ni pipelines): `GET /metrics/{overview,operations,customers,loyalty,diagnosis,goals,export}` y `PUT /metrics/goals`, siempre con `Cache-Control: no-store`.
+- **Permisos:** solo el dueño verificado del comercio activo (`requireAuth`, `requireMembership(['owner'])`, `requireVerified()`; [roles.md](roles.md), RN-22, RN-24, RN-27). Un empleado recibe `403`; un ajeno, un administrador o un comercio desactivado reciben `404`. `upsertGoals` revalida y bloquea usuario, comercio y membresía con `lockOwnedMerchant` dentro de la transacción.
+- **Cálculo al consultar (OLTP):** transacciones `repeatable read` de solo lectura con `SET LOCAL statement_timeout = '5s'`, usando la tabla `merchant_okr_targets` y 6 índices analíticos (migración `0016`):
   - visitas por día (`visits.business_date`) excluyendo las anuladas (`voided = false`, RN-25), rellenando con `0` los días sin visitas;
-  - canjes entregados (`status = 'delivered'`) y reseñas publicadas y no borradas (`status = 'published' AND deleted_at IS NULL`) filtrados por límites `AT TIME ZONE` en `BUSINESS_TZ`;
-  - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas).
-- **Código:** dentro del módulo `merchants`, en `merchants-metrics.{rules,repository,service,controller,routes}.ts`.
+  - canjes entregados (`status = 'delivered'`) y vencimiento perezoso de pendientes (`status = 'expired' OR (status = 'pending' AND expires_at <= now)`, RN-07);
+  - reseñas publicadas y no borradas (`status = 'published' AND deleted_at IS NULL`) y menciones fuera de carta filtradas por `redaction_version` vigente (RN-42);
+  - promedio del período desde 1 reseña publicada (`null` si no hubo) junto a la Puntuación acumulada del comercio según RN-14 (`isNew` con menos de 3 reseñas);
+  - ranking de clientes strictly anonimizado (`Cliente #N`, sin nombre, email ni `customerId`).
+- **Exportación y observabilidad:** CSV (con neutralización anti CSV Injection y BOM UTF-8) y JSON por sección desde `/metrics/export` (evento de log `merchant.analytics_exported`); planilla Excel `.xlsx` multi-hoja y JSON completo armados en el navegador (`write-excel-file/browser` lazy, 0 RAM extra en Render) más vista imprimible PDF de las 5 secciones.
+- **Excepción acotada de lectura entre módulos (ADR 0008):** `merchants-analytics.repository.ts` lee directamente tablas operativas de otros módulos (`visits`, `stamps`, `stamp_programs`, `rewards`, `redemptions`, `favorites`, `reviews`, `review_replies`, `review_menu_items`, `menu_items`, `menu_categories`, `opening_hours` y `users` solo para iniciales de caja) en consultas de agregación de solo lectura.
+- **Código:** `packages/shared/src/merchant-metrics-catalog.ts`, `merchants-metrics.{rules,repository,service,controller,routes}.ts` y `merchants-analytics.{rules,repository,service,controller}.ts`.
 
 ### Reseñas del dueño (#91)
 
