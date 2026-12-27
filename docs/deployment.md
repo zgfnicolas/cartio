@@ -269,6 +269,15 @@ Una migración ya aplicada nunca se edita: se corrige con una migración nueva.
 - **Verificación:** `SELECT count(*) FROM assistant_memories;` y `SELECT count(*) FROM assistant_memory_settings;` (deben devolver 0 al desplegar).
 - **Revertir:** desplegar la versión anterior del código; las tablas nuevas no interfieren con versiones previas.
 
+### Migración 0016 (metas OKR e índices analíticos)
+
+- **Orden de despliegue recomendado:** aplicar la migración `0016` y habilitar RLS en Supabase antes de desplegar la API nueva. Las consultas de analítica ampliada dependen de la tabla `merchant_okr_targets` y los 6 índices OLTP.
+- Crea `merchant_okr_targets` (`merchant_id`, `metric_key`, `target_value`, `period_kind`, `updated_by`, `updated_at`, con checks y FKs `ON DELETE restrict`) y 6 índices sobre `visits`, `redemptions`, `stamps` y `favorites`. Ver `docs/data_model.md`.
+- **Seguridad en Supabase:** habilitar RLS sin políticas sobre la tabla nueva (`ALTER TABLE public.merchant_okr_targets ENABLE ROW LEVEL SECURITY;`).
+- **Datos iniciales:** ninguno; mientras el dueño no configure metas propias, la API devuelve las metas sugeridas del catálogo.
+- **Verificación:** `SELECT count(*) FROM merchant_okr_targets;` (0 filas iniciales).
+- **Revertir:** desplegar la versión anterior del código; la tabla e índices nuevos no interfieren con versiones previas.
+
 ## Seed
 
 - **Qué hace:** vacía y recarga la base (`npm run db:seed`), en una sola transacción: si algo falla o una regla no se cumple, revierte y la base queda como estaba. "Local" es un host `localhost`, `127.0.0.1` o `db`. Contra una base remota exige tres cosas, todas en la terminal de quien lo corre y **nunca** en Render ni en Vercel:

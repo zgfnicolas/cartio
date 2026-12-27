@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  doublePrecision,
   foreignKey,
   geometry,
   index,
@@ -178,5 +179,46 @@ export const places = pgTable(
     check('ck_places_slug_format', sql`slug ~ '^[a-z0-9-]+$'`),
     check('ck_places_name_length', sql`char_length(name) BETWEEN 2 AND 80`),
     check('ck_places_radius_meters', sql`radius_meters BETWEEN 100 AND 20000`),
+  ],
+);
+
+// Metas de OKR configurables por el dueño para el tablero de métricas del comercio.
+export const merchantOkrTargets = pgTable(
+  'merchant_okr_targets',
+  {
+    merchantId: uuid().notNull(),
+    metricKey: text()
+      .$type<
+        | 'visits_total'
+        | 'returning_rate_pct'
+        | 'average_score'
+        | 'review_reply_rate_pct'
+        | 'redemption_rate_pct'
+        | 'review_conversion_pct'
+      >()
+      .notNull(),
+    targetValue: doublePrecision().notNull(),
+    periodKind: text().$type<'monthly' | 'quarterly'>().notNull().default('monthly'),
+    updatedBy: uuid().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_merchant_okr_targets', columns: [t.merchantId, t.metricKey] }),
+    foreignKey({
+      name: 'fk_merchant_okr_targets_merchant',
+      columns: [t.merchantId],
+      foreignColumns: [merchants.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_merchant_okr_targets_updated_by',
+      columns: [t.updatedBy],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    check(
+      'ck_merchant_okr_targets_metric_key',
+      sql`metric_key IN ('visits_total', 'returning_rate_pct', 'average_score', 'review_reply_rate_pct', 'redemption_rate_pct', 'review_conversion_pct')`,
+    ),
+    check('ck_merchant_okr_targets_target_value', sql`target_value > 0`),
+    check('ck_merchant_okr_targets_period_kind', sql`period_kind IN ('monthly', 'quarterly')`),
   ],
 );

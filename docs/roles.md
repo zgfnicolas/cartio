@@ -54,7 +54,7 @@
 | Agregar, listar y quitar empleados (verificado, RN-21) | | | | ✓ | |
 | Responder reseñas y editar o borrar las respuestas de su comercio (verificado, RN-18, RN-22) | | | | ✓ | |
 | Consultar el listado privado de reseñas y sus totales para su comercio activo (verificado, HU-18, RN-22, RN-24) | | | | ✓ | |
-| Ver métricas del comercio (verificado) | | | | ✓ | |
+| Ver métricas del comercio, editar metas OKR y exportar informes anónimos (verificado) | | | | ✓ | |
 | Dar de alta comercios y dueños (RN-20) | | | | | ✓ |
 | Editar cualquier comercio y transferir el dueño | | | | | ✓ |
 | Ver todos los comercios, incluidos los desactivados, y desactivarlos o reactivarlos (RN-24) | | | | | ✓ |
@@ -66,7 +66,7 @@
 - *** Baja del dueño:** mientras sea dueño de un comercio, la baja se rechaza; primero el admin lo transfiere (RN-23).
 - **Historial del comercio:** el dueño ve de cada visita el nombre de pila y la inicial del apellido del cliente y del empleado, nunca el apellido completo ni el email.
 - **Administrador:** no denuncia, no opera como cliente y no puede ser dueño ni empleado (RN-27).
-- **Métricas del comercio:** visitas por día sin anuladas, canjes entregados y promedio de reseñas de los últimos 30 días junto a la Puntuación acumulada del comercio (RN-14).
+- **Métricas del comercio:** visitas por día sin anuladas, canjes entregados y promedio de reseñas de los últimos 30 días junto a la Puntuación acumulada del comercio (RN-14), más el tablero ampliado con filtros, OKRs editables, cohortes, diagnóstico de menú/reseñas y exportación de informes (CSV, Excel `.xlsx`, JSON y vista imprimible PDF). Los clientes del ranking y las exportaciones se identifican únicamente por alias anónimos (`Cliente #1`, `Cliente #2`, …), sin exponer nombres, emails ni IDs personales.
 
 ## Reglas especiales
 

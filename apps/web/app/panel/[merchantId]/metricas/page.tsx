@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { OwnerMetrics } from '@/components/owner/owner-metrics';
-import { OwnerRecentVisits } from '@/components/owner/owner-recent-visits';
+import { Suspense } from 'react';
+import { OwnerAnalyticsDashboard } from '@/components/owner/analytics/owner-analytics-dashboard';
 
 export const metadata: Metadata = {
   title: 'Métricas y visitas · Cartio',
@@ -15,11 +15,12 @@ export default async function OwnerMetricsPage({
   const { merchantId } = await params;
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="no-print flex flex-col gap-1">
         <h1 className="font-display text-3xl font-bold">Métricas y visitas</h1>
       </header>
-      <OwnerMetrics merchantId={merchantId} />
-      <OwnerRecentVisits merchantId={merchantId} />
+      <Suspense fallback={<p role="status">Cargando métricas…</p>}>
+        <OwnerAnalyticsDashboard merchantId={merchantId} />
+      </Suspense>
     </>
   );
 }

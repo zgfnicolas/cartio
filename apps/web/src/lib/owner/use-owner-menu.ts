@@ -21,13 +21,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { uploadToSignedUrl } from '@/lib/images/upload-to-signed-url';
 
-export function useOwnerMenu(merchantId: string) {
+export function useOwnerMenu(merchantId: string, enabled = true) {
   const client = useSessionApiClient();
   const cache = useQueryClient();
   const path = `/merchants/${encodeURIComponent(merchantId)}/menu`;
   const queryKey = ['owner-menu', merchantId];
   const menu = useQuery({
     queryKey,
+    enabled,
     queryFn: ({ signal }) =>
       client.get(`${path}/management`, { auth: true, response: managedMenuResponseSchema, signal }),
   });

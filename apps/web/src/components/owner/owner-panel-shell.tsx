@@ -66,7 +66,7 @@ export function OwnerPanelShell({
                 }
               />
             </div>
-            <header className="border-b-2 border-ink bg-paper px-4 py-3 md:hidden">
+            <header className="no-print border-b-2 border-ink bg-paper px-4 py-3 md:hidden">
               <p className="font-display text-xl font-bold">{merchant.name}</p>
               <p className="text-sm text-ink-muted">Panel del dueño</p>
             </header>

@@ -127,6 +127,7 @@ La **Puntuación** es un promedio simple sobre las reseñas publicadas (no ocult
 - **de un producto:** el promedio del puntaje que ese producto recibió dentro de las reseñas (`review_menu_items.score`).
 
 Se muestra desde 3 reseñas; antes figura como "**Nuevo**".
+- En el panel privado de analítica del dueño (`HU-19`), los promedios del período filtrado y el desempeño de productos pueden mostrarse desde 1 reseña publicada como señal interna de diagnóstico, mientras que la **Puntuación acumulada** y toda vista pública mantienen el mínimo de 3 reseñas.
 - **Datos.** El sistema guarda siempre la suma y la cantidad. "Nuevo" es solo cómo se muestra.
 - **Filtro.** El filtro "≥ N estrellas" usa la Puntuación y deja afuera a los "Nuevo".
 - **Mantenimiento.** Lo actualiza el servicio cada vez que una reseña se publica, se edita, se borra, se oculta o se restaura.

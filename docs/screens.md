@@ -666,6 +666,8 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 
 **Estados implementados en #91:** el detalle diario se presenta en una tabla desplegable accesible. Cero visitas se muestra como 0, el promedio del período sin reseñas como «Sin reseñas» y la Puntuación acumulada de menos de 3 reseñas como «Nuevo».
 
+**Ampliación analítica (sin tablero aparte, diferencia respecto a `14d-panel-metricas-desktop`):** `/panel/[merchantId]/metricas` incorpora un tablero con 6 pestañas (`Resumen y OKRs`, `Horarios y caja`, `Clientes`, `Fidelización`, `Menú y diagnóstico` y `Visitas recientes`), barra de filtros en URL (8 presets, rango personalizado hasta 366 días, comparación, agrupación y 9 filtros avanzados), metas OKR editables, botón «Actualizar», clientes estrictamente anonimizados (`Cliente #1`, …) y exportación de informes (`.xlsx` de 6 hojas, CSV/JSON por sección, JSON completo y vista imprimible PDF de las 5 secciones con todos sus gráficos SVG).
+
 ### HU-20 — Dar de alta un comercio y su dueño (administrador)
 
 - **Tableros:** `15b-admin-alta-desktop`; el éxito se ve en `15a-admin-comercios-desktop`.
@@ -763,7 +765,7 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 3. "Motivo" (área de texto).
 4. "Cancelar" y "Anular visita" (Destructivo).
 
-**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en `/panel/[merchantId]/metricas`, debajo de las métricas de [#91](https://github.com/zgfnicolas/cartio/issues/91).
+**Estados sin diseño, resueltos en [#90](https://github.com/zgfnicolas/cartio/issues/90):** sin visitas, "No hubo visitas en las últimas 24 h."; en el celular, filas apiladas; con más de 50 visitas, "Ver más"; una visita del día anterior dice "Ayer 09:41" en la tabla y "de ayer a las" en el diálogo, que cambia "no se puede volver a sumar hoy" por "por ese día" (el tablero no contempla ese caso); los rechazos de la API (ventana vencida, sello ya canjeado) se muestran en el diálogo. Vive en la pestaña `Visitas recientes` (`?tab=visits`) del tablero de `/panel/[merchantId]/metricas`.
 
 ### HU-26 — Desactivar o reactivar un comercio y transferir su dueño (administrador)
 

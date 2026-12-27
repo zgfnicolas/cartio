@@ -60,8 +60,17 @@ import {
   merchantListResponseSchema,
   merchantMapQuerySchema,
   merchantMapResponseSchema,
+  merchantAnalyticsCustomersResponseSchema,
+  merchantAnalyticsDiagnosisResponseSchema,
+  merchantAnalyticsExportQuerySchema,
+  merchantAnalyticsLoyaltyResponseSchema,
+  merchantAnalyticsOperationsResponseSchema,
+  merchantAnalyticsOverviewResponseSchema,
+  merchantAnalyticsQuerySchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
+  merchantOkrTargetsResponseSchema,
+  upsertMerchantOkrTargetsRequestSchema,
   merchantOnboardingRequestSchema,
   merchantOnboardingResponseSchema,
   nearbyMerchantsRequestSchema,
@@ -1202,6 +1211,131 @@ registry.registerPath({
     403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
     404: merchantNotFoundResponse,
     503: sessionsUnavailable,
+  },
+});
+
+const analyticsOwnerErrors = {
+  400: { description: 'Revisá los parámetros o filtros de la consulta' },
+  401: profileUnauthorized,
+  403: { description: 'Se requiere ser dueño del comercio y tener el email verificado' },
+  404: merchantNotFoundResponse,
+  503: sessionsUnavailable,
+} as const;
+
+for (const endpoint of [
+  {
+    suffix: 'overview',
+    description:
+      'Resumen ejecutivo del comercio sobre la base OLTP: KPIs comparados contra período anterior, OKRs, guardrails, serie temporal y detección robusta de días atípicos.',
+    schema: merchantAnalyticsOverviewResponseSchema,
+  },
+  {
+    suffix: 'operations',
+    description:
+      'Analítica operativa y horaria del comercio: matriz 7x24 en hora de Argentina cruzada con opening_hours, horarios pico y ociosos, métodos QR, desempeño de caja y visitas anuladas.',
+    schema: merchantAnalyticsOperationsResponseSchema,
+  },
+  {
+    suffix: 'customers',
+    description:
+      'Retención y clientes del comercio con privacidad estricta: nuevos vs recurrentes, segmentos RFM, cohortes mensuales y ranking anónimo de clientes más frecuentes.',
+    schema: merchantAnalyticsCustomersResponseSchema,
+  },
+  {
+    suffix: 'loyalty',
+    description:
+      'Salud del programa de sellos y recompensas: emitidos, canjeados, vencidos, por vencer en 30 días, embudo de canjes y ranking de recompensas con valor estimado de menú.',
+    schema: merchantAnalyticsLoyaltyResponseSchema,
+  },
+  {
+    suffix: 'diagnosis',
+    description:
+      'Diagnóstico de experiencia y menú: 5 aspectos, impacto del tiempo de espera, momentos/modalidades/ocasiones, gasto por persona, platos destacados o en alerta y tasa de respuesta del dueño.',
+    schema: merchantAnalyticsDiagnosisResponseSchema,
+  },
+] as const) {
+  registry.registerPath({
+    method: 'get',
+    path: `${merchantMetricsPaths.base}/{merchantId}/metrics/${endpoint.suffix}`,
+    description: endpoint.description,
+    security: [{ bearerToken: [] }],
+    request: {
+      params: merchantMetricsParamsSchema,
+      query: merchantAnalyticsQuerySchema,
+    },
+    responses: {
+      200: {
+        description: `Analítica de ${endpoint.suffix} del comercio`,
+        content: { 'application/json': { schema: endpoint.schema } },
+        headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
+      },
+      429: { description: 'Demasiados pedidos en poco tiempo' },
+      ...analyticsOwnerErrors,
+    },
+  });
+}
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantMetricsPaths.base}/{merchantId}/metrics/goals`,
+  description: 'Lista las metas OKR del comercio (guardadas o sugeridas por defecto).',
+  security: [{ bearerToken: [] }],
+  request: { params: merchantMetricsParamsSchema },
+  responses: {
+    200: {
+      description: 'Metas OKR del comercio',
+      content: { 'application/json': { schema: merchantOkrTargetsResponseSchema } },
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
+    },
+    429: { description: 'Demasiados pedidos en poco tiempo' },
+    ...analyticsOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: `${merchantMetricsPaths.base}/{merchantId}/metrics/goals`,
+  description: 'Guarda o actualiza metas OKR personalizadas del comercio.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantMetricsParamsSchema,
+    body: { content: { 'application/json': { schema: upsertMerchantOkrTargetsRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: 'Metas OKR actualizadas',
+      content: { 'application/json': { schema: merchantOkrTargetsResponseSchema } },
+      headers: { 'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } } },
+    },
+    429: { description: 'Demasiados pedidos en poco tiempo' },
+    ...analyticsOwnerErrors,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantMetricsPaths.base}/{merchantId}/metrics/export`,
+  description:
+    'Exporta la sección analítica filtrada del comercio en formato CSV (con protección CSV Injection) o JSON.',
+  security: [{ bearerToken: [] }],
+  request: {
+    params: merchantMetricsParamsSchema,
+    query: merchantAnalyticsExportQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Archivo CSV o JSON descargable',
+      content: {
+        'text/csv': { schema: { type: 'string' } },
+        'application/json': { schema: { type: 'object' } },
+      },
+      headers: {
+        'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } },
+        'Content-Disposition': { schema: { type: 'string' } },
+      },
+    },
+    429: { description: 'Demasiadas descargas en poco tiempo' },
+    ...analyticsOwnerErrors,
   },
 });
 

@@ -45,6 +45,7 @@ export const favorites = pgTable(
       columns: [t.merchantId],
       foreignColumns: [merchants.id],
     }).onDelete('restrict'),
+    index('ix_favorites_merchant_created').on(t.merchantId, t.createdAt.desc()),
   ],
 );
 

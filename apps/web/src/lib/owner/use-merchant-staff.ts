@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 
-export function useMerchantStaff(merchantId: string) {
+export function useMerchantStaff(merchantId: string, enabled = true) {
   const client = useSessionApiClient();
   const queryClient = useQueryClient();
   const path = `/merchants/${encodeURIComponent(merchantId)}/staff`;
@@ -18,6 +18,7 @@ export function useMerchantStaff(merchantId: string) {
 
   const list = useQuery({
     queryKey,
+    enabled,
     queryFn: ({ signal }) =>
       client.get(path, { auth: true, response: merchantStaffListResponseSchema, signal }),
   });
