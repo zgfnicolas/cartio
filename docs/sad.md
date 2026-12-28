@@ -250,7 +250,23 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía y el mapa, incluido `loadFeaturedRewardsByMerchant` para resolver en lote sin N+1 la recompensa activa destacada de menor `stampCost` cuyo producto no está archivado según `RN-26`, #296) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía, el mapa y `category-leaders`, incluido `openAt` y `loadFeaturedRewardsByMerchant` para resolver en lote sin N+1 la recompensa activa destacada de menor `stampCost` cuyo producto no está archivado según `RN-26`, #296) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+
+### Líderes abiertos por categoría y podio de sellos (rediseño UI/UX)
+
+- **Ruta:** `GET /api/v1/merchants/category-leaders`, pública (`security: []`), montada en `app.ts` antes de `GET /api/v1/merchants/:slug` para evitar colisión de ruta. Rechaza cualquier query param arbitrario (`emptyCategoryLeadersQuerySchema = z.strictObject({})`) con `400 validation_failed` para proteger la caché contra *cache-busting*. Límite de 60 pedidos por minuto por IP (`RateLimitError(60)`).
+- **Qué devuelve:** `categories` (`merchant_types` con `activeCount` y `openCount`), `leaders` (el mejor comercio activo abierto ahora de cada categoría según la excepción editorial de `RN-15`, con `coverUrl` real o `null`) y `stampsPodium` (hasta 3 comercios activos con sellos efectivamente canjeados y no anulados). Nunca expone conteos internos de desempate (`staffCount`, `positiveReviewCount`, sellos ni canjes).
+- **Caché:** `public, max-age=60` solo en respuestas `200` sin `Authorization` ni cookie; con sesión y errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
+- **Excepción acotada de lectura entre módulos (ADR 0008):** `merchants-category-leaders.repository.ts` lee `reviews`, `stamps` y `redemptions` en consultas de agregación de solo lectura junto a `merchants`, `merchant_types`, `merchant_members` y `opening_hours`.
+- **Código:** `merchants-category-leaders.{rules,repository,service,controller,routes}.ts`.
+
+### Catálogo público de platos (rediseño UI/UX)
+
+- **Ruta:** `GET /api/v1/menu-items`, pública (`security: []`). Filtros combinables: `q` (búsqueda textual sin tildes con `tsvector` + trigramas sobre nombre de plato y categoría; si al normalizar queda vacía no devuelve resultados), `merchantType`, `tag`, `maxPriceCents` (entero `0..2_147_483_647`), `openNow=true` (en hora de reloj de `BUSINESS_TZ`, `RN-40`, `RN-41`), `sort` (`score`, `price_asc`, `price_desc`), `cursor` opaco en base64url y `limit` (`1..30`, `12` por defecto). Límite de 60 pedidos por minuto por IP (`RateLimitError(60)`).
+- **Visibilidad y orden:** solo productos disponibles y no archivados de comercios activos (`RN-24`, `RN-26`). Orden por defecto por Puntaje ajustado de productos (`RN-15`, con `C` calculado exclusivamente sobre `menu_items`, igual que el asistente); la Puntuación visible sigue `RN-14` (`isNew` con `< 3` reseñas). Incluye `featuredReward` del comercio (`RN-26`).
+- **Caché:** `public, max-age=30` solo en respuestas `200` sin `Authorization` ni cookie; con sesión y errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
+- **Excepción acotada de lectura entre módulos (ADR 0008):** `menu-catalog.repository.ts` lee `merchants`, `opening_hours` y `rewards` en consultas de solo lectura para proyectar el comercio, `openNow` y la recompensa destacada sin N+1.
+- **Código:** `packages/shared/src/menu-catalog.ts` y `apps/api/src/modules/menu/menu-catalog.{rules,repository,service,controller,routes}.ts`.
 
 ### Búsqueda por cercanía (#94)
 
