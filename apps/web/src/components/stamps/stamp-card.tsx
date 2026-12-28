@@ -4,6 +4,7 @@ import type { RedemptionResponse } from '@cartio/shared';
 import { Check, Gift } from 'lucide-react';
 import Link from 'next/link';
 
+import { TicketDivider } from '@/components/motion/ticket-divider';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,10 @@ export function StampCard({
   return (
     <article
       aria-label={cardAriaLabel}
-      className="flex flex-col gap-4 rounded-lg border-3 border-ink bg-paper p-4 text-ink shadow-lg"
+      className={cn(
+        'flex flex-col gap-4 rounded-lg border-3 border-ink bg-paper p-4 text-ink',
+        ready && !inactive ? 'shadow-[6px_6px_0_0_var(--color-lime)]' : 'shadow-lg',
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -195,10 +199,15 @@ export function StampCard({
             aria-valuenow={earnedSlots}
             className="h-4 w-full overflow-hidden rounded-full border-2 border-ink bg-sunken"
           >
-            <div className="h-full bg-lime" style={{ width: `${progressPercent}%` }} />
+            <div
+              className="h-full bg-lime motion-safe:transition-[width] motion-safe:duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
         </div>
       )}
+
+      <TicketDivider variant="ticket" />
 
       <div className="flex flex-col gap-1 text-sm">
         {primaryReward ? (

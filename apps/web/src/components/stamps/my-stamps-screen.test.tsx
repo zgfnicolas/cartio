@@ -281,6 +281,15 @@ describe('MyStampsScreen y /mis-sellos', screenTimeout, () => {
     expect(screen.getByRole('tab', { name: 'Cartones (4)' }).getAttribute('aria-selected')).toBe(
       'true',
     );
+    const summaryLabels = ['Cartones', 'Sellos vigentes', 'Listas'].map((label) => {
+      const term = screen.getByText(label, { selector: 'dt' });
+      return [term.textContent, term.nextElementSibling?.textContent];
+    });
+    expect(summaryLabels).toEqual([
+      ['Cartones', '4'],
+      ['Sellos vigentes', '19'],
+      ['Listas', '1'],
+    ]);
     within(cards[0]!).getByText('Recompensa lista');
     within(cards[0]!).getByText('8/8');
     within(cards[1]!).getByText('5/8');
