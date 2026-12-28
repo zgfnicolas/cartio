@@ -20,6 +20,8 @@ export type SectionBandProps = {
   innerClassName?: string;
   /** Permite controlar si la banda ocupa el ancho total con contenedor interno `max-w-6xl`. */
   contained?: boolean;
+  /** Permite enfocar la sección al navegar con anclas del navbar (scroll-spy). */
+  tabIndex?: number;
 };
 
 /**
@@ -32,9 +34,14 @@ export function SectionBand({
   className,
   innerClassName,
   contained = true,
+  tabIndex,
 }: SectionBandProps) {
   return (
-    <section id={id} className={cn('w-full scroll-mt-20', toneClasses[tone], className)}>
+    <section
+      id={id}
+      tabIndex={tabIndex}
+      className={cn('w-full scroll-mt-20', toneClasses[tone], className)}
+    >
       {contained ? (
         <div className={cn('mx-auto w-full max-w-6xl px-4 py-10 md:py-14', innerClassName)}>
           {children}

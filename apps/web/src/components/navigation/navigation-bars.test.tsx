@@ -1,9 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FileText, Store } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { navigationFor, type NavigationItem } from '@/lib/navigation/destinations';
+import {
+  navigationFor,
+  topNavigationFor,
+  type NavigationItem,
+} from '@/lib/navigation/destinations';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { BottomNav } from './bottom-nav';
@@ -11,10 +15,25 @@ import { BrandLink } from './brand-link';
 import { SideNav } from './side-nav';
 import { TopNav } from './top-nav';
 
+const mockNav = vi.hoisted(() => ({ pathname: '/' }));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockNav.pathname,
+}));
+
 const customerAt = (pathname: string) =>
   navigationFor({ status: 'authenticated', role: 'customer', pathname });
+const customerTopAt = (pathname: string) =>
+  topNavigationFor({
+    status: 'authenticated',
+    role: 'customer',
+    sessionRole: 'customer',
+    pathname,
+  });
 const visitorAt = (pathname: string) =>
   navigationFor({ status: 'visitor', role: undefined, pathname });
+const visitorTopAt = (pathname: string) =>
+  topNavigationFor({ status: 'visitor', role: undefined, pathname });
 
 const ana = { name: 'Ana', photoUrl: null };
 
@@ -106,12 +125,79 @@ describe('BottomNav', () => {
   });
 });
 
+describe('topNavigationFor', () => {
+  it('devuelve anclas de portada para visitante y destinos acordes a cada rol (RN-27)', () => {
+    expect(visitorTopAt('/').map((item) => item.href)).toEqual([
+      '/#explorar',
+      '/#como-funciona',
+      '/#mejor-puntuados',
+      '/#roles',
+    ]);
+
+    expect(customerTopAt('/').map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+    ]);
+
+    const ownerItems = topNavigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      sessionRole: 'owner',
+      pathname: '/panel',
+    });
+    expect(ownerItems.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+      'Panel',
+      'Modo caja',
+    ]);
+    expect(ownerItems.find((item) => item.id === 'owner-panel')?.current).toBe(true);
+
+    const staffItems = topNavigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      sessionRole: 'staff',
+      pathname: '/caja',
+    });
+    expect(staffItems.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+      'Modo caja',
+    ]);
+
+    const adminItems = topNavigationFor({
+      status: 'authenticated',
+      role: 'admin',
+      pathname: '/admin/comercios/nuevo',
+    });
+    expect(adminItems.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Panel comercios',
+      'Denuncias',
+      'Nuevo comercio',
+    ]);
+    expect(adminItems.find((item) => item.id === 'admin-new-merchant')?.current).toBe(true);
+    expect(adminItems.find((item) => item.id === 'admin-merchants')?.current).toBe(false);
+  });
+});
+
 describe('TopNav', () => {
-  it('muestra el logo, los destinos con el actual subrayado en orange y el avatar', async () => {
-    const { top, account } = customerAt('/');
+  it('muestra el logo, la píldora de zona, los destinos con el actual subrayado en orange y la cuenta', async () => {
+    const { account } = customerAt('/');
+    const top = customerTopAt('/');
     const { container } = render(<TopNav items={top} account={account} user={ana} />);
 
     screen.getByRole('link', { name: 'Cartio, inicio' });
+    screen.getByRole('button', { name: /Zona de búsqueda: Corrientes · Elegir zona/ });
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     const current = within(nav).getByRole('link', { name: 'Comercios' });
     expect(current.getAttribute('aria-current')).toBe('page');
@@ -120,49 +206,52 @@ describe('TopNav', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('el avatar lleva al perfil, sin subrayado', () => {
-    const { top, account } = customerAt('/');
+  it('el botón de cuenta abre el menú desplegable con Mi perfil', async () => {
+    mockNav.pathname = '/perfil';
+    const user = userEvent.setup();
+    const { account } = customerAt('/perfil');
+    const top = customerTopAt('/perfil');
     render(<TopNav items={top} account={account} user={ana} />);
 
-    const link = screen.getByRole('link', { name: 'Tu perfil: Ana' });
-    expect(link.getAttribute('href')).toBe('/perfil');
-    expect(link.classList).toContain('no-underline');
-    expect(link.classList).not.toContain('underline');
-  });
-
-  it('en el perfil marca el avatar como actual', () => {
-    const { top, account } = customerAt('/perfil');
-    render(<TopNav items={top} account={account} user={ana} />);
-
-    expect(screen.getByRole('link', { name: 'Tu perfil: Ana' }).getAttribute('aria-current')).toBe(
+    const trigger = screen.getByRole('button', { name: 'Cuenta de Ana' });
+    await user.click(trigger);
+    expect(screen.getByRole('link', { name: 'Mi perfil' }).getAttribute('aria-current')).toBe(
       'page',
     );
+    mockNav.pathname = '/';
   });
 
   it('sin el perfil todavía muestra un esqueleto en lugar del avatar', () => {
-    const { top, account } = customerAt('/');
+    const { account } = customerAt('/');
+    const top = customerTopAt('/');
     render(<TopNav items={top} account={account} user={undefined} />);
 
-    expect(screen.queryByRole('link', { name: /Tu perfil/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Cuenta de/ })).toBeNull();
     expect(screen.getByText('Cargando tu sesión…')).toBeTruthy();
   });
 
-  it('al visitante le ofrece ingresar', async () => {
-    const { top, account } = visitorAt('/');
+  it('al visitante le ofrece ingresar, crear cuenta y accesos a las secciones', async () => {
+    const { account } = visitorAt('/');
+    const top = visitorTopAt('/');
     const { container } = render(<TopNav items={top} account={account} user={undefined} />);
 
     expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(
       '/ingresar?next=%2F',
     );
+    expect(screen.getByRole('link', { name: 'Crear cuenta' }).getAttribute('href')).toBe(
+      '/registrarse',
+    );
+    expect(screen.getByRole('link', { name: 'Explorar' }).getAttribute('href')).toBe('#explorar');
     await expectNoAxeViolations(container);
   });
 
   it('muestra la foto con alt vacío o, sin foto, la inicial oculta al lector', () => {
-    const { top, account } = customerAt('/');
+    const { account } = customerAt('/');
+    const top = customerTopAt('/');
     const { rerender } = render(<TopNav items={top} account={account} user={ana} />);
-    const link = screen.getByRole('link', { name: 'Tu perfil: Ana' });
-    expect(link.querySelector('img')).toBeNull();
-    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe('A');
+    const trigger = screen.getByRole('button', { name: 'Cuenta de Ana' });
+    expect(trigger.querySelector('img')).toBeNull();
+    expect(trigger.querySelector('[aria-hidden="true"]')?.textContent).toBe('A');
 
     rerender(
       <TopNav
@@ -171,26 +260,35 @@ describe('TopNav', () => {
         user={{ name: 'Ana', photoUrl: 'https://storage.test/avatar.webp' }}
       />,
     );
-    const photo = screen.getByRole('link', { name: 'Tu perfil: Ana' }).querySelector('img');
+    const photo = screen.getByRole('button', { name: 'Cuenta de Ana' }).querySelector('img');
     expect(photo?.getAttribute('alt')).toBe('');
     expect(photo?.getAttribute('src')).toBe('https://storage.test/avatar.webp');
   });
 
-  it('se recorre con el teclado en orden: logo, destinos y cuenta', async () => {
+  it('se recorre con el teclado en orden: logo, zona, destinos y cuenta', async () => {
     const user = userEvent.setup();
-    const { top, account } = customerAt('/');
+    const { account } = customerAt('/');
+    const top = customerTopAt('/');
     render(<TopNav items={top} account={account} user={ana} />);
 
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Cartio, inicio' }));
     await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Zona de búsqueda: Corrientes · Elegir zona/ }),
+    );
+    await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Comercios' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mis sellos' }));
     await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Escanear' }));
+    await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Mi QR' }));
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Tu perfil: Ana' }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Favoritos' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cuenta de Ana' }));
   });
 });
 
