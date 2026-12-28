@@ -102,6 +102,7 @@ describe('useNearbyMerchantsList', () => {
       () =>
         useNearbyMerchantsList(
           {
+            q: 'cafe sur',
             type: 'cafe',
             openNow: true,
             minScore: 4,
@@ -129,6 +130,7 @@ describe('useNearbyMerchantsList', () => {
         location: { longitude: -58.834, latitude: -27.469 },
         radiusMeters: 10_000,
         limit: 20,
+        q: 'cafe sur',
         type: 'cafe',
         openNow: true,
         minScore: 4,
@@ -139,6 +141,7 @@ describe('useNearbyMerchantsList', () => {
         location: { longitude: -58.834, latitude: -27.469 },
         radiusMeters: 10_000,
         limit: 20,
+        q: 'cafe sur',
         type: 'cafe',
         openNow: true,
         minScore: 4,

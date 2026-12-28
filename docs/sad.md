@@ -242,7 +242,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Listado público de comercios (#47)
 
-- **Ruta:** `GET /api/v1/merchants`, pública. Filtros opcionales y combinables: `type`, `openNow=true`, `minScore` (de 1 a 5 en pasos de 0,5), `priceRange` y `tags` (listas separadas por coma), más `cursor` y `limit` (de 1 a 50, 20 por defecto). Un parámetro desconocido o inválido responde `400 validation_failed`; un cursor manipulado, `400 invalid_cursor`.
+- **Ruta:** `GET /api/v1/merchants`, pública (`security: []`). Límite de 60 pedidos por minuto por IP (`RateLimitError(60)`). Filtros opcionales y combinables: `q` (búsqueda textual sin tildes con `tsvector` sobre `name` y `description`, trigramas sobre `name` y coincidencia parcial insensible a tildes y mayúsculas sobre `name` y `address`; redactado en logs como texto libre en query y `Referer` según `RN-42`, si al normalizar queda vacío no devuelve resultados), `type`, `openNow=true`, `minScore` (de 1 a 5 en pasos de 0,5), `priceRange` y `tags` (listas separadas por coma), más `cursor` y `limit` (de 1 a 50, 20 por defecto). Un parámetro desconocido o inválido responde `400 validation_failed`; un cursor manipulado, `400 invalid_cursor`.
 - **Orden (RN-15):** Puntaje ajustado `(score_sum + m·C) / (review_count + m)` con m = 5, calculado en la consulta en `float8`, con desempate por `id`. C sale solo de `merchants` (Σ `score_sum` / Σ `review_count`, 0 si no hay reseñas): el C de productos es aparte y lo usa el asistente con `adjustedScore` de `packages/shared/src/score.ts` (re-exportado en `merchants-score.rules.ts`). Los "Nuevo" entran en el orden. El puntaje no se expone: la tarjeta muestra la Puntuación (RN-14).
 - **Filtros:**
   - "abierto ahora" se resuelve en SQL, para que las páginas no salgan cortas, con el minuto de la semana en `BUSINESS_TZ` y la misma regla que `isOpenNow`. Un test de integración verifica la paridad en toda la semana;
@@ -270,7 +270,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Búsqueda por cercanía (#94)
 
-- **Ruta:** `POST /api/v1/merchants/nearby`, pública (`security: []`), siempre con `Cache-Control: no-store` (sin sesión, con sesión y en errores). Recibe `location` (`{ longitude, latitude }`), `radiusMeters` (entero de `100` a `20_000`, `10_000` por defecto), los mismos filtros combinables que el listado (`type`, `openNow`, `minScore`, `priceRange` como array de enteros, `tags` como array de etiquetas), `cursor` y `limit` (`1..50`, `20` por defecto).
+- **Ruta:** `POST /api/v1/merchants/nearby`, pública (`security: []`), límite de 60 pedidos por minuto por IP (`RateLimitError(60)`), siempre con `Cache-Control: no-store` (sin sesión, con sesión y en errores). Recibe `location` (`{ longitude, latitude }`), `radiusMeters` (entero de `100` a `20_000`, `10_000` por defecto), los mismos filtros combinables que el listado (`q`, `type`, `openNow`, `minScore`, `priceRange` como array de enteros, `tags` como array de etiquetas), `cursor` y `limit` (`1..50`, `20` por defecto).
 - **Privacidad y redondeo:** la ubicación viaja en el cuerpo, nunca en la URL ni en los logs (redactada en `pino-http`), y nunca se guarda. El servicio aplica `roundLocationTo100m` (3 decimales, en `@cartio/shared`) como defensa en profundidad antes de consultar a PostGIS.
 - **Consulta espacial:** acota con `ST_DWithin` sobre `(location::geography)` y ordena con el operador KNN `<->` sobre la expresión exacta del índice `ix_merchants_location_geography`, con desempate por `id` ascendente y `distanceMeters` redondeado a metros enteros en cada tarjeta (`nearbyMerchantCardSchema`). Compatible con PostGIS 3.3 (Supabase) y 3.7 (local).
 - **Paginación:** keyset sobre `(distancia exacta, id)` con cursor opaco en base64url (`400 invalid_cursor` ante manipulación).
@@ -278,7 +278,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Viewport del mapa (#96)
 
-- **Ruta:** `GET /api/v1/merchants/map` (montada antes de `GET /api/v1/merchants/:slug`), pública (`security: []`). Valida el rectángulo `west`, `south`, `east`, `north` en grados WGS 84 (`west < east`, `south < north`, tope de `1°` por lado) y admite los mismos filtros combinables que el listado público (`type`, `openNow`, `minScore`, `priceRange`, `tags`), con `limit` (`1..200`, `100` por defecto).
+- **Ruta:** `GET /api/v1/merchants/map` (montada antes de `GET /api/v1/merchants/:slug`), pública (`security: []`). Límite de 60 pedidos por minuto por IP (`RateLimitError(60)`). Valida el rectángulo `west`, `south`, `east`, `north` en grados WGS 84 (`west < east`, `south < north`, tope de `1°` por lado) y admite los mismos filtros combinables que el listado público (`q`, `type`, `openNow`, `minScore`, `priceRange`, `tags`), con `limit` (`1..200`, `100` por defecto).
 - **Consulta espacial y orden:** usa `location && ST_MakeEnvelope(west, south, east, north, 4326)` sobre el índice GiST `ix_merchants_location` (compatible con PostGIS 3.3 en Supabase), ordena por Puntaje ajustado (RN-15, reutilizando `adjustedScore` de `merchants-listing.repository.ts`) + `id`, y devuelve `{ items, truncated }` con `location: { longitude, latitude }` en cada pin (`merchantMapPinSchema`).
 - **Caché:** `public, max-age=60` solo en `200` sin `Authorization` ni cookie (`Vary: Authorization, Cookie`); con sesión y en errores, `no-store`.
 - **Código:** dentro del módulo `merchants`, en `merchants-map.{repository,service,controller,routes}.ts`, compartiendo los filtros activos y horarios en lote en `merchants-listing-filters.repository.ts`.
@@ -373,7 +373,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Enlaces:**
   - se arman con el `WEB_ORIGIN` del entorno;
   - el token va en el fragmento (`#token=…`), así no queda en los logs ni viaja en el `Referer`, y la web lo canjea por `POST`;
-  - la web manda `Referrer-Policy: no-referrer`.
+  - la web manda `Referrer-Policy: strict-origin-when-cross-origin` (y por eso la API redacta `req.headers.referer` y `req.headers.referrer` en los logs de `pino-http` según `RN-42`).
   - las rutas de la web (`/verificar-email`, `/recuperar-contrasena`, `/definir-contrasena`) salen de `webPaths` en `packages/shared`, que usan la API y la web.
 - **Envío:** el mail se envía después de responder, con los errores capturados y logueados. Así el tiempo de respuesta no revela si un email existe.
   - **Adaptador:** `src/lib/mail/` (#34). `sendInBackground` no se espera: arranca con `setImmediate`, después de la respuesta. Sin reintentos: un fallo se loguea y el usuario puede pedir el reenvío.

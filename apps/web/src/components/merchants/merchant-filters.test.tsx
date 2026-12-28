@@ -1,13 +1,82 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { MerchantFiltersBar } from './merchant-filters-bar';
 
 const screenTimeout = { timeout: 15_000 };
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
+  it('busca con debounce de 200 ms, preserva espacios al escribir, ignora Enter con IME, limita a 80 caracteres y cancela si cambia desde afuera', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const { rerender } = render(<MerchantFiltersBar filters={{}} onChange={onChange} />);
+
+    const input = screen.getByRole<HTMLInputElement>('searchbox', {
+      name: 'Filtrar comercios por nombre o dirección',
+    });
+    expect(input.maxLength).toBe(80);
+
+    // Escribir con espacio final: el debounce emite recortado, pero el input conserva el espacio.
+    fireEvent.change(input, { target: { value: 'parrilla ' } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(199);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ q: 'parrilla' });
+
+    rerender(<MerchantFiltersBar filters={{ q: 'parrilla' }} onChange={onChange} />);
+    expect(input.value).toBe('parrilla ');
+
+    // Enter con composición IME no debe confirmar antes de tiempo.
+    fireEvent.change(input, { target: { value: 'helado' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // Cambio externo (ej. "Limpiar filtros") cancela el debounce pendiente y limpia el input.
+    rerender(<MerchantFiltersBar filters={{}} onChange={onChange} />);
+    expect(input.value).toBe('');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('busca comercios por texto con Enter y limpieza inmediata, conservando q al aplicar la hoja', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onChange = vi.fn();
+    const { container, rerender } = render(<MerchantFiltersBar filters={{}} onChange={onChange} />);
+
+    const input = screen.getByRole('searchbox', {
+      name: 'Filtrar comercios por nombre o dirección',
+    });
+    await user.type(input, '  parrilla{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith({ q: 'parrilla' });
+
+    rerender(<MerchantFiltersBar filters={{ q: 'parrilla' }} onChange={onChange} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filtros' });
+    await user.click(within(sheet).getByRole('button', { name: 'Abierto ahora' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Ver comercios' }));
+    expect(onChange).toHaveBeenLastCalledWith({ q: 'parrilla', openNow: true });
+
+    await user.clear(input);
+    expect(onChange).toHaveBeenLastCalledWith({});
+    await expectNoAxeViolations(container);
+  });
+
   it('los chips rápidos cambian el filtro al toque y muestran la cruz cuando están elegidos', async () => {
     const user = userEvent.setup({ delay: null });
     const onChange = vi.fn();

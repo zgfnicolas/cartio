@@ -24,7 +24,7 @@ function LoginFormFallback() {
 
 export default function LoginPage() {
   return (
-    <AuthShell>
+    <AuthShell liveShowcase>
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-h1 font-extrabold tracking-tight text-balance">
           Tus sellos, en una sola cuenta

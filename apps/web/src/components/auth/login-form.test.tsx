@@ -1,7 +1,8 @@
+import { merchantCategoryLeadersResponseSchema } from '@cartio/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoginPage from '../../../app/ingresar/page';
 import { routes } from '@/lib/routes';
@@ -22,6 +23,20 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: navigation.replace }),
   useSearchParams: () => new URLSearchParams(navigation.search),
 }));
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl('/merchants/category-leaders'), () =>
+      HttpResponse.json(
+        merchantCategoryLeadersResponseSchema.parse({
+          categories: [],
+          leaders: [],
+          stampsPodium: [],
+        }),
+      ),
+    ),
+  );
+});
 
 afterEach(() => {
   navigation.replace.mockReset();
@@ -212,10 +227,11 @@ describe('/ingresar', screenTimeout, () => {
     await flushSession();
   });
 
-  it('sin errores no tiene violaciones de accesibilidad', async () => {
+  it('sin errores no tiene violaciones de accesibilidad y muestra la vitrina de comercios abiertos', async () => {
     const { container } = renderWithSession(<LoginPage />);
 
     screen.getByRole('heading', { level: 1, name: 'Tus sellos, en una sola cuenta' });
+    await screen.findByRole('complementary', { name: 'Comercios abiertos mejor puntuados' });
     await expectNoAxeViolations(container);
   });
 

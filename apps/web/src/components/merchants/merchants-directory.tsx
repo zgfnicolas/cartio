@@ -79,7 +79,7 @@ function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean, hasMinSc
   }
   return {
     title: 'Todavía no hay comercios publicados',
-    description: 'Volvé más tarde para descubrir comercios de tu barrio.',
+    description: 'Volvé más tarde para descubrir comercios de tu zona.',
   };
 }
 
@@ -374,34 +374,26 @@ export function MerchantsDirectory({
 
   return (
     <div id={id} className="flex scroll-mt-20 flex-col gap-6">
-      <SegmentedTabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-5">
-        {embedded ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-ink-muted">
-              Alterná entre la lista ordenada y el mapa interactivo de tu barrio.
-            </p>
-            <SegmentedTabsList
-              aria-label="Vista de comercios"
-              className="w-full sm:w-auto sm:min-w-52"
-            >
-              <SegmentedTabsTrigger value="list">
-                <List aria-hidden="true" className="size-4" />
-                Lista
-              </SegmentedTabsTrigger>
-              <SegmentedTabsTrigger value="map">
-                <MapIcon aria-hidden="true" className="size-4" />
-                Mapa
-              </SegmentedTabsTrigger>
-            </SegmentedTabsList>
-          </div>
-        ) : (
+      {embedded ? (
+        <div className="flex flex-col gap-5">
+          {sharedHeaderAndNotices}
+          {view === 'list'
+            ? listSection
+            : mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
+        </div>
+      ) : (
+        <SegmentedTabs
+          value={view}
+          onValueChange={handleViewChange}
+          className="flex flex-col gap-5"
+        >
           <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-1">
               <HeadingTag className="font-display text-3xl font-extrabold tracking-tight text-balance">
                 Comercios
               </HeadingTag>
               <p className="text-sm text-ink-muted">
-                Menús, sellos y reseñas de los comercios de tu barrio.
+                Menús, sellos y reseñas de los comercios de tu zona.
               </p>
             </div>
             <SegmentedTabsList
@@ -418,15 +410,15 @@ export function MerchantsDirectory({
               </SegmentedTabsTrigger>
             </SegmentedTabsList>
           </header>
-        )}
 
-        {sharedHeaderAndNotices}
+          {sharedHeaderAndNotices}
 
-        <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
-        <SegmentedTabsContent value="map">
-          {mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
-        </SegmentedTabsContent>
-      </SegmentedTabs>
+          <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
+          <SegmentedTabsContent value="map">
+            {mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
+          </SegmentedTabsContent>
+        </SegmentedTabs>
+      )}
 
       <LocationPermissionDialog
         open={permissionDialogOpen}
