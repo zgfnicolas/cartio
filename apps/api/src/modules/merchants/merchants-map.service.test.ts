@@ -49,6 +49,7 @@ describe('servicio del viewport del mapa', () => {
       south: -27.49,
       east: -58.8,
       north: -27.45,
+      q: 'Junín',
       type: 'cafe',
       openNow: true,
       minScore: 3.5,
@@ -57,6 +58,7 @@ describe('servicio del viewport del mapa', () => {
       limit: 2,
     });
 
+    expect(capturedFilters?.q).toBe('Junín');
     expect(capturedFilters?.openAtWeekMinute).toBe(4 * 24 * 60 + 21 * 60 + 30);
     expect(capturedFilters?.type).toBe('cafe');
     expect(capturedFilters?.minScore).toBe(3.5);

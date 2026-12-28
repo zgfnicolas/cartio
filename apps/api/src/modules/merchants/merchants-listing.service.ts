@@ -26,6 +26,7 @@ export function createMerchantListingService({
       const cursor = query.cursor ? decodeMerchantListCursor(query.cursor) : undefined;
       const clock = wallClockAt(now(), timeZone);
       const rows = await repository.listActive({
+        q: query.q,
         type: query.type,
         openAtWeekMinute: query.openNow ? clock.dayOfWeek * 24 * 60 + clock.minutes : undefined,
         minScore: query.minScore,

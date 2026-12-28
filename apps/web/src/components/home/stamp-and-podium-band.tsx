@@ -1,7 +1,7 @@
 'use client';
 
 import type { MerchantCard } from '@cartio/shared';
-import { ArrowRight, BadgePlus, Gift, RotateCcw, Stamp, Star } from 'lucide-react';
+import { BadgePlus, Gift, RotateCcw, Stamp, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -152,22 +152,13 @@ export function StampAndPodiumBand({
 
         {/* Columna derecha: Podio top 3 mejor puntuados (datos reales del listado) */}
         <ScrollReveal delay={0.08} className="flex flex-col gap-5">
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <h2 className="font-display text-3xl font-extrabold tracking-tight text-cream sm:text-4xl">
-                Mejor puntuados
-              </h2>
-              <p className="text-sm text-cream/85 sm:text-base">
-                Comercios con mejores reseñas positivas y sellos canjeados.
-              </p>
-            </div>
-            <a
-              href="#explorar"
-              className="hidden min-h-11 shrink-0 items-center gap-1 font-sans text-sm font-bold text-lime underline underline-offset-4 hover:text-orange sm:inline-flex"
-            >
-              Ver todos
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </a>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-cream sm:text-4xl">
+              Mejor puntuados
+            </h2>
+            <p className="text-sm text-cream/85 sm:text-base">
+              Comercios con mejores reseñas positivas y sellos canjeados.
+            </p>
           </div>
 
           {isLoadingMerchants && podium.length === 0 ? (

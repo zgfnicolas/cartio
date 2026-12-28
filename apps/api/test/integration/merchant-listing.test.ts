@@ -327,9 +327,48 @@ describe('listado público de comercios', () => {
     expect(invalid.headers['cache-control']).toBe('no-store');
   });
 
+  it('rn14 y rn24 filtra por texto q en nombre, dirección y descripción (con o sin tildes/mayúsculas), excluye desactivados, combina con type y devuelve vacío con solo signos', async () => {
+    const context = setup();
+    await merchant('parrilla-fogon', {
+      name: 'Parrilla El Fogón',
+      address: 'Junín 1290',
+      description: 'Cortes a las brasas y provoleta',
+      typeSlug: 'restaurant',
+    });
+    await merchant('parrilla-inactiva', {
+      name: 'Parrilla Fogón Oculta',
+      address: 'Junín 1300',
+      description: 'Provoleta',
+      typeSlug: 'restaurant',
+      active: false,
+    });
+    await merchant('cafe-anden', {
+      name: 'Cafetería Andén',
+      address: 'San Juan 450',
+      description: 'Café de especialidad y chipá',
+      typeSlug: 'cafe',
+    });
+
+    expect(slugs(await context.list({ q: 'fogon' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'Fogón' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'parrila' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'junin' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'Junín' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'San Juan' }))).toEqual(['cafe-anden']);
+    expect(slugs(await context.list({ q: 'provoleta' }))).toEqual(['parrilla-fogon']);
+    expect(slugs(await context.list({ q: 'Junín', type: 'cafe' }))).toEqual([]);
+    expect(slugs(await context.list({ q: 'Junín', type: 'restaurant' }))).toEqual([
+      'parrilla-fogon',
+    ]);
+    expect(slugs(await context.list({ q: '!!!' }))).toEqual([]);
+  });
+
   it('rechaza filtros inválidos o desconocidos con validation_failed', async () => {
     const context = setup();
     for (const query of [
+      { q: '' },
+      { q: '   ' },
+      { q: 'a'.repeat(81) },
       { type: 'bar' },
       { minScore: '4.2' },
       { priceRange: '5' },

@@ -113,7 +113,7 @@ El esquema completo, columna por columna, está en `apps/api/src/db/schema/` (un
   - El embedding se recalcula cuando cambia el texto: alta y edición de reseñas y de productos.
 - **Búsqueda por palabras del asistente (#275):**
   - `menu_items`, `merchants` y `reviews` llevan una columna generada `search_tsv` (`tsvector`, `GENERATED ALWAYS AS … STORED`, nunca se escribe desde la API): `to_tsvector('spanish', f_unaccent(…))` con el nombre (peso A) y la descripción (C) en platos y comercios, y el título (A) y el cuerpo (B) anonimizados en reseñas (`title_redacted` y `body_redacted`, RN-42). Sin tildes ni mayúsculas, y con el stemmer en español: "milanesas" y "Milanésa" dan el mismo lexema. Las `tags` quedan afuera: son slugs en inglés y siguen en el embedding.
-  - Índices GIN sobre `search_tsv` (`ix_menu_items_search`, `ix_merchants_search` y `ix_reviews_search`, este último parcial como el de embeddings: publicadas y no borradas) y GIN de trigramas sobre `f_unaccent(lower(name))` (`ix_menu_items_name_trgm`, `ix_merchants_name_trgm`) para los errores de ortografía.
+  - Índices GIN sobre `search_tsv` (`ix_menu_items_search`, `ix_merchants_search` y `ix_reviews_search`, este último parcial como el de embeddings: publicadas y no borradas) y GIN de trigramas sobre `f_unaccent(lower(name))` (`ix_menu_items_name_trgm`, `ix_merchants_name_trgm`) para los errores de ortografía. El buscador público de comercios (`#396`) reutiliza `merchants.search_tsv` (`ix_merchants_search`) y `ix_merchants_name_trgm`, además de coincidencia parcial sin tildes sobre `name` y `address`.
   - `menu_categories` también lleva `search_tsv` (`to_tsvector('spanish', f_unaccent(name))`, #276), con su GIN (`ix_menu_categories_search`) y su índice de trigramas (`ix_menu_categories_name_trgm`): un plato se encuentra además por el nombre de su categoría ("hamburgesa" → "Hamburguesas"). Una coincidencia en el nombre del plato pesa más que una en la categoría.
   - Si cambia la expresión de `search_tsv`, una columna generada no se recalcula sola: se hace con una migración que crea la columna nueva, copia y borra la vieja (expand/contract).
   - La migración 0009 (#322) hizo una excepción: como `reviews` es chica, borra y recrea `search_tsv` y su índice en una sola migración en lugar de expand/contract, y bloquea la tabla unos segundos.
@@ -207,7 +207,7 @@ Gasto por persona que declara el dueño. No se calcula desde el menú. Las refer
 | price_range | SMALLINT 1–4 | No | Rango de precio |
 | score_sum, review_count | INTEGER | No | Suma y cantidad de la puntuación general de las reseñas publicadas (RN-14) |
 | active | BOOLEAN | No | `false` = **Comercio desactivado** (RN-24) |
-| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (nombre y descripción) |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente y del buscador público de comercios (`#396`) sobre nombre y descripción |
 
 ### `merchant_okr_targets`
 
@@ -232,7 +232,7 @@ Metas de OKR configuradas por el dueño para su tablero analítico sobre la OLTP
 | sort_order | SMALLINT | No | Orden dentro de la categoría |
 | score_sum, review_count | INTEGER | No | Suma y cantidad del puntaje del producto dentro de las reseñas publicadas (`review_menu_items.score`, RN-14) |
 | embedding | vector(384) | Sí | Para el asistente |
-| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente (nombre y descripción) |
+| search_tsv | tsvector | No | Columna generada para la búsqueda por palabras del asistente y del buscador público de comercios (`#396`) sobre nombre y descripción |
 
 ### `rewards`
 

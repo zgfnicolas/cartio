@@ -12,14 +12,24 @@ describe('logger', () => {
 
     log.info(
       {
+        q: 'parrilla secreta',
         question: 'Mi cel es 11-5555-1234',
         body: 'juan@gmail.com',
-        req: { body: { comment: 'x 5555' } },
+        req: {
+          body: { q: 'cafe oculto', comment: 'x 5555' },
+          query: { q: 'direccion reservada' },
+          headers: {
+            referer: 'https://cartio-ar.vercel.app/?q=referer-secreto',
+            referrer: 'https://cartio-ar.vercel.app/?q=referrer-secreto',
+          },
+        },
       },
       'prueba',
     );
 
-    expect(lines.join('')).not.toMatch(/5555|juan/u);
+    expect(lines.join('')).not.toMatch(
+      /5555|juan|parrilla secreta|cafe oculto|direccion reservada|referer-secreto|referrer-secreto/u,
+    );
     expect(lines.join('')).toContain('[REDACTED]');
   });
 });

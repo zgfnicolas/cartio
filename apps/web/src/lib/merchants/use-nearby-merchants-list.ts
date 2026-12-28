@@ -31,6 +31,7 @@ export function toNearbyMerchantsRequestBody(
     limit: 20,
   };
 
+  if (filters.q) body.q = filters.q;
   if (filters.type) body.type = filters.type;
   if (filters.openNow) body.openNow = true;
   if (filters.minScore !== undefined) body.minScore = filters.minScore;

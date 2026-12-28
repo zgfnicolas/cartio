@@ -914,15 +914,15 @@ Decidido en [#239](https://github.com/zgfnicolas/cartio/issues/239). Hay que pas
 
 ### Rediseño editorial UI/UX (portada, navegación, pie y `/quienes-somos`)
 
-Desviaciones intencionales sobre el artefacto aprobadas por el usuario en el rediseño UI/UX (`docs/plans/392-editorial-ui-redesign.md`).
+Desviaciones intencionales sobre el artefacto aprobadas por el usuario en el rediseño UI/UX (`docs/plans/392-editorial-ui-redesign.md`) y los ajustes de exploración y búsqueda (`docs/plans/396-merchant-search-and-discovery-polish.md`).
 
 | # | Pantalla / pieza | Web hoy | Motivo |
 | --- | --- | --- | --- |
-| 56 | Portada `/` | `HomeHeroStage` (`orange` con arte lineal de cocina + `ink` con `CategoryLeadersShowcase` desde `GET /api/v1/merchants/category-leaders`), cinta de categorías de la BD, `DiscoveryHubSection` unificando `Comercios` (`Lista \| Mapa`) y `Platos` (`?mode=platos`), riel continuo de sellos y podio real top 3 (`StampAndPodiumBand`), roles (`RolesBand`) y `MerchantCtaBand` a sangre | Evolución editorial que evita tarjetas repetidas, unifica descubrimiento de comercios y platos y destaca líderes abiertos reales por categoría |
+| 56 | Portada `/` | `HomeHeroStage` (`orange` con arte lineal de cocina + `ink` con `CategoryLeadersShowcase` desde `GET /api/v1/merchants/category-leaders`), cinta de categorías de la BD, `DiscoveryHubSection` («Explorá tu zona») unificando `Comercios` (botón con desplegable `Ver en lista` / `Ver en mapa` y buscador `q`) y `Platos` (`?mode=platos`), riel continuo de sellos y podio real top 3 (`StampAndPodiumBand`, sin «Ver todos →»), roles (`RolesComparisonSection`, sin botones finales) y `MerchantCtaBand` a sangre | Evolución editorial que evita tarjetas repetidas, unifica descubrimiento de comercios y platos y destaca líderes abiertos reales por categoría |
 | 57 | Barra superior (`TopNav`) | Sin enlace "Sumá tu comercio" en el encabezado | Evitar repetir el llamado en 3 lugares; queda en `MerchantCtaBand` y el pie |
 | 58 | Pie (`AppFooter`) | Banda oscura `ink` con 4 columnas (`Explorar`, `Para comercios`, `Quiénes somos`, `Legal`), sin logo, wordmark gigante ni barra inferior académica | Pie limpio y enfocado en navegación y proyecto |
 | 59 | `/quienes-somos` | Página estática nueva con qué es Cartio, pilares y preguntas frecuentes | Acompaña la columna `Quiénes somos` del pie |
-| 60 | `/registrarse` y `/sumar-comercio` | `AuthShell` con `liveShowcase` mostrando `CategoryLeadersShowcase` en el panel izquierdo | Refuerza prueba social en vivo con comercios abiertos reales |
+| 60 | `/ingresar`, `/registrarse` y `/sumar-comercio` | `AuthShell` con `liveShowcase` mostrando `CategoryLeadersShowcase` en el panel izquierdo | Refuerza prueba social en vivo con comercios abiertos reales |
 | 61 | `/mis-sellos` | Resumen `<dl>` superior con `Cartones`, `Sellos vigentes` y `Listas` (excluyendo comercios desactivados) | Lectura rápida del progreso antes del listado |
 
 ### Barra inferior del panel y teclado (#258)

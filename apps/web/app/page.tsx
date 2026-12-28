@@ -12,7 +12,7 @@ function DirectoryFallback() {
           Comercios
         </h1>
         <p className="text-sm text-ink-muted">
-          Menús, sellos y reseñas de los comercios de tu barrio.
+          Menús, sellos y reseñas de los comercios de tu zona.
         </p>
       </header>
       <MerchantListSkeleton />

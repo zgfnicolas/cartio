@@ -140,20 +140,21 @@ describe('HomeLanding', () => {
       level: 1,
       name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
     });
-    screen.getByRole('heading', { level: 2, name: 'Explorá tu barrio' });
+    screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
     screen.getByRole('heading', { level: 2, name: 'Cómo funcionan los sellos y canjes' });
     screen.getByRole('heading', { level: 2, name: 'Juntá sellos en cada visita' });
     screen.getByRole('heading', { level: 2, name: 'Mejor puntuados' });
     screen.getByRole('heading', { level: 2, name: 'Dos roles, una misma mesa' });
     screen.getByRole('heading', { level: 2, name: '¿Tenés un comercio gastronómico?' });
 
-    const modeTabs = screen.getByRole('tablist', { name: 'Tipo de búsqueda' });
-    within(modeTabs).getByRole('tab', { name: 'Comercios', selected: true });
-    within(modeTabs).getByRole('tab', { name: 'Platos', selected: false });
-
-    const viewTabs = screen.getByRole('tablist', { name: 'Vista de comercios' });
-    within(viewTabs).getByRole('tab', { name: 'Lista', selected: true });
-    within(viewTabs).getByRole('tab', { name: 'Mapa', selected: false });
+    const modeGroup = screen.getByRole('group', { name: 'Tipo de búsqueda' });
+    within(modeGroup).getByRole('button', { name: /Comercios · Lista/ });
+    within(modeGroup).getByRole('button', { name: 'Platos', pressed: false });
+    expect(screen.queryByRole('tablist', { name: 'Vista de comercios' })).toBeNull();
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Ver todos' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Crear cuenta gratis' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Conocé cómo sumar tu comercio' })).toBeNull();
 
     expect(screen.getByRole('link', { name: 'Explorar ahora' }).getAttribute('href')).toBe(
       '#explorar',
@@ -180,8 +181,8 @@ describe('HomeLanding', () => {
     currentSearchParams = new URLSearchParams('mode=platos');
     renderLanding();
 
-    const modeTabs = screen.getByRole('tablist', { name: 'Tipo de búsqueda' });
-    within(modeTabs).getByRole('tab', { name: 'Platos', selected: true });
+    const modeGroup = screen.getByRole('group', { name: 'Tipo de búsqueda' });
+    within(modeGroup).getByRole('button', { name: 'Platos', pressed: true });
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     await screen.findByRole('heading', { level: 3, name: 'Chipá relleno' });
   });
@@ -207,7 +208,7 @@ describe('HomeLanding', () => {
     renderLanding(tab);
 
     screen.getByRole('heading', { level: 1, name: '¿Qué comemos hoy?' });
-    screen.getByRole('heading', { level: 2, name: 'Explorá tu barrio' });
+    screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
     expect(screen.queryByRole('heading', { name: 'Juntá sellos en cada visita' })).toBeNull();
     expect(
       screen.queryByRole('heading', { name: 'Cómo funcionan los sellos y canjes' }),

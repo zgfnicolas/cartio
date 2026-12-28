@@ -19,6 +19,7 @@ describe('esquema de consulta del viewport del mapa', () => {
   it('acepta un rectángulo válido con defaults y filtros combinados', () => {
     const parsed = merchantMapQuerySchema.parse({
       ...validBounds,
+      q: '  heladería  ',
       type: 'cafe',
       openNow: 'true',
       minScore: '3.5',
@@ -30,6 +31,7 @@ describe('esquema de consulta del viewport del mapa', () => {
     assert.equal(parsed.south, -27.49);
     assert.equal(parsed.east, -58.8);
     assert.equal(parsed.north, -27.45);
+    assert.equal(parsed.q, 'heladería');
     assert.equal(parsed.type, 'cafe');
     assert.equal(parsed.openNow, true);
     assert.equal(parsed.minScore, 3.5);
@@ -82,6 +84,10 @@ describe('esquema de consulta del viewport del mapa', () => {
       },
       { ...validBounds, limit: '0' },
       { ...validBounds, limit: String(MAP_MAX_LIMIT + 1) },
+      { ...validBounds, q: '' },
+      { ...validBounds, q: '   ' },
+      { ...validBounds, q: 'a'.repeat(81) },
+      { ...validBounds, q: 'cafe\0sur' },
       { ...validBounds, extra: 'no' },
     ]) {
       assert.equal(merchantMapQuerySchema.safeParse(invalid).success, false);
