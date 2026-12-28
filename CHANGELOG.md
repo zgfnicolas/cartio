@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.13] - 2026-12-28
+
 ### Agregado
 - Buscador textual de comercios (`q`) en `GET /api/v1/merchants`, `GET /api/v1/merchants/map`, `POST /api/v1/merchants/nearby` (con límite de 60 pedidos/min por IP y redacción `RN-42` en logs) y `MerchantFiltersBar`, reutilizando los índices de búsqueda y trigramas existentes sin migraciones de BD (`#396`).
 
