@@ -236,7 +236,7 @@ Resumen agregado y anonimizado de un **Comercio** (`merchant_insights`) o de un 
 _Evitar_: métrica cruda, analítica
 
 **Lugar** (`Place`):
-Zona o punto de referencia con nombre, alias, centro geográfico y radio en metros (`places`) para búsquedas por zona del **Asistente**.
+Zona o punto de referencia con nombre, alias, centro geográfico y radio en metros (`places`) para búsquedas por zona del **Asistente** y del selector de zona aproximada del navbar (`#400`).
 _Evitar_: barrio suelto, POI, punto de interés
 
 **Vocabulario** (`Vocabulary`):

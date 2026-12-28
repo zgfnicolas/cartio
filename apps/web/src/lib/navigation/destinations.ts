@@ -3,10 +3,12 @@ import {
   ChartColumn,
   FileText,
   Flag,
+  Heart,
   House,
   MessageSquareText,
   Plus,
   QrCode,
+  ScanLine,
   Stamp,
   Store,
   Users,
@@ -16,6 +18,8 @@ import {
 
 import type { SessionStatus } from '@/lib/auth/session-provider';
 import { loginPath, ownerPanelPath, routes } from '@/lib/routes';
+
+import type { SessionRole } from './session-role';
 
 // Navegación de la app por rol (plan #186, docs/screens.md › Navegación por rol y tamaño de
 // pantalla). Es lo que ve cada uno: la que decide qué puede hacer es la API (docs/roles.md).
@@ -183,6 +187,187 @@ export function navigationFor(
     top: visible.filter((d) => d.placement !== 'bottom').map(toItem),
     account,
   };
+}
+
+export type TopNavItem = {
+  id: string;
+  label: string;
+  href: string;
+  icon?: LucideIcon | undefined;
+  current: boolean;
+  /** Si apunta a una sección de la portada (`/#...`) para scroll-spy. */
+  sectionId?: string | undefined;
+  /** Bloque visual: `primary` para navegación general, `operational` para roles operativos. */
+  kind?: 'primary' | 'operational' | undefined;
+};
+
+/** Accesos directos a las secciones de la portada para visitantes sin sesión. */
+export const VISITOR_LANDING_SECTIONS = [
+  { id: 'section-explore', label: 'Explorar', href: '/#explorar', sectionId: 'explorar' },
+  {
+    id: 'section-how-it-works',
+    label: 'Sellos y canjes',
+    href: '/#como-funciona',
+    sectionId: 'como-funciona',
+  },
+  {
+    id: 'section-top-rated',
+    label: 'Mejor puntuados',
+    href: '/#mejor-puntuados',
+    sectionId: 'mejor-puntuados',
+  },
+  { id: 'section-roles', label: 'Roles', href: '/#roles', sectionId: 'roles' },
+] as const;
+
+export type TopNavigationInput = {
+  status: SessionStatus;
+  role: ProfileResponse['role'] | undefined;
+  sessionRole?: SessionRole | undefined;
+  pathname: string;
+};
+
+/**
+ * Destinos de la barra superior (`TopNav`) adaptados a visitante y rol efectivo (RN-27):
+ * - Visitante: anclas de la portada con scroll-spy.
+ * - Cliente: Comercios, Mis sellos, Escanear, Mi QR y Favoritos.
+ * - Dueño: destinos de cliente + Panel y Modo caja.
+ * - Empleado: destinos de cliente + Modo caja.
+ * - Admin (RN-27): solo directorio público y funciones de administración.
+ */
+export function topNavigationFor({
+  status,
+  role,
+  sessionRole,
+  pathname,
+}: TopNavigationInput): TopNavItem[] {
+  const merchantsItem: TopNavItem = {
+    id: 'merchants',
+    label: 'Comercios',
+    href: routes.home,
+    icon: Store,
+    current: isCurrent(pathname, { href: routes.home, prefixes: ['/comercios'] }),
+    kind: 'primary',
+  };
+
+  if (status === 'checking') {
+    return [merchantsItem];
+  }
+
+  if (status === 'visitor') {
+    return VISITOR_LANDING_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      href: section.href,
+      sectionId: section.sectionId,
+      current: false,
+      kind: 'primary',
+    }));
+  }
+
+  if (!role) {
+    return [merchantsItem];
+  }
+
+  if (role === 'admin') {
+    return [
+      merchantsItem,
+      {
+        id: 'admin-merchants',
+        label: 'Panel comercios',
+        href: routes.adminMerchants,
+        icon: Store,
+        current:
+          pathname === routes.adminMerchants ||
+          (pathname.startsWith(`${routes.adminMerchants}/`) &&
+            pathname !== routes.adminNewMerchant),
+        kind: 'operational',
+      },
+      {
+        id: 'admin-flags',
+        label: 'Denuncias',
+        href: routes.adminFlags,
+        icon: Flag,
+        current: isCurrent(pathname, { href: routes.adminFlags }),
+        kind: 'operational',
+      },
+      {
+        id: 'admin-new-merchant',
+        label: 'Nuevo comercio',
+        href: routes.adminNewMerchant,
+        icon: Plus,
+        current: pathname === routes.adminNewMerchant,
+        kind: 'operational',
+      },
+    ];
+  }
+
+  const items: TopNavItem[] = [
+    merchantsItem,
+    {
+      id: 'stamp-cards',
+      label: 'Mis sellos',
+      href: routes.stamps,
+      icon: WalletCards,
+      current: isCurrent(pathname, { href: routes.stamps }),
+      kind: 'primary',
+    },
+    {
+      id: 'scan',
+      label: 'Escanear',
+      href: routes.scan,
+      icon: ScanLine,
+      current: isCurrent(pathname, { href: routes.scan }),
+      kind: 'primary',
+    },
+    {
+      id: 'my-qr',
+      label: 'Mi QR',
+      href: routes.myQr,
+      icon: QrCode,
+      current: isCurrent(pathname, { href: routes.myQr }),
+      kind: 'primary',
+    },
+    {
+      id: 'favorites',
+      label: 'Favoritos',
+      href: routes.favorites,
+      icon: Heart,
+      current: isCurrent(pathname, { href: routes.favorites }),
+      kind: 'primary',
+    },
+  ];
+
+  if (sessionRole === 'owner') {
+    items.push(
+      {
+        id: 'owner-panel',
+        label: 'Panel',
+        href: routes.ownerPanel,
+        icon: Store,
+        current: isCurrent(pathname, { href: routes.ownerPanel }),
+        kind: 'operational',
+      },
+      {
+        id: 'cashier',
+        label: 'Modo caja',
+        href: routes.cashier,
+        icon: QrCode,
+        current: isCurrent(pathname, { href: routes.cashier }),
+        kind: 'operational',
+      },
+    );
+  } else if (sessionRole === 'staff') {
+    items.push({
+      id: 'cashier',
+      label: 'Modo caja',
+      href: routes.cashier,
+      icon: QrCode,
+      current: isCurrent(pathname, { href: routes.cashier }),
+      kind: 'operational',
+    });
+  }
+
+  return items;
 }
 
 /** Destino del panel lateral del dueño o del administrador. */

@@ -8,7 +8,12 @@ import { AssistantProvider } from '@/components/assistant/assistant-provider';
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { navigationAudiencesFor, navigationFor } from '@/lib/navigation/destinations';
+import { UserLocationProvider } from '@/lib/merchants/user-location-context';
+import {
+  navigationAudiencesFor,
+  navigationFor,
+  topNavigationFor,
+} from '@/lib/navigation/destinations';
 import { useSessionRole } from '@/lib/navigation/use-session-role';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -61,36 +66,54 @@ export function hasNavigation(pathname: string): boolean {
 }
 
 /**
- * Navegación común de la app (plan #186): barra superior (en el celular, solo el logo), barra
- * inferior del celular y, entre las dos, la pantalla y el pie común (plan #187). Reserva el alto
- * de la barra inferior debajo del pie para que no tape nada. Con la sesión sin resolver muestra las
- * barras con la cuenta en esqueleto, así nada salta al llegar. Las rutas de flujo (`flowRoutes`)
- * van sin barras en el celular y sin pie en ningún tamaño. Los paneles del dueño y del
- * administrador la reemplazan cuando existan sus pantallas.
+ * Navegación común de la app (plan #186, #400): barra superior (en el celular, logo y selector de
+ * zona aproximada), barra inferior del celular y, entre las dos, la pantalla y el pie común (plan
+ * #187). Reserva el alto de la barra inferior debajo del pie para que no tape nada. Con la sesión
+ * sin resolver muestra las barras con la cuenta en esqueleto, así nada salta al llegar. Las rutas
+ * de flujo (`flowRoutes`) van sin barras en el celular y sin pie en ningún tamaño. Los paneles del
+ * dueño y del administrador la reemplazan cuando existan sus pantallas.
  *
  * También guarda la conversación del asistente (#269), por encima de las pantallas: sobrevive a los
  * cambios de pantalla y `/asistente` puede abrir el panel.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  const { status } = useSession();
+  const user = useCurrentUser();
   return (
-    <AssistantProvider>
-      <Shell>{children}</Shell>
-    </AssistantProvider>
+    <UserLocationProvider sessionStatus={status} sessionUserId={user.data?.id}>
+      <AssistantProvider>
+        <Shell status={status} user={user}>
+          {children}
+        </Shell>
+      </AssistantProvider>
+    </UserLocationProvider>
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({
+  children,
+  status,
+  user,
+}: {
+  children: ReactNode;
+  status: ReturnType<typeof useSession>['status'];
+  user: ReturnType<typeof useCurrentUser>;
+}) {
   const pathname = usePathname();
-  const { status } = useSession();
-  const user = useCurrentUser();
   // Sin barras (paneles, ingreso) no se piden las membresías.
   const sessionRole = useSessionRole(hasNavigation(pathname) ? user.data : undefined);
 
   if (!hasNavigation(pathname)) return <>{children}</>;
 
-  const { bottom, top, account } = navigationFor({
+  const { bottom, account } = navigationFor({
     status,
     role: user.data?.role,
+    pathname,
+  });
+  const top = topNavigationFor({
+    status,
+    role: user.data?.role,
+    sessionRole,
     pathname,
   });
   const footerAudiences = navigationAudiencesFor(status, user.data?.role);
@@ -112,7 +135,13 @@ function Shell({ children }: { children: ReactNode }) {
         <TopNav
           items={top}
           account={account}
-          user={user.data && { name: user.data.name, photoUrl: user.data.photoUrl }}
+          user={
+            user.data && {
+              name: user.data.name,
+              photoUrl: user.data.photoUrl,
+              emailVerified: user.data.emailVerified,
+            }
+          }
           userFailed={user.isError}
           sessionRole={sessionRole}
         />

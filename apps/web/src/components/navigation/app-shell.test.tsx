@@ -86,8 +86,7 @@ describe('AppShell', () => {
   it('con sesión de cliente ve sus destinos y Perfil, y no ve destinos del admin', async () => {
     const { container } = renderSignedInAt('/comercios/cafe-anden');
 
-    const profile = await screen.findAllByRole('link', { name: /Perfil|Tu perfil/, hidden: true });
-    expect(profile.length).toBeGreaterThan(0);
+    await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     const bottom = screen.getByRole('navigation', {
       name: 'Principal, barra inferior',
       hidden: true,
@@ -103,10 +102,10 @@ describe('AppShell', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rn27 el admin ve la barra pública y ningún destino de cliente', async () => {
+  it('rn27 el admin ve la barra pública y gestión de admin, sin destinos de cliente', async () => {
     renderSignedInAt('/', buildProfile({ role: 'admin' }));
 
-    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     const bottom = screen.getByRole('navigation', {
       name: 'Principal, barra inferior',
       hidden: true,
@@ -121,15 +120,21 @@ describe('AppShell', () => {
     }
   });
 
-  it('rn27 el admin no ve Mi QR en la barra superior', async () => {
+  it('rn27 el admin ve sus destinos operativos y no ve Mi QR ni Favoritos en la barra superior', async () => {
     renderSignedInAt('/', buildProfile({ role: 'admin' }));
 
-    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     const top = screen.getByRole('navigation', {
       name: 'Principal',
       hidden: true,
     });
+    expect(within(top).queryByRole('link', { name: 'Mis sellos', hidden: true })).toBeNull();
+    expect(within(top).queryByRole('link', { name: 'Escanear', hidden: true })).toBeNull();
     expect(within(top).queryByRole('link', { name: 'Mi QR', hidden: true })).toBeNull();
+    expect(within(top).queryByRole('link', { name: 'Favoritos', hidden: true })).toBeNull();
+    within(top).getByRole('link', { name: 'Panel comercios', hidden: true });
+    within(top).getByRole('link', { name: 'Denuncias', hidden: true });
+    within(top).getByRole('link', { name: 'Nuevo comercio', hidden: true });
   });
 
   it('mientras se recupera la sesión muestra las barras con la cuenta en esqueleto', () => {
@@ -192,7 +197,7 @@ describe('AppShell', () => {
     first.unmount();
 
     renderSignedInAt('/mi-qr', unverified);
-    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     expect(screen.queryByRole('region', { name: 'Verificación del email' })).toBeNull();
   });
 
@@ -201,7 +206,7 @@ describe('AppShell', () => {
     async (pathname) => {
       const { container } = renderSignedInAt(pathname);
 
-      await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+      await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
       expect(
         screen.queryByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
       ).toBeNull();
@@ -227,7 +232,7 @@ describe('AppShell', () => {
   it('fuera de los flujos la barra superior se ve siempre y la inferior se monta', async () => {
     renderSignedInAt('/favoritos');
 
-    await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+    await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     // La clase es el enganche con `globals.css`, que la corre mientras se escribe (#258).
     expect(
       screen.getByRole('navigation', { name: 'Principal, barra inferior', hidden: true }).classList,
@@ -308,7 +313,7 @@ describe('AppShell', () => {
     async (pathname) => {
       renderSignedInAt(pathname);
 
-      await screen.findAllByRole('link', { name: /Tu perfil: Ana/, hidden: true });
+      await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
       expect(screen.queryByRole('contentinfo', { hidden: true })).toBeNull();
     },
   );

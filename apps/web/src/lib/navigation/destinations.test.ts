@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { routes } from '@/lib/routes';
+
 import {
   adminPanelDestinations,
   clientDestinations,
@@ -8,6 +10,7 @@ import {
   navigationFor,
   ownerPanelDestinations,
   panelItems,
+  topNavigationFor,
   type Destination,
   type PanelDestination,
 } from './destinations';
@@ -197,5 +200,112 @@ describe('panelItems', () => {
     expect(items.filter((item) => item.current).map((item) => item.id)).toEqual([
       'admin-new-merchant',
     ]);
+  });
+});
+
+describe('topNavigationFor', () => {
+  it('rn27 en checking o sin role (GET /me pendiente) falla cerrado mostrando solo Comercios', () => {
+    expect(
+      topNavigationFor({ status: 'checking', role: undefined, pathname: '/' }).map(
+        (item) => item.label,
+      ),
+    ).toEqual(['Comercios']);
+    expect(
+      topNavigationFor({ status: 'authenticated', role: undefined, pathname: '/perfil' }).map(
+        (item) => item.label,
+      ),
+    ).toEqual(['Comercios']);
+  });
+
+  it('para visitantes devuelve las 4 anclas de portada', () => {
+    const items = topNavigationFor({ status: 'visitor', role: undefined, pathname: '/' });
+    expect(items.map((item) => [item.href, item.sectionId])).toEqual([
+      ['/#explorar', 'explorar'],
+      ['/#como-funciona', 'como-funciona'],
+      ['/#mejor-puntuados', 'mejor-puntuados'],
+      ['/#roles', 'roles'],
+    ]);
+  });
+
+  it('rn27 admin manda sobre sessionRole operativo, excluye enlaces de cliente y marca rutas hijas', () => {
+    const adminOnEdit = topNavigationFor({
+      status: 'authenticated',
+      role: 'admin',
+      sessionRole: 'owner',
+      pathname: '/admin/comercios/123/editar',
+    });
+    expect(adminOnEdit.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Panel comercios',
+      'Denuncias',
+      'Nuevo comercio',
+    ]);
+    expect(adminOnEdit.find((item) => item.id === 'admin-merchants')?.current).toBe(true);
+    expect(adminOnEdit.find((item) => item.id === 'admin-new-merchant')?.current).toBe(false);
+
+    const adminOnFlags = topNavigationFor({
+      status: 'authenticated',
+      role: 'admin',
+      pathname: routes.adminFlags,
+    });
+    expect(adminOnFlags.find((item) => item.id === 'admin-flags')?.current).toBe(true);
+
+    const adminOnNew = topNavigationFor({
+      status: 'authenticated',
+      role: 'admin',
+      pathname: routes.adminNewMerchant,
+    });
+    expect(adminOnNew.find((item) => item.id === 'admin-new-merchant')?.current).toBe(true);
+    expect(adminOnNew.find((item) => item.id === 'admin-merchants')?.current).toBe(false);
+  });
+
+  it('cliente, dueño y empleado ven los destinos de cliente (incluido Escanear) y su bloque operativo', () => {
+    const customerOnMerchant = topNavigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      sessionRole: 'customer',
+      pathname: '/comercios/cafe-sur',
+    });
+    expect(customerOnMerchant.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+    ]);
+    expect(customerOnMerchant.find((item) => item.id === 'merchants')?.current).toBe(true);
+
+    const ownerItems = topNavigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      sessionRole: 'owner',
+      pathname: '/panel',
+    });
+    expect(ownerItems.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+      'Panel',
+      'Modo caja',
+    ]);
+    expect(ownerItems.find((item) => item.id === 'owner-panel')?.current).toBe(true);
+
+    const staffItems = topNavigationFor({
+      status: 'authenticated',
+      role: 'customer',
+      sessionRole: 'staff',
+      pathname: '/caja',
+    });
+    expect(staffItems.map((item) => item.label)).toEqual([
+      'Comercios',
+      'Mis sellos',
+      'Escanear',
+      'Mi QR',
+      'Favoritos',
+      'Modo caja',
+    ]);
+    expect(staffItems.find((item) => item.id === 'cashier')?.current).toBe(true);
   });
 });

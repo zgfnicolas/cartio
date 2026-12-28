@@ -66,7 +66,12 @@ const OWNER_CAPABILITIES = [
  */
 export function StampsAndRedemptionsSection() {
   return (
-    <SectionBand id="como-funciona" tone="sunken" className="border-b-2 border-ink">
+    <SectionBand
+      id="como-funciona"
+      tone="sunken"
+      tabIndex={-1}
+      className="scroll-mt-20 border-b-2 border-ink"
+    >
       <ScrollReveal className="flex flex-col gap-8">
         <PageHeader
           headingLevel={2}
@@ -116,7 +121,7 @@ export function StampsAndRedemptionsSection() {
  */
 export function RolesComparisonSection() {
   return (
-    <SectionBand tone="cream">
+    <SectionBand id="roles" tone="cream" tabIndex={-1} className="scroll-mt-20">
       <ScrollReveal className="flex flex-col gap-6">
         <PageHeader
           headingLevel={2}

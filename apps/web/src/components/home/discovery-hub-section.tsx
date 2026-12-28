@@ -131,7 +131,12 @@ export function DiscoveryHubSection() {
   const mapActive = isMerchantsActive && view === 'map';
 
   return (
-    <SectionBand id="explorar" tone="cream" className="scroll-mt-18 border-b-2 border-ink">
+    <SectionBand
+      id="explorar"
+      tone="cream"
+      tabIndex={-1}
+      className="scroll-mt-18 border-b-2 border-ink"
+    >
       {/* Anclas de compatibilidad para enlaces directos */}
       <div id="comercios" aria-hidden="true" className="scroll-mt-20" />
       <div id="platos" aria-hidden="true" className="scroll-mt-20" />
