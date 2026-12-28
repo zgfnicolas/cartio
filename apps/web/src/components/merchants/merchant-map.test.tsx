@@ -253,6 +253,17 @@ describe('MerchantMap', () => {
     expect(screen.queryByRole('button', { name: 'Ver la zona con comercios' })).toBeNull();
   });
 
+  it('hu03 respeta radiusMeters personalizado en el círculo del mapa', async () => {
+    server.use(http.get(apiUrl('/merchants/map'), () => mapResponse([pinA])));
+
+    renderMap({
+      userLocation: { longitude: -58.82, latitude: -27.46 },
+      radiusMeters: 2000,
+    });
+    await screen.findByRole('button', { name: 'Café Sur' });
+    expect(screen.getByTestId('radius-circle').getAttribute('data-radius')).toBe('2000');
+  });
+
   it('hu03 centra en userLocation, NEXT_PUBLIC_MAP_CENTER o Corrientes y respeta NEXT_PUBLIC_MAP_TILES_URL', async () => {
     server.use(http.get(apiUrl('/merchants/map'), () => mapResponse([pinA])));
 

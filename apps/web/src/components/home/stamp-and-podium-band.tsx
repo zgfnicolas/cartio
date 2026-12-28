@@ -52,7 +52,12 @@ export function StampAndPodiumBand({
   const podium = topMerchants.slice(0, 3);
 
   return (
-    <SectionBand tone="ink" className="border-b-2 border-ink">
+    <SectionBand
+      id="mejor-puntuados"
+      tone="ink"
+      tabIndex={-1}
+      className="scroll-mt-20 border-b-2 border-ink"
+    >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:items-start lg:gap-10">
         {/* Columna izquierda: Simulador interactivo de cartón */}
         <ScrollReveal className="flex flex-col gap-5">

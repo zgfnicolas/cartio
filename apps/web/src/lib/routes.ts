@@ -27,6 +27,8 @@ export const routes = {
   cashier: '/caja',
   ownerPanel: '/panel',
   adminMerchants: '/admin/comercios',
+  adminFlags: '/admin/denuncias',
+  adminNewMerchant: '/admin/comercios/nuevo',
   merchantOnboarding: '/sumar-comercio',
   ...webPaths,
 } as const;

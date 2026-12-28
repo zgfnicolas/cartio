@@ -27,7 +27,11 @@ import {
 } from '@/lib/merchants/filters';
 import { useMerchantsList } from '@/lib/merchants/use-merchants-list';
 import { useNearbyMerchantsList } from '@/lib/merchants/use-nearby-merchants-list';
-import { useUserLocation, type LocationErrorReason } from '@/lib/merchants/use-user-location';
+import { type LocationErrorReason } from '@/lib/merchants/use-user-location';
+import {
+  EnsureUserLocationProvider,
+  useSharedUserLocation,
+} from '@/lib/merchants/user-location-context';
 import { routes } from '@/lib/routes';
 
 import { LocationPermissionDialog } from './location-permission-dialog';
@@ -94,12 +98,20 @@ export type MerchantsDirectoryProps = {
   categories?: readonly MerchantTypeOption[] | undefined;
 };
 
-export function MerchantsDirectory({
+export function MerchantsDirectory(props: MerchantsDirectoryProps = {}) {
+  return (
+    <EnsureUserLocationProvider>
+      <MerchantsDirectoryContent {...props} />
+    </EnsureUserLocationProvider>
+  );
+}
+
+function MerchantsDirectoryContent({
   headingLevel = 1,
   id,
   embedded = false,
   categories,
-}: MerchantsDirectoryProps = {}) {
+}: MerchantsDirectoryProps) {
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
   const cardTitleAs = headingLevel === 2 ? 'h3' : 'h2';
   const searchParams = useSearchParams();
@@ -110,18 +122,26 @@ export function MerchantsDirectory({
   const anyActive = hasActiveFilters(filters);
   const view: DirectoryView = searchParams.get('view') === 'map' ? 'map' : 'list';
 
-  const location = useUserLocation();
+  const {
+    gps: location,
+    manualSelection,
+    activeLocation,
+    radiusMeters,
+    areaSummary,
+    requestGpsLocation,
+    clearArea,
+  } = useSharedUserLocation();
   const [permissionDialogOpen, setPermissionDialogOpen] = useState(false);
   const [orderNotice, setOrderNotice] = useState('');
   const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
 
-  const activeLocation = location.state.status === 'ready' ? location.state.location : null;
   const isNearbyActive = activeLocation !== null;
   const listEnabled = view === 'list';
 
   const defaultQuery = useMerchantsList(filters, { enabled: listEnabled && !isNearbyActive });
   const nearbyQuery = useNearbyMerchantsList(filters, activeLocation, {
     enabled: listEnabled && isNearbyActive,
+    radiusMeters,
   });
   const activeQuery = isNearbyActive ? nearbyQuery : defaultQuery;
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = activeQuery;
@@ -174,14 +194,14 @@ export function MerchantsDirectory({
   const handleNearbyRequest = () => {
     if (location.hasGrantedPermission) {
       setOrderNotice('');
-      location.requestLocation();
+      requestGpsLocation();
       return;
     }
     setPermissionDialogOpen(true);
   };
 
   const handleExitNearby = () => {
-    location.clearLocation();
+    clearArea();
     setOrderNotice('Listado ordenado por Puntaje ajustado.');
   };
 
@@ -191,32 +211,40 @@ export function MerchantsDirectory({
   };
 
   let nearbyControl: NearbyControl;
-  switch (location.state.status) {
-    case 'denied':
-    case 'unsupported':
-      nearbyControl = { status: 'hidden' };
-      break;
-    case 'locating':
-      nearbyControl = { status: 'locating', onCancel: handleCancelLocating };
-      break;
-    case 'ready':
-      nearbyControl = { status: 'active', onToggle: handleExitNearby };
-      break;
-    case 'idle':
-    case 'error':
-      nearbyControl = { status: 'idle', onToggle: handleNearbyRequest };
-      break;
-    default:
-      nearbyControl = assertNever(location.state);
+  if (manualSelection !== null) {
+    nearbyControl = { status: 'active', onToggle: handleExitNearby };
+  } else {
+    switch (location.state.status) {
+      case 'denied':
+      case 'unsupported':
+        nearbyControl = { status: 'hidden' };
+        break;
+      case 'locating':
+        nearbyControl = { status: 'locating', onCancel: handleCancelLocating };
+        break;
+      case 'ready':
+        nearbyControl = { status: 'active', onToggle: handleExitNearby };
+        break;
+      case 'idle':
+      case 'error':
+        nearbyControl = { status: 'idle', onToggle: handleNearbyRequest };
+        break;
+      default:
+        nearbyControl = assertNever(location.state);
+    }
   }
 
   const deniedNotice =
-    location.state.status === 'denied'
+    manualSelection === null && location.state.status === 'denied'
       ? 'Sin permiso de ubicación. El listado sigue ordenado por Puntaje ajustado; si querés usar "Cerca tuyo" más adelante, podés habilitarlo desde la configuración del navegador.'
       : null;
   const statusText =
     deniedNotice ??
-    (location.state.status === 'ready' ? 'Listado ordenado por cercanía.' : orderNotice);
+    (manualSelection !== null
+      ? `Listado ordenado por cercanía a ${areaSummary.fullLabel}.`
+      : location.state.status === 'ready'
+        ? 'Listado ordenado por cercanía.'
+        : orderNotice);
 
   const items: readonly (MerchantCardData | NearbyMerchantCard)[] = isNearbyActive
     ? (nearbyQuery.data?.pages.flatMap((page) => page.items) ?? [])
@@ -327,6 +355,7 @@ export function MerchantsDirectory({
       hasActiveFilters={anyActive}
       onClearFilters={() => handleFiltersChange({})}
       userLocation={activeLocation}
+      radiusMeters={radiusMeters}
       canLocate={canLocate}
       isLocating={location.state.status === 'locating'}
       onRequestCenterOnUser={handleNearbyRequest}
@@ -358,11 +387,11 @@ export function MerchantsDirectory({
         {statusText}
       </p>
 
-      {location.state.status === 'error' && (
+      {manualSelection === null && location.state.status === 'error' && (
         <Card role="alert" className="items-start gap-2">
           <p className="font-display text-base font-bold">No pudimos ubicarte</p>
           <p className="text-sm text-ink-muted">{locationErrorMessage(location.state.reason)}</p>
-          <Button variant="secondary" onClick={location.requestLocation}>
+          <Button variant="secondary" onClick={() => requestGpsLocation()}>
             Reintentar
           </Button>
         </Card>
@@ -425,7 +454,7 @@ export function MerchantsDirectory({
         onOpenChange={setPermissionDialogOpen}
         onConfirm={() => {
           setOrderNotice('');
-          location.requestLocation();
+          requestGpsLocation();
         }}
       />
     </div>

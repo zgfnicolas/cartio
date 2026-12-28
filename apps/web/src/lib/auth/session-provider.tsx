@@ -215,6 +215,14 @@ function useSessionContext(): InternalContextValue {
   return value;
 }
 
+/** Igual que `useSession`, pero devuelve `null` cuando se renderiza fuera de `<SessionProvider>`. */
+export function useOptionalSession(): SessionContextValue | null {
+  const value = useContext(SessionContext);
+  if (value === null) return null;
+  const { status, login, demoLogin, logout, clearLocalSession } = value;
+  return { status, login, demoLogin, logout, clearLocalSession };
+}
+
 /** Estado de la sesión, `login`, `demoLogin`, `logout` y `clearLocalSession`. El perfil se pide aparte con `useCurrentUser`. */
 export function useSession(): SessionContextValue {
   const { status, login, demoLogin, logout, clearLocalSession } = useSessionContext();

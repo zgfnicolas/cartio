@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  ArrowDownRight,
-  Heart,
-  MapPin,
-  QrCode,
-  ShieldCheck,
-  UtensilsCrossed,
-  WalletCards,
-} from 'lucide-react';
+import { ArrowDownRight, QrCode, ShieldCheck, UtensilsCrossed } from 'lucide-react';
 import Link from 'next/link';
 
 import { CategoryLeadersShowcase } from '@/components/home/category-leaders-showcase';
@@ -105,44 +97,9 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
   );
 }
 
-const AUTH_SHORTCUTS = [
-  {
-    id: 'stamps',
-    label: 'Mis sellos',
-    href: routes.stamps,
-    icon: WalletCards,
-    external: false,
-    customerOnly: true,
-  },
-  {
-    id: 'qr',
-    label: 'Mi QR',
-    href: routes.myQr,
-    icon: QrCode,
-    external: false,
-    customerOnly: true,
-  },
-  {
-    id: 'favorites',
-    label: 'Favoritos',
-    href: routes.favorites,
-    icon: Heart,
-    external: false,
-    customerOnly: true,
-  },
-  {
-    id: 'explore',
-    label: 'Explorar',
-    href: '#explorar',
-    icon: MapPin,
-    external: true,
-    customerOnly: false,
-  },
-] as const;
-
 /**
  * Cabecera compacta para usuarios con sesión iniciada o en verificación.
- * Respeta RN-27: solo los clientes autenticados ven `Mis sellos`, `Mi QR` y `Favoritos`.
+ * Los accesos directos del rol viven en `TopNav` para evitar duplicar barras de botones.
  */
 export function AuthenticatedWelcomeStrip({
   userName,
@@ -153,47 +110,24 @@ export function AuthenticatedWelcomeStrip({
 }) {
   const firstName = userName?.trim().split(/\s+/)[0];
   const canUseCustomerShortcuts = audiences.every((audience) => audience === 'customer');
-  const shortcuts = AUTH_SHORTCUTS.filter(
-    (shortcut) => !shortcut.customerOnly || canUseCustomerShortcuts,
-  );
 
   return (
     <section
       aria-labelledby="welcome-heading"
       className="w-full border-b-2 border-ink bg-ink text-cream"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1
-            id="welcome-heading"
-            className="font-display text-2xl font-extrabold tracking-tight text-cream sm:text-3xl"
-          >
-            {firstName ? `¿Qué comemos hoy, ${firstName}?` : '¿Qué comemos hoy?'}
-          </h1>
-          <p className="text-sm text-cream/85">
-            {canUseCustomerShortcuts
-              ? 'Explorá comercios abiertos, platos mejor puntuados y tus sellos en un solo lugar.'
-              : 'Explorá comercios abiertos y platos publicados en el directorio.'}
-          </p>
-        </div>
-
-        <nav aria-label="Accesos rápidos" className="flex flex-wrap gap-2">
-          {shortcuts.map(({ id, label, href, icon: Icon, external }) => {
-            const className =
-              'inline-flex min-h-11 items-center gap-2 rounded-md border-2 border-cream bg-cream/10 px-3.5 font-sans text-sm font-semibold text-cream transition-colors hover:bg-lime hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime';
-            return external ? (
-              <a key={id} href={href} className={className}>
-                <Icon aria-hidden="true" className="size-4 shrink-0" />
-                {label}
-              </a>
-            ) : (
-              <Link key={id} href={href} className={className}>
-                <Icon aria-hidden="true" className="size-4 shrink-0" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-5">
+        <h1
+          id="welcome-heading"
+          className="font-display text-2xl font-extrabold tracking-tight text-cream sm:text-3xl"
+        >
+          {firstName ? `¿Qué comemos hoy, ${firstName}?` : '¿Qué comemos hoy?'}
+        </h1>
+        <p className="text-sm text-cream/85">
+          {canUseCustomerShortcuts
+            ? 'Explorá comercios abiertos, platos mejor puntuados y tus sellos en un solo lugar.'
+            : 'Explorá comercios abiertos y platos publicados en el directorio.'}
+        </p>
       </div>
     </section>
   );

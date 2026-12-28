@@ -13,7 +13,7 @@ import {
   sessionWrapper,
   type Tab,
 } from '../../../test/session';
-import { useSession } from './session-provider';
+import { useOptionalSession, useSession } from './session-provider';
 
 afterEach(() => {
   localStorage.clear();
@@ -372,5 +372,21 @@ describe('useSession', () => {
   it('fuera del provider falla con un mensaje claro', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => renderHook(() => useSession())).toThrow(/SessionProvider/);
+  });
+
+  it('useOptionalSession devuelve null fuera del provider y no expone client dentro', () => {
+    const outside = renderHook(() => useOptionalSession());
+    expect(outside.result.current).toBeNull();
+
+    const inside = renderHook(() => useOptionalSession(), { wrapper: sessionWrapper(createTab()) });
+    expect(inside.result.current).not.toBeNull();
+    expect(inside.result.current).not.toHaveProperty('client');
+    expect(Object.keys(inside.result.current ?? {}).sort()).toEqual([
+      'clearLocalSession',
+      'demoLogin',
+      'login',
+      'logout',
+      'status',
+    ]);
   });
 });

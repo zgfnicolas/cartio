@@ -217,7 +217,7 @@ describe('HomeLanding', () => {
     refresh.release();
   });
 
-  it('con sesión iniciada muestra accesos rápidos y el hub unificado y pasa axe', async () => {
+  it('con sesión iniciada muestra cabecera compacta sin accesos duplicados y el hub unificado y pasa axe', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     server.use(
       http.post(apiUrl('/auth/refresh'), () => sessionResponse(fakeAccessToken('u1'))),
@@ -240,19 +240,20 @@ describe('HomeLanding', () => {
     const { container } = renderLanding(tab);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: /¿Qué comemos hoy/ })).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { level: 1, name: /¿Qué comemos hoy, Cliente\?/ }),
+      ).toBeTruthy();
     });
-    expect((await screen.findByRole('link', { name: 'Mis sellos' })).getAttribute('href')).toBe(
-      '/mis-sellos',
+    expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).toBeNull();
+    await screen.findByText(
+      'Explorá comercios abiertos, platos mejor puntuados y tus sellos en un solo lugar.',
     );
-    expect(screen.getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
-    expect(screen.getByRole('link', { name: 'Favoritos' }).getAttribute('href')).toBe('/favoritos');
     expect(screen.queryByText('Sin hardware extra · Desde cualquier navegador')).toBeNull();
     await screen.findByRole('heading', { level: 3, name: 'Café Sur' });
     await expectNoAxeViolations(container);
   });
 
-  it('rn27 no muestra accesos de cliente (Mis sellos, Mi QR, Favoritos) a administradores', async () => {
+  it('rn27 no muestra menciones de sellos ni accesos de cliente a administradores', async () => {
     server.use(
       http.post(apiUrl('/auth/refresh'), () => sessionResponse(fakeAccessToken('admin-1'))),
       http.get(apiUrl('/me'), () =>
@@ -277,10 +278,9 @@ describe('HomeLanding', () => {
         screen.getByRole('heading', { level: 1, name: /¿Qué comemos hoy, Admin\?/ }),
       ).toBeTruthy();
     });
-    expect(screen.queryByRole('link', { name: 'Mis sellos' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Mi QR' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Favoritos' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Explorar' }).getAttribute('href')).toBe('#explorar');
+    expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).toBeNull();
+    expect(screen.queryByText(/tus sellos/i)).toBeNull();
+    screen.getByText('Explorá comercios abiertos y platos publicados en el directorio.');
   });
 
   it('si falla category-leaders muestra error con Reintentar en el podio', async () => {

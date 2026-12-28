@@ -18,6 +18,7 @@ import {
   sessionWrapper,
   type Tab,
 } from '../../../test/session';
+import { UserLocationProvider, useSharedUserLocation } from '@/lib/merchants/user-location-context';
 import { MerchantsDirectory } from './merchants-directory';
 
 let currentSearch = '';
@@ -818,5 +819,65 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await screen.findByRole('region', { name: 'Mapa de comercios' });
     expect(screen.queryByRole('region', { name: 'Listado de comercios' })).toBeNull();
     await expectNoAxeViolations(container);
+  });
+
+  it('rnf09 usa la zona manual y radiusMeters del UserLocationProvider incluso con permiso GPS denegado', async () => {
+    setNavigatorProperty('permissions', {
+      query: vi.fn().mockResolvedValue({
+        state: 'denied',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    });
+
+    const seenBodies: unknown[] = [];
+    server.use(
+      http.get(apiUrl('/merchants'), () => listResponse([merchantA], null)),
+      http.post(apiUrl('/merchants/nearby'), async ({ request }) => {
+        seenBodies.push(await request.json());
+        return HttpResponse.json(
+          nearbyMerchantsResponseSchema.parse({
+            items: [{ ...merchantA, distanceMeters: 300 }],
+            nextCursor: null,
+          }),
+        );
+      }),
+    );
+
+    function TriggerZone() {
+      const { selectZone } = useSharedUserLocation();
+      return (
+        <button type="button" onClick={() => selectZone('costanera-norte', 2000)}>
+          Elegir Costanera Norte
+        </button>
+      );
+    }
+
+    const user = userEvent.setup({ delay: null });
+    render(
+      <UserLocationProvider>
+        <TriggerZone />
+        <MerchantsDirectory />
+      </UserLocationProvider>,
+      { wrapper: sessionWrapper(createTab()) },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Elegir Costanera Norte' }));
+
+    await waitFor(() => {
+      expect(seenBodies).toEqual([
+        {
+          location: { latitude: -27.466, longitude: -58.849 },
+          radiusMeters: 2000,
+          limit: 20,
+        },
+      ]);
+    });
+    expect(screen.getByRole('status').textContent).toContain('Costanera Norte · 2 km');
+    expect(screen.queryByText(/Sin permiso de ubicación/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Cerca tuyo' }));
+    await screen.findByText('Café Sur');
+    expect(screen.getByRole('status').textContent).toContain('Puntaje ajustado');
   });
 });

@@ -28,6 +28,7 @@ export type MerchantMapProps = {
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   userLocation: MerchantLocation | null;
+  radiusMeters?: number | undefined;
   canLocate: boolean;
   isLocating: boolean;
   onRequestCenterOnUser: () => void;
@@ -42,6 +43,7 @@ export function MerchantMap({
   hasActiveFilters,
   onClearFilters,
   userLocation,
+  radiusMeters,
   canLocate,
   isLocating,
   onRequestCenterOnUser,
@@ -107,6 +109,7 @@ export function MerchantMap({
         pins={pins}
         selectedMerchantId={selectedMerchantId}
         userLocation={userLocation}
+        radiusMeters={radiusMeters}
         recenterTarget={recenterTarget}
         onViewportChange={setViewport}
         onSelectPin={(merchantId) => onSelectMerchant(merchantId)}
