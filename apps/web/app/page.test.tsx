@@ -53,7 +53,7 @@ describe('inicio', () => {
       level: 1,
       name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
     });
-    screen.getByRole('heading', { level: 2, name: 'Explorá tu barrio' });
+    screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
     await screen.findByText('Todavía no hay comercios publicados');
     await flushSession();
   });

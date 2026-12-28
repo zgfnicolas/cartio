@@ -13,6 +13,13 @@ import {
 } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { menuItems, merchants, openingHours, rewards } from '../../db/schema/index.ts';
+import {
+  anyWordTsQuery,
+  TRIGRAM_MIN_SIMILARITY,
+  trigramSimilarity,
+  unaccentLower,
+} from '../../db/text-search.ts';
+import { normalizeSearchText } from '../../lib/search-text.ts';
 import type { OpeningHourRange } from './merchants-hours.rules.ts';
 import { MIN_REVIEWS_FOR_SCORE } from './merchants-score.rules.ts';
 
@@ -20,6 +27,7 @@ const MINUTES_PER_DAY = 24 * 60;
 const MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY;
 
 export type MerchantCatalogFilters = {
+  q?: string | undefined;
   type?: string | undefined;
   // Minuto de la semana en hora de negocio (día × 1440 + minutos); solo si se filtra por abierto.
   openAtWeekMinute?: number | undefined;
@@ -48,6 +56,24 @@ export function buildActiveMerchantFilterConditions(
 ): SQL[] {
   // RN-24: un comercio desactivado no aparece en los listados públicos.
   const conditions: SQL[] = [eq(merchants.active, true)];
+  if (filters.q !== undefined) {
+    const normalized = normalizeSearchText(filters.q);
+    if (normalized.length === 0) {
+      conditions.push(sql`false`);
+    } else {
+      const tsQuery = anyWordTsQuery(normalized);
+      const similarity = trigramSimilarity(normalized, sql`${merchants.name}`);
+      const pattern = `%${normalized.replace(/[%_\\]/g, '\\$&')}%`;
+      conditions.push(
+        sql`(
+          ${merchants.searchTsv} @@ ${tsQuery}
+          OR ${gte(similarity, TRIGRAM_MIN_SIMILARITY)}
+          OR ${unaccentLower(sql`${merchants.name}`)} LIKE ${unaccentLower(pattern)} ESCAPE '\\'
+          OR ${unaccentLower(sql`${merchants.address}`)} LIKE ${unaccentLower(pattern)} ESCAPE '\\'
+        )`,
+      );
+    }
+  }
   if (filters.type !== undefined) conditions.push(eq(merchants.typeSlug, filters.type));
   if (filters.priceRanges?.length) {
     conditions.push(inArray(merchants.priceRange, [...filters.priceRanges]));

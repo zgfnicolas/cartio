@@ -10,6 +10,7 @@ import {
 
 /** Filtros activos del listado de comercios que viven en la URL. */
 export type MerchantFilters = {
+  q?: string | undefined;
   type?: MerchantType | undefined;
   openNow?: true | undefined;
   minScore?: number | undefined;
@@ -19,6 +20,7 @@ export type MerchantFilters = {
 
 type SearchParamsLike = Pick<URLSearchParams, 'get'>;
 
+const searchParamSchema = merchantListQuerySchema.shape.q.unwrap();
 // RN-14: Puntuación mínima en pasos de media estrella; deja afuera a los "Nuevo".
 const minScoreParamSchema = merchantListQuerySchema.shape.minScore.unwrap();
 
@@ -43,6 +45,12 @@ function parseCommaList<T>(
  */
 export function parseMerchantFilters(searchParams: SearchParamsLike): MerchantFilters {
   const filters: MerchantFilters = {};
+
+  const rawQ = searchParams.get('q');
+  if (rawQ !== null) {
+    const parsed = searchParamSchema.safeParse(rawQ);
+    if (parsed.success) filters.q = parsed.data;
+  }
 
   const rawType = searchParams.get('type');
   if (rawType !== null) {
@@ -82,6 +90,7 @@ export function parseMerchantFilters(searchParams: SearchParamsLike): MerchantFi
 /** Serializa los filtros en orden estable omitiendo los vacíos. */
 export function serializeMerchantFilters(filters: MerchantFilters): URLSearchParams {
   const params = new URLSearchParams();
+  if (filters.q) params.set('q', filters.q);
   if (filters.type) params.set('type', filters.type);
   if (filters.openNow) params.set('openNow', 'true');
   if (filters.minScore !== undefined) params.set('minScore', String(filters.minScore));
@@ -119,5 +128,5 @@ export function countActiveFilters(filters: MerchantFilters): number {
 }
 
 export function hasActiveFilters(filters: MerchantFilters): boolean {
-  return countActiveFilters(filters) > 0;
+  return Boolean(filters.q) || countActiveFilters(filters) > 0;
 }

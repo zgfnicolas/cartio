@@ -13,6 +13,7 @@ test('el listado sin filtros pide 20 comercios', () => {
 test('los filtros de la query se convierten a sus tipos', () => {
   assert.deepEqual(
     merchantListQuerySchema.parse({
+      q: '  parrilla  ',
       type: 'cafe',
       openNow: 'true',
       minScore: '4.5',
@@ -21,6 +22,7 @@ test('los filtros de la query se convierten a sus tipos', () => {
       limit: '10',
     }),
     {
+      q: 'parrilla',
       type: 'cafe',
       openNow: true,
       minScore: 4.5,
@@ -29,6 +31,14 @@ test('los filtros de la query se convierten a sus tipos', () => {
       limit: 10,
     },
   );
+});
+
+test('el parámetro q recorta espacios y rechaza vacío, exceso de 80 caracteres o NUL', () => {
+  assert.equal(merchantListQuerySchema.parse({ q: '  Junín  ' }).q, 'Junín');
+  assert.equal(merchantListQuerySchema.safeParse({ q: 'a'.repeat(80) }).success, true);
+  for (const q of ['', '   ', 'a'.repeat(81), 'cafe\0sur']) {
+    assert.equal(merchantListQuerySchema.safeParse({ q }).success, false, JSON.stringify(q));
+  }
 });
 
 test('rn14 la Puntuación mínima va de 1 a 5 en pasos de media estrella', () => {

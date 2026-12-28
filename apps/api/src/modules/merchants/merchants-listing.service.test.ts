@@ -99,6 +99,12 @@ describe('servicio del listado de comercios', () => {
     });
   });
 
+  it('pasa el término de búsqueda q al repositorio', async () => {
+    const { service, repository } = setup([]);
+    await service.list(merchantListQuerySchema.parse({ q: '  Junín  ' }));
+    expect(repository.listActive).toHaveBeenCalledWith(expect.objectContaining({ q: 'Junín' }));
+  });
+
   it('pasa el cursor decodificado y rechaza uno inválido sin consultar', async () => {
     const { service, repository } = setup([]);
     const cursor = { adjustedScore: 4.2, id: row(1).id };

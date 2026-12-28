@@ -1071,7 +1071,7 @@ registry.registerPath({
   method: 'get',
   path: merchantListingPaths.base,
   description:
-    'Lista los comercios activos ordenados por Puntaje ajustado (RN-15), con desempate por id. Filtros combinables: tipo, abierto ahora en hora de Argentina (RN-40, RN-41), Puntuación mínima que deja afuera a los "Nuevo" (RN-14), rango de precio y etiquetas de producto (un mismo producto con todas). Las listas van separadas por coma. Paginación por cursor. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+    'Lista los comercios activos ordenados por Puntaje ajustado (RN-15), con desempate por id. Filtros combinables: búsqueda por texto (`q`, sobre nombre y dirección, insensible a tildes y mayúsculas), tipo, abierto ahora en hora de Argentina (RN-40, RN-41), Puntuación mínima que deja afuera a los "Nuevo" (RN-14), rango de precio y etiquetas de producto (un mismo producto con todas). Las listas van separadas por coma. Paginación por cursor. Público (60 pedidos/min por IP): sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
   request: { query: merchantListQuerySchema },
   responses: {
     200: {
@@ -1079,6 +1079,7 @@ registry.registerPath({
       content: { 'application/json': { schema: merchantListResponseSchema } },
     },
     400: { description: 'Revisá los filtros o el cursor de paginación' },
+    429: rateLimitResponse,
   },
 });
 
@@ -1086,7 +1087,7 @@ registry.registerPath({
   method: 'get',
   path: `${merchantMapPaths.base}${merchantMapPaths.map}`,
   description:
-    'Devuelve los comercios activos dentro del rectángulo visible del mapa (HU-03) usando el operador espacial && sobre location. Admite los mismos filtros combinables que el listado público y un tope de 1° por lado. Público: sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
+    'Devuelve los comercios activos dentro del rectángulo visible del mapa (HU-03) usando el operador espacial && sobre location. Admite los mismos filtros combinables que el listado público (incluido `q`) y un tope de 1° por lado. Público (60 pedidos/min por IP): sin sesión responde con Cache-Control public, max-age=60; con sesión, no-store.',
   security: [],
   request: { query: merchantMapQuerySchema },
   responses: {
@@ -1095,6 +1096,7 @@ registry.registerPath({
       content: { 'application/json': { schema: merchantMapResponseSchema } },
     },
     400: { description: 'Revisá el rectángulo, los filtros o el límite' },
+    429: rateLimitResponse,
   },
 });
 
@@ -1102,7 +1104,7 @@ registry.registerPath({
   method: 'post',
   path: `${merchantNearbyPaths.base}${merchantNearbyPaths.nearby}`,
   description:
-    'Busca comercios activos cercanos a la ubicación del usuario (HU-02), ordenados por distancia en metros mediante KNN sobre location::geography. Recibe la ubicación redondeada a ~100 m en el cuerpo y admite los mismos filtros combinables que el listado público. Siempre responde con Cache-Control no-store y nunca guarda ni loguea la ubicación.',
+    'Busca comercios activos cercanos a la ubicación del usuario (HU-02), ordenados por distancia en metros mediante KNN sobre location::geography. Recibe la ubicación redondeada a ~100 m en el cuerpo y admite los mismos filtros combinables que el listado público (incluido `q`). Público (60 pedidos/min por IP): siempre responde con Cache-Control no-store y nunca guarda ni loguea la ubicación.',
   security: [],
   request: {
     body: {
@@ -1116,6 +1118,7 @@ registry.registerPath({
       content: { 'application/json': { schema: nearbyMerchantsResponseSchema } },
     },
     400: { description: 'Revisá la ubicación, los filtros o el cursor de paginación' },
+    429: rateLimitResponse,
   },
 });
 

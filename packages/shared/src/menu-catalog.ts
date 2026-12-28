@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { menuItemTagSchema } from './menu.ts';
-import { merchantFeaturedRewardSchema } from './merchants-listing.ts';
+import { merchantFeaturedRewardSchema, merchantSearchQuerySchema } from './merchants-listing.ts';
 import { merchantPriceRangeSchema, merchantSlugSchema, merchantTypeSchema } from './merchants.ts';
 import { scoreMatchesReviewCount, scoreMismatchMessage, scoreSummaryFields } from './score.ts';
 
@@ -8,13 +8,7 @@ export const MENU_ITEM_CATALOG_SORTS = ['score', 'price_asc', 'price_desc'] as c
 export const menuItemCatalogSortSchema = z.enum(MENU_ITEM_CATALOG_SORTS);
 
 export const menuItemCatalogQuerySchema = z.strictObject({
-  q: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .refine((value) => !value.includes('\0'), 'No incluyas caracteres nulos')
-    .optional(),
+  q: merchantSearchQuerySchema,
   merchantType: merchantTypeSchema.optional(),
   tag: menuItemTagSchema.optional(),
   maxPriceCents: z.coerce.number().int().min(0).max(2_147_483_647).optional(),

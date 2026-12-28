@@ -1,21 +1,8 @@
-import {
-  ArrowRight,
-  Check,
-  Gift,
-  QrCode,
-  ShieldCheck,
-  Sparkles,
-  Stamp,
-  Store,
-  UserRound,
-} from 'lucide-react';
-import Link from 'next/link';
+import { Check, Gift, QrCode, ShieldCheck, Sparkles, Stamp, Store, UserRound } from 'lucide-react';
 
 import { ScrollReveal } from '@/components/motion/scroll-reveal';
-import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { SectionBand } from '@/components/ui/section-band';
-import { routes } from '@/lib/routes';
 
 const STAMP_STEPS = [
   {
@@ -162,15 +149,6 @@ export function RolesComparisonSection() {
                 </li>
               ))}
             </ul>
-
-            <div className="border-t border-line-muted pt-4">
-              <Button asChild>
-                <Link href={routes.register}>
-                  Crear cuenta gratis
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-            </div>
           </article>
 
           {/* Panel Dueño de comercio */}
@@ -199,16 +177,6 @@ export function RolesComparisonSection() {
                 </li>
               ))}
             </ul>
-
-            <div className="border-t border-cream/20 pt-4">
-              <a
-                href="#sumar-comercio"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border-2 border-cream bg-orange px-4 font-sans text-sm font-bold text-ink shadow-[3px_3px_0_0_var(--color-cream)] transition-[transform,box-shadow] duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
-              >
-                Conocé cómo sumar tu comercio
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </a>
-            </div>
           </article>
         </div>
       </ScrollReveal>

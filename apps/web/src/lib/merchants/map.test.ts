@@ -97,13 +97,13 @@ describe('conversiones de coordenadas y viewport', () => {
 });
 
 describe('toMerchantMapApiQuery', () => {
-  it('combina filtros activos y bordes del viewport en orden estable', () => {
+  it('combina filtros activos (incluido q) y bordes del viewport en orden estable', () => {
     const query = toMerchantMapApiQuery(
-      { type: 'cafe', openNow: true, minScore: 4, priceRange: [2, 1] },
+      { q: 'Junín', type: 'cafe', openNow: true, minScore: 4, priceRange: [2, 1] },
       { west: -58.85, south: -27.48, east: -58.81, north: -27.45 },
     );
     expect(query).toBe(
-      '?type=cafe&openNow=true&minScore=4&priceRange=1%2C2&west=-58.85&south=-27.48&east=-58.81&north=-27.45',
+      '?q=Jun%C3%ADn&type=cafe&openNow=true&minScore=4&priceRange=1%2C2&west=-58.85&south=-27.48&east=-58.81&north=-27.45',
     );
   });
 });

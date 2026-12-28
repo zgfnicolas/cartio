@@ -23,6 +23,7 @@ test('acepta filtros del listado público y los bordes válidos de radio, límit
     nearbyMerchantsRequestSchema.parse({
       location: origin,
       radiusMeters: 3000,
+      q: '  cafe sur  ',
       type: 'cafe',
       openNow: true,
       minScore: 4.5,
@@ -34,6 +35,7 @@ test('acepta filtros del listado público y los bordes válidos de radio, límit
     {
       location: origin,
       radiusMeters: 3000,
+      q: 'cafe sur',
       type: 'cafe',
       openNow: true,
       minScore: 4.5,
@@ -104,6 +106,10 @@ test('rechaza coordenadas, filtros, radios, límites y claves inválidas', () =>
     { location: origin, limit: 0 },
     { location: origin, limit: 51 },
     { location: origin, limit: 10.5 },
+    { location: origin, q: '' },
+    { location: origin, q: '   ' },
+    { location: origin, q: 'a'.repeat(81) },
+    { location: origin, q: 'cafe\0sur' },
     { location: origin, extra: true },
   ]) {
     assert.equal(nearbyMerchantsRequestSchema.safeParse(body).success, false, JSON.stringify(body));

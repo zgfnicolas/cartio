@@ -32,6 +32,7 @@ export function createMerchantNearbyService({
       const rows = await repository.findNearby({
         location,
         radiusMeters: input.radiusMeters,
+        q: input.q,
         type: input.type,
         // RN-41: filtra por "abierto ahora" con el minuto de la semana en hora de Argentina.
         openAtWeekMinute: input.openNow ? clock.dayOfWeek * 24 * 60 + clock.minutes : undefined,

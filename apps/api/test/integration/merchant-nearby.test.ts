@@ -382,6 +382,9 @@ describe('búsqueda de comercios por cercanía', () => {
       { location: { longitude: -181, latitude: ORIGIN.latitude } },
       { location: ORIGIN, radiusMeters: 99 },
       { location: ORIGIN, radiusMeters: 20_001 },
+      { location: ORIGIN, q: '' },
+      { location: ORIGIN, q: '   ' },
+      { location: ORIGIN, q: 'a'.repeat(81) },
       { location: ORIGIN, minScore: 4.2 },
       { location: ORIGIN, priceRange: [1, 1] },
       { location: ORIGIN, tags: ['keto'] },
@@ -467,18 +470,49 @@ describe('búsqueda de comercios por cercanía', () => {
     }
   });
 
-  it('no expone la ubicación en los logs (200, 400 y JSON malformado) ni en respuestas problem+json', async () => {
+  it('rn24 filtra por texto q (con tildes y mayúsculas) y excluye comercios desactivados', async () => {
+    const context = setup();
+    await merchant('parrilla-fogon', {
+      name: 'Parrilla El Fogón',
+      address: 'Junín 1290',
+      location: await pointAt(ORIGIN, 200),
+    });
+    await merchant('parrilla-oculta', {
+      name: 'Parrilla El Fogón Oculta',
+      address: 'Junín 1295',
+      location: await pointAt(ORIGIN, 150),
+      active: false,
+    });
+    await merchant('cafe-anden', {
+      name: 'Cafetería Andén',
+      address: 'San Juan 450',
+      location: await pointAt(ORIGIN, 300),
+    });
+
+    expect(slugs(await context.search({ location: ORIGIN, q: 'Junín' }))).toEqual([
+      'parrilla-fogon',
+    ]);
+    expect(slugs(await context.search({ location: ORIGIN, q: 'San Juan' }))).toEqual([
+      'cafe-anden',
+    ]);
+  });
+
+  it('rn42 no expone la ubicación ni el texto libre q (body, query o Referer) en los logs ni en problem+json', async () => {
     const context = setup();
     await merchant('local', { location: await pointAt(ORIGIN, 200) });
 
     await context.http
       .post(nearbyRoute)
-      .send({ location: { longitude: -58.834123, latitude: -27.469456 } })
+      .set('Referer', 'https://cartio-ar.vercel.app/?q=referer-secreto-abc')
+      .send({
+        location: { longitude: -58.834123, latitude: -27.469456 },
+        q: 'busqueda-secreta-xyz',
+      })
       .expect(200);
 
     const invalidResponse = await context.http
       .post(nearbyRoute)
-      .send({ location: { longitude: -58.834123, latitude: 95.654321 } })
+      .send({ location: { longitude: -58.834123, latitude: 95.654321 }, q: 'busqueda-secreta-xyz' })
       .expect(400);
 
     const malformedJsonResponse = await context.http
@@ -495,9 +529,17 @@ describe('búsqueda de comercios por cercanía', () => {
     const logs = context.requestLogs.join('\n');
     const problemBodies =
       JSON.stringify(invalidResponse.body) + JSON.stringify(malformedJsonResponse.body);
-    for (const secretCoord of ['-58.834123', '-27.469456', '-58.834', '-27.469', '95.654321']) {
-      expect(logs).not.toContain(secretCoord);
-      expect(problemBodies).not.toContain(secretCoord);
+    for (const secretValue of [
+      '-58.834123',
+      '-27.469456',
+      '-58.834',
+      '-27.469',
+      '95.654321',
+      'busqueda-secreta-xyz',
+      'referer-secreto-abc',
+    ]) {
+      expect(logs).not.toContain(secretValue);
+      expect(problemBodies).not.toContain(secretValue);
     }
   });
 });

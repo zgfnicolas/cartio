@@ -1,7 +1,8 @@
 'use client';
 
-import { LocateFixed, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { CATALOG_SEARCH_MAX_LENGTH } from '@cartio/shared';
+import { LocateFixed, Search, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Chip, chipVariants, RemovableChip } from '@/components/ui/chip';
 import {
@@ -62,6 +63,69 @@ export function MerchantFiltersBar({
   categories = DEFAULT_MERCHANT_CATEGORIES,
 }: MerchantFiltersBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [searchText, setSearchText] = useState(filters.q ?? '');
+  const lastCommittedQueryRef = useRef(filters.q ?? '');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filtersRef = useRef(filters);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    filtersRef.current = filters;
+    onChangeRef.current = onChange;
+  });
+
+  // Sincroniza el campo solo cuando `filters.q` cambia desde afuera (ej. "Limpiar filtros" o
+  // historial), sin pisar espacios finales ni búsquedas en curso mientras se escribe.
+  useEffect(() => {
+    const incomingQuery = filters.q ?? '';
+    if (incomingQuery === lastCommittedQueryRef.current) return;
+    if (debounceRef.current !== null) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    lastCommittedQueryRef.current = incomingQuery;
+    setSearchText(incomingQuery);
+  }, [filters.q]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  const commitSearch = (rawValue: string) => {
+    if (debounceRef.current !== null) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const trimmed = rawValue.trim();
+    const current = filtersRef.current;
+    lastCommittedQueryRef.current = trimmed;
+    if ((current.q ?? '') === trimmed) return;
+    const next: MerchantFilters = { ...current };
+    if (trimmed) {
+      next.q = trimmed;
+    } else {
+      delete next.q;
+    }
+    onChangeRef.current(next);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchText(value);
+    if (debounceRef.current !== null) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (value.trim() === '') {
+      commitSearch('');
+      return;
+    }
+    debounceRef.current = setTimeout(() => {
+      commitSearch(value);
+    }, 200);
+  };
+
   const nearbyAvailable = nearby !== undefined && nearby.status !== 'hidden';
   const nearbySelected = nearby?.status === 'active' || nearby?.status === 'locating';
   const activeCount = countActiveFilters(filters) + (nearbySelected ? 1 : 0);
@@ -97,7 +161,8 @@ export function MerchantFiltersBar({
   };
 
   const applyFromSheet = (next: MerchantFilters, sort: MerchantSort) => {
-    onChange(next);
+    const merged: MerchantFilters = filters.q ? { q: filters.q, ...next } : next;
+    onChange(merged);
     if (!nearby || nearby.status === 'hidden') return;
     const wantsNearby = sort === 'nearby';
     if (wantsNearby === nearbySelected) return;
@@ -106,7 +171,29 @@ export function MerchantFiltersBar({
   };
 
   return (
-    <section aria-label="Filtros de comercios">
+    <section aria-label="Filtros de comercios" className="flex flex-col gap-2">
+      <div className="relative">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
+        />
+        <input
+          type="search"
+          maxLength={CATALOG_SEARCH_MAX_LENGTH}
+          aria-label="Filtrar comercios por nombre o dirección"
+          value={searchText}
+          onChange={(event) => handleSearchChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              commitSearch(searchText);
+            }
+          }}
+          placeholder="Buscar comercio o dirección (ej. parrilla, heladería, Junín)…"
+          className="min-h-11 w-full rounded-md border-2 border-ink bg-paper py-2 pr-3 pl-10 text-base text-ink shadow-sm placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+        />
+      </div>
+
       <div className="-mx-4 flex snap-x scroll-px-4 items-center gap-2 overflow-x-auto px-4 py-2 mask-r-from-[calc(100%-1rem)]">
         <button
           type="button"
