@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.14] - 2026-12-28
+
 ### Agregado
 - Rediseño del navbar (`TopNav`, `#400`): píldora de zona aproximada en memoria (`RNF-09`, visible en celular y escritorio) con modal `AreaSelectorDialog` (12 zonas de Corrientes, selector de radio `1/2/5/10 km`, mapa Leaflet con círculo de área y GPS aproximado sin direcciones exactas), navegación por rol (`topNavigationFor`, `RN-27`) con scroll-spy para visitantes, botón `Crear cuenta` y menú desplegable `AccountMenu` con cierre de sesión.
 
