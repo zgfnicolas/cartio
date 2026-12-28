@@ -105,6 +105,7 @@ describe('servicio de búsqueda de comercios por cercanía', () => {
     const page = await service.search(
       nearbyMerchantsRequestSchema.parse({
         location: defaultLocation,
+        q: '  Junín  ',
         openNow: true,
         type: 'cafe',
         minScore: 4,
@@ -115,6 +116,7 @@ describe('servicio de búsqueda de comercios por cercanía', () => {
 
     expect(repository.findNearby).toHaveBeenCalledWith(
       expect.objectContaining({
+        q: 'Junín',
         openAtWeekMinute: 4 * 1440 + 21 * 60 + 30,
         type: 'cafe',
         minScore: 4,

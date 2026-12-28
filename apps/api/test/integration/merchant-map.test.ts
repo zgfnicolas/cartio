@@ -230,11 +230,41 @@ describe('viewport del mapa de comercios', () => {
     expect(exact.truncated).toBe(false);
   });
 
+  it('rn24 filtra por texto q (con tildes y mayúsculas) y excluye comercios desactivados', async () => {
+    const context = setup();
+    await merchant('parrilla-fogon', {
+      name: 'Parrilla El Fogón',
+      address: 'Junín 1290',
+      location: { x: -58.83, y: -27.47 },
+    });
+    await merchant('parrilla-oculta', {
+      name: 'Parrilla El Fogón Oculta',
+      address: 'Junín 1295',
+      location: { x: -58.83, y: -27.47 },
+      active: false,
+    });
+    await merchant('cafe-anden', {
+      name: 'Cafetería Andén',
+      address: 'San Juan 450',
+      location: { x: -58.82, y: -27.46 },
+    });
+
+    expect(slugs(await context.queryMap({ ...boundsQuery(), q: 'Junín' }))).toEqual([
+      'parrilla-fogon',
+    ]);
+    expect(slugs(await context.queryMap({ ...boundsQuery(), q: 'San Juan' }))).toEqual([
+      'cafe-anden',
+    ]);
+  });
+
   it('rechaza con 400 validation_failed rectángulos inválidos, vacíos, área excesiva y límites inválidos', async () => {
     const context = setup();
 
     for (const invalidQuery of [
       {},
+      { ...boundsQuery(), q: '' },
+      { ...boundsQuery(), q: '   ' },
+      { ...boundsQuery(), q: 'a'.repeat(81) },
       { ...boundsQuery(), west: '' },
       boundsQuery({ west: -58.8, south: -27.49, east: -58.85, north: -27.45 }),
       boundsQuery({ west: -58.85, south: -27.49, east: -58.85, north: -27.45 }),

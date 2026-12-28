@@ -7,6 +7,7 @@ import {
 } from './merchants.ts';
 import {
   merchantCardFields,
+  merchantSearchQuerySchema,
   scoreMatchesReviewCount,
   scoreMismatchMessage,
 } from './merchants-listing.ts';
@@ -37,6 +38,7 @@ export const nearbyMerchantsRequestSchema = z.strictObject({
     .min(NEARBY_MIN_RADIUS_METERS)
     .max(NEARBY_MAX_RADIUS_METERS)
     .default(NEARBY_DEFAULT_RADIUS_METERS),
+  q: merchantSearchQuerySchema,
   type: merchantTypeSchema.optional(),
   openNow: z.boolean().optional(),
   // RN-14: Puntuación mínima en pasos de media estrella; deja afuera a los "Nuevo".

@@ -29,6 +29,7 @@ export function createMerchantMapService({
           east: query.east,
           north: query.north,
         },
+        q: query.q,
         type: query.type,
         // RN-41: filtra por "abierto ahora" con el minuto de la semana en hora de Argentina.
         openAtWeekMinute: query.openNow ? clock.dayOfWeek * 24 * 60 + clock.minutes : undefined,

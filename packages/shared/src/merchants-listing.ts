@@ -40,7 +40,18 @@ const commaSeparatedList = z
   .transform((value) => value.split(',').map((part) => part.trim()));
 const hasNoRepeatedValues = (values: readonly unknown[]) => new Set(values).size === values.length;
 
+export const CATALOG_SEARCH_MAX_LENGTH = 80;
+
+export const merchantSearchQuerySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CATALOG_SEARCH_MAX_LENGTH)
+  .refine((value) => !value.includes('\0'), 'No incluyas caracteres nulos')
+  .optional();
+
 export const merchantCatalogQueryFields = {
+  q: merchantSearchQuerySchema,
   type: merchantTypeSchema.optional(),
   openNow: z
     .enum(['true', 'false'])

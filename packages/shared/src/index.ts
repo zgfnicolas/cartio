@@ -363,6 +363,7 @@ export {
   type UpdateStampProgramRequest,
 } from './stamps.ts';
 export {
+  CATALOG_SEARCH_MAX_LENGTH,
   merchantCardSchema,
   merchantCategoryLeaderSchema,
   merchantCategoryLeadersResponseSchema,
@@ -370,6 +371,7 @@ export {
   merchantFeaturedRewardSchema,
   merchantListQuerySchema,
   merchantListResponseSchema,
+  merchantSearchQuerySchema,
   type MerchantCard,
   type MerchantCategoryLeader,
   type MerchantCategoryLeadersResponse,
