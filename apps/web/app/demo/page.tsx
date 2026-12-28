@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function DemoPage() {
   return (
-    <AuthShell className="max-w-3xl">
+    <AuthShell artwork="feast" className="max-w-4xl">
       <DemoLoginScreen />
       <AuthFooter>
         Cuentas de demostración con datos ficticios para evaluar cada recorrido de Cartio.

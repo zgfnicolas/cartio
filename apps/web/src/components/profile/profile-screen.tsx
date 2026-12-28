@@ -1,7 +1,15 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import {
+  ChevronRight,
+  Heart,
+  LayoutDashboard,
+  MessageSquare,
+  QrCode,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { FormAlert } from '@/components/auth/form-alert';
@@ -56,9 +64,9 @@ function ProfileSkeleton() {
 // U4: los accesos que ya existen. "Mi QR" (#79) y "Mis reseñas" (#83) se suman cuando estén.
 // Mi QR · Favoritos (`12d`). "Mis reseñas" se suma cuando exista su pantalla.
 const accesses = [
-  { href: routes.myQr, label: 'Mi QR', verifiedOnly: false },
-  { href: routes.myReviews, label: 'Mis reseñas', verifiedOnly: true },
-  { href: routes.favorites, label: 'Favoritos', verifiedOnly: false },
+  { href: routes.myQr, label: 'Mi QR', verifiedOnly: false, Icon: QrCode },
+  { href: routes.myReviews, label: 'Mis reseñas', verifiedOnly: true, Icon: MessageSquare },
+  { href: routes.favorites, label: 'Favoritos', verifiedOnly: false, Icon: Heart },
 ] as const;
 
 function AccessList({ emailVerified }: { emailVerified: boolean }) {
@@ -66,26 +74,27 @@ function AccessList({ emailVerified }: { emailVerified: boolean }) {
   const visibleAccesses = [
     ...accesses.filter(({ verifiedOnly }) => !verifiedOnly || emailVerified),
     ...(emailVerified && memberships.isSuccess && memberships.data.items.length > 0
-      ? [{ href: routes.cashier, label: 'Modo caja' }]
+      ? [{ href: routes.cashier, label: 'Modo caja', Icon: Store }]
       : []),
     ...(emailVerified &&
     memberships.isSuccess &&
     memberships.data.items.some((item) => item.role === 'owner')
-      ? [{ href: routes.ownerPanel, label: 'Panel del dueño' }]
+      ? [{ href: routes.ownerPanel, label: 'Panel del dueño', Icon: LayoutDashboard }]
       : []),
   ];
   return (
     <nav aria-label="Tus accesos">
-      <Card className="gap-0 p-0">
+      <Card className="gap-0 overflow-hidden p-0">
         <ul className="divide-y-2 divide-line-muted">
-          {visibleAccesses.map(({ href, label }) => (
+          {visibleAccesses.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link
                 href={href}
-                className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
+                className="flex min-h-12 items-center gap-3 px-4 py-3 font-sans font-semibold text-ink transition-colors hover:bg-sunken"
               >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+                <Icon aria-hidden="true" className="size-5 shrink-0 text-ink" />
+                <span className="min-w-0 flex-1">{label}</span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
               </Link>
             </li>
           ))}
@@ -99,13 +108,14 @@ function AccessList({ emailVerified }: { emailVerified: boolean }) {
 function SessionsAccess() {
   return (
     <nav aria-label="Seguridad">
-      <Card className="p-0">
+      <Card className="overflow-hidden p-0">
         <Link
           href={routes.sessions}
-          className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-sans font-semibold text-ink"
+          className="flex min-h-12 items-center gap-3 px-4 py-3 font-sans font-semibold text-ink transition-colors hover:bg-sunken"
         >
-          Sesiones
-          <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+          <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-ink" />
+          <span className="min-w-0 flex-1">Sesiones</span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
         </Link>
       </Card>
     </nav>

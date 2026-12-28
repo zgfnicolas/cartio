@@ -1,5 +1,5 @@
 import type { MenuResponse } from '@cartio/shared';
-import { BadgePlus, Star, UtensilsCrossed } from 'lucide-react';
+import { BadgePlus, Sparkles, Star, UtensilsCrossed } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -24,10 +24,17 @@ function categoryAnchor(id: string): string {
 function MenuItemCard({ item }: { item: MenuItem }) {
   // RN-14: la Puntuación del producto es visible desde 3 reseñas; antes "Nuevo".
   const hasScore = !item.isNew && item.averageScore !== null;
+  const isTopRated = hasScore && item.averageScore !== null && item.averageScore >= 4.5;
   const soldOut = !item.available;
 
   return (
-    <Card className={cn('h-full flex-row items-start gap-3', soldOut && 'bg-sunken shadow-none')}>
+    <Card
+      id={`plato-${item.id}`}
+      className={cn(
+        'h-full scroll-mt-32 flex-row items-start gap-3 transition-[transform,box-shadow] duration-120 target:border-blue target:ring-2 target:ring-blue',
+        soldOut ? 'bg-sunken shadow-none' : 'hover:-translate-y-0.5 hover:shadow-lg',
+      )}
+    >
       {item.photoUrl ? (
         <img
           src={item.photoUrl}
@@ -59,6 +66,12 @@ function MenuItemCard({ item }: { item: MenuItem }) {
 
         <div className="flex flex-wrap items-center gap-1.5">
           {soldOut && <Badge variant="closed">Agotado hoy</Badge>}
+          {isTopRated && !soldOut && (
+            <Badge variant="default" className="bg-orange-soft text-ink">
+              <Sparkles aria-hidden="true" />
+              Destacado
+            </Badge>
+          )}
           {hasScore && item.averageScore !== null ? (
             <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink">
               <Star aria-hidden="true" className="size-3.5 fill-mustard text-ink" />
@@ -112,7 +125,7 @@ export function MerchantMenuSection({ menu }: MerchantMenuSectionProps) {
     <div className="flex flex-col gap-6">
       <nav
         aria-label="Categorías del menú"
-        className="sticky top-0 z-10 -mx-4 bg-cream px-4 py-2 lg:mx-0 lg:px-0"
+        className="sticky top-14 z-10 -mx-4 border-b border-line-muted bg-cream/95 px-4 py-2 backdrop-blur-xs md:top-18 lg:mx-0 lg:px-0"
       >
         <ul className="flex snap-x scroll-px-4 gap-2 overflow-x-auto py-1">
           {categories.map((category) => (

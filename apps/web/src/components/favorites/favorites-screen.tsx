@@ -38,14 +38,16 @@ export function FavoritesScreen() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <ScreenHeader backHref={routes.home} title="Favoritos" />
-        <p className="text-ink-muted">Los comercios que guardaste para volver a visitarlos.</p>
-        {items.length > 0 && (
-          <p className="text-xs text-ink-muted">
-            {items.length} {items.length === 1 ? 'comercio guardado' : 'comercios guardados'}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-ink-muted">Los comercios que guardaste para volver a visitarlos.</p>
+          {items.length > 0 && (
+            <span className="inline-flex items-center rounded-sm border-2 border-ink bg-paper px-2.5 py-0.5 font-mono text-xs font-bold text-ink tabular-nums">
+              {items.length} {items.length === 1 ? 'comercio guardado' : 'comercios guardados'}
+            </span>
+          )}
+        </div>
       </div>
 
       {favorites.isPending ? (

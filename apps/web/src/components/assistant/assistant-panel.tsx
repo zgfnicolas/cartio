@@ -106,22 +106,26 @@ export function AssistantPanel() {
         >
           <div
             aria-hidden="true"
-            className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-ink-muted md:hidden"
+            className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-cream/60 md:hidden"
           />
-          <header className="flex shrink-0 items-start gap-3 border-b-2 border-ink bg-paper px-4 pt-2 pb-3 md:pt-3">
+          <header className="flex shrink-0 items-start gap-3 border-b-2 border-ink bg-ink px-4 pt-2 pb-3 text-cream md:pt-3">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="flex items-center gap-2 font-display text-2xl font-bold">
-                <Sparkles aria-hidden="true" className="size-6 shrink-0 text-ink" />
+              <DialogPrimitive.Title className="flex items-center gap-2 font-display text-2xl font-bold text-cream">
+                <Sparkles aria-hidden="true" className="size-6 shrink-0 text-lime" />
                 <span>Asistente de IA</span>
               </DialogPrimitive.Title>
-              <p className="text-xs text-ink-muted">
+              <p className="text-xs text-cream/80">
                 Responde solo con comercios, platos y reseñas de Cartio.
               </p>
             </div>
             <DialogPrimitive.Close asChild>
-              <Button variant="secondary" aria-label="Cerrar el asistente" className="size-11 px-0">
-                <X aria-hidden="true" />
-              </Button>
+              <button
+                type="button"
+                aria-label="Cerrar el asistente"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border-2 border-cream/60 bg-ink text-cream transition-colors hover:border-lime hover:bg-lime hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
             </DialogPrimitive.Close>
           </header>
 

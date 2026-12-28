@@ -5,12 +5,12 @@ import { useState } from 'react';
 
 import { Chip, chipVariants, RemovableChip } from '@/components/ui/chip';
 import {
+  DEFAULT_MERCHANT_CATEGORIES,
   MENU_ITEM_TAG_LABELS,
-  MERCHANT_TYPES,
   MERCHANT_TYPE_ICONS,
-  MERCHANT_TYPE_LABELS,
-  formatPriceRange,
   formatPriceRangeLabel,
+  formatPriceRangeShort,
+  type MerchantTypeOption,
   type MerchantType,
 } from '@/lib/merchant-labels';
 import { countActiveFilters, type MerchantFilters } from '@/lib/merchants/filters';
@@ -27,6 +27,7 @@ export type MerchantFiltersBarProps = {
   filters: MerchantFilters;
   onChange: (next: MerchantFilters) => void;
   nearby?: NearbyControl | undefined;
+  categories?: readonly MerchantTypeOption[] | undefined;
 };
 
 function formatScore(value: number): string {
@@ -54,14 +55,19 @@ function withoutValue<K extends 'priceRange' | 'tags'>(
 // tuyo", "Abierto ahora" y los tipos), con "✕" cuando están elegidos.
 // La fila va de borde a borde en el celular (`-mx-4 px-4`), con `py-2` para no recortar la sombra
 // ni el anillo de foco, `scroll-snap` y un fundido a la derecha que avisa que sigue.
-export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFiltersBarProps) {
+export function MerchantFiltersBar({
+  filters,
+  onChange,
+  nearby,
+  categories = DEFAULT_MERCHANT_CATEGORIES,
+}: MerchantFiltersBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const nearbyAvailable = nearby !== undefined && nearby.status !== 'hidden';
   const nearbySelected = nearby?.status === 'active' || nearby?.status === 'locating';
   const activeCount = countActiveFilters(filters) + (nearbySelected ? 1 : 0);
   // Los activos van primero, como en el tablero: así se ven sin desplazar la fila.
-  const typesActiveFirst = [...MERCHANT_TYPES].sort(
-    (a, b) => Number(b === filters.type) - Number(a === filters.type),
+  const categoriesActiveFirst = [...categories].sort(
+    (a, b) => Number(b.slug === filters.type) - Number(a.slug === filters.type),
   );
 
   const toggleOpenNow = () => {
@@ -121,10 +127,10 @@ export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFilter
         {filters.priceRange?.map((price) => (
           <RemovableChip
             key={price}
-            className="snap-start font-mono"
+            className="snap-start"
             onClick={() => onChange(withoutValue(filters, 'priceRange', price))}
           >
-            <span aria-hidden="true">{formatPriceRange(price)}</span>
+            <span aria-hidden="true">{formatPriceRangeShort(price)}</span>
             <span className="sr-only">{formatPriceRangeLabel(price)}</span>
           </RemovableChip>
         ))}
@@ -157,18 +163,18 @@ export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFilter
           {filters.openNow && <X aria-hidden="true" />}
         </Chip>
 
-        {typesActiveFirst.map((type) => {
-          const active = filters.type === type;
-          const TypeIcon = MERCHANT_TYPE_ICONS[type];
+        {categoriesActiveFirst.map((category) => {
+          const active = filters.type === category.slug;
+          const TypeIcon = MERCHANT_TYPE_ICONS[category.slug];
           return (
             <Chip
-              key={type}
+              key={category.slug}
               selected={active}
-              onClick={() => toggleType(type)}
+              onClick={() => toggleType(category.slug)}
               className="snap-start"
             >
               <TypeIcon aria-hidden="true" />
-              {MERCHANT_TYPE_LABELS[type]}
+              {category.name}
               {active && <X aria-hidden="true" />}
             </Chip>
           );
@@ -181,6 +187,7 @@ export function MerchantFiltersBar({ filters, onChange, nearby }: MerchantFilter
         filters={filters}
         sort={nearbySelected ? 'nearby' : 'score'}
         nearbyAvailable={nearbyAvailable}
+        categories={categories}
         onApply={applyFromSheet}
       />
     </section>

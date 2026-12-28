@@ -15,6 +15,7 @@ import { profilePaths } from './modules/auth/auth-profile.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
+import { merchantCategoryLeadersPaths } from './modules/merchants/merchants-category-leaders.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMapPaths } from './modules/merchants/merchants-map.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
@@ -22,6 +23,7 @@ import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes
 import { merchantOnboardingPaths } from './modules/merchants/merchants-onboarding.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
+import { menuCatalogPaths } from './modules/menu/menu-catalog.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
 import { reviewFlagPaths } from './modules/reviews/reviews-flags.routes.ts';
@@ -40,6 +42,7 @@ export type AppDeps = {
   profile?: Router;
   favorites?: Router;
   admin?: Router;
+  merchantCategoryLeaders?: Router;
   merchantListing?: Router;
   merchantMap?: Router;
   merchantMetrics?: Router;
@@ -48,6 +51,7 @@ export type AppDeps = {
   stampProgram?: Router;
   merchants?: Router;
   menu?: Router;
+  menuCatalog?: Router;
   publicReviews?: Router;
   reviews?: Router;
   reviewFlags?: Router;
@@ -152,6 +156,10 @@ export function createApp(deps: AppDeps): Express {
   if (deps.favorites) app.use(favoritePaths.base, deps.favorites);
   if (deps.profile) app.use(profilePaths.base, deps.profile);
   if (deps.admin) app.use(adminMerchantPaths.base, deps.admin);
+  // Montado antes de `deps.merchants` para que `/category-leaders` nunca colisione con `/:slug`.
+  if (deps.merchantCategoryLeaders) {
+    app.use(merchantCategoryLeadersPaths.base, deps.merchantCategoryLeaders);
+  }
   if (deps.merchantListing) app.use(merchantListingPaths.base, deps.merchantListing);
   if (deps.merchantMap) app.use(merchantMapPaths.base, deps.merchantMap);
   if (deps.merchantNearby) app.use(merchantNearbyPaths.base, deps.merchantNearby);
@@ -160,6 +168,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.stampProgram) app.use(stampProgramPaths.base, deps.stampProgram);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
   if (deps.menu) app.use(menuPaths.base, deps.menu);
+  if (deps.menuCatalog) app.use(menuCatalogPaths.base, deps.menuCatalog);
   if (deps.publicReviews) app.use(publicReviewPaths.base, deps.publicReviews);
   if (deps.reviews) app.use(reviewPaths.base, deps.reviews);
   if (deps.reviewFlags) app.use(reviewFlagPaths.base, deps.reviewFlags);

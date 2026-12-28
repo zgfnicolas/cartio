@@ -81,6 +81,9 @@ import { createMerchantFavoritesRepository } from './modules/merchants/merchants
 import { createMerchantFavoritesRouter } from './modules/merchants/merchants-favorites.routes.ts';
 import { createMerchantFavoritesService } from './modules/merchants/merchants-favorites.service.ts';
 import { createMerchantImagesService } from './modules/merchants/merchants-images.service.ts';
+import { createMerchantCategoryLeadersRepository } from './modules/merchants/merchants-category-leaders.repository.ts';
+import { createMerchantCategoryLeadersRouter } from './modules/merchants/merchants-category-leaders.routes.ts';
+import { createMerchantCategoryLeadersService } from './modules/merchants/merchants-category-leaders.service.ts';
 import { createMerchantListingRepository } from './modules/merchants/merchants-listing.repository.ts';
 import { createMerchantListingRouter } from './modules/merchants/merchants-listing.routes.ts';
 import { createMerchantListingService } from './modules/merchants/merchants-listing.service.ts';
@@ -128,6 +131,9 @@ import { createStampProgramService } from './modules/stamps/stamps-program.servi
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createMenuCatalogRepository } from './modules/menu/menu-catalog.repository.ts';
+import { createMenuCatalogRouter } from './modules/menu/menu-catalog.routes.ts';
+import { createMenuCatalogService } from './modules/menu/menu-catalog.service.ts';
 import { createMenuAssistantRepository } from './modules/menu/menu-assistant.repository.ts';
 import { createMenuAssistantService } from './modules/menu/menu-assistant.service.ts';
 import { createMerchantAssistantRepository } from './modules/merchants/merchants-assistant.repository.ts';
@@ -516,6 +522,13 @@ const app = createApp({
       timeZone: env.BUSINESS_TZ,
     }),
   ),
+  merchantCategoryLeaders: createMerchantCategoryLeadersRouter(
+    createMerchantCategoryLeadersService({
+      repository: createMerchantCategoryLeadersRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
   merchantMap: createMerchantMapRouter(
     createMerchantMapService({
       repository: createMerchantMapRepository(db),
@@ -617,6 +630,13 @@ const app = createApp({
   ),
   menu: createMenuRouter(menuService, authenticate ?? authUnavailable, (userId, merchantId) =>
     merchantService.findMembership(userId, merchantId),
+  ),
+  menuCatalog: createMenuCatalogRouter(
+    createMenuCatalogService({
+      repository: createMenuCatalogRepository(db),
+      storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
   ),
   publicReviews: createPublicReviewsRouter(
     createPublicReviewsService({

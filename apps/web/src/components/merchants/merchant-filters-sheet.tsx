@@ -15,15 +15,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import {
+  DEFAULT_MERCHANT_CATEGORIES,
   MENU_ITEM_TAGS,
   MENU_ITEM_TAG_LABELS,
   MERCHANT_PRICE_RANGES,
-  MERCHANT_TYPES,
   MERCHANT_TYPE_ICONS,
-  MERCHANT_TYPE_LABELS,
-  PRICE_RANGE_REFERENCES,
-  formatPriceRange,
+  formatPriceRangeShort,
   type MenuItemTag,
+  type MerchantTypeOption,
   type MerchantPriceRange,
   type MerchantType,
 } from '@/lib/merchant-labels';
@@ -45,6 +44,8 @@ export type MerchantFiltersSheetProps = {
   sort: MerchantSort;
   /** Si el navegador no da la ubicación o el usuario la negó, "Cerca tuyo" no se ofrece. */
   nearbyAvailable: boolean;
+  /** Categorías de comercios traídas de la BD (con fallback estático). */
+  categories?: readonly MerchantTypeOption[] | undefined;
   /** Se llama solo al tocar "Ver comercios": hasta entonces los cambios son un borrador. */
   onApply: (next: MerchantFilters, sort: MerchantSort) => void;
 };
@@ -107,7 +108,14 @@ type FiltersFormProps = Omit<MerchantFiltersSheetProps, 'open' | 'onOpenChange'>
   onClose: () => void;
 };
 
-function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: FiltersFormProps) {
+function FiltersForm({
+  filters,
+  sort,
+  nearbyAvailable,
+  categories = DEFAULT_MERCHANT_CATEGORIES,
+  onApply,
+  onClose,
+}: FiltersFormProps) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(filters, sort));
   const update = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
 
@@ -140,16 +148,18 @@ function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: Filte
         </Section>
 
         <Section legend="Tipo">
-          {MERCHANT_TYPES.map((type) => {
-            const TypeIcon = MERCHANT_TYPE_ICONS[type];
+          {categories.map((category) => {
+            const TypeIcon = MERCHANT_TYPE_ICONS[category.slug];
             return (
               <Chip
-                key={type}
-                selected={draft.type === type}
-                onClick={() => update({ type: draft.type === type ? undefined : type })}
+                key={category.slug}
+                selected={draft.type === category.slug}
+                onClick={() =>
+                  update({ type: draft.type === category.slug ? undefined : category.slug })
+                }
               >
                 <TypeIcon aria-hidden="true" />
-                {MERCHANT_TYPE_LABELS[type]}
+                {category.name}
               </Chip>
             );
           })}
@@ -186,10 +196,7 @@ function FiltersForm({ filters, sort, nearbyAvailable, onApply, onClose }: Filte
               selected={draft.priceRange.includes(price)}
               onClick={() => update({ priceRange: toggleInList(draft.priceRange, price) })}
             >
-              {/* El nombre accesible es el propio texto visible (WCAG 2.5.3, Label in Name). */}
-              <span className="font-mono">{formatPriceRange(price)}</span>
-              {' · '}
-              {PRICE_RANGE_REFERENCES[price]}
+              {formatPriceRangeShort(price)}
             </Chip>
           ))}
         </Section>

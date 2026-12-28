@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/segmented-control';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
+import type { MerchantTypeOption } from '@/lib/merchant-labels';
 import {
   hasActiveFilters,
   parseMerchantFilters,
@@ -87,9 +88,18 @@ export type MerchantsDirectoryProps = {
   headingLevel?: 1 | 2;
   /** Ancla para enlazar directo al catálogo desde el Hero. */
   id?: string;
+  /** Cuando vive dentro de `DiscoveryHubSection`, omite el encabezado principal duplicado. */
+  embedded?: boolean;
+  /** Categorías de comercios desde la BD (con fallback estático). */
+  categories?: readonly MerchantTypeOption[] | undefined;
 };
 
-export function MerchantsDirectory({ headingLevel = 1, id }: MerchantsDirectoryProps = {}) {
+export function MerchantsDirectory({
+  headingLevel = 1,
+  id,
+  embedded = false,
+  categories,
+}: MerchantsDirectoryProps = {}) {
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
   const cardTitleAs = headingLevel === 2 ? 'h3' : 'h2';
   const searchParams = useSearchParams();
@@ -328,7 +338,12 @@ export function MerchantsDirectory({ headingLevel = 1, id }: MerchantsDirectoryP
 
   const sharedHeaderAndNotices = (
     <>
-      <MerchantFiltersBar filters={filters} onChange={handleFiltersChange} nearby={nearbyControl} />
+      <MerchantFiltersBar
+        filters={filters}
+        onChange={handleFiltersChange}
+        nearby={nearbyControl}
+        categories={categories}
+      />
 
       <p
         role="status"
@@ -360,29 +375,50 @@ export function MerchantsDirectory({ headingLevel = 1, id }: MerchantsDirectoryP
   return (
     <div id={id} className="flex scroll-mt-20 flex-col gap-6">
       <SegmentedTabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-5">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <HeadingTag className="font-display text-3xl font-extrabold tracking-tight text-balance">
-              Comercios
-            </HeadingTag>
+        {embedded ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">
-              Menús, sellos y reseñas de los comercios de tu barrio.
+              Alterná entre la lista ordenada y el mapa interactivo de tu barrio.
             </p>
+            <SegmentedTabsList
+              aria-label="Vista de comercios"
+              className="w-full sm:w-auto sm:min-w-52"
+            >
+              <SegmentedTabsTrigger value="list">
+                <List aria-hidden="true" className="size-4" />
+                Lista
+              </SegmentedTabsTrigger>
+              <SegmentedTabsTrigger value="map">
+                <MapIcon aria-hidden="true" className="size-4" />
+                Mapa
+              </SegmentedTabsTrigger>
+            </SegmentedTabsList>
           </div>
-          <SegmentedTabsList
-            aria-label="Vista de comercios"
-            className="w-full sm:w-auto sm:min-w-52"
-          >
-            <SegmentedTabsTrigger value="list">
-              <List aria-hidden="true" className="size-4" />
-              Lista
-            </SegmentedTabsTrigger>
-            <SegmentedTabsTrigger value="map">
-              <MapIcon aria-hidden="true" className="size-4" />
-              Mapa
-            </SegmentedTabsTrigger>
-          </SegmentedTabsList>
-        </header>
+        ) : (
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <HeadingTag className="font-display text-3xl font-extrabold tracking-tight text-balance">
+                Comercios
+              </HeadingTag>
+              <p className="text-sm text-ink-muted">
+                Menús, sellos y reseñas de los comercios de tu barrio.
+              </p>
+            </div>
+            <SegmentedTabsList
+              aria-label="Vista de comercios"
+              className="w-full sm:w-auto sm:min-w-52"
+            >
+              <SegmentedTabsTrigger value="list">
+                <List aria-hidden="true" className="size-4" />
+                Lista
+              </SegmentedTabsTrigger>
+              <SegmentedTabsTrigger value="map">
+                <MapIcon aria-hidden="true" className="size-4" />
+                Mapa
+              </SegmentedTabsTrigger>
+            </SegmentedTabsList>
+          </header>
+        )}
 
         {sharedHeaderAndNotices}
 

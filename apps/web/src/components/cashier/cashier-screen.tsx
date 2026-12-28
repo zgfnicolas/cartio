@@ -1,6 +1,7 @@
 'use client';
 
 import { merchantMembershipSchema } from '@cartio/shared';
+import { ChevronRight, Store } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ComponentType } from 'react';
 import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
@@ -34,20 +35,28 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
 
   return (
     <main className="flex min-h-dvh flex-col bg-cream text-ink">
-      <header className="bg-ink px-4 py-4 text-white sm:px-6">
+      <header className="border-b-3 border-orange bg-ink px-4 py-4 text-cream sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
           <div className="min-w-0">
             {selected && (
-              <p className="break-words font-display text-xl font-bold">{selected.name}</p>
+              <p className="break-words font-display text-xl font-extrabold text-cream">
+                {selected.name}
+              </p>
             )}
-            <p className={selected ? 'text-sm' : 'font-display text-xl font-bold'}>
+            <p
+              className={
+                selected
+                  ? 'font-mono text-xs text-cream/80'
+                  : 'font-display text-xl font-extrabold text-cream'
+              }
+            >
               Modo caja{profile && selected ? ` · ${profile.name}` : ''}
             </p>
           </div>
           {!deliveryPending && (
             <Link
               href={routes.profile}
-              className="inline-flex min-h-12 shrink-0 items-center font-semibold underline"
+              className="inline-flex min-h-12 shrink-0 items-center rounded-md border-2 border-cream/60 px-4 font-sans text-sm font-bold text-cream transition-colors hover:border-lime hover:bg-lime hover:text-ink"
             >
               Salir
             </Link>
@@ -144,9 +153,18 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
                         asChild
                         size="cashier"
                         variant="secondary"
-                        className="w-full justify-start"
+                        className="w-full justify-between"
                       >
-                        <Link href={cashierPath(item.merchantId)}>{item.name}</Link>
+                        <Link href={cashierPath(item.merchantId)}>
+                          <span className="inline-flex items-center gap-2.5">
+                            <Store aria-hidden="true" className="size-5 shrink-0" />
+                            {item.name}
+                          </span>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="size-5 shrink-0 text-ink-muted"
+                          />
+                        </Link>
                       </Button>
                     ) : (
                       <Banner tone="warning" title={item.name} announce={false}>

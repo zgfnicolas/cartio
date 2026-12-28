@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function MerchantOnboardingPage() {
   return (
-    <AuthShell>
+    <AuthShell artwork="kitchen" liveShowcase>
       <MerchantOnboardingScreen action={submitMerchantOnboarding} />
       <AuthFooter>
         El equipo de Cartio revisa cada solicitud y coordina el alta del comercio por email.{' '}

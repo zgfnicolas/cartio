@@ -156,6 +156,19 @@ export {
   type UpdateMenuItemRequest,
 } from './menu.ts';
 export {
+  MENU_ITEM_CATALOG_SORTS,
+  menuItemCatalogQuerySchema,
+  menuItemCatalogSortSchema,
+  publicMenuItemCardSchema,
+  publicMenuItemCatalogResponseSchema,
+  publicMenuItemMerchantSchema,
+  type MenuItemCatalogQuery,
+  type MenuItemCatalogSort,
+  type PublicMenuItemCard,
+  type PublicMenuItemCatalogResponse,
+  type PublicMenuItemMerchant,
+} from './menu-catalog.ts';
+export {
   ANALYTICS_MAX_RANGE_DAYS,
   businessDateSchema,
   kpiComparisonSchema,
@@ -225,6 +238,7 @@ export {
 export {
   merchantLocationSchema,
   merchantPaymentMethodSchema,
+  merchantPriceRangeSchema,
   merchantImageKindSchema,
   merchantImagesResponseSchema,
   merchantProfileResponseSchema,
@@ -350,10 +364,16 @@ export {
 } from './stamps.ts';
 export {
   merchantCardSchema,
+  merchantCategoryLeaderSchema,
+  merchantCategoryLeadersResponseSchema,
+  merchantCategorySummarySchema,
   merchantFeaturedRewardSchema,
   merchantListQuerySchema,
   merchantListResponseSchema,
   type MerchantCard,
+  type MerchantCategoryLeader,
+  type MerchantCategoryLeadersResponse,
+  type MerchantCategorySummary,
   type MerchantFeaturedReward,
   type MerchantListQuery,
   type MerchantListResponse,

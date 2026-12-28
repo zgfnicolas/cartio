@@ -67,6 +67,7 @@ import {
   merchantAnalyticsOperationsResponseSchema,
   merchantAnalyticsOverviewResponseSchema,
   merchantAnalyticsQuerySchema,
+  merchantCategoryLeadersResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
   merchantOkrTargetsResponseSchema,
@@ -90,6 +91,8 @@ import {
   menuItemPhotoResponseSchema,
   menuItemResponseSchema,
   menuResponseSchema,
+  menuItemCatalogQuerySchema,
+  publicMenuItemCatalogResponseSchema,
   photoUploadRequestSchema,
   photoUploadResponseSchema,
   reviewPhotoItemParamsSchema,
@@ -152,6 +155,10 @@ import { authPaths } from './modules/auth/auth.routes.ts';
 import { adminMerchantPaths } from './modules/admin/admin-merchants.routes.ts';
 import { reviewModerationPaths } from './modules/reviews/reviews-moderation.routes.ts';
 import { favoritePaths } from './modules/merchants/merchants-favorites.routes.ts';
+import {
+  emptyCategoryLeadersQuerySchema,
+  merchantCategoryLeadersPaths,
+} from './modules/merchants/merchants-category-leaders.routes.ts';
 import { merchantListingPaths } from './modules/merchants/merchants-listing.routes.ts';
 import { merchantMapPaths } from './modules/merchants/merchants-map.routes.ts';
 import { merchantMetricsPaths } from './modules/merchants/merchants-metrics.routes.ts';
@@ -162,6 +169,7 @@ import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
 import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import { menuCatalogPaths } from './modules/menu/menu-catalog.routes.ts';
 import {
   rewardItemParamsSchema,
   rewardPaths,
@@ -2513,6 +2521,40 @@ registry.registerPath({
     404: { description: 'No encontramos esta reseña, o ya estaba borrada' },
     409: { description: 'La reseña no está oculta o su visita está anulada' },
     503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: menuCatalogPaths.base,
+  description:
+    'Lista pública de platos disponibles de comercios activos, filtrable por búsqueda, tipo, etiqueta, precio máximo y abierto ahora, ordenada por Puntaje ajustado (RN-15) o precio. Sin datos personales (RN-14, RN-15, RN-24, RN-26, RN-40, RN-41).',
+  security: [],
+  request: { query: menuItemCatalogQuerySchema },
+  responses: {
+    200: {
+      description: 'Página de platos disponibles con datos de su comercio',
+      content: { 'application/json': { schema: publicMenuItemCatalogResponseSchema } },
+    },
+    400: { description: 'Revisá los filtros o el cursor de paginación' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${merchantCategoryLeadersPaths.base}${merchantCategoryLeadersPaths.leaders}`,
+  description:
+    'Categorías de comercios desde merchant_types, ganador abierto ahora de cada categoría y podio top 3 de comercios con sellos canjeados y mejores reseñas positivas. Sin exponer conteos internos (RN-06, RN-07, RN-14, RN-15, RN-24, RN-40, RN-41).',
+  security: [],
+  request: { query: emptyCategoryLeadersQuerySchema },
+  responses: {
+    200: {
+      description: 'Categorías activas y un comercio ganador abierto por categoría',
+      content: { 'application/json': { schema: merchantCategoryLeadersResponseSchema } },
+    },
+    400: { description: 'Este endpoint no admite parámetros de consulta' },
+    429: rateLimitResponse,
   },
 });
 

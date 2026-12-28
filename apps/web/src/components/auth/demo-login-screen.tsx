@@ -22,6 +22,7 @@ type DemoRoleOption = {
   actionLabel: string;
   variant: 'default' | 'secondary';
   destination: string;
+  iconBg: string;
   Icon: LucideIcon;
 };
 
@@ -34,6 +35,7 @@ const demoRoleOptions: readonly DemoRoleOption[] = [
     actionLabel: 'Entrar como cliente',
     variant: 'default',
     destination: routes.home,
+    iconBg: 'bg-orange-soft',
     Icon: User,
   },
   {
@@ -44,6 +46,7 @@ const demoRoleOptions: readonly DemoRoleOption[] = [
     actionLabel: 'Entrar como dueño',
     variant: 'secondary',
     destination: routes.ownerPanel,
+    iconBg: 'bg-blue-soft',
     Icon: Store,
   },
   {
@@ -54,6 +57,7 @@ const demoRoleOptions: readonly DemoRoleOption[] = [
     actionLabel: 'Entrar como empleado',
     variant: 'secondary',
     destination: routes.cashier,
+    iconBg: 'bg-sunken',
     Icon: QrCode,
   },
 ];
@@ -120,19 +124,22 @@ export function DemoLoginScreen() {
 
       <FormAlert error={mutation.error} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {demoRoleOptions.map((option) => {
           const isLoadingThis = mutation.isPending && activeRole === option.role;
           const isDisabledOther = mutation.isPending && activeRole !== option.role;
           const { Icon } = option;
 
           return (
-            <Card key={option.role} className="justify-between">
+            <Card
+              key={option.role}
+              className="justify-between motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg"
+            >
               <CardHeader className="gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm border-2 border-ink bg-sunken text-ink"
+                    className={`inline-flex size-10 shrink-0 items-center justify-center rounded-sm border-2 border-ink text-ink ${option.iconBg}`}
                   >
                     <Icon className="size-5" />
                   </span>

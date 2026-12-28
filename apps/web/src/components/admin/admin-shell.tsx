@@ -1,51 +1,83 @@
 'use client';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+
 import { SideNav } from '@/components/navigation/side-nav';
+import { Banner } from '@/components/ui/banner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { adminPanelDestinations, panelItems } from '@/lib/navigation/destinations';
+import { cn } from '@/lib/utils';
+
 export function AdminShell({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const pathname = usePathname();
+
   if (user.isError)
     return (
-      <main role="alert" className="p-6">
-        No pudimos cargar tu sesión.
+      <main role="alert" className="mx-auto max-w-2xl p-6">
+        <Banner tone="error" title="No pudimos cargar tu sesión." announce={false} />
       </main>
     );
   if (!user.data)
     return (
-      <main role="status" className="p-6">
-        Cargando…
+      <main role="status" aria-busy="true" className="mx-auto max-w-4xl p-6">
+        <span className="sr-only">Cargando…</span>
+        <Skeleton className="h-12 w-48" />
+        <Skeleton className="mt-4 h-64 w-full" />
       </main>
     );
   if (user.data.role !== 'admin')
-    return <main className="p-6">No tenés acceso a la administración.</main>;
+    return (
+      <main className="mx-auto max-w-2xl p-6">
+        <Banner tone="warning" title="No tenés acceso a la administración." announce={false} />
+      </main>
+    );
+
   const items = panelItems(adminPanelDestinations, pathname);
+
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    <div className="flex min-h-dvh flex-col bg-cream md:flex-row">
       <div className="hidden md:flex">
         <SideNav
           title="Administración"
           subtitle={user.data.name}
           items={items}
-          footer={<Link href="/perfil">Volver a mi perfil</Link>}
+          footer={
+            <Link
+              href="/perfil"
+              className="flex min-h-11 items-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
+            >
+              Volver a mi perfil
+            </Link>
+          }
         />
       </div>
-      <nav aria-label="Administración" className="flex gap-4 border-b-2 p-4 md:hidden">
+      <nav
+        aria-label="Administración"
+        className="flex flex-wrap gap-2 border-b-2 border-ink bg-paper px-4 py-3 shadow-sm md:hidden"
+      >
         {items.map((item) => (
           <Link
             key={item.id}
-            className="flex min-h-11 items-center"
             href={item.href}
             aria-current={item.current ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center rounded-md border-2 px-3.5 font-sans text-sm font-semibold text-ink transition-colors',
+              item.current
+                ? 'border-ink bg-orange-soft shadow-sm'
+                : 'border-ink/20 bg-paper hover:bg-sunken',
+            )}
           >
             {item.label}
           </Link>
         ))}
       </nav>
-      <main className="min-w-0 flex-1 p-6">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 lg:px-8 lg:py-7">
+        {children}
+      </main>
     </div>
   );
 }
