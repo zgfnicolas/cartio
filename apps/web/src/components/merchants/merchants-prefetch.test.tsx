@@ -1,4 +1,4 @@
-import { merchantListResponseSchema } from '@cartio/shared';
+import { merchantCategoryLeadersResponseSchema, merchantListResponseSchema } from '@cartio/shared';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +37,18 @@ beforeEach(() => {
   vi.stubEnv('API_ORIGIN', apiOrigin);
   vi.stubEnv('PROXY_SECRET', 'secreto-de-prueba');
   // El navegador revalida al hidratar: el listado se vuelve a pedir por el mismo origen.
-  server.use(http.get(apiUrl('/merchants'), () => HttpResponse.json(list)));
+  server.use(
+    http.get(apiUrl('/merchants'), () => HttpResponse.json(list)),
+    http.get(apiUrl('/merchants/category-leaders'), () =>
+      HttpResponse.json(
+        merchantCategoryLeadersResponseSchema.parse({
+          categories: [],
+          leaders: [],
+          stampsPodium: [],
+        }),
+      ),
+    ),
+  );
 });
 
 afterEach(() => {
