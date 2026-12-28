@@ -4,10 +4,15 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.12] - 2026-12-28
+
 ### Agregado
 - Fase 1 del rediseño UI/UX editorial: escenario dual a sangre (`orange` con arte lineal de cocina + `ink` con `CategoryLeadersShowcase` desde `GET /api/v1/merchants/category-leaders` — excepción editorial de RN-15, RN-14, RN-24, RN-40, RN-41), cinta de categorías de la BD con botón de pausa accesible (WCAG 2.2.2), `DiscoveryHubSection` unificando `Comercios` (`Lista | Mapa`) y `Platos` (`?mode=platos`) con filtros estandarizados (`GET /api/v1/menu-items`, RN-14, RN-15, RN-24, RN-26, RN-40, RN-41), riel editorial continuo de sellos y canjes con podio real top 3 (`StampAndPodiumBand`), roles (`RolesBand`), `MerchantCtaBand` a sangre, página `/quienes-somos`, paralaje y reveals con `gsap` + `ScrollTrigger` (`prefers-reduced-motion`), assets editoriales propios `.jpg` con provenance, pie de página oscuro de 4 columnas indexadas (sin logo, wordmark gigante ni barra inferior) y mejoras en `/comercios/[slug]` (portada con paralaje, anclas `#plato-<id>` y badge para platos destacados).
 - Fase 2 del rediseño UI/UX (App Cliente y conversión): `AuthShell` dividido editorial en escritorio con arte propio o `liveShowcase` (`CategoryLeadersShowcase`) para `/ingresar`, `/registrarse`, `/demo` (grilla de 3 columnas) y `/sumar-comercio`; resumen real `<dl>` y sombra `lime` en `/mis-sellos`; anillo radial SVG de renovación en `/mi-qr`; ticket troquelado con barra de tiempo en `/canjes/[redemptionId]`; badge mono en `/favoritos`; íconos y hover en `/perfil`; y encabezado de alto contraste `ink`/`lime` en el panel del asistente.
 - Fase 3 del rediseño UI/UX (Operación): `SideNav` sticky con contexto en `sunken`; `OwnerPanelShell`, `OwnerMerchantPicker` con tarjetas interactivas y `AdminShell` con navegación móvil en chips; encabezado `ink`/`orange` y `"Salir"` destacado en `/caja`; y tablas enmarcadas, `PageHeader`, `Banner`, `EmptyState` y paginación con `Button` en `/admin/comercios` y `/admin/denuncias`.
+
+### Cambiado
+- Actualización de dependencias de producción (`#391`: `@tanstack/react-query` 5.108.4, `barcode-detector` 3.2.5, `lucide-react` 1.82.0) y de desarrollo (`#390`: `vitest` 5.1.2, `msw` 3.0.8, `lint-staged` 17.6.2, `eslint-config-prettier` 10.1.9, `@types/node` 26.6.11, `@types/react` 19.3.3, `@types/leaflet` 1.9.23).
 
 ## [0.2.0-beta.11] - 2026-12-27
 
