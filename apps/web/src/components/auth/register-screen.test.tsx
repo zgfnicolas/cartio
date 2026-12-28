@@ -1,8 +1,8 @@
-import { registerResponseSchema } from '@cartio/shared';
+import { merchantCategoryLeadersResponseSchema, registerResponseSchema } from '@cartio/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RegisterPage from '../../../app/registrarse/page';
 import { problem } from '../../../test/api-responses';
@@ -15,6 +15,20 @@ const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: navigation.replace }),
 }));
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl('/merchants/category-leaders'), () =>
+      HttpResponse.json(
+        merchantCategoryLeadersResponseSchema.parse({
+          categories: [],
+          leaders: [],
+          stampsPodium: [],
+        }),
+      ),
+    ),
+  );
+});
 
 afterEach(() => {
   navigation.replace.mockReset();

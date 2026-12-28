@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 
+import { TicketDivider } from '@/components/motion/ticket-divider';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -206,7 +207,7 @@ export function CustomerQrFlow({ name }: { name: string }) {
             </Card>
           ) : (
             <>
-              {/* docs/design.md: stroke-thick (border-3), radius-lg y shadow-lg para el QR del cliente (RN-03). */}
+              {/* docs/design.md: stroke-thick (border-3), radius-lg y shadow-lg solo para el QR (RN-03). */}
               <div className="rounded-lg border-3 border-ink bg-paper p-4.5 shadow-lg md:p-5.5">
                 <QRCodeSVG
                   value={qrQuery.data.token}
@@ -220,9 +221,42 @@ export function CustomerQrFlow({ name }: { name: string }) {
                 />
               </div>
 
-              {/* Sin barra de progreso ni "Renovar ahora": el QR se renueva solo (RN-03). En escritorio, sin ícono. */}
-              <div role="timer" className="flex items-center gap-2 text-base text-ink md:text-lg">
-                <RefreshCw aria-hidden="true" className="size-5 md:hidden" />
+              <TicketDivider variant="ticket" className="max-w-xs" />
+
+              {/* Anillo radial geométrico sincronizado con los 30 s de renovación (RN-03). */}
+              <div role="timer" className="flex items-center gap-2.5 text-base text-ink md:text-lg">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 28 28"
+                  className="size-7 shrink-0 -rotate-90 md:hidden"
+                >
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r="11"
+                    fill="none"
+                    stroke="var(--color-line-muted)"
+                    strokeWidth="3.5"
+                  />
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r="11"
+                    fill="none"
+                    stroke={secondsLeft <= 6 ? 'var(--color-orange)' : 'var(--color-ink)'}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 11}
+                    strokeDashoffset={
+                      2 *
+                      Math.PI *
+                      11 *
+                      (1 - Math.max(0, Math.min(1, secondsLeft / REFRESH_SECONDS)))
+                    }
+                    className="motion-safe:transition-[stroke-dashoffset,stroke] motion-safe:duration-500"
+                  />
+                </svg>
+                <RefreshCw aria-hidden="true" className="sr-only" />
                 <span>
                   {countdownLabel}{' '}
                   <span className="font-mono font-bold tabular-nums">

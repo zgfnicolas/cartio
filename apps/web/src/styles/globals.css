@@ -166,6 +166,132 @@ body:has(.leaflet-container) .assistant-launcher {
     }
   }
 
+  /* === Rediseño editorial Cartio (Fase 1) === */
+  @keyframes cartio-marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .cartio-marquee-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: cartio-marquee var(--marquee-duration, 32s) linear infinite;
+    }
+  }
+
+  .cartio-marquee-track[data-paused='true'] {
+    animation-play-state: paused;
+  }
+
+  /* Franja damero gráfica entre bandas a sangre (sin SVG pesados). */
+  .cartio-checker-band {
+    height: 16px;
+    background-color: var(--color-cream);
+    background-image:
+      linear-gradient(45deg, var(--color-ink) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--color-ink) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--color-ink) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--color-ink) 75%);
+    background-size: 16px 16px;
+    background-position:
+      0 0,
+      0 8px,
+      8px -8px,
+      -8px 0;
+  }
+
+  .cartio-checker-band[data-tone='orange'] {
+    background-color: var(--color-orange);
+  }
+
+  @keyframes cartio-stamp-pop {
+    0% {
+      transform: scale(1.28) rotate(-8deg);
+    }
+
+    55% {
+      transform: scale(0.92) rotate(3deg);
+    }
+
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cartio-stamp-pop {
+      animation: cartio-stamp-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
+  @keyframes cartio-pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    50% {
+      opacity: 0.45;
+      transform: scale(1.35);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cartio-pulse-dot {
+      animation: cartio-pulse-dot 2.4s ease-in-out infinite;
+    }
+  }
+
+  /* Flotado suave de los SVGs de cocina en el fondo naranja del hero (solo transform en GPU). */
+  @keyframes cartio-kitchen-float {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(var(--kitchen-rotate, 0deg));
+    }
+
+    50% {
+      transform: translate3d(0, -10px, 0) rotate(calc(var(--kitchen-rotate, 0deg) + 4deg));
+    }
+  }
+
+  @keyframes cartio-kitchen-float-alt {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(var(--kitchen-rotate, 0deg));
+    }
+
+    50% {
+      transform: translate3d(6px, 8px, 0) rotate(calc(var(--kitchen-rotate, 0deg) - 4deg));
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cartio-kitchen-float {
+      animation: cartio-kitchen-float var(--kitchen-duration, 14s) ease-in-out infinite;
+      animation-delay: var(--kitchen-delay, 0s);
+    }
+
+    .cartio-kitchen-float-alt {
+      animation: cartio-kitchen-float-alt var(--kitchen-duration, 16s) ease-in-out infinite;
+      animation-delay: var(--kitchen-delay, 0s);
+    }
+  }
+
+  /* Pulido de superficies nativas del navegador alineado a la paleta de Cartio. */
+  ::selection {
+    background-color: var(--color-lime);
+    color: var(--color-ink);
+  }
+
   /*
    * Los marcadores del mapa usan L.divIcon con clases propias: sacamos la caja blanca por defecto
    * de Leaflet para que solo se vea el pin o grupo diseñado.

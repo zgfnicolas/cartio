@@ -2,9 +2,13 @@
 
 import { adminModerationResponseSchema, type AdminModerationItem } from '@cartio/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { Flag } from 'lucide-react';
 import { useState } from 'react';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { formatReviewDate } from '@/lib/merchant-profile/review-format';
 import { accessDenied } from '@/lib/owner/access-denied';
@@ -112,12 +116,11 @@ export function AdminModerationScreen() {
     ).values(),
   ];
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-display text-3xl font-bold">Denuncias</h1>
-      <p>
-        Al aceptar o rechazar se resuelven todas las denuncias abiertas de esa reseña. No se mandan
-        mails.
-      </p>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Denuncias"
+        description="Al aceptar o rechazar se resuelven todas las denuncias abiertas de esa reseña. No se mandan mails."
+      />
       <div role="group" aria-label="Vista de moderación" className="flex flex-wrap gap-2">
         {views.map(([key, label]) => (
           <Button
@@ -131,13 +134,23 @@ export function AdminModerationScreen() {
           </Button>
         ))}
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {query.isPending && <p role="status">Cargando…</p>}
+      {notice && <Banner tone="success" title={notice} />}
+      {query.isPending && (
+        <p role="status" className="text-sm text-ink-muted">
+          Cargando…
+        </p>
+      )}
       {query.isError && (
-        <div role="alert">
-          {retryNext
-            ? 'No pudimos cargar la página siguiente.'
-            : 'No pudimos cargar la moderación.'}{' '}
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <Banner
+            tone="error"
+            announce={false}
+            title={
+              retryNext
+                ? 'No pudimos cargar la página siguiente.'
+                : 'No pudimos cargar la moderación.'
+            }
+          />
           <Button
             variant="secondary"
             loading={query.isFetching}
@@ -148,39 +161,56 @@ export function AdminModerationScreen() {
         </div>
       )}
       {pages.length > 0 && items.length === 0 && !query.hasNextPage && (
-        <p>{view === 'open' ? 'No hay denuncias abiertas.' : 'No hay reseñas ocultas.'}</p>
+        <EmptyState
+          icon={<Flag />}
+          title={view === 'open' ? 'No hay denuncias abiertas.' : 'No hay reseñas ocultas.'}
+        />
       )}
       {view === 'open' &&
         items.map((review) => <OpenReview key={review.id} review={review} onNotice={setNotice} />)}
       {view === 'hidden' && items.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
+        <div className="overflow-x-auto rounded-lg border-2 border-ink bg-paper shadow-md">
+          <table className="w-full min-w-180 border-collapse text-left">
+            <thead className="border-b-2 border-ink bg-sunken font-mono text-xs uppercase tracking-wide text-ink-muted">
               <tr>
-                <th scope="col">Reseña</th>
-                <th scope="col">Comercio</th>
-                <th scope="col">Ocultada</th>
-                <th scope="col">Acciones</th>
+                <th scope="col" className="px-4 py-3 font-bold">
+                  Reseña
+                </th>
+                <th scope="col" className="px-4 py-3 font-bold">
+                  Comercio
+                </th>
+                <th scope="col" className="px-4 py-3 font-bold">
+                  Ocultada
+                </th>
+                <th scope="col" className="px-4 py-3 font-bold">
+                  Acciones
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y-2 divide-line-muted text-sm">
               {items.map((review) => (
-                <tr key={review.id} className="border-b-2 border-ink">
-                  <th scope="row" className="p-2">
+                <tr key={review.id} className="bg-paper">
+                  <th scope="row" className="px-4 py-3 font-semibold text-ink">
                     {review.title ?? review.authorName}
-                    <p className="font-normal">{review.body}</p>
+                    {review.body && (
+                      <p className="mt-0.5 text-xs font-normal text-ink-muted">{review.body}</p>
+                    )}
                   </th>
-                  <td className="p-2">{review.merchantName}</td>
-                  <td className="p-2">
+                  <td className="px-4 py-3">{review.merchantName}</td>
+                  <td className="px-4 py-3">
                     {review.hiddenAt && formatReviewDate(review.hiddenAt)}
-                    <p>{review.hiddenByFlag ? 'Por denuncia' : 'Ocultación directa'}</p>
-                    {review.hiddenReason && <p>{review.hiddenReason}</p>}
+                    <p className="text-xs text-ink-muted">
+                      {review.hiddenByFlag ? 'Por denuncia' : 'Ocultación directa'}
+                    </p>
+                    {review.hiddenReason && (
+                      <p className="text-xs text-ink-muted">{review.hiddenReason}</p>
+                    )}
                   </td>
-                  <td className="p-2">
+                  <td className="px-4 py-3">
                     {review.visitVoided ? (
                       <>
                         <Button disabled>Restaurar</Button>
-                        <p>La visita está anulada.</p>
+                        <p className="mt-1 text-xs text-ink-muted">La visita está anulada.</p>
                       </>
                     ) : (
                       <ReviewModerationAction
@@ -201,11 +231,14 @@ export function AdminModerationScreen() {
           variant="secondary"
           loading={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
+          className="self-start"
         >
           Cargar más
         </Button>
       )}
-      <p>También podés ocultar una reseña publicada desde la ficha de su comercio.</p>
+      <p className="text-sm text-ink-muted">
+        También podés ocultar una reseña publicada desde la ficha de su comercio.
+      </p>
     </div>
   );
 }

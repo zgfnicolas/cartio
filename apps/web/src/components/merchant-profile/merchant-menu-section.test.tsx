@@ -52,12 +52,17 @@ describe('MerchantMenuSection', () => {
     const { container } = render(<MerchantMenuSection menu={sampleMenu} />);
 
     const flatWhite = screen.getByRole('heading', { level: 3, name: 'Flat White' }).closest('li')!;
+    expect(flatWhite.querySelector('[data-slot="card"]')?.id).toBe(
+      `plato-${sampleMenu.categories[0]!.items[0]!.id}`,
+    );
+    within(flatWhite).getByText('Destacado');
     expect(flatWhite.textContent).toContain('Puntuación 4,6');
     expect(flatWhite.textContent).toContain('(7 reseñas)');
 
     const chaiHeading = screen.getByRole('heading', { level: 3, name: 'Chai Latte' });
     expect(chaiHeading.className).toContain('line-through');
     const chai = chaiHeading.closest('li')!;
+    expect(within(chai).queryByText('Destacado')).toBeNull();
     const nuevoBadge = within(chai).getByText('Nuevo');
     // El "Nuevo" del producto lleva el mismo ícono decorativo que el del comercio.
     expect(nuevoBadge.querySelector('svg.lucide-badge-plus')?.getAttribute('aria-hidden')).toBe(

@@ -211,6 +211,10 @@ export function MyStampsScreen() {
       !pendingByMerchant.has(card.merchant.id) &&
       card.rewards.every((reward) => reward.stampsNeeded === 0),
   )?.merchant.id;
+  const totalStamps = sortedCards.reduce((sum, card) => sum + card.balance, 0);
+  const readyCount = sortedCards.filter(
+    (card) => card.merchant.active && hasReadyReward(card),
+  ).length;
   const visits = visitHistory.data?.pages.flatMap((page) => page.items) ?? [];
   const nextPageError =
     visitHistory.isFetchNextPageError && visitHistory.error
@@ -237,6 +241,31 @@ export function MyStampsScreen() {
             : 'default'
         }
       />
+
+      {sortedCards.length > 0 && (
+        <dl className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-md border-2 border-ink bg-paper p-3 text-center shadow-sm">
+            <dt className="text-xs font-medium text-ink-muted">Cartones</dt>
+            <dd className="font-mono text-xl font-bold text-ink tabular-nums">
+              {sortedCards.length}
+            </dd>
+          </div>
+          <div className="rounded-md border-2 border-ink bg-paper p-3 text-center shadow-sm">
+            <dt className="text-xs font-medium text-ink-muted">Sellos vigentes</dt>
+            <dd className="font-mono text-xl font-bold text-ink tabular-nums">{totalStamps}</dd>
+          </div>
+          <div
+            className={
+              readyCount > 0
+                ? 'rounded-md border-2 border-ink bg-lime p-3 text-center shadow-sm'
+                : 'rounded-md border-2 border-ink bg-sunken p-3 text-center shadow-sm'
+            }
+          >
+            <dt className="text-xs font-medium text-ink">Listas</dt>
+            <dd className="font-mono text-xl font-bold text-ink tabular-nums">{readyCount}</dd>
+          </div>
+        </dl>
+      )}
 
       <SegmentedTabs
         value={activeTab}

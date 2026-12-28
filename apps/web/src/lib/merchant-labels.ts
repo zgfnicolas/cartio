@@ -15,6 +15,7 @@ export const merchantPriceRangeSchema = merchantCardSchema.shape.priceRange;
 export type MerchantType = z.infer<typeof merchantTypeSchema>;
 export type MenuItemTag = z.infer<typeof menuItemTagSchema>;
 export type MerchantPriceRange = z.infer<typeof merchantPriceRangeSchema>;
+export type MerchantTypeOption = { slug: MerchantType; name: string };
 
 export const MERCHANT_TYPES = merchantTypeSchema.options;
 export const MENU_ITEM_TAGS = menuItemTagSchema.options;
@@ -27,6 +28,10 @@ export const MERCHANT_TYPE_LABELS = {
   fast_food: 'Comida rápida',
   bakery: 'Panadería',
 } as const satisfies Record<MerchantType, string>;
+
+export const DEFAULT_MERCHANT_CATEGORIES: readonly MerchantTypeOption[] = MERCHANT_TYPES.map(
+  (slug) => ({ slug, name: MERCHANT_TYPE_LABELS[slug] }),
+);
 
 // Íconos de los tipos (docs/design.md › Badges y chips): un tipo nuevo sin ícono no compila.
 export const MERCHANT_TYPE_ICONS = {
@@ -62,6 +67,12 @@ export function formatPriceRange(priceRange: MerchantPriceRange): string {
 
 function formatPriceRangePerPerson(priceRange: MerchantPriceRange): string {
   return `${PRICE_RANGE_REFERENCES[priceRange]} por persona`;
+}
+
+/** Referencia corta sin signos repetidos: "Hasta $15.000", "Más de $25.000". */
+export function formatPriceRangeShort(priceRange: MerchantPriceRange): string {
+  const text = PRICE_RANGE_REFERENCES[priceRange] ?? '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** El texto visible en la tarjeta, el mapa y la ficha: "Hasta $15.000 por persona". Sin los signos. */

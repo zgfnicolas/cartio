@@ -35,7 +35,10 @@ export function Badge({ className, variant, children, ...props }: BadgeProps) {
   return (
     <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props}>
       {variant === 'open' && (
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+        <span
+          aria-hidden="true"
+          className="cartio-pulse-dot size-2 shrink-0 rounded-full bg-success"
+        />
       )}
       {variant === 'closed' && <Lock aria-hidden="true" />}
       {children}

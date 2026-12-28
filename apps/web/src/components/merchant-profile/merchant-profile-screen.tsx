@@ -19,6 +19,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
+import { ParallaxFrame } from '@/components/motion/parallax-frame';
 import { MerchantLogo, merchantInitials } from '@/components/merchants/merchant-logo';
 import { BackLink } from '@/components/navigation/screen-header';
 import { Badge } from '@/components/ui/badge';
@@ -169,8 +170,11 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
         <FavoriteButton merchant={merchant} appearance="labeled" />
       </div>
 
-      {/* P2: la portada o, sin portada, un bloque de la misma altura con las iniciales. */}
-      <div className="h-37.5 w-full overflow-hidden rounded-md border-2 border-ink bg-sunken lg:h-60">
+      {/* P2: la portada editorial con paralaje suave o, sin portada, un banner tipográfico con iniciales. */}
+      <ParallaxFrame
+        strength={8}
+        className="h-44 w-full rounded-lg border-2 border-ink bg-orange shadow-lg lg:h-68"
+      >
         {merchant.coverUrl ? (
           <img
             src={merchant.coverUrl}
@@ -183,20 +187,23 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
         ) : (
           <div
             aria-hidden="true"
-            className="flex size-full items-center justify-center font-display text-5xl font-extrabold text-ink-muted"
+            className="flex size-full items-center justify-center bg-ink font-display text-6xl font-extrabold tracking-tight text-orange lg:text-8xl"
           >
             {merchantInitials(merchant.name)}
           </div>
         )}
-      </div>
+      </ParallaxFrame>
 
-      <div className="flex items-start gap-3">
-        <MerchantLogo merchant={merchant} priority className="lg:size-16" />
+      <div className="flex items-start gap-4 rounded-lg border-2 border-ink bg-paper p-4 shadow-md sm:p-5">
+        <MerchantLogo merchant={merchant} priority className="size-14 lg:size-18" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance lg:text-4xl">
             {merchant.name}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={merchant.openNow ? 'open' : 'closed'}>
+              {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
+            </Badge>
             <Badge variant="default">
               <TypeIcon aria-hidden="true" />
               {MERCHANT_TYPE_LABELS[merchant.typeSlug]}
@@ -206,13 +213,13 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
               <span className="sr-only">{formatPriceRangeLabel(merchant.priceRange)}</span>
             </Badge>
             {hasScore && merchant.averageScore !== null ? (
-              <span className="inline-flex items-center gap-1 font-sans text-sm font-semibold text-ink">
+              <span className="inline-flex items-center gap-1 rounded-sm border-2 border-ink bg-paper px-2 py-0.5 font-mono text-sm font-bold text-ink">
                 <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
                 <span>
                   <span className="sr-only">Puntuación </span>
                   {formatScore(merchant.averageScore)}
                 </span>
-                <span className="font-normal text-ink-muted">
+                <span className="font-sans font-normal text-ink-muted">
                   ({merchant.reviewCount} {merchant.reviewCount === 1 ? 'reseña' : 'reseñas'})
                 </span>
               </span>

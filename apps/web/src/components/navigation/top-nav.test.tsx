@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('TopNav', () => {
-  it('para visitantes muestra Sumá tu comercio e Ingresar, y Probar demo solo si está activo', async () => {
+  it('para visitantes muestra Ingresar sin repetir Sumá tu comercio, y Probar demo solo si está activo', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', undefined);
     const { container, rerender } = render(
       <TopNav
@@ -26,9 +26,7 @@ describe('TopNav', () => {
       />,
     );
 
-    const onboardingLink = screen.getByRole('link', { name: 'Sumá tu comercio' });
-    expect(onboardingLink.getAttribute('href')).toBe(routes.merchantOnboarding);
-    expect(onboardingLink.classList).toContain('min-h-11');
+    expect(screen.queryByRole('link', { name: 'Sumá tu comercio' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(routes.login);
     expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     await expectNoAxeViolations(container);

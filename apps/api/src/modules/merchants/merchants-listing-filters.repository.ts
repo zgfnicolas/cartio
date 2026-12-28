@@ -33,7 +33,7 @@ export type MerchantCatalogFilters = {
 
 // RN-41: la misma regla que `isOpenNow`, en minutos de la semana: la franja nocturna sigue en el
 // día siguiente (incluso de sábado a domingo), 00:00–00:00 son 24 h y el cierre es exclusivo.
-function openAt(weekMinute: number): SQL {
+export function openAt(weekMinute: number): SQL {
   const start = sql`(${openingHours.dayOfWeek} * ${MINUTES_PER_DAY}::int + (EXTRACT(EPOCH FROM ${openingHours.opensAt}) / 60)::int)`;
   const rawEnd = sql`(${openingHours.dayOfWeek} * ${MINUTES_PER_DAY}::int + (EXTRACT(EPOCH FROM ${openingHours.closesAt}) / 60)::int)`;
   const end = sql`(CASE WHEN ${rawEnd} <= ${start} THEN ${rawEnd} + ${MINUTES_PER_DAY}::int ELSE ${rawEnd} END)`;

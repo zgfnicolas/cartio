@@ -41,9 +41,33 @@ const visitorAudiences: readonly NavigationAudience[] = ['visitor'];
 const exploreLinks = [
   { id: 'home', label: 'Comercios', href: routes.home, mailto: false, audiences: allAudiences },
   {
+    id: 'menu-items',
+    label: 'Platos',
+    href: `${routes.home}?mode=platos#explorar`,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'how-it-works',
+    label: 'Cómo funciona',
+    href: `${routes.home}#como-funciona`,
+    mailto: false,
+    audiences: visitorAudiences,
+  },
+  {
     id: 'assistant',
     label: 'Asistente de IA',
     href: routes.assistant,
+    mailto: false,
+    audiences: clientAudiences,
+  },
+] as const satisfies readonly FooterLinkDefinition[];
+
+const merchantBaseLinks = [
+  {
+    id: 'merchant-onboarding',
+    label: 'Sumá tu comercio',
+    href: routes.merchantOnboarding,
     mailto: false,
     audiences: clientAudiences,
   },
@@ -63,13 +87,30 @@ const exploreLinks = [
   },
 ] as const satisfies readonly FooterLinkDefinition[];
 
-const merchantOnboardingLink: FooterLinkDefinition = {
-  id: 'merchant-onboarding',
-  label: 'Sumá tu comercio',
-  href: routes.merchantOnboarding,
-  mailto: false,
-  audiences: clientAudiences,
-};
+const aboutLinks = [
+  {
+    id: 'about',
+    label: 'Sobre el proyecto',
+    href: routes.about,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'faq',
+    label: 'Preguntas frecuentes',
+    href: `${routes.about}#preguntas-frecuentes`,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'privacy-contact',
+    prefix: 'Contacto:',
+    label: privacyContactEmail,
+    href: `mailto:${privacyContactEmail}`,
+    mailto: true,
+    audiences: allAudiences,
+  },
+] as const satisfies readonly FooterLinkDefinition[];
 
 const legalLinks = [
   {
@@ -80,11 +121,17 @@ const legalLinks = [
     audiences: allAudiences,
   },
   {
-    id: 'privacy-contact',
-    prefix: 'Contacto:',
-    label: privacyContactEmail,
-    href: `mailto:${privacyContactEmail}`,
-    mailto: true,
+    id: 'rights',
+    label: 'Tus derechos (Ley 25.326)',
+    href: `${routes.terms}#derechos`,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'data',
+    label: 'Datos y privacidad',
+    href: `${routes.terms}#datos`,
+    mailto: false,
     audiences: allAudiences,
   },
 ] as const satisfies readonly FooterLinkDefinition[];
@@ -113,9 +160,9 @@ export function footerSectionsFor(
 ): FooterSection[] {
   const demoEnabled = options?.demoMode ?? isDemoModeEnabled();
   const audiences = options?.audiences ?? visitorAudiences;
-  const merchantsAndDemoLinks: readonly FooterLinkDefinition[] = demoEnabled
-    ? [merchantOnboardingLink, demoFooterLink]
-    : [merchantOnboardingLink];
+  const merchantsLinks: readonly FooterLinkDefinition[] = demoEnabled
+    ? [...merchantBaseLinks, demoFooterLink]
+    : merchantBaseLinks;
 
   return [
     {
@@ -124,13 +171,18 @@ export function footerSectionsFor(
       links: toFooterLinks(pathname, exploreLinks, audiences),
     },
     {
-      id: 'merchants-and-demo',
-      title: 'Comercios y demo',
-      links: toFooterLinks(pathname, merchantsAndDemoLinks, audiences),
+      id: 'merchants',
+      title: 'Para comercios',
+      links: toFooterLinks(pathname, merchantsLinks, audiences),
+    },
+    {
+      id: 'about',
+      title: 'Quiénes somos',
+      links: toFooterLinks(pathname, aboutLinks, audiences),
     },
     {
       id: 'legal',
-      title: 'Legal y contacto',
+      title: 'Legal',
       links: toFooterLinks(pathname, legalLinks, audiences),
     },
   ].filter((section) => section.links.length > 0);

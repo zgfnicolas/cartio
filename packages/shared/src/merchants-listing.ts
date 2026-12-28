@@ -80,7 +80,33 @@ export const merchantListResponseSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 
+// Resumen de categorías de comercios desde merchant_types con conteos activos/abiertos.
+export const merchantCategorySummarySchema = z.strictObject({
+  slug: merchantTypeSchema,
+  name: z.string().min(1),
+  activeCount: z.int().nonnegative(),
+  openCount: z.int().nonnegative(),
+});
+
+// Mejor comercio abierto ahora de una categoría (sin exponer señales internas de desempate).
+export const merchantCategoryLeaderSchema = z.strictObject({
+  category: z.strictObject({
+    slug: merchantTypeSchema,
+    name: z.string().min(1),
+  }),
+  merchant: merchantCardSchema,
+});
+
+export const merchantCategoryLeadersResponseSchema = z.strictObject({
+  categories: z.array(merchantCategorySummarySchema),
+  leaders: z.array(merchantCategoryLeaderSchema),
+  stampsPodium: z.array(merchantCardSchema).max(3),
+});
+
 export type MerchantFeaturedReward = z.infer<typeof merchantFeaturedRewardSchema>;
 export type MerchantCard = z.infer<typeof merchantCardSchema>;
 export type MerchantListQuery = z.infer<typeof merchantListQuerySchema>;
 export type MerchantListResponse = z.infer<typeof merchantListResponseSchema>;
+export type MerchantCategorySummary = z.infer<typeof merchantCategorySummarySchema>;
+export type MerchantCategoryLeader = z.infer<typeof merchantCategoryLeaderSchema>;
+export type MerchantCategoryLeadersResponse = z.infer<typeof merchantCategoryLeadersResponseSchema>;

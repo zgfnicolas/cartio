@@ -107,11 +107,11 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     }
     within(sheet).getByText('Deja afuera a los comercios "Nuevo" (menos de 3 reseñas).');
 
-    // Los chips de precio muestran el símbolo y la referencia, y la leyenda dice "por persona".
+    // Los chips de precio muestran el gasto por persona sin signos "$" repetidos.
     within(sheet).getByText('Gasto por persona.');
-    within(sheet).getByRole('button', { name: '$ · hasta $8.000' });
-    within(sheet).getByRole('button', { name: '$$$ · hasta $25.000' });
-    within(sheet).getByRole('button', { name: '$$$$ · más de $25.000' });
+    within(sheet).getByRole('button', { name: 'Hasta $8.000' });
+    within(sheet).getByRole('button', { name: 'Hasta $25.000' });
+    within(sheet).getByRole('button', { name: 'Más de $25.000' });
 
     // Los chips de tipo de la hoja llevan el mismo ícono decorativo que los de la barra.
     expect(
@@ -123,7 +123,7 @@ describe('MerchantFiltersBar y MerchantFiltersSheet', screenTimeout, () => {
     await user.click(within(sheet).getByRole('button', { name: 'Heladería' }));
     await user.click(within(sheet).getByRole('button', { name: 'Abierto ahora' }));
     await user.click(within(sheet).getByRole('button', { name: '4 o más' }));
-    await user.click(within(sheet).getByRole('button', { name: '$$ · hasta $15.000' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Hasta $15.000' }));
     await user.click(within(sheet).getByRole('button', { name: 'Sin TACC' }));
     expect(onChange).not.toHaveBeenCalled();
 

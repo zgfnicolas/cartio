@@ -37,12 +37,6 @@ function AccountSlot({
     const demoEnabled = isDemoModeEnabled();
     return (
       <div className="flex items-center gap-2">
-        <Link
-          href={routes.merchantOnboarding}
-          className="inline-flex min-h-11 items-center rounded-md px-3 font-sans text-sm font-semibold text-ink underline-offset-4 hover:underline"
-        >
-          Sumá tu comercio
-        </Link>
         {demoEnabled && (
           <Link
             href={routes.demo}
@@ -100,8 +94,8 @@ function AccountSlot({
  */
 export function TopNav({ items, account, user, userFailed = false, sessionRole }: TopNavProps) {
   return (
-    <header className="border-b-2 border-ink bg-paper">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4 md:h-18">
+    <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper shadow-sm">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4 md:h-18">
         <BrandLink />
         <nav aria-label="Principal" className="hidden flex-1 justify-center md:flex">
           <ul className="flex items-stretch gap-2">
