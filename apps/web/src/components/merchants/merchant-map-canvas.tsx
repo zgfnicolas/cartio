@@ -28,6 +28,7 @@ export type MerchantMapCanvasProps = {
   pins: readonly MerchantMapPin[];
   selectedMerchantId: string | null;
   userLocation: MerchantLocation | null;
+  radiusMeters?: number | undefined;
   recenterTarget: RecenterTarget | null;
   onViewportChange: (viewport: MapViewport) => void;
   onSelectPin: (merchantId: string) => void;
@@ -187,6 +188,7 @@ export function MerchantMapCanvas({
   pins,
   selectedMerchantId,
   userLocation,
+  radiusMeters = NEARBY_DEFAULT_RADIUS_METERS,
   recenterTarget,
   onViewportChange,
   onSelectPin,
@@ -222,7 +224,7 @@ export function MerchantMapCanvas({
           {/* Radio de "Cerca tuyo": el mismo que usa el listado ordenado por cercanía. */}
           <Circle
             center={toLeafletLatLng(userLocation)}
-            radius={NEARBY_DEFAULT_RADIUS_METERS}
+            radius={radiusMeters}
             interactive={false}
             className="cartio-map-radius"
           />

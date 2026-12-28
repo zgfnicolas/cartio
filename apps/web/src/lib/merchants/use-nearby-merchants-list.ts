@@ -17,6 +17,7 @@ import { merchantKeys } from './use-merchants-list';
 
 export type UseNearbyMerchantsListOptions = {
   enabled?: boolean | undefined;
+  radiusMeters?: number | undefined;
 };
 
 /** Arma el cuerpo del `POST /api/v1/merchants/nearby` sin claves `undefined` y con ubicación redondeada. */
@@ -24,10 +25,11 @@ export function toNearbyMerchantsRequestBody(
   filters: MerchantFilters,
   location: MerchantLocation,
   cursor?: string,
+  radiusMeters: number = NEARBY_DEFAULT_RADIUS_METERS,
 ): NearbyMerchantsRequest {
   const body: NearbyMerchantsRequest = {
     location: roundLocationTo100m(location),
-    radiusMeters: NEARBY_DEFAULT_RADIUS_METERS,
+    radiusMeters,
     limit: 20,
   };
 
@@ -51,12 +53,12 @@ export function useNearbyMerchantsList(
   location: MerchantLocation | null,
   options: UseNearbyMerchantsListOptions = {},
 ) {
-  const { enabled = true } = options;
+  const { enabled = true, radiusMeters = NEARBY_DEFAULT_RADIUS_METERS } = options;
   const roundedLocation = location ? roundLocationTo100m(location) : null;
   const isEnabled = enabled && roundedLocation !== null;
 
   return useInfiniteQuery<NearbyMerchantsResponse>({
-    queryKey: merchantKeys.nearby(filters, roundedLocation),
+    queryKey: merchantKeys.nearby(filters, roundedLocation, radiusMeters),
     initialPageParam: undefined as string | undefined,
     enabled: isEnabled,
     queryFn: ({ pageParam, signal }) => {
@@ -66,7 +68,7 @@ export function useNearbyMerchantsList(
       const cursor = typeof pageParam === 'string' ? pageParam : undefined;
       return apiClient.post('/merchants/nearby', {
         request: nearbyMerchantsRequestSchema,
-        body: toNearbyMerchantsRequestBody(filters, roundedLocation, cursor),
+        body: toNearbyMerchantsRequestBody(filters, roundedLocation, cursor, radiusMeters),
         response: nearbyMerchantsResponseSchema,
         signal,
       });

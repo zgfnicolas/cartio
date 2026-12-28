@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { problem } from '../../../test/api-responses';
 import { server } from '../../../test/msw-server';
 import { ApiError } from '../api/api-error';
-import { useNearbyMerchantsList } from './use-nearby-merchants-list';
+import { merchantKeys } from './merchant-keys';
+import { toNearbyMerchantsRequestBody, useNearbyMerchantsList } from './use-nearby-merchants-list';
 
 const merchantA = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -148,6 +149,39 @@ describe('useNearbyMerchantsList', () => {
         priceRange: [1, 3],
         tags: ['gluten_free', 'vegan'],
         cursor: 'page-2',
+      },
+    ]);
+  });
+
+  it('rnf09 manda radiusMeters personalizado en el body del POST y diferencia la clave de caché', async () => {
+    const seenUrls: string[] = [];
+    const seenBodies: unknown[] = [];
+
+    server.use(
+      http.post('*/api/v1/merchants/nearby', async ({ request }) => {
+        seenUrls.push(new URL(request.url).search);
+        seenBodies.push(await request.json());
+        return HttpResponse.json(
+          nearbyMerchantsResponseSchema.parse({ items: [merchantA], nextCursor: null }),
+        );
+      }),
+    );
+
+    const loc = { longitude: -58.834, latitude: -27.469 };
+    expect(merchantKeys.nearby({}, loc)).toEqual(merchantKeys.nearby({}, loc, 10_000));
+    expect(merchantKeys.nearby({}, loc, 2000)).not.toEqual(merchantKeys.nearby({}, loc, 10_000));
+    expect(toNearbyMerchantsRequestBody({}, loc, undefined, 2000).radiusMeters).toBe(2000);
+
+    const { result } = renderHook(() => useNearbyMerchantsList({}, loc, { radiusMeters: 2000 }), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(seenUrls).toEqual(['']);
+    expect(seenBodies).toEqual([
+      {
+        location: loc,
+        radiusMeters: 2000,
+        limit: 20,
       },
     ]);
   });
