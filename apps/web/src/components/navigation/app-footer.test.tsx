@@ -14,44 +14,63 @@ afterEach(() => {
 });
 
 describe('AppFooter', () => {
-  it('muestra la identidad, las 3 secciones de enlaces, el contacto y la aclaración del bootcamp', () => {
+  it('muestra las 4 columnas editoriales sin logo, wordmark ni leyenda del bootcamp', () => {
     render(<AppFooter pathname="/" audiences={visitorAudiences} />);
 
     const footer = screen.getByRole('contentinfo');
-    within(footer).getByRole('link', { name: 'Cartio, inicio' });
-    within(footer).getByText(
-      'Menús reales, sellos por visita con QR, reseñas verificadas y asistente de IA para comercios gastronómicos de tu barrio.',
-    );
+    expect(within(footer).queryByRole('link', { name: 'Cartio, inicio' })).toBeNull();
+    expect(within(footer).queryByText(/cartio/i)).toBeNull();
+    expect(within(footer).queryByText(/Bootcamp 5\.0/i)).toBeNull();
+    expect(within(footer).queryByText(/Corrientes capital/i)).toBeNull();
+
+    within(footer).getByText('¿Ya sabés qué comer hoy?');
+    within(footer).getByRole('link', { name: 'Explorar platos' });
+    within(footer).getByRole('link', { name: 'Preguntar a la IA' });
+    expect(within(footer).queryByRole('link', { name: 'Volver arriba' })).toBeNull();
+    expect(
+      within(footer).queryByText('Menús digitales, sellos con QR y reseñas verificadas.'),
+    ).toBeNull();
+
     within(footer).getByText('Explorar');
-    within(footer).getByText('Comercios y demo');
-    within(footer).getByText('Legal y contacto');
+    within(footer).getByText('Para comercios');
+    within(footer).getByText('Quiénes somos');
+    within(footer).getByText('Legal');
 
     within(footer).getByRole('link', { name: 'Comercios' });
+    within(footer).getByRole('link', { name: 'Platos' });
+    within(footer).getByRole('link', { name: 'Cómo funciona' });
     within(footer).getByRole('link', { name: 'Asistente de IA' });
+    within(footer).getByRole('link', { name: 'Sumá tu comercio' });
     within(footer).getByRole('link', { name: 'Ingresar' });
     within(footer).getByRole('link', { name: 'Crear cuenta' });
-    within(footer).getByRole('link', { name: 'Sumá tu comercio' });
-    within(footer).getByRole('link', { name: 'Términos y privacidad' });
+    within(footer).getByRole('link', { name: 'Sobre el proyecto' });
+    within(footer).getByRole('link', { name: 'Preguntas frecuentes' });
     within(footer).getByText('Contacto:');
     within(footer).getByRole('link', { name: privacyContactEmail });
-    within(footer).getByText(
-      'Cartio es un proyecto final del Bootcamp 5.0 by Devlights, sin fines comerciales.',
-    );
+    within(footer).getByRole('link', { name: 'Términos y privacidad' });
+    within(footer).getByRole('link', { name: 'Tus derechos (Ley 25.326)' });
+    within(footer).getByRole('link', { name: 'Datos y privacidad' });
   });
 
   it('los enlaces llevan a los destinos correctos y al email de contacto', () => {
     render(<AppFooter pathname="/perfil" audiences={visitorAudiences} />);
 
     const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByRole('link', { name: 'Cartio, inicio' }).getAttribute('href')).toBe(
-      routes.home,
-    );
     expect(within(footer).getByRole('link', { name: 'Comercios' }).getAttribute('href')).toBe(
       routes.home,
+    );
+    expect(within(footer).getByRole('link', { name: 'Platos' }).getAttribute('href')).toBe(
+      '/?mode=platos#explorar',
+    );
+    expect(within(footer).getByRole('link', { name: 'Cómo funciona' }).getAttribute('href')).toBe(
+      '/#como-funciona',
     );
     expect(within(footer).getByRole('link', { name: 'Asistente de IA' }).getAttribute('href')).toBe(
       routes.assistant,
     );
+    expect(
+      within(footer).getByRole('link', { name: 'Sumá tu comercio' }).getAttribute('href'),
+    ).toBe(routes.merchantOnboarding);
     expect(within(footer).getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(
       routes.login,
     );
@@ -59,17 +78,26 @@ describe('AppFooter', () => {
       routes.register,
     );
     expect(
-      within(footer).getByRole('link', { name: 'Sumá tu comercio' }).getAttribute('href'),
-    ).toBe(routes.merchantOnboarding);
+      within(footer).getByRole('link', { name: 'Sobre el proyecto' }).getAttribute('href'),
+    ).toBe(routes.about);
+    expect(
+      within(footer).getByRole('link', { name: 'Preguntas frecuentes' }).getAttribute('href'),
+    ).toBe(`${routes.about}#preguntas-frecuentes`);
     expect(
       within(footer).getByRole('link', { name: 'Términos y privacidad' }).getAttribute('href'),
     ).toBe(routes.terms);
+    expect(
+      within(footer).getByRole('link', { name: 'Tus derechos (Ley 25.326)' }).getAttribute('href'),
+    ).toBe(`${routes.terms}#derechos`);
+    expect(
+      within(footer).getByRole('link', { name: 'Datos y privacidad' }).getAttribute('href'),
+    ).toBe(`${routes.terms}#datos`);
     expect(
       within(footer).getByRole('link', { name: privacyContactEmail }).getAttribute('href'),
     ).toBe(`mailto:${privacyContactEmail}`);
   });
 
-  it('en los términos el enlace marca la página actual', () => {
+  it('en los términos y en quiénes somos el enlace marca la página actual', () => {
     const { rerender } = render(<AppFooter pathname={routes.terms} audiences={visitorAudiences} />);
 
     expect(
@@ -79,9 +107,17 @@ describe('AppFooter', () => {
       screen.getByRole('link', { name: privacyContactEmail }).hasAttribute('aria-current'),
     ).toBe(false);
 
+    rerender(<AppFooter pathname={routes.about} audiences={visitorAudiences} />);
+    expect(
+      screen.getByRole('link', { name: 'Sobre el proyecto' }).getAttribute('aria-current'),
+    ).toBe('page');
+
     rerender(<AppFooter pathname="/perfil" audiences={visitorAudiences} />);
     expect(
       screen.getByRole('link', { name: 'Términos y privacidad' }).hasAttribute('aria-current'),
+    ).toBe(false);
+    expect(
+      screen.getByRole('link', { name: 'Sobre el proyecto' }).hasAttribute('aria-current'),
     ).toBe(false);
   });
 
@@ -119,9 +155,12 @@ describe('AppFooter', () => {
     render(<AppFooter pathname="/" audiences={['admin']} />);
 
     expect(screen.getByRole('link', { name: 'Comercios' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Sobre el proyecto' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Términos y privacidad' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Asistente de IA' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Preguntar a la IA' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sumá tu comercio' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Ingresar' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).toBeNull();
   });
 });

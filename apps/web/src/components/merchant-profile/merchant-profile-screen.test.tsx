@@ -224,10 +224,10 @@ describe('MerchantProfileScreen', screenTimeout, () => {
       http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
     );
     const { container } = renderScreen();
-    expect(container.querySelector('[data-slot="skeleton"].h-37\\.5')).not.toBeNull();
+    expect(container.querySelector('[data-slot="skeleton"].h-44')).not.toBeNull();
     await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
     // Sin portada: el bloque de la misma altura con las iniciales.
-    const coverBlock = container.querySelector('.h-37\\.5');
+    const coverBlock = container.querySelector('.h-44');
     expect(coverBlock?.textContent).toBe('CS');
   });
 
@@ -435,9 +435,12 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     expect(
       within(article).getByText('Nuevo').querySelector('svg.lucide-badge-plus'),
     ).not.toBeNull();
-    // "Cerrado" en la línea de horarios lleva el candado en lugar del punto gris.
-    const closedStrong = within(article).getByText('Cerrado');
-    expect(closedStrong.parentElement?.querySelector('svg.lucide-lock')).not.toBeNull();
+    // "Cerrado" (en el badge del encabezado y en la línea de horarios) lleva el candado.
+    const closedLabels = within(article).getAllByText('Cerrado');
+    expect(closedLabels.length).toBeGreaterThanOrEqual(1);
+    for (const label of closedLabels) {
+      expect(label.parentElement?.querySelector('svg.lucide-lock')).not.toBeNull();
+    }
     within(article).getByText('Este comercio todavía no cargó sus horarios.');
     expect(screen.queryByRole('link', { name: /Llamar/ })).toBeNull();
     // Sin portada ni logo: iniciales en el bloque de la portada y en el círculo.

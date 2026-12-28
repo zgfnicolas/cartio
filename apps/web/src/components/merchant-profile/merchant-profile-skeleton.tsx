@@ -17,7 +17,7 @@ export function MerchantProfileSkeleton() {
         <Skeleton className="h-11 w-32" />
       </div>
 
-      <Skeleton className="h-37.5 w-full lg:h-60" />
+      <Skeleton className="h-44 w-full rounded-lg lg:h-68" />
 
       <div className="flex items-start gap-3">
         <Skeleton className="size-12 shrink-0 rounded-full lg:size-16" />
