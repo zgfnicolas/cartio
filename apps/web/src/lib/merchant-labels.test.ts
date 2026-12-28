@@ -5,6 +5,7 @@ import {
   PRICE_RANGE_REFERENCES,
   formatPriceRange,
   formatPriceRangeLabel,
+  formatPriceRangeShort,
   formatPriceRangeText,
 } from './merchant-labels';
 
@@ -32,6 +33,17 @@ describe('formatPriceRangeLabel', () => {
   it('el símbolo visible sigue siendo un $ por nivel', () => {
     expect(formatPriceRange(1)).toBe('$');
     expect(formatPriceRange(4)).toBe('$$$$');
+  });
+});
+
+describe('formatPriceRangeShort', () => {
+  it.each([
+    [1, 'Hasta $8.000'],
+    [2, 'Hasta $15.000'],
+    [3, 'Hasta $25.000'],
+    [4, 'Más de $25.000'],
+  ] as const)('el rango %i se muestra corto sin signos repetidos', (range, expected) => {
+    expect(formatPriceRangeShort(range)).toBe(expected);
   });
 });
 
