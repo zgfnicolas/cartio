@@ -5,12 +5,15 @@ import {
   Flag,
   Heart,
   House,
+  LayoutDashboard,
   MessageSquareText,
+  MonitorSmartphone,
   Plus,
   QrCode,
   ScanLine,
   Stamp,
   Store,
+  UserRound,
   Users,
   WalletCards,
   type LucideIcon,
@@ -366,6 +369,156 @@ export function topNavigationFor({
       kind: 'operational',
     });
   }
+
+  return items;
+}
+
+/** Destino unificado para el menú desplegable de cuenta (`AccountMenu`) y `/perfil`. */
+export type AccountAccessItem = {
+  id: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  current: boolean;
+  section: 'general' | 'operational' | 'security';
+};
+
+export type AccountAccessInput = {
+  role: ProfileResponse['role'] | undefined;
+  sessionRole: SessionRole | undefined;
+  emailVerified: boolean;
+  pathname: string;
+  includeProfileLink: boolean;
+};
+
+/**
+ * Fuente única de accesos, orden, nombres e íconos compartida entre `AccountMenu` y `/perfil`.
+ * Falla cerrado ante roles desconocidos (RN-27) y oculta `Mis reseñas` sin email verificado (RN-22).
+ */
+export function accountAccessItemsFor({
+  role,
+  sessionRole,
+  emailVerified,
+  pathname,
+  includeProfileLink,
+}: AccountAccessInput): AccountAccessItem[] {
+  const items: AccountAccessItem[] = [];
+
+  if (includeProfileLink) {
+    items.push({
+      id: 'profile',
+      label: 'Mi perfil',
+      href: routes.profile,
+      icon: UserRound,
+      current: pathname === routes.profile,
+      section: 'general',
+    });
+  }
+
+  // Fallo cerrado (RN-27): sin rol confirmado de `GET /me` o si llega `role: 'customer'` con
+  // `sessionRole: 'admin'`, solo quedan Perfil y Sesiones. Si `role === 'admin'`, manda sobre
+  // cualquier `sessionRole` operativo y solo ofrece gestión.
+  const hasContradiction = role === 'customer' && sessionRole === 'admin';
+
+  if (role && !hasContradiction) {
+    if (role === 'admin') {
+      items.push(
+        {
+          id: 'admin-merchants',
+          label: 'Panel comercios',
+          href: routes.adminMerchants,
+          icon: Store,
+          current: isCurrent(pathname, { href: routes.adminMerchants }),
+          section: 'operational',
+        },
+        {
+          id: 'admin-flags',
+          label: 'Denuncias',
+          href: routes.adminFlags,
+          icon: Flag,
+          current: isCurrent(pathname, { href: routes.adminFlags }),
+          section: 'operational',
+        },
+      );
+    } else if (role === 'customer') {
+      items.push(
+        {
+          id: 'my-qr',
+          label: 'Mi QR',
+          href: routes.myQr,
+          icon: QrCode,
+          current: isCurrent(pathname, { href: routes.myQr }),
+          section: 'general',
+        },
+        {
+          id: 'scan',
+          label: 'Escanear QR',
+          href: routes.scan,
+          icon: ScanLine,
+          current: isCurrent(pathname, { href: routes.scan }),
+          section: 'general',
+        },
+      );
+      if (emailVerified) {
+        items.push({
+          id: 'my-reviews',
+          label: 'Mis reseñas',
+          href: routes.myReviews,
+          icon: MessageSquareText,
+          current: isCurrent(pathname, { href: routes.myReviews }),
+          section: 'general',
+        });
+      }
+      items.push({
+        id: 'favorites',
+        label: 'Favoritos',
+        href: routes.favorites,
+        icon: Heart,
+        current: isCurrent(pathname, { href: routes.favorites }),
+        section: 'general',
+      });
+
+      // RN-22: membresías operativas solo con email verificado.
+      if (emailVerified && sessionRole === 'owner') {
+        items.push(
+          {
+            id: 'owner-panel',
+            label: 'Panel del dueño',
+            href: routes.ownerPanel,
+            icon: LayoutDashboard,
+            current: isCurrent(pathname, { href: routes.ownerPanel }),
+            section: 'operational',
+          },
+          {
+            id: 'cashier',
+            label: 'Modo caja',
+            href: routes.cashier,
+            icon: Store,
+            current: isCurrent(pathname, { href: routes.cashier }),
+            section: 'operational',
+          },
+        );
+      } else if (emailVerified && sessionRole === 'staff') {
+        items.push({
+          id: 'cashier',
+          label: 'Modo caja',
+          href: routes.cashier,
+          icon: Store,
+          current: isCurrent(pathname, { href: routes.cashier }),
+          section: 'operational',
+        });
+      }
+    }
+  }
+
+  items.push({
+    id: 'sessions',
+    label: 'Sesiones',
+    href: routes.sessions,
+    icon: MonitorSmartphone,
+    current: isCurrent(pathname, { href: routes.sessions }),
+    section: 'security',
+  });
 
   return items;
 }

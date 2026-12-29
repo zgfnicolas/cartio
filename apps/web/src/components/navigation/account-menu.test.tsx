@@ -38,7 +38,7 @@ describe('AccountMenu', () => {
       <div>
         <button type="button">Afuera</button>
         <AccountMenu
-          user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true }}
+          user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true, role: 'customer' }}
           current
           sessionRole="customer"
         />
@@ -97,7 +97,7 @@ describe('AccountMenu', () => {
     const user = userEvent.setup();
     render(
       <AccountMenu
-        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true, role: 'customer' }}
         current
         sessionRole="customer"
       />,
@@ -112,20 +112,22 @@ describe('AccountMenu', () => {
     );
   });
 
-  it('rn22 y rn27 falla cerrado sin sessionRole, oculta Mis reseñas sin verificar y muestra accesos de owner/staff/admin', async () => {
+  it('rn22 y rn27 falla cerrado sin role/sessionRole, oculta Mis reseñas sin verificar y muestra accesos de owner/staff/admin', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <AccountMenu user={{ name: 'Ana', photoUrl: null, emailVerified: false }} current={false} />,
     );
     await user.click(screen.getByRole('button', { name: 'Cuenta de Ana' }));
     expect(screen.queryByRole('link', { name: 'Mis reseñas' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Favoritos' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Escanear QR' })).toBeNull();
+    // Sin sessionRole no se renderiza RoleBadge.
+    expect(screen.queryByText(/Cliente|Dueño|Empleado|Admin/)).toBeNull();
 
     // Cliente sin email verificado: no ve Mis reseñas, sí Favoritos y Escanear QR.
     rerender(
       <AccountMenu
-        user={{ name: 'Ana', photoUrl: null, emailVerified: false }}
+        user={{ name: 'Ana', photoUrl: null, emailVerified: false, role: 'customer' }}
         current={false}
         sessionRole="customer"
       />,
@@ -134,14 +136,17 @@ describe('AccountMenu', () => {
     screen.getByRole('link', { name: 'Favoritos' });
     screen.getByRole('link', { name: 'Escanear QR' });
 
-    // Owner: ve Panel del dueño y Modo caja.
+    // Owner: ve RoleBadge sin subrayado debajo del nombre, Panel del dueño y Modo caja.
     rerender(
       <AccountMenu
-        user={{ name: 'Ana', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Ana', photoUrl: null, emailVerified: true, role: 'customer' }}
         current={false}
         sessionRole="owner"
       />,
     );
+    const ownerBadgeLink = screen.getByRole('link', { name: 'Dueño: ir al panel del dueño' });
+    expect(ownerBadgeLink.classList).toContain('no-underline');
+    screen.getByRole('link', { name: 'Mi QR' });
     screen.getByRole('link', { name: 'Mis reseñas' });
     expect(screen.getByRole('link', { name: 'Panel del dueño' }).getAttribute('href')).toBe(
       routes.ownerPanel,
@@ -149,11 +154,28 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('link', { name: 'Modo caja' }).getAttribute('href')).toBe(
       routes.cashier,
     );
+    await expectNoAxeViolations(container);
+
+    // Teclado ArrowDown/ArrowUp recorre los ítems del menú en modo owner.
+    const profileLink = screen.getByRole('link', { name: 'Mi perfil' });
+    const sessionsLink = screen.getByRole('link', { name: 'Sesiones' });
+    profileLink.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(sessionsLink);
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(profileLink);
+
+    // Hacer clic en RoleBadge cierra el menú desplegable.
+    await user.click(ownerBadgeLink);
+    expect(
+      screen.getByRole('button', { name: 'Cuenta de Ana' }).getAttribute('aria-expanded'),
+    ).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Cuenta de Ana' }));
 
     // Staff: solo Modo caja (sin Panel del dueño).
     rerender(
       <AccountMenu
-        user={{ name: 'Ana', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Ana', photoUrl: null, emailVerified: true, role: 'customer' }}
         current={false}
         sessionRole="staff"
       />,
@@ -164,7 +186,7 @@ describe('AccountMenu', () => {
     // Admin: sin enlaces de cliente, con Panel comercios y Denuncias.
     rerender(
       <AccountMenu
-        user={{ name: 'Admin', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Admin', photoUrl: null, emailVerified: true, role: 'admin' }}
         current={false}
         sessionRole="admin"
       />,
@@ -186,7 +208,7 @@ describe('AccountMenu', () => {
     server.use(http.post(apiUrl('/auth/logout'), () => problem(500, 'internal_error')));
     renderWithSession(
       <AccountMenu
-        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true, role: 'customer' }}
         current={false}
         sessionRole="customer"
       />,

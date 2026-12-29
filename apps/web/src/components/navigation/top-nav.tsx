@@ -1,11 +1,11 @@
 'use client';
 
+import type { ProfileResponse } from '@cartio/shared';
 import { ChevronDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
-import { RoleBadge } from '@/components/profile/role-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isDemoModeEnabled } from '@/lib/demo-mode';
@@ -26,6 +26,7 @@ export type TopNavUser = {
   name: string;
   photoUrl: string | null;
   emailVerified?: boolean | undefined;
+  role?: ProfileResponse['role'] | undefined;
 };
 
 export type TopNavProps = {
@@ -240,7 +241,7 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
     <>
       <header
         className={cn(
-          'sticky top-0 z-30 border-b-2 border-ink bg-cream transition-shadow',
+          'no-print sticky top-0 z-30 border-b-2 border-ink bg-cream transition-shadow',
           scrolled ? 'shadow-md' : 'shadow-sm',
         )}
       >
@@ -280,7 +281,6 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
           </nav>
 
           <div className="ml-auto hidden min-w-0 items-center gap-2 md:flex xl:order-3">
-            {account.kind === 'user' && user && sessionRole && <RoleBadge role={sessionRole} />}
             <AccountSlot
               account={account}
               user={user}

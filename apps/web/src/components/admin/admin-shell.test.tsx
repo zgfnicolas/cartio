@@ -8,7 +8,7 @@ vi.mock('@/lib/auth/use-current-user', () => ({
   useCurrentUser: () => ({ isError: false, data: { role: state.role, name: 'Ana' } }),
 }));
 
-it('restringe el panel a administradores', () => {
+it('restringe el panel a administradores y ofrece Volver a mi perfil sin logo duplicado', () => {
   state.role = 'customer';
   const view = render(
     <AdminShell>
@@ -24,4 +24,9 @@ it('restringe el panel a administradores', () => {
     </AdminShell>,
   );
   expect(screen.getByText('Datos administrativos')).toBeTruthy();
+  const profileLink = screen.getByRole('link', { name: 'Volver a mi perfil' });
+  expect(profileLink.getAttribute('href')).toBe('/perfil');
+  const aside = profileLink.closest('aside')!;
+  expect(aside.classList).toContain('no-print');
+  expect(aside.querySelector('a[href="/"]')).toBeNull();
 });

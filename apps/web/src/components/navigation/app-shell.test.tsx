@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useNavigationLock } from '@/lib/navigation/navigation-lock';
 import { cashierPath, routes } from '@/lib/routes';
 
 import { expectNoAxeViolations } from '../../../test/axe';
@@ -16,7 +18,7 @@ import {
   renderWithSession,
   sessionResponse,
 } from '../../../test/session';
-import { AppShell, hasNavigation, isFlowRoute } from './app-shell';
+import { AppShell, hasFooter, hasNavigation, isFlowRoute } from './app-shell';
 import { bottomNavOffsetClass } from './bottom-nav';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
@@ -162,7 +164,7 @@ describe('AppShell', () => {
     expect(within(bottom).getByRole('link', { name: 'Comercios', hidden: true })).toBeTruthy();
   });
 
-  it('no muestra navegación en el ingreso ni en los pasos de la cuenta', () => {
+  it('muestra TopNav global en ingreso, pasos de cuenta, caja y paneles, ocultando BottomNav y asistente', () => {
     for (const path of [
       '/ingresar',
       '/demo',
@@ -182,7 +184,11 @@ describe('AppShell', () => {
           </main>
         </AppShell>,
       );
-      expect(screen.queryByRole('navigation', { hidden: true }), path).toBeNull();
+      expect(screen.getByRole('banner', { hidden: true }), path).toBeTruthy();
+      expect(
+        screen.queryByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
+        path,
+      ).toBeNull();
       // El asistente (#269) tampoco: el ingreso, el Modo caja y el panel del dueño van de corrido.
       expect(screen.queryByRole('button', { name: 'Preguntar al asistente' }), path).toBeNull();
       expect(screen.getByRole('heading', { name: 'Contenido' })).toBeTruthy();
@@ -190,15 +196,78 @@ describe('AppShell', () => {
     }
   });
 
-  it('rn22 muestra el aviso de verificación debajo del encabezado, salvo donde la pantalla ya lo explica', async () => {
+  it('rn22 muestra el aviso de verificación debajo del encabezado, salvo donde la pantalla ya lo explica o en pasos de cuenta', async () => {
     const unverified = buildProfile({ emailVerified: false });
     const first = renderSignedInAt('/favoritos', unverified);
     await screen.findByRole('region', { name: 'Verificación del email' });
     first.unmount();
 
-    renderSignedInAt('/mi-qr', unverified);
+    const second = renderSignedInAt('/mi-qr', unverified);
     await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
     expect(screen.queryByRole('region', { name: 'Verificación del email' })).toBeNull();
+    second.unmount();
+
+    for (const authPath of [routes.login, routes.merchantOnboarding]) {
+      const view = renderSignedInAt(authPath, unverified);
+      await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
+      expect(screen.queryByRole('region', { name: 'Verificación del email' })).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('reserva bottomNavOffsetClass en /panel/:id y lo omite en /panel, /admin/comercios, /caja e /ingresar', () => {
+    const withOffset = renderAt('/panel/123');
+    const panelFrame = screen.getByRole('main').parentElement!.parentElement!;
+    expect(panelFrame.className).toContain(bottomNavOffsetClass);
+    withOffset.unmount();
+
+    for (const path of [routes.ownerPanel, '/admin/comercios', routes.cashier, routes.login]) {
+      const view = renderAt(path);
+      const frame = screen.getByRole('main').parentElement!.parentElement!;
+      expect(frame.className, path).not.toContain(bottomNavOffsetClass);
+      view.unmount();
+    }
+  });
+
+  it('con cliente autenticado oculta BottomNav y asistente en caja, paneles y pasos de cuenta', async () => {
+    for (const path of [routes.cashier, routes.ownerPanel, '/admin/comercios', routes.login]) {
+      const view = renderSignedInAt(path);
+      await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
+      expect(
+        screen.queryByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
+        path,
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Preguntar al asistente' }), path).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('rn07 en /caja/:id oculta TopNav mientras el bloqueo de navegación está activo', async () => {
+    function LockToggle() {
+      const { locked, setLocked } = useNavigationLock();
+      return (
+        <main>
+          <button type="button" onClick={() => setLocked(!locked)}>
+            {locked ? 'Desbloquear' : 'Bloquear'}
+          </button>
+        </main>
+      );
+    }
+
+    const user = userEvent.setup();
+    navigation.pathname = cashierPath('cafe-anden');
+    renderWithSession(
+      <AppShell>
+        <LockToggle />
+      </AppShell>,
+    );
+    await flushSession();
+
+    screen.getByRole('banner', { hidden: true });
+    await user.click(screen.getByRole('button', { name: 'Bloquear' }));
+    expect(screen.queryByRole('banner', { hidden: true })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Desbloquear' }));
+    screen.getByRole('banner', { hidden: true });
   });
 
   it.each(['/escanear', '/mi-qr'])(
@@ -271,30 +340,37 @@ describe('AppShell', () => {
     expect(frame.className).toContain(bottomNavOffsetClass);
   });
 
-  it('muestra el footer en las pantallas con navegación', async () => {
-    for (const path of ['/', '/comercios/cafe-anden', '/perfil', routes.terms]) {
+  it('muestra el footer en todas las pantallas salvo Modo caja y flujos de QR', async () => {
+    for (const path of [
+      '/',
+      '/comercios/cafe-anden',
+      '/perfil',
+      routes.terms,
+      routes.login,
+      routes.register,
+      routes.demo,
+      routes.merchantOnboarding,
+      routes.resetPassword,
+      routes.setPassword,
+      routes.verifyEmail,
+      routes.ownerPanel,
+      '/admin/comercios',
+    ]) {
       const { unmount } = renderAt(path);
       await flushSession();
 
+      const header = screen.getByRole('banner', { hidden: true });
       const footer = screen.getByRole('contentinfo');
+      expect(header.classList).toContain('no-print');
+      expect(footer.classList).toContain('no-print');
       const termsLink = within(footer).getByRole('link', { name: 'Términos y privacidad' });
       expect(termsLink.getAttribute('aria-current')).toBe(path === routes.terms ? 'page' : null);
       unmount();
     }
   });
 
-  it('no muestra el footer en el ingreso, los pasos de la cuenta ni el Modo caja', () => {
-    for (const path of [
-      routes.login,
-      routes.demo,
-      routes.merchantOnboarding,
-      routes.register,
-      routes.resetPassword,
-      routes.setPassword,
-      routes.verifyEmail,
-      routes.cashier,
-      cashierPath('cafe-anden'),
-    ]) {
+  it('no muestra el footer en el Modo caja ni en los flujos a pantalla completa', () => {
+    for (const path of [routes.cashier, cashierPath('cafe-anden')]) {
       navigation.pathname = path;
       const { unmount } = renderWithSession(
         <AppShell>
@@ -369,10 +445,13 @@ describe('AppShell: rol de la sesión (#369)', () => {
     return spy;
   }
 
-  it('el rol de las membresías llega a la barra: el dueño tiene el acceso al panel', async () => {
+  it('el rol de las membresías llega a AccountMenu: el dueño tiene el acceso al panel', async () => {
+    const user = userEvent.setup();
     spyMemberships([{ role: 'owner' }]);
     renderSignedInAt('/');
 
+    const trigger = await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
+    await user.click(trigger);
     const link = await screen.findByRole('link', {
       name: 'Dueño: ir al panel del dueño',
       hidden: true,
@@ -380,18 +459,24 @@ describe('AppShell: rol de la sesión (#369)', () => {
     expect(link.getAttribute('href')).toBe('/panel');
   });
 
-  it('rn27 el admin se etiqueta como Admin y no se le piden las membresías', async () => {
+  it('rn27 el admin se etiqueta como Admin dentro de AccountMenu y no se le piden las membresías', async () => {
+    const user = userEvent.setup();
     const spy = spyMemberships();
     renderSignedInAt('/', buildProfile({ role: 'admin' }));
 
+    const trigger = await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
+    await user.click(trigger);
     expect(await screen.findByText('Admin')).toBeTruthy();
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('rn22 a un cliente sin verificar no se le piden las membresías', async () => {
+  it('rn22 a un cliente sin verificar no se le piden las membresías y se etiqueta como Cliente', async () => {
+    const user = userEvent.setup();
     const spy = spyMemberships();
     renderSignedInAt('/', buildProfile({ emailVerified: false }));
 
+    const trigger = await screen.findByRole('button', { name: 'Cuenta de Ana', hidden: true });
+    await user.click(trigger);
     expect(await screen.findByText('Cliente')).toBeTruthy();
     expect(spy).not.toHaveBeenCalled();
   });
@@ -408,13 +493,27 @@ describe('isFlowRoute', () => {
   });
 });
 
-describe('hasNavigation', () => {
-  it('es falso solo en las rutas de ingreso y de cuentas', () => {
+describe('hasNavigation y hasFooter', () => {
+  it('TopNav es global en todas las rutas y el footer solo se omite en caja y flujos de QR', () => {
     expect(hasNavigation('/')).toBe(true);
     expect(hasNavigation('/perfil')).toBe(true);
     expect(hasNavigation('/comercios/cafe-anden')).toBe(true);
-    expect(hasNavigation('/ingresar')).toBe(false);
-    expect(hasNavigation('/sumar-comercio')).toBe(false);
-    expect(hasNavigation('/verificar-email')).toBe(false);
+    expect(hasNavigation('/ingresar')).toBe(true);
+    expect(hasNavigation('/sumar-comercio')).toBe(true);
+    expect(hasNavigation('/verificar-email')).toBe(true);
+    expect(hasNavigation('/caja')).toBe(true);
+    expect(hasNavigation('/panel')).toBe(true);
+
+    expect(hasFooter('/')).toBe(true);
+    expect(hasFooter('/ingresar')).toBe(true);
+    expect(hasFooter('/panel')).toBe(true);
+    expect(hasFooter('/admin/comercios')).toBe(true);
+    expect(hasFooter('/caja')).toBe(false);
+    expect(hasFooter('/caja/cafe-anden')).toBe(false);
+    expect(hasFooter('/caja/id/detalle')).toBe(false);
+    expect(hasFooter('/cajaa')).toBe(true);
+    expect(hasFooter('/escanear')).toBe(false);
+    expect(hasFooter('/escanear/paso')).toBe(false);
+    expect(hasFooter('/mi-qr')).toBe(false);
   });
 });

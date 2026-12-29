@@ -66,6 +66,21 @@
 
   /* Lo que ocupa la barra inferior del celular: 60 px, el borde y la zona segura de la PWA. */
   --bottom-nav-offset: calc(3.875rem + env(safe-area-inset-bottom));
+
+  /* Alto de TopNav: 1 fila en celular (~60 px), 2 filas entre md y xl (~116 px), 1 fila desde xl (72 px). */
+  --top-nav-height: 3.75rem;
+}
+
+@media (width >= 48rem) and (width < 80rem) {
+  :root {
+    --top-nav-height: 7.25rem;
+  }
+}
+
+@media (width >= 80rem) {
+  :root {
+    --top-nav-height: 4.5rem;
+  }
 }
 
 /*

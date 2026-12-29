@@ -26,7 +26,7 @@ export function AppFooter({ pathname, audiences }: AppFooterProps) {
   );
 
   return (
-    <footer className="overflow-x-clip bg-ink text-cream">
+    <footer className="no-print overflow-x-clip bg-ink text-cream">
       <TicketDivider variant="checker-orange" className="border-t-0" />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 pt-12 pb-12">

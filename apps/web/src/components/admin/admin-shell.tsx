@@ -1,5 +1,6 @@
 'use client';
 
+import { UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -39,7 +40,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const items = panelItems(adminPanelDestinations, pathname);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-cream md:flex-row">
+    <div className="flex flex-1 flex-col bg-cream md:flex-row">
       <div className="hidden md:flex">
         <SideNav
           title="Administración"
@@ -48,9 +49,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           footer={
             <Link
               href="/perfil"
-              className="flex min-h-11 items-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
+              className="flex min-h-11 items-center gap-2.5 rounded-md border-2 border-line-muted bg-cream px-3 py-2 font-sans text-sm font-semibold text-ink no-underline transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
-              Volver a mi perfil
+              <UserRound aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+              <span>Volver a mi perfil</span>
             </Link>
           }
         />
@@ -68,7 +70,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               'inline-flex min-h-11 items-center rounded-md border-2 px-3.5 font-sans text-sm font-semibold text-ink transition-colors',
               item.current
                 ? 'border-ink bg-orange-soft shadow-sm'
-                : 'border-ink/20 bg-paper hover:bg-sunken',
+                : 'border-line-muted bg-paper hover:border-ink hover:bg-sunken',
             )}
           >
             {item.label}

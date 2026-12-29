@@ -175,3 +175,53 @@ it('envía solo los cambios y conserva abierto el diálogo ante un error de tran
   await user.click(within(reactivate).getByRole('button', { name: 'Confirmar' }));
   expect(await screen.findByRole('button', { name: /Desactivar Café/ })).toBeTruthy();
 }, 15000);
+
+it('muestra rango de precios en pesos y esqueleto accesible mientras carga el detalle', async () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const gate = Promise.withResolvers<void>();
+  server.use(
+    http.get(apiUrl(`/admin/merchants/${id}`), async () => {
+      await gate.promise;
+      return HttpResponse.json({
+        id,
+        slug: 'cafe',
+        name: 'Café',
+        typeSlug: 'cafe',
+        description: null,
+        address: 'Junín 123',
+        location: { latitude: -27.47, longitude: -58.83 },
+        phone: null,
+        whatsapp: null,
+        socialLinks: {},
+        priceRange: 2,
+        services: [],
+        paymentMethods: [],
+        logoUrl: null,
+        coverUrl: null,
+        openingHours: [{ dayOfWeek: 1, opensAt: '09:00', closesAt: '18:00' }],
+        active: true,
+        stampExpirationDays: 180,
+        owner: null,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      });
+    }),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token');
+  tab.hint.set();
+  renderWithSession(<AdminMerchantForm merchantId={id} />, tab);
+
+  const status = screen.getByRole('status');
+  expect(status.getAttribute('aria-busy')).toBe('true');
+  expect(within(status).getByText('Cargando comercio…').classList).toContain('sr-only');
+
+  gate.resolve();
+  const priceSelect = await screen.findByLabelText<HTMLSelectElement>('Rango de precios');
+  expect([...priceSelect.options].map((option) => option.textContent)).toEqual([
+    'Hasta $8.000 por persona',
+    'Hasta $15.000 por persona',
+    'Hasta $25.000 por persona',
+    'Más de $25.000 por persona',
+  ]);
+});

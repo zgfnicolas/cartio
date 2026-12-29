@@ -4,33 +4,36 @@ import type { ReactNode } from 'react';
 import type { NavigationItem } from '@/lib/navigation/destinations';
 import { cn } from '@/lib/utils';
 
-import { BrandLink } from './brand-link';
-
 export type SideNavProps = {
-  /** "Panel del dueño" o "Administración": también nombra la navegación. */
+  /** "Panel del dueño" o "Administración": nombra la navegación. */
   title: string;
-  /** El comercio del dueño o "<nombre> · admin". */
+  /** Encabezado personalizado (por ejemplo logo y nombre del comercio). */
+  header?: ReactNode;
+  /** Subtítulo opcional si no se pasa `header` (por ejemplo "<nombre>" en admin). */
   subtitle?: string;
   items: NavigationItem[];
-  /** Al pie: "Abrir Modo caja" o la aclaración del administrador. */
+  /** Al pie: "Abrir Modo caja", accesos de salida o la aclaración del administrador. */
   footer?: ReactNode;
 };
 
 /**
  * Panel lateral del dueño y del administrador (docs/screens.md › Navegación): columna `paper` de
- * 250 px con el actual en `orange-soft`, borde y sombra. En el celular lo reemplaza la barra inferior del
- * panel.
+ * 256 px fija debajo de `TopNav` con el destino actual en `orange-soft`, borde y sombra.
+ * En el celular lo reemplaza la barra inferior del panel.
  */
-export function SideNav({ title, subtitle, items, footer }: SideNavProps) {
+export function SideNav({ title, header, subtitle, items, footer }: SideNavProps) {
   return (
-    <aside className="sticky top-0 flex h-dvh w-62.5 shrink-0 flex-col gap-5 overflow-y-auto border-r-2 border-ink bg-paper p-4">
-      <BrandLink />
-      <div className="flex flex-col gap-0.5 rounded-md border-2 border-ink/15 bg-sunken p-3">
-        {subtitle !== undefined && (
-          <p className="truncate font-display text-sm font-bold text-ink">{subtitle}</p>
-        )}
-        <p className="font-mono text-xs font-medium text-ink-muted">{title}</p>
-      </div>
+    <aside className="no-print sticky top-(--top-nav-height) flex h-[calc(100dvh-var(--top-nav-height))] w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r-2 border-ink bg-paper p-4">
+      {header !== undefined ? (
+        header
+      ) : (
+        <div className="flex flex-col gap-0.5 rounded-md border-2 border-line-muted bg-sunken p-3">
+          {subtitle !== undefined && (
+            <p className="truncate font-display text-sm font-bold text-ink">{subtitle}</p>
+          )}
+          <p className="font-mono text-xs font-medium text-ink-muted">{title}</p>
+        </div>
+      )}
       <nav aria-label={title}>
         <ul className="flex flex-col gap-1.5">
           {items.map(({ id, href, label, icon: Icon, current }) => (

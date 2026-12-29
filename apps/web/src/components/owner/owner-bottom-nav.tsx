@@ -1,6 +1,6 @@
 'use client';
 
-import { Ellipsis, QrCode } from 'lucide-react';
+import { ArrowLeftRight, Ellipsis, QrCode, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -40,8 +40,13 @@ export function OwnerBottomNav({
     { id: 'owner-cashier', label: 'Caja', href: cashierPath(merchantId), icon: QrCode },
   ].flatMap((item) => (item ? [{ current: false, ...item }] : []));
   const exits = [
-    { id: 'switch-merchant', label: 'Cambiar de comercio', href: routes.ownerPanel },
-    { id: 'profile', label: 'Volver a mi perfil', href: routes.profile },
+    {
+      id: 'switch-merchant',
+      label: 'Cambiar de comercio',
+      href: routes.ownerPanel,
+      icon: ArrowLeftRight,
+    },
+    { id: 'profile', label: 'Volver a mi perfil', href: routes.profile, icon: UserRound },
   ];
 
   return (
@@ -82,14 +87,15 @@ export function OwnerBottomNav({
             ))}
           </ul>
           <ul className="mt-2 flex flex-col gap-2 border-t-2 border-line-muted pt-2">
-            {exits.map((link) => (
-              <li key={link.id}>
+            {exits.map(({ id, href, label, icon: Icon }) => (
+              <li key={id}>
                 <Link
-                  href={link.href}
-                  className="flex min-h-11 items-center px-3 font-semibold"
+                  href={href}
+                  className="flex min-h-11 items-center gap-3 rounded-md border-2 border-line-muted bg-cream px-3 font-sans text-sm font-semibold text-ink no-underline transition-colors hover:border-ink hover:bg-sunken"
                   onClick={() => setOpen(false)}
                 >
-                  {link.label}
+                  <Icon aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
+                  <span>{label}</span>
                 </Link>
               </li>
             ))}

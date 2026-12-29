@@ -1,18 +1,23 @@
 'use client';
 
+import { ArrowLeftRight, QrCode, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { bottomNavOffsetClass } from '@/components/navigation/bottom-nav';
+import { MerchantLogo } from '@/components/merchants/merchant-logo';
 import { SideNav } from '@/components/navigation/side-nav';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { ownerPanelDestinations, panelItems } from '@/lib/navigation/destinations';
+import { useOwnerProfile } from '@/lib/owner/use-owner-profile';
 import { cashierPath, routes } from '@/lib/routes';
-import { cn } from '@/lib/utils';
 
 import { OwnerAccess } from './owner-access';
 import { OwnerBottomNav } from './owner-bottom-nav';
+
+const secondaryNavLinkClass =
+  'flex min-h-11 items-center gap-2.5 rounded-md border-2 border-line-muted bg-cream px-3 py-2 font-sans text-sm font-semibold text-ink no-underline transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
 
 /**
  * Panel del dueño de un comercio (docs/screens.md › Navegación): el panel lateral (en el celular, la
@@ -32,57 +37,110 @@ export function OwnerPanelShell({
     <OwnerAccess>
       {(owned) => {
         const merchant = owned.find((item) => item.merchantId === merchantId.toLowerCase());
-        if (!merchant?.active)
+        if (!merchant?.active) {
           return (
-            <main className="flex flex-col items-start gap-3 p-6">
-              <p>
-                {merchant ? 'Este comercio está desactivado.' : 'No tenés acceso a este comercio.'}
-              </p>
-              <Link href={routes.ownerPanel}>Ver mis comercios</Link>
-            </main>
-          );
-
-        const items = panelItems(ownerPanelDestinations(merchantId), pathname);
-
-        return (
-          <div className={cn('flex min-h-dvh flex-col md:flex-row', bottomNavOffsetClass)}>
-            <div className="hidden md:flex">
-              <SideNav
-                title="Panel del dueño"
-                subtitle={merchant.name}
-                items={items}
-                footer={
-                  <>
-                    <Button asChild variant="secondary">
-                      <Link href={cashierPath(merchantId)}>Abrir Modo caja</Link>
-                    </Button>
-                    <Link
-                      href={routes.ownerPanel}
-                      className="flex min-h-11 items-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
-                    >
-                      Cambiar de comercio
-                    </Link>
-                    <Link
-                      href={routes.profile}
-                      className="flex min-h-11 items-center font-sans text-sm font-semibold text-blue underline underline-offset-4"
-                    >
-                      Volver a mi perfil
-                    </Link>
-                  </>
+            <main className="mx-auto flex flex-1 w-full max-w-2xl flex-col items-start gap-4 px-4 py-8">
+              <Banner
+                tone="warning"
+                announce={false}
+                title={
+                  merchant ? 'Este comercio está desactivado.' : 'No tenés acceso a este comercio.'
                 }
               />
-            </div>
-            <header className="no-print border-b-2 border-ink bg-paper px-4 py-3 shadow-sm md:hidden">
-              <p className="font-display text-xl font-extrabold text-ink">{merchant.name}</p>
-              <p className="font-mono text-xs text-ink-muted">Panel del dueño</p>
-            </header>
-            <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 lg:px-8 lg:py-7">
-              {children}
+              <Button asChild variant="secondary">
+                <Link href={routes.ownerPanel}>Ver mis comercios</Link>
+              </Button>
             </main>
-            <OwnerBottomNav merchantId={merchantId} items={items} />
-          </div>
+          );
+        }
+
+        return (
+          <OwnerMerchantWorkspace
+            merchantId={merchantId}
+            merchantName={merchant.name}
+            pathname={pathname}
+          >
+            {children}
+          </OwnerMerchantWorkspace>
         );
       }}
     </OwnerAccess>
+  );
+}
+
+/**
+ * Se monta únicamente después de verificar que la persona es dueña y el comercio está activo
+ * (`RN-21`, `RN-24`), evitando disparar `GET /owner-profile` en accesos rechazados.
+ */
+function OwnerMerchantWorkspace({
+  merchantId,
+  merchantName,
+  pathname,
+  children,
+}: {
+  merchantId: string;
+  merchantName: string;
+  pathname: string;
+  children: ReactNode;
+}) {
+  const { profile } = useOwnerProfile(merchantId);
+  const logoUrl = profile.data?.logoUrl ?? null;
+  const items = panelItems(ownerPanelDestinations(merchantId), pathname);
+
+  return (
+    <div className="flex flex-1 flex-col md:flex-row">
+      <div className="hidden md:flex">
+        <SideNav
+          title="Panel del dueño"
+          header={
+            <div className="flex items-center gap-3 rounded-md border-2 border-ink bg-cream p-3 shadow-sm">
+              <MerchantLogo
+                merchant={{ id: merchantId, name: merchantName, logoUrl }}
+                className="size-11"
+              />
+              <p className="min-w-0 flex-1 font-display text-base leading-snug font-extrabold wrap-break-word text-ink">
+                {merchantName}
+              </p>
+            </div>
+          }
+          items={items}
+          footer={
+            <>
+              <Button asChild variant="secondary" className="w-full justify-start">
+                <Link href={cashierPath(merchantId)}>
+                  <QrCode aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Abrir Modo caja</span>
+                </Link>
+              </Button>
+              <Link href={routes.ownerPanel} className={secondaryNavLinkClass}>
+                <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                <span>Cambiar de comercio</span>
+              </Link>
+              <Link href={routes.profile} className={secondaryNavLinkClass}>
+                <UserRound aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                <span>Volver a mi perfil</span>
+              </Link>
+            </>
+          }
+        />
+      </div>
+      <div
+        role="region"
+        aria-label="Comercio activo"
+        className="no-print flex items-center gap-3 border-b-2 border-ink bg-paper px-4 py-3 shadow-sm md:hidden"
+      >
+        <MerchantLogo
+          merchant={{ id: merchantId, name: merchantName, logoUrl }}
+          className="size-9"
+        />
+        <p className="min-w-0 flex-1 truncate font-display text-lg font-extrabold text-ink">
+          {merchantName}
+        </p>
+      </div>
+      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 lg:px-8 lg:py-7">
+        {children}
+      </main>
+      <OwnerBottomNav merchantId={merchantId} items={items} />
+    </div>
   );
 }

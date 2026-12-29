@@ -235,7 +235,7 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="flex flex-col items-start gap-2 rounded-md border-2 border-line-muted bg-sunken p-3">
+        <div className="flex flex-col items-start gap-2">
           {canUseGps ? (
             <>
               <Button

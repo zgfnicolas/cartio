@@ -15,13 +15,19 @@ import type {
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useCashierCheckout } from '@/lib/cashier/use-cashier-checkout';
 import { MerchantQrCharge } from './merchant-qr-charge';
 
 const CameraScanner = dynamic(() => import('@/components/stamps/qr-camera-scanner'), {
   ssr: false,
-  loading: () => <p role="status">Cargando lector de QR…</p>,
+  loading: () => (
+    <div role="status" aria-busy="true" className="flex flex-col gap-2">
+      <span className="sr-only">Cargando lector de QR…</span>
+      <Skeleton className="h-64 w-full rounded-md" />
+    </div>
+  ),
 });
 
 type Intent = { token: string; firstName: string; idempotencyKey: string };
