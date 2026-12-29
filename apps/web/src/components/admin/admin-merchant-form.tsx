@@ -14,9 +14,17 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { AdminMerchantActions } from './admin-merchant-actions';
-import { accessDenied } from '@/lib/owner/access-denied';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
+import { MERCHANT_PRICE_RANGES, formatPriceRangeText } from '@/lib/merchant-labels';
+import { accessDenied } from '@/lib/owner/access-denied';
+import { cn } from '@/lib/utils';
 
 type Values = {
   name: string;
@@ -77,12 +85,23 @@ export function AdminMerchantForm({ merchantId }: { merchantId?: string }) {
         signal,
       }),
   });
-  if (merchantId && detail.isPending) return <p role="status">Cargando comercio…</p>;
+  if (merchantId && detail.isPending)
+    return (
+      <div role="status" aria-busy="true" className="flex max-w-2xl flex-col gap-4">
+        <span className="sr-only">Cargando comercio…</span>
+        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-32 w-full rounded-md" />
+      </div>
+    );
   if (merchantId && (!detail.data || (detail.isError && accessDenied(detail.error))))
     return (
-      <div role="alert">
-        No pudimos cargar el comercio.{' '}
-        <button onClick={() => void detail.refetch()}>Reintentar</button>
+      <div className="flex flex-col items-start gap-3">
+        <Banner tone="error" title="No pudimos cargar el comercio." />
+        <Button variant="secondary" onClick={() => void detail.refetch()}>
+          Reintentar
+        </Button>
       </div>
     );
   return <Form key={merchantId ?? 'new'} initial={detail.data} />;
@@ -200,29 +219,45 @@ function Form({ initial }: { initial: AdminMerchantDetail | undefined }) {
           : error.message,
       ),
   });
-  const inputClass = 'block w-full rounded border-2 p-2';
+  const inputClass =
+    'min-h-11 block w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted';
+  const labelClass = 'flex flex-col gap-1.5 font-sans text-sm font-semibold text-ink';
   const invalid = (field: string) =>
     problems.some((problem) => problem.field === field)
       ? { 'aria-invalid': true as const, 'aria-describedby': 'admin-form-error' }
       : {};
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <h1 className="font-display text-3xl font-bold">
-        {initial ? 'Administrar comercio' : 'Nuevo comercio'}
-      </h1>
-      <Link href="/admin/comercios">Volver a comercios</Link>
+    <div className="flex max-w-2xl flex-col gap-5">
+      <PageHeader
+        title={initial ? 'Administrar comercio' : 'Nuevo comercio'}
+        actions={
+          <Button asChild variant="secondary">
+            <Link href="/admin/comercios">Volver a comercios</Link>
+          </Button>
+        }
+      />
       {message && (
-        <div id="admin-form-error" role={save.isError ? 'alert' : 'status'}>
-          <p>
+        <div
+          id="admin-form-error"
+          role={save.isError ? 'alert' : 'status'}
+          className={cn(
+            'flex flex-col gap-2 rounded-md border-2 border-ink p-3.5 shadow-sm',
+            save.isError ? 'bg-orange-soft text-ink' : 'bg-blue-soft text-ink',
+          )}
+        >
+          <p className="font-sans text-sm font-semibold">
             {problems.length
               ? `Revisá ${problems.length} ${problems.length === 1 ? 'dato' : 'datos'}.`
               : message}
           </p>
           {problems.length > 0 && (
-            <ul>
+            <ul className="flex flex-col gap-1 text-sm">
               {problems.map((problem) => (
                 <li key={problem.field}>
-                  <a className="underline" href={`#admin-${problem.field}`}>
+                  <a
+                    className="font-semibold text-blue underline underline-offset-2"
+                    href={`#admin-${problem.field}`}
+                  >
                     {problem.label}: {problem.message}
                   </a>
                 </li>
@@ -231,196 +266,206 @@ function Form({ initial }: { initial: AdminMerchantDetail | undefined }) {
           )}
         </div>
       )}
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(event) => {
-          void handleSubmit((values) => {
-            setMessage('');
-            setProblems([]);
-            save.mutate(values);
-          })(event);
-        }}
-      >
-        <fieldset disabled={save.isPending || created} className="flex flex-col gap-4">
-          <label>
-            Nombre
-            <input
-              id="admin-name"
-              className={inputClass}
-              required
-              {...invalid('name')}
-              {...register('name')}
-            />
-          </label>
-          <label>
-            Tipo
-            <select
-              id="admin-typeSlug"
-              className={inputClass}
-              {...invalid('typeSlug')}
-              {...register('typeSlug')}
-            >
-              {types.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Dirección
-            <input
-              className={inputClass}
-              id="admin-address"
-              required
-              {...invalid('address')}
-              {...register('address')}
-            />
-          </label>
-          <label>
-            Latitud
-            <input
-              className={inputClass}
-              id="admin-latitude"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              required
-              {...invalid('latitude')}
-              {...register('latitude', { valueAsNumber: true })}
-            />
-          </label>
-          <label>
-            Longitud
-            <input
-              className={inputClass}
-              id="admin-longitude"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              required
-              {...invalid('longitude')}
-              {...register('longitude', { valueAsNumber: true })}
-            />
-          </label>
-          <label>
-            Rango de precios
-            <select
-              className={inputClass}
-              id="admin-priceRange"
-              {...invalid('priceRange')}
-              {...register('priceRange', { valueAsNumber: true })}
-            >
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {'$'.repeat(n)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!initial && (
-            <>
-              <label>
-                Email del dueño
+      <Card>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(event) => {
+            void handleSubmit((values) => {
+              setMessage('');
+              setProblems([]);
+              save.mutate(values);
+            })(event);
+          }}
+        >
+          <fieldset disabled={save.isPending || created} className="flex flex-col gap-4">
+            <label className={labelClass}>
+              Nombre
+              <input
+                id="admin-name"
+                className={inputClass}
+                required
+                {...invalid('name')}
+                {...register('name')}
+              />
+            </label>
+            <label className={labelClass}>
+              Tipo
+              <select
+                id="admin-typeSlug"
+                className={inputClass}
+                {...invalid('typeSlug')}
+                {...register('typeSlug')}
+              >
+                {types.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={labelClass}>
+              Dirección
+              <input
+                className={inputClass}
+                id="admin-address"
+                required
+                {...invalid('address')}
+                {...register('address')}
+              />
+            </label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className={labelClass}>
+                Latitud
                 <input
-                  className={inputClass}
-                  id="admin-ownerEmail"
-                  type="email"
+                  className={cn(inputClass, 'font-mono')}
+                  id="admin-latitude"
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
                   required
-                  {...invalid('ownerEmail')}
-                  {...register('ownerEmail')}
+                  {...invalid('latitude')}
+                  {...register('latitude', { valueAsNumber: true })}
                 />
               </label>
-              <p>Si hace falta crear la cuenta, se intentará enviar un enlace de bienvenida.</p>
-            </>
-          )}
-          <fieldset
-            id="admin-openingHours"
-            tabIndex={-1}
-            className="flex flex-col gap-3"
-            aria-describedby={
-              problems.some((problem) => problem.field === 'openingHours')
-                ? 'admin-form-error'
-                : undefined
-            }
-          >
-            <legend>Horarios</legend>
-            {hours.fields.map((field, index) => (
-              <div key={field.id} className="flex flex-wrap gap-2">
-                <label>
-                  Día
-                  <select
-                    className={inputClass}
-                    aria-label={`Día de la franja ${index + 1}`}
-                    {...register(`openingHours.${index}.dayOfWeek`, { valueAsNumber: true })}
-                  >
-                    {days.map((day, n) => (
-                      <option key={day} value={n}>
-                        {day}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Abre
+              <label className={labelClass}>
+                Longitud
+                <input
+                  className={cn(inputClass, 'font-mono')}
+                  id="admin-longitude"
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  required
+                  {...invalid('longitude')}
+                  {...register('longitude', { valueAsNumber: true })}
+                />
+              </label>
+            </div>
+            <label className={labelClass}>
+              Rango de precios
+              <select
+                className={inputClass}
+                id="admin-priceRange"
+                {...invalid('priceRange')}
+                {...register('priceRange', { valueAsNumber: true })}
+              >
+                {MERCHANT_PRICE_RANGES.map((n) => (
+                  <option key={n} value={n}>
+                    {formatPriceRangeText(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!initial && (
+              <>
+                <label className={labelClass}>
+                  Email del dueño
                   <input
                     className={inputClass}
-                    type="time"
-                    aria-label={`Apertura de la franja ${index + 1}`}
+                    id="admin-ownerEmail"
+                    type="email"
                     required
-                    {...register(`openingHours.${index}.opensAt`)}
+                    {...invalid('ownerEmail')}
+                    {...register('ownerEmail')}
                   />
                 </label>
-                <label>
-                  Cierra
-                  <input
-                    className={inputClass}
-                    type="time"
-                    aria-label={`Cierre de la franja ${index + 1}`}
-                    required
-                    {...register(`openingHours.${index}.closesAt`)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="min-h-11"
-                  aria-label={`Quitar franja ${index + 1}`}
-                  onClick={() => hours.remove(index)}
-                >
-                  Quitar franja
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="min-h-11"
-              onClick={() => hours.append({ dayOfWeek: 1, opensAt: '09:00', closesAt: '18:00' })}
+                <p className="text-sm text-ink-muted">
+                  Si hace falta crear la cuenta, se intentará enviar un enlace de bienvenida.
+                </p>
+              </>
+            )}
+            <fieldset
+              id="admin-openingHours"
+              tabIndex={-1}
+              className="flex flex-col gap-3 rounded-md border-2 border-line-muted bg-sunken p-3.5"
+              aria-describedby={
+                problems.some((problem) => problem.field === 'openingHours')
+                  ? 'admin-form-error'
+                  : undefined
+              }
             >
-              Agregar franja
-            </button>
+              <legend className="px-1 font-display text-base font-bold text-ink">Horarios</legend>
+              {hours.fields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="flex flex-wrap items-end gap-2 rounded-sm border-2 border-line-muted bg-paper p-2.5"
+                >
+                  <label className="flex min-w-32 flex-1 flex-col gap-1 font-sans text-xs font-semibold text-ink-muted">
+                    Día
+                    <select
+                      className={inputClass}
+                      aria-label={`Día de la franja ${index + 1}`}
+                      {...register(`openingHours.${index}.dayOfWeek`, { valueAsNumber: true })}
+                    >
+                      {days.map((day, n) => (
+                        <option key={day} value={n}>
+                          {day}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex min-w-28 flex-1 flex-col gap-1 font-sans text-xs font-semibold text-ink-muted">
+                    Abre
+                    <input
+                      className={cn(inputClass, 'font-mono')}
+                      type="time"
+                      aria-label={`Apertura de la franja ${index + 1}`}
+                      required
+                      {...register(`openingHours.${index}.opensAt`)}
+                    />
+                  </label>
+                  <label className="flex min-w-28 flex-1 flex-col gap-1 font-sans text-xs font-semibold text-ink-muted">
+                    Cierra
+                    <input
+                      className={cn(inputClass, 'font-mono')}
+                      type="time"
+                      aria-label={`Cierre de la franja ${index + 1}`}
+                      required
+                      {...register(`openingHours.${index}.closesAt`)}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={`Quitar franja ${index + 1}`}
+                    onClick={() => hours.remove(index)}
+                  >
+                    Quitar franja
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="secondary"
+                className="self-start"
+                onClick={() => hours.append({ dayOfWeek: 1, opensAt: '09:00', closesAt: '18:00' })}
+              >
+                Agregar franja
+              </Button>
+            </fieldset>
+            <Button type="submit" className="self-start" disabled={save.isPending || created}>
+              {save.isPending ? 'Guardando…' : 'Guardar'}
+            </Button>
           </fieldset>
-          <button
-            className="rounded border-2 p-2"
-            disabled={save.isPending || created}
-            type="submit"
-          >
-            {save.isPending ? 'Guardando…' : 'Guardar'}
-          </button>
-        </fieldset>
-      </form>
+        </form>
+      </Card>
       {initial && (
-        <section className="flex flex-col items-start gap-3">
-          <h2 className="font-bold">Estado y dueño</h2>
-          <p>
-            Dueño actual:{' '}
-            {initial.owner ? `${initial.owner.name} · ${initial.owner.email}` : 'Sin dueño'}
-          </p>
-          <p>{initial.active ? 'Activo' : 'Desactivado'}</p>
-          <AdminMerchantActions merchant={initial} />
-        </section>
+        <Card>
+          <section className="flex flex-col items-start gap-3">
+            <h2 className="font-display text-xl font-bold">Estado y dueño</h2>
+            <p className="text-sm text-ink">
+              Dueño actual:{' '}
+              {initial.owner ? `${initial.owner.name} · ${initial.owner.email}` : 'Sin dueño'}
+            </p>
+            <Badge className={initial.active ? 'bg-blue-soft' : undefined}>
+              {initial.active ? 'Activo' : 'Desactivado'}
+            </Badge>
+            <AdminMerchantActions merchant={initial} />
+          </section>
+        </Card>
       )}
     </div>
   );

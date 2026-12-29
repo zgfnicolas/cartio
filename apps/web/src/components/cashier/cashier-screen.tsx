@@ -1,9 +1,9 @@
 'use client';
 
 import { merchantMembershipSchema } from '@cartio/shared';
-import { ChevronRight, Store } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Store } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
+import { useNavigationLock } from '@/lib/navigation/navigation-lock';
 import { cashierPath, routes } from '@/lib/routes';
 import { CashierCheckout } from './cashier-checkout';
 import { CashierRedemptions } from './cashier-redemptions';
@@ -24,6 +25,12 @@ function accessDenied(error: unknown) {
 export function CashierScreen({ merchantId, Scanner }: Props) {
   const [redemptionsOpen, setRedemptionsOpen] = useState(false);
   const [deliveryPending, setDeliveryPending] = useState(false);
+  const { setLocked } = useNavigationLock();
+  useEffect(() => () => setLocked(false), [setLocked]);
+  const handleDeliveryPendingChange = (pending: boolean) => {
+    setDeliveryPending(pending);
+    setLocked(pending);
+  };
   const user = useCurrentUser();
   const profile = user.data;
   const canOperate = profile?.role === 'customer' && profile.emailVerified;
@@ -34,12 +41,12 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
     : undefined;
 
   return (
-    <main className="flex min-h-dvh flex-col bg-cream text-ink">
+    <main className="flex flex-1 flex-col bg-cream text-ink">
       <header className="border-b-3 border-orange bg-ink px-4 py-4 text-cream sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
           <div className="min-w-0">
             {selected && (
-              <p className="break-words font-display text-xl font-extrabold text-cream">
+              <p className="wrap-break-word font-display text-xl font-extrabold text-cream">
                 {selected.name}
               </p>
             )}
@@ -110,17 +117,21 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
               {!deliveryPending && (
                 <Link
                   href={routes.cashier}
-                  className="inline-flex min-h-12 self-start items-center font-semibold text-blue underline"
+                  className="inline-flex min-h-11 self-start items-center gap-2 rounded-md border-2 border-ink bg-paper px-3.5 py-2 font-sans text-sm font-semibold text-ink no-underline shadow-sm transition-colors hover:bg-sunken"
                 >
-                  Cambiar de comercio
+                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Cambiar de comercio</span>
                 </Link>
               )}
               {redemptionsOpen ? (
                 <CashierRedemptions
                   key={selected.merchantId}
                   merchantId={selected.merchantId}
-                  onExit={() => setRedemptionsOpen(false)}
-                  onDeliveryPendingChange={setDeliveryPending}
+                  onExit={() => {
+                    handleDeliveryPendingChange(false);
+                    setRedemptionsOpen(false);
+                  }}
+                  onDeliveryPendingChange={handleDeliveryPendingChange}
                   onAccessLost={() => {
                     void user.refetch();
                     void memberships.refetch();

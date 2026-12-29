@@ -11,8 +11,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useOwnerMenu } from '@/lib/owner/use-owner-menu';
 import { useOwnerProgram } from '@/lib/owner/use-owner-program';
@@ -21,7 +25,9 @@ import type { MenuItem } from './owner-menu-item-form';
 
 type Reward = z.infer<typeof managedRewardsResponseSchema>['items'][number];
 type RewardFields = { name: string; menuItemId: string; stampCost: number; active: boolean };
-const fieldClass = 'w-full rounded-md border-2 border-ink bg-paper p-2';
+const fieldClass =
+  'min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted';
+const labelClass = 'flex flex-col gap-1.5 font-sans text-sm font-semibold text-ink';
 
 function accessDenied(error: unknown) {
   return error instanceof ApiError && [401, 403, 404].includes(error.status);
@@ -96,11 +102,11 @@ function RewardForm({
         <form noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
           <fieldset className="flex min-w-0 flex-col gap-4" disabled={isSubmitting}>
             {reward ? (
-              <p>
+              <p className="font-sans text-sm text-ink">
                 Producto que se regala (cantidad 1): {rewardProduct?.name ?? 'Producto del menú'}
               </p>
             ) : (
-              <label>
+              <label className={labelClass}>
                 Producto que se regala (cantidad 1)
                 <select
                   className={fieldClass}
@@ -118,11 +124,15 @@ function RewardForm({
               </label>
             )}
             {errors.menuItemId && (
-              <p id="reward-product-error" role="alert">
+              <p
+                id="reward-product-error"
+                role="alert"
+                className="text-sm font-semibold text-error"
+              >
                 {errors.menuItemId.message}
               </p>
             )}
-            <label>
+            <label className={labelClass}>
               Nombre de la recompensa
               <input
                 className={fieldClass}
@@ -131,16 +141,18 @@ function RewardForm({
                 {...register('name')}
               />
             </label>
-            <p id="reward-name-help">
+            <p id="reward-name-help" className="text-sm text-ink-muted">
               Entre 2 y 80 caracteres. Es lo que ve el cliente en su cartón.
             </p>
             {errors.name && (
-              <p id="reward-name-error" role="alert">
+              <p id="reward-name-error" role="alert" className="text-sm font-semibold text-error">
                 {errors.name.message}
               </p>
             )}
-            <fieldset>
-              <legend>Sellos para completar el cartón</legend>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-sans text-sm font-semibold text-ink">
+                Sellos para completar el cartón
+              </legend>
               <div className="flex items-center gap-3">
                 <Button
                   aria-label="Un sello menos"
@@ -162,20 +174,32 @@ function RewardForm({
                   +
                 </Button>
               </div>
-              <p>Entre 1 y 50. El costo nuevo vale para los próximos pedidos de canje.</p>
+              <p className="text-sm text-ink-muted">
+                Entre 1 y 50. El costo nuevo vale para los próximos pedidos de canje.
+              </p>
             </fieldset>
-            <label>
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-sans text-sm font-semibold text-ink">
               <input
                 type="checkbox"
                 role="switch"
+                className="size-4 accent-blue"
                 {...register('active')}
                 disabled={!canActivate}
                 checked={canActivate && active}
               />{' '}
               Recompensa activa
             </label>
-            {!canActivate && <p>Este producto está archivado. Su recompensa queda desactivada.</p>}
-            {errors.root && <p role="alert">{errors.root.message}</p>}
+            {!canActivate && (
+              <p className="text-sm text-ink-muted">
+                Este producto está archivado. Su recompensa queda desactivada.
+              </p>
+            )}
+            {errors.root && (
+              <Banner
+                tone="error"
+                title={errors.root.message ?? 'No pudimos guardar la recompensa. Reintentá.'}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" loading={isSubmitting}>
                 Guardar recompensa
@@ -268,14 +292,14 @@ function ExpirationForm({
         }
       >
         <fieldset disabled={isSubmitting} className="flex flex-col items-start gap-3">
-          <label>
+          <label className="inline-flex flex-wrap items-center gap-2 font-sans text-sm font-semibold text-ink">
             Vencen a los{' '}
             <input
               type="number"
               min="30"
               max="365"
               step="1"
-              className="w-24 rounded-md border-2 border-ink bg-paper p-2 font-mono"
+              className="min-h-11 w-24 rounded-sm border-2 border-ink bg-paper px-3 py-2 font-mono text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error"
               aria-invalid={!!errors.expirationDays}
               aria-describedby="expiry-help"
               {...register('expirationDays', {
@@ -285,13 +309,22 @@ function ExpirationForm({
             />{' '}
             días
           </label>
-          <p id="expiry-help">
+          <p id="expiry-help" className="text-sm text-ink-muted">
             Entre 30 y 365 días. El cambio vale para los sellos nuevos. Los sellos ya otorgados
             conservan su vencimiento.
           </p>
-          {errors.expirationDays && <p role="alert">{errors.expirationDays.message}</p>}
-          {errors.root && <p role="alert">{errors.root.message}</p>}
-          {saved && <p role="status">Guardaste el vencimiento de los sellos.</p>}
+          {errors.expirationDays && (
+            <p role="alert" className="text-sm font-semibold text-error">
+              {errors.expirationDays.message}
+            </p>
+          )}
+          {errors.root && (
+            <Banner
+              tone="error"
+              title={errors.root.message ?? 'No pudimos guardar el vencimiento. Reintentá.'}
+            />
+          )}
+          {saved && <Banner tone="success" title="Guardaste el vencimiento de los sellos." />}
           <Button type="submit" loading={isSubmitting} disabled={!dirtyFields.expirationDays}>
             Guardar vencimiento
           </Button>
@@ -309,14 +342,16 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
   const denied = [menu, rewards, program].some(
     (query) => query.isError && accessDenied(query.error),
   );
-  if (denied) return <p role="alert">Ya no tenés acceso a este comercio.</p>;
+  if (denied) return <Banner tone="error" title="Ya no tenés acceso a este comercio." />;
   const products = menu.data?.categories.flatMap((category) => category.items);
   const canCreate = products?.some((item) => !item.archivedAt);
   const items = rewards.data?.items;
   return (
     <>
-      <h1 className="font-display text-3xl font-bold">Programa de sellos</h1>
-      <p>Un sello por visita. Cada recompensa es un producto de tu menú.</p>
+      <PageHeader
+        title="Programa de sellos"
+        description="Un sello por visita. Cada recompensa es un producto de tu menú."
+      />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-xl font-bold">Recompensas</h2>
@@ -331,11 +366,15 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
           </Button>
         </div>
         {(menu.isPending || rewards.isPending) && (
-          <p role="status">Cargando recompensas y productos…</p>
+          <div role="status" aria-busy="true" className="flex flex-col gap-2">
+            <span className="sr-only">Cargando recompensas y productos…</span>
+            <Skeleton className="h-14 w-full rounded-md" />
+            <Skeleton className="h-14 w-full rounded-md" />
+          </div>
         )}
         {(menu.isError || rewards.isError) && (
-          <div>
-            <p role="alert">No pudimos actualizar las recompensas o los productos.</p>
+          <div className="flex flex-col items-start gap-2">
+            <Banner tone="error" title="No pudimos actualizar las recompensas o los productos." />
             <Button
               variant="secondary"
               onClick={() => {
@@ -347,7 +386,7 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
             </Button>
           </div>
         )}
-        {notice && <p role="status">{notice}</p>}
+        {notice && <Banner tone="success" title={notice} />}
         {items?.length === 0 && <p>Todavía no creaste recompensas.</p>}
         {products && !canCreate && (
           <p>
@@ -362,15 +401,15 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
             {items.map((reward) => (
               <li
                 key={reward.id}
-                className={`flex flex-wrap items-center gap-3 rounded-md border p-2 ${reward.active ? 'bg-paper' : 'bg-sunken'} ${editing?.id === reward.id ? 'border-blue' : 'border-ink'}`}
+                className={`flex flex-wrap items-center gap-3 rounded-md border-2 p-2 ${reward.active ? 'bg-paper' : 'bg-sunken'} ${editing?.id === reward.id ? 'border-blue' : 'border-ink'}`}
               >
                 <p className="mr-auto font-semibold">{reward.name}</p>
                 <span className="font-mono">
                   {reward.stampCost} {reward.stampCost === 1 ? 'sello' : 'sellos'}
                 </span>
-                <span className="rounded border border-ink px-1 text-sm">
+                <Badge className={reward.active ? 'bg-blue-soft' : undefined}>
                   {reward.active ? 'Activa' : 'Desactivada'}
-                </span>
+                </Badge>
                 <Button
                   variant="secondary"
                   aria-label={`Editar ${reward.name}`}
@@ -403,10 +442,19 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
           }}
         />
       )}
-      {program.isPending && <p role="status">Cargando vencimiento…</p>}
+      {program.isPending && (
+        <Card>
+          <div role="status" aria-busy="true" className="flex flex-col gap-3">
+            <span className="sr-only">Cargando vencimiento…</span>
+            <Skeleton className="h-6 w-56" />
+            <Skeleton className="h-11 w-44" />
+            <Skeleton className="h-4 w-full max-w-md" />
+          </div>
+        </Card>
+      )}
       {program.isError && (
-        <div>
-          <p role="alert">No pudimos actualizar el vencimiento.</p>
+        <div className="flex flex-col items-start gap-2">
+          <Banner tone="error" title="No pudimos actualizar el vencimiento." />
           <Button variant="secondary" onClick={() => void program.refetch()}>
             Reintentar
           </Button>

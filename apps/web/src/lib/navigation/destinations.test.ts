@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { routes } from '@/lib/routes';
 
 import {
+  accountAccessItemsFor,
   adminPanelDestinations,
   clientDestinations,
   isCurrent,
@@ -307,5 +308,167 @@ describe('topNavigationFor', () => {
       'Modo caja',
     ]);
     expect(staffItems.find((item) => item.id === 'cashier')?.current).toBe(true);
+  });
+});
+
+describe('accountAccessItemsFor', () => {
+  it('unifica nombres, orden e íconos entre AccountMenu y /perfil para cliente, dueño y empleado', () => {
+    const inMenu = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'owner',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    const inProfile = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'owner',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: false,
+    });
+
+    expect(inMenu.map((i) => i.label)).toEqual([
+      'Mi perfil',
+      'Mi QR',
+      'Escanear QR',
+      'Mis reseñas',
+      'Favoritos',
+      'Panel del dueño',
+      'Modo caja',
+      'Sesiones',
+    ]);
+    expect(inProfile.map((i) => [i.id, i.label, i.href, i.icon])).toEqual(
+      inMenu.slice(1).map((i) => [i.id, i.label, i.href, i.icon]),
+    );
+
+    const staff = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'staff',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: false,
+    });
+    expect(staff.map((i) => i.label)).toEqual([
+      'Mi QR',
+      'Escanear QR',
+      'Mis reseñas',
+      'Favoritos',
+      'Modo caja',
+      'Sesiones',
+    ]);
+  });
+
+  it('rn22 oculta Mis reseñas sin email verificado y mantiene Mi QR, Escanear QR, Favoritos y Sesiones', () => {
+    const unverified = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'customer',
+      emailVerified: false,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    expect(unverified.map((i) => i.label)).toEqual([
+      'Mi perfil',
+      'Mi QR',
+      'Escanear QR',
+      'Favoritos',
+      'Sesiones',
+    ]);
+  });
+
+  it('rn27 admin solo ve sus accesos de gestión y seguridad; sin role ni sessionRole falla cerrado', () => {
+    const admin = accountAccessItemsFor({
+      role: 'admin',
+      sessionRole: 'owner',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    expect(admin.map((i) => i.label)).toEqual([
+      'Mi perfil',
+      'Panel comercios',
+      'Denuncias',
+      'Sesiones',
+    ]);
+
+    const unknown = accountAccessItemsFor({
+      role: undefined,
+      sessionRole: undefined,
+      emailVerified: false,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    expect(unknown.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+
+    // RN-27: sin `role` confirmado por `GET /me`, aunque llegue `sessionRole`, falla cerrado.
+    const unknownWithSessionRole = accountAccessItemsFor({
+      role: undefined,
+      sessionRole: 'owner',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    expect(unknownWithSessionRole.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+
+    // RN-27: estado contradictorio (`role: 'customer'` + `sessionRole: 'admin'`) falla cerrado.
+    const contradictory = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'admin',
+      emailVerified: true,
+      pathname: '/perfil',
+      includeProfileLink: true,
+    });
+    expect(contradictory.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+  });
+
+  it('rn22 oculta accesos operativos de dueño si el email no está verificado y marca current y section', () => {
+    const unverifiedOwner = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'owner',
+      emailVerified: false,
+      pathname: '/favoritos',
+      includeProfileLink: true,
+    });
+    expect(unverifiedOwner.map((i) => i.label)).toEqual([
+      'Mi perfil',
+      'Mi QR',
+      'Escanear QR',
+      'Favoritos',
+      'Sesiones',
+    ]);
+    expect(unverifiedOwner.find((i) => i.id === 'favorites')?.current).toBe(true);
+    expect(unverifiedOwner.find((i) => i.id === 'profile')?.current).toBe(false);
+
+    const pureCustomer = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'customer',
+      emailVerified: true,
+      pathname: '/perfil/sesiones',
+      includeProfileLink: true,
+    });
+    expect(pureCustomer.filter((i) => i.section === 'operational')).toEqual([]);
+    expect(pureCustomer.find((i) => i.id === 'sessions')?.current).toBe(true);
+    expect(pureCustomer.find((i) => i.id === 'sessions')?.section).toBe('security');
+
+    const ownerOnPanel = accountAccessItemsFor({
+      role: 'customer',
+      sessionRole: 'owner',
+      emailVerified: true,
+      pathname: '/panel/123',
+      includeProfileLink: true,
+    });
+    expect(ownerOnPanel.find((i) => i.id === 'owner-panel')?.current).toBe(true);
+    expect(ownerOnPanel.find((i) => i.id === 'owner-panel')?.section).toBe('operational');
+
+    const adminOnFlags = accountAccessItemsFor({
+      role: 'admin',
+      sessionRole: 'admin',
+      emailVerified: true,
+      pathname: '/admin/denuncias',
+      includeProfileLink: true,
+    });
+    expect(adminOnFlags.find((i) => i.id === 'admin-flags')?.current).toBe(true);
+    expect(adminOnFlags.find((i) => i.id === 'admin-flags')?.section).toBe('operational');
+    expect(adminOnFlags.find((i) => i.id === 'admin-merchants')?.current).toBe(false);
   });
 });

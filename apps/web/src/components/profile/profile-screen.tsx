@@ -1,15 +1,8 @@
 'use client';
 
+import type { ProfileResponse } from '@cartio/shared';
 import { useMutation } from '@tanstack/react-query';
-import {
-  ChevronRight,
-  Heart,
-  LayoutDashboard,
-  MessageSquare,
-  QrCode,
-  ShieldCheck,
-  Store,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { FormAlert } from '@/components/auth/form-alert';
@@ -20,7 +13,8 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
+import { accountAccessItemsFor, type AccountAccessItem } from '@/lib/navigation/destinations';
+import type { SessionRole } from '@/lib/navigation/session-role';
 import { useSessionRole } from '@/lib/navigation/use-session-role';
 import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
@@ -61,33 +55,14 @@ function ProfileSkeleton() {
   );
 }
 
-// U4: los accesos que ya existen. "Mi QR" (#79) y "Mis reseñas" (#83) se suman cuando estén.
-// Mi QR · Favoritos (`12d`). "Mis reseñas" se suma cuando exista su pantalla.
-const accesses = [
-  { href: routes.myQr, label: 'Mi QR', verifiedOnly: false, Icon: QrCode },
-  { href: routes.myReviews, label: 'Mis reseñas', verifiedOnly: true, Icon: MessageSquare },
-  { href: routes.favorites, label: 'Favoritos', verifiedOnly: false, Icon: Heart },
-] as const;
-
-function AccessList({ emailVerified }: { emailVerified: boolean }) {
-  const memberships = useMerchantMemberships(emailVerified);
-  const visibleAccesses = [
-    ...accesses.filter(({ verifiedOnly }) => !verifiedOnly || emailVerified),
-    ...(emailVerified && memberships.isSuccess && memberships.data.items.length > 0
-      ? [{ href: routes.cashier, label: 'Modo caja', Icon: Store }]
-      : []),
-    ...(emailVerified &&
-    memberships.isSuccess &&
-    memberships.data.items.some((item) => item.role === 'owner')
-      ? [{ href: routes.ownerPanel, label: 'Panel del dueño', Icon: LayoutDashboard }]
-      : []),
-  ];
+function AccessCardList({ ariaLabel, items }: { ariaLabel: string; items: AccountAccessItem[] }) {
+  if (items.length === 0) return null;
   return (
-    <nav aria-label="Tus accesos">
+    <nav aria-label={ariaLabel}>
       <Card className="gap-0 overflow-hidden p-0">
         <ul className="divide-y-2 divide-line-muted">
-          {visibleAccesses.map(({ href, label, Icon }) => (
-            <li key={href}>
+          {items.map(({ id, href, label, icon: Icon }) => (
+            <li key={id}>
               <Link
                 href={href}
                 className="flex min-h-12 items-center gap-3 px-4 py-3 font-sans font-semibold text-ink transition-colors hover:bg-sunken"
@@ -104,21 +79,39 @@ function AccessList({ emailVerified }: { emailVerified: boolean }) {
   );
 }
 
-/** #382: todos los roles, también sin el email verificado, ven dónde está abierta su cuenta. */
-function SessionsAccess() {
+function ProfileAccesses({
+  role,
+  sessionRole,
+  emailVerified,
+}: {
+  role: ProfileResponse['role'];
+  sessionRole: SessionRole | undefined;
+  emailVerified: boolean;
+}) {
+  const items = accountAccessItemsFor({
+    role,
+    sessionRole,
+    emailVerified,
+    pathname: routes.profile,
+    includeProfileLink: false,
+  });
+  const generalItems = items.filter((item) => item.section === 'general');
+  const operationalItems = items.filter((item) => item.section === 'operational');
+  const securityItems = items.filter((item) => item.section === 'security');
+
   return (
-    <nav aria-label="Seguridad">
-      <Card className="overflow-hidden p-0">
-        <Link
-          href={routes.sessions}
-          className="flex min-h-12 items-center gap-3 px-4 py-3 font-sans font-semibold text-ink transition-colors hover:bg-sunken"
-        >
-          <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-ink" />
-          <span className="min-w-0 flex-1">Sesiones</span>
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
-        </Link>
-      </Card>
-    </nav>
+    <>
+      {/* RN-27: el admin no ve destinos de cliente; tiene su bloque propio de gestión. */}
+      {role === 'customer' ? (
+        <AccessCardList ariaLabel="Tus accesos" items={[...generalItems, ...operationalItems]} />
+      ) : (
+        <AccessCardList ariaLabel="Gestión" items={operationalItems} />
+      )}
+      {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
+      {role === 'customer' && <AssistantMemorySection />}
+      {/* #382: todos los roles, también sin el email verificado, ven dónde está abierta su cuenta. */}
+      <AccessCardList ariaLabel="Seguridad" items={securityItems} />
+    </>
   );
 }
 
@@ -153,7 +146,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
         // Desde `lg`, dos zonas: la tarjeta del usuario fija a la izquierda y, a la derecha, sus
         // datos, los accesos y la sesión. En el celular y la tablet, todo en una columna.
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-          <div className="lg:sticky lg:top-4">
+          <div className="lg:sticky lg:top-[calc(var(--top-nav-height)+1rem)]">
             <ProfilePhoto
               profile={profile}
               prepareImage={prepareImage}
@@ -162,12 +155,11 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
           </div>
           <div className="flex flex-col gap-6 lg:max-w-2xl">
             <ProfileNameForm profile={profile} />
-            {/* RN-27: el admin no usa favoritos. */}
-            {profile.role === 'customer' && <AccessList emailVerified={profile.emailVerified} />}
-            {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
-            {profile.role === 'customer' && <AssistantMemorySection />}
-            {profile.role === 'admin' && <Link href="/admin/comercios">Administrar comercios</Link>}
-            <SessionsAccess />
+            <ProfileAccesses
+              role={profile.role}
+              sessionRole={sessionRole}
+              emailVerified={profile.emailVerified}
+            />
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <LogoutButton />
               {profile.role === 'customer' ? (

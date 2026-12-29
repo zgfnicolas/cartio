@@ -84,7 +84,7 @@ describe('aviso de verificación del email en la navegación', screenTimeout, ()
       signedInTab(),
     );
 
-    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
+    await screen.findAllByRole('button', { name: 'Cuenta de Ana', hidden: true });
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 
@@ -109,7 +109,7 @@ describe('aviso de verificación del email en la navegación', screenTimeout, ()
       signedInTab(),
     );
 
-    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
+    await screen.findAllByRole('button', { name: 'Cuenta de Ana', hidden: true });
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 

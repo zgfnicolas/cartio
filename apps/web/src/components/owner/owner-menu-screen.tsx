@@ -5,8 +5,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useOwnerMenu } from '@/lib/owner/use-owner-menu';
 import { merchantPath } from '@/lib/routes';
@@ -96,17 +100,17 @@ function CategoryForm({
         }
       >
         <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col">
+          <label className="flex flex-col gap-1.5 font-sans text-sm font-semibold text-ink">
             Nombre de la categoría
             <input
               aria-invalid={!!errors.name}
               aria-describedby={errors.name ? 'category-name-error' : undefined}
-              className="rounded-md border-2 border-ink bg-paper p-2"
+              className="min-h-11 rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error"
               {...register('name')}
             />
           </label>
           {errors.name && (
-            <p id="category-name-error" role="alert">
+            <p id="category-name-error" role="alert" className="text-sm font-semibold text-error">
               {errors.name.message}
             </p>
           )}
@@ -162,19 +166,29 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
     }
   }
 
-  if (api.menu.isPending) return <p role="status">Cargando menú…</p>;
+  if (api.menu.isPending)
+    return (
+      <div role="status" aria-busy="true" className="flex flex-col gap-4">
+        <span className="sr-only">Cargando menú…</span>
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-11 w-96 max-w-full" />
+        <Skeleton className="h-52 w-full rounded-md" />
+      </div>
+    );
   if (
     api.menu.isError &&
     api.menu.error instanceof ApiError &&
     [401, 403, 404].includes(api.menu.error.status)
   ) {
-    return <p role="alert">Ya no tenés acceso a este comercio.</p>;
+    return <Banner tone="error" title="Ya no tenés acceso a este comercio." />;
   }
   if (!api.menu.data)
     return (
-      <div>
-        <p role="alert">No pudimos cargar el menú.</p>
-        <Button onClick={() => void api.menu.refetch()}>Reintentar</Button>
+      <div className="flex flex-col items-start gap-3">
+        <Banner tone="error" title="No pudimos cargar el menú." />
+        <Button variant="secondary" onClick={() => void api.menu.refetch()}>
+          Reintentar
+        </Button>
       </div>
     );
   const { categories } = api.menu.data;
@@ -189,43 +203,39 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
 
   return (
     <>
-      <h1 className="font-display text-3xl font-bold">Menú</h1>
-      <p>Los cambios se ven en el menú público.</p>
-      <div className="flex flex-wrap gap-3">
-        <Button disabled={busy} variant="secondary" onClick={() => setEditCategory(null)}>
-          Nueva categoría
-        </Button>
-        <Button
-          disabled={busy || categories.length === 0}
-          onClick={(event) => openEditor(null, event.currentTarget)}
-        >
-          Agregar producto
-        </Button>
-        <Button
-          variant="secondary"
-          aria-pressed={orderCategories}
-          disabled={busy || categories.length < 2}
-          onClick={() => setOrderCategories((value) => !value)}
-        >
-          Ordenar categorías
-        </Button>
-        <Link className="self-center underline" href={merchantPath(slug)}>
-          Ver menú público
-        </Link>
-      </div>
-      {notice && (
-        <p role="status" className="rounded-md border-2 border-success bg-paper p-3">
-          {notice}
-        </p>
-      )}
-      {error && editItem === undefined && (
-        <p role="alert" className="rounded-md border-2 border-error bg-paper p-3">
-          {error}
-        </p>
-      )}
+      <PageHeader
+        title="Menú"
+        description="Los cambios se ven en el menú público."
+        actions={
+          <>
+            <Button disabled={busy} variant="secondary" onClick={() => setEditCategory(null)}>
+              Nueva categoría
+            </Button>
+            <Button
+              disabled={busy || categories.length === 0}
+              onClick={(event) => openEditor(null, event.currentTarget)}
+            >
+              Agregar producto
+            </Button>
+            <Button
+              variant="secondary"
+              aria-pressed={orderCategories}
+              disabled={busy || categories.length < 2}
+              onClick={() => setOrderCategories((value) => !value)}
+            >
+              Ordenar categorías
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={merchantPath(slug)}>Ver menú público</Link>
+            </Button>
+          </>
+        }
+      />
+      {notice && <Banner tone="success" title={notice} />}
+      {error && editItem === undefined && <Banner tone="error" title={error} />}
       {api.menu.isError && (
-        <div>
-          <p role="alert">No pudimos actualizar la lista.</p>
+        <div className="flex flex-col items-start gap-2">
+          <Banner tone="error" title="No pudimos actualizar la lista." />
           <Button variant="secondary" onClick={() => void api.menu.refetch()}>
             Reintentar
           </Button>
@@ -347,7 +357,7 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                   {items.map((item, index) => (
                     <li
                       key={item.id}
-                      className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${item.available ? 'bg-paper' : 'bg-sunken'} ${editItem?.id === item.id ? 'border-blue' : newItem?.id === item.id ? 'border-success' : 'border-ink'}`}
+                      className={`flex flex-wrap items-center gap-2 rounded-md border-2 p-2 ${item.available ? 'bg-paper' : 'bg-sunken'} ${editItem?.id === item.id ? 'border-blue' : newItem?.id === item.id ? 'border-success' : 'border-ink'}`}
                       onDragOver={(event) => {
                         if (!busy && dragged.current?.categoryId === category.id)
                           event.preventDefault();
@@ -394,14 +404,8 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
                           {item.name}
                         </p>
                         <p className="font-mono text-sm">{money.format(item.priceCents / 100)}</p>
-                        {newItem?.id === item.id && (
-                          <span className="rounded border border-ink bg-paper px-1 text-sm">
-                            Nuevo
-                          </span>
-                        )}
-                        {!item.available && (
-                          <span className="rounded border border-ink px-1 text-sm">Agotado</span>
-                        )}
+                        {newItem?.id === item.id && <Badge className="bg-blue-soft">Nuevo</Badge>}
+                        {!item.available && <Badge>Agotado</Badge>}
                       </div>
                       <OrderButtons
                         name={item.name}

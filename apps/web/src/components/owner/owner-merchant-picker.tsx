@@ -15,7 +15,7 @@ export function OwnerMerchantPicker() {
   return (
     <OwnerAccess>
       {(owned) => (
-        <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-12">
+        <main className="mx-auto flex flex-1 w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-12">
           <PageHeader
             title="Elegí un comercio"
             description="Seleccioná el comercio que querés administrar."

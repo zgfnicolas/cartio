@@ -10,6 +10,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useCashierRedemptions } from '@/lib/cashier/use-cashier-redemptions';
 import {
@@ -233,7 +234,11 @@ export function CashierRedemptions({
         </h1>
         <p>Se muestran hasta 50 canjes pendientes.</p>
         {pending.isPending ? (
-          <p role="status">Cargando canjes…</p>
+          <div role="status" aria-busy="true" className="flex flex-col gap-3">
+            <span className="sr-only">Cargando canjes…</span>
+            <Skeleton className="h-20 w-full rounded-md" />
+            <Skeleton className="h-20 w-full rounded-md" />
+          </div>
         ) : pending.isError ? (
           <>
             <Banner tone="error" title="No pudimos cargar los canjes." />

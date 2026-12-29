@@ -1,32 +1,24 @@
 'use client';
 
-import {
-  ChevronDown,
-  Flag,
-  Heart,
-  LogOut,
-  MessageSquareText,
-  MonitorSmartphone,
-  QrCode,
-  ScanLine,
-  Store,
-  UserRound,
-} from 'lucide-react';
+import type { ProfileResponse } from '@cartio/shared';
+import { ChevronDown, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { RoleBadge } from '@/components/profile/role-badge';
 import { UserAvatar } from '@/components/profile/user-avatar';
 import { ApiError } from '@/lib/api/api-error';
 import { useOptionalSession } from '@/lib/auth/session-provider';
+import { accountAccessItemsFor, type AccountAccessItem } from '@/lib/navigation/destinations';
 import type { SessionRole } from '@/lib/navigation/session-role';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 export type AccountMenuUser = {
   name: string;
   photoUrl: string | null;
   emailVerified?: boolean | undefined;
+  role?: ProfileResponse['role'] | undefined;
 };
 
 export type AccountMenuProps = {
@@ -38,12 +30,13 @@ export type AccountMenuProps = {
 /**
  * Menú desplegable de cuenta (disclosure semántico sin `role="menu"` ni `aria-haspopup="menu"`,
  * siguiendo `modern-web-guidance` › `navbar` / `viewport-aware-dropdowns`).
- * Falla cerrado ante roles desconocidos o `admin` (RN-27) y oculta `Mis reseñas` sin email verificado (RN-22).
+ * Usa `accountAccessItemsFor` como única fuente compartida con `/perfil` (`RN-22`, `RN-27`).
  */
 export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
   const session = useOptionalSession();
   const pathname = usePathname() ?? '';
-  const [open, setOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -57,17 +50,17 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
 
     const handlePointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        setOpenPath(null);
       }
     };
     const handleFocusIn = (event: FocusEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        setOpenPath(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        setOpenPath(null);
         triggerRef.current?.focus();
       }
     };
@@ -85,14 +78,14 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
   const getFocusableItems = (): HTMLElement[] => {
     if (!panelRef.current) return [];
     return Array.from(
-      panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'),
+      panelRef.current.querySelectorAll<HTMLElement>('[data-account-menu-item]:not(:disabled)'),
     );
   };
 
   const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setOpen(true);
+      setOpenPath(pathname);
       requestAnimationFrame(() => getFocusableItems()[0]?.focus());
     }
   };
@@ -115,7 +108,7 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
     setLoggingOut(true);
     try {
       await session.logout();
-      setOpen(false);
+      setOpenPath(null);
     } catch (error) {
       setLogoutError(
         error instanceof ApiError
@@ -127,16 +120,41 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
     }
   };
 
-  const close = () => setOpen(false);
-  // RN-27: lista blanca explícita; si `sessionRole` es `undefined` o `'admin'`, no se muestran destinos de cliente.
-  const isAdmin = sessionRole === 'admin';
-  const canUseCustomerLinks =
-    sessionRole === 'customer' || sessionRole === 'owner' || sessionRole === 'staff';
-  // RN-22: `Mis reseñas` exige email verificado (igual que `profile-screen.tsx`).
-  const canSeeMyReviews = canUseCustomerLinks && user.emailVerified === true;
+  const close = () => setOpenPath(null);
+  const effectiveSessionRole =
+    !user.emailVerified && (sessionRole === 'owner' || sessionRole === 'staff')
+      ? 'customer'
+      : sessionRole;
+  const items = accountAccessItemsFor({
+    role: user.role,
+    sessionRole,
+    emailVerified: user.emailVerified === true,
+    pathname,
+    includeProfileLink: true,
+  });
+  const generalItems = items.filter((item) => item.section === 'general');
+  const operationalItems = items.filter((item) => item.section === 'operational');
+  const securityItems = items.filter((item) => item.section === 'security');
 
   const itemClass =
     'flex min-h-11 w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left font-sans text-sm font-semibold text-ink no-underline transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+
+  const renderLink = (item: AccountAccessItem) => {
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.id}
+        data-account-menu-item=""
+        href={item.href}
+        aria-current={item.current ? 'page' : undefined}
+        onClick={close}
+        className={itemClass}
+      >
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+        <span>{item.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <div ref={containerRef} className="relative">
@@ -146,7 +164,7 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={`Cuenta de ${user.name}`}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => setOpenPath((prev) => (prev === pathname ? null : pathname))}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
           'inline-flex min-h-11 max-w-52 min-w-0 items-center gap-2 rounded-md border-2 border-ink px-2.5',
@@ -169,101 +187,24 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
           onKeyDown={handlePanelKeyDown}
           className="absolute top-[calc(100%+0.5rem)] right-0 z-40 flex min-w-60 flex-col gap-0.5 rounded-md border-2 border-ink bg-paper p-2 text-ink shadow-md"
         >
-          <div className="border-b border-line-muted px-3 pb-2">
-            <p className="truncate font-display text-sm font-extrabold text-ink">{user.name}</p>
+          <div className="flex flex-col items-start gap-1 border-b border-line-muted px-3 pb-2.5">
+            <p className="w-full truncate font-display text-sm font-extrabold text-ink">
+              {user.name}
+            </p>
+            {effectiveSessionRole && <RoleBadge role={effectiveSessionRole} onClick={close} />}
           </div>
 
-          <Link
-            href={routes.profile}
-            aria-current={pathname === routes.profile ? 'page' : undefined}
-            onClick={close}
-            className={itemClass}
-          >
-            <UserRound aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-            <span>Mi perfil</span>
-          </Link>
+          {generalItems.map(renderLink)}
 
-          {canUseCustomerLinks && (
-            <>
-              {canSeeMyReviews && (
-                <Link
-                  href={routes.myReviews}
-                  aria-current={pathname === routes.myReviews ? 'page' : undefined}
-                  onClick={close}
-                  className={itemClass}
-                >
-                  <MessageSquareText
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-ink-muted"
-                  />
-                  <span>Mis reseñas</span>
-                </Link>
-              )}
-              {/* docs/roles.md: favoritos se permiten aunque el email no esté verificado. */}
-              <Link
-                href={routes.favorites}
-                aria-current={pathname === routes.favorites ? 'page' : undefined}
-                onClick={close}
-                className={itemClass}
-              >
-                <Heart aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                <span>Favoritos</span>
-              </Link>
-              {/* RN-22: `/escanear` explica en pantalla que falta verificar el email. */}
-              <Link
-                href={routes.scan}
-                aria-current={pathname === routes.scan ? 'page' : undefined}
-                onClick={close}
-                className={itemClass}
-              >
-                <ScanLine aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                <span>Escanear QR</span>
-              </Link>
-            </>
+          {operationalItems.length > 0 && (
+            <div className="my-1 border-t border-line-muted pt-1">
+              {operationalItems.map(renderLink)}
+            </div>
           )}
 
-          <Link
-            href={routes.sessions}
-            aria-current={pathname === routes.sessions ? 'page' : undefined}
-            onClick={close}
-            className={itemClass}
-          >
-            <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-            <span>Sesiones</span>
-          </Link>
-
-          {(sessionRole === 'owner' || sessionRole === 'staff' || isAdmin) && (
+          {securityItems.length > 0 && (
             <div className="my-1 border-t border-line-muted pt-1">
-              {sessionRole === 'owner' && (
-                <>
-                  <Link href={routes.ownerPanel} onClick={close} className={itemClass}>
-                    <Store aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                    <span>Panel del dueño</span>
-                  </Link>
-                  <Link href={routes.cashier} onClick={close} className={itemClass}>
-                    <QrCode aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                    <span>Modo caja</span>
-                  </Link>
-                </>
-              )}
-              {sessionRole === 'staff' && (
-                <Link href={routes.cashier} onClick={close} className={itemClass}>
-                  <QrCode aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                  <span>Modo caja</span>
-                </Link>
-              )}
-              {isAdmin && (
-                <>
-                  <Link href={routes.adminMerchants} onClick={close} className={itemClass}>
-                    <Store aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                    <span>Panel comercios</span>
-                  </Link>
-                  <Link href={routes.adminFlags} onClick={close} className={itemClass}>
-                    <Flag aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                    <span>Denuncias</span>
-                  </Link>
-                </>
-              )}
+              {securityItems.map(renderLink)}
             </div>
           )}
 
@@ -275,6 +216,7 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
                 </p>
               )}
               <button
+                data-account-menu-item=""
                 type="button"
                 disabled={loggingOut}
                 onClick={() => void handleLogout()}

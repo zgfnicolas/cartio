@@ -4,6 +4,7 @@ import type { MerchantMembership } from '@cartio/shared';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { accessDenied } from '@/lib/owner/access-denied';
@@ -24,10 +25,25 @@ export function OwnerAccess({
 
   if (user.isError && (!user.data || accessDenied(user.error)))
     return notice(<p role="alert">No pudimos cargar tu sesión.</p>);
-  if (!user.data) return notice(<p role="status">Cargando…</p>);
+  if (!user.data)
+    return notice(
+      <div role="status" aria-busy="true" className="flex w-full max-w-4xl flex-col gap-4">
+        <span className="sr-only">Cargando…</span>
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-48 w-full rounded-md" />
+      </div>,
+    );
   if (!user.data.emailVerified || user.data.role !== 'customer')
     return notice(<p>Verificá tu email para acceder al panel.</p>);
-  if (memberships.isPending) return notice(<p role="status">Cargando comercios…</p>);
+  if (memberships.isPending)
+    return notice(
+      <div role="status" aria-busy="true" className="flex w-full max-w-4xl flex-col gap-4">
+        <span className="sr-only">Cargando comercios…</span>
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-20 w-full rounded-md" />
+        <Skeleton className="h-20 w-full rounded-md" />
+      </div>,
+    );
   if (memberships.isError && (!memberships.data || accessDenied(memberships.error)))
     return notice(
       <>

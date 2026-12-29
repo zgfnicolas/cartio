@@ -22,6 +22,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   managedReviewKey,
   useManagedReviews,
@@ -54,12 +56,10 @@ export function OwnerReviews({ merchantId }: { merchantId: string }) {
 
   return (
     <>
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-3xl font-bold">Reseñas</h1>
-        <p className="text-ink-muted">
-          Una respuesta por reseña, de hasta 1000 caracteres. Solo el dueño responde.
-        </p>
-      </header>
+      <PageHeader
+        title="Reseñas"
+        description="Una respuesta por reseña, de hasta 1000 caracteres. Solo el dueño responde."
+      />
       <div role="group" aria-label="Filtrar reseñas" className="flex flex-wrap gap-2">
         {(['unanswered', 'all'] as const).map((value) => (
           <Button
@@ -91,7 +91,7 @@ export function OwnerReviews({ merchantId }: { merchantId: string }) {
               readOnly
               value={recovery.body}
               rows={2}
-              className="w-full rounded-md border-2 border-ink bg-paper p-2"
+              className="min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted"
             />
           </label>
           <Button
@@ -105,7 +105,13 @@ export function OwnerReviews({ merchantId }: { merchantId: string }) {
           </Button>
         </div>
       )}
-      {list.isPending && <p role="status">Cargando reseñas…</p>}
+      {list.isPending && (
+        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+          <span className="sr-only">Cargando reseñas…</span>
+          <Skeleton className="h-32 w-full rounded-md" />
+          <Skeleton className="h-32 w-full rounded-md" />
+        </div>
+      )}
       {list.isError && (
         <div className="flex flex-col items-start gap-2">
           <FormAlert error={list.error} />
@@ -252,7 +258,7 @@ function OwnerReplyActions({
             id={fieldId}
             rows={4}
             disabled={mutation.isPending}
-            className="w-full rounded-md border-2 border-ink bg-paper p-2"
+            className="min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted"
             aria-invalid={Boolean(fieldError)}
             aria-describedby={`${fieldId}-help ${fieldId}-count${fieldError ? ` ${fieldId}-error` : ''}`}
             {...register('body')}

@@ -460,7 +460,7 @@ it('rn22 el empleado no puede cargar las secciones de menú ni programa', async 
   expect(getMenu).not.toHaveBeenCalled();
 });
 
-it('hu27 guarda los cambios de perfil y horarios mediante sus rutas', async () => {
+it('hu27 muestra el rango de precio legible en pesos y guarda los cambios de perfil y horarios', async () => {
   const patch = vi.fn(async ({ request }: { request: Request }) => {
     expect(await request.json()).toMatchObject({ address: 'Calle 456', services: ['wifi'] });
     return HttpResponse.json({ ...profile, address: 'Calle 456', services: ['wifi'] });
@@ -479,6 +479,13 @@ it('hu27 guarda los cambios de perfil y horarios mediante sus rutas', async () =
   server.use(http.patch(apiUrl(path), patch), http.put(apiUrl(`${path}/hours`), hours));
   const user = setup();
   const address = await screen.findByLabelText('Dirección');
+  const priceSelect = screen.getByLabelText<HTMLSelectElement>('Rango de precio');
+  expect([...priceSelect.options].map((option) => option.textContent)).toEqual([
+    'Hasta $8.000 por persona',
+    'Hasta $15.000 por persona',
+    'Hasta $25.000 por persona',
+    'Más de $25.000 por persona',
+  ]);
   await user.clear(address);
   await user.type(address, 'Calle 456');
   await user.click(screen.getByLabelText('Wi-Fi'));
@@ -797,4 +804,58 @@ it('rn41 al quitar una franja conserva y guarda la siguiente', async () => {
   await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
   await screen.findByText('Guardamos los cambios.');
   expect(hours).toHaveBeenCalledOnce();
+});
+
+it('muestra placeholders sin imágenes, dispara input file desde el botón custom, cambia priceRange y pasa axe', async () => {
+  const patch = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({ priceRange: 3 });
+    return HttpResponse.json({ ...profile, priceRange: 3 });
+  });
+  server.use(http.patch(apiUrl(path), patch));
+  const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click');
+  try {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByLabelText('Dirección');
+    screen.getByText('Sin logo');
+    screen.getByText('Sin portada publicada');
+
+    const uploadButtons = screen.getAllByRole('button', { name: 'Subir imagen' });
+    expect(uploadButtons).toHaveLength(2);
+    await user.click(uploadButtons[0]!);
+    expect(clickSpy).toHaveBeenCalledOnce();
+
+    await user.selectOptions(screen.getByLabelText('Rango de precio'), '3');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await screen.findByText('Guardamos los cambios.');
+    expect(patch).toHaveBeenCalledOnce();
+    await expectNoAxeViolations(screen.getByRole('main'));
+  } finally {
+    clickSpy.mockRestore();
+  }
+}, 15_000);
+
+it('muestra Imagen publicada y Cambiar imagen cuando owner-profile tiene logoUrl y coverUrl', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
+    ),
+    http.get(apiUrl(`${path}/owner-profile`), () =>
+      HttpResponse.json({
+        ...profile,
+        logoUrl: 'https://cdn.cartio.test/logo.png',
+        coverUrl: 'https://cdn.cartio.test/cover.png',
+      }),
+    ),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(panel(), tab);
+  await screen.findByLabelText('Dirección');
+  expect(screen.getAllByText('Imagen publicada')).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Cambiar imagen' })).toHaveLength(2);
+  expect(screen.queryByText('Sin logo')).toBeNull();
+  expect(screen.queryByText('Sin portada publicada')).toBeNull();
 });

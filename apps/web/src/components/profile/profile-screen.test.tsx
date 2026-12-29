@@ -166,18 +166,21 @@ describe('/perfil: acceso y carga', screenTimeout, () => {
 });
 
 describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
-  it('rn27 el cliente ve Mi QR, Mis reseñas y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
+  it('rn27 el cliente ve Mi QR, Escanear QR, Mis reseñas y Favoritos, "Cerrar sesión" y el enlace a la baja', async () => {
     serveMe();
     const { container } = renderProfile();
 
     const access = await screen.findByRole('navigation', { name: 'Tus accesos' });
-    // Mi QR primero, Mis reseñas y después Favoritos.
+    // Mismo orden, nombres e íconos que AccountMenu.
     expect(
       within(access)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Mi QR', 'Mis reseñas', 'Favoritos']);
+    ).toEqual(['Mi QR', 'Escanear QR', 'Mis reseñas', 'Favoritos']);
     expect(within(access).getByRole('link', { name: 'Mi QR' }).getAttribute('href')).toBe('/mi-qr');
+    expect(within(access).getByRole('link', { name: 'Escanear QR' }).getAttribute('href')).toBe(
+      '/escanear',
+    );
     expect(within(access).getByRole('link', { name: 'Mis reseñas' }).getAttribute('href')).toBe(
       '/perfil/resenas',
     );
@@ -227,27 +230,91 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rn27 el administrador no ve los accesos ni la baja, y se le explica por qué', async () => {
+  it('rn27 el administrador no ve los accesos de cliente ni la baja, y ve su bloque de Gestión', async () => {
     serveMe(buildProfile({ role: 'admin' }));
-    renderProfile();
+    const { container } = renderProfile();
 
     await screen.findByText('Como administrador, no podés darte de baja desde la web.');
     expect(screen.queryByRole('navigation', { name: 'Tus accesos' })).toBeNull();
+    const management = screen.getByRole('navigation', { name: 'Gestión' });
+    expect(
+      within(management)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Panel comercios', 'Denuncias']);
+    expect(
+      within(management).getByRole('link', { name: 'Panel comercios' }).getAttribute('href'),
+    ).toBe('/admin/comercios');
+    expect(within(management).getByRole('link', { name: 'Denuncias' }).getAttribute('href')).toBe(
+      '/admin/denuncias',
+    );
     expect(screen.queryByRole('link', { name: 'Mi QR' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Escanear QR' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Favoritos' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Mis reseñas' })).toBeNull();
+    expect(screen.queryByText(/memoria del asistente/i)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Darme de baja' })).toBeNull();
     screen.getByRole('link', { name: 'Sesiones' });
     screen.getByRole('button', { name: 'Cerrar sesión' });
+    await expectNoAxeViolations(container);
   });
 
-  it('rn22 sin verificar el email no muestra "Email verificado"', async () => {
+  it('rn22 sin verificar el email no muestra "Email verificado" ni Mis reseñas pero mantiene Mi QR, Escanear QR y Favoritos', async () => {
     serveMe(buildProfile({ emailVerified: false }));
     renderProfile();
 
     await screen.findByText('Email sin verificar');
     expect(screen.queryByText('Email verificado')).toBeNull();
-    // Mi QR sigue en la lista: su pantalla explica que falta verificar el email.
     screen.getByRole('link', { name: 'Mi QR' });
+    screen.getByRole('link', { name: 'Escanear QR' });
+    screen.getByRole('link', { name: 'Favoritos' });
     expect(screen.queryByRole('link', { name: 'Mis reseñas' })).toBeNull();
+  });
+
+  it('rn21 muestra el orden unificado de accesos para empleado (solo Modo caja) y dueño (Panel del dueño y Modo caja)', async () => {
+    serveMe();
+    server.use(
+      http.get(apiUrl('/me/merchant-memberships'), () =>
+        HttpResponse.json({
+          items: [{ merchantId: userId, name: 'Café Sur', role: 'staff', active: true }],
+        }),
+      ),
+    );
+    const staffView = renderProfile();
+    const staffAccess = await screen.findByRole('navigation', { name: 'Tus accesos' });
+    await waitFor(() => {
+      expect(
+        within(staffAccess)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Mi QR', 'Escanear QR', 'Mis reseñas', 'Favoritos', 'Modo caja']);
+    });
+    expect(within(staffAccess).queryByRole('link', { name: 'Panel del dueño' })).toBeNull();
+    staffView.unmount();
+
+    server.use(
+      http.get(apiUrl('/me/merchant-memberships'), () =>
+        HttpResponse.json({
+          items: [{ merchantId: userId, name: 'Café Sur', role: 'owner', active: true }],
+        }),
+      ),
+    );
+    renderProfile();
+    const ownerAccess = await screen.findByRole('navigation', { name: 'Tus accesos' });
+    await waitFor(() => {
+      expect(
+        within(ownerAccess)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual([
+        'Mi QR',
+        'Escanear QR',
+        'Mis reseñas',
+        'Favoritos',
+        'Panel del dueño',
+        'Modo caja',
+      ]);
+    });
   });
 });
 
@@ -307,13 +374,13 @@ describe('/perfil: nombre', screenTimeout, () => {
       signedInTab(),
     );
 
-    await screen.findAllByRole('link', { name: 'Tu perfil: Ana', hidden: true });
+    await screen.findAllByRole('button', { name: 'Cuenta de Ana', hidden: true });
     const name = screen.getByLabelText<HTMLInputElement>('Nombre');
     await user.clear(name);
     await user.type(name, '  Ana María  ');
     await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    await screen.findAllByRole('link', { name: 'Tu perfil: Ana María', hidden: true });
+    await screen.findAllByRole('button', { name: 'Cuenta de Ana María', hidden: true });
     expect(bodies).toEqual([{ name: 'Ana María' }]);
     expect(getMe).toHaveBeenCalledOnce();
     expect(name.value).toBe('Ana María');
@@ -566,5 +633,6 @@ describe('/perfil: rol de la sesión (#369)', screenTimeout, () => {
     const card = await screen.findByRole('region', { name: 'Ana' });
     const link = await within(card).findByRole('link', { name: 'Dueño: ir al panel del dueño' });
     expect(link.getAttribute('href')).toBe('/panel');
+    expect(link.classList).toContain('no-underline');
   });
 });
