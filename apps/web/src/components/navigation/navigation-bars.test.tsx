@@ -304,11 +304,11 @@ describe('SideNav', () => {
     { id: 'owner-menu', label: 'Menú', href: '/panel/menu', icon: FileText, current: true },
   ];
 
-  it('nombra la navegación con el título y marca el actual en orange-soft', async () => {
+  it('nombra la navegación con el título, admite header propio sin BrandLink y marca el actual en orange-soft', async () => {
     const { container } = render(
       <SideNav
         title="Panel del dueño"
-        subtitle="Cafetería Andén"
+        header={<p>Cafetería Andén</p>}
         items={items}
         footer={<button type="button">Abrir Modo caja</button>}
       />,
@@ -323,6 +323,7 @@ describe('SideNav', () => {
     expect(
       within(nav).getByRole('link', { name: 'Perfil y horarios' }).hasAttribute('aria-current'),
     ).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Cartio, inicio' })).toBeNull();
     screen.getByText('Cafetería Andén');
     screen.getByRole('button', { name: 'Abrir Modo caja' });
     await expectNoAxeViolations(container);

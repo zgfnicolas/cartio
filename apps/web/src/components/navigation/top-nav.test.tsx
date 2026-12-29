@@ -77,7 +77,7 @@ describe('TopNav', () => {
       <TopNav
         items={baseItems}
         account={{ kind: 'user', href: routes.profile, current: false }}
-        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Ana Gómez', photoUrl: null, emailVerified: true, role: 'customer' }}
         sessionRole="customer"
       />,
     );
@@ -93,7 +93,10 @@ describe('TopNav', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const profileLink = screen.getByRole('link', { name: 'Mi perfil' });
     expect(profileLink.getAttribute('href')).toBe(routes.profile);
+    screen.getByRole('link', { name: 'Mi QR' });
+    screen.getByRole('link', { name: 'Escanear QR' });
     screen.getByRole('link', { name: 'Mis reseñas' });
+    screen.getByRole('link', { name: 'Favoritos' });
     screen.getByRole('link', { name: 'Sesiones' });
     expect(screen.queryByRole('link', { name: 'Panel del dueño' })).toBeNull();
     await expectNoAxeViolations(container);
@@ -110,7 +113,12 @@ describe('TopNav', () => {
       <TopNav
         items={baseItems}
         account={{ kind: 'user', href: routes.profile, current: false }}
-        user={{ name: 'Cliente Sin Verificar', photoUrl: null, emailVerified: false }}
+        user={{
+          name: 'Cliente Sin Verificar',
+          photoUrl: null,
+          emailVerified: false,
+          role: 'customer',
+        }}
         sessionRole="customer"
       />,
     );
@@ -122,7 +130,7 @@ describe('TopNav', () => {
       <TopNav
         items={baseItems}
         account={{ kind: 'user', href: routes.profile, current: false }}
-        user={{ name: 'Admin Cartio', photoUrl: null, emailVerified: true }}
+        user={{ name: 'Admin Cartio', photoUrl: null, emailVerified: true, role: 'admin' }}
         sessionRole="admin"
       />,
     );
@@ -242,15 +250,32 @@ describe('TopNav', () => {
     for (const el of sections) el.remove();
   });
 
-  it('muestra la etiqueta del rol y los accesos operativos separados con área táctil >= 44px', async () => {
+  it('muestra la etiqueta del rol dentro de AccountMenu (no en la barra horizontal) y los accesos operativos >= 44px', async () => {
+    const userEventInstance = userEvent.setup();
     const account = { kind: 'user', href: routes.profile, current: false } as const;
-    const user = { name: 'Carla Medina', photoUrl: null, emailVerified: true };
+    const user = {
+      name: 'Carla Medina',
+      photoUrl: null,
+      emailVerified: true,
+      role: 'customer' as const,
+    };
     const { container, rerender } = render(
       <TopNav items={baseItems} account={account} user={user} sessionRole="customer" />,
     );
+    // Con el menú cerrado, el rol no aparece en la barra horizontal.
+    expect(screen.queryByText('Cliente')).toBeNull();
+    expect(screen.queryByText('Dueño')).toBeNull();
+    expect(screen.queryByText('Empleado')).toBeNull();
+    expect(screen.queryByText('Admin')).toBeNull();
+    await userEventInstance.click(screen.getByRole('button', { name: 'Cuenta de Carla Medina' }));
     screen.getByText('Cliente');
     expect(screen.queryByRole('link', { name: /ir al/ })).toBeNull();
 
+    // Con el menú abierto vemos el rol; al cerrarlo no debe aparecer en la barra horizontal.
+    await userEventInstance.click(screen.getByRole('button', { name: 'Cuenta de Carla Medina' }));
+    rerender(<TopNav items={baseItems} account={account} user={user} sessionRole="owner" />);
+    expect(screen.queryByText('Dueño')).toBeNull();
+    await userEventInstance.click(screen.getByRole('button', { name: 'Cuenta de Carla Medina' }));
     rerender(
       <TopNav
         items={[
@@ -275,9 +300,23 @@ describe('TopNav', () => {
     expect(panelNavLink.classList).toContain('min-h-11');
     const panel = screen.getByRole('link', { name: 'Dueño: ir al panel del dueño' });
     expect(panel.getAttribute('href')).toBe(routes.ownerPanel);
+    expect(panel.classList).toContain('no-underline');
     await expectNoAxeViolations(container);
 
+    // Cerramos el menú para confirmar que Admin y Empleado tampoco se muestran en la barra horizontal.
+    await userEventInstance.keyboard('{Escape}');
+    rerender(
+      <TopNav
+        items={baseItems}
+        account={account}
+        user={{ ...user, role: 'admin' }}
+        sessionRole="admin"
+      />,
+    );
+    expect(screen.queryByText('Admin')).toBeNull();
     rerender(<TopNav items={baseItems} account={account} user={user} sessionRole="staff" />);
+    expect(screen.queryByText('Empleado')).toBeNull();
+    await userEventInstance.click(screen.getByRole('button', { name: 'Cuenta de Carla Medina' }));
     const cashier = screen.getByRole('link', { name: 'Empleado: ir al Modo caja' });
     expect(cashier.getAttribute('href')).toBe(routes.cashier);
 

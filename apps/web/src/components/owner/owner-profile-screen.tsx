@@ -9,16 +9,24 @@ import {
   type OpeningHours,
   type UpdateMerchantProfileRequest,
 } from '@cartio/shared';
-import Link from 'next/link';
+import { Plus, Trash2, Upload } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { maxImageBytes } from '@/lib/images/prepare-image';
+import { MERCHANT_PRICE_RANGES, formatPriceRangeText } from '@/lib/merchant-labels';
 import { accessDenied } from '@/lib/owner/access-denied';
 import { useOwnerProfile } from '@/lib/owner/use-owner-profile';
 import { merchantPath, routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 
 const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const services = [
@@ -36,6 +44,10 @@ const payments = [
   ['transfer', 'Transferencia o QR'],
 ] as const;
 
+const controlClass =
+  'min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted';
+const labelClass = 'font-sans text-sm font-semibold text-ink';
+
 type OwnerFormValues = {
   description: string;
   address: string;
@@ -47,6 +59,25 @@ type OwnerFormValues = {
   openingHours: OpeningHours[];
 };
 
+function OwnerProfileSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-5">
+      <span className="sr-only">Cargando perfil…</span>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-5 w-80 max-w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
+          <Skeleton className="h-64 w-full rounded-md" />
+          <Skeleton className="h-96 w-full rounded-md" />
+        </div>
+        <Skeleton className="h-152 w-full rounded-md" />
+      </div>
+    </div>
+  );
+}
+
 /** "Perfil y horarios". El acceso y el panel lateral los pone `OwnerPanelShell`. */
 export function OwnerProfileScreen({ merchantId }: { merchantId: string }) {
   return <OwnerProfileLoader key={merchantId} merchantId={merchantId} />;
@@ -54,15 +85,17 @@ export function OwnerProfileScreen({ merchantId }: { merchantId: string }) {
 
 function OwnerProfileLoader({ merchantId }: { merchantId: string }) {
   const owner = useOwnerProfile(merchantId);
-  if (owner.profile.isPending) return <p role="status">Cargando perfil…</p>;
+  if (owner.profile.isPending) return <OwnerProfileSkeleton />;
   if (owner.profile.isError && (!owner.profile.data || accessDenied(owner.profile.error)))
     return (
-      <div>
-        <p role="alert">No pudimos cargar el perfil.</p>
-        <Button onClick={() => void owner.profile.refetch()}>Reintentar</Button>
+      <div className="flex flex-col items-start gap-3">
+        <Banner tone="error" title="No pudimos cargar el perfil." />
+        <Button variant="secondary" onClick={() => void owner.profile.refetch()}>
+          Reintentar
+        </Button>
       </div>
     );
-  if (!owner.profile.data) return <p role="status">Cargando perfil…</p>;
+  if (!owner.profile.data) return <OwnerProfileSkeleton />;
   return <OwnerProfileForm initial={owner.profile.data} owner={owner} />;
 }
 
@@ -109,6 +142,7 @@ function OwnerProfileForm({
   const [imagePreviews, setImagePreviews] = useState<Partial<Record<'logo' | 'cover', string>>>({});
   const [readingImage, setReadingImage] = useState(false);
   const imageLock = useRef(false);
+  const fileInputRefs = useRef<Partial<Record<'logo' | 'cover', HTMLInputElement | null>>>({});
   const busy =
     readingImage || owner.update.isPending || owner.hours.isPending || owner.image.isPending;
   const overlaps = hours.map((slot, index) =>
@@ -230,277 +264,425 @@ function OwnerProfileForm({
 
   if (accessRevoked) {
     return (
-      <div className="flex flex-col gap-3">
-        <p role="alert">Ya no tenés acceso a este comercio.</p>
-        <Link href={routes.ownerPanel}>Ver mis comercios</Link>
+      <div className="flex flex-col items-start gap-3">
+        <Banner tone="error" title="Ya no tenés acceso a este comercio." />
+        <Button asChild variant="secondary">
+          <Link href={routes.ownerPanel}>Ver mis comercios</Link>
+        </Button>
       </div>
     );
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <h1 className="font-display text-3xl font-bold">Perfil y horarios</h1>
-      <p>Lo que ven tus clientes en la ficha del comercio.</p>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild variant="secondary">
-          <Link href={merchantPath(initial.slug)}>Ver ficha</Link>
-        </Button>
-        <Button type="submit" form="owner-profile-form" loading={busy}>
-          Guardar cambios
-        </Button>
-      </div>
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
+      <PageHeader
+        title="Perfil y horarios"
+        description="Lo que ven tus clientes en la ficha del comercio."
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link href={merchantPath(initial.slug)}>Ver ficha</Link>
+            </Button>
+            <Button type="submit" form="owner-profile-form" loading={busy}>
+              Guardar cambios
+            </Button>
+          </>
+        }
+      />
+      {message && <Banner tone="success" title={message} />}
+      {error && <Banner tone="error" title={error} />}
       <form id="owner-profile-form" onSubmit={(event) => void handleSubmit(save)(event)}>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card className="min-w-0">
-            <h2 className="font-display text-xl font-bold">Imágenes</h2>
-            <p>JPG, PNG o WebP de hasta 2 MB.</p>
-            {(['logo', 'cover'] as const).map((kind) => (
-              <div key={kind} className="flex flex-col gap-2">
-                <label htmlFor={`owner-image-${kind}`}>
-                  {kind === 'logo' ? 'Logo' : 'Portada'}
-                </label>
-                {imagePreviews[kind] && (
-                  <span>
-                    Vista previa sin confirmar
-                    <Image
-                      src={imagePreviews[kind]}
-                      alt=""
-                      width={144}
-                      height={96}
-                      unoptimized
-                      className="h-24 w-36 object-cover"
-                    />
-                  </span>
-                )}
-                {(kind === 'logo' ? owner.profile.data?.logoUrl : owner.profile.data?.coverUrl) && (
-                  <div>
-                    <p>Imagen publicada</p>
-                    <Image
-                      src={
-                        (kind === 'logo'
-                          ? owner.profile.data?.logoUrl
-                          : owner.profile.data?.coverUrl) ?? ''
-                      }
-                      alt=""
-                      width={144}
-                      height={96}
-                      className="h-24 w-36 object-cover"
-                    />
-                  </div>
-                )}
-                <input
-                  id={`owner-image-${kind}`}
-                  type="file"
-                  className="w-full min-w-0"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    void upload(file, kind);
-                  }}
-                />
-                {imageMessages[kind] && (
-                  <p role={imageMessages[kind]?.error ? 'alert' : 'status'}>
-                    {imageMessages[kind]?.text}
-                  </p>
-                )}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+          <div className="flex min-w-0 flex-col gap-5">
+            <Card className="min-w-0 gap-4">
+              <div className="flex flex-col gap-1">
+                <CardTitle as="h2">Imágenes</CardTitle>
+                <p className="font-sans text-sm text-ink-muted">JPG, PNG o WebP de hasta 2 MB.</p>
               </div>
-            ))}
-            <label>
-              Descripción
-              <textarea
-                {...register('description')}
-                className="w-full border-2 border-ink p-2"
-                value={description}
-                onChange={(e) => setValue('description', e.target.value, { shouldDirty: true })}
-              />
-            </label>
-            <label>
-              Dirección
-              <input
-                {...register('address')}
-                className="w-full border-2 border-ink p-2"
-                value={address}
-                onChange={(e) => setValue('address', e.target.value, { shouldDirty: true })}
-              />
-            </label>
-            <label>
-              Rango de precio
-              <select
-                {...register('priceRange')}
-                className="w-full border-2 border-ink p-2"
-                value={priceRange}
-                onChange={(e) =>
-                  setValue('priceRange', Number(e.target.value), { shouldDirty: true })
-                }
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {'$'.repeat(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Teléfono
-              <input
-                {...register('phone')}
-                className="w-full border-2 border-ink p-2"
-                value={phone}
-                onChange={(e) => setValue('phone', e.target.value, { shouldDirty: true })}
-              />
-            </label>
-            <label>
-              Instagram
-              <input
-                {...register('instagram')}
-                className="w-full border-2 border-ink p-2"
-                value={instagram}
-                onChange={(e) => setValue('instagram', e.target.value, { shouldDirty: true })}
-              />
-            </label>
-            <fieldset className="min-w-0">
-              <legend>Servicios</legend>
-              {services.map(([value, label]) => (
-                <label key={value} className="flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedServices.includes(value)}
-                    onChange={(e) =>
-                      setValue(
-                        'services',
-                        e.target.checked
-                          ? [...selectedServices, value]
-                          : selectedServices.filter((item) => item !== value),
-                        { shouldDirty: true },
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            <fieldset className="min-w-0">
-              <legend>Medios de pago</legend>
-              {payments.map(([value, label]) => (
-                <label key={value} className="flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedPayments.includes(value)}
-                    onChange={(e) =>
-                      setValue(
-                        'paymentMethods',
-                        e.target.checked
-                          ? [...selectedPayments, value]
-                          : selectedPayments.filter((item) => item !== value),
-                        { shouldDirty: true },
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-          </Card>
-          <Card className="min-w-0">
-            <h2 className="font-display text-xl font-bold">Horarios</h2>
-            <p>Una franja puede pasar la medianoche. Para abrir 24 horas, cargá 00:00 a 00:00.</p>
-            {days.map((day, dayOfWeek) => (
-              <fieldset key={day} className="min-w-0">
-                <legend className="font-bold">{day}</legend>
-                {hours.map(
-                  (slot, index) =>
-                    slot.dayOfWeek === dayOfWeek && (
-                      <div key={index} className="flex flex-wrap items-center gap-2">
-                        <label>
-                          Apertura
-                          <input
-                            {...register(`openingHours.${index}.opensAt`)}
-                            type="time"
-                            aria-invalid={(showHoursErrors && overlaps[index]! >= 0) || undefined}
-                            aria-describedby={
-                              showHoursErrors && overlaps[index]! >= 0
-                                ? `hours-overlap-${index}`
-                                : undefined
-                            }
-                            className={
-                              showHoursErrors && overlaps[index]! >= 0
-                                ? 'border-2 border-error'
-                                : 'border-2 border-ink'
-                            }
-                            value={slot.opensAt}
-                            onChange={(e) =>
-                              setHours(
-                                hours.map((item, i) =>
-                                  i === index ? { ...item, opensAt: e.target.value } : item,
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                        <label>
-                          Cierre
-                          <input
-                            {...register(`openingHours.${index}.closesAt`)}
-                            type="time"
-                            aria-invalid={(showHoursErrors && overlaps[index]! >= 0) || undefined}
-                            aria-describedby={
-                              showHoursErrors && overlaps[index]! >= 0
-                                ? `hours-overlap-${index}`
-                                : undefined
-                            }
-                            className={
-                              showHoursErrors && overlaps[index]! >= 0
-                                ? 'border-2 border-error'
-                                : 'border-2 border-ink'
-                            }
-                            value={slot.closesAt}
-                            onChange={(e) =>
-                              setHours(
-                                hours.map((item, i) =>
-                                  i === index ? { ...item, closesAt: e.target.value } : item,
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                        <Button
-                          variant="secondary"
-                          onClick={() => setHours(hours.filter((_, i) => i !== index))}
-                        >
-                          Quitar franja
-                        </Button>
-                        {showHoursErrors && overlaps[index]! >= 0 && (
-                          <p id={`hours-overlap-${index}`} role="alert">
-                            Esta franja se superpone con {hours[overlaps[index]!]!.opensAt} a{' '}
-                            {hours[overlaps[index]!]!.closesAt} del{' '}
-                            {days[hours[overlaps[index]!]!.dayOfWeek]}.
-                          </p>
-                        )}
-                        {slot.opensAt === '00:00' && slot.closesAt === '00:00' ? (
-                          <span>Abierto 24 h</span>
-                        ) : slot.closesAt < slot.opensAt ? (
-                          <span>
-                            Hasta el {days[(dayOfWeek + 1) % 7]} {slot.closesAt}
+              {(['logo', 'cover'] as const).map((kind) => {
+                const publishedUrl =
+                  kind === 'logo' ? owner.profile.data?.logoUrl : owner.profile.data?.coverUrl;
+                const previewUrl = imagePreviews[kind];
+                const isLogo = kind === 'logo';
+                return (
+                  <div
+                    key={kind}
+                    className="flex flex-col gap-3 rounded-md border-2 border-line-muted bg-sunken p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor={`owner-image-${kind}`} className={labelClass}>
+                        {isLogo ? 'Logo' : 'Portada'}
+                      </label>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => fileInputRefs.current[kind]?.click()}
+                      >
+                        <Upload aria-hidden="true" className="size-4 shrink-0" />
+                        <span>{publishedUrl ? 'Cambiar imagen' : 'Subir imagen'}</span>
+                      </Button>
+                      <input
+                        ref={(element) => {
+                          fileInputRefs.current[kind] = element;
+                        }}
+                        id={`owner-image-${kind}`}
+                        type="file"
+                        tabIndex={-1}
+                        className="sr-only"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={busy}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = '';
+                          void upload(file, kind);
+                        }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-start gap-4">
+                      {previewUrl && (
+                        <div className="flex flex-col gap-1.5">
+                          <span className="font-sans text-xs font-semibold text-ink-muted">
+                            Vista previa sin confirmar
                           </span>
-                        ) : null}
-                      </div>
-                    ),
-                )}
-                {!hours.some((slot) => slot.dayOfWeek === dayOfWeek) && <p>Cerrado</p>}
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setHours([...hours, { dayOfWeek, opensAt: '09:00', closesAt: '17:00' }])
+                          <div
+                            className={cn(
+                              'overflow-hidden border-2 border-ink bg-paper',
+                              isLogo ? 'size-20 rounded-full' : 'aspect-video w-44 rounded-md',
+                            )}
+                          >
+                            <Image
+                              src={previewUrl}
+                              alt=""
+                              width={isLogo ? 80 : 176}
+                              height={isLogo ? 80 : 99}
+                              unoptimized
+                              className="size-full object-cover"
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {publishedUrl ? (
+                        <div className="flex flex-col gap-1.5">
+                          <span className="font-sans text-xs font-semibold text-ink-muted">
+                            Imagen publicada
+                          </span>
+                          <div
+                            className={cn(
+                              'overflow-hidden border-2 border-ink bg-paper',
+                              isLogo ? 'size-20 rounded-full' : 'aspect-video w-44 rounded-md',
+                            )}
+                          >
+                            <Image
+                              src={publishedUrl}
+                              alt=""
+                              width={isLogo ? 80 : 176}
+                              height={isLogo ? 80 : 99}
+                              className="size-full object-cover"
+                            />
+                          </div>
+                        </div>
+                      ) : !previewUrl ? (
+                        <div
+                          className={cn(
+                            'flex items-center justify-center border-2 border-dashed border-line-muted bg-paper px-3 text-center font-sans text-xs font-medium text-ink-muted',
+                            isLogo ? 'size-20 rounded-full' : 'aspect-video w-44 rounded-md',
+                          )}
+                        >
+                          {isLogo ? 'Sin logo' : 'Sin portada publicada'}
+                        </div>
+                      ) : null}
+                    </div>
+                    {imageMessages[kind] && (
+                      <p
+                        role={imageMessages[kind]?.error ? 'alert' : 'status'}
+                        className={cn(
+                          'font-sans text-sm font-semibold',
+                          imageMessages[kind]?.error ? 'text-error' : 'text-success',
+                        )}
+                      >
+                        {imageMessages[kind]?.text}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </Card>
+
+            <Card className="min-w-0 gap-4">
+              <CardTitle as="h2">Datos del comercio</CardTitle>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-description" className={labelClass}>
+                  Descripción
+                </label>
+                <textarea
+                  id="owner-description"
+                  rows={3}
+                  {...register('description')}
+                  className={cn(controlClass, 'resize-y')}
+                  value={description}
+                  onChange={(e) => setValue('description', e.target.value, { shouldDirty: true })}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-address" className={labelClass}>
+                  Dirección
+                </label>
+                <input
+                  id="owner-address"
+                  {...register('address')}
+                  className={controlClass}
+                  value={address}
+                  onChange={(e) => setValue('address', e.target.value, { shouldDirty: true })}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-price-range" className={labelClass}>
+                  Rango de precio
+                </label>
+                <select
+                  id="owner-price-range"
+                  {...register('priceRange')}
+                  className={controlClass}
+                  value={priceRange}
+                  onChange={(e) =>
+                    setValue('priceRange', Number(e.target.value), { shouldDirty: true })
                   }
                 >
-                  Agregar franja
-                </Button>
+                  {MERCHANT_PRICE_RANGES.map((n) => (
+                    <option key={n} value={n}>
+                      {formatPriceRangeText(n)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="owner-phone" className={labelClass}>
+                    Teléfono
+                  </label>
+                  <input
+                    id="owner-phone"
+                    {...register('phone')}
+                    className={controlClass}
+                    value={phone}
+                    onChange={(e) => setValue('phone', e.target.value, { shouldDirty: true })}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="owner-instagram" className={labelClass}>
+                    Instagram
+                  </label>
+                  <input
+                    id="owner-instagram"
+                    {...register('instagram')}
+                    className={controlClass}
+                    value={instagram}
+                    onChange={(e) => setValue('instagram', e.target.value, { shouldDirty: true })}
+                  />
+                </div>
+              </div>
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={labelClass}>Servicios</legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {services.map(([value, label]) => {
+                    const checked = selectedServices.includes(value);
+                    return (
+                      <label
+                        key={value}
+                        className={cn(
+                          'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm border-2 px-3 py-2 font-sans text-sm font-semibold text-ink transition-colors',
+                          checked
+                            ? 'border-ink bg-blue-soft shadow-sm'
+                            : 'border-line-muted bg-paper hover:border-ink hover:bg-sunken',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-blue"
+                          checked={checked}
+                          onChange={(e) =>
+                            setValue(
+                              'services',
+                              e.target.checked
+                                ? [...selectedServices, value]
+                                : selectedServices.filter((item) => item !== value),
+                              { shouldDirty: true },
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </fieldset>
-            ))}
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={labelClass}>Medios de pago</legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {payments.map(([value, label]) => {
+                    const checked = selectedPayments.includes(value);
+                    return (
+                      <label
+                        key={value}
+                        className={cn(
+                          'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm border-2 px-3 py-2 font-sans text-sm font-semibold text-ink transition-colors',
+                          checked
+                            ? 'border-ink bg-blue-soft shadow-sm'
+                            : 'border-line-muted bg-paper hover:border-ink hover:bg-sunken',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-blue"
+                          checked={checked}
+                          onChange={(e) =>
+                            setValue(
+                              'paymentMethods',
+                              e.target.checked
+                                ? [...selectedPayments, value]
+                                : selectedPayments.filter((item) => item !== value),
+                              { shouldDirty: true },
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </Card>
+          </div>
+
+          <Card className="min-w-0 gap-4">
+            <div className="flex flex-col gap-1">
+              <CardTitle as="h2">Horarios</CardTitle>
+              <p className="font-sans text-sm text-ink-muted">
+                Una franja puede pasar la medianoche. Para abrir 24 horas, cargá 00:00 a 00:00.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3">
+              {days.map((day, dayOfWeek) => {
+                const hasSlots = hours.some((slot) => slot.dayOfWeek === dayOfWeek);
+                return (
+                  <fieldset
+                    key={day}
+                    className="flex min-w-0 flex-col gap-2.5 rounded-md border-2 border-line-muted bg-sunken p-3.5"
+                  >
+                    <legend className="px-1 font-display text-base font-bold text-ink">
+                      {day}
+                    </legend>
+                    {!hasSlots && <Badge className="self-start">Cerrado</Badge>}
+                    {hours.map(
+                      (slot, index) =>
+                        slot.dayOfWeek === dayOfWeek && (
+                          <div
+                            key={index}
+                            className="flex flex-col gap-2 rounded-sm border-2 border-line-muted bg-paper p-2.5"
+                          >
+                            <div className="flex flex-wrap items-end gap-2">
+                              <label className="flex min-w-28 flex-1 flex-col gap-1 font-sans text-xs font-semibold text-ink-muted">
+                                Apertura
+                                <input
+                                  {...register(`openingHours.${index}.opensAt`)}
+                                  type="time"
+                                  aria-invalid={
+                                    (showHoursErrors && overlaps[index]! >= 0) || undefined
+                                  }
+                                  aria-describedby={
+                                    showHoursErrors && overlaps[index]! >= 0
+                                      ? `hours-overlap-${index}`
+                                      : undefined
+                                  }
+                                  className={cn(
+                                    'min-h-11 w-full rounded-sm border-2 bg-paper px-3 font-mono text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+                                    showHoursErrors && overlaps[index]! >= 0
+                                      ? 'border-error'
+                                      : 'border-ink',
+                                  )}
+                                  value={slot.opensAt}
+                                  onChange={(e) =>
+                                    setHours(
+                                      hours.map((item, i) =>
+                                        i === index ? { ...item, opensAt: e.target.value } : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </label>
+                              <label className="flex min-w-28 flex-1 flex-col gap-1 font-sans text-xs font-semibold text-ink-muted">
+                                Cierre
+                                <input
+                                  {...register(`openingHours.${index}.closesAt`)}
+                                  type="time"
+                                  aria-invalid={
+                                    (showHoursErrors && overlaps[index]! >= 0) || undefined
+                                  }
+                                  aria-describedby={
+                                    showHoursErrors && overlaps[index]! >= 0
+                                      ? `hours-overlap-${index}`
+                                      : undefined
+                                  }
+                                  className={cn(
+                                    'min-h-11 w-full rounded-sm border-2 bg-paper px-3 font-mono text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+                                    showHoursErrors && overlaps[index]! >= 0
+                                      ? 'border-error'
+                                      : 'border-ink',
+                                  )}
+                                  value={slot.closesAt}
+                                  onChange={(e) =>
+                                    setHours(
+                                      hours.map((item, i) =>
+                                        i === index ? { ...item, closesAt: e.target.value } : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </label>
+                              <Button
+                                variant="secondary"
+                                onClick={() => setHours(hours.filter((_, i) => i !== index))}
+                              >
+                                <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+                                <span>Quitar franja</span>
+                              </Button>
+                            </div>
+                            {showHoursErrors && overlaps[index]! >= 0 && (
+                              <p
+                                id={`hours-overlap-${index}`}
+                                role="alert"
+                                className="font-sans text-xs font-semibold text-error"
+                              >
+                                Esta franja se superpone con {hours[overlaps[index]!]!.opensAt} a{' '}
+                                {hours[overlaps[index]!]!.closesAt} del{' '}
+                                {days[hours[overlaps[index]!]!.dayOfWeek]}.
+                              </p>
+                            )}
+                            {slot.opensAt === '00:00' && slot.closesAt === '00:00' ? (
+                              <Badge className="self-start bg-blue-soft">Abierto 24 h</Badge>
+                            ) : slot.closesAt < slot.opensAt ? (
+                              <Badge className="self-start">
+                                Hasta el {days[(dayOfWeek + 1) % 7]} {slot.closesAt}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        ),
+                    )}
+                    <Button
+                      variant="secondary"
+                      className="self-start"
+                      onClick={() =>
+                        setHours([...hours, { dayOfWeek, opensAt: '09:00', closesAt: '17:00' }])
+                      }
+                    >
+                      <Plus aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Agregar franja</span>
+                    </Button>
+                  </fieldset>
+                );
+              })}
+            </div>
           </Card>
         </div>
       </form>

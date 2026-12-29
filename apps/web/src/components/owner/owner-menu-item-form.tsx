@@ -6,14 +6,17 @@ import {
   type ManagedMenuResponse,
   type menuItemResponseSchema,
 } from '@cartio/shared';
+import { Upload } from 'lucide-react';
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { maxImageBytes } from '@/lib/images/prepare-image';
 import type { useOwnerMenu } from '@/lib/owner/use-owner-menu';
+import { cn } from '@/lib/utils';
 
 export type MenuItem = ManagedMenuResponse['categories'][number]['items'][number];
 const tagLabels = {
@@ -24,7 +27,9 @@ const tagLabels = {
   lactose_free: 'Sin lactosa',
 } satisfies Record<MenuItem['tags'][number], string>;
 const tags = Object.keys(tagLabels) as MenuItem['tags'];
-const fieldClass = 'w-full rounded-md border-2 border-ink bg-paper p-2';
+const fieldClass =
+  'min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-3 py-2.5 font-sans text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-invalid:border-error disabled:bg-sunken disabled:text-ink-muted';
+const labelClass = 'flex flex-col gap-1.5 font-sans text-sm font-semibold text-ink';
 const inputPrice = new Intl.NumberFormat('es-AR', { useGrouping: false, maximumFractionDigits: 2 });
 
 function focusEditor(heading: HTMLHeadingElement | null) {
@@ -67,6 +72,8 @@ export function OwnerMenuItemForm({
 }) {
   const savedId = useRef(item?.id);
   const savedAvailability = useRef(item?.available);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoInputId = useId();
   const [photo, setPhoto] = useState<File>();
   const [photoUrl, setPhotoUrl] = useState(item?.photoUrl);
   const [photoError, setPhotoError] = useState('');
@@ -147,7 +154,7 @@ export function OwnerMenuItemForm({
       </header>
       <form noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 pb-16 xl:pb-0">
-          <label>
+          <label className={labelClass}>
             Nombre{' '}
             <input
               className={fieldClass}
@@ -157,28 +164,33 @@ export function OwnerMenuItemForm({
             />
           </label>
           {errors.name && (
-            <p id="menu-name-error" role="alert">
+            <p id="menu-name-error" role="alert" className="text-sm font-semibold text-error">
               {errors.name.message}
             </p>
           )}
-          <label>
+          <label className={labelClass}>
             Descripción (opcional){' '}
             <textarea
-              className={fieldClass}
+              rows={3}
+              className={cn(fieldClass, 'resize-y')}
               aria-invalid={!!errors.description}
               aria-describedby={errors.description ? 'menu-description-error' : undefined}
               {...register('description')}
             />
           </label>
           {errors.description && (
-            <p id="menu-description-error" role="alert">
+            <p
+              id="menu-description-error"
+              role="alert"
+              className="text-sm font-semibold text-error"
+            >
               {errors.description.message}
             </p>
           )}
-          <label>
+          <label className={labelClass}>
             Precio (ARS){' '}
             <input
-              className={fieldClass}
+              className={cn(fieldClass, 'font-mono')}
               inputMode="decimal"
               aria-invalid={!!errors.price}
               aria-describedby={errors.price ? 'menu-price-error' : undefined}
@@ -186,11 +198,11 @@ export function OwnerMenuItemForm({
             />
           </label>
           {errors.price && (
-            <p id="menu-price-error" role="alert">
+            <p id="menu-price-error" role="alert" className="text-sm font-semibold text-error">
               {errors.price.message}
             </p>
           )}
-          <label>
+          <label className={labelClass}>
             Categoría{' '}
             <select
               className={fieldClass}
@@ -206,38 +218,53 @@ export function OwnerMenuItemForm({
             </select>
           </label>
           {errors.categoryId && (
-            <p id="menu-category-error" role="alert">
+            <p id="menu-category-error" role="alert" className="text-sm font-semibold text-error">
               {errors.categoryId.message}
             </p>
           )}
-          <fieldset>
-            <legend>Etiquetas</legend>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="font-sans text-sm font-semibold text-ink">Etiquetas</legend>
             <div className="flex flex-wrap gap-2">
               {tags.map((tag) => (
-                <label key={tag} className="rounded-full border border-ink px-2">
-                  <input type="checkbox" value={tag} {...register('tags')} /> {tagLabels[tag]}
+                <label
+                  key={tag}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-ink bg-paper px-3 py-1.5 font-sans text-sm font-semibold text-ink transition-colors hover:bg-sunken has-checked:bg-blue-soft has-checked:shadow-sm"
+                >
+                  <input
+                    type="checkbox"
+                    value={tag}
+                    className="size-4 accent-blue"
+                    {...register('tags')}
+                  />{' '}
+                  {tagLabels[tag]}
                 </label>
               ))}
             </div>
-            {errors.tags && <p role="alert">{errors.tags.message}</p>}
-          </fieldset>
-          <div>
-            {photoUrl ? (
-              <Image
-                src={photoUrl}
-                alt="Foto del producto"
-                width={96}
-                height={96}
-                unoptimized
-                className="size-24 rounded object-cover"
-              />
-            ) : (
-              <p>Sin foto</p>
+            {errors.tags && (
+              <p role="alert" className="text-sm font-semibold text-error">
+                {errors.tags.message}
+              </p>
             )}
-            <label className="block">
-              Subir foto
+          </fieldset>
+          <div className="flex flex-col gap-2 rounded-md border-2 border-line-muted bg-sunken p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor={photoInputId} className="font-sans text-sm font-semibold text-ink">
+                Subir foto
+              </label>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <Upload aria-hidden="true" className="size-4 shrink-0" />
+                <span>{photoUrl ? 'Cambiar foto' : 'Elegir archivo'}</span>
+              </Button>
               <input
+                ref={photoInputRef}
+                id={photoInputId}
                 type="file"
+                tabIndex={-1}
                 accept="image/jpeg,image/png,image/webp"
                 aria-describedby="menu-photo-help"
                 onChange={(event) => {
@@ -250,28 +277,48 @@ export function OwnerMenuItemForm({
                   setPhoto(valid ? file : undefined);
                   setPhotoError(valid ? '' : 'Elegí una imagen JPG, PNG o WebP de hasta 2 MB.');
                 }}
-                className="block w-full"
+                className="sr-only"
               />
-            </label>
-            <p id="menu-photo-help">JPG, PNG o WebP, hasta 2 MB.</p>
+            </div>
+            {photoUrl ? (
+              <Image
+                src={photoUrl}
+                alt="Foto del producto"
+                width={96}
+                height={96}
+                unoptimized
+                className="size-24 rounded-md border-2 border-ink object-cover"
+              />
+            ) : (
+              <p className="font-sans text-xs text-ink-muted">Sin foto</p>
+            )}
+            <p id="menu-photo-help" className="font-sans text-xs text-ink-muted">
+              JPG, PNG o WebP, hasta 2 MB.
+            </p>
             {photoError && (
-              <div>
-                <p role="alert">{photoError}</p>
+              <div className="flex flex-col items-start gap-2">
+                <p role="alert" className="text-sm font-semibold text-error">
+                  {photoError}
+                </p>
                 <Button variant="secondary" onClick={() => setPhotoError('')}>
                   Continuar sin foto nueva
                 </Button>
               </div>
             )}
           </div>
-          <label>
-            <input type="checkbox" role="switch" {...register('available')} /> Disponible
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-sans text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              role="switch"
+              className="size-4 accent-blue"
+              {...register('available')}
+            />{' '}
+            Disponible
           </label>
-          <p>Si lo apagás, el producto se muestra como agotado.</p>
-          {saveError && (
-            <p role="alert" className="rounded-md border-2 border-error bg-paper p-3">
-              {saveError}
-            </p>
-          )}
+          <p className="text-sm text-ink-muted">
+            Si lo apagás, el producto se muestra como agotado.
+          </p>
+          {saveError && <Banner tone="error" title={saveError} />}
           <div className="fixed inset-x-0 bottom-(--bottom-nav-offset) z-30 flex flex-wrap gap-2 border-t-2 border-ink bg-paper px-4 py-2 md:bottom-0 xl:static xl:border-0 xl:px-0">
             <Button type="submit" loading={busy}>
               Guardar producto

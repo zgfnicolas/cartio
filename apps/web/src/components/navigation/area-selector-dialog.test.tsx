@@ -228,7 +228,10 @@ describe('AreaSelectorDialog', () => {
     render(<Harness />);
 
     const dialog = await screen.findByRole('dialog', { name: '¿Por qué zona querés explorar?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Usar mi ubicación aproximada' }));
+    const gpsButton = within(dialog).getByRole('button', { name: 'Usar mi ubicación aproximada' });
+    expect(gpsButton.parentElement?.classList).not.toContain('bg-sunken');
+    expect(gpsButton.parentElement?.classList).not.toContain('border-2');
+    await user.click(gpsButton);
 
     within(dialog).getByText(/El permiso de ubicación está desactivado en tu navegador/);
   });

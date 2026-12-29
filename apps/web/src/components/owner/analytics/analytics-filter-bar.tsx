@@ -20,6 +20,7 @@ import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   clearAdvancedFilters,
   countActiveAdvancedFilters,
@@ -281,7 +282,10 @@ export function AnalyticsFilterBar({
               ))}
             </select>
             {staffQuery.list.isPending && (
-              <p className="text-xs text-ink-muted">Cargando equipo…</p>
+              <div role="status" aria-busy="true" className="mt-1">
+                <span className="sr-only">Cargando equipo…</span>
+                <Skeleton className="h-3.5 w-28" />
+              </div>
             )}
             {staffQuery.list.isError && (
               <p className="text-xs text-error">No pudimos cargar el equipo.</p>
@@ -384,7 +388,10 @@ export function AnalyticsFilterBar({
               ))}
             </select>
             {menuQuery.menu.isPending && (
-              <p className="text-xs text-ink-muted">Cargando categorías…</p>
+              <div role="status" aria-busy="true" className="mt-1">
+                <span className="sr-only">Cargando categorías…</span>
+                <Skeleton className="h-3.5 w-32" />
+              </div>
             )}
             {menuQuery.menu.isError && (
               <p className="text-xs text-error">No pudimos cargar las categorías.</p>

@@ -50,7 +50,7 @@ export function AuthShell({
   const art = artworkConfig[artwork];
 
   return (
-    <div className="min-h-dvh w-full bg-cream lg:grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+    <div className="flex-1 w-full bg-cream lg:grid lg:min-h-[calc(100dvh-var(--top-nav-height))] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
       {/* Panel izquierdo de escritorio: interactivo cuando usa vitrina viva, decorativo en caso contrario. */}
       {liveShowcase ? (
         <aside
@@ -75,7 +75,7 @@ export function AuthShell({
         >
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-10 py-12 xl:px-14">
             <div className="w-full max-w-md rounded-lg border-3 border-cream bg-cream p-2 shadow-[6px_6px_0_0_var(--color-orange)]">
-              <div className="aspect-[4/3] overflow-hidden rounded-md border-2 border-ink bg-sunken">
+              <div className="aspect-4/3 overflow-hidden rounded-md border-2 border-ink bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element -- Asset editorial estático en public/images/editorial */}
                 <img
                   src={art.src}
@@ -101,19 +101,11 @@ export function AuthShell({
 
       <main
         className={cn(
-          'mx-auto flex min-h-dvh w-full max-w-120 flex-col gap-6 px-4 py-6 sm:justify-center sm:py-12 lg:px-8',
+          'mx-auto flex w-full max-w-120 flex-col gap-6 px-4 py-8 sm:justify-center sm:py-12 lg:px-8',
           className,
         )}
         {...props}
       >
-        <Link
-          href={routes.home}
-          className="inline-flex min-h-11 items-center gap-2 self-start font-display text-2xl font-extrabold tracking-tight text-ink no-underline"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- Ícono SVG propio de Cartio */}
-          <img src="/icons/icon.svg" alt="" width={36} height={36} className="size-9" />
-          <span>cartio</span>
-        </Link>
         {children}
       </main>
     </div>

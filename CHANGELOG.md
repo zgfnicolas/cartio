@@ -4,6 +4,17 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.15] - 2026-12-29
+
+### Cambiado
+- Alineación del panel del dueño, unificación de cuenta/perfil y navegación global (`#404`):
+  - `AreaSelectorDialog`: se quita el rectángulo contenedor extra alrededor de "Usar mi ubicación aproximada".
+  - `RoleBadge`, `AccountMenu` y `/perfil`: se quita el subrayado de la etiqueta de rol, se mueve de la barra horizontal de `TopNav` debajo del nombre dentro de `AccountMenu`, y `accountAccessItemsFor` unifica nombres, orden e íconos entre `AccountMenu` y `/perfil` (`RN-22`, `RN-27`).
+  - `AppShell`, `TopNav`, `SideNav`, `AppFooter` y `AuthShell`: el navbar y el pie se muestran en todas las vistas (manteniendo `FlowHeader` en celular solo en `/escanear` y `/mi-qr`, ocultando `TopNav` en `/caja` durante una entrega de canje en curso por `RN-07` y omitiendo el pie solo en `/caja`, `/escanear` y `/mi-qr`), con altura sincronizada por `--top-nav-height`, sin logos duplicados y con `.no-print` para no ensuciar la exportación PDF de métricas.
+  - `OwnerPanelShell` y `SideNav`: el encabezado del panel del dueño muestra `MerchantLogo` y el nombre del comercio (sin el subtítulo "Panel del dueño"), y "Cambiar de comercio" / "Volver a mi perfil" pasan a enlaces enmarcados con íconos alineados al sistema de diseño.
+  - Formularios de dueño y admin: rango de precio legible en pesos (`formatPriceRangeText`), `PageHeader`, `Banner`, `Badge`, inputs estilizados, casillas `accent-blue` y botones de carga propios sin `<input type="file">` crudo visible.
+  - Estados de carga: se reemplazan los textos `"Cargando …"` visibles por componentes `<Skeleton>` con `aria-busy="true"` y texto `sr-only`.
+
 ## [0.2.0-beta.14] - 2026-12-28
 
 ### Agregado

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { formatReviewDate } from '@/lib/merchant-profile/review-format';
 import { accessDenied } from '@/lib/owner/access-denied';
@@ -136,9 +137,11 @@ export function AdminModerationScreen() {
       </div>
       {notice && <Banner tone="success" title={notice} />}
       {query.isPending && (
-        <p role="status" className="text-sm text-ink-muted">
-          Cargando…
-        </p>
+        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+          <span className="sr-only">Cargando…</span>
+          <Skeleton className="h-32 w-full rounded-md" />
+          <Skeleton className="h-32 w-full rounded-md" />
+        </div>
       )}
       {query.isError && (
         <div role="alert" className="flex flex-col items-start gap-3">

@@ -14,6 +14,7 @@ import {
   navigationFor,
   topNavigationFor,
 } from '@/lib/navigation/destinations';
+import { NavigationLockProvider, useNavigationLock } from '@/lib/navigation/navigation-lock';
 import { useSessionRole } from '@/lib/navigation/use-session-role';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -23,10 +24,11 @@ import { BottomNav, bottomNavOffsetClass } from './bottom-nav';
 import { TopNav } from './top-nav';
 
 /**
- * Pantallas sin navegación: el ingreso y los pasos de las cuentas, que se hacen de corrido y no
- * ofrecen a dónde ir (docs/screens.md › "sin barra de navegación en el ingreso").
+ * Pantallas de autenticación y alta que se recorren de corrido: mantienen `TopNav` y `AppFooter`
+ * para orientar y permitir volver rápido, pero ocultan la barra inferior móvil, el aviso global de
+ * verificación y el botón flotante del asistente.
  */
-const routesWithoutNavigation = [
+const authStepRoutes = [
   routes.login,
   routes.demo,
   routes.merchantOnboarding,
@@ -34,10 +36,11 @@ const routesWithoutNavigation = [
   routes.resetPassword,
   routes.setPassword,
   routes.verifyEmail,
-  routes.cashier,
-  routes.ownerPanel,
-  '/admin',
 ] as const;
+
+const cashierRoutes = [routes.cashier] as const;
+const ownerPanelRoutes = [routes.ownerPanel] as const;
+const adminRoutes = ['/admin'] as const;
 
 /**
  * Pantallas que ya explican por sí mismas que falta verificar el email (RN-22), en el centro de la
@@ -61,17 +64,21 @@ export function isFlowRoute(pathname: string): boolean {
   return matchesRoute(pathname, flowRoutes);
 }
 
+/** `TopNav` está disponible en todas las vistas (en `/escanear` y `/mi-qr`, solo desde `md`). */
 export function hasNavigation(pathname: string): boolean {
-  return !matchesRoute(pathname, routesWithoutNavigation);
+  void pathname;
+  return true;
+}
+
+/** El pie común se muestra en toda la app salvo en Modo caja y en los flujos de QR/escáner. */
+export function hasFooter(pathname: string): boolean {
+  return !isFlowRoute(pathname) && !matchesRoute(pathname, cashierRoutes);
 }
 
 /**
- * Navegación común de la app (plan #186, #400): barra superior (en el celular, logo y selector de
- * zona aproximada), barra inferior del celular y, entre las dos, la pantalla y el pie común (plan
- * #187). Reserva el alto de la barra inferior debajo del pie para que no tape nada. Con la sesión
- * sin resolver muestra las barras con la cuenta en esqueleto, así nada salta al llegar. Las rutas
- * de flujo (`flowRoutes`) van sin barras en el celular y sin pie en ningún tamaño. Los paneles del
- * dueño y del administrador la reemplazan cuando existan sus pantallas.
+ * Navegación común de la app (plan #186, #400, #404): barra superior global (en el celular, logo y
+ * selector de zona aproximada), barra inferior del celular en pantallas de cliente y el pie común
+ * en toda la app salvo `/caja`, `/escanear` y `/mi-qr`.
  *
  * También guarda la conversación del asistente (#269), por encima de las pantallas: sobrevive a los
  * cambios de pantalla y `/asistente` puede abrir el panel.
@@ -82,9 +89,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <UserLocationProvider sessionStatus={status} sessionUserId={user.data?.id}>
       <AssistantProvider>
-        <Shell status={status} user={user}>
-          {children}
-        </Shell>
+        <NavigationLockProvider>
+          <Shell status={status} user={user}>
+            {children}
+          </Shell>
+        </NavigationLockProvider>
       </AssistantProvider>
     </UserLocationProvider>
   );
@@ -100,10 +109,8 @@ function Shell({
   user: ReturnType<typeof useCurrentUser>;
 }) {
   const pathname = usePathname();
-  // Sin barras (paneles, ingreso) no se piden las membresías.
-  const sessionRole = useSessionRole(hasNavigation(pathname) ? user.data : undefined);
-
-  if (!hasNavigation(pathname)) return <>{children}</>;
+  const sessionRole = useSessionRole(user.data);
+  const { locked: navigationLocked } = useNavigationLock();
 
   const { bottom, account } = navigationFor({
     status,
@@ -118,12 +125,25 @@ function Shell({
   });
   const footerAudiences = navigationAudiencesFor(status, user.data?.role);
 
-  const showNotice = !matchesRoute(pathname, routesWithOwnVerificationNotice);
   const inFlow = isFlowRoute(pathname);
+  const inAuthStep = matchesRoute(pathname, authStepRoutes);
+  const inCashier = matchesRoute(pathname, cashierRoutes);
+  const inOwnerPanel = matchesRoute(pathname, ownerPanelRoutes);
+  const inOwnerMerchantWorkspace = pathname.startsWith(`${routes.ownerPanel}/`);
+  const inAdmin = matchesRoute(pathname, adminRoutes);
+
+  const showFooter = hasFooter(pathname);
+  const showClientBottomNav = !inFlow && !inAuthStep && !inCashier && !inOwnerPanel && !inAdmin;
+  const reserveBottomNavOffset = showClientBottomNav || inOwnerMerchantWorkspace;
+  const showNotice = !inAuthStep && !matchesRoute(pathname, routesWithOwnVerificationNotice);
   // El asistente (#269) es para Clientes; el visitante ve el botón y se le pide ingresar. No va en
-  // los flujos ni para el administrador (RN-27).
+  // los flujos, pasos de cuenta, caja, paneles operativos ni para el administrador (RN-27).
   const showAssistant =
     !inFlow &&
+    !inAuthStep &&
+    !inCashier &&
+    !inOwnerPanel &&
+    !inAdmin &&
     (status === 'visitor' || (status === 'authenticated' && user.data?.role === 'customer'));
 
   return (
@@ -131,32 +151,35 @@ function Shell({
     // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
       {/* En un flujo la barra superior es solo de escritorio: en el celular manda el `FlowHeader`. */}
-      <div className={cn(inFlow && 'hidden md:block')}>
-        <TopNav
-          items={top}
-          account={account}
-          user={
-            user.data && {
-              name: user.data.name,
-              photoUrl: user.data.photoUrl,
-              emailVerified: user.data.emailVerified,
+      {!(inCashier && navigationLocked) && (
+        <div className={cn(inFlow && 'hidden md:block')}>
+          <TopNav
+            items={top}
+            account={account}
+            user={
+              user.data && {
+                name: user.data.name,
+                photoUrl: user.data.photoUrl,
+                emailVerified: user.data.emailVerified,
+                role: user.data.role,
+              }
             }
-          }
-          userFailed={user.isError}
-          sessionRole={sessionRole}
-        />
-      </div>
+            userFailed={user.isError}
+            sessionRole={sessionRole}
+          />
+        </div>
+      )}
       {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}
       {showNotice && (
-        <div className="mx-auto w-full max-w-5xl px-4 pt-4 empty:hidden">
+        <div className="no-print mx-auto w-full max-w-5xl px-4 pt-4 empty:hidden">
           <EmailVerificationNotice />
         </div>
       )}
-      <div className={cn('flex flex-1 flex-col', !inFlow && bottomNavOffsetClass)}>
+      <div className={cn('flex flex-1 flex-col', reserveBottomNavOffset && bottomNavOffsetClass)}>
         <div className="flex flex-1 flex-col">{children}</div>
-        {!inFlow && <AppFooter pathname={pathname} audiences={footerAudiences} />}
+        {showFooter && <AppFooter pathname={pathname} audiences={footerAudiences} />}
       </div>
-      {!inFlow && <BottomNav items={bottom} account={account} />}
+      {showClientBottomNav && <BottomNav items={bottom} account={account} />}
       {showAssistant && <AssistantPanel />}
     </div>
   );

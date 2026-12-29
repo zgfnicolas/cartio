@@ -3,6 +3,7 @@
 import { FormAlert } from '@/components/auth/form-alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { accessDenied } from '@/lib/owner/access-denied';
 import { useMerchantMetrics } from '@/lib/owner/use-merchant-metrics';
 
@@ -23,7 +24,15 @@ export function OwnerMetrics({ merchantId }: { merchantId: string }) {
         Últimos 30 días
       </h2>
       <p className="text-sm text-ink-muted">Las visitas anuladas quedan fuera de las métricas.</p>
-      {metrics.isPending && <p role="status">Cargando métricas…</p>}
+      {metrics.isPending && (
+        <div role="status" aria-busy="true" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <span className="sr-only">Cargando métricas…</span>
+          <Skeleton className="h-24 w-full rounded-md" />
+          <Skeleton className="h-24 w-full rounded-md" />
+          <Skeleton className="h-24 w-full rounded-md" />
+          <Skeleton className="h-24 w-full rounded-md" />
+        </div>
+      )}
       {metrics.isError && (
         <div className="flex flex-col items-start gap-2">
           <FormAlert error={metrics.error} />

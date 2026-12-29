@@ -16,16 +16,28 @@ const roles: Record<SessionRole, { label: string; access?: { href: string; name:
 };
 
 /** Etiqueta del rol de la sesión (#369). La de dueño y la de empleado llevan a lo suyo. */
-export function RoleBadge({ role, className }: { role: SessionRole; className?: string }) {
+export function RoleBadge({
+  role,
+  className,
+  onClick,
+}: {
+  role: SessionRole;
+  className?: string;
+  onClick?: (() => void) | undefined;
+}) {
   const { label, access } = roles[role];
   if (!access) return <Badge className={cn('shrink-0', className)}>{label}</Badge>;
   return (
     <Link
       href={access.href}
       aria-label={access.name}
-      className={cn('inline-flex min-h-11 shrink-0 items-center rounded-sm', className)}
+      {...(onClick ? { onClick } : {})}
+      className={cn(
+        'inline-flex min-h-11 shrink-0 items-center rounded-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+        className,
+      )}
     >
-      <Badge className="bg-blue-soft underline underline-offset-2">{label}</Badge>
+      <Badge className="bg-blue-soft">{label}</Badge>
     </Link>
   );
 }
