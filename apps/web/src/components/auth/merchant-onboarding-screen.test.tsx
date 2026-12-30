@@ -1,8 +1,11 @@
-import { ONBOARDING_REQUEST_ACCEPTED_MESSAGE } from '@cartio/shared';
+import {
+  merchantCategoryLeadersResponseSchema,
+  ONBOARDING_REQUEST_ACCEPTED_MESSAGE,
+} from '@cartio/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -14,6 +17,12 @@ import {
   type OnboardingState,
 } from '@/lib/onboarding/onboarding-state';
 import { MerchantOnboardingScreen } from './merchant-onboarding-screen';
+
+vi.mock('../../../app/sumar-comercio/actions', () => ({
+  submitMerchantOnboarding: vi.fn(),
+}));
+
+import MerchantOnboardingPage from '../../../app/sumar-comercio/page';
 
 afterEach(() => {
   localStorage.clear();
@@ -248,5 +257,34 @@ describe('/sumar-comercio (#291, #302)', screenTimeout, () => {
     await flushSession();
     expect(screen.getByLabelText<HTMLInputElement>('Tu nombre').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Email de contacto').value).toBe('');
+  });
+
+  it('la página deja solo el título arriba, oculta "Ver el menú sin cuenta" y conserva el aviso legal (#412)', async () => {
+    server.use(
+      http.get(apiUrl('/merchants/category-leaders'), () =>
+        HttpResponse.json(
+          merchantCategoryLeadersResponseSchema.parse({
+            categories: [],
+            leaders: [],
+            stampsPodium: [],
+          }),
+        ),
+      ),
+    );
+    const { container } = renderWithSession(<MerchantOnboardingPage />);
+
+    screen.getByRole('heading', { level: 1, name: 'Sumá tu comercio a Cartio' });
+    expect(screen.queryByText(/Dejanos los datos básicos/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver el menú sin cuenta' })).toBeNull();
+    screen.getByText(/El equipo de Cartio revisa cada solicitud y coordina el alta/);
+    expect(screen.getByRole('link', { name: 'Términos y privacidad' }).getAttribute('href')).toBe(
+      '/terminos-y-privacidad',
+    );
+    const aside = await screen.findByRole('complementary', {
+      name: 'Comercios abiertos mejor puntuados',
+    });
+    expect(aside.querySelector('.cartio-checker-band')).toBeNull();
+    await expectNoAxeViolations(container);
+    await flushSession();
   });
 });

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useSession } from '@/lib/auth/session-provider';
 import { routes } from '@/lib/routes';
 
-import { AuthCard, AuthFooter, AuthTabs } from './auth-layout';
+import { AuthCard, AuthTabs } from './auth-layout';
 import { RegisterForm } from './register-form';
 import { ScreenHeading } from './screen-heading';
 
@@ -80,7 +80,6 @@ export function RegisterScreen() {
         <AuthTabs current="register" />
         <RegisterForm onRegistered={(email) => setOutcome({ kind: 'sent', email })} />
       </AuthCard>
-      <AuthFooter showMerchantOnboardingLink />
     </section>
   );
 }

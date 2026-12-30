@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import { AuthCard, AuthFooter, AuthShell, AuthTabs } from '@/components/auth/auth-layout';
+import { AuthCard, AuthShell, AuthTabs } from '@/components/auth/auth-layout';
 import { LoginForm } from '@/components/auth/login-form';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -25,23 +25,13 @@ function LoginFormFallback() {
 export default function LoginPage() {
   return (
     <AuthShell liveShowcase>
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-h1 font-extrabold tracking-tight text-balance">
-          Tus sellos, en una sola cuenta
-        </h1>
-        <p className="text-ink-muted">
-          Entrá para sumar sellos y canjear recompensas en tus comercios.
-        </p>
-      </div>
+      <h1 className="sr-only">Iniciar sesión</h1>
       <AuthCard>
         <AuthTabs current="login" />
         <Suspense fallback={<LoginFormFallback />}>
           <LoginForm />
         </Suspense>
       </AuthCard>
-      <AuthFooter showMerchantOnboardingLink>
-        Los menús se ven sin registrarte. La cuenta es para sumar sellos, canjear y reseñar.
-      </AuthFooter>
     </AuthShell>
   );
 }

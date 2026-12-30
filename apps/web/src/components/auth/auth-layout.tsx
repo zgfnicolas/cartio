@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
 import { CategoryLeadersShowcase } from '@/components/home/category-leaders-showcase';
-import { TicketDivider } from '@/components/motion/ticket-divider';
 import { SegmentedNav, SegmentedNavLink } from '@/components/ui/segmented-control';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -65,8 +64,6 @@ export function AuthShell({
               fallbackDetail={art.detail}
             />
           </div>
-
-          <TicketDivider variant="checker-orange" className="border-b-0" />
         </aside>
       ) : (
         <div
@@ -94,14 +91,12 @@ export function AuthShell({
               Corrientes capital · Menús reales · Sellos QR · Reseñas verificadas
             </p>
           </div>
-
-          <TicketDivider variant="checker-orange" className="border-b-0" />
         </div>
       )}
 
       <main
         className={cn(
-          'mx-auto flex w-full max-w-120 flex-col gap-6 px-4 py-8 sm:justify-center sm:py-12 lg:px-8',
+          'mx-auto flex w-full max-w-120 flex-col gap-6 px-4 py-10 sm:justify-center sm:py-14 lg:px-8',
           className,
         )}
         {...props}
@@ -139,28 +134,22 @@ export function AuthTabs({ current }: { current: 'login' | 'register' }) {
   );
 }
 
-/** Al pie de ingreso y registro: seguir sin cuenta y, opcionalmente, alta de comercio. */
+/** Al pie de demo y alta de comercio: enlace opcional al menú y nota informativa. */
 export function AuthFooter({
   children,
-  showMerchantOnboardingLink = false,
+  showMenuLink = true,
 }: {
   children?: ReactNode;
-  showMerchantOnboardingLink?: boolean;
+  showMenuLink?: boolean;
 }) {
   return (
     <footer className="flex flex-col gap-1 border-t border-line-muted pt-4">
-      <Link
-        href={routes.home}
-        className="inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
-      >
-        Ver el menú sin cuenta
-      </Link>
-      {showMerchantOnboardingLink && (
+      {showMenuLink && (
         <Link
-          href={routes.merchantOnboarding}
+          href={routes.home}
           className="inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
         >
-          ¿Tenés un comercio? Sumalo a Cartio
+          Ver el menú sin cuenta
         </Link>
       )}
       <p className="font-sans text-xs text-ink-muted">

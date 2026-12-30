@@ -89,6 +89,10 @@ describe('/demo', screenTimeout, () => {
     expect(screen.queryByRole('button', { name: /administrador/ })).toBeNull();
     const adminLogin = screen.getByRole('link', { name: 'ingresá con la cuenta de admin' });
     expect(adminLogin.getAttribute('href')).toBe('/ingresar');
+    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
+      '/',
+    );
+    expect(container.querySelector('div[aria-hidden="true"] .cartio-checker-band')).toBeNull();
     await expectNoAxeViolations(container);
   });
 

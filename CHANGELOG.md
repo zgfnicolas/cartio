@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Cambiado
+- Ajuste de wordmark del pie y limpieza de formularios de sesión y alta de comercio (`#412`):
+  - `AppFooter`: se quita el ícono `/icons/icon.svg` de la columna izquierda para que `Sobre nosotros`, `Descubrí` y `Contacto` ocupen todo el ancho (`lg:grid-cols-3`), y se agrega el wordmark decorativo `Cartio` (`aria-hidden="true"`) grande, centrado y en naranja (`text-orange`, `font-display`) debajo de la barra legal.
+  - `AuthShell` y `AuthFooter`: se quita el `TicketDivider` duplicado de la columna izquierda de escritorio para corregir el escalón/corte contra el inicio de `AppFooter`, se aumenta el aire vertical de `<main>` (`py-10 sm:py-14`), se agrega `showMenuLink` opcional y se quita la prop `showMerchantOnboardingLink` sin uso en `AuthFooter`.
+  - `/ingresar`, `/registrarse` y `/sumar-comercio`: `/ingresar` reemplaza el título y la bajada visibles por `<h1 className="sr-only">Iniciar sesión</h1>`, quita `AuthFooter` y cambia `"Probar demo en un clic"` a `"Probar demo"` con ícono `Play`; `/registrarse` quita `AuthFooter`; `/sumar-comercio` deja solo el título `"Sumá tu comercio a Cartio"` arriba del formulario y conserva únicamente el aviso de revisión con enlace a `"Términos y privacidad"` (`showMenuLink={false}`).
+
 ## [0.2.0-beta.16] - 2026-12-30
 
 ### Cambiado

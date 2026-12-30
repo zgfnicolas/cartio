@@ -3,6 +3,7 @@
 import { loginRequestSchema } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
@@ -89,7 +90,10 @@ export function LoginForm() {
       {isDemoModeEnabled() && (
         <div className="border-t border-line-muted pt-4">
           <Button asChild variant="secondary" className="w-full">
-            <Link href={routes.demo}>Probar demo en un clic</Link>
+            <Link href={routes.demo}>
+              <Play aria-hidden="true" />
+              <span>Probar demo</span>
+            </Link>
           </Button>
         </div>
       )}
