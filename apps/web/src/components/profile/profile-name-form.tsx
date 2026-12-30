@@ -41,15 +41,11 @@ export function ProfileNameForm({ profile }: ProfileNameFormProps) {
   }
 
   return (
-    // En pantallas anchas es una tarjeta con su título; en el celular, el campo solo (`12d`).
     <section
       aria-labelledby="profile-data-heading"
-      className="flex flex-col gap-4 lg:rounded-md lg:border-2 lg:border-ink lg:bg-paper lg:p-4 lg:shadow-md"
+      className="flex h-full flex-col gap-4 rounded-md border-2 border-ink bg-paper p-5 shadow-md"
     >
-      <h2
-        id="profile-data-heading"
-        className="sr-only font-display text-lg font-bold lg:not-sr-only"
-      >
+      <h2 id="profile-data-heading" className="font-display text-lg font-bold text-ink">
         Tus datos
       </h2>
       <form

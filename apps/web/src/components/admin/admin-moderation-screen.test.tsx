@@ -108,9 +108,28 @@ it('acepta todas las denuncias de una reseña y solo permite restaurarla si la v
   );
   const user = renderScreen();
   expect(await screen.findByText('Juan (dueño actual) · Motivo de prueba')).toBeTruthy();
+  const summary = screen.getByRole('region', { name: 'Resumen de moderación' });
+  expect(
+    within(summary).getByText('Denuncias abiertas').closest('[data-slot="card"]')?.textContent,
+  ).toContain('1');
+  expect(
+    within(summary).getByText('Reseñas ocultas').closest('[data-slot="card"]')?.textContent,
+  ).toContain('1');
+  screen.getByText('4 de 5');
+  screen.getByText('1 denuncia');
   await user.click(screen.getByRole('button', { name: /^Aceptar y ocultar/ }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
   await screen.findByText('No hay denuncias abiertas.');
+  expect(
+    within(screen.getByRole('region', { name: 'Resumen de moderación' }))
+      .getByText('Denuncias abiertas')
+      .closest('[data-slot="card"]')?.textContent,
+  ).toContain('0');
+  expect(
+    within(screen.getByRole('region', { name: 'Resumen de moderación' }))
+      .getByText('Reseñas ocultas')
+      .closest('[data-slot="card"]')?.textContent,
+  ).toContain('2');
   await user.click(screen.getByRole('button', { name: 'Reseñas ocultas · 2' }));
   const blockedRow = await screen.findByRole('row', { name: /Eva/ });
   expect(

@@ -1,8 +1,8 @@
-import type { DemoRole } from '@cartio/shared';
+import { merchantCategoryLeadersResponseSchema, type DemoRole } from '@cartio/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DemoPage, { metadata as demoPageMetadata } from '../../../app/demo/page';
 import { problem } from '../../../test/api-responses';
@@ -15,6 +15,20 @@ const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: navigation.replace }),
 }));
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl('/merchants/category-leaders'), () =>
+      HttpResponse.json(
+        merchantCategoryLeadersResponseSchema.parse({
+          categories: [],
+          leaders: [],
+          stampsPodium: [],
+        }),
+      ),
+    ),
+  );
+});
 
 afterEach(() => {
   navigation.replace.mockReset();
@@ -80,19 +94,26 @@ describe('/demo', screenTimeout, () => {
     },
   );
 
-  it('muestra las tres tarjetas accesibles, sin administrador, cuando el modo demo está habilitado (#290)', async () => {
+  it('muestra la vitrina dinámica, las tres tarjetas accesibles y los textos actualizados sin pie (#290, #417)', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     const { container } = renderWithSession(<DemoPage />);
 
     screen.getByRole('heading', { level: 1, name: 'Probá Cartio en un clic' });
+    screen.getByText(
+      'Elegí un rol para recorrer la app con cuentas de ejemplo. Podés volver acá y cambiar de rol en cualquier momento.',
+    );
+    expect(screen.queryByText(/del seed/i)).toBeNull();
     expect(screen.getAllByRole('button', { name: /Entrar como/ })).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /administrador/ })).toBeNull();
-    const adminLogin = screen.getByRole('link', { name: 'ingresá con la cuenta de admin' });
+    expect(screen.queryByRole('link', { name: 'ingresá con la cuenta de admin' })).toBeNull();
+    const adminLogin = screen.getByRole('link', { name: 'ingresá acá' });
     expect(adminLogin.getAttribute('href')).toBe('/ingresar');
-    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
-      '/',
-    );
-    expect(container.querySelector('div[aria-hidden="true"] .cartio-checker-band')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver el menú sin cuenta' })).toBeNull();
+    expect(screen.queryByText(/Cuentas de demostración con datos ficticios/)).toBeNull();
+    const aside = await screen.findByRole('complementary', {
+      name: 'Comercios abiertos mejor puntuados',
+    });
+    expect(aside.querySelector('.cartio-checker-band')).toBeNull();
     await expectNoAxeViolations(container);
   });
 

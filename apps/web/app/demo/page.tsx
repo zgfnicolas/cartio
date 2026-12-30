@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { AuthFooter, AuthShell } from '@/components/auth/auth-layout';
+import { AuthShell } from '@/components/auth/auth-layout';
 import { DemoLoginScreen } from '@/components/auth/demo-login-screen';
 
 export const metadata: Metadata = {
@@ -11,11 +11,8 @@ export const metadata: Metadata = {
 
 export default function DemoPage() {
   return (
-    <AuthShell artwork="feast" className="max-w-4xl">
+    <AuthShell artwork="feast" liveShowcase className="max-w-2xl">
       <DemoLoginScreen />
-      <AuthFooter>
-        Cuentas de demostración con datos ficticios para evaluar cada recorrido de Cartio.
-      </AuthFooter>
     </AuthShell>
   );
 }

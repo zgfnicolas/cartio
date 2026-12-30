@@ -21,10 +21,14 @@ import { DeactivationScreen } from './deactivation-screen';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/perfil/baja',
+}));
 
 beforeEach(() => {
   history.replaceState(null, '', '/perfil/baja');
+  server.use(http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })));
 });
 
 afterEach(() => {

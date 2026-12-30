@@ -13,6 +13,7 @@ import { routes } from '@/lib/routes';
 
 import { DeactivationDone } from './deactivation-done';
 import { DeactivationForm } from './deactivation-form';
+import { ProfileWorkspaceShell } from './profile-workspace-shell';
 
 /**
  * `/perfil/baja` (`12e`, `12f`; RN-23): la baja en una pantalla propia. El estado final vive por
@@ -39,31 +40,33 @@ function DeactivationContent({ onDeactivated }: { onDeactivated: () => void }) {
   const profile = user.data;
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6 sm:py-8">
-      <ScreenHeader backHref={routes.profile} title="Darme de baja" />
+    <ProfileWorkspaceShell profile={profile}>
+      <div className="flex max-w-2xl flex-col gap-6">
+        <ScreenHeader backHref={routes.profile} title="Darme de baja" />
 
-      {profile ? (
-        <DeactivationForm profile={profile} onDeactivated={onDeactivated} />
-      ) : user.isError ? (
-        <div className="flex flex-col gap-3">
-          <FormAlert error={user.error} />
-          <Button
-            variant="secondary"
-            loading={user.isFetching}
-            onClick={() => void user.refetch()}
-            className="self-start"
-          >
-            Reintentar
-          </Button>
-        </div>
-      ) : (
-        <div aria-busy="true" className="flex flex-col gap-4">
-          <span className="sr-only">Cargando…</span>
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-11 w-full" />
-        </div>
-      )}
-    </main>
+        {profile ? (
+          <DeactivationForm profile={profile} onDeactivated={onDeactivated} />
+        ) : user.isError ? (
+          <div className="flex flex-col gap-3">
+            <FormAlert error={user.error} />
+            <Button
+              variant="secondary"
+              loading={user.isFetching}
+              onClick={() => void user.refetch()}
+              className="self-start"
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : (
+          <div aria-busy="true" className="flex flex-col gap-4">
+            <span className="sr-only">Cargando…</span>
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        )}
+      </div>
+    </ProfileWorkspaceShell>
   );
 }

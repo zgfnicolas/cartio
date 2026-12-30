@@ -117,14 +117,14 @@ export function DemoLoginScreen() {
           Probá Cartio en un clic
         </h1>
         <p className="text-ink-muted">
-          Elegí un rol para recorrer la app con cuentas de ejemplo del seed. Podés volver acá y
-          cambiar de rol en cualquier momento.
+          Elegí un rol para recorrer la app con cuentas de ejemplo. Podés volver acá y cambiar de
+          rol en cualquier momento.
         </p>
       </div>
 
       <FormAlert error={mutation.error} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col gap-3">
         {demoRoleOptions.map((option) => {
           const isLoadingThis = mutation.isPending && activeRole === option.role;
           const isDisabledOther = mutation.isPending && activeRole !== option.role;
@@ -133,20 +133,20 @@ export function DemoLoginScreen() {
           return (
             <Card
               key={option.role}
-              className="justify-between motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg"
+              className="gap-4 motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg sm:flex-row sm:items-center sm:justify-between"
             >
-              <CardHeader className="gap-2">
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex size-10 shrink-0 items-center justify-center rounded-sm border-2 border-ink text-ink ${option.iconBg}`}
-                  >
-                    <Icon className="size-5" />
-                  </span>
+              <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex size-12 shrink-0 items-center justify-center rounded-md border-2 border-ink text-ink ${option.iconBg}`}
+                >
+                  <Icon className="size-6" />
+                </span>
+                <CardHeader className="min-w-0 flex-1 gap-1 p-0">
                   <CardTitle as="h2">{option.title}</CardTitle>
-                </div>
-                <CardDescription>{option.description}</CardDescription>
-              </CardHeader>
+                  <CardDescription>{option.description}</CardDescription>
+                </CardHeader>
+              </div>
 
               <Button
                 type="button"
@@ -157,7 +157,7 @@ export function DemoLoginScreen() {
                   setActiveRole(option.role);
                   mutation.mutate(option);
                 }}
-                className="w-full"
+                className="w-full sm:w-auto sm:shrink-0"
               >
                 {option.actionLabel}
               </Button>
@@ -166,11 +166,11 @@ export function DemoLoginScreen() {
         })}
       </div>
 
-      <p className="text-ink-muted">
+      <p className="text-sm text-ink-muted">
         El panel de administración no está en el acceso rápido: modera comercios y reseñas de todos.
         Para verlo,{' '}
         <Link href={routes.login} className="font-semibold text-blue underline underline-offset-4">
-          ingresá con la cuenta de admin
+          ingresá acá
         </Link>
         .
       </p>

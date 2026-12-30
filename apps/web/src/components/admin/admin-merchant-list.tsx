@@ -2,10 +2,11 @@
 
 import { adminMerchantListResponseSchema } from '@cartio/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Store } from 'lucide-react';
+import { CheckCircle2, PauseCircle, Plus, Search, Store } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -60,6 +61,9 @@ export function AdminMerchantList() {
       }),
   });
 
+  const counts = query.isError && accessDenied(query.error) ? undefined : query.data?.counts;
+  const totalCount = counts ? counts.active + counts.inactive : undefined;
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
@@ -74,6 +78,41 @@ export function AdminMerchantList() {
           </Button>
         }
       />
+
+      {query.isPending ? (
+        <div aria-hidden="true" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Skeleton className="h-22 w-full rounded-md" />
+          <Skeleton className="h-22 w-full rounded-md" />
+          <Skeleton className="h-22 w-full rounded-md" />
+        </div>
+      ) : counts ? (
+        <section
+          aria-label="Resumen de comercios"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        >
+          <Card className="gap-1 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <Store aria-hidden="true" className="size-4 text-ink" />
+              <span className="font-mono text-xs font-semibold uppercase">Total</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">{totalCount}</p>
+          </Card>
+          <Card className="gap-1 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <CheckCircle2 aria-hidden="true" className="size-4 text-success" />
+              <span className="font-mono text-xs font-semibold uppercase">Activos</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">{counts.active}</p>
+          </Card>
+          <Card className="gap-1 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <PauseCircle aria-hidden="true" className="size-4 text-ink-muted" />
+              <span className="font-mono text-xs font-semibold uppercase">Desactivados</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">{counts.inactive}</p>
+          </Card>
+        </section>
+      ) : null}
 
       <Card className="gap-3 p-4 shadow-sm">
         <label className="flex flex-col gap-1.5 font-sans text-sm font-semibold text-ink">
@@ -104,8 +143,6 @@ export function AdminMerchantList() {
               ['false', 'Desactivados'],
             ] as const
           ).map(([value, label]) => {
-            const counts =
-              query.isError && accessDenied(query.error) ? undefined : query.data?.counts;
             const count = counts
               ? value === 'true'
                 ? counts.active
@@ -205,7 +242,13 @@ export function AdminMerchantList() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-medium">
-                        {item.active ? '● Activo' : '○ Desactivado'}
+                        {/* RN-24: activo/desactivado es estado de publicación, no horario abierto/cerrado (RN-41). */}
+                        <Badge
+                          variant={item.active ? 'default' : 'tag'}
+                          className={item.active ? 'bg-lime text-ink' : 'bg-sunken text-ink-muted'}
+                        >
+                          {item.active ? 'Activo' : 'Desactivado'}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3">
                         <AdminMerchantActions merchant={item} onSuccess={setMessage} />
