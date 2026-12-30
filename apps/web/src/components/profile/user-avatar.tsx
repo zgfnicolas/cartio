@@ -21,7 +21,7 @@ export type UserAvatarProps = {
 };
 
 /** Primera letra del nombre, también si empieza con una letra acentuada o un emoji. */
-function initialOf(name: string): string {
+export function initialOf(name: string): string {
   return ([...name.trim()][0] ?? '').toLocaleUpperCase('es-AR');
 }
 

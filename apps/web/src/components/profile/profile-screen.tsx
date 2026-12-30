@@ -1,27 +1,25 @@
 'use client';
 
 import type { ProfileResponse } from '@cartio/shared';
-import { useMutation } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { Check, MonitorSmartphone, ShieldAlert, Store, UserRound } from 'lucide-react';
 import Link from 'next/link';
 
 import { FormAlert } from '@/components/auth/form-alert';
 import { RequireSession } from '@/components/auth/require-session';
-import { ScreenHeading } from '@/components/auth/screen-heading';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { accountAccessItemsFor, type AccountAccessItem } from '@/lib/navigation/destinations';
+import type { PrepareImage } from '@/lib/images/prepare-image';
 import type { SessionRole } from '@/lib/navigation/session-role';
 import { useSessionRole } from '@/lib/navigation/use-session-role';
-import type { PrepareImage } from '@/lib/images/prepare-image';
 import { routes } from '@/lib/routes';
 
 import { AssistantMemorySection } from './assistant-memory-section';
 import { ProfileNameForm } from './profile-name-form';
 import { ProfilePhoto } from './profile-photo';
+import { ProfileWorkspaceShell } from './profile-workspace-shell';
 import { RoleBadge } from './role-badge';
 
 export type ProfileScreenProps = {
@@ -29,7 +27,32 @@ export type ProfileScreenProps = {
   prepareImage?: PrepareImage | undefined;
 };
 
-/** `/perfil` (plan #74, decisión 1; `12d-perfil-mobile`): solo con sesión. */
+const ROLE_SUMMARY: Record<
+  SessionRole,
+  { label: string; detail: string; action?: { label: string; href: string } }
+> = {
+  customer: {
+    label: 'Cliente',
+    detail: 'Sumá sellos, canjeá recompensas y reseñá tus visitas.',
+  },
+  owner: {
+    label: 'Dueño',
+    detail: 'Gestioná tu comercio, el menú, los sellos y el equipo.',
+    action: { label: 'Ir al panel', href: routes.ownerPanel },
+  },
+  staff: {
+    label: 'Empleado',
+    detail: 'Otorgá sellos y entregá canjes desde el mostrador.',
+    action: { label: 'Abrir caja', href: routes.cashier },
+  },
+  admin: {
+    label: 'Administrador',
+    detail: 'Alta y moderación de comercios y denuncias.',
+    action: { label: 'Ver comercios', href: routes.adminMerchants },
+  },
+};
+
+/** `/perfil` (plan #74, #417): sidebar modular colapsable a la izquierda y resumen equilibrado a la derecha. */
 export function ProfileScreen({ prepareImage }: ProfileScreenProps) {
   return (
     <RequireSession>
@@ -40,96 +63,107 @@ export function ProfileScreen({ prepareImage }: ProfileScreenProps) {
 
 function ProfileSkeleton() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-4">
+    <div aria-busy="true" className="flex flex-col gap-6">
       <span className="sr-only">Cargando tu perfil…</span>
-      <div className="flex items-center gap-4">
-        <Skeleton className="size-24 shrink-0 rounded-full" />
-        <div className="flex flex-1 flex-col gap-2">
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-4 w-4/5" />
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Skeleton className="h-24 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-md" />
       </div>
-      <Skeleton className="h-11 w-full" />
-      <Skeleton className="h-11 w-full" />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Skeleton className="h-56 w-full rounded-md" />
+        <Skeleton className="h-56 w-full rounded-md" />
+      </div>
     </div>
   );
 }
 
-function AccessCardList({ ariaLabel, items }: { ariaLabel: string; items: AccountAccessItem[] }) {
-  if (items.length === 0) return null;
-  return (
-    <nav aria-label={ariaLabel}>
-      <Card className="gap-0 overflow-hidden p-0">
-        <ul className="divide-y-2 divide-line-muted">
-          {items.map(({ id, href, label, icon: Icon }) => (
-            <li key={id}>
-              <Link
-                href={href}
-                className="flex min-h-12 items-center gap-3 px-4 py-3 font-sans font-semibold text-ink transition-colors hover:bg-sunken"
-              >
-                <Icon aria-hidden="true" className="size-5 shrink-0 text-ink" />
-                <span className="min-w-0 flex-1">{label}</span>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </nav>
-  );
+function emailStatusCopy(profile: ProfileResponse): string {
+  // RN-27, RN-22: el administrador no suma sellos, no canjea ni reseña; un cliente sin verificar
+  // tampoco tiene habilitados sellos, canjes, reseñas, denuncias ni asistente.
+  if (profile.role === 'admin') {
+    return profile.emailVerified
+      ? 'Cuenta de administración con email verificado.'
+      : 'Revisá tu bandeja de entrada para verificar tu email.';
+  }
+  return profile.emailVerified
+    ? 'Podés sumar sellos, canjear, reseñar y usar el asistente.'
+    : 'Verificá tu email para sumar sellos, canjear, reseñar, denunciar y usar el asistente.';
 }
 
-function ProfileAccesses({
-  role,
+function AccountSummaryStrip({
+  profile,
   sessionRole,
-  emailVerified,
 }: {
-  role: ProfileResponse['role'];
+  profile: ProfileResponse;
   sessionRole: SessionRole | undefined;
-  emailVerified: boolean;
 }) {
-  const items = accountAccessItemsFor({
-    role,
-    sessionRole,
-    emailVerified,
-    pathname: routes.profile,
-    includeProfileLink: false,
-  });
-  const generalItems = items.filter((item) => item.section === 'general');
-  const operationalItems = items.filter((item) => item.section === 'operational');
-  const securityItems = items.filter((item) => item.section === 'security');
+  const roleInfo = sessionRole ? ROLE_SUMMARY[sessionRole] : null;
+  const emailVerified = profile.emailVerified;
+  const roleDetail =
+    profile.role === 'customer' && !emailVerified
+      ? 'Podés ver menús; verificá tu email para sumar sellos y reseñar.'
+      : (roleInfo?.detail ?? 'Cuenta activa en Cartio.');
 
   return (
-    <>
-      {/* RN-27: el admin no ve destinos de cliente; tiene su bloque propio de gestión. */}
-      {role === 'customer' ? (
-        <AccessCardList ariaLabel="Tus accesos" items={[...generalItems, ...operationalItems]} />
-      ) : (
-        <AccessCardList ariaLabel="Gestión" items={operationalItems} />
-      )}
-      {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
-      {role === 'customer' && <AssistantMemorySection />}
-      {/* #382: todos los roles, también sin el email verificado, ven dónde está abierta su cuenta. */}
-      <AccessCardList ariaLabel="Seguridad" items={securityItems} />
-    </>
-  );
-}
+    <section aria-label="Resumen de tu cuenta" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <Card className="gap-1.5 p-4 shadow-sm">
+        <div className="flex items-center gap-2 text-ink-muted">
+          {emailVerified ? (
+            <Check aria-hidden="true" className="size-4 text-success" />
+          ) : (
+            <ShieldAlert aria-hidden="true" className="size-4 text-ink" />
+          )}
+          <span className="font-mono text-xs font-semibold uppercase">Email</span>
+        </div>
+        <p className="font-display text-lg font-extrabold text-ink">
+          {emailVerified ? 'Verificado' : 'Sin verificar'}
+        </p>
+        <p className="font-sans text-xs text-ink-muted">{emailStatusCopy(profile)}</p>
+      </Card>
 
-function LogoutButton() {
-  const { logout } = useSession();
-  const logoutMutation = useMutation({ mutationFn: logout });
-  return (
-    <div className="flex flex-col gap-2">
-      <FormAlert error={logoutMutation.error} />
-      <Button
-        variant="secondary"
-        loading={logoutMutation.isPending}
-        onClick={() => logoutMutation.mutate()}
-        className="w-full lg:w-auto"
-      >
-        Cerrar sesión
-      </Button>
-    </div>
+      <Card className="gap-1.5 p-4 shadow-sm">
+        <div className="flex items-center gap-2 text-ink-muted">
+          {sessionRole === 'owner' || sessionRole === 'staff' || sessionRole === 'admin' ? (
+            <Store aria-hidden="true" className="size-4 text-ink" />
+          ) : (
+            <UserRound aria-hidden="true" className="size-4 text-ink" />
+          )}
+          <span className="font-mono text-xs font-semibold uppercase">Tipo de cuenta</span>
+        </div>
+        <p className="font-display text-lg font-extrabold text-ink">
+          {roleInfo?.label ?? (profile.role === 'admin' ? 'Administrador' : 'Cliente')}
+        </p>
+        <div className="flex flex-col items-start gap-1">
+          <p className="font-sans text-xs text-ink-muted">{roleDetail}</p>
+          {roleInfo?.action && (
+            <Link
+              href={roleInfo.action.href}
+              className="inline-flex min-h-11 items-center font-sans text-xs font-semibold text-blue underline underline-offset-4"
+            >
+              {roleInfo.action.label}
+            </Link>
+          )}
+        </div>
+      </Card>
+
+      <Card className="gap-1.5 p-4 shadow-sm">
+        <div className="flex items-center gap-2 text-ink-muted">
+          <MonitorSmartphone aria-hidden="true" className="size-4 text-ink" />
+          <span className="font-mono text-xs font-semibold uppercase">Seguridad</span>
+        </div>
+        <p className="font-display text-lg font-extrabold text-ink">Dispositivos</p>
+        <div className="flex flex-col items-start gap-1">
+          <p className="font-sans text-xs text-ink-muted">Revisá dónde está abierta tu cuenta.</p>
+          <Link
+            href={routes.sessions}
+            className="inline-flex min-h-11 items-center font-sans text-xs font-semibold text-blue underline underline-offset-4"
+          >
+            Administrar sesiones
+          </Link>
+        </div>
+      </Card>
+    </section>
   );
 }
 
@@ -138,46 +172,37 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
   const profile = user.data;
   const sessionRole = useSessionRole(profile);
 
-  return (
-    <main className="mx-auto flex flex-1 w-full max-w-120 flex-col gap-6 px-4 py-6 sm:max-w-160 sm:py-8 lg:max-w-5xl">
-      <ScreenHeading>Perfil</ScreenHeading>
+  if (profile) {
+    return (
+      <ProfileWorkspaceShell profile={profile}>
+        <div className="flex max-w-5xl flex-col gap-6">
+          <PageHeader
+            title="Perfil"
+            description="Administrá tu identidad, tus preferencias y la seguridad de tu cuenta."
+          />
 
-      {profile ? (
-        // Desde `lg`, dos zonas: la tarjeta del usuario fija a la izquierda y, a la derecha, sus
-        // datos, los accesos y la sesión. En el celular y la tablet, todo en una columna.
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-          <div className="lg:sticky lg:top-[calc(var(--top-nav-height)+1rem)]">
+          <AccountSummaryStrip profile={profile} sessionRole={sessionRole} />
+
+          <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
             <ProfilePhoto
               profile={profile}
               prepareImage={prepareImage}
               roleBadge={sessionRole && <RoleBadge role={sessionRole} />}
             />
-          </div>
-          <div className="flex flex-col gap-6 lg:max-w-2xl">
             <ProfileNameForm profile={profile} />
-            <ProfileAccesses
-              role={profile.role}
-              sessionRole={sessionRole}
-              emailVerified={profile.emailVerified}
-            />
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <LogoutButton />
-              {profile.role === 'customer' ? (
-                <Link
-                  href={routes.deactivation}
-                  className="inline-flex min-h-11 items-center self-center font-sans text-sm font-semibold text-error underline underline-offset-4"
-                >
-                  Darme de baja
-                </Link>
-              ) : (
-                <p className="text-center font-sans text-sm text-ink-muted lg:text-right">
-                  Como administrador, no podés darte de baja desde la web.
-                </p>
-              )}
-            </div>
           </div>
+
+          {/* RN-43: la memoria del asistente es del cliente; el admin no usa el asistente (RN-27). */}
+          {profile.role === 'customer' && <AssistantMemorySection />}
         </div>
-      ) : user.isError ? (
+      </ProfileWorkspaceShell>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex flex-1 w-full max-w-5xl flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8">
+      <PageHeader title="Perfil" />
+      {user.isError ? (
         <div className="flex flex-col gap-3">
           <FormAlert error={user.error} />
           <Button
@@ -190,16 +215,7 @@ function ProfileContent({ prepareImage }: ProfileScreenProps) {
           </Button>
         </div>
       ) : (
-        // Las mismas zonas que el perfil cargado, para que nada salte.
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-          <Card>
-            <ProfileSkeleton />
-          </Card>
-          <div aria-hidden="true" className="hidden flex-col gap-6 lg:flex lg:max-w-2xl">
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
-        </div>
+        <ProfileSkeleton />
       )}
     </main>
   );

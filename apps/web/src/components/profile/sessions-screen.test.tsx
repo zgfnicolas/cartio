@@ -8,13 +8,23 @@ import SessionsPage, { metadata } from '../../../app/perfil/sesiones/page';
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
+import { buildProfile } from '../../../test/profile';
 import { apiUrl, createTab, renderWithSession } from '../../../test/session';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/perfil/sesiones',
+}));
 
-beforeEach(() => history.replaceState(null, '', '/perfil/sesiones'));
+beforeEach(() => {
+  history.replaceState(null, '', '/perfil/sesiones');
+  server.use(
+    http.get(apiUrl('/me'), () => HttpResponse.json(buildProfile())),
+    http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })),
+  );
+});
 
 afterEach(() => {
   router.replace.mockReset();

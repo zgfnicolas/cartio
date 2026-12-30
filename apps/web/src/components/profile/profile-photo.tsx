@@ -69,11 +69,10 @@ export function ProfilePhoto({ profile, prepareImage, roleBadge }: ProfilePhotoP
         : '';
 
   return (
-    <Card asChild>
+    <Card asChild className="h-full justify-between">
       <section aria-labelledby="profile-photo-heading">
         {/* U2: el avatar, el nombre, el email y si está verificado (RN-22). */}
-        {/* En la columna angosta de las pantallas anchas, el avatar va arriba del nombre. */}
-        <div className="flex items-center gap-4 lg:flex-col lg:items-start">
+        <div className="flex items-center gap-4">
           <UserAvatar name={profile.name} photoUrl={profile.photoUrl} alt="Tu foto de perfil" />
           <div className="flex min-w-0 flex-col gap-1">
             <h2 id="profile-photo-heading" className="font-display text-xl font-bold break-words">
