@@ -33,6 +33,7 @@ describe('MyReviewsScreen', () => {
     const user = userEvent.setup();
     server.use(
       http.get(apiUrl('/me'), () => HttpResponse.json(buildProfile())),
+      http.get(apiUrl('/me/merchant-memberships'), () => HttpResponse.json({ items: [] })),
       http.get(apiUrl('/reviews/mine'), () =>
         HttpResponse.json({
           items: [
@@ -55,8 +56,7 @@ describe('MyReviewsScreen', () => {
       http.delete(apiUrl(`/reviews/${reviewId}`), () => new HttpResponse(null, { status: 204 })),
     );
     const { container } = renderWithSession(<MyReviewsScreen />, signedInTab());
-    const card = await screen.findByRole('listitem');
-    within(card).getByText('Oculta por moderación');
+    const card = (await screen.findByText('Oculta por moderación')).closest('li')!;
     expect(within(card).queryByRole('link', { name: /editar/i })).toBeNull();
     await expectNoAxeViolations(container);
     await user.click(within(card).getByRole('button', { name: 'Borrar' }));

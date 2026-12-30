@@ -171,6 +171,13 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     const { container } = renderProfile();
 
     const access = await screen.findByRole('navigation', { name: 'Tus accesos' });
+    const summary = screen.getByRole('region', { name: 'Resumen de tu cuenta' });
+    within(summary).getByText('Email');
+    within(summary).getByText('Verificado');
+    within(summary).getByText('Podés sumar sellos, canjear, reseñar y usar el asistente.');
+    expect(
+      within(summary).getByRole('link', { name: 'Administrar sesiones' }).getAttribute('href'),
+    ).toBe('/perfil/sesiones');
     // Mismo orden, nombres e íconos que AccountMenu.
     expect(
       within(access)
@@ -235,6 +242,13 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     const { container } = renderProfile();
 
     await screen.findByText('Como administrador, no podés darte de baja desde la web.');
+    const summary = screen.getByRole('region', { name: 'Resumen de tu cuenta' });
+    within(summary).getByText('Administrador');
+    within(summary).getByText('Cuenta de administración con email verificado.');
+    expect(within(summary).queryByText(/sellos|canjear|reseñar/i)).toBeNull();
+    expect(within(summary).getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe(
+      '/admin/comercios',
+    );
     expect(screen.queryByRole('navigation', { name: 'Tus accesos' })).toBeNull();
     const management = screen.getByRole('navigation', { name: 'Gestión' });
     expect(
@@ -264,6 +278,11 @@ describe('/perfil: accesos, sesión y baja', screenTimeout, () => {
     renderProfile();
 
     await screen.findByText('Email sin verificar');
+    const summary = screen.getByRole('region', { name: 'Resumen de tu cuenta' });
+    within(summary).getByText('Sin verificar');
+    within(summary).getByText(
+      'Verificá tu email para sumar sellos, canjear, reseñar, denunciar y usar el asistente.',
+    );
     expect(screen.queryByText('Email verificado')).toBeNull();
     screen.getByRole('link', { name: 'Mi QR' });
     screen.getByRole('link', { name: 'Escanear QR' });

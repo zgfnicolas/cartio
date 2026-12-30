@@ -31,6 +31,16 @@ it('muestra los totales del servidor y reinicia el cursor al cambiar el filtro',
     tab,
   );
   expect(await screen.findByRole('button', { name: 'Activos · 12' })).toBeTruthy();
+  const summary = screen.getByRole('region', { name: 'Resumen de comercios' });
+  expect(within(summary).getByText('Total').closest('[data-slot="card"]')?.textContent).toContain(
+    '15',
+  );
+  expect(within(summary).getByText('Activos').closest('[data-slot="card"]')?.textContent).toContain(
+    '12',
+  );
+  expect(
+    within(summary).getByText('Desactivados').closest('[data-slot="card"]')?.textContent,
+  ).toContain('3');
   await expectNoAxeViolations(container);
   await user.click(screen.getByRole('button', { name: 'Siguiente' }));
   await waitFor(() =>
@@ -99,6 +109,8 @@ it('muestra acciones en la fila y conserva el aviso al desaparecer del filtro', 
   );
   await user.click(await screen.findByRole('button', { name: 'Activos · 1' }));
   const row = await screen.findByRole('row', { name: /Café/ });
+  within(row).getByText('Activo');
+  expect(row.querySelector('.cartio-pulse-dot')).toBeNull();
   await user.click(within(row).getByRole('button', { name: 'Desactivar Café' }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));

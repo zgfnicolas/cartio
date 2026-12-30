@@ -9,7 +9,7 @@ import {
   type OpeningHours,
   type UpdateMerchantProfileRequest,
 } from '@cartio/shared';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { ChartColumn, Gift, Plus, Star, Store, Trash2, Upload } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -23,12 +23,15 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { maxImageBytes } from '@/lib/images/prepare-image';
 import { MERCHANT_PRICE_RANGES, formatPriceRangeText } from '@/lib/merchant-labels';
+import { formatScore } from '@/lib/merchant-profile/format';
 import { accessDenied } from '@/lib/owner/access-denied';
+import { useMerchantMetrics } from '@/lib/owner/use-merchant-metrics';
 import { useOwnerProfile } from '@/lib/owner/use-owner-profile';
-import { merchantPath, routes } from '@/lib/routes';
+import { merchantPath, ownerPanelPath, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const integerFormat = new Intl.NumberFormat('es-AR');
 const services = [
   ['takeaway', 'Para llevar'],
   ['delivery', 'Delivery'],
@@ -75,6 +78,143 @@ function OwnerProfileSkeleton() {
         <Skeleton className="h-152 w-full rounded-md" />
       </div>
     </div>
+  );
+}
+
+/** Franja operativa de los últimos 30 días (#419); degrada sin bloquear el formulario si `/metrics` falla. */
+function OwnerQuickPulse({ merchant }: { merchant: MerchantProfileResponse }) {
+  const metrics = useMerchantMetrics(merchant.id);
+  const metricsAccessLost = metrics.isError && accessDenied(metrics.error);
+  // RN-41: refleja si hay horarios cargados junto con la portada actual de la ficha.
+  const hint =
+    merchant.openingHours.length === 0
+      ? 'Cargá tus horarios para mostrar disponibilidad.'
+      : !merchant.coverUrl
+        ? 'Sumá una foto de portada para destacar tu ficha.'
+        : 'Horarios y portada cargados.';
+
+  return (
+    <section
+      aria-label="Pulso rápido de los últimos 30 días"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      {metrics.isPending ? (
+        <div role="status" aria-busy="true" className="contents">
+          <span className="sr-only">Cargando métricas…</span>
+          <Skeleton className="h-28 w-full rounded-md" />
+          <Skeleton className="h-28 w-full rounded-md" />
+          <Skeleton className="h-28 w-full rounded-md" />
+        </div>
+      ) : metrics.data && !metricsAccessLost ? (
+        <>
+          <Card className="gap-1.5 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <ChartColumn aria-hidden="true" className="size-4 text-ink" />
+              <span className="font-mono text-xs font-semibold uppercase">Visitas · 30 días</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">
+              {integerFormat.format(metrics.data.visits.total)}
+            </p>
+            <Link
+              href={ownerPanelPath(merchant.id, 'metricas')}
+              className="inline-flex min-h-11 items-center self-start font-sans text-xs font-semibold text-blue underline underline-offset-4"
+            >
+              Ver métricas
+            </Link>
+          </Card>
+
+          <Card className="gap-1.5 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <Gift aria-hidden="true" className="size-4 text-ink" />
+              <span className="font-mono text-xs font-semibold uppercase">Canjes · 30 días</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">
+              {integerFormat.format(metrics.data.redemptions.deliveredCount)}
+            </p>
+            <Link
+              href={ownerPanelPath(merchant.id, 'programa')}
+              className="inline-flex min-h-11 items-center self-start font-sans text-xs font-semibold text-blue underline underline-offset-4"
+            >
+              Ver programa
+            </Link>
+          </Card>
+
+          <Card className="gap-1.5 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
+              <span className="font-mono text-xs font-semibold uppercase">Puntuación</span>
+            </div>
+            {/* RN-14: la Puntuación acumulada se muestra desde 3 reseñas; antes figura como "Nuevo". */}
+            {!metrics.data.reviews.isNew && metrics.data.reviews.cumulativeAverageScore !== null ? (
+              <p className="font-display text-2xl font-extrabold text-ink">
+                {formatScore(metrics.data.reviews.cumulativeAverageScore)}{' '}
+                <span className="font-sans text-xs font-normal text-ink-muted">
+                  ({metrics.data.reviews.cumulativeReviewCount} reseñas)
+                </span>
+              </p>
+            ) : (
+              <Badge variant="tag" className="self-start">
+                Nuevo
+              </Badge>
+            )}
+            <Link
+              href={ownerPanelPath(merchant.id, 'resenas')}
+              className="inline-flex min-h-11 items-center self-start font-sans text-xs font-semibold text-blue underline underline-offset-4"
+            >
+              Ver reseñas
+            </Link>
+          </Card>
+        </>
+      ) : (
+        <Card className="gap-2 p-4 shadow-sm sm:col-span-2 xl:col-span-3">
+          <div className="flex items-center gap-2 text-ink-muted">
+            <ChartColumn aria-hidden="true" className="size-4 text-ink" />
+            <span className="font-mono text-xs font-semibold uppercase">Pulso operativo</span>
+          </div>
+          {metricsAccessLost ? (
+            <>
+              <p className="font-sans text-sm text-ink-muted">
+                Ya no tenés acceso a este comercio.
+              </p>
+              <Link
+                href={routes.ownerPanel}
+                className="inline-flex min-h-11 items-center self-start font-sans text-xs font-semibold text-blue underline underline-offset-4"
+              >
+                Ver mis comercios
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="font-sans text-sm text-ink-muted">
+                No pudimos cargar las métricas de los últimos 30 días. Podés seguir editando tu
+                ficha.
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                loading={metrics.isFetching}
+                onClick={() => void metrics.refetch()}
+                className="self-start"
+              >
+                Reintentar
+              </Button>
+            </>
+          )}
+        </Card>
+      )}
+
+      <Card className="gap-1.5 p-4 shadow-sm">
+        <div className="flex items-center gap-2 text-ink-muted">
+          <Store aria-hidden="true" className="size-4 text-ink" />
+          <span className="font-mono text-xs font-semibold uppercase">Estado de la ficha</span>
+        </div>
+        {/* RN-41: estado abierto/cerrado según los horarios vigentes del comercio. */}
+        <Badge variant={merchant.openNow ? 'open' : 'closed'} className="self-start">
+          {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
+        </Badge>
+        <p className="font-sans text-xs text-ink-muted">{hint}</p>
+      </Card>
+    </section>
   );
 }
 
@@ -201,6 +341,7 @@ function OwnerProfileForm({
       if (JSON.stringify(hours) !== JSON.stringify(savedHours)) {
         const result = await owner.hours.mutateAsync(hours);
         setSavedHours(result.openingHours);
+        setSavedProfile(result);
       }
       setMessage('Guardamos los cambios.');
     } catch (saveError) {
@@ -289,6 +430,7 @@ function OwnerProfileForm({
           </>
         }
       />
+      <OwnerQuickPulse merchant={owner.profile.data ?? savedProfile} />
       {message && <Banner tone="success" title={message} />}
       {error && <Banner tone="error" title={error} />}
       <form id="owner-profile-form" onSubmit={(event) => void handleSubmit(save)(event)}>

@@ -2,8 +2,9 @@
 
 import { adminModerationResponseSchema, type AdminModerationItem } from '@cartio/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Flag } from 'lucide-react';
+import { EyeOff, Flag, Star } from 'lucide-react';
 import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -34,19 +35,40 @@ function OpenReview({
   return (
     <Card asChild>
       <article className="flex flex-col gap-3">
-        <h2 className="font-display text-xl font-bold">{subject}</h2>
-        <p>
-          {review.overall} de 5 · {formatReviewDate(review.createdAt)} · {review.flags.length}{' '}
-          {review.flags.length === 1 ? 'denuncia' : 'denuncias'}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="font-display text-xl font-bold">{subject}</h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="default">
+              <Star aria-hidden="true" className="fill-mustard text-ink" />
+              {review.overall} de 5
+            </Badge>
+            <Badge variant="tag">
+              <Flag aria-hidden="true" />
+              {review.flags.length} {review.flags.length === 1 ? 'denuncia' : 'denuncias'}
+            </Badge>
+            {review.deleted && (
+              <Badge variant="tag" className="bg-sunken text-ink-muted">
+                Borrada
+              </Badge>
+            )}
+            {review.visitVoided && (
+              <Badge variant="tag" className="bg-sunken text-ink-muted">
+                Visita anulada
+              </Badge>
+            )}
+          </div>
+        </div>
+        <p className="font-sans text-sm text-ink-muted">{formatReviewDate(review.createdAt)}</p>
         {review.title && <p className="font-semibold">{review.title}</p>}
         {review.deleted && <p>Esta reseña fue borrada.</p>}
         {review.body && (
-          <blockquote className="border-l-2 border-ink pl-3">{review.body}</blockquote>
+          <blockquote className="rounded-sm bg-cream px-3 py-2 font-sans text-sm text-ink">
+            {review.body}
+          </blockquote>
         )}
-        <div className="rounded-md bg-sunken p-3">
+        <div className="rounded-md border-2 border-line-muted bg-sunken p-3">
           <h3 className="font-semibold">Motivos</h3>
-          <ul>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
             {review.flags.map((item) => (
               <li key={item.id}>
                 {item.reporterName}
@@ -122,6 +144,32 @@ export function AdminModerationScreen() {
         title="Denuncias"
         description="Al aceptar o rechazar se resuelven todas las denuncias abiertas de esa reseña. No se mandan mails."
       />
+      {query.isPending ? (
+        <div aria-hidden="true" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Skeleton className="h-22 w-full rounded-md" />
+          <Skeleton className="h-22 w-full rounded-md" />
+        </div>
+      ) : counts ? (
+        <section
+          aria-label="Resumen de moderación"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        >
+          <Card className="gap-1 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <Flag aria-hidden="true" className="size-4 text-ink" />
+              <span className="font-mono text-xs font-semibold uppercase">Denuncias abiertas</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">{counts.open}</p>
+          </Card>
+          <Card className="gap-1 p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-ink-muted">
+              <EyeOff aria-hidden="true" className="size-4 text-ink-muted" />
+              <span className="font-mono text-xs font-semibold uppercase">Reseñas ocultas</span>
+            </div>
+            <p className="font-display text-2xl font-extrabold text-ink">{counts.hidden}</p>
+          </Card>
+        </section>
+      ) : null}
       <div role="group" aria-label="Vista de moderación" className="flex flex-wrap gap-2">
         {views.map(([key, label]) => (
           <Button

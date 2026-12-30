@@ -4,6 +4,21 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.18] - 2026-12-30
+
+### Cambiado
+- Rediseño de `/comercios/[slug]` y `/panel` + `/panel/[merchantId]/*` con `WorkspaceSidebar` colapsable (`#419`, Ticket 2 de 2):
+  - `WorkspaceSidebar`: agrega `mobileFlow="stacked"` para mantener un único `<aside>` en el DOM apilado en `< lg` y fijo colapsable en `lg+`.
+  - `/comercios/[slug]`: layout de ancho completo delimitado entre `TopNav` y `AppFooter`, sidebar colapsable con secciones (`Menú`/`Reseñas`), categorías, descripción, horarios (`RN-41`), servicios, pagos y acciones; `MerchantMenuSection` reemplaza la barra sticky superpuesta por buscador y filtros rápidos por etiqueta y `Destacados` (en el cliente); `MerchantReviewsSection` suma tarjeta resumen (`RN-10`, `RN-14`).
+  - `/panel` y `/panel/[merchantId]/*`: `OwnerPanelShell` activa `SideNav collapsible` con estado (`RN-41`), `"Ver ficha pública"` y acciones compactas contraídas (y en la hoja `"Más"` móvil); `OwnerProfileScreen` suma `"Pulso rápido de los últimos 30 días"` (`useMerchantMetrics` + degradación segura); `OwnerMerchantPicker` suma `MerchantLogo`, badge `Activo` (`RN-24`) y acceso directo a `"Modo caja"`.
+- Rediseño de `/demo`, `/perfil/*` y `/admin/*` (`#417`, Ticket 1 de 2):
+  - `/demo`: `AuthShell` con `liveShowcase` (`CategoryLeadersShowcase`), tarjetas horizontales apiladas, sin `<AuthFooter>`, texto sin `"del seed"` y enlace `"ingresá acá"` hacia `/ingresar`.
+  - `/perfil`, `/perfil/sesiones`, `/perfil/resenas` y `/perfil/baja`: `ProfileWorkspaceShell` con `WorkspaceSidebar` colapsable en escritorio (`md+`) y menú desplegable en celular (`md:hidden`), manteniendo `accountAccessItemsFor` (`RN-22`, `RN-27`). `/perfil` suma `PageHeader`, franja de resumen de cuenta diferenciada por rol (sin endpoints nuevos) y bloque equilibrado de 2 columnas para foto y nombre.
+  - `/admin/*`: `AdminShell` usa `SideNav collapsible` (`WorkspaceSidebar`) con cabecera de identidad `Admin`; `/admin/comercios` y `/admin/denuncias` suman franjas superiores de KPIs reales con los `counts` existentes y `Badge` consistentes (sin reutilizar `open`/`closed` de horario).
+
+### Agregado
+- Barra lateral modular colapsable (`WorkspaceSidebar`, `#417`): delimitada verticalmente entre `TopNav` y `AppFooter`, con botón para contraer a solo íconos (`w-18`, con `title` y nombre accesible `sr-only`) y expandir (`w-64`/`w-72`), persistencia en `localStorage` y reutilización desde `SideNav` y `ProfileWorkspaceShell`.
+
 ## [0.2.0-beta.17] - 2026-12-30
 
 ### Cambiado
