@@ -1,9 +1,13 @@
-import { ArrowDownRight, Sparkles } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import Link from 'next/link';
 
 import { TicketDivider } from '@/components/motion/ticket-divider';
 import type { NavigationAudience } from '@/lib/navigation/destinations';
-import { footerSectionsFor } from '@/lib/navigation/footer-links';
+import {
+  footerLegalLinksFor,
+  footerSectionsFor,
+  type FooterLink,
+} from '@/lib/navigation/footer-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -12,92 +16,122 @@ export type AppFooterProps = {
   audiences: readonly NavigationAudience[];
 };
 
-const footerLinkClass =
-  'inline-flex min-h-11 items-center font-sans text-sm font-semibold text-lime underline underline-offset-4 transition-colors hover:text-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime';
+const baseLinkClass =
+  'inline-flex min-h-11 items-center font-sans font-medium transition-colors hover:text-lime hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime';
+
+function FooterLinkItem({ link, compact = false }: { link: FooterLink; compact?: boolean }) {
+  const sizeClass = compact ? 'text-xs' : 'text-sm';
+  if (link.mailto) {
+    return (
+      <a
+        href={link.href}
+        className={cn(
+          baseLinkClass,
+          sizeClass,
+          'font-semibold break-all text-lime underline underline-offset-4',
+        )}
+      >
+        {link.label}
+      </a>
+    );
+  }
+  return (
+    <Link
+      href={link.href}
+      aria-current={link.current ? 'page' : undefined}
+      className={cn(
+        baseLinkClass,
+        sizeClass,
+        link.current ? 'font-bold text-lime underline underline-offset-4' : 'text-cream/80',
+      )}
+    >
+      {link.label}
+    </Link>
+  );
+}
+
+function PwaInstallNotice() {
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <p className="font-sans text-sm font-semibold text-cream">O instalala como app web</p>
+      <p className="font-sans text-xs leading-relaxed text-cream/80">
+        Sumala a tu pantalla de inicio desde el navegador para abrirla a pantalla completa.
+      </p>
+      <span className="inline-flex min-h-9 self-start items-center gap-2 rounded-sm border border-cream/30 bg-ink px-3 py-1.5 font-mono text-xs font-semibold text-cream">
+        <Smartphone aria-hidden="true" className="size-4 shrink-0 text-orange" />
+        <span>App web instalable · PWA</span>
+      </span>
+    </div>
+  );
+}
 
 /**
- * Pie común editorial de la app: remate gráfico con `TicketDivider`, franja de acciones rápidas
- * filtradas por rol (RN-27) y 4 columnas numeradas.
+ * Pie común editorial de la app (#408): ícono solo a la izquierda (sin wordmark "cartio"),
+ * 3 columnas filtradas por rol (`RN-27`), bloque honesto de PWA instalable y barra inferior legal.
  */
 export function AppFooter({ pathname, audiences }: AppFooterProps) {
   const sections = footerSectionsFor(pathname, { audiences });
-  const canUseAssistant = audiences.every(
-    (audience) => audience === 'visitor' || audience === 'customer',
-  );
+  const legalLinks = footerLegalLinksFor(pathname, { audiences });
 
   return (
     <footer className="no-print overflow-x-clip bg-ink text-cream">
       <TicketDivider variant="checker-orange" className="border-t-0" />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 pt-12 pb-12">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex max-w-xl flex-col gap-2">
-            <p className="font-display text-2xl leading-tight font-extrabold tracking-tight text-cream sm:text-3xl">
-              ¿Ya sabés qué comer hoy?
-            </p>
-            <p className="font-sans text-sm text-cream/80 sm:text-base">
-              Menús actualizados, sellos con QR en una sola cuenta y reseñas verificadas.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 pt-12 pb-8">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.85fr)_repeat(3,minmax(0,1fr))]">
+          <div className="flex flex-col items-start">
             <Link
-              href={`${routes.home}?mode=platos#explorar`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md border-2 border-cream bg-orange px-4 font-sans text-sm font-bold text-ink shadow-[3px_3px_0_0_var(--color-cream)] transition-[transform,box-shadow] duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              href={routes.home}
+              aria-label="Cartio, inicio"
+              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
             >
-              Explorar platos
-              <ArrowDownRight aria-hidden="true" className="size-4" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- SVG propio de la PWA. */}
+              <img src="/icons/icon.svg" alt="" width={48} height={48} className="size-12" />
             </Link>
-            {canUseAssistant && (
-              <Link
-                href={routes.assistant}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border-2 border-cream bg-transparent px-4 font-sans text-sm font-bold text-cream transition-colors hover:bg-lime hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
-              >
-                <Sparkles aria-hidden="true" className="size-4" />
-                Preguntar a la IA
-              </Link>
-            )}
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {sections.map((section, index) => (
+          {sections.map((section) => (
             <div key={section.id} className="flex flex-col gap-2">
-              <div className="flex items-baseline gap-2">
-                <span aria-hidden="true" className="font-mono text-xs font-bold text-orange">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <p className="font-display text-sm font-bold text-cream">{section.title}</p>
+              <p className="font-display text-base font-bold text-cream">{section.title}</p>
+
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-0.5">
+                  {section.id === 'contact' && (
+                    <p className="font-sans text-sm text-cream/80">
+                      Consultas y ejercicio de derechos:
+                    </p>
+                  )}
+                  <ul
+                    // Tailwind quita los marcadores con `list-style: none` y Safari elimina el rol de
+                    // lista fuera de `<nav>` si no se declara explícitamente.
+                    role="list"
+                    className="flex flex-col gap-0.5"
+                  >
+                    {section.links.map((link) => (
+                      <li key={link.id}>
+                        <FooterLinkItem link={link} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {section.id === 'contact' && <PwaInstallNotice />}
               </div>
-              <ul
-                // Tailwind quita los marcadores con `list-style: none` y Safari elimina el rol de
-                // lista fuera de `<nav>` si no se declara explícitamente.
-                role="list"
-                className="flex flex-col gap-0.5"
-              >
-                {section.links.map((link) => (
-                  <li key={link.id} className="flex flex-wrap items-center gap-x-1.5">
-                    {link.prefix !== undefined && (
-                      <span className="font-sans text-sm text-cream/75">{link.prefix}</span>
-                    )}
-                    {link.mailto ? (
-                      <a href={link.href} className={cn(footerLinkClass, 'break-all')}>
-                        {link.label}
-                      </a>
-                    ) : (
-                      <Link
-                        href={link.href}
-                        aria-current={link.current ? 'page' : undefined}
-                        className={footerLinkClass}
-                      >
-                        {link.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </div>
           ))}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-cream/25 pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <p className="font-sans text-xs text-cream/80">
+            © 2026 Cartio. Todos los derechos reservados.
+          </p>
+          <ul role="list" className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            {legalLinks.map((link) => (
+              <li key={link.id} className="flex">
+                <FooterLinkItem link={link} compact />
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>

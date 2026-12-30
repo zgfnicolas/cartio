@@ -230,7 +230,7 @@ describe('TopNav', () => {
     expect(screen.getByText('Cargando tu sesión…')).toBeTruthy();
   });
 
-  it('al visitante le ofrece ingresar, crear cuenta y accesos a las secciones', async () => {
+  it('al visitante le ofrece solo ingresar y accesos a las secciones', async () => {
     const { account } = visitorAt('/');
     const top = visitorTopAt('/');
     const { container } = render(<TopNav items={top} account={account} user={undefined} />);
@@ -238,9 +238,8 @@ describe('TopNav', () => {
     expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(
       '/ingresar?next=%2F',
     );
-    expect(screen.getByRole('link', { name: 'Crear cuenta' }).getAttribute('href')).toBe(
-      '/registrarse',
-    );
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Explorar' }).getAttribute('href')).toBe('#explorar');
     await expectNoAxeViolations(container);
   });

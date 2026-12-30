@@ -275,3 +275,8 @@ export function useAssistant(): AssistantContextValue {
   if (!value) throw new Error('useAssistant se usa dentro de AssistantProvider');
   return value;
 }
+
+/** Versión opcional para componentes que también se renderizan aislados sin `AssistantProvider`. */
+export function useOptionalAssistant(): AssistantContextValue | null {
+  return useContext(AssistantContext);
+}
