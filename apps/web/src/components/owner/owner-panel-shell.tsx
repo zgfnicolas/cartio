@@ -98,32 +98,8 @@ function OwnerMerchantWorkspace({
       <div className="hidden md:flex">
         <SideNav
           title="Panel del dueño"
+          sectionTitle="Gestión"
           collapsible
-          header={
-            <div className="flex items-center gap-3 rounded-md border-2 border-ink bg-cream p-3 shadow-sm">
-              <MerchantLogo
-                merchant={{ id: merchantId, name: merchantName, logoUrl }}
-                className="size-11"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="min-w-0 font-display text-sm leading-snug font-extrabold wrap-break-word text-ink">
-                  {merchantName}
-                </p>
-                {/* RN-41: estado abierto/cerrado calculado por el servidor con los horarios del comercio. */}
-                {openNow !== undefined && (
-                  <Badge variant={openNow ? 'open' : 'closed'} className="self-start">
-                    {openNow ? 'Abierto ahora' : 'Cerrado'}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          }
-          collapsedHeader={
-            <MerchantLogo
-              merchant={{ id: merchantId, name: merchantName, logoUrl }}
-              className="size-10"
-            />
-          }
           items={items}
           footer={
             <>
@@ -189,20 +165,26 @@ function OwnerMerchantWorkspace({
           }
         />
       </div>
-      <div
-        role="region"
-        aria-label="Comercio activo"
-        className="no-print flex items-center gap-3 border-b-2 border-ink bg-paper px-4 py-3 shadow-sm md:hidden"
-      >
-        <MerchantLogo
-          merchant={{ id: merchantId, name: merchantName, logoUrl }}
-          className="size-9"
-        />
-        <p className="min-w-0 flex-1 truncate font-display text-lg font-extrabold text-ink">
-          {merchantName}
-        </p>
-      </div>
       <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 lg:px-8 lg:py-7">
+        <div
+          role="region"
+          aria-label="Comercio activo"
+          className="no-print flex flex-wrap items-center gap-3 border-b-2 border-line-muted pb-4"
+        >
+          <MerchantLogo
+            merchant={{ id: merchantId, name: merchantName, logoUrl }}
+            className="size-8 shrink-0"
+          />
+          <p className="min-w-0 truncate font-display text-base font-extrabold text-ink">
+            {merchantName}
+          </p>
+          {/* RN-41: estado abierto/cerrado calculado por el servidor con los horarios del comercio. */}
+          {openNow !== undefined && (
+            <Badge variant={openNow ? 'open' : 'closed'}>
+              {openNow ? 'Abierto ahora' : 'Cerrado'}
+            </Badge>
+          )}
+        </div>
         {children}
       </main>
       <OwnerBottomNav merchantId={merchantId} slug={slug} items={items} />

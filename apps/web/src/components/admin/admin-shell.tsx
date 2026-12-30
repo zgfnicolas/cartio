@@ -6,8 +6,6 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { SideNav } from '@/components/navigation/side-nav';
-import { initialOf } from '@/components/profile/user-avatar';
-import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
@@ -33,6 +31,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Skeleton className="mt-4 h-64 w-full" />
       </main>
     );
+  // RN-27: el panel de administración es exclusivo para el rol admin.
   if (user.data.role !== 'admin')
     return (
       <main className="mx-auto max-w-2xl p-6">
@@ -41,38 +40,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
 
   const items = panelItems(adminPanelDestinations, pathname);
-  const initial = initialOf(user.data.name) || 'A';
 
   return (
     <div className="flex flex-1 flex-col bg-cream md:flex-row">
       <div className="hidden md:flex">
         <SideNav
           title="Administración"
+          sectionTitle="Administración"
           collapsible
-          header={
-            <div className="flex items-center gap-3 rounded-md border-2 border-ink bg-cream p-3 shadow-sm">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-ink font-display text-base font-extrabold text-cream"
-              >
-                {initial}
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="truncate font-display text-sm leading-snug font-extrabold text-ink">
-                  {user.data.name}
-                </p>
-                <Badge className="self-start">Admin</Badge>
-              </div>
-            </div>
-          }
-          collapsedHeader={
-            <span
-              aria-hidden="true"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-ink font-display text-base font-extrabold text-cream"
-            >
-              {initial}
-            </span>
-          }
           items={items}
           footer={
             <Link
@@ -96,7 +71,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         />
       </div>
       <nav
-        aria-label="Administración"
+        aria-label="Administración, navegación móvil"
         className="flex flex-wrap gap-2 border-b-2 border-ink bg-paper px-4 py-3 shadow-sm md:hidden"
       >
         {items.map((item) => {

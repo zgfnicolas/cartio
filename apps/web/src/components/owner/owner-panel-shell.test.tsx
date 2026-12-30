@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -75,7 +75,7 @@ function setup(
   return { onOwnerProfile };
 }
 
-it('rn41 muestra al dueño el panel lateral colapsable con logo, estado, Ver ficha pública y acceso a la caja (#419)', async () => {
+it('rn41 muestra al dueño el panel lateral colapsable sin cabecera repetida, contexto Comercio activo arriba del contenido, Ver ficha pública y acceso a la caja (#419, #427)', async () => {
   setup('owner');
   const user = userEvent.setup();
   const nav = await screen.findByRole('navigation', { name: 'Panel del dueño' });
@@ -85,8 +85,22 @@ it('rn41 muestra al dueño el panel lateral colapsable con logo, estado, Ver fic
   expect(screen.queryByText('Panel del dueño')).toBeNull();
   const sidebar = nav.closest('aside')!;
   expect(sidebar.getAttribute('aria-label')).toBe('Barra lateral de Panel del dueño');
-  expect(within(sidebar).getByText('Café Sur')).toBeTruthy();
-  await within(sidebar).findByText('Cerrado');
+  expect(within(sidebar).queryByText('Café Sur')).toBeNull();
+  expect(within(sidebar).queryByText('CS')).toBeNull();
+  const toggle = within(sidebar).getByRole('button', { name: 'Contraer barra lateral' });
+  const sectionTitles = within(sidebar).getAllByText('Gestión');
+  expect(sectionTitles).toHaveLength(1);
+  expect(sectionTitles[0]!.parentElement).toBe(toggle.parentElement);
+  expect(toggle.classList).toContain('bg-transparent');
+  expect(toggle.classList).toContain('border-transparent');
+
+  const main = screen.getByRole('main');
+  const activeMerchant = within(main).getByRole('region', { name: 'Comercio activo' });
+  expect(main.firstElementChild).toBe(activeMerchant);
+  expect(within(activeMerchant).getByText('Café Sur')).toBeTruthy();
+  await within(activeMerchant).findByText('Cerrado');
+  expect(within(sidebar).queryByText('Cerrado')).toBeNull();
+
   const publicLink = await within(sidebar).findByRole('link', { name: 'Ver ficha pública' });
   expect(publicLink.getAttribute('href')).toBe('/comercios/cafe-sur');
   const switchLink = within(sidebar).getByRole('link', { name: 'Cambiar de comercio' });
@@ -97,12 +111,13 @@ it('rn41 muestra al dueño el panel lateral colapsable con logo, estado, Ver fic
     `/caja/${merchantId}`,
   );
   expect(screen.getByRole('heading', { name: 'Pantalla del dueño' })).toBeTruthy();
+  await expectNoAxeViolations(document.body);
 
-  const toggle = within(sidebar).getByRole('button', { name: 'Contraer barra lateral' });
   await user.click(toggle);
   expect(sidebar.getAttribute('data-collapsed')).toBe('true');
   expect(document.activeElement).toBe(toggle);
-  expect(within(sidebar).getByText('CS')).toBeTruthy();
+  expect(within(sidebar).queryByText('Gestión')).toBeNull();
+  expect(within(sidebar).queryByText('CS')).toBeNull();
   expect(within(sidebar).getByRole('link', { name: 'Abrir Modo caja' }).getAttribute('href')).toBe(
     `/caja/${merchantId}`,
   );
@@ -123,43 +138,46 @@ it('rn41 muestra al dueño el panel lateral colapsable con logo, estado, Ver fic
   expect(localStorage.getItem('cartio:workspace-sidebar-collapsed')).toBe('false');
 });
 
-it('rn41 muestra Abierto ahora en el sidebar del dueño y arranca contraído desde localStorage', async () => {
+it('rn41 muestra Abierto ahora en Comercio activo y arranca contraído desde localStorage', async () => {
   localStorage.setItem('cartio:workspace-sidebar-collapsed', 'true');
   setup('owner', true, null, 200, true);
   const user = userEvent.setup();
   const nav = await screen.findByRole('navigation', { name: 'Panel del dueño' });
   const sidebar = nav.closest('aside')!;
+  const activeMerchant = screen.getByRole('region', { name: 'Comercio activo' });
   expect(sidebar.getAttribute('data-collapsed')).toBe('true');
+  await within(activeMerchant).findByText('Abierto ahora');
+  expect(within(sidebar).queryByText('Abierto ahora')).toBeNull();
   await user.click(within(sidebar).getByRole('button', { name: 'Expandir barra lateral' }));
-  await within(sidebar).findByText('Abierto ahora');
+  expect(within(sidebar).getAllByText('Gestión')).toHaveLength(1);
 });
 
-it('muestra el logo del comercio en SideNav y en la franja móvil cuando owner-profile trae logoUrl', async () => {
+it('muestra el logo del comercio en Comercio activo (sin duplicarlo en SideNav) cuando owner-profile trae logoUrl', async () => {
   const logoUrl = 'https://cdn.cartio.test/logo.png';
   setup('owner', true, logoUrl);
   const nav = await screen.findByRole('navigation', { name: 'Panel del dueño' });
   const sidebar = nav.closest('aside')!;
-  const mobileBar = screen.getByRole('region', { name: 'Comercio activo' });
+  const activeMerchant = screen.getByRole('region', { name: 'Comercio activo' });
 
-  await screen.findAllByRole('presentation', { hidden: true });
-  expect(sidebar.querySelector(`img[src="${logoUrl}"]`)).not.toBeNull();
-  expect(mobileBar.querySelector(`img[src="${logoUrl}"]`)).not.toBeNull();
+  await waitFor(() => expect(activeMerchant.querySelector(`img[src="${logoUrl}"]`)).not.toBeNull());
+  expect(sidebar.querySelector(`img[src="${logoUrl}"]`)).toBeNull();
 });
 
 it('si GET owner-profile responde 500 mantiene el panel, cae a iniciales y omite Ver ficha pública y estado', async () => {
   const { onOwnerProfile } = setup('owner', true, null, 500);
   const nav = await screen.findByRole('navigation', { name: 'Panel del dueño' });
   const sidebar = nav.closest('aside')!;
+  const activeMerchant = screen.getByRole('region', { name: 'Comercio activo' });
   await screen.findByRole('heading', { name: 'Pantalla del dueño' });
-  expect(onOwnerProfile).toHaveBeenCalled();
-  expect(within(sidebar).getByText('CS')).toBeTruthy();
-  expect(sidebar.querySelector('img')).toBeNull();
-  expect(within(sidebar).queryByRole('link', { name: 'Ver ficha pública' })).toBeNull();
-  expect(within(sidebar).queryByText('Abierto ahora')).toBeNull();
-  expect(within(sidebar).queryByText('Cerrado')).toBeNull();
-
+  await waitFor(() => expect(onOwnerProfile).toHaveBeenCalled());
   await userEvent.click(screen.getByRole('button', { name: 'Más' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Más del panel' }));
+  expect(within(activeMerchant).getByText('CS')).toBeTruthy();
+  expect(activeMerchant.querySelector('img')).toBeNull();
+  expect(within(sidebar).queryByText('CS')).toBeNull();
+  expect(within(sidebar).queryByRole('link', { name: 'Ver ficha pública' })).toBeNull();
+  expect(within(activeMerchant).queryByText('Abierto ahora')).toBeNull();
+  expect(within(activeMerchant).queryByText('Cerrado')).toBeNull();
   expect(sheet.queryByRole('link', { name: 'Ver ficha pública' })).toBeNull();
 });
 
