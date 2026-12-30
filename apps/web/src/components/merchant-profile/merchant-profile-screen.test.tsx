@@ -403,6 +403,14 @@ describe('MerchantProfileScreen', screenTimeout, () => {
       const details = screen.getByText('Ver todos los horarios').closest('details')!;
       expect(details.open).toBe(true);
       const aside = screen.getByRole('complementary', { name: 'Datos del comercio' });
+      // #423: el sidebar no duplica el logo ni el nombre del comercio (viven junto al h1).
+      expect(within(aside).queryByText('Café Sur')).toBeNull();
+      expect(aside.querySelector('img')).toBeNull();
+      expect(
+        screen
+          .getByRole('heading', { level: 1, name: 'Café Sur' })
+          .parentElement?.querySelector('img'),
+      ).not.toBeNull();
       const categoriesNav = await within(aside).findByRole('navigation', {
         name: 'Categorías del menú',
       });
@@ -433,6 +441,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
       const toggleButton = within(aside).getByRole('button', { name: 'Contraer barra lateral' });
       await user.click(toggleButton);
       expect(aside.getAttribute('data-collapsed')).toBe('true');
+      expect(aside.querySelector('img')).toBeNull();
       expect(document.activeElement).toBe(toggleButton);
       expect(
         within(aside).getByRole('link', { name: 'Cómo llegar' }).getAttribute('href'),

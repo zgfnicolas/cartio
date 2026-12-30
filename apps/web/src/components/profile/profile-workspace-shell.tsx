@@ -28,7 +28,6 @@ import { useSessionRole } from '@/lib/navigation/use-session-role';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-import { RoleBadge } from './role-badge';
 import { UserAvatar } from './user-avatar';
 
 function buildProfileGroups({
@@ -237,32 +236,6 @@ function ProfileWorkspaceShellView({
       <div className="hidden md:flex">
         <WorkspaceSidebar
           ariaLabel="Navegación de tu cuenta"
-          header={
-            <div className="flex items-center gap-3 rounded-md border-2 border-ink bg-cream p-3 shadow-sm">
-              <UserAvatar
-                name={profile.name}
-                photoUrl={profile.photoUrl}
-                alt=""
-                size="sm"
-                className="size-10 text-base"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="truncate font-display text-sm leading-snug font-extrabold text-ink">
-                  {profile.name}
-                </p>
-                {sessionRole && <RoleBadge role={sessionRole} className="self-start" />}
-              </div>
-            </div>
-          }
-          collapsedHeader={
-            <UserAvatar
-              name={profile.name}
-              photoUrl={profile.photoUrl}
-              alt=""
-              size="sm"
-              className="size-10 text-base"
-            />
-          }
           groups={groups}
           footer={
             <SidebarAccountActions

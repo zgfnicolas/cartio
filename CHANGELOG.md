@@ -4,6 +4,16 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.19] - 2026-12-30
+
+### Cambiado
+- Pulido de navbar sticky, sidebars sin duplicados, Modo caja, recuperación y ubicación del asistente (`#423`):
+  - `AppShell` y `TopNav`: quita el `<div>` envolvente de `<TopNav />` pasando `className` al `<header>` sticky para que la barra superior y `WorkspaceSidebar` no se separen al desplazar; `UserLocationProvider` comparte `areaDialogOpen` / `setAreaDialogOpen` / `openAreaSelector`.
+  - Sidebars sin cabeceras duplicadas: quita avatar/nombre/rol del `WorkspaceSidebar` de `/perfil/*` y mueve `MerchantLogo` junto al `<h1>` principal en `/comercios/[slug]`.
+  - Modo caja (`/caja` y `/caja/[merchantId]`): quita la banda negra redundante cuando `TopNav` está visible (conservando una barra compacta `bg-ink` solo durante `deliveryPending`, `RN-07`), renueva `/caja` con tarjetas en 2 columnas (`MerchantLogo`, rol, badge `Activo` `RN-24` y `"Abrir caja"`), suma cabecera operativa en `paper` (`"Cambiar de comercio"` e `"Ir al panel"` para dueños) y reemplaza los 3 botones de `"¿Qué querés hacer?"` por tarjetas táctiles (`Cobrar con sello` en `orange`; `Escanear QR del cliente` y `Entregar canje con código` en `paper`).
+  - `/recuperar-contrasena`: activa `<AuthShell liveShowcase>` y quita los enlaces redundantes `"Volver a ingresar"` debajo del formulario y en `"Revisá tu correo"`.
+  - Asistente de IA: conecta `AssistantProvider` a `UserLocationProvider` para enviar por defecto la zona detectada o elegida en el navbar (redondeada a 100 m y solo en memoria, `RNF-09`), quita el chip `"Usar mi ubicación"` y el diálogo GPS duplicado del compositor, y ofrece `"Elegir zona"` (abriendo `AreaSelectorDialog` del navbar) ante `location_required` o clarificaciones de zona.
+
 ## [0.2.0-beta.18] - 2026-12-30
 
 ### Cambiado

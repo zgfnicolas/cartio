@@ -473,7 +473,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 El navegador solo permite la cámara (lector de QR) y la ubicación en contextos seguros: HTTPS o `localhost`.
 - **Celular contra desarrollo:** `npm run dev:https` (`next dev --experimental-https`, que arma un certificado con mkcert). Hay que instalar la autoridad de mkcert en el celular; el flag es experimental.
 - **Alternativa:** probar en el entorno de prueba.
-- **Permiso de ubicación:** se pide recién cuando el usuario toca "Cerca tuyo", pulsa "Usar mi ubicación aproximada" en `AreaSelectorDialog` (`#400`, solo en memoria, `RNF-09`), activa la ubicación en el asistente (`#279`) o escanea el QR del comercio, después de explicar para qué se usa. La app funciona sin ella.
+- **Permiso de ubicación:** se pide recién cuando el usuario toca "Cerca tuyo", pulsa "Usar mi ubicación aproximada" en `AreaSelectorDialog` (`#400`, solo en memoria, `RNF-09`; el asistente reutiliza esa misma ubicación desde `#423` sin pedir permiso por separado) o escanea el QR del comercio, después de explicar para qué se usa. La app funciona sin ella.
 
 ## 7. Riesgos y deuda técnica
 
