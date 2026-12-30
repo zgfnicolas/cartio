@@ -74,6 +74,11 @@ describe('WorkspaceSidebar', () => {
     await user.click(collapseButton);
 
     const expandButton = within(aside).getByRole('button', { name: 'Expandir barra lateral' });
+    expect(expandButton).toBe(collapseButton);
+    expect(document.activeElement).toBe(expandButton);
+    const controlsId = expandButton.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    expect(document.getElementById(controlsId!)).not.toBeNull();
     expect(aside.getAttribute('data-collapsed')).toBe('true');
     expect(aside.classList).toContain('w-18');
     expect(expandButton.getAttribute('aria-expanded')).toBe('false');
@@ -175,5 +180,51 @@ describe('WorkspaceSidebar', () => {
     expect(actionButton.getAttribute('aria-current')).toBe('true');
     await user.click(actionButton);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it('soporta mobileFlow="stacked" con un único aside, ancho lg y sin colapsar w-full en móvil', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(
+      <WorkspaceSidebar
+        ariaLabel="Ficha apilada"
+        width="lg"
+        mobileFlow="stacked"
+        storageKey="test:sidebar-stacked"
+        header={<p>Comercio</p>}
+        collapsedHeader={<span aria-label="CS">CS</span>}
+        groups={groups}
+      />,
+    );
+
+    const asides = screen.getAllByRole('complementary', { name: 'Ficha apilada' });
+    expect(asides).toHaveLength(1);
+    const aside = asides[0]!;
+    expect(aside.classList).toContain('w-full');
+    expect(aside.classList).toContain('lg:w-72');
+    expect(aside.classList).toContain('border-t-2');
+    expect(aside.classList).toContain('lg:border-r-2');
+    await expectNoAxeViolations(container);
+
+    const toggleButton = within(aside).getByRole('button', { name: 'Contraer barra lateral' });
+    await user.click(toggleButton);
+    expect(aside.getAttribute('data-collapsed')).toBe('true');
+    expect(aside.classList).toContain('w-full');
+    expect(aside.classList).toContain('lg:w-18');
+    expect(aside.classList).not.toContain('w-18');
+    expect(document.activeElement).toBe(toggleButton);
+    await expectNoAxeViolations(container);
+
+    await user.click(toggleButton);
+    rerender(
+      <WorkspaceSidebar
+        ariaLabel="Ficha apilada"
+        width="md"
+        mobileFlow="stacked"
+        storageKey="test:sidebar-stacked"
+        header={<p>Comercio</p>}
+        groups={groups}
+      />,
+    );
+    expect(aside.classList).toContain('lg:w-64');
   });
 });

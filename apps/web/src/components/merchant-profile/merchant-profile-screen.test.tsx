@@ -311,6 +311,7 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     screen.getByRole('tab', { name: 'Menú', selected: true });
     screen.getByRole('tab', { name: 'Reseñas (18)', selected: false });
     const menuPanel = screen.getByRole('tabpanel', { name: 'Menú' });
+    expect(menuPanel.querySelector('[class~="sticky"], [class*=":sticky"]')).toBeNull();
     await within(menuPanel).findByRole('heading', { level: 2, name: 'Cafetería' });
     expect(
       within(menuPanel)
@@ -353,26 +354,124 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     expect(replaceMock).toHaveBeenLastCalledWith('/', { scroll: false });
   });
 
-  it('rn41 en pantallas anchas la semana de horarios se ve entera, sin desplegarla', async () => {
-    // jsdom no trae `matchMedia`: se simula una pantalla de al menos 64rem.
+  it('rn14 filtra platos del menú por búsqueda, destacados y etiqueta, y permite limpiar filtros (#419)', async () => {
+    server.use(
+      http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
+      http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
+      http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
+    );
+    const user = userEvent.setup();
+    renderScreen();
+
+    const search = await screen.findByRole('searchbox', { name: 'Buscar platos en el menú' });
+    await user.type(search, 'Flat');
+    expect(screen.getByRole('heading', { level: 3, name: 'Flat White' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Cortado' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+    await user.click(screen.getByRole('button', { name: 'Destacados' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Flat White' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Cortado' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Sin TACC' }));
+    await screen.findByText('No encontramos platos con esos filtros');
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0]!);
+    expect(screen.getByRole('heading', { level: 3, name: 'Cortado' })).toBeTruthy();
+  });
+
+  it('rn41 en pantallas anchas la semana de horarios se ve entera, el sidebar sincroniza categorías y se contrae reteniendo foco (#419)', async () => {
+    // jsdom no trae `matchMedia`: se simula un viewport con soporte para el evento `change`.
+    let isWide = true;
+    const listeners = new Set<() => void>();
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 64rem)',
+      get matches() {
+        return isWide && query === '(min-width: 64rem)';
+      },
       media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
+      addEventListener: (_event: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_event: string, listener: () => void) => listeners.delete(listener),
     }));
     try {
       server.use(
         http.get('*/api/v1/merchants/cafe-sur', () => HttpResponse.json(fullProfile)),
         http.get('*/api/v1/merchants/cafe-sur/menu', () => HttpResponse.json(fullMenu)),
-        http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(emptyReviews)),
+        http.get('*/api/v1/merchants/cafe-sur/reviews', () => HttpResponse.json(fullReviews)),
       );
-      renderScreen();
+      const user = userEvent.setup();
+      const firstRender = renderScreen();
       await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
       const details = screen.getByText('Ver todos los horarios').closest('details')!;
       expect(details.open).toBe(true);
-      // Los datos van en su propia zona, que se nombra para los lectores de pantalla.
-      screen.getByRole('complementary', { name: 'Datos del comercio' });
+      const aside = screen.getByRole('complementary', { name: 'Datos del comercio' });
+      const categoriesNav = await within(aside).findByRole('navigation', {
+        name: 'Categorías del menú',
+      });
+      expect(
+        within(categoriesNav)
+          .getByRole('link', { name: /Cafetería/ })
+          .getAttribute('href'),
+      ).toBe(
+        `#categoria-${fullMenu.categories.find((category) => category.name === 'Cafetería')!.id}`,
+      );
+      expect(within(categoriesNav).getByRole('link', { name: /Pastelería/ })).toBeTruthy();
+
+      // Al filtrar el menú, el sidebar oculta las categorías sin coincidencias para no dejar anclas muertas.
+      await user.type(screen.getByRole('searchbox', { name: 'Buscar platos en el menú' }), 'Flat');
+      expect(within(aside).queryByRole('link', { name: /Pastelería/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+      expect(within(aside).getByRole('link', { name: /Pastelería/ })).toBeTruthy();
+
+      // Controles de "Secciones" en el sidebar: cambiar a Reseñas quita "Categorías".
+      const sectionsNav = within(aside).getByRole('navigation', { name: 'Secciones de la ficha' });
+      await user.click(within(sectionsNav).getByRole('button', { name: /Reseñas/ }));
+      expect(replaceMock).toHaveBeenLastCalledWith('?tab=resenas', { scroll: false });
+      currentSearch = 'tab=resenas';
+      firstRender.rerender(<MerchantProfileScreen slug="cafe-sur" />);
+      expect(within(aside).queryByRole('navigation', { name: 'Categorías del menú' })).toBeNull();
+
+      // Contraer y expandir conservando el foco y mostrando las acciones compactas completas.
+      const toggleButton = within(aside).getByRole('button', { name: 'Contraer barra lateral' });
+      await user.click(toggleButton);
+      expect(aside.getAttribute('data-collapsed')).toBe('true');
+      expect(document.activeElement).toBe(toggleButton);
+      expect(
+        within(aside).getByRole('link', { name: 'Cómo llegar' }).getAttribute('href'),
+      ).toContain('google.com/maps');
+      expect(
+        within(aside)
+          .getByRole('link', { name: 'Llamar al +54 11 4321-0000' })
+          .getAttribute('href'),
+      ).toBe('tel:+541143210000');
+      expect(within(aside).getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(
+        'https://wa.me/5491155550000',
+      );
+      expect(localStorage.getItem('cartio:workspace-sidebar-collapsed')).toBe('true');
+      await user.click(toggleButton);
+      expect(aside.getAttribute('data-collapsed')).toBe('false');
+      expect(localStorage.getItem('cartio:workspace-sidebar-collapsed')).toBe('false');
+
+      // Al pasar a < lg con localStorage = 'true', el sidebar no colapsa y las categorías vuelven inline.
+      localStorage.setItem('cartio:workspace-sidebar-collapsed', 'true');
+      currentSearch = '';
+      firstRender.unmount();
+      isWide = false;
+      renderScreen();
+      await screen.findByRole('heading', { level: 1, name: 'Café Sur' });
+      const mobileAside = screen.getByRole('complementary', { name: 'Datos del comercio' });
+      expect(mobileAside.getAttribute('data-collapsed')).toBe('false');
+      expect(within(mobileAside).queryByRole('button', { name: /barra lateral/ })).toBeNull();
+      expect(
+        within(mobileAside).queryByRole('navigation', { name: 'Categorías del menú' }),
+      ).toBeNull();
+      await screen.findByRole('navigation', { name: 'Ir a categoría del menú' });
+
+      // El evento `change` de matchMedia vuelve a modo escritorio con la preferencia guardada.
+      isWide = true;
+      for (const listener of listeners) listener();
+      expect(
+        await within(mobileAside).findByRole('button', { name: 'Expandir barra lateral' }),
+      ).toBeTruthy();
+      expect(mobileAside.getAttribute('data-collapsed')).toBe('true');
     } finally {
       vi.unstubAllGlobals();
     }

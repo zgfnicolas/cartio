@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftRight, Ellipsis, QrCode, UserRound } from 'lucide-react';
+import { ArrowLeftRight, Ellipsis, ExternalLink, QrCode, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -14,7 +14,7 @@ import {
   BottomSheetTrigger,
 } from '@/components/ui/bottom-sheet';
 import type { NavigationItem } from '@/lib/navigation/destinations';
-import { cashierPath, routes } from '@/lib/routes';
+import { cashierPath, merchantPath, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 /**
@@ -24,9 +24,11 @@ import { cn } from '@/lib/utils';
  */
 export function OwnerBottomNav({
   merchantId,
+  slug,
   items,
 }: {
   merchantId: string;
+  slug?: string | undefined;
   items: NavigationItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -40,6 +42,16 @@ export function OwnerBottomNav({
     { id: 'owner-cashier', label: 'Caja', href: cashierPath(merchantId), icon: QrCode },
   ].flatMap((item) => (item ? [{ current: false, ...item }] : []));
   const exits = [
+    ...(slug
+      ? [
+          {
+            id: 'public-profile',
+            label: 'Ver ficha pública',
+            href: merchantPath(slug),
+            icon: ExternalLink,
+          },
+        ]
+      : []),
     {
       id: 'switch-merchant',
       label: 'Cambiar de comercio',

@@ -24,7 +24,7 @@ export default async function MerchantPage({ params }: MerchantPageProps) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-4 sm:py-8">
+      <main className="flex flex-1 flex-col bg-cream">
         {/* #302, ADR 0014: `MerchantProfilePrefetch` pide la ficha en el servidor (tope de 2 s) y la
             pestaña elegida sale de la URL (`useSearchParams`): los dos piden un límite de Suspense. */}
         <Suspense fallback={<MerchantProfileSkeleton />}>

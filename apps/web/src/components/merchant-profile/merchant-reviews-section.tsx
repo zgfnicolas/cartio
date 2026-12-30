@@ -39,31 +39,36 @@ export function MerchantReviewsSection({
       aria-labelledby="merchant-reviews-heading"
       className="flex flex-col gap-4 lg:max-w-2xl"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="merchant-reviews-heading" className="font-display text-xl font-bold">
-          Reseñas verificadas
-        </h2>
-        <p className="text-xs text-ink-muted">Más nuevas primero</p>
-      </div>
+      <Card className="flex-row flex-wrap items-center justify-between gap-4 p-4 shadow-sm">
+        <div className="flex flex-col gap-1">
+          <h2 id="merchant-reviews-heading" className="font-display text-xl font-bold">
+            Reseñas verificadas
+          </h2>
+          {/* RN-10: solo reseñas con visita verificada. */}
+          <p className="text-xs text-ink-muted">
+            Solo clientes con visita verificada · Más nuevas primero
+          </p>
+        </div>
+
+        {hasScore ? (
+          <div className="flex items-center gap-2">
+            <Star aria-hidden="true" className="size-6 fill-mustard text-ink" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-display text-3xl leading-none font-extrabold text-ink">
+                <span className="sr-only">Puntuación del comercio: </span>
+                {formatScore(averageScore)}
+              </span>
+              <span className="font-sans text-sm text-ink-muted">
+                ({reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'})
+              </span>
+            </div>
+          </div>
+        ) : (
+          <Badge variant="tag">Nuevo</Badge>
+        )}
+      </Card>
 
       {moderationNotice && <p role="status">{moderationNotice}</p>}
-
-      {hasScore ? (
-        <p className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-ink">
-          <Star aria-hidden="true" className="size-4 fill-mustard text-ink" />
-          <span>
-            <span className="sr-only">Puntuación del comercio: </span>
-            {formatScore(averageScore)}
-          </span>
-          <span className="font-normal text-ink-muted">
-            ({reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'})
-          </span>
-        </p>
-      ) : (
-        <Badge variant="tag" className="self-start">
-          Nuevo
-        </Badge>
-      )}
 
       {reviewsQuery.isPending ? (
         <div role="status" aria-busy="true" className="flex flex-col gap-4">
