@@ -1,8 +1,18 @@
 'use client';
 
-import { ArrowDownRight, QrCode, ShieldCheck, UtensilsCrossed } from 'lucide-react';
+import {
+  ArrowDown,
+  Map as MapIcon,
+  Play,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  UtensilsCrossed,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
+import { useOptionalAssistant } from '@/components/assistant/assistant-provider';
 import { CategoryLeadersShowcase } from '@/components/home/category-leaders-showcase';
 import { HeroKitchenBackdrop } from '@/components/home/hero-kitchen-backdrop';
 import { Button } from '@/components/ui/button';
@@ -25,6 +35,9 @@ export type HomeHeroStageProps = {
  * claros; derecha en `ink` con el mejor comercio abierto de cada tipo (portada real o banner propio).
  */
 export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
+  const assistant = useOptionalAssistant();
+  const router = useRouter();
+
   return (
     <section
       aria-labelledby="landing-hero-heading"
@@ -48,28 +61,51 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <a
-              href="#explorar"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-ink bg-ink px-5 font-sans text-sm font-bold text-cream shadow-[4px_4px_0_0_var(--color-cream)] transition-[transform,box-shadow] duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-ink/95 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+            <Link
+              href={`${routes.home}?mode=platos#explorar`}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-ink bg-ink px-5 font-sans text-sm font-bold text-cream shadow-[4px_4px_0_0_var(--color-cream)] motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
             >
-              Explorar ahora
-              <ArrowDownRight aria-hidden="true" className="size-4" />
-            </a>
+              <span>Explorar platos</span>
+              <ArrowDown aria-hidden="true" className="size-5 shrink-0" />
+            </Link>
             {demoEnabled ? (
-              <Button asChild variant="secondary">
-                <Link href={routes.demo}>Probar demo en un clic</Link>
+              <Button
+                asChild
+                variant="secondary"
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                <Link href={routes.demo}>
+                  <Play aria-hidden="true" />
+                  <span>Probar demo</span>
+                </Link>
               </Button>
             ) : (
-              <Button asChild variant="secondary">
-                <Link href={`${routes.home}?view=map#explorar`}>Ver mapa</Link>
+              <Button
+                asChild
+                variant="secondary"
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                <Link href={`${routes.home}?view=map#explorar`}>
+                  <MapIcon aria-hidden="true" />
+                  <span>Ver mapa</span>
+                </Link>
               </Button>
             )}
-            <a
-              href="#como-funciona"
-              className="inline-flex min-h-11 items-center rounded-md px-2 font-sans text-sm font-bold text-ink underline decoration-2 underline-offset-4 transition-colors hover:text-ink/80"
+            <Button
+              type="button"
+              variant="secondary"
+              className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              onClick={() => {
+                if (assistant) {
+                  assistant.setOpen(true);
+                } else {
+                  router.push(routes.assistant);
+                }
+              }}
             >
-              Cómo funciona
-            </a>
+              <Sparkles aria-hidden="true" />
+              <span>Preguntar a la IA</span>
+            </Button>
           </div>
 
           <ul

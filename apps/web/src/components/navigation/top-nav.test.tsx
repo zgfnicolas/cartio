@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe('TopNav', () => {
-  it('para visitantes muestra píldora de zona, Ingresar, Crear cuenta (blue) y Probar demo solo si está activo', async () => {
+  it('para visitantes muestra píldora de zona e Ingresar, sin Crear cuenta, Probar demo ni Sumá tu comercio', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', undefined);
     const { container, rerender } = render(
       <TopNav
@@ -48,9 +48,7 @@ describe('TopNav', () => {
     });
     expect(screen.queryByRole('link', { name: 'Sumá tu comercio' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(routes.login);
-    const registerLink = screen.getByRole('link', { name: 'Crear cuenta' });
-    expect(registerLink.getAttribute('href')).toBe(routes.register);
-    expect(registerLink.classList).toContain('bg-blue');
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     await expectNoAxeViolations(container);
 
@@ -62,11 +60,9 @@ describe('TopNav', () => {
         user={undefined}
       />,
     );
-    const demoLink = screen.getByRole('link', { name: 'Probar demo' });
-    expect(demoLink.getAttribute('href')).toBe(routes.demo);
-    expect(demoLink.classList).toContain('min-h-11');
-    expect(demoLink.classList).toContain('text-blue');
-    expect(demoLink.classList).not.toContain('bg-orange');
+    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe(routes.login);
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     await expectNoAxeViolations(container);
   });
 

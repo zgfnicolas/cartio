@@ -3,22 +3,29 @@ import { describe, expect, it } from 'vitest';
 import { privacyContactEmail } from '@/lib/contact';
 import { routes } from '@/lib/routes';
 
-import { footerLinksFor, footerSectionsFor } from './footer-links';
+import { footerLegalLinksFor, footerLinksFor, footerSectionsFor } from './footer-links';
 
-describe('footerSectionsFor y footerLinksFor', () => {
-  it('organiza las 4 columnas con sus enlaces y href exactos cuando demoMode está desactivado', () => {
+describe('footerSectionsFor, footerLegalLinksFor y footerLinksFor', () => {
+  it('organiza las 3 columnas superiores y los 3 enlaces legales inferiores cuando demoMode está desactivado', () => {
     const sections = footerSectionsFor('/', { demoMode: false });
+    const legal = footerLegalLinksFor('/');
 
     expect(sections).toEqual([
       {
-        id: 'explore',
-        title: 'Explorar',
+        id: 'about',
+        title: 'Sobre nosotros',
         links: [
-          { id: 'home', label: 'Comercios', href: routes.home, mailto: false, current: true },
           {
-            id: 'menu-items',
-            label: 'Platos',
-            href: '/?mode=platos#explorar',
+            id: 'about',
+            label: 'Quiénes somos',
+            href: routes.about,
+            mailto: false,
+            current: false,
+          },
+          {
+            id: 'faq',
+            label: 'Preguntas frecuentes',
+            href: `${routes.about}#preguntas-frecuentes`,
             mailto: false,
             current: false,
           },
@@ -30,22 +37,30 @@ describe('footerSectionsFor y footerLinksFor', () => {
             current: false,
           },
           {
-            id: 'assistant',
-            label: 'Asistente de IA',
-            href: routes.assistant,
+            id: 'merchant-onboarding',
+            label: 'Sumá tu comercio',
+            href: routes.merchantOnboarding,
             mailto: false,
             current: false,
           },
         ],
       },
       {
-        id: 'merchants',
-        title: 'Para comercios',
+        id: 'discover',
+        title: 'Descubrí',
         links: [
+          { id: 'home', label: 'Comercios', href: routes.home, mailto: false, current: true },
           {
-            id: 'merchant-onboarding',
-            label: 'Sumá tu comercio',
-            href: routes.merchantOnboarding,
+            id: 'menu-items',
+            label: 'Platos',
+            href: '/?mode=platos#explorar',
+            mailto: false,
+            current: false,
+          },
+          {
+            id: 'assistant',
+            label: 'Asistente de IA',
+            href: routes.assistant,
             mailto: false,
             current: false,
           },
@@ -60,26 +75,11 @@ describe('footerSectionsFor y footerLinksFor', () => {
         ],
       },
       {
-        id: 'about',
-        title: 'Quiénes somos',
+        id: 'contact',
+        title: 'Contacto',
         links: [
           {
-            id: 'about',
-            label: 'Sobre el proyecto',
-            href: routes.about,
-            mailto: false,
-            current: false,
-          },
-          {
-            id: 'faq',
-            label: 'Preguntas frecuentes',
-            href: `${routes.about}#preguntas-frecuentes`,
-            mailto: false,
-            current: false,
-          },
-          {
             id: 'privacy-contact',
-            prefix: 'Contacto:',
             label: privacyContactEmail,
             href: `mailto:${privacyContactEmail}`,
             mailto: true,
@@ -87,37 +87,39 @@ describe('footerSectionsFor y footerLinksFor', () => {
           },
         ],
       },
+    ]);
+
+    expect(legal).toEqual([
       {
-        id: 'legal',
-        title: 'Legal',
-        links: [
-          {
-            id: 'terms',
-            label: 'Términos y privacidad',
-            href: routes.terms,
-            mailto: false,
-            current: false,
-          },
-          {
-            id: 'rights',
-            label: 'Tus derechos (Ley 25.326)',
-            href: `${routes.terms}#derechos`,
-            mailto: false,
-            current: false,
-          },
-          {
-            id: 'data',
-            label: 'Datos y privacidad',
-            href: `${routes.terms}#datos`,
-            mailto: false,
-            current: false,
-          },
-        ],
+        id: 'terms',
+        label: 'Términos y privacidad',
+        href: routes.terms,
+        mailto: false,
+        current: false,
+      },
+      {
+        id: 'rights',
+        label: 'Tus derechos (Ley 25.326)',
+        href: `${routes.terms}#derechos`,
+        mailto: false,
+        current: false,
+      },
+      {
+        id: 'data',
+        label: 'Datos y privacidad',
+        href: `${routes.terms}#datos`,
+        mailto: false,
+        current: false,
       },
     ]);
   });
 
   it('marca como actual solo el enlace correspondiente a pathname', () => {
+    const legalOnTerms = footerLegalLinksFor(routes.terms, { audiences: ['admin'] });
+    expect(legalOnTerms.find((link) => link.id === 'terms')?.current).toBe(true);
+    expect(legalOnTerms.find((link) => link.id === 'rights')?.current).toBe(false);
+    expect(legalOnTerms.find((link) => link.id === 'data')?.current).toBe(false);
+
     const onTerms = footerLinksFor(routes.terms, { demoMode: false });
     expect(onTerms.find((link) => link.id === 'terms')?.current).toBe(true);
     expect(onTerms.find((link) => link.id === 'home')?.current).toBe(false);
@@ -133,7 +135,7 @@ describe('footerSectionsFor y footerLinksFor', () => {
     }
   });
 
-  it('incluye "Probar demo" en Para comercios solo cuando demoMode está habilitado (#290, #296)', () => {
+  it('incluye "Probar demo" en Descubrí solo cuando demoMode está habilitado (#290, #296)', () => {
     expect(footerLinksFor('/', { demoMode: false }).some((link) => link.id === 'demo')).toBe(false);
 
     const sections = footerSectionsFor('/demo', { demoMode: true });
@@ -150,25 +152,25 @@ describe('footerSectionsFor y footerLinksFor', () => {
   it('rn27 limita los enlaces según las audiencias posibles', () => {
     expect(
       footerSectionsFor('/', { demoMode: true, audiences: ['admin'] }).map((section) => section.id),
-    ).toEqual(['explore', 'about', 'legal']);
+    ).toEqual(['about', 'discover', 'contact']);
     expect(
       footerLinksFor('/', { demoMode: true, audiences: ['admin'] }).map((link) => link.id),
-    ).toEqual(['home', 'menu-items', 'about', 'faq', 'privacy-contact', 'terms', 'rights', 'data']);
+    ).toEqual(['about', 'faq', 'home', 'menu-items', 'privacy-contact', 'terms', 'rights', 'data']);
     expect(
       footerLinksFor('/', {
         demoMode: true,
         audiences: ['visitor', 'customer', 'admin'],
       }).map((link) => link.id),
-    ).toEqual(['home', 'menu-items', 'about', 'faq', 'privacy-contact', 'terms', 'rights', 'data']);
+    ).toEqual(['about', 'faq', 'home', 'menu-items', 'privacy-contact', 'terms', 'rights', 'data']);
     expect(
       footerLinksFor('/', { demoMode: true, audiences: ['customer'] }).map((link) => link.id),
     ).toEqual([
+      'about',
+      'faq',
+      'merchant-onboarding',
       'home',
       'menu-items',
       'assistant',
-      'merchant-onboarding',
-      'about',
-      'faq',
       'privacy-contact',
       'terms',
       'rights',
