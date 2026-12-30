@@ -2,7 +2,7 @@
 
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useId, useSyncExternalStore, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -30,6 +30,8 @@ export type WorkspaceSidebarProps = {
   ariaLabel?: string | undefined;
   /** Ancho expandido: `md` (`w-64`) o `lg` (`w-72`). */
   width?: 'md' | 'lg' | undefined;
+  /** `'desktop-only'` asume visibilidad controlada por el padre en móvil (ej. `hidden md:flex`); `'stacked'` apila el `<aside>` a ancho completo en `< lg` y lo fija colapsable en `lg+`. */
+  mobileFlow?: 'desktop-only' | 'stacked' | undefined;
   /** Si se permite contraer a solo íconos. Por defecto `true`. */
   collapsible?: boolean | undefined;
   /** Clave de `localStorage` para recordar la preferencia visual de contraído. */
@@ -167,6 +169,7 @@ function SidebarItemControl({
 export function WorkspaceSidebar({
   ariaLabel,
   width = 'md',
+  mobileFlow = 'desktop-only',
   collapsible = true,
   storageKey = DEFAULT_STORAGE_KEY,
   header,
@@ -178,7 +181,9 @@ export function WorkspaceSidebar({
   className,
 }: WorkspaceSidebarProps) {
   const [storedCollapsed, toggle] = useSidebarCollapsed(storageKey);
+  const contentId = useId();
   const collapsed = collapsible && storedCollapsed;
+  const isStacked = mobileFlow === 'stacked';
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral';
 
@@ -187,49 +192,54 @@ export function WorkspaceSidebar({
       aria-label={ariaLabel}
       data-collapsed={collapsed ? 'true' : 'false'}
       className={cn(
-        'no-print sticky top-(--top-nav-height) flex h-[calc(100dvh-var(--top-nav-height))] shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r-2 border-ink bg-paper motion-safe:transition-[width] motion-safe:duration-200',
-        collapsed ? 'w-18 px-2 py-3' : cn(width === 'lg' ? 'w-72' : 'w-64', 'p-4'),
+        'no-print flex shrink-0 flex-col border-ink bg-paper motion-safe:transition-[width] motion-safe:duration-200',
+        isStacked
+          ? 'w-full border-t-2 lg:sticky lg:top-(--top-nav-height) lg:h-[calc(100dvh-var(--top-nav-height))] lg:overflow-x-hidden lg:overflow-y-auto lg:border-t-0 lg:border-r-2'
+          : 'sticky top-(--top-nav-height) h-[calc(100dvh-var(--top-nav-height))] overflow-x-hidden overflow-y-auto border-r-2',
+        collapsed
+          ? isStacked
+            ? 'p-4 lg:w-18 lg:px-2 lg:py-3'
+            : 'w-18 px-2 py-3'
+          : isStacked
+            ? cn(width === 'lg' ? 'lg:w-72' : 'lg:w-64', 'p-4')
+            : cn(width === 'lg' ? 'w-72' : 'w-64', 'p-4'),
         className,
       )}
     >
-      {collapsed ? (
-        <div className="flex flex-col items-center gap-3 pb-3">
-          <button
-            type="button"
-            aria-expanded="false"
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={toggle}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border-2 border-line-muted bg-cream text-ink transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-          >
-            <ToggleIcon aria-hidden="true" className="size-5" />
-          </button>
-          {collapsedHeader}
+      {(collapsed || header !== undefined || collapsible) && (
+        <div
+          className={cn(
+            'flex',
+            collapsed
+              ? 'flex-col items-center gap-3 pb-3'
+              : 'flex-row-reverse items-start gap-2 pb-4',
+          )}
+        >
+          {collapsible && (
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-controls={contentId}
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              onClick={toggle}
+              className={cn(
+                'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border-2 border-line-muted bg-cream text-ink transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+                !collapsed && header === undefined && 'ml-auto',
+              )}
+            >
+              <ToggleIcon aria-hidden="true" className="size-5" />
+            </button>
+          )}
+          {collapsed ? (
+            collapsedHeader
+          ) : header !== undefined ? (
+            <div className="min-w-0 flex-1">{header}</div>
+          ) : null}
         </div>
-      ) : (
-        (header !== undefined || collapsible) && (
-          <div className="flex items-start gap-2 pb-4">
-            {header !== undefined ? <div className="min-w-0 flex-1">{header}</div> : null}
-            {collapsible && (
-              <button
-                type="button"
-                aria-expanded="true"
-                aria-label={toggleLabel}
-                title={toggleLabel}
-                onClick={toggle}
-                className={cn(
-                  'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border-2 border-line-muted bg-cream text-ink transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                  header === undefined && 'ml-auto',
-                )}
-              >
-                <ToggleIcon aria-hidden="true" className="size-5" />
-              </button>
-            )}
-          </div>
-        )
       )}
 
-      <div className="flex flex-1 flex-col gap-4">
+      <div id={contentId} className="flex flex-1 flex-col gap-4">
         {groups.map((group) => (
           <nav key={group.id} aria-label={group.ariaLabel} className="flex flex-col gap-1">
             {!collapsed && group.title !== undefined && (

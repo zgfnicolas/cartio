@@ -18,7 +18,7 @@ export type SideNavProps = {
   footer?: ReactNode;
   /** Acciones compactas de solo íconos al pie cuando está contraído. */
   collapsedFooter?: ReactNode;
-  /** Habilita el botón de contraer/expandir (apagado en `OwnerPanelShell` hasta el Ticket 2). */
+  /** Habilita el botón de contraer/expandir en WorkspaceSidebar. */
   collapsible?: boolean;
   storageKey?: string;
 };
@@ -41,7 +41,7 @@ export function SideNav({
 }: SideNavProps) {
   return (
     <WorkspaceSidebar
-      ariaLabel={title}
+      ariaLabel={`Barra lateral de ${title}`}
       collapsible={collapsible}
       storageKey={storageKey}
       header={

@@ -288,7 +288,7 @@ describe('MerchantReviewsSection', screenTimeout, () => {
 
     await screen.findByText('El mejor flat white del barrio');
     screen.getByRole('heading', { level: 2, name: 'Reseñas verificadas' });
-    screen.getByText('Más nuevas primero');
+    screen.getByText('Solo clientes con visita verificada · Más nuevas primero');
     screen.getByText('(18 reseñas)');
     expect(screen.getAllByText('Visita verificada').length).toBeGreaterThan(0);
     screen.getByText('Lucía');

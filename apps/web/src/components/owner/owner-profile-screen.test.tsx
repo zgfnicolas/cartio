@@ -1,5 +1,5 @@
 import { replaceOpeningHoursRequestSchema } from '@cartio/shared';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -58,6 +58,35 @@ const panel = (section: Section = 'profile') => (
   <OwnerPanelShell merchantId={merchantId}>{screens[section]}</OwnerPanelShell>
 );
 
+function makeMetricsResponse(
+  totalVisits = 5,
+  deliveredCount = 2,
+  reviewOverrides: Partial<{
+    cumulativeAverageScore: number | null;
+    cumulativeReviewCount: number;
+    isNew: boolean;
+  }> = {},
+) {
+  const anchor = Date.now();
+  const byDay = Array.from({ length: 30 }, (_, index) => ({
+    date: new Date(anchor - (29 - index) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    count: index === 0 ? totalVisits : 0,
+  }));
+  return {
+    period: { days: 30 as const, from: byDay[0]!.date, to: byDay[29]!.date },
+    visits: { total: totalVisits, byDay },
+    redemptions: { deliveredCount },
+    reviews: {
+      periodAverageScore: 4.5,
+      periodReviewCount: 2,
+      cumulativeAverageScore: 4.7,
+      cumulativeReviewCount: 12,
+      isNew: false,
+      ...reviewOverrides,
+    },
+  };
+}
+
 function setup(role: 'owner' | 'staff' = 'owner', section: Section = 'profile', tab = createTab()) {
   serveProfile(buildProfile({ emailVerified: true }));
   server.use(
@@ -67,6 +96,7 @@ function setup(role: 'owner' | 'staff' = 'owner', section: Section = 'profile', 
       }),
     ),
     http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
+    http.get(apiUrl(`${path}/metrics`), () => HttpResponse.json(makeMetricsResponse())),
   );
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
@@ -605,6 +635,7 @@ it('mantiene los cambios si una actualización en segundo plano falla', async ()
       HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
     ),
     http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
+    http.get(apiUrl(`${path}/metrics`), () => HttpResponse.json(makeMetricsResponse())),
   );
   const tab = createTab();
   tab.session.setAccessToken('token-operador');
@@ -704,7 +735,7 @@ it('ofrece el panel desde el perfil a quien es dueño', async () => {
   expect(link.getAttribute('href')).toBe('/panel');
 });
 
-it('permite seleccionar solo comercios activos del dueño', async () => {
+it('rn24 permite seleccionar solo comercios activos del dueño y ofrece Modo caja solo en activos', async () => {
   serveProfile(buildProfile({ emailVerified: true }));
   server.use(
     http.get(apiUrl('/me/merchant-memberships'), () =>
@@ -731,11 +762,177 @@ it('permite seleccionar solo comercios activos del dueño', async () => {
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
   renderWithSession(<OwnerMerchantPicker />, tab);
+  const activeLink = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Café Sur' });
+  expect(activeLink.getAttribute('href')).toBe(`/panel/${merchantId}`);
+  const activeCard = activeLink.closest('li')!;
+  expect(within(activeCard).getByText('CS')).toBeTruthy();
+  expect(activeCard.querySelector('img')).toBeNull();
+  expect(within(activeCard).getByText('Activo')).toBeTruthy();
   expect(
-    (await screen.findByRole<HTMLAnchorElement>('link', { name: 'Café Sur' })).getAttribute('href'),
-  ).toBe(`/panel/${merchantId}`);
-  expect(screen.getByText('Otro café · Comercio desactivado')).toBeTruthy();
+    within(activeCard)
+      .getByRole<HTMLAnchorElement>('link', { name: 'Abrir Modo caja de Café Sur' })
+      .getAttribute('href'),
+  ).toBe(`/caja/${merchantId}`);
+
+  const inactiveNotice = screen.getByText('Otro café · Comercio desactivado').closest('li')!;
+  expect(within(inactiveNotice).queryByRole('link')).toBeNull();
+  expect(within(inactiveNotice).queryByText('Activo')).toBeNull();
+  expect(screen.getAllByRole('link', { name: /Modo caja/ })).toHaveLength(1);
   expect(screen.queryByText('Empleado')).toBeNull();
+  await expectNoAxeViolations(screen.getByRole('main'));
+});
+
+it('rn14 rn41 muestra el pulso rápido de 30 días y se actualiza al guardar horarios (#419)', async () => {
+  const user = setup();
+  server.use(
+    http.put(apiUrl(`${path}/hours`), () =>
+      HttpResponse.json({
+        ...profile,
+        openingHours: [{ dayOfWeek: 0, opensAt: '09:00', closesAt: '17:00' }],
+        openNow: true,
+      }),
+    ),
+  );
+  const pulse = await screen.findByRole('region', {
+    name: 'Pulso rápido de los últimos 30 días',
+  });
+  const visitsCard = (await within(pulse).findByText('Visitas · 30 días')).closest<HTMLElement>(
+    '[data-slot="card"]',
+  )!;
+  within(visitsCard).getByText('5');
+  expect(within(visitsCard).getByRole('link', { name: 'Ver métricas' }).getAttribute('href')).toBe(
+    `/panel/${merchantId}/metricas`,
+  );
+  const redemptionsCard = within(pulse)
+    .getByText('Canjes · 30 días')
+    .closest<HTMLElement>('[data-slot="card"]')!;
+  within(redemptionsCard).getByText('2');
+  expect(
+    within(redemptionsCard).getByRole('link', { name: 'Ver programa' }).getAttribute('href'),
+  ).toBe(`/panel/${merchantId}/programa`);
+  const scoreCard = within(pulse)
+    .getByText('Puntuación')
+    .closest<HTMLElement>('[data-slot="card"]')!;
+  expect(within(scoreCard).getByText(/4,7/).textContent).toContain('12 reseñas');
+  expect(within(scoreCard).getByRole('link', { name: 'Ver reseñas' }).getAttribute('href')).toBe(
+    `/panel/${merchantId}/resenas`,
+  );
+  const statusCard = within(pulse)
+    .getByText('Estado de la ficha')
+    .closest<HTMLElement>('[data-slot="card"]')!;
+  within(statusCard).getByText('Cerrado');
+  within(statusCard).getByText('Cargá tus horarios para mostrar disponibilidad.');
+  await expectNoAxeViolations(pulse);
+
+  await user.click(screen.getAllByRole('button', { name: 'Agregar franja' })[0]!);
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await within(statusCard).findByText('Abierto ahora');
+  within(statusCard).getByText('Sumá una foto de portada para destacar tu ficha.');
+});
+
+it('rn14 rn41 muestra esqueleto accesible, badge Nuevo y hint completo en el pulso rápido (#419)', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  const gate = Promise.withResolvers<void>();
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
+    ),
+    http.get(apiUrl(`${path}/owner-profile`), () =>
+      HttpResponse.json({
+        ...profile,
+        coverUrl: 'https://cdn.cartio.test/cover.png',
+        openingHours: [{ dayOfWeek: 0, opensAt: '09:00', closesAt: '17:00' }],
+        openNow: true,
+      }),
+    ),
+    http.get(apiUrl(`${path}/metrics`), async () => {
+      await gate.promise;
+      return HttpResponse.json(
+        makeMetricsResponse(1234, 0, {
+          isNew: true,
+          cumulativeAverageScore: null,
+          cumulativeReviewCount: 2,
+        }),
+      );
+    }),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(panel(), tab);
+  const pulse = await screen.findByRole('region', {
+    name: 'Pulso rápido de los últimos 30 días',
+  });
+  within(pulse).getByText('Cargando métricas…');
+  within(pulse).getByText('Abierto ahora');
+  within(pulse).getByText('Horarios y portada cargados.');
+  gate.resolve();
+  const visitsCard = (await within(pulse).findByText('Visitas · 30 días')).closest<HTMLElement>(
+    '[data-slot="card"]',
+  )!;
+  within(visitsCard).getByText('1.234');
+  const scoreCard = within(pulse)
+    .getByText('Puntuación')
+    .closest<HTMLElement>('[data-slot="card"]')!;
+  within(scoreCard).getByText('Nuevo');
+});
+
+it('degrada sin bloquear si /metrics falla con 500 y permite reintentar (#419)', async () => {
+  const user = userEvent.setup();
+  let calls = 0;
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
+    ),
+    http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
+    http.get(apiUrl(`${path}/metrics`), () => {
+      calls++;
+      return calls === 1
+        ? problem(500, 'internal_error')
+        : HttpResponse.json(makeMetricsResponse(9, 1));
+    }),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(panel(), tab);
+  const pulse = await screen.findByRole('region', {
+    name: 'Pulso rápido de los últimos 30 días',
+  });
+  await within(pulse).findByText(
+    'No pudimos cargar las métricas de los últimos 30 días. Podés seguir editando tu ficha.',
+  );
+  expect(screen.getByLabelText('Dirección')).toBeTruthy();
+  expect(within(pulse).queryByText('Visitas · 30 días')).toBeNull();
+  await expectNoAxeViolations(pulse);
+
+  await user.click(within(pulse).getByRole('button', { name: 'Reintentar' }));
+  await within(pulse).findByText('Visitas · 30 días');
+  within(pulse).getByText('9');
+});
+
+it('muestra aviso de acceso perdido en el pulso si /metrics responde 403 (#419)', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl('/me/merchant-memberships'), () =>
+      HttpResponse.json({ items: [{ merchantId, name: 'Café Sur', role: 'owner', active: true }] }),
+    ),
+    http.get(apiUrl(`${path}/owner-profile`), () => HttpResponse.json(profile)),
+    http.get(apiUrl(`${path}/metrics`), () => problem(403, 'forbidden')),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(panel(), tab);
+  const pulse = await screen.findByRole('region', {
+    name: 'Pulso rápido de los últimos 30 días',
+  });
+  await within(pulse).findByText('Ya no tenés acceso a este comercio.');
+  expect(within(pulse).queryByText(/Podés seguir editando tu ficha/)).toBeNull();
+  expect(within(pulse).getByRole('link', { name: 'Ver mis comercios' }).getAttribute('href')).toBe(
+    '/panel',
+  );
 });
 
 it('permite reintentar la portada si falla su confirmación', async () => {
@@ -848,6 +1045,7 @@ it('muestra Imagen publicada y Cambiar imagen cuando owner-profile tiene logoUrl
         coverUrl: 'https://cdn.cartio.test/cover.png',
       }),
     ),
+    http.get(apiUrl(`${path}/metrics`), () => HttpResponse.json(makeMetricsResponse())),
   );
   const tab = createTab();
   tab.session.setAccessToken('token-operador');
