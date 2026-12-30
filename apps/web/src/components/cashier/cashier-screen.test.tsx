@@ -1,6 +1,6 @@
 import { checkoutQrRequestSchema } from '@cartio/shared';
 import { onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -78,12 +78,87 @@ function setup(selectedId?: string, emailVerified = true) {
   return { memberships, user, ...view };
 }
 
-it('rn24 enlaza solo comercios activos y mantiene visible el aviso de uno desactivado', async () => {
-  setup();
-  const link = await screen.findByRole('link', { name: merchant.name });
-  expect(link.getAttribute('href')).toBe(`/caja/${merchantId}`);
+it('rn24 enlaza solo comercios activos con rol Dueño/Empleado, badge Activo y botón Abrir caja sin duplicar banda negra (#423)', async () => {
+  const ownerMerchantId = '22222222-2222-4222-8222-222222222222';
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl(membershipsPath), () =>
+      HttpResponse.json({
+        items: [
+          merchant,
+          { merchantId: ownerMerchantId, name: 'Panadería Sol', role: 'owner', active: true },
+          inactive,
+        ],
+      }),
+    ),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  const { container } = renderWithSession(<CashierScreen Scanner={TestScanner} />, tab);
+  const heading = await screen.findByRole('heading', { level: 1, name: 'Modo caja' });
+  expect(heading).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Salir' })).toBeNull();
+  expect(screen.queryByText(/Entrega de canje en curso/)).toBeNull();
+
+  const staffCard = screen.getByRole('link', { name: merchant.name }).closest('li')!;
+  expect(within(staffCard).getByText('Empleado')).toBeTruthy();
+  expect(within(staffCard).getByText('Activo')).toBeTruthy();
+  expect(
+    within(staffCard)
+      .getByRole('link', { name: `Abrir caja de ${merchant.name}` })
+      .getAttribute('href'),
+  ).toBe(`/caja/${merchantId}`);
+
+  const ownerCard = screen.getByRole('link', { name: 'Panadería Sol' }).closest('li')!;
+  expect(within(ownerCard).getByText('Dueño')).toBeTruthy();
+  expect(within(ownerCard).getByText('Activo')).toBeTruthy();
   expect(screen.getByText('Comercio desactivado')).toBeTruthy();
   expect(screen.queryByRole('link', { name: inactive.name })).toBeNull();
+  await expectNoAxeViolations(container);
+});
+
+it('muestra cabecera operativa y 3 tarjetas táctiles para empleado sin Ir al panel (#423)', async () => {
+  const { container } = setup(merchantId);
+  await screen.findByRole('heading', { name: '¿Qué querés hacer?' });
+  expect(screen.queryByRole('link', { name: 'Salir' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Ir al panel' })).toBeNull();
+  expect(screen.queryByText(/Entrega de canje en curso/)).toBeNull();
+  expect(screen.getByText(merchant.name)).toBeTruthy();
+  expect(screen.getByText(`En caja · ${buildProfile().name}`)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Cambiar de comercio' }).getAttribute('href')).toBe(
+    '/caja',
+  );
+  const charge = screen.getByRole('button', { name: 'Cobrar con sello' });
+  const scan = screen.getByRole('button', { name: 'Escanear QR del cliente' });
+  const redeem = screen.getByRole('button', { name: 'Entregar canje con código' });
+  expect(charge.classList).toContain('bg-orange');
+  expect(scan.classList).toContain('bg-paper');
+  expect(redeem.classList).toContain('bg-paper');
+  for (const btn of [charge, scan, redeem]) {
+    const descId = btn.getAttribute('aria-describedby');
+    expect(descId).toBeTruthy();
+    expect(document.getElementById(descId!)?.textContent?.trim()).toBeTruthy();
+  }
+  await expectNoAxeViolations(container);
+});
+
+it('muestra Ir al panel en mostrador activo cuando el usuario es dueño (#423)', async () => {
+  serveProfile(buildProfile({ emailVerified: true }));
+  server.use(
+    http.get(apiUrl(membershipsPath), () =>
+      HttpResponse.json({
+        items: [{ merchantId, name: 'Cafetería Andén', role: 'owner', active: true }],
+      }),
+    ),
+  );
+  const tab = createTab();
+  tab.session.setAccessToken('token-operador');
+  tab.hint.set();
+  renderWithSession(<CashierScreen merchantId={merchantId} Scanner={TestScanner} />, tab);
+  expect((await screen.findByRole('link', { name: 'Ir al panel' })).getAttribute('href')).toBe(
+    `/panel/${merchantId}`,
+  );
 });
 
 it('rn24 bloquea el escaneo al entrar directamente en un comercio desactivado', async () => {

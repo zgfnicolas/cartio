@@ -35,14 +35,20 @@ export function DialogOverlay({
   );
 }
 
+export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
+  /** Clases opcionales para el overlay (por ejemplo elevar el `z-index` sobre otro panel `z-50`). */
+  overlayClassName?: string | undefined;
+};
+
 export function DialogContent({
   className,
+  overlayClassName,
   children,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content>) {
+}: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         aria-modal="true"

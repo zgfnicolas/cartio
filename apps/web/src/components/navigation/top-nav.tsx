@@ -36,6 +36,10 @@ export type TopNavProps = {
   userFailed?: boolean;
   /** Rol de la sesión (#369); `undefined` mientras no se sabe. */
   sessionRole?: SessionRole | undefined;
+  /** Clases extra para el `<header>` sticky (por ejemplo `hidden md:block` en flujos). */
+  className?: string | undefined;
+  /** Cuando `AppShell` hospeda un único `AreaSelectorDialog` global, desactiva el local. */
+  renderAreaDialog?: boolean | undefined;
 };
 
 function AccountSlot({
@@ -85,10 +89,18 @@ export function TopNav(props: TopNavProps) {
   );
 }
 
-function TopNavInner({ items, account, user, userFailed = false, sessionRole }: TopNavProps) {
+function TopNavInner({
+  items,
+  account,
+  user,
+  userFailed = false,
+  sessionRole,
+  className,
+  renderAreaDialog = true,
+}: TopNavProps) {
   const pathname = usePathname() ?? '';
-  const { activeLocation, areaSummary } = useSharedUserLocation();
-  const [areaDialogOpen, setAreaDialogOpen] = useState(false);
+  const { activeLocation, areaSummary, areaDialogOpen, setAreaDialogOpen, openAreaSelector } =
+    useSharedUserLocation();
   const [scrolled, setScrolled] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 
@@ -180,7 +192,7 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
         ? 'page'
         : undefined;
 
-    const className = cn(
+    const linkClassName = cn(
       'inline-flex min-h-11 items-center border-b-[3px] px-2.5 pt-[3px]',
       'font-sans text-sm font-medium whitespace-nowrap text-ink transition-colors hover:text-ink-muted',
       isCurrentLink ? 'border-orange font-bold' : 'border-transparent',
@@ -189,11 +201,11 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
     return (
       <li key={item.id} className="flex">
         {item.sectionId && pathname === '/' ? (
-          <a href={`#${item.sectionId}`} aria-current={ariaCurrent} className={className}>
+          <a href={`#${item.sectionId}`} aria-current={ariaCurrent} className={linkClassName}>
             {item.label}
           </a>
         ) : (
-          <Link href={item.href} aria-current={ariaCurrent} className={className}>
+          <Link href={item.href} aria-current={ariaCurrent} className={linkClassName}>
             {item.label}
           </Link>
         )}
@@ -226,6 +238,7 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
         className={cn(
           'no-print sticky top-0 z-30 border-b-2 border-ink bg-cream transition-shadow',
           scrolled ? 'shadow-md' : 'shadow-sm',
+          className,
         )}
       >
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 xl:h-18 xl:flex-nowrap xl:gap-4 xl:py-0">
@@ -235,7 +248,7 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
               type="button"
               aria-haspopup="dialog"
               aria-label={`Zona de búsqueda: ${areaSummary.fullLabel}. Cambiar zona`}
-              onClick={() => setAreaDialogOpen(true)}
+              onClick={() => openAreaSelector()}
               className={cn(
                 'inline-flex min-h-11 max-w-44 min-w-0 items-center gap-1.5 rounded-md border-2 border-ink px-2.5 font-sans text-xs font-semibold text-ink shadow-sm transition-colors sm:max-w-60 sm:text-sm',
                 hasActiveArea ? 'bg-orange-soft hover:bg-sunken' : 'bg-paper hover:bg-sunken',
@@ -274,7 +287,9 @@ function TopNavInner({ items, account, user, userFailed = false, sessionRole }: 
         </div>
       </header>
 
-      <AreaSelectorDialog open={areaDialogOpen} onOpenChange={setAreaDialogOpen} />
+      {renderAreaDialog && (
+        <AreaSelectorDialog open={areaDialogOpen} onOpenChange={setAreaDialogOpen} />
+      )}
     </>
   );
 }

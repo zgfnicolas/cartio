@@ -66,9 +66,14 @@ describe('ProfileWorkspaceShell', () => {
     );
 
     const aside = screen.getByRole('complementary', { name: 'Navegación de tu cuenta' });
+    // #423: el sidebar no duplica avatar, nombre ni rol del usuario (ya viven en TopNav).
+    expect(within(aside).queryByText('Ana')).toBeNull();
+    expect(within(aside).queryByText('Admin')).toBeNull();
+    expect(aside.querySelector('img, [data-slot="avatar-initial"]')).toBeNull();
     await user.click(within(aside).getByRole('button', { name: 'Contraer barra lateral' }));
 
     expect(aside.getAttribute('data-collapsed')).toBe('true');
+    expect(aside.querySelector('img, [data-slot="avatar-initial"]')).toBeNull();
     expect(within(aside).queryByRole('link', { name: 'Darme de baja' })).toBeNull();
     await user.click(within(aside).getByRole('button', { name: 'Cerrar sesión' }));
 

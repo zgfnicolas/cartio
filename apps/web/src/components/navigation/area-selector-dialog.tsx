@@ -78,6 +78,7 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
     setRadiusMeters,
     requestGpsLocation,
     clearArea,
+    restoreAreaDialogFocus,
   } = useSharedUserLocation();
 
   const defaultCenter = useMemo(
@@ -167,15 +168,23 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
   const gpsLocating = awaitingGps && gps.state.status === 'locating';
 
   return (
-    <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto bg-paper">
+    <DialogContent
+      overlayClassName="z-60"
+      className="z-60 max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto bg-paper"
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        restoreAreaDialogFocus();
+      }}
+    >
       <DialogHeader>
         <DialogTitle className="font-display text-2xl font-extrabold text-ink">
           ¿Por qué zona querés explorar?
         </DialogTitle>
         <DialogDescription>
           Elegí una zona de Corrientes o marcá un área aproximada en el mapa (teselas de
-          OpenStreetMap). La posición se redondea a unos 100 metros, queda solo en memoria y nunca
-          viaja en la URL ni se guarda.
+          OpenStreetMap). También la usa el asistente de IA para buscar cerca tuyo; se redondea a
+          unos 100 metros, queda solo en memoria y nunca viaja en la URL ni se guarda ni se envía al
+          modelo.
         </DialogDescription>
       </DialogHeader>
 

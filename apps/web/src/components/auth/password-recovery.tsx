@@ -23,8 +23,6 @@ type Outcome =
   | { kind: 'expired' }
   | { kind: 'done' };
 
-const linkClass = 'font-sans text-sm font-semibold text-blue underline underline-offset-4';
-
 /**
  * `/recuperar-contrasena` (plan #73, decisión 2; diseño `12a` a `12c`): sin token pide el enlace
  * por email; con el token del mail, la contraseña nueva. Un enlace vencido ofrece pedir otro en
@@ -81,9 +79,6 @@ export function PasswordRecovery() {
         <Button variant="secondary" onClick={() => setOutcome({ kind: 'requesting' })}>
           Mandar de nuevo
         </Button>
-        <Link href={routes.login} className={linkClass}>
-          Volver a ingresar
-        </Link>
       </section>
     );
   }
@@ -105,9 +100,6 @@ export function PasswordRecovery() {
         </p>
         <AuthCard>
           <ForgotPasswordForm onSent={(message) => setOutcome({ kind: 'sent', message })} />
-          <Link href={routes.login} className={linkClass}>
-            Volver a ingresar
-          </Link>
         </AuthCard>
         <Banner tone="warning" icon={Info} announce={false}>
           Podés pedir el enlace hasta 3 veces por hora.

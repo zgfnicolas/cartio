@@ -1,8 +1,11 @@
-import { forgotPasswordResponseSchema } from '@cartio/shared';
+import {
+  forgotPasswordResponseSchema,
+  merchantCategoryLeadersResponseSchema,
+} from '@cartio/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PasswordRecoveryPage from '../../../app/recuperar-contrasena/page';
 import { problem } from '../../../test/api-responses';
@@ -21,6 +24,20 @@ stubServerActionApi();
 
 const validToken = 'Ab3_-'.repeat(8) + 'xyz';
 const neutralMessage = 'Si el email corresponde a una cuenta, te vamos a enviar un enlace';
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl('/merchants/category-leaders'), () =>
+      HttpResponse.json(
+        merchantCategoryLeadersResponseSchema.parse({
+          categories: [],
+          leaders: [],
+          stampsPodium: [],
+        }),
+      ),
+    ),
+  );
+});
 
 afterEach(() => {
   setCookie.mockClear();
@@ -202,11 +219,14 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
     openLink('');
     const { container, unmount } = renderWithSession(<PasswordRecoveryPage />);
     await screen.findByRole('heading', { level: 1, name: 'Recuperar contraseña' });
+    await screen.findByRole('complementary', { name: 'Comercios abiertos mejor puntuados' });
+    await waitFor(() => expect(screen.queryByText('Cargando ganadores por categoría…')).toBeNull());
     // 12a: el límite de pedidos (RN-22) y la flecha de volver al ingreso.
     screen.getByText('Podés pedir el enlace hasta 3 veces por hora.');
     expect(screen.getByRole('link', { name: 'Volver al ingreso' }).getAttribute('href')).toBe(
       '/ingresar',
     );
+    expect(screen.queryByRole('link', { name: 'Volver a ingresar' })).toBeNull();
     await expectNoAxeViolations(container);
 
     await user.type(screen.getByLabelText('Email'), ' Ana@Example.com');
@@ -216,6 +236,7 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
     expect(document.activeElement).toBe(heading);
     screen.getByText(`${neutralMessage}.`);
     screen.getByText(/Revisá spam o promociones/);
+    expect(screen.queryByRole('link', { name: 'Volver a ingresar' })).toBeNull();
     // 12b: "Mandar de nuevo" vuelve a pedir el enlace.
     await user.click(screen.getByRole('button', { name: 'Mandar de nuevo' }));
     await screen.findByRole('heading', { level: 1, name: 'Recuperar contraseña' });
@@ -223,6 +244,7 @@ describe('/recuperar-contrasena sin enlace', screenTimeout, () => {
 
     // Otro email, la misma respuesta: la pantalla no deja adivinar si el usuario existe.
     const second = renderWithSession(<PasswordRecoveryPage />);
+    await waitFor(() => expect(screen.queryByText('Cargando ganadores por categoría…')).toBeNull());
     await user.type(await screen.findByLabelText('Email'), 'nadie@example.com');
     await user.click(screen.getByRole('button', { name: 'Mandar enlace' }));
     await screen.findByRole('heading', { name: 'Revisá tu correo' });

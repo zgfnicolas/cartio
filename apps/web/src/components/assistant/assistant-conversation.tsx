@@ -9,10 +9,9 @@ import { useForm, useWatch } from 'react-hook-form';
 
 import { AssistantProgress } from '@/components/assistant/assistant-progress';
 import { AssistantRecommendationCard } from '@/components/assistant/assistant-recommendation-card';
-import { LocationPermissionDialog } from '@/components/merchants/location-permission-dialog';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { Chip, chipVariants } from '@/components/ui/chip';
+import { chipVariants } from '@/components/ui/chip';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   clarificationOptions,
@@ -22,7 +21,6 @@ import {
 import { formatCriteria, formatRelaxed } from '@/lib/assistant/assistant-explanation';
 import { formatAppliedFacts, formatAppliedPreferences } from '@/lib/assistant/assistant-memory';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import type { LocationErrorReason, UserLocationState } from '@/lib/merchants/use-user-location';
 import { routes } from '@/lib/routes';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
@@ -45,17 +43,6 @@ const REMAINING_NOTICE_FROM = 5;
 
 const textLink =
   'inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
-
-function assistantLocationErrorMessage(reason: LocationErrorReason): string {
-  switch (reason) {
-    case 'timeout':
-      return 'Tardamos demasiado en obtener tu ubicación. Podés seguir preguntando sin cercanía.';
-    case 'unavailable':
-      return 'No pudimos obtener tu ubicación ahora. Podés seguir preguntando sin cercanía.';
-    case 'insecure':
-      return 'Tu navegador solo permite usar la ubicación en conexiones seguras (HTTPS). Podés seguir preguntando sin cercanía.';
-  }
-}
 
 function StarterQuestions({
   onUse,
@@ -165,33 +152,28 @@ function FollowUpChips({
   );
 }
 
-// "Usar mi ubicación" dentro de una repregunta de zona (#333): primero se pide el permiso y, con la
-// ubicación lista, repite la pregunta pidiendo "cerca mío". Sin permiso o sin soporte no se ofrece.
+// Si la consulta pide cercanía o pregunta por un lugar, reutilizamos la zona del navbar (#423).
 function NearMeChip({
-  locationState,
+  hasLocation,
   disabled,
-  onRequestLocation,
+  onOpenAreaSelector,
   onUseLocation,
 }: {
-  locationState: UserLocationState;
+  hasLocation: boolean;
   disabled: boolean;
-  onRequestLocation: () => void;
+  onOpenAreaSelector: () => void;
   onUseLocation: () => void;
 }) {
-  const status = locationState.status;
-  if (status === 'denied' || status === 'unsupported') return null;
-  if (status === 'error' && locationState.reason === 'insecure') return null;
-  const ready = status === 'ready';
   return (
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
         className={chipVariants({ selected: false, className: 'min-h-11' })}
-        disabled={disabled || status === 'locating'}
-        onClick={ready ? onUseLocation : onRequestLocation}
+        disabled={disabled}
+        onClick={hasLocation ? onUseLocation : onOpenAreaSelector}
       >
         <MapPin aria-hidden="true" className="size-4" />
-        {status === 'locating' ? 'Ubicando…' : ready ? 'Buscar cerca mío' : 'Usar mi ubicación'}
+        {hasLocation ? 'Buscar cerca mío' : 'Elegir zona'}
       </button>
     </div>
   );
@@ -201,24 +183,24 @@ function TurnView({
   turn,
   isLast,
   isBusy,
-  locationState,
+  hasLocation,
   onRetry,
   onFollowUp,
   onCancel,
   onUseQuestion,
-  onRequestLocation,
+  onOpenAreaSelector,
   onRetryWithLocation,
   onNavigate,
 }: {
   turn: AssistantTurn;
   isLast: boolean;
   isBusy: boolean;
-  locationState: UserLocationState;
+  hasLocation: boolean;
   onRetry: (turn: AssistantTurn) => void;
   onFollowUp: (turn: AssistantTurn, followUp: FollowUp) => void;
   onCancel: () => void;
   onUseQuestion: (question: string) => void;
-  onRequestLocation: () => void;
+  onOpenAreaSelector: () => void;
   onRetryWithLocation: (turn: AssistantTurn) => void;
   onNavigate: () => void;
 }) {
@@ -228,7 +210,6 @@ function TurnView({
     turn.state === 'reply' ? formatAppliedPreferences(turn.appliedPreferences) : undefined;
   const appliedFactsSummary =
     turn.state === 'reply' ? formatAppliedFacts(turn.appliedFacts) : undefined;
-  const locationStatus = locationState.status;
   return (
     <li className="flex scroll-mt-3 flex-col gap-3" data-turn-id={turn.id}>
       <div className="ml-auto max-w-[85%] rounded-md border-2 border-ink bg-ink px-3 py-2 text-white">
@@ -283,7 +264,7 @@ function TurnView({
                 label="Afinar la respuesta"
                 disabled={isBusy}
                 onChoose={(followUp) => onFollowUp(turn, followUp)}
-                options={availableRefinements(turn, locationStatus === 'ready').map((refine) => ({
+                options={availableRefinements(turn, hasLocation).map((refine) => ({
                   key: refine,
                   text: REFINEMENT_LABELS[refine],
                   followUp: { kind: 'refine', refine },
@@ -314,9 +295,9 @@ function TurnView({
             )}
             {isLast && turn.clarification.dimension === 'place' && (
               <NearMeChip
-                locationState={locationState}
+                hasLocation={hasLocation}
                 disabled={isBusy}
-                onRequestLocation={onRequestLocation}
+                onOpenAreaSelector={onOpenAreaSelector}
                 onUseLocation={() => onFollowUp(turn, { kind: 'refine', refine: 'near' })}
               />
             )}
@@ -327,25 +308,11 @@ function TurnView({
           <>
             <p className="font-semibold">{turn.message}</p>
             {turn.reason === 'location_required' ? (
-              locationStatus === 'denied' ? (
-                <p className="text-sm text-ink-muted">
-                  No tenemos permiso de ubicación. Habilitalo desde la configuración del navegador o
-                  preguntá sin cercanía.
-                </p>
-              ) : locationStatus === 'unsupported' ? (
-                <p className="text-sm text-ink-muted">
-                  Tu navegador no permite usar la ubicación. Podés seguir preguntando sin cercanía.
-                </p>
-              ) : locationState.status === 'error' && locationState.reason === 'insecure' ? (
-                <p className="text-sm text-ink-muted">
-                  Tu navegador solo permite usar la ubicación en conexiones seguras (HTTPS). Podés
-                  seguir preguntando sin cercanía.
-                </p>
-              ) : locationStatus === 'ready' ? (
+              hasLocation ? (
                 isLast ? (
                   <>
                     <p className="text-sm text-ink-muted">
-                      Ya tenemos tu ubicación aproximada. Podés volver a buscar ahora.
+                      Ya tenemos tu zona activa. Podés volver a buscar ahora.
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -359,21 +326,19 @@ function TurnView({
                   </>
                 ) : (
                   <p className="text-sm text-ink-muted">
-                    Activaste la ubicación. Podés repetir la pregunta si querés buscar cerca tuyo.
+                    Activaste tu zona. Podés repetir la pregunta si querés buscar cerca tuyo.
                   </p>
                 )
               ) : (
                 <>
                   <p className="text-sm text-ink-muted">
-                    Activala para buscar comercios cerca tuyo, o preguntá sin cercanía.
+                    Elegí tu zona desde la barra superior para buscar cerca tuyo, o preguntá sin
+                    cercanía.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="secondary"
-                      disabled={locationStatus === 'locating'}
-                      onClick={onRequestLocation}
-                    >
-                      {locationStatus === 'locating' ? 'Ubicando…' : 'Usar mi ubicación'}
+                    <Button variant="secondary" onClick={onOpenAreaSelector}>
+                      <MapPin aria-hidden="true" />
+                      Elegir zona
                     </Button>
                   </div>
                 </>
@@ -425,11 +390,29 @@ function TurnView({
  * La conversación del asistente dentro del panel (#269): los turnos se desplazan y el compositor
  * queda fijo al pie. El estado vive en `AssistantProvider`; acá solo el formulario y la vista.
  */
-export function AssistantConversation({ onNavigate }: { onNavigate: () => void }) {
+export function AssistantConversation({
+  onNavigate,
+  onOpenAreaSelector,
+}: {
+  onNavigate: () => void;
+  onOpenAreaSelector?: (() => void) | undefined;
+}) {
   const user = useCurrentUser();
-  const { turns, isBusy, dailyLimitReached, remainingToday, announcement, location, send, cancel } =
-    useAssistant();
-  const [permissionDialogOpen, setPermissionDialogOpen] = useState(false);
+  const {
+    turns,
+    isBusy,
+    dailyLimitReached,
+    remainingToday,
+    announcement,
+    activeLocation,
+    areaSummary,
+    openAreaSelector,
+    clearArea,
+    send,
+    cancel,
+  } = useAssistant();
+  const handleOpenAreaSelector = onOpenAreaSelector ?? (() => openAreaSelector());
+  const hasLocation = activeLocation !== null;
   const fieldId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -494,14 +477,6 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
   const questionLength = useWatch({ control, name: 'question' })?.length ?? 0;
   const canSend = profile?.role === 'customer' && profile.emailVerified && !dailyLimitReached;
 
-  const handleRequestLocation = () => {
-    if (location.hasGrantedPermission) {
-      location.requestLocation();
-      return;
-    }
-    setPermissionDialogOpen(true);
-  };
-
   return (
     <>
       <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
@@ -529,11 +504,11 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
               <TurnView
                 key={turn.id}
                 turn={turn}
-                locationState={location.state}
+                hasLocation={hasLocation}
                 onCancel={cancel}
                 onNavigate={onNavigate}
                 onUseQuestion={fillQuestion}
-                onRequestLocation={handleRequestLocation}
+                onOpenAreaSelector={handleOpenAreaSelector}
                 onRetryWithLocation={(failedTurn) => {
                   if (!isBusy && canSend) {
                     submit(failedTurn.question, {
@@ -588,45 +563,31 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
 
       {profile?.role === 'customer' && (
         <div className="shrink-0 border-t-2 border-ink bg-cream px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {location.state.status !== 'unsupported' && location.state.status !== 'denied' && (
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              {location.state.status === 'ready' ? (
-                <Chip selected={true} className="min-h-11" onClick={location.clearLocation}>
-                  <MapPin aria-hidden="true" />
-                  Ubicación activa
-                </Chip>
-              ) : location.state.status === 'locating' ? (
-                <Chip
-                  selected={false}
-                  aria-busy={true}
-                  className="min-h-11"
-                  onClick={location.clearLocation}
-                >
-                  Ubicando…
-                </Chip>
-              ) : (
-                <Chip selected={false} className="min-h-11" onClick={handleRequestLocation}>
-                  <MapPin aria-hidden="true" />
-                  Usar mi ubicación
-                </Chip>
-              )}
+          {/* RNF-09: transparencia de la zona aproximada compartida con el navbar y control rápido. */}
+          {hasLocation && (
+            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+              <span className="inline-flex items-center gap-1">
+                <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-orange" />
+                <span>
+                  Zona activa:{' '}
+                  <strong className="font-semibold text-ink">{areaSummary.shortLabel}</strong>
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenAreaSelector}
+                className="-my-2 inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              >
+                Cambiar zona
+              </button>
+              <button
+                type="button"
+                onClick={clearArea}
+                className="-my-2 inline-flex min-h-11 items-center font-semibold text-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+              >
+                Quitar zona
+              </button>
             </div>
-          )}
-          {location.state.status === 'denied' && (
-            <p className="mb-2 text-xs text-ink-muted">
-              Sin permiso de ubicación. El asistente sigue funcionando igual; si querés buscar cerca
-              tuyo, habilitalo en la configuración del navegador.
-            </p>
-          )}
-          {location.state.status === 'error' && (
-            <Banner tone="error" title="No pudimos ubicarte" className="mb-2">
-              <p className="text-sm">{assistantLocationErrorMessage(location.state.reason)}</p>
-              {location.state.reason !== 'insecure' && (
-                <Button variant="secondary" onClick={location.requestLocation}>
-                  Reintentar
-                </Button>
-              )}
-            </Banner>
           )}
           {!profile.emailVerified && (
             <p className="mb-1 text-xs text-ink-muted">
@@ -717,13 +678,6 @@ export function AssistantConversation({ onNavigate }: { onNavigate: () => void }
           </form>
         </div>
       )}
-
-      <LocationPermissionDialog
-        open={permissionDialogOpen}
-        onOpenChange={setPermissionDialogOpen}
-        description="La usamos solo para buscar comercios cerca tuyo y mostrarte la distancia en las recomendaciones. Se redondea a unos 100 metros, viaja solo con tu pregunta y no se guarda ni se registra."
-        onConfirm={location.requestLocation}
-      />
     </>
   );
 }

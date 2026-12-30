@@ -164,24 +164,42 @@ describe('UserLocationProvider', () => {
 
     act(() => {
       switching.result.current.selectZone('costanera-norte', 5000);
+      switching.result.current.openAreaSelector();
     });
     expect(switching.result.current.areaSummary.shortLabel).toBe('Costanera Norte');
+    expect(switching.result.current.areaDialogOpen).toBe(true);
 
-    // Cambio de cuenta: limpia inmediatamente la zona del usuario anterior.
+    // Cambio de cuenta: limpia inmediatamente la zona del usuario anterior y cierra el diálogo.
     currentProps = { status: 'authenticated', userId: 'user-2' };
     switching.rerender();
     expect(switching.result.current.activeLocation).toBeNull();
     expect(switching.result.current.source).toBe('none');
+    expect(switching.result.current.areaDialogOpen).toBe(false);
 
-    // Cierre de sesión (authenticated -> visitor): vuelve a limpiar.
-    act(() => {
-      switching.result.current.selectZone('centro', 1000);
+    // Cierre de sesión (authenticated -> visitor): vuelve a limpiar zona, GPS y diálogo.
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success({
+        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
     });
-    expect(switching.result.current.areaSummary.shortLabel).toBe('Centro');
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    act(() => {
+      switching.result.current.requestGpsLocation(2000);
+      switching.result.current.setAreaDialogOpen(true);
+    });
+    expect(switching.result.current.gps.state.status).toBe('ready');
+    expect(switching.result.current.areaDialogOpen).toBe(true);
 
     currentProps = { status: 'visitor', userId: 'user-2' };
     switching.rerender();
     expect(switching.result.current.activeLocation).toBeNull();
+    expect(switching.result.current.gps.state.status).toBe('idle');
+    expect(switching.result.current.areaDialogOpen).toBe(false);
     expect(switching.result.current.radiusMeters).toBe(10_000);
   });
 

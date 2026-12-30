@@ -52,13 +52,23 @@ function VisitorInvite({ onNavigate }: { onNavigate: () => void }) {
  * vive en `AssistantProvider`, así cerrar el panel no la borra ni corta una consulta en curso.
  */
 export function AssistantPanel() {
-  const { open, setOpen } = useAssistant();
+  const { open, setOpen, openAreaSelector } = useAssistant();
   const { status } = useSession();
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const visitor = status === 'visitor';
   // En el celular, ir a otra pantalla desde el panel lo cierra; en escritorio queda abierto.
   const closeOnMobile = () => {
     if (!desktop) setOpen(false);
+  };
+  // En móvil `AssistantPanel` es modal (`z-50`): cerramos temporalmente la hoja para no apilar dos
+  // modales ni doble overlay y la reabrimos al cerrar `AreaSelectorDialog` (#423).
+  const handleOpenAreaSelector = () => {
+    if (desktop) {
+      openAreaSelector();
+      return;
+    }
+    setOpen(false);
+    openAreaSelector({ onClosed: () => setOpen(true) });
   };
 
   return (
@@ -132,7 +142,10 @@ export function AssistantPanel() {
           {visitor ? (
             <VisitorInvite onNavigate={() => setOpen(false)} />
           ) : (
-            <AssistantConversation onNavigate={closeOnMobile} />
+            <AssistantConversation
+              onNavigate={closeOnMobile}
+              onOpenAreaSelector={handleOpenAreaSelector}
+            />
           )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import { problem } from '../../../test/api-responses';
+import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import {
   apiUrl,
@@ -164,30 +165,47 @@ it('bloquea la edición del código durante la búsqueda', async () => {
   await screen.findByRole('heading', { name: 'Canje encontrado' });
 });
 
-it('abre los canjes desde caja usando el comercio seleccionado', async () => {
+it('rn07 muestra la barra compacta de entrega en curso sin Salir ni Ir al panel y la quita al completar (#423)', async () => {
   serveProfile(buildProfile({ emailVerified: true }));
+  let attempts = 0;
   server.use(
     http.get(apiUrl('/me/merchant-memberships'), () =>
       HttpResponse.json({
-        items: [{ merchantId, name: 'Cafetería', role: 'staff', active: true }],
+        items: [{ merchantId, name: 'Cafetería', role: 'owner', active: true }],
       }),
     ),
     http.post(apiUrl(`${path}/preview`), () => HttpResponse.json(found)),
-    http.post(apiUrl(`${path}/deliver`), () => problem(500, 'internal_error')),
+    http.post(apiUrl(`${path}/deliver`), () => {
+      attempts += 1;
+      return attempts === 1 ? problem(500, 'internal_error') : HttpResponse.json(delivered);
+    }),
   );
   const tab = createTab();
   tab.session.setAccessToken('token-operador');
   tab.hint.set();
   const user = userEvent.setup();
-  renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
+  const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
   await user.click(await screen.findByRole('button', { name: 'Entregar canje con código' }));
+  expect(screen.queryByText(/Entrega de canje en curso/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Cambiar de comercio' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ir al panel' })).toBeTruthy();
+
   await enterAndSearch(user);
   await screen.findByRole('heading', { name: 'Canje encontrado' });
   await user.click(screen.getByRole('button', { name: 'Marcar como entregado' }));
   await screen.findByText('No pudimos comprobar el resultado. Reintentá la entrega.');
+  expect(screen.getByText('Modo caja · Entrega de canje en curso')).toBeTruthy();
+  expect(screen.getByText('Cafetería')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Salir' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Cambiar de comercio' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Ir al panel' })).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Volver' }).disabled).toBe(true);
+  await expectNoAxeViolations(container);
+
+  await user.click(screen.getByRole('button', { name: 'Comprobar entrega' }));
+  await screen.findByRole('heading', { name: 'Canje entregado' });
+  expect(screen.queryByText(/Entrega de canje en curso/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Ir al panel' })).toBeTruthy();
 });
 
 it('rn07 muestra pendientes solo para consulta y sin códigos', async () => {

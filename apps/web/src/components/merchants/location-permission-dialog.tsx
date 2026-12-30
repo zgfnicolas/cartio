@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 
 const DEFAULT_DESCRIPTION =
-  'La usamos solo para ordenar los comercios por cercanía y mostrarte la distancia. Se redondea a unos 100 metros, no se guarda ni aparece en la URL.';
+  'La usamos solo para ordenar los comercios por cercanía, mostrarte la distancia y ayudar al asistente de IA. Se redondea a unos 100 metros, no se guarda ni aparece en la URL.';
 
 export type LocationPermissionDialogProps = {
   open: boolean;
