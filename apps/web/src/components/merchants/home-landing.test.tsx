@@ -10,6 +10,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AssistantPanel } from '@/components/assistant/assistant-panel';
+import { AssistantProvider } from '@/components/assistant/assistant-provider';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import {
@@ -156,12 +158,16 @@ describe('HomeLanding', () => {
     expect(screen.queryByRole('link', { name: 'Crear cuenta gratis' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Conocé cómo sumar tu comercio' })).toBeNull();
 
-    expect(screen.getByRole('link', { name: 'Explorar ahora' }).getAttribute('href')).toBe(
-      '#explorar',
+    expect(screen.getByRole('link', { name: 'Explorar platos' }).getAttribute('href')).toBe(
+      '/?mode=platos#explorar',
     );
-    expect(screen.getByRole('link', { name: 'Probar demo en un clic' }).getAttribute('href')).toBe(
-      '/demo',
-    );
+    expect(screen.getByRole('link', { name: 'Probar demo' }).getAttribute('href')).toBe('/demo');
+    expect(screen.queryByRole('link', { name: 'Explorar ahora' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Probar demo en un clic' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Cómo funciona' })).toBeNull();
+    const aiButton = screen.getByRole('button', { name: 'Preguntar a la IA' });
+    await user.click(aiButton);
+    expect(pushMock).toHaveBeenCalledWith('/asistente');
     const onboardingLinks = screen.getAllByRole('link', { name: 'Sumá tu comercio' });
     expect(onboardingLinks).toHaveLength(1);
 
@@ -195,10 +201,11 @@ describe('HomeLanding', () => {
       level: 1,
       name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
     });
-    expect(screen.queryByRole('link', { name: 'Probar demo en un clic' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ver mapa' }).getAttribute('href')).toBe(
       '/?view=map#explorar',
     );
+    screen.getByRole('button', { name: 'Preguntar a la IA' });
   });
 
   it('mientras se verifica la sesión muestra cabecera compacta y hub sin marketing de visitantes', () => {
@@ -281,6 +288,24 @@ describe('HomeLanding', () => {
     expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).toBeNull();
     expect(screen.queryByText(/tus sellos/i)).toBeNull();
     screen.getByText('Explorá comercios abiertos y platos publicados en el directorio.');
+  });
+
+  it('rn27 y rn30 dentro de AssistantProvider "Preguntar a la IA" abre el panel de visitante sin navegar a /asistente', async () => {
+    const user = userEvent.setup();
+    const tab = createTab();
+    render(
+      <AssistantProvider>
+        <HomeLanding />
+        <AssistantPanel />
+      </AssistantProvider>,
+      { wrapper: sessionWrapper(tab) },
+    );
+
+    const aiButton = await screen.findByRole('button', { name: 'Preguntar a la IA' });
+    await user.click(aiButton);
+    expect(pushMock).not.toHaveBeenCalled();
+    await screen.findByRole('heading', { name: 'Preguntale a Cartio dónde comer' });
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('si falla category-leaders muestra error con Reintentar en el podio', async () => {

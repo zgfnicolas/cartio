@@ -8,14 +8,12 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { isDemoModeEnabled } from '@/lib/demo-mode';
 import {
   EnsureUserLocationProvider,
   useSharedUserLocation,
 } from '@/lib/merchants/user-location-context';
 import type { NavigationAccount, TopNavItem } from '@/lib/navigation/destinations';
 import type { SessionRole } from '@/lib/navigation/session-role';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { AccountMenu } from './account-menu';
@@ -47,25 +45,10 @@ function AccountSlot({
   sessionRole,
 }: Pick<TopNavProps, 'account' | 'user' | 'userFailed' | 'sessionRole'>) {
   if (account.kind === 'visitor') {
-    const demoEnabled = isDemoModeEnabled();
     return (
-      <div className="flex items-center gap-2">
-        {demoEnabled && (
-          <Link
-            href={routes.demo}
-            className="inline-flex min-h-11 items-center rounded-md px-2.5 font-sans text-sm font-semibold whitespace-nowrap text-blue underline underline-offset-4"
-          >
-            Probar demo
-          </Link>
-        )}
-        <Button asChild variant="secondary">
-          <Link href={account.href}>Ingresar</Link>
-        </Button>
-        {/* docs/design.md Principio 2: `blue` evita competir con la acción primaria `orange` de la pantalla. */}
-        <Button asChild variant="blue">
-          <Link href={routes.register}>Crear cuenta</Link>
-        </Button>
-      </div>
+      <Button asChild variant="secondary">
+        <Link href={account.href}>Ingresar</Link>
+      </Button>
     );
   }
   if (account.kind === 'user' && !user && userFailed) {
@@ -92,7 +75,7 @@ function AccountSlot({
  * Encabezado editorial de la app:
  * - Izquierda (celular y escritorio): logo + píldora de zona aproximada en memoria (`RNF-09`).
  * - Centro (`md+`): secciones de portada con scroll-spy (visitante) o destinos del rol (`RN-27`).
- * - Derecha (`md+`): ingreso / registro (visitante) o rol + menú de cuenta desplegable.
+ * - Derecha (`md+`): ingreso (visitante) o menú de cuenta desplegable con rol interno.
  */
 export function TopNav(props: TopNavProps) {
   return (

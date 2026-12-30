@@ -4,13 +4,11 @@ import { routes } from '@/lib/routes';
 
 import { isCurrent, type NavigationAudience } from './destinations';
 
-/** Enlace del pie común de la app (plan #187, #296). */
+/** Enlace del pie común de la app (plan #187, #296, #408). */
 type FooterLinkDefinition = {
   id: string;
   label: string;
   href: string;
-  /** Texto previo fuera del enlace (por ejemplo "Contacto:"), para que no entre en su nombre accesible. */
-  prefix?: string;
   /** Si abre el cliente de correo (`<a>` nativo y nunca queda marcado como página actual). */
   mailto: boolean;
   audiences: readonly NavigationAudience[];
@@ -20,8 +18,10 @@ export type FooterLink = Omit<FooterLinkDefinition, 'audiences'> & {
   current: boolean;
 };
 
+export type FooterSectionId = 'about' | 'discover' | 'contact';
+
 export type FooterSection = {
-  id: string;
+  id: FooterSectionId;
   title: string;
   links: FooterLink[];
 };
@@ -38,12 +38,18 @@ const allAudiences: readonly NavigationAudience[] = ['visitor', 'customer', 'adm
 const clientAudiences: readonly NavigationAudience[] = ['visitor', 'customer'];
 const visitorAudiences: readonly NavigationAudience[] = ['visitor'];
 
-const exploreLinks = [
-  { id: 'home', label: 'Comercios', href: routes.home, mailto: false, audiences: allAudiences },
+const aboutLinks = [
   {
-    id: 'menu-items',
-    label: 'Platos',
-    href: `${routes.home}?mode=platos#explorar`,
+    id: 'about',
+    label: 'Quiénes somos',
+    href: routes.about,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'faq',
+    label: 'Preguntas frecuentes',
+    href: `${routes.about}#preguntas-frecuentes`,
     mailto: false,
     audiences: allAudiences,
   },
@@ -55,19 +61,27 @@ const exploreLinks = [
     audiences: visitorAudiences,
   },
   {
-    id: 'assistant',
-    label: 'Asistente de IA',
-    href: routes.assistant,
+    id: 'merchant-onboarding',
+    label: 'Sumá tu comercio',
+    href: routes.merchantOnboarding,
     mailto: false,
     audiences: clientAudiences,
   },
 ] as const satisfies readonly FooterLinkDefinition[];
 
-const merchantBaseLinks = [
+const discoverBaseLinks = [
+  { id: 'home', label: 'Comercios', href: routes.home, mailto: false, audiences: allAudiences },
   {
-    id: 'merchant-onboarding',
-    label: 'Sumá tu comercio',
-    href: routes.merchantOnboarding,
+    id: 'menu-items',
+    label: 'Platos',
+    href: `${routes.home}?mode=platos#explorar`,
+    mailto: false,
+    audiences: allAudiences,
+  },
+  {
+    id: 'assistant',
+    label: 'Asistente de IA',
+    href: routes.assistant,
     mailto: false,
     audiences: clientAudiences,
   },
@@ -87,24 +101,9 @@ const merchantBaseLinks = [
   },
 ] as const satisfies readonly FooterLinkDefinition[];
 
-const aboutLinks = [
-  {
-    id: 'about',
-    label: 'Sobre el proyecto',
-    href: routes.about,
-    mailto: false,
-    audiences: allAudiences,
-  },
-  {
-    id: 'faq',
-    label: 'Preguntas frecuentes',
-    href: `${routes.about}#preguntas-frecuentes`,
-    mailto: false,
-    audiences: allAudiences,
-  },
+const contactLinks = [
   {
     id: 'privacy-contact',
-    prefix: 'Contacto:',
     label: privacyContactEmail,
     href: `mailto:${privacyContactEmail}`,
     mailto: true,
@@ -112,7 +111,7 @@ const aboutLinks = [
   },
 ] as const satisfies readonly FooterLinkDefinition[];
 
-const legalLinks = [
+const legalDefinitions = [
   {
     id: 'terms',
     label: 'Términos y privacidad',
@@ -136,6 +135,7 @@ const legalLinks = [
   },
 ] as const satisfies readonly FooterLinkDefinition[];
 
+// RN-27: filtra cada enlace conservadoramente para no exponer destinos de otro rol.
 function toFooterLinks(
   pathname: string,
   definitions: readonly FooterLinkDefinition[],
@@ -147,51 +147,58 @@ function toFooterLinks(
       id: link.id,
       label: link.label,
       href: link.href,
-      ...(link.prefix === undefined ? {} : { prefix: link.prefix }),
       mailto: link.mailto,
       current: !link.mailto && isCurrent(pathname, { href: link.href }),
     }));
 }
 
-/** Devuelve las columnas de enlaces del footer con el enlace actual marcado según `pathname`. */
+/** Devuelve las 3 columnas superiores del footer filtradas por audiencia (`RN-27`) según `pathname`. */
 export function footerSectionsFor(
   pathname: string,
   options?: { demoMode?: boolean; audiences?: readonly NavigationAudience[] },
 ): FooterSection[] {
   const demoEnabled = options?.demoMode ?? isDemoModeEnabled();
   const audiences = options?.audiences ?? visitorAudiences;
-  const merchantsLinks: readonly FooterLinkDefinition[] = demoEnabled
-    ? [...merchantBaseLinks, demoFooterLink]
-    : merchantBaseLinks;
+  const discoverLinks: readonly FooterLinkDefinition[] = demoEnabled
+    ? [...discoverBaseLinks, demoFooterLink]
+    : discoverBaseLinks;
 
-  return [
-    {
-      id: 'explore',
-      title: 'Explorar',
-      links: toFooterLinks(pathname, exploreLinks, audiences),
-    },
-    {
-      id: 'merchants',
-      title: 'Para comercios',
-      links: toFooterLinks(pathname, merchantsLinks, audiences),
-    },
+  const sections: FooterSection[] = [
     {
       id: 'about',
-      title: 'Quiénes somos',
+      title: 'Sobre nosotros',
       links: toFooterLinks(pathname, aboutLinks, audiences),
     },
     {
-      id: 'legal',
-      title: 'Legal',
-      links: toFooterLinks(pathname, legalLinks, audiences),
+      id: 'discover',
+      title: 'Descubrí',
+      links: toFooterLinks(pathname, discoverLinks, audiences),
     },
-  ].filter((section) => section.links.length > 0);
+    {
+      id: 'contact',
+      title: 'Contacto',
+      links: toFooterLinks(pathname, contactLinks, audiences),
+    },
+  ];
+  return sections.filter((section) => section.links.length > 0);
 }
 
-/** Devuelve la lista plana de enlaces del footer con el actual calculado según `pathname`. */
+/** Devuelve los enlaces legales de la barra inferior del footer filtrados por audiencia (`RN-27`). */
+export function footerLegalLinksFor(
+  pathname: string,
+  options?: { audiences?: readonly NavigationAudience[] },
+): FooterLink[] {
+  const audiences = options?.audiences ?? visitorAudiences;
+  return toFooterLinks(pathname, legalDefinitions, audiences);
+}
+
+/** Devuelve la lista plana de enlaces del footer (columnas + barra legal inferior). */
 export function footerLinksFor(
   pathname: string,
   options?: { demoMode?: boolean; audiences?: readonly NavigationAudience[] },
 ): FooterLink[] {
-  return footerSectionsFor(pathname, options).flatMap((section) => section.links);
+  return [
+    ...footerSectionsFor(pathname, options).flatMap((section) => section.links),
+    ...footerLegalLinksFor(pathname, options),
+  ];
 }
