@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.20] - 2026-12-30
+
 ### Cambiado
 - Unifica el toggle ghost y quita las cabeceras repetidas en los sidebars (`#427`):
   - `WorkspaceSidebar`: integra el botón de contraer/expandir en estilo ghost (`border-transparent bg-transparent text-ink-muted hover:bg-sunken hover:text-ink`, 44×44 px) en la misma fila que el primer título de sección cuando no hay `header`, eliminando el espacio vacío superior y el recuadro del ícono sin duplicar el título.
