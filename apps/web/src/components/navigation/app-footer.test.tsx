@@ -14,17 +14,12 @@ afterEach(() => {
 });
 
 describe('AppFooter', () => {
-  it('muestra ícono solo a la izquierda (sin texto "cartio"), 3 columnas sin numeración, bloque PWA y barra legal inferior', () => {
+  it('ocupa las 3 columnas sin ícono lateral, muestra bloque PWA, barra legal y wordmark Cartio centrado en naranja', () => {
     render(<AppFooter pathname="/" audiences={visitorAudiences} />);
 
     const footer = screen.getByRole('contentinfo');
-    const logoLink = within(footer).getByRole('link', { name: 'Cartio, inicio' });
-    expect(logoLink.getAttribute('href')).toBe(routes.home);
-    expect(logoLink.textContent).toBe('');
-    const logoImg = logoLink.querySelector('img');
-    expect(logoImg?.getAttribute('src')).toBe('/icons/icon.svg');
-    expect(logoImg?.getAttribute('alt')).toBe('');
-    expect(within(footer).queryByText('cartio')).toBeNull();
+    expect(within(footer).queryByRole('link', { name: 'Cartio, inicio' })).toBeNull();
+    expect(footer.querySelector('img[src="/icons/icon.svg"]')).toBeNull();
     expect(within(footer).queryByText(/Bootcamp 5\.0/i)).toBeNull();
     expect(within(footer).queryByText(/Corrientes capital/i)).toBeNull();
 
@@ -36,9 +31,10 @@ describe('AppFooter', () => {
       expect(within(footer).queryByText(num)).toBeNull();
     }
 
-    within(footer).getByText('Sobre nosotros');
+    const aboutHeading = within(footer).getByText('Sobre nosotros');
     within(footer).getByText('Descubrí');
     within(footer).getByText('Contacto');
+    expect(aboutHeading.closest('.grid')?.classList).toContain('lg:grid-cols-3');
 
     within(footer).getByRole('link', { name: 'Quiénes somos' });
     within(footer).getByRole('link', { name: 'Preguntas frecuentes' });
@@ -53,10 +49,21 @@ describe('AppFooter', () => {
     within(footer).getByText('O instalala como app web');
     within(footer).getByText('App web instalable · PWA');
 
-    within(footer).getByText('© 2026 Cartio. Todos los derechos reservados.');
+    const copyright = within(footer).getByText('© 2026 Cartio. Todos los derechos reservados.');
     within(footer).getByRole('link', { name: 'Términos y privacidad' });
     within(footer).getByRole('link', { name: 'Tus derechos (Ley 25.326)' });
     within(footer).getByRole('link', { name: 'Datos y privacidad' });
+
+    const wordmark = within(footer).getByText('Cartio');
+    expect(wordmark.tagName).toBe('P');
+    expect(wordmark.getAttribute('aria-hidden')).toBe('true');
+    expect(wordmark.classList).toContain('text-orange');
+    expect(wordmark.classList).toContain('font-display');
+    expect(wordmark.classList).toContain('font-extrabold');
+    expect(wordmark.classList).toContain('text-center');
+    expect(copyright.compareDocumentPosition(wordmark) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('los enlaces llevan a los destinos correctos y al email de contacto', () => {

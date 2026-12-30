@@ -145,15 +145,9 @@ function OnboardingForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-h1 font-extrabold tracking-tight text-balance">
-          Sumá tu comercio a Cartio
-        </h1>
-        <p className="text-ink-muted">
-          Dejanos los datos básicos de tu comercio gastronómico y coordinamos el alta con el equipo
-          de Cartio por email.
-        </p>
-      </div>
+      <h1 className="font-display text-h1 font-extrabold tracking-tight text-balance">
+        Sumá tu comercio a Cartio
+      </h1>
 
       <AuthCard>
         <form

@@ -232,12 +232,9 @@ describe('/registrarse', screenTimeout, () => {
     expect(
       within(nav).getByRole('link', { name: 'Crear cuenta' }).getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
-      '/',
-    );
-    const onboarding = screen.getByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' });
-    expect(onboarding.getAttribute('href')).toBe('/sumar-comercio');
-    expect(onboarding.classList).toContain('min-h-11');
+    expect(screen.queryByRole('link', { name: 'Ver el menú sin cuenta' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' })).toBeNull();
+    expect(screen.queryByText(/Los menús se ven sin registrarte/)).toBeNull();
     await flushSession();
   });
 
