@@ -8,7 +8,6 @@ import {
   footerSectionsFor,
   type FooterLink,
 } from '@/lib/navigation/footer-links';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 export type AppFooterProps = {
@@ -66,8 +65,9 @@ function PwaInstallNotice() {
 }
 
 /**
- * Pie común editorial de la app (#408): ícono solo a la izquierda (sin wordmark "cartio"),
- * 3 columnas filtradas por rol (`RN-27`), bloque honesto de PWA instalable y barra inferior legal.
+ * Pie común editorial de la app (#408, #412): 3 columnas de ancho completo filtradas por rol
+ * (`RN-27`), bloque honesto de PWA instalable, barra inferior legal y wordmark `Cartio` centrado
+ * en naranja.
  */
 export function AppFooter({ pathname, audiences }: AppFooterProps) {
   const sections = footerSectionsFor(pathname, { audiences });
@@ -78,18 +78,7 @@ export function AppFooter({ pathname, audiences }: AppFooterProps) {
       <TicketDivider variant="checker-orange" className="border-t-0" />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 pt-12 pb-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.85fr)_repeat(3,minmax(0,1fr))]">
-          <div className="flex flex-col items-start">
-            <Link
-              href={routes.home}
-              aria-label="Cartio, inicio"
-              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- SVG propio de la PWA. */}
-              <img src="/icons/icon.svg" alt="" width={48} height={48} className="size-12" />
-            </Link>
-          </div>
-
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-12">
           {sections.map((section) => (
             <div key={section.id} className="flex flex-col gap-2">
               <p className="font-display text-base font-bold text-cream">{section.title}</p>
@@ -133,6 +122,13 @@ export function AppFooter({ pathname, audiences }: AppFooterProps) {
             ))}
           </ul>
         </div>
+
+        <p
+          aria-hidden="true"
+          className="pt-2 text-center font-display text-[clamp(3.5rem,2rem+8vw,8.5rem)] leading-none font-extrabold tracking-[-0.04em] text-orange select-none"
+        >
+          Cartio
+        </p>
       </div>
     </footer>
   );

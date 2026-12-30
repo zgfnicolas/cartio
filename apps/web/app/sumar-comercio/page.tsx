@@ -16,7 +16,7 @@ export default function MerchantOnboardingPage() {
   return (
     <AuthShell artwork="kitchen" liveShowcase>
       <MerchantOnboardingScreen action={submitMerchantOnboarding} />
-      <AuthFooter>
+      <AuthFooter showMenuLink={false}>
         El equipo de Cartio revisa cada solicitud y coordina el alta del comercio por email.{' '}
         <Link href={routes.terms} className="font-semibold text-blue underline underline-offset-4">
           Términos y privacidad

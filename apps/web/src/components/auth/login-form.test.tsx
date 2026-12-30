@@ -208,7 +208,7 @@ describe('/ingresar', screenTimeout, () => {
     await flushSession();
   });
 
-  it('la barra de cuenta tiene "Iniciar sesión" actual y enlaza al registro', async () => {
+  it('la barra de cuenta tiene "Iniciar sesión" actual, enlaza al registro y omite textos y pie duplicados (#412)', async () => {
     renderWithSession(<LoginPage />);
 
     const nav = screen.getByRole('navigation', { name: 'Cuenta' });
@@ -218,33 +218,39 @@ describe('/ingresar', screenTimeout, () => {
     const register = within(nav).getByRole('link', { name: 'Crear cuenta' });
     expect(register.getAttribute('href')).toBe('/registrarse');
     expect(register.getAttribute('aria-current')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ver el menú sin cuenta' }).getAttribute('href')).toBe(
-      '/',
-    );
-    const onboarding = screen.getByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' });
-    expect(onboarding.getAttribute('href')).toBe(routes.merchantOnboarding);
-    expect(onboarding.classList).toContain('min-h-11');
+    expect(screen.queryByText('Tus sellos, en una sola cuenta')).toBeNull();
+    expect(screen.queryByText(/Entrá para sumar sellos/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver el menú sin cuenta' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '¿Tenés un comercio? Sumalo a Cartio' })).toBeNull();
+    expect(screen.queryByText(/Los menús se ven sin registrarte/)).toBeNull();
     await flushSession();
   });
 
-  it('sin errores no tiene violaciones de accesibilidad y muestra la vitrina de comercios abiertos', async () => {
+  it('sin errores no tiene violaciones de accesibilidad, conserva h1 sr-only y muestra la vitrina sin divisor duplicado', async () => {
     const { container } = renderWithSession(<LoginPage />);
 
-    screen.getByRole('heading', { level: 1, name: 'Tus sellos, en una sola cuenta' });
-    await screen.findByRole('complementary', { name: 'Comercios abiertos mejor puntuados' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Iniciar sesión' });
+    expect(heading.classList).toContain('sr-only');
+    const aside = await screen.findByRole('complementary', {
+      name: 'Comercios abiertos mejor puntuados',
+    });
+    expect(aside.querySelector('.cartio-checker-band')).toBeNull();
     await expectNoAxeViolations(container);
   });
 
-  it('oculta el acceso de demo por defecto y lo muestra cuando NEXT_PUBLIC_DEMO_MODE=true (#290)', async () => {
+  it('oculta el acceso de demo por defecto y lo muestra como "Probar demo" con ícono cuando NEXT_PUBLIC_DEMO_MODE=true (#290, #412)', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', undefined);
     const { rerender, container } = renderWithSession(<LoginPage />);
+    expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Probar demo en un clic' })).toBeNull();
 
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     rerender(<LoginPage />);
 
-    const demoLink = screen.getByRole('link', { name: 'Probar demo en un clic' });
+    expect(screen.queryByRole('link', { name: 'Probar demo en un clic' })).toBeNull();
+    const demoLink = screen.getByRole('link', { name: 'Probar demo' });
     expect(demoLink.getAttribute('href')).toBe(routes.demo);
+    expect(demoLink.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     await expectNoAxeViolations(container);
     await flushSession();
   });
