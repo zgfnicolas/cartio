@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.20] - 2026-12-30
+
+### Cambiado
+- Unifica el toggle ghost y quita las cabeceras repetidas en los sidebars (`#427`):
+  - `WorkspaceSidebar`: integra el botón de contraer/expandir en estilo ghost (`border-transparent bg-transparent text-ink-muted hover:bg-sunken hover:text-ink`, 44×44 px) en la misma fila que el primer título de sección cuando no hay `header`, eliminando el espacio vacío superior y el recuadro del ícono sin duplicar el título.
+  - `SideNav`: agrega `sectionTitle` opcional y deja de generar una tarjeta de respaldo cuando faltan `header` y `subtitle`.
+  - `OwnerPanelShell` y `AdminShell`: quitan `header`/`collapsedHeader` del sidebar (`sectionTitle="Gestión"` y `sectionTitle="Administración"`); `OwnerPanelShell` muestra el logo, nombre y estado `Abierto ahora`/`Cerrado` (`RN-41`) en una franja compacta `"Comercio activo"` al inicio de `<main>` en todos los tamaños.
+
 ## [0.2.0-beta.19] - 2026-12-30
 
 ### Cambiado

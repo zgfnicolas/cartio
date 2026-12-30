@@ -184,6 +184,12 @@ export function WorkspaceSidebar({
   const contentId = useId();
   const collapsed = collapsible && storedCollapsed;
   const isStacked = mobileFlow === 'stacked';
+  const firstGroup = groups[0];
+  const inlineFirstGroupTitle = header === undefined && firstGroup?.title !== undefined;
+  const expandedPadding = collapsible && inlineFirstGroupTitle ? 'px-4 pt-2 pb-4' : 'p-4';
+  const showTopRow = collapsed
+    ? collapsible || collapsedHeader !== undefined
+    : header !== undefined || collapsible || inlineFirstGroupTitle;
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral';
 
@@ -201,18 +207,22 @@ export function WorkspaceSidebar({
             ? 'p-4 lg:w-18 lg:px-2 lg:py-3'
             : 'w-18 px-2 py-3'
           : isStacked
-            ? cn(width === 'lg' ? 'lg:w-72' : 'lg:w-64', 'p-4')
-            : cn(width === 'lg' ? 'w-72' : 'w-64', 'p-4'),
+            ? cn(width === 'lg' ? 'lg:w-72' : 'lg:w-64', expandedPadding)
+            : cn(width === 'lg' ? 'w-72' : 'w-64', expandedPadding),
         className,
       )}
     >
-      {(collapsed || header !== undefined || collapsible) && (
+      {showTopRow && (
         <div
           className={cn(
             'flex',
             collapsed
               ? 'flex-col items-center gap-3 pb-3'
-              : 'flex-row-reverse items-start gap-2 pb-4',
+              : header !== undefined
+                ? 'flex-row-reverse items-start gap-2 pb-4'
+                : inlineFirstGroupTitle
+                  ? 'flex-row-reverse items-center justify-between gap-2 pb-1'
+                  : 'flex-row-reverse items-center pb-2',
           )}
         >
           {collapsible && (
@@ -223,10 +233,7 @@ export function WorkspaceSidebar({
               aria-label={toggleLabel}
               title={toggleLabel}
               onClick={toggle}
-              className={cn(
-                'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border-2 border-line-muted bg-cream text-ink transition-colors hover:border-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                !collapsed && header === undefined && 'ml-auto',
-              )}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border-2 border-transparent bg-transparent text-ink-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
               <ToggleIcon aria-hidden="true" className="size-5" />
             </button>
@@ -235,14 +242,18 @@ export function WorkspaceSidebar({
             collapsedHeader
           ) : header !== undefined ? (
             <div className="min-w-0 flex-1">{header}</div>
+          ) : inlineFirstGroupTitle ? (
+            <p className="min-w-0 flex-1 truncate px-2 font-mono text-xs font-bold tracking-wider text-ink-muted uppercase">
+              {firstGroup.title}
+            </p>
           ) : null}
         </div>
       )}
 
       <div id={contentId} className="flex flex-1 flex-col gap-4">
-        {groups.map((group) => (
+        {groups.map((group, index) => (
           <nav key={group.id} aria-label={group.ariaLabel} className="flex flex-col gap-1">
-            {!collapsed && group.title !== undefined && (
+            {!collapsed && group.title !== undefined && !(index === 0 && inlineFirstGroupTitle) && (
               <p className="px-2 pb-1 font-mono text-xs font-bold tracking-wider text-ink-muted uppercase">
                 {group.title}
               </p>

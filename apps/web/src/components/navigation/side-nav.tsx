@@ -7,11 +7,13 @@ import { WorkspaceSidebar } from './workspace-sidebar';
 export type SideNavProps = {
   /** "Panel del dueño" o "Administración": nombra la navegación. */
   title: string;
+  /** Título visible de la sección principal; sin `header`, comparte fila con el toggle ghost. */
+  sectionTitle?: string;
   /** Encabezado personalizado (por ejemplo logo y nombre del comercio). */
   header?: ReactNode;
   /** Encabezado compacto cuando el sidebar está contraído. */
   collapsedHeader?: ReactNode;
-  /** Subtítulo opcional si no se pasa `header` (por ejemplo "<nombre>" en admin). */
+  /** Subtítulo de respaldo opcional cuando no se pasa `header` (sin consumidores en producción). */
   subtitle?: string;
   items: NavigationItem[];
   /** Al pie: "Abrir Modo caja", accesos de salida o la aclaración del administrador. */
@@ -30,6 +32,7 @@ export type SideNavProps = {
  */
 export function SideNav({
   title,
+  sectionTitle,
   header,
   collapsedHeader,
   subtitle,
@@ -47,20 +50,19 @@ export function SideNav({
       header={
         header !== undefined ? (
           header
-        ) : (
+        ) : subtitle !== undefined ? (
           <div className="flex flex-col gap-0.5 rounded-md border-2 border-line-muted bg-sunken p-3">
-            {subtitle !== undefined && (
-              <p className="truncate font-display text-sm font-bold text-ink">{subtitle}</p>
-            )}
+            <p className="truncate font-display text-sm font-bold text-ink">{subtitle}</p>
             <p className="font-mono text-xs font-medium text-ink-muted">{title}</p>
           </div>
-        )
+        ) : undefined
       }
       collapsedHeader={collapsedHeader}
       groups={[
         {
           id: 'main',
           ariaLabel: title,
+          title: sectionTitle,
           items,
         },
       ]}
