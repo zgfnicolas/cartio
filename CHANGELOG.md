@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.15] - 2026-12-29
+
 ### Cambiado
 - Alineación del panel del dueño, unificación de cuenta/perfil y navegación global (`#404`):
   - `AreaSelectorDialog`: se quita el rectángulo contenedor extra alrededor de "Usar mi ubicación aproximada".
