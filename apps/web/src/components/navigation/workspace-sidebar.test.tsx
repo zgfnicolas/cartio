@@ -227,4 +227,41 @@ describe('WorkspaceSidebar', () => {
     );
     expect(aside.classList).toContain('lg:w-64');
   });
+
+  it('sin header integra el toggle ghost en la fila del primer título de sección sin duplicarlo', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <WorkspaceSidebar
+        ariaLabel="Barra sin cabecera"
+        storageKey="test:sidebar-headerless"
+        groups={groups}
+      />,
+    );
+
+    const aside = screen.getByRole('complementary', { name: 'Barra sin cabecera' });
+    const toggleButton = within(aside).getByRole('button', { name: 'Contraer barra lateral' });
+    expect(toggleButton.classList).toContain('bg-transparent');
+    expect(toggleButton.classList).toContain('border-transparent');
+    expect(toggleButton.classList).not.toContain('bg-cream');
+    expect(toggleButton.classList).not.toContain('border-line-muted');
+
+    // El primer título aparece una sola vez y comparte fila con el toggle.
+    const sectionTitles = within(aside).getAllByText('Mi cuenta');
+    expect(sectionTitles).toHaveLength(1);
+    expect(sectionTitles[0]!.parentElement).toBe(toggleButton.parentElement);
+    // El segundo grupo conserva su título propio dentro del nav.
+    within(aside).getByText('Seguridad');
+    await expectNoAxeViolations(container);
+
+    await user.click(toggleButton);
+    expect(aside.getAttribute('data-collapsed')).toBe('true');
+    expect(document.activeElement).toBe(toggleButton);
+    expect(within(aside).queryByText('Mi cuenta')).toBeNull();
+    expect(within(aside).queryByText('Seguridad')).toBeNull();
+    await expectNoAxeViolations(container);
+
+    await user.click(toggleButton);
+    expect(aside.getAttribute('data-collapsed')).toBe('false');
+    expect(within(aside).getAllByText('Mi cuenta')).toHaveLength(1);
+  });
 });

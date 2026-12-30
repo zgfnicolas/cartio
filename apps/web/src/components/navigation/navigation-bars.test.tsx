@@ -327,4 +327,43 @@ describe('SideNav', () => {
     screen.getByRole('button', { name: 'Abrir Modo caja' });
     await expectNoAxeViolations(container);
   });
+
+  it('sin header ni subtitle no genera tarjeta de respaldo y alinea sectionTitle con el toggle ghost', async () => {
+    const { container } = render(
+      <SideNav title="Panel del dueño" sectionTitle="Gestión" collapsible items={items} />,
+    );
+
+    const aside = screen.getByRole('complementary', { name: 'Barra lateral de Panel del dueño' });
+    expect(within(aside).queryByText('Panel del dueño')).toBeNull();
+    const title = within(aside).getAllByText('Gestión');
+    expect(title).toHaveLength(1);
+    const toggle = within(aside).getByRole('button', { name: 'Contraer barra lateral' });
+    expect(toggle.classList).toContain('bg-transparent');
+    expect(toggle.classList).toContain('border-transparent');
+    expect(title[0]!.parentElement).toBe(toggle.parentElement);
+    await expectNoAxeViolations(container);
+  });
+
+  it('usa subtitle y title en la cabecera de respaldo cuando no se pasa header', async () => {
+    const { container } = render(
+      <SideNav title="Administración" subtitle="Ana López" items={items} />,
+    );
+
+    const aside = screen.getByRole('complementary', { name: 'Barra lateral de Administración' });
+    within(aside).getByText('Ana López');
+    within(aside).getByText('Administración');
+    expect(within(aside).queryByRole('button', { name: /barra lateral/ })).toBeNull();
+    await expectNoAxeViolations(container);
+  });
+
+  it('con sectionTitle y collapsible={false} muestra el título una sola vez sin toggle', async () => {
+    const { container } = render(
+      <SideNav title="Panel del dueño" sectionTitle="Gestión" items={items} />,
+    );
+
+    const aside = screen.getByRole('complementary', { name: 'Barra lateral de Panel del dueño' });
+    expect(within(aside).getAllByText('Gestión')).toHaveLength(1);
+    expect(within(aside).queryByRole('button', { name: /barra lateral/ })).toBeNull();
+    await expectNoAxeViolations(container);
+  });
 });
