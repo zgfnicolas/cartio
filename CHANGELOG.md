@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.17] - 2026-12-30
+
 ### Cambiado
 - Ajuste de wordmark del pie y limpieza de formularios de sesión y alta de comercio (`#412`):
   - `AppFooter`: se quita el ícono `/icons/icon.svg` de la columna izquierda para que `Sobre nosotros`, `Descubrí` y `Contacto` ocupen todo el ancho (`lg:grid-cols-3`), y se agrega el wordmark decorativo `Cartio` (`aria-hidden="true"`) grande, centrado y en naranja (`text-orange`, `font-display`) debajo de la barra legal.
