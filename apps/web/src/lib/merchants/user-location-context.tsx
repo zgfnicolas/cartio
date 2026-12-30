@@ -40,6 +40,10 @@ export type SharedUserLocationValue = {
   source: AreaSelectionSource;
   radiusMeters: number;
   areaSummary: ApproximateAreaSummary;
+  areaDialogOpen: boolean;
+  setAreaDialogOpen: (open: boolean) => void;
+  openAreaSelector: (options?: { onClosed?: (() => void) | undefined }) => void;
+  restoreAreaDialogFocus: () => void;
   requestGpsLocation: (radiusOverride?: number) => void;
   selectZone: (zoneSlug: string, radiusMeters?: number) => void;
   selectMapArea: (location: MerchantLocation, radiusMeters: number) => void;
@@ -74,6 +78,9 @@ export function UserLocationProvider({
   const [manualSelection, setManualSelection] = useState<ManualAreaSelection | null>(null);
   const [customRadiusMeters, setCustomRadiusMeters] = useState<number | null>(null);
   const [awaitingGps, setAwaitingGps] = useState<{ radius: number | null } | null>(null);
+  const [areaDialogOpen, setAreaDialogOpen] = useState(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const onDialogClosedRef = useRef<(() => void) | undefined>(undefined);
 
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [sessionTracker, setSessionTracker] = useState<{
@@ -106,6 +113,7 @@ export function UserLocationProvider({
     setManualSelection(null);
     setCustomRadiusMeters(null);
     setAwaitingGps(null);
+    setAreaDialogOpen(false);
     setSessionEpoch((epoch) => epoch + 1);
   } else {
     const nextHadAuth = sessionTracker.hadAuthenticated || effectiveStatus === 'authenticated';
@@ -128,6 +136,8 @@ export function UserLocationProvider({
   useEffect(() => {
     if (prevEpochRef.current === sessionEpoch) return;
     prevEpochRef.current = sessionEpoch;
+    returnFocusRef.current = null;
+    onDialogClosedRef.current = undefined;
     gpsClearLocation();
   }, [sessionEpoch, gpsClearLocation]);
 
@@ -189,6 +199,25 @@ export function UserLocationProvider({
     setCustomRadiusMeters(radiusMeters);
   }, []);
 
+  const openAreaSelector = useCallback((options?: { onClosed?: (() => void) | undefined }) => {
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    onDialogClosedRef.current = options?.onClosed;
+    setAreaDialogOpen(true);
+  }, []);
+
+  const restoreAreaDialogFocus = useCallback(() => {
+    const onClosed = onDialogClosedRef.current;
+    onDialogClosedRef.current = undefined;
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (onClosed) {
+      onClosed();
+      return;
+    }
+    if (target?.isConnected) target.focus();
+  }, []);
+
   const clearArea = useCallback(() => {
     setAwaitingGps(null);
     setManualSelection(null);
@@ -231,6 +260,10 @@ export function UserLocationProvider({
       source,
       radiusMeters,
       areaSummary,
+      areaDialogOpen,
+      setAreaDialogOpen,
+      openAreaSelector,
+      restoreAreaDialogFocus,
       requestGpsLocation,
       selectZone,
       selectMapArea,
@@ -244,6 +277,10 @@ export function UserLocationProvider({
       source,
       radiusMeters,
       areaSummary,
+      areaDialogOpen,
+      setAreaDialogOpen,
+      openAreaSelector,
+      restoreAreaDialogFocus,
       requestGpsLocation,
       selectZone,
       selectMapArea,

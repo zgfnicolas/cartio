@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PasswordRecoveryPage() {
   return (
-    <AuthShell>
+    <AuthShell liveShowcase>
       <PasswordRecovery />
     </AuthShell>
   );

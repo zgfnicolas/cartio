@@ -1,18 +1,22 @@
 'use client';
 
 import { merchantMembershipSchema } from '@cartio/shared';
-import { ArrowLeftRight, ChevronRight, Store } from 'lucide-react';
+import { ArrowLeftRight, CheckCircle2, ChevronRight, LayoutDashboard, QrCode } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ComponentType } from 'react';
+import { MerchantLogo } from '@/components/merchants/merchant-logo';
 import type { QrCameraScannerProps } from '@/components/stamps/qr-camera-scanner';
+import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
 import { useMerchantMemberships } from '@/lib/cashier/use-merchant-memberships';
 import { useNavigationLock } from '@/lib/navigation/navigation-lock';
-import { cashierPath, routes } from '@/lib/routes';
+import { cashierPath, ownerPanelPath, routes } from '@/lib/routes';
 import { CashierCheckout } from './cashier-checkout';
 import { CashierRedemptions } from './cashier-redemptions';
 
@@ -39,38 +43,34 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
   const selected = parsedId.success
     ? memberships.data?.items.find((item) => item.merchantId === parsedId.data.toLowerCase())
     : undefined;
+  const isPicker = merchantId === undefined;
 
   return (
     <main className="flex flex-1 flex-col bg-cream text-ink">
-      <header className="border-b-3 border-orange bg-ink px-4 py-4 text-cream sm:px-6">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
-          <div className="min-w-0">
-            {selected && (
-              <p className="wrap-break-word font-display text-xl font-extrabold text-cream">
-                {selected.name}
+      {/* RN-07: mientras hay una entrega de canje en curso, TopNav se oculta y queda esta barra compacta sin Salir. */}
+      {deliveryPending && (
+        <header className="border-b-3 border-orange bg-ink px-4 py-3 text-cream sm:px-6">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
+            <div className="min-w-0">
+              {selected && (
+                <p className="font-display text-lg font-extrabold wrap-break-word text-cream">
+                  {selected.name}
+                </p>
+              )}
+              <p className="font-mono text-xs text-cream/80">
+                Modo caja · Entrega de canje en curso
               </p>
-            )}
-            <p
-              className={
-                selected
-                  ? 'font-mono text-xs text-cream/80'
-                  : 'font-display text-xl font-extrabold text-cream'
-              }
-            >
-              Modo caja{profile && selected ? ` · ${profile.name}` : ''}
-            </p>
+            </div>
           </div>
-          {!deliveryPending && (
-            <Link
-              href={routes.profile}
-              className="inline-flex min-h-12 shrink-0 items-center rounded-md border-2 border-cream/60 px-4 font-sans text-sm font-bold text-cream transition-colors hover:border-lime hover:bg-lime hover:text-ink"
-            >
-              Salir
-            </Link>
-          )}
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+        </header>
+      )}
+      <div
+        className={
+          isPicker
+            ? 'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6'
+            : 'mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6'
+        }
+      >
         {user.isError && (!profile || accessDenied(user.error)) ? (
           <>
             <Banner tone="error" title="No pudimos cargar tu sesión." />
@@ -115,13 +115,42 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
           ) : (
             <>
               {!deliveryPending && (
-                <Link
-                  href={routes.cashier}
-                  className="inline-flex min-h-11 self-start items-center gap-2 rounded-md border-2 border-ink bg-paper px-3.5 py-2 font-sans text-sm font-semibold text-ink no-underline shadow-sm transition-colors hover:bg-sunken"
-                >
-                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
-                  <span>Cambiar de comercio</span>
-                </Link>
+                <Card className="flex-col gap-3 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MerchantLogo
+                      merchant={{ id: selected.merchantId, name: selected.name, logoUrl: null }}
+                      className="size-11 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-display text-lg font-extrabold wrap-break-word text-ink">
+                        {selected.name}
+                      </p>
+                      <p className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2 shrink-0 rounded-full bg-success"
+                        />
+                        <span>En caja · {profile.name}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="secondary">
+                      <Link href={routes.cashier}>
+                        <ArrowLeftRight aria-hidden="true" />
+                        <span>Cambiar de comercio</span>
+                      </Link>
+                    </Button>
+                    {selected.role === 'owner' && (
+                      <Button asChild variant="secondary">
+                        <Link href={ownerPanelPath(selected.merchantId)}>
+                          <LayoutDashboard aria-hidden="true" />
+                          <span>Ir al panel</span>
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </Card>
               )}
               {redemptionsOpen ? (
                 <CashierRedemptions
@@ -154,29 +183,57 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
           )
         ) : (
           <>
-            <h1 className="font-display text-3xl font-bold">Elegí un comercio</h1>
+            <PageHeader
+              title="Modo caja"
+              description="Elegí el comercio donde vas a operar en mostrador."
+            />
             {memberships.data?.items.length ? (
-              <ul className="flex flex-col gap-3" aria-label="Tus comercios">
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Tus comercios">
                 {memberships.data.items.map((item) => (
                   <li key={item.merchantId}>
                     {item.active ? (
-                      <Button
-                        asChild
-                        size="cashier"
-                        variant="secondary"
-                        className="w-full justify-between"
-                      >
-                        <Link href={cashierPath(item.merchantId)}>
-                          <span className="inline-flex items-center gap-2.5">
-                            <Store aria-hidden="true" className="size-5 shrink-0" />
-                            {item.name}
-                          </span>
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="size-5 shrink-0 text-ink-muted"
+                      <Card className="h-full justify-between gap-4 p-4">
+                        <div className="flex items-start gap-3">
+                          <MerchantLogo
+                            merchant={{ id: item.merchantId, name: item.name, logoUrl: null }}
+                            className="size-11 shrink-0"
                           />
-                        </Link>
-                      </Button>
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <Link
+                              href={cashierPath(item.merchantId)}
+                              className="inline-flex min-h-11 items-center gap-1.5 font-display text-lg font-bold text-ink no-underline hover:text-blue hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                            >
+                              <span className="truncate">{item.name}</span>
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-ink-muted"
+                              />
+                            </Link>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="tag">
+                                {item.role === 'owner' ? 'Dueño' : 'Empleado'}
+                              </Badge>
+                              {/* RN-24: solo los comercios activos pueden operar en Modo caja. */}
+                              <Badge variant="default">
+                                <CheckCircle2 aria-hidden="true" className="text-success" />
+                                Activo
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="border-t-2 border-line-muted pt-3">
+                          <Button asChild variant="secondary" className="w-full">
+                            <Link
+                              href={cashierPath(item.merchantId)}
+                              aria-label={`Abrir caja de ${item.name}`}
+                            >
+                              <QrCode aria-hidden="true" />
+                              <span>Abrir caja</span>
+                            </Link>
+                          </Button>
+                        </div>
+                      </Card>
                     ) : (
                       <Banner tone="warning" title={item.name} announce={false}>
                         Comercio desactivado

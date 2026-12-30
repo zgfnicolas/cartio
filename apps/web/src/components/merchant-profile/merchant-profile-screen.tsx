@@ -275,10 +275,13 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
             )}
           </ParallaxFrame>
 
-          <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-paper p-4 shadow-md sm:p-5">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance lg:text-4xl">
-              {merchant.name}
-            </h1>
+          <div className="flex flex-col gap-3 rounded-lg border-2 border-ink bg-paper p-4 shadow-md sm:p-5">
+            <div className="flex items-start gap-3 sm:items-center sm:gap-4">
+              <MerchantLogo merchant={merchant} priority className="size-12 shrink-0 sm:size-14" />
+              <h1 className="min-w-0 flex-1 font-display text-3xl font-extrabold tracking-tight text-balance lg:text-4xl">
+                {merchant.name}
+              </h1>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={merchant.openNow ? 'open' : 'closed'}>
                 {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
@@ -379,15 +382,6 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
         mobileFlow="stacked"
         collapsible={isWide}
         className="lg:order-first"
-        header={
-          <div className="flex items-center gap-3 rounded-md border-2 border-ink bg-cream p-3 shadow-sm">
-            <MerchantLogo merchant={merchant} priority className="size-12 shrink-0" />
-            <p className="min-w-0 flex-1 font-display text-base leading-snug font-extrabold wrap-break-word text-ink">
-              {merchant.name}
-            </p>
-          </div>
-        }
-        collapsedHeader={<MerchantLogo merchant={merchant} priority className="size-10" />}
         groups={sidebarGroups}
         body={
           <div className="flex flex-col gap-3">

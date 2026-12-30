@@ -1,12 +1,16 @@
 'use client';
 
-import { assistantQueryRequestSchema } from '@cartio/shared';
+import { assistantQueryRequestSchema, type MerchantLocation } from '@cartio/shared';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { readAssistantStream } from '@/lib/assistant/assistant-stream';
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { useUserLocation, type UseUserLocationResult } from '@/lib/merchants/use-user-location';
+import type { ApproximateAreaSummary } from '@/lib/merchants/corrientes-zones';
+import {
+  EnsureUserLocationProvider,
+  useSharedUserLocation,
+} from '@/lib/merchants/user-location-context';
 
 import { clarificationQuestion } from '@/lib/assistant/assistant-clarification';
 
@@ -34,7 +38,11 @@ type AssistantContextValue = {
   remainingToday: number | null;
   /** Lo que lee la región `aria-live` del panel. */
   announcement: string;
-  location: UseUserLocationResult;
+  /** Zona aproximada compartida con `TopNav` (`RNF-09`, solo en memoria). */
+  activeLocation: MerchantLocation | null;
+  areaSummary: ApproximateAreaSummary;
+  openAreaSelector: (options?: { onClosed?: (() => void) | undefined }) => void;
+  clearArea: () => void;
   send: (question: string, options?: SendOptions) => Promise<SendOutcome>;
   cancel: () => void;
 };
@@ -55,12 +63,19 @@ const AssistantContext = createContext<AssistantContextValue | null>(null);
  * vacía si cambia la cuenta (el historial está fuera del MVP, docs/prd.md).
  */
 export function AssistantProvider({ children }: { children: ReactNode }) {
+  return (
+    <EnsureUserLocationProvider>
+      <AssistantProviderInner>{children}</AssistantProviderInner>
+    </EnsureUserLocationProvider>
+  );
+}
+
+function AssistantProviderInner({ children }: { children: ReactNode }) {
   const client = useSessionApiClient();
   const user = useCurrentUser();
   const { status } = useSession();
   const userId = user.data?.id;
-  const location = useUserLocation();
-  const { clearLocation } = location;
+  const { activeLocation, areaSummary, openAreaSelector, clearArea } = useSharedUserLocation();
 
   const [open, setOpen] = useState(false);
   const [owner, setOwner] = useState(userId);
@@ -94,9 +109,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     return () => {
       activeRequestRef.current?.controller.abort();
       activeRequestRef.current = null;
-      clearLocation();
     };
-  }, [owner, clearLocation]);
+  }, [owner]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -137,14 +151,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(75_000)]);
     activeRequestRef.current = { turnId, controller };
 
-    const activeLocation = location.state.status === 'ready' ? location.state.location : undefined;
+    const locationForQuery = activeLocation ?? undefined;
 
     try {
       const response = await client.postStream('/assistant/queries', {
         request: assistantQueryRequestSchema,
         body: {
           question,
-          ...(activeLocation && { location: activeLocation }),
+          ...(locationForQuery && { location: locationForQuery }),
           ...(history.length > 0 && { history }),
           ...(followUp?.kind === 'answer' && { clarificationAnswer: followUp.answer }),
           ...(followUp?.kind === 'refine' && { refine: followUp.refine }),
@@ -260,7 +274,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         dailyLimitReached,
         remainingToday,
         announcement,
-        location,
+        activeLocation,
+        areaSummary,
+        openAreaSelector,
+        clearArea,
         send,
         cancel,
       }}

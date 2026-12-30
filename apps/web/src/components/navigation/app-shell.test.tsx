@@ -82,6 +82,10 @@ describe('AppShell', () => {
     expect(links[1]?.getAttribute('href')).toBe('/ingresar?next=%2Ffavoritos');
     expect(await screen.findByRole('button', { name: 'Preguntar al asistente' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Contenido' })).toBeTruthy();
+    const header = screen.getByRole('banner', { hidden: true });
+    expect(header.classList).toContain('sticky');
+    expect(header.classList).toContain('top-0');
+    expect(header.parentElement?.classList).toContain('min-h-dvh');
     await expectNoAxeViolations(container);
   });
 
@@ -279,7 +283,7 @@ describe('AppShell', () => {
       expect(
         screen.queryByRole('navigation', { name: 'Principal, barra inferior', hidden: true }),
       ).toBeNull();
-      const topBar = screen.getByRole('banner', { hidden: true }).parentElement!;
+      const topBar = screen.getByRole('banner', { hidden: true });
       expect([...topBar.classList]).toEqual(expect.arrayContaining(['hidden', 'md:block']));
       const frame = screen.getByRole('main').parentElement!.parentElement!;
       expect(frame.className).not.toContain(bottomNavOffsetClass);

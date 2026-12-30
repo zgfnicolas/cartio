@@ -1,4 +1,4 @@
-import { profileResponseSchema } from '@cartio/shared';
+import { profileResponseSchema, roundLocationTo100m } from '@cartio/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -8,6 +8,9 @@ import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
 import { apiUrl, createTab, fakeAccessToken, renderWithSession } from '../../../test/session';
+import { AreaSelectorDialog } from '@/components/navigation/area-selector-dialog';
+import { findCorrientesZone } from '@/lib/merchants/corrientes-zones';
+import { UserLocationProvider, useSharedUserLocation } from '@/lib/merchants/user-location-context';
 import { AssistantPanel } from './assistant-panel';
 import { AssistantProvider } from './assistant-provider';
 import { STARTER_ROTATION_MS, starterQuestionBatch } from './assistant-turns';
@@ -1078,14 +1081,14 @@ describe('AssistantPanel · conversación (#278)', () => {
     });
   });
 
-  it('cercanía sin ubicación ofrece los lugares y "Usar mi ubicación" (#333)', async () => {
+  it('cercanía sin ubicación ofrece los lugares y "Elegir zona", que abre el selector del navbar (#333, #423)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 48rem)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     installProfile();
-    // jsdom no trae geolocalización: sin ella el chip de ubicación no se ofrece.
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: { getCurrentPosition: vi.fn() },
-    });
-    Object.defineProperty(navigator, 'permissions', { configurable: true, value: undefined });
     const bodies = installQueue([
       sseEvent('clarification', {
         dimension: 'place',
@@ -1096,7 +1099,22 @@ describe('AssistantPanel · conversación (#278)', () => {
       }),
       cafeReply(),
     ]);
-    const { user } = await openPanel();
+    function Harness() {
+      const { areaDialogOpen } = useSharedUserLocation();
+      return <span data-testid="place-area-dialog">{areaDialogOpen ? 'open' : 'closed'}</span>;
+    }
+    const user = userEvent.setup();
+    renderWithSession(
+      <UserLocationProvider>
+        <Harness />
+        <AssistantProvider>
+          <AssistantPanel />
+        </AssistantProvider>
+      </UserLocationProvider>,
+      signedInTab(),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    await screen.findByRole('dialog', { name: 'Asistente de IA' });
 
     await ask(user, 'un café cerca');
 
@@ -1105,10 +1123,10 @@ describe('AssistantPanel · conversación (#278)', () => {
       'Costanera',
       'Peatonal Junín',
     ]);
-    expect(screen.getAllByRole('button', { name: 'Usar mi ubicación' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Usar mi ubicación' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Elegir zona' }));
+    expect(screen.getByTestId('place-area-dialog').textContent).toBe('open');
     await user.click(options.getByRole('button', { name: 'Costanera' }));
-    Reflect.deleteProperty(navigator, 'geolocation');
-    Reflect.deleteProperty(navigator, 'permissions');
 
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toMatchObject({
@@ -1337,40 +1355,38 @@ describe('encabezado y sugerencias rotativas (#286)', () => {
   });
 });
 
-describe('ubicación con permiso (#279)', () => {
-  const originalGeolocation = Object.getOwnPropertyDescriptor(Navigator.prototype, 'geolocation');
-  const originalPermissions = Object.getOwnPropertyDescriptor(Navigator.prototype, 'permissions');
-
+describe('ubicación compartida con el navbar (#279, #423)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    if (originalGeolocation) {
-      Object.defineProperty(navigator, 'geolocation', originalGeolocation);
-    } else {
-      Reflect.deleteProperty(navigator, 'geolocation');
-    }
-    if (originalPermissions) {
-      Object.defineProperty(navigator, 'permissions', originalPermissions);
-    } else {
-      Reflect.deleteProperty(navigator, 'permissions');
-    }
   });
 
-  function installGeolocationMock(getCurrentPosition: ReturnType<typeof vi.fn>) {
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: { getCurrentPosition },
-    });
-    Object.defineProperty(navigator, 'permissions', {
-      configurable: true,
-      value: undefined,
-    });
+  function NavbarLocationHarness() {
+    const { selectZone, selectMapArea, clearArea, areaDialogOpen } = useSharedUserLocation();
+    return (
+      <div>
+        <button type="button" onClick={() => selectZone('costanera-norte')}>
+          Simular zona Costanera
+        </button>
+        <button
+          type="button"
+          onClick={() => selectMapArea({ longitude: -58.8348, latitude: -27.4672 }, 2000)}
+        >
+          Simular área en mapa
+        </button>
+        <button type="button" onClick={clearArea}>
+          Simular limpiar zona
+        </button>
+        <span data-testid="area-dialog-state">{areaDialogOpen ? 'open' : 'closed'}</span>
+      </div>
+    );
   }
 
   function installReplyWithDistance() {
     const bodies: Array<Record<string, unknown>> = [];
     server.use(
       http.post(apiUrl('/assistant/queries'), async ({ request }) => {
-        bodies.push((await request.json()) as Record<string, unknown>);
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
         return sse(
           sseEvent('status', { phase: 'searching', tool: 'search_merchants' }) +
             sseEvent('reply', {
@@ -1381,7 +1397,7 @@ describe('ubicación con permiso (#279)', () => {
                   typeSlug: 'cafe',
                   averageScore: 4.5,
                   reviewCount: 8,
-                  distanceMeters: 650,
+                  ...(body.location ? { distanceMeters: 650 } : {}),
                 },
               ],
             }),
@@ -1391,101 +1407,78 @@ describe('ubicación con permiso (#279)', () => {
     return bodies;
   }
 
-  it('rnf09 explica antes de pedir permiso, redondea a 100 m, muestra distancia, permite refinar con "Cerca mío", desactivar y no guarda en storage', async () => {
+  async function openPanelWithSharedLocation(tab = signedInTab()) {
+    const user = userEvent.setup();
+    const view = renderWithSession(
+      <UserLocationProvider>
+        <NavbarLocationHarness />
+        <AssistantProvider>
+          <AssistantPanel />
+        </AssistantProvider>
+      </UserLocationProvider>,
+      tab,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    await screen.findByRole('dialog', { name: 'Asistente de IA' });
+    return { user, ...view };
+  }
+
+  it('rnf09 no muestra "Usar mi ubicación" en el compositor, envía por defecto la ubicación del navbar redondeada a 100 m, permite quitarla y no guarda en storage', async () => {
     installProfile();
     const bodies = installReplyWithDistance();
     const storageWrites: string[] = [];
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key) => {
       storageWrites.push(key);
     });
-    const getCurrentPosition = vi.fn((success: PositionCallback) => {
-      success({
-        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
-        timestamp: Date.now(),
-        toJSON: () => ({}),
-      });
-    });
-    installGeolocationMock(getCurrentPosition);
 
-    const { user, baseElement } = await openPanel();
-    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
+    const { user, baseElement } = await openPanelWithSharedLocation();
+    expect(screen.queryByRole('button', { name: 'Usar mi ubicación' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ubicación activa' })).toBeNull();
+    expect(screen.queryByText(/Zona activa:/)).toBeNull();
 
-    const permissionDialog = await screen.findByRole('dialog', {
-      name: 'Usar tu ubicación aproximada',
-    });
-    expect(within(permissionDialog).getByText(/viaja solo con tu pregunta/)).toBeTruthy();
-    expect(getCurrentPosition).not.toHaveBeenCalled();
-    await expectNoAxeViolations(baseElement);
+    // Sin zona activa no viaja location.
+    await ask(user, '¿Dónde hay empanadas?');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('location');
 
-    await user.click(within(permissionDialog).getByRole('button', { name: 'Activar ubicación' }));
-    expect(getCurrentPosition).toHaveBeenCalledOnce();
-    await screen.findByRole('button', { name: 'Ubicación activa' });
-
+    fireEvent.click(screen.getByRole('button', { name: 'Simular área en mapa', hidden: true }));
+    expect(await screen.findByText(/Zona activa:/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cambiar zona' })).toBeTruthy();
     await ask(user, '¿Dónde hay café?');
 
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]?.location).toEqual({ longitude: -58.835, latitude: -27.467 });
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]?.location).toEqual({ longitude: -58.835, latitude: -27.467 });
     expect(await screen.findByText('650 m')).toBeTruthy();
     await expectNoAxeViolations(baseElement);
 
     await user.click(screen.getByRole('button', { name: 'Cerca mío' }));
-    await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[1]).toMatchObject({
+    await waitFor(() => expect(bodies).toHaveLength(3));
+    expect(bodies[2]).toMatchObject({
       question: '¿Dónde hay café?',
       refine: 'near',
       location: { longitude: -58.835, latitude: -27.467 },
     });
-    expect(bodies[1]?.history).toHaveLength(1);
+    expect(bodies[2]?.history).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Cerca mío' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Ubicación activa' }));
-    await screen.findByRole('button', { name: 'Usar mi ubicación' });
+    await user.click(screen.getByRole('button', { name: 'Quitar zona' }));
+    expect(screen.queryByText(/Zona activa:/)).toBeNull();
     await ask(user, '¿Dónde hay medialunas?');
-    await waitFor(() => expect(bodies).toHaveLength(3));
-    expect(bodies[2]).not.toHaveProperty('location');
+    await waitFor(() => expect(bodies).toHaveLength(4));
+    expect(bodies[3]).not.toHaveProperty('location');
     expect(storageWrites).toEqual([]);
   }, 15_000);
 
-  it('si el usuario niega el permiso, sigue funcionando y explica cuando falta ubicación', async () => {
+  it('rnf09 ante location_required ofrece "Elegir zona", usa coordenadas redondeadas y cubre !isLast (#423)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 48rem)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     installProfile();
+    const expectedCostanera = roundLocationTo100m(findCorrientesZone('costanera-norte')!.center);
     const bodies: Array<Record<string, unknown>> = [];
-    server.use(
-      http.post(apiUrl('/assistant/queries'), async ({ request }) => {
-        bodies.push((await request.json()) as Record<string, unknown>);
-        return sse(
-          sseEvent('abstention', {
-            message: 'Necesito tu ubicación para buscar cerca tuyo',
-            reason: 'location_required',
-          }),
-        );
-      }),
-    );
-    const getCurrentPosition = vi.fn(
-      (_success: PositionCallback, error?: PositionErrorCallback) => {
-        error?.({ code: 1, message: 'denied' } as GeolocationPositionError);
-      },
-    );
-    installGeolocationMock(getCurrentPosition);
-
-    const { user } = await openPanel();
-    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
-    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
-
-    expect(await screen.findByText(/Sin permiso de ubicación/)).toBeTruthy();
-    await ask(user, 'cafés cerca mío');
-
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).not.toHaveProperty('location');
-    expect(
-      (await screen.findAllByText('Necesito tu ubicación para buscar cerca tuyo')).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText(/Habilitalo desde la configuración del navegador/)).toBeTruthy();
-  });
-
-  it('ante un error de GPS muestra Banner con Reintentar y permite recuperar con "Buscar cerca mío"', async () => {
-    installProfile();
-    const bodies: Array<Record<string, unknown>> = [];
-    let shouldFail = true;
     server.use(
       http.post(apiUrl('/assistant/queries'), async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>;
@@ -1506,78 +1499,29 @@ describe('ubicación con permiso (#279)', () => {
         );
       }),
     );
-    const getCurrentPosition = vi.fn((success: PositionCallback, error?: PositionErrorCallback) => {
-      if (shouldFail) {
-        error?.({ code: 2, message: 'unavailable' } as GeolocationPositionError);
-        return;
-      }
-      success({
-        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
-        timestamp: Date.now(),
-        toJSON: () => ({}),
-      });
-    });
-    installGeolocationMock(getCurrentPosition);
 
-    const { user } = await openPanel();
-    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
-    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
-
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/No pudimos ubicarte/)).toBeTruthy();
-    expect(within(alert).getByRole('button', { name: 'Reintentar' })).toBeTruthy();
-
+    const { user } = await openPanelWithSharedLocation();
     await ask(user, 'cafés cerca mío');
-    expect(
-      (await screen.findAllByText('Necesito tu ubicación para buscar cerca tuyo')).length,
-    ).toBeGreaterThan(0);
+    expect(await screen.findByText(/Elegí tu zona desde la barra superior/)).toBeTruthy();
+    await expectNoAxeViolations(screen.getByRole('dialog', { name: 'Asistente de IA' }));
 
-    shouldFail = false;
-    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
-    await screen.findByRole('button', { name: 'Ubicación activa' });
+    await user.click(screen.getByRole('button', { name: 'Elegir zona' }));
+    expect(screen.getByTestId('area-dialog-state').textContent).toBe('open');
 
-    await user.click(await screen.findByRole('button', { name: 'Buscar cerca mío' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simular zona Costanera', hidden: true }));
+    expect(await screen.findByRole('button', { name: 'Buscar cerca mío' })).toBeTruthy();
+
+    // Al enviar una nueva consulta, el turno anterior location_required pasa a !isLast con hasLocation=true.
+    await ask(user, 'cafés abiertos');
     await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[1]?.location).toEqual({ longitude: -58.835, latitude: -27.467 });
+    expect(bodies[1]?.location).toEqual(expectedCostanera);
     expect(await screen.findByText('300 m')).toBeTruthy();
+    expect(
+      screen.getByText('Activaste tu zona. Podés repetir la pregunta si querés buscar cerca tuyo.'),
+    ).toBeTruthy();
   });
 
-  it('rnf09 limpia la ubicación al cerrar sesión para no filtrarla a otra cuenta', async () => {
-    installProfile();
-    const bodies = installReplyWithDistance();
-    const getCurrentPosition = vi.fn((success: PositionCallback) => {
-      success({
-        coords: { longitude: -58.8348, latitude: -27.4672 } as GeolocationCoordinates,
-        timestamp: Date.now(),
-        toJSON: () => ({}),
-      });
-    });
-    installGeolocationMock(getCurrentPosition);
-
-    const tab = signedInTab();
-    const { user } = await openPanel(tab);
-    await user.click(await screen.findByRole('button', { name: 'Usar mi ubicación' }));
-    await user.click(await screen.findByRole('button', { name: 'Activar ubicación' }));
-    await screen.findByRole('button', { name: 'Ubicación activa' });
-
-    act(() => {
-      tab.session.clearSession();
-      tab.queryClient.clear();
-    });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    act(() => {
-      tab.session.setAccessToken(fakeAccessToken('otra-cuenta'));
-    });
-    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
-    expect(await screen.findByRole('button', { name: 'Usar mi ubicación' })).toBeTruthy();
-
-    await ask(user, '¿Dónde hay café?');
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).not.toHaveProperty('location');
-  });
-
-  it('si el navegador no soporta geolocalización oculta el botón y explica ante location_required', async () => {
+  it('rnf09 integra AreaSelectorDialog real en móvil (sin doble modal) y en escritorio (restaura foco) (#423)', async () => {
     installProfile();
     server.use(
       http.post(apiUrl('/assistant/queries'), () =>
@@ -1589,12 +1533,96 @@ describe('ubicación con permiso (#279)', () => {
         ),
       ),
     );
-    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
+    function RealShell() {
+      const { areaDialogOpen, setAreaDialogOpen } = useSharedUserLocation();
+      return (
+        <>
+          <AssistantProvider>
+            <AssistantPanel />
+          </AssistantProvider>
+          <AreaSelectorDialog open={areaDialogOpen} onOpenChange={setAreaDialogOpen} />
+        </>
+      );
+    }
 
-    const { user } = await openPanel();
-    expect(screen.queryByRole('button', { name: 'Usar mi ubicación' })).toBeNull();
+    // Móvil (< md): cierra temporalmente la hoja del asistente al abrir el selector y la reabre al cerrar.
+    const mobileUser = userEvent.setup();
+    const mobile = renderWithSession(
+      <UserLocationProvider>
+        <RealShell />
+      </UserLocationProvider>,
+      signedInTab(),
+    );
+    await mobileUser.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    await screen.findByRole('dialog', { name: 'Asistente de IA' });
+    await ask(mobileUser, 'cafés cerca mío');
+    await mobileUser.click(await screen.findByRole('button', { name: 'Elegir zona' }));
+    expect(screen.queryByRole('dialog', { name: 'Asistente de IA' })).toBeNull();
+    const areaDialog = await screen.findByRole('dialog', {
+      name: '¿Por qué zona querés explorar?',
+    });
+    expect(areaDialog.classList).toContain('z-60');
+    await mobileUser.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '¿Por qué zona querés explorar?' })).toBeNull(),
+    );
+    await screen.findByRole('dialog', { name: 'Asistente de IA' });
+    mobile.unmount();
 
-    await ask(user, 'cafés cerca mío');
-    expect(await screen.findByText(/Tu navegador no permite usar la ubicación/)).toBeTruthy();
+    // Escritorio (md+): ambos conviven con z-60 encima y Escape devuelve el foco al botón disparador.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 48rem)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const desktopUser = userEvent.setup();
+    renderWithSession(
+      <UserLocationProvider>
+        <RealShell />
+      </UserLocationProvider>,
+      signedInTab(),
+    );
+    await desktopUser.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    await screen.findByRole('dialog', { name: 'Asistente de IA' });
+    await ask(desktopUser, 'cafés cerca mío');
+    const chooseZoneBtn = await screen.findByRole('button', { name: 'Elegir zona' });
+    await desktopUser.click(chooseZoneBtn);
+    await screen.findByRole('dialog', { name: '¿Por qué zona querés explorar?' });
+    await desktopUser.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '¿Por qué zona querés explorar?' })).toBeNull(),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(chooseZoneBtn));
+  });
+
+  it('rnf09 limpia la zona compartida y cierra el selector al cerrar sesión para no filtrarla a otra cuenta', async () => {
+    installProfile();
+    const bodies = installReplyWithDistance();
+    const expectedCostanera = roundLocationTo100m(findCorrientesZone('costanera-norte')!.center);
+    const tab = signedInTab();
+    const { user } = await openPanelWithSharedLocation(tab);
+    fireEvent.click(screen.getByRole('button', { name: 'Simular zona Costanera', hidden: true }));
+    await ask(user, '¿Dónde hay café?');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]?.location).toEqual(expectedCostanera);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar zona' }));
+    expect(screen.getByTestId('area-dialog-state').textContent).toBe('open');
+
+    act(() => {
+      tab.session.clearSession();
+      tab.queryClient.clear();
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('area-dialog-state').textContent).toBe('closed');
+
+    act(() => {
+      tab.session.setAccessToken(fakeAccessToken('otra-cuenta'));
+    });
+    await user.click(await screen.findByRole('button', { name: 'Preguntar al asistente' }));
+    await ask(user, '¿Dónde hay café?');
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).not.toHaveProperty('location');
   });
 });

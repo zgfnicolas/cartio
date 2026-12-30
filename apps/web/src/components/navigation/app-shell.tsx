@@ -8,7 +8,7 @@ import { AssistantProvider } from '@/components/assistant/assistant-provider';
 import { EmailVerificationNotice } from '@/components/auth/email-verification-notice';
 import { useSession } from '@/lib/auth/session-provider';
 import { useCurrentUser } from '@/lib/auth/use-current-user';
-import { UserLocationProvider } from '@/lib/merchants/user-location-context';
+import { UserLocationProvider, useSharedUserLocation } from '@/lib/merchants/user-location-context';
 import {
   navigationAudiencesFor,
   navigationFor,
@@ -20,6 +20,7 @@ import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { AppFooter } from './app-footer';
+import { AreaSelectorDialog } from './area-selector-dialog';
 import { BottomNav, bottomNavOffsetClass } from './bottom-nav';
 import { TopNav } from './top-nav';
 
@@ -111,6 +112,7 @@ function Shell({
   const pathname = usePathname();
   const sessionRole = useSessionRole(user.data);
   const { locked: navigationLocked } = useNavigationLock();
+  const { areaDialogOpen, setAreaDialogOpen } = useSharedUserLocation();
 
   const { bottom, account } = navigationFor({
     status,
@@ -150,24 +152,25 @@ function Shell({
     // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
     // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
-      {/* En un flujo la barra superior es solo de escritorio: en el celular manda el `FlowHeader`. */}
+      {/* En un flujo la barra superior es solo de escritorio: en el celular manda el `FlowHeader`.
+          Se monta directo en el flex columna para que `sticky top-0` no quede encerrado en un wrapper (#423). */}
       {!(inCashier && navigationLocked) && (
-        <div className={cn(inFlow && 'hidden md:block')}>
-          <TopNav
-            items={top}
-            account={account}
-            user={
-              user.data && {
-                name: user.data.name,
-                photoUrl: user.data.photoUrl,
-                emailVerified: user.data.emailVerified,
-                role: user.data.role,
-              }
+        <TopNav
+          className={cn(inFlow && 'hidden md:block')}
+          renderAreaDialog={false}
+          items={top}
+          account={account}
+          user={
+            user.data && {
+              name: user.data.name,
+              photoUrl: user.data.photoUrl,
+              emailVerified: user.data.emailVerified,
+              role: user.data.role,
             }
-            userFailed={user.isError}
-            sessionRole={sessionRole}
-          />
-        </div>
+          }
+          userFailed={user.isError}
+          sessionRole={sessionRole}
+        />
       )}
       {/* Con sesión y el email sin verificar (RN-22); si no corresponde, no renderiza nada. */}
       {showNotice && (
@@ -181,6 +184,7 @@ function Shell({
       </div>
       {showClientBottomNav && <BottomNav items={bottom} account={account} />}
       {showAssistant && <AssistantPanel />}
+      <AreaSelectorDialog open={areaDialogOpen} onOpenChange={setAreaDialogOpen} />
     </div>
   );
 }
