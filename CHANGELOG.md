@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.19] - 2026-12-30
+
 ### Cambiado
 - Pulido de navbar sticky, sidebars sin duplicados, Modo caja, recuperación y ubicación del asistente (`#423`):
   - `AppShell` y `TopNav`: quita el `<div>` envolvente de `<TopNav />` pasando `className` al `<header>` sticky para que la barra superior y `WorkspaceSidebar` no se separen al desplazar; `UserLocationProvider` comparte `areaDialogOpen` / `setAreaDialogOpen` / `openAreaSelector`.
