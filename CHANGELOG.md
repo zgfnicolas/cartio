@@ -4,13 +4,17 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
-## [0.2.0-beta.15] - 2026-12-29
+## [0.2.0-beta.16] - 2026-12-30
 
 ### Cambiado
 - Ajuste de navbar de visitante, CTAs del hero y estructura del footer (`#408`):
   - `TopNav`: para visitantes se quitan `"Probar demo"` y `"Crear cuenta"`, dejando únicamente el botón `"Ingresar"`.
   - `HomeHeroStage`: se quita `"Cómo funciona"`, `"Explorar ahora"` pasa a `"Explorar platos"` (`/?mode=platos#explorar`) con flecha hacia abajo (`ArrowDown`) a la derecha, `"Probar demo en un clic"` pasa a `"Probar demo"` con ícono `Play` (y `"Ver mapa"` suma `Map`) y se agrega `"Preguntar a la IA"` con ícono `Sparkles` abriendo el panel flotante del asistente (o redirigiendo a `/asistente`).
   - `AppFooter` y `footer-links.ts`: se elimina la franja superior `"¿Ya sabés qué comer hoy?"` y se reestructura el pie sobre `bg-ink` con el ícono naranja solo a la izquierda (sin texto `"cartio"`), 3 columnas sin numeración (`Sobre nosotros`, `Descubrí`, `Contacto` con bloque informativo de PWA instalable), línea divisoria horizontal y barra inferior con copyright a la izquierda y 3 enlaces legales horizontales a la derecha (`RN-27`, Ley 25.326).
+
+## [0.2.0-beta.15] - 2026-12-29
+
+### Cambiado
 - Alineación del panel del dueño, unificación de cuenta/perfil y navegación global (`#404`):
   - `AreaSelectorDialog`: se quita el rectángulo contenedor extra alrededor de "Usar mi ubicación aproximada".
   - `RoleBadge`, `AccountMenu` y `/perfil`: se quita el subrayado de la etiqueta de rol, se mueve de la barra horizontal de `TopNav` debajo del nombre dentro de `AccountMenu`, y `accountAccessItemsFor` unifica nombres, orden e íconos entre `AccountMenu` y `/perfil` (`RN-22`, `RN-27`).
