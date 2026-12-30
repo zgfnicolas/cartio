@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.18] - 2026-12-30
+
 ### Cambiado
 - Rediseño de `/comercios/[slug]` y `/panel` + `/panel/[merchantId]/*` con `WorkspaceSidebar` colapsable (`#419`, Ticket 2 de 2):
   - `WorkspaceSidebar`: agrega `mobileFlow="stacked"` para mantener un único `<aside>` en el DOM apilado en `< lg` y fijo colapsable en `lg+`.
