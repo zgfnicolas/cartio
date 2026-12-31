@@ -25,7 +25,11 @@ export function OwnerMetrics({ merchantId }: { merchantId: string }) {
       </h2>
       <p className="text-sm text-ink-muted">Las visitas anuladas quedan fuera de las métricas.</p>
       {metrics.isPending && (
-        <div role="status" aria-busy="true" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          role="status"
+          aria-busy="true"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
           <span className="sr-only">Cargando métricas…</span>
           <Skeleton className="h-24 w-full rounded-md" />
           <Skeleton className="h-24 w-full rounded-md" />
@@ -47,7 +51,7 @@ export function OwnerMetrics({ merchantId }: { merchantId: string }) {
             {dayFormat.format(new Date(data.period.from))} al{' '}
             {dayFormat.format(new Date(data.period.to))}
           </p>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
               <dt>Visitas</dt>
               <dd className="font-mono text-2xl">{integer.format(data.visits.total)}</dd>

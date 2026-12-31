@@ -96,7 +96,7 @@ export function AnalyticsOkrSection({
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {[...grouped.entries()].map(([objective, items]) => (
           <Card key={objective} className="gap-3">
             <h4 className="font-display text-lg font-bold">{objective}</h4>
@@ -223,7 +223,7 @@ function EditOkrTargetsDialog({
               return (
                 <div
                   key={metricKey}
-                  className="grid items-end gap-2 rounded-sm border-2 border-ink bg-sunken p-3 sm:grid-cols-[1fr_7.5rem_8.5rem]"
+                  className="grid grid-cols-1 items-end gap-2 rounded-sm border-2 border-ink bg-sunken p-3 sm:grid-cols-[1fr_7.5rem_8.5rem]"
                 >
                   <div>
                     <Label htmlFor={`okr-target-${metricKey}`}>{def.label}</Label>

@@ -285,7 +285,13 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
           </div>
         </Card>
       )}
-      <div className={editItem === undefined ? 'grid gap-4' : 'grid gap-4 xl:grid-cols-2'}>
+      <div
+        className={
+          editItem === undefined
+            ? 'grid grid-cols-1 gap-4'
+            : 'grid grid-cols-1 gap-4 xl:grid-cols-2'
+        }
+      >
         {editItem !== undefined && (
           <OwnerMenuItemForm
             key={editItem?.id ?? 'new'}

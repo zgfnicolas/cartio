@@ -34,7 +34,7 @@ export function AnalyticsOverviewTab({
         <h3 id={kpisHeadingId} className="font-display text-xl font-bold">
           Indicadores clave (KPIs)
         </h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <AnalyticsKpiCard metricId="visits_total" kpi={kpis.visitsTotal} />
           <AnalyticsKpiCard metricId="unique_customers" kpi={kpis.uniqueCustomers} />
           <AnalyticsKpiCard metricId="returning_rate_pct" kpi={kpis.returningRatePct} />
@@ -69,7 +69,7 @@ export function AnalyticsOverviewTab({
         <h3 id={guardrailsHeadingId} className="font-display text-xl font-bold">
           Métricas de resguardo (guardrails)
         </h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <AnalyticsKpiCard metricId="voided_visit_rate_pct" kpi={guardrails.voidedVisitRatePct} />
           <AnalyticsKpiCard metricId="low_rating_rate_pct" kpi={guardrails.lowRatingRatePct} />
           <AnalyticsKpiCard
@@ -119,7 +119,7 @@ export function AnalyticsOverviewTab({
             Calculados con mediana y desviación absoluta mediana (MAD). Los valores extremos no se
             eliminan: se señalan para que revises si hubo eventos, promociones o cierres.
           </p>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="list">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="list">
             {anomalies.map((item) => (
               <li
                 key={item.date}

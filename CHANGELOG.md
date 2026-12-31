@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Corregido
+- La portada ya no se desborda a lo ancho en celulares: las grillas del hero y de "Mejor puntuados" crecían con su contenido. Las grillas que definen columnas desde un breakpoint las definen también para el celular, y las secciones de la portada comparten el mismo margen. En "Mejor puntuados", el celular oculta el logo para que el nombre no quede cortado (`#444`).
+
+### Agregado
+- `npm run test:e2e -w apps/web`: tests con Playwright en Chrome que verifican, de 320 a 1440 px, que las pantallas públicas no tengan scroll horizontal (`#444`).
+
 ## [0.2.0-beta.21] - 2026-12-31
 
 ### Agregado

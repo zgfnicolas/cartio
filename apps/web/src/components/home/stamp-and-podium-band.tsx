@@ -58,7 +58,7 @@ export function StampAndPodiumBand({
       tabIndex={-1}
       className="scroll-mt-20 border-b-2 border-ink"
     >
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:items-start lg:gap-10">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:items-start lg:gap-10">
         {/* Columna izquierda: Simulador interactivo de cartón */}
         <ScrollReveal className="flex flex-col gap-5">
           <div className="flex flex-col gap-1.5">
@@ -204,23 +204,26 @@ export function StampAndPodiumBand({
                   <li key={merchant.id}>
                     <Link
                       href={merchantPath(merchant.slug)}
-                      className="group flex items-center gap-4 rounded-lg border-2 border-cream bg-cream/5 p-4 text-cream transition-[transform,box-shadow,background-color] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-cream hover:text-ink hover:shadow-[5px_5px_0_0_var(--color-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+                      className="group flex items-center gap-3 rounded-lg border-2 border-cream bg-cream/5 p-3 text-cream transition-[transform,box-shadow,background-color] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-cream hover:text-ink hover:shadow-[5px_5px_0_0_var(--color-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime sm:gap-4 sm:p-4"
                     >
-                      <span className="w-10 shrink-0 font-mono text-2xl font-bold text-orange tabular-nums sm:text-3xl">
+                      <span className="w-8 shrink-0 font-mono text-2xl font-bold text-orange tabular-nums sm:w-10 sm:text-3xl">
                         0{index + 1}
                       </span>
-                      <MerchantLogo merchant={merchant} priority={index === 0} />
+                      {/* En el celular el lugar es para el nombre: sin logo entra completo (#444). */}
+                      <span className="hidden shrink-0 sm:block">
+                        <MerchantLogo merchant={merchant} />
+                      </span>
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate font-display text-lg font-extrabold">
+                        <span className="line-clamp-2 font-display text-lg leading-snug font-extrabold">
                           {merchant.name}
                         </span>
-                        <span className="truncate text-xs text-cream/80 group-hover:text-ink-muted">
+                        <span className="text-xs text-cream/80 group-hover:text-ink-muted">
                           {MERCHANT_TYPE_LABELS[merchant.typeSlug]} ·{' '}
                           {merchant.openNow ? 'Abierto ahora' : 'Cerrado'}
                         </span>
                         {merchant.featuredReward && (
                           <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-sm border border-ink bg-lime px-2 py-0.5 font-sans text-xs font-semibold text-ink">
-                            <Gift aria-hidden="true" className="size-3" />
+                            <Gift aria-hidden="true" className="size-3 shrink-0" />
                             {merchant.featuredReward.stampCost} sellos ·{' '}
                             {merchant.featuredReward.name}
                           </span>
