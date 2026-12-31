@@ -336,6 +336,7 @@ describe('accountAccessItemsFor', () => {
       'Favoritos',
       'Panel del dueño',
       'Modo caja',
+      'Contraseña',
       'Sesiones',
     ]);
     expect(inProfile.map((i) => [i.id, i.label, i.href, i.icon])).toEqual(
@@ -355,6 +356,7 @@ describe('accountAccessItemsFor', () => {
       'Mis reseñas',
       'Favoritos',
       'Modo caja',
+      'Contraseña',
       'Sesiones',
     ]);
   });
@@ -372,6 +374,7 @@ describe('accountAccessItemsFor', () => {
       'Mi QR',
       'Escanear QR',
       'Favoritos',
+      'Contraseña',
       'Sesiones',
     ]);
   });
@@ -388,6 +391,7 @@ describe('accountAccessItemsFor', () => {
       'Mi perfil',
       'Panel comercios',
       'Denuncias',
+      'Contraseña',
       'Sesiones',
     ]);
 
@@ -398,7 +402,7 @@ describe('accountAccessItemsFor', () => {
       pathname: '/perfil',
       includeProfileLink: true,
     });
-    expect(unknown.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+    expect(unknown.map((i) => i.label)).toEqual(['Mi perfil', 'Contraseña', 'Sesiones']);
 
     // RN-27: sin `role` confirmado por `GET /me`, aunque llegue `sessionRole`, falla cerrado.
     const unknownWithSessionRole = accountAccessItemsFor({
@@ -408,7 +412,11 @@ describe('accountAccessItemsFor', () => {
       pathname: '/perfil',
       includeProfileLink: true,
     });
-    expect(unknownWithSessionRole.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+    expect(unknownWithSessionRole.map((i) => i.label)).toEqual([
+      'Mi perfil',
+      'Contraseña',
+      'Sesiones',
+    ]);
 
     // RN-27: estado contradictorio (`role: 'customer'` + `sessionRole: 'admin'`) falla cerrado.
     const contradictory = accountAccessItemsFor({
@@ -418,7 +426,7 @@ describe('accountAccessItemsFor', () => {
       pathname: '/perfil',
       includeProfileLink: true,
     });
-    expect(contradictory.map((i) => i.label)).toEqual(['Mi perfil', 'Sesiones']);
+    expect(contradictory.map((i) => i.label)).toEqual(['Mi perfil', 'Contraseña', 'Sesiones']);
   });
 
   it('rn22 oculta accesos operativos de dueño si el email no está verificado y marca current y section', () => {
@@ -434,6 +442,7 @@ describe('accountAccessItemsFor', () => {
       'Mi QR',
       'Escanear QR',
       'Favoritos',
+      'Contraseña',
       'Sesiones',
     ]);
     expect(unverifiedOwner.find((i) => i.id === 'favorites')?.current).toBe(true);

@@ -13,6 +13,7 @@ export function buildProfile(overrides: Partial<ProfileResponse> = {}): ProfileR
     email: 'ana@example.com',
     role: 'customer',
     emailVerified: true,
+    sharedAccount: false,
     photoUrl: null,
     ...overrides,
   });

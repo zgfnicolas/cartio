@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   DEMO_ROLES,
   demoLoginRequestSchema,
+  changePasswordRequestSchema,
   demoRoleSchema,
   registerRequestSchema,
   resendVerificationRequestSchema,
@@ -68,5 +69,28 @@ describe('registro sin contraseña (#434, RN-22)', () => {
   it('rn22 la respuesta de verificar trae solo el email', () => {
     assert.deepEqual(verifyEmailResponseSchema.parse({ email: 'a@b.test' }), { email: 'a@b.test' });
     assert.equal(verifyEmailResponseSchema.safeParse({}).success, false);
+  });
+});
+
+describe('changePasswordRequestSchema (#435, RN-46)', () => {
+  const valid = {
+    currentPassword: 'actual',
+    newPassword: 'una frase nueva larga',
+    signOutOtherSessions: true,
+  };
+
+  it('rn46 acepta la actual, una nueva de 10 caracteres o más y la opción de cerrar sesiones', () => {
+    assert.deepEqual(changePasswordRequestSchema.parse(valid), valid);
+  });
+
+  it('rn46 rechaza una nueva corta, una actual vacía, la opción ausente y campos de más', () => {
+    for (const input of [
+      { ...valid, newPassword: 'corta' },
+      { ...valid, currentPassword: '' },
+      { currentPassword: valid.currentPassword, newPassword: valid.newPassword },
+      { ...valid, extra: true },
+    ]) {
+      assert.equal(changePasswordRequestSchema.safeParse(input).success, false);
+    }
   });
 });

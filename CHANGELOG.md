@@ -7,6 +7,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ### Agregado
 - Aviso por mail "Cambiaste tu contraseña de Cartio" al recuperar la contraseña, con fecha en horario de Argentina, dispositivo y sesiones cerradas (`RN-22`, `#433`).
 - `npm run mail:preview -w apps/api` para ver las plantillas en el navegador (`#433`).
+- Cambiar la contraseña desde `/perfil/seguridad`: `POST /api/v1/me/password` pide la actual, anula las recuperaciones pendientes, cierra las otras sesiones si se elige, avisa por mail y limita a 5 intentos cada 15 minutos. `GET /me` suma `sharedAccount` y las cuentas de demo no pueden cambiarla (`RN-46`, `HU-31`, `#435`).
 
 ### Cambiado
 - El registro ya no pide contraseña: se elige una sola vez desde el enlace del mail, que además verifica el email y deja la sesión iniciada. El reenvío del enlace es público y por email (con 60 s de espera en la web), registrarse de nuevo con un email sin verificar reenvía el enlace y recuperar la contraseña también verifica una cuenta pendiente. `POST /auth/verify-email` ahora responde `200 {email}` (`RN-22`, `HU-01`, `#434`).

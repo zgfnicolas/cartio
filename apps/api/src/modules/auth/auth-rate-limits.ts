@@ -94,6 +94,11 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
       ]);
     },
 
+    // RN-46, RNF-08: 5 intentos de cambiar la contraseña cada 15 minutos por usuario.
+    consumePasswordChange(userId: string) {
+      consume([{ key: `password-change:user:${userId}`, limit: 5, windowMs: LOGIN_WINDOW_MS }]);
+    },
+
     // RN-22, HU-01, RNF-08: cada registro gasta el cupo de reenvío por email (3 por hora) sin
     // lanzar el 429: la respuesta del registro no puede distinguir cuentas.
     tryConsumeResendEmail(email: string): boolean {

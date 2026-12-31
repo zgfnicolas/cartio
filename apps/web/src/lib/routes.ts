@@ -15,6 +15,7 @@ export const routes = {
   terms: '/terminos-y-privacidad',
   profile: '/perfil',
   deactivation: '/perfil/baja',
+  security: '/perfil/seguridad',
   sessions: '/perfil/sesiones',
   myReviews: '/perfil/resenas',
   newReview: '/resenas/nueva',

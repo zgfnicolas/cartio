@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession, useSessionApiClient } from '@/lib/auth/session-provider';
 
-const accountSessionsQueryKey = ['me', 'sessions'] as const;
+export const accountSessionsQueryKey = ['me', 'sessions'] as const;
 
 /** Las sesiones propias (#382). Siempre frescas: otra pestaña u otro dispositivo las cambian. */
 export function useAccountSessions() {

@@ -23,6 +23,7 @@ const profile = profileResponseSchema.parse({
   email: 'ana@example.com',
   role: 'customer',
   emailVerified: true,
+  sharedAccount: false,
   photoUrl: null,
 });
 
