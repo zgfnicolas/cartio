@@ -23,7 +23,7 @@ import {
   type MerchantTypeOption,
   type MerchantType,
 } from '@/lib/merchant-labels';
-import type { MenuItemCatalogFilters } from '@/lib/menu/use-menu-items-catalog';
+import type { MenuItemCatalogFilters } from '@/lib/menu/filters';
 
 export const MENU_ITEM_SORT_OPTIONS: readonly { value: MenuItemCatalogSort; label: string }[] = [
   { value: 'score', label: 'Mejor puntuados' },

@@ -2,7 +2,7 @@
 
 import { CATALOG_SEARCH_MAX_LENGTH } from '@cartio/shared';
 import { LocateFixed, Search, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Chip, chipVariants, RemovableChip } from '@/components/ui/chip';
 import {
@@ -15,6 +15,7 @@ import {
   type MerchantType,
 } from '@/lib/merchant-labels';
 import { countActiveFilters, type MerchantFilters } from '@/lib/merchants/filters';
+import { useDebouncedSearch } from '@/lib/use-debounced-search';
 
 import { MerchantFiltersSheet, type MerchantSort } from './merchant-filters-sheet';
 
@@ -63,68 +64,18 @@ export function MerchantFiltersBar({
   categories = DEFAULT_MERCHANT_CATEGORIES,
 }: MerchantFiltersBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [searchText, setSearchText] = useState(filters.q ?? '');
-  const lastCommittedQueryRef = useRef(filters.q ?? '');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const filtersRef = useRef(filters);
-  const onChangeRef = useRef(onChange);
-
-  useEffect(() => {
-    filtersRef.current = filters;
-    onChangeRef.current = onChange;
-  });
-
-  // Sincroniza el campo solo cuando `filters.q` cambia desde afuera (ej. "Limpiar filtros" o
-  // historial), sin pisar espacios finales ni búsquedas en curso mientras se escribe.
-  useEffect(() => {
-    const incomingQuery = filters.q ?? '';
-    if (incomingQuery === lastCommittedQueryRef.current) return;
-    if (debounceRef.current !== null) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    lastCommittedQueryRef.current = incomingQuery;
-    setSearchText(incomingQuery);
-  }, [filters.q]);
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
-    };
-  }, []);
-
-  const commitSearch = (rawValue: string) => {
-    if (debounceRef.current !== null) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    const trimmed = rawValue.trim();
-    const current = filtersRef.current;
-    lastCommittedQueryRef.current = trimmed;
-    if ((current.q ?? '') === trimmed) return;
-    const next: MerchantFilters = { ...current };
-    if (trimmed) {
-      next.q = trimmed;
-    } else {
-      delete next.q;
-    }
-    onChangeRef.current(next);
-  };
-
-  const handleSearchChange = (value: string) => {
-    setSearchText(value);
-    if (debounceRef.current !== null) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    if (value.trim() === '') {
-      commitSearch('');
-      return;
-    }
-    debounceRef.current = setTimeout(() => {
-      commitSearch(value);
-    }, 200);
-  };
+  const { searchText, changeSearch, commitSearch } = useDebouncedSearch(
+    filters.q ?? '',
+    (query) => {
+      const next: MerchantFilters = { ...filters };
+      if (query) {
+        next.q = query;
+      } else {
+        delete next.q;
+      }
+      onChange(next);
+    },
+  );
 
   const nearbyAvailable = nearby !== undefined && nearby.status !== 'hidden';
   const nearbySelected = nearby?.status === 'active' || nearby?.status === 'locating';
@@ -182,7 +133,7 @@ export function MerchantFiltersBar({
           maxLength={CATALOG_SEARCH_MAX_LENGTH}
           aria-label="Filtrar comercios por nombre o dirección"
           value={searchText}
-          onChange={(event) => handleSearchChange(event.target.value)}
+          onChange={(event) => changeSearch(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();

@@ -9,6 +9,7 @@ import { MerchantsPrefetch } from './merchants-prefetch';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/comercios',
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -64,6 +65,7 @@ describe('MerchantsPrefetch (#302, ADR 0014)', () => {
 
     // Síncrono: si los datos vinieran del navegador, esto todavía sería el esqueleto.
     screen.getByText('Café Sur');
+    screen.getByRole('navigation', { name: 'Catálogos' });
     await flushSession();
   });
 

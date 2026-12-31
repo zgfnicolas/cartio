@@ -83,10 +83,10 @@ describe('AppFooter', () => {
       within(footer).getByRole('link', { name: 'Sumá tu comercio' }).getAttribute('href'),
     ).toBe(routes.merchantOnboarding);
     expect(within(footer).getByRole('link', { name: 'Comercios' }).getAttribute('href')).toBe(
-      routes.home,
+      routes.merchants,
     );
     expect(within(footer).getByRole('link', { name: 'Platos' }).getAttribute('href')).toBe(
-      '/?mode=platos#explorar',
+      routes.menuItems,
     );
     expect(within(footer).getByRole('link', { name: 'Asistente de IA' }).getAttribute('href')).toBe(
       routes.assistant,

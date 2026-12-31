@@ -25,6 +25,7 @@ const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 function renderAt(pathname: string) {

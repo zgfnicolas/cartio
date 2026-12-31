@@ -3,7 +3,7 @@
 import type { ProfileResponse } from '@cartio/shared';
 import { ChevronDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/merchants/user-location-context';
 import type { NavigationAccount, TopNavItem } from '@/lib/navigation/destinations';
 import type { SessionRole } from '@/lib/navigation/session-role';
+import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { AccountMenu } from './account-menu';
@@ -99,6 +100,7 @@ function TopNavInner({
   renderAreaDialog = true,
 }: TopNavProps) {
   const pathname = usePathname() ?? '';
+  const router = useRouter();
   const { activeLocation, areaSummary, areaDialogOpen, setAreaDialogOpen, openAreaSelector } =
     useSharedUserLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -248,7 +250,14 @@ function TopNavInner({
               type="button"
               aria-haspopup="dialog"
               aria-label={`Zona de búsqueda: ${areaSummary.fullLabel}. Cambiar zona`}
-              onClick={() => openAreaSelector()}
+              onClick={() =>
+                openAreaSelector(
+                  // La portada no ordena por zona (RN-47): elegirla lleva al catálogo.
+                  pathname === routes.home
+                    ? { onApplied: () => router.push(routes.merchants) }
+                    : undefined,
+                )
+              }
               className={cn(
                 'inline-flex min-h-11 max-w-44 min-w-0 items-center gap-1.5 rounded-md border-2 border-ink px-2.5 font-sans text-xs font-semibold text-ink shadow-sm transition-colors sm:max-w-60 sm:text-sm',
                 hasActiveArea ? 'bg-orange-soft hover:bg-sunken' : 'bg-paper hover:bg-sunken',

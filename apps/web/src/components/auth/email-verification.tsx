@@ -136,7 +136,7 @@ export function EmailVerification() {
           Verificamos tu email y ya ingresaste. Podés ver los menús y sumar sellos en los comercios.
         </p>
         <Button asChild className="self-start">
-          <Link href={routes.home}>Ir a los comercios</Link>
+          <Link href={routes.merchants}>Ir a los comercios</Link>
         </Button>
       </section>
     );

@@ -1,13 +1,13 @@
 'use client';
 
-import { DiscoveryHubSection } from '@/components/home/discovery-hub-section';
 import {
   RolesComparisonSection,
   StampsAndRedemptionsSection,
 } from '@/components/home/features-and-roles-section';
 import { AuthenticatedWelcomeStrip, HomeHeroStage } from '@/components/home/home-hero-stage';
+import { HomeHighlightsSection } from '@/components/home/home-highlights-section';
 import { MerchantCtaBand } from '@/components/home/merchant-cta-band';
-import { StampAndPodiumBand } from '@/components/home/stamp-and-podium-band';
+import { StampBand } from '@/components/home/stamp-band';
 import { KineticMarquee } from '@/components/motion/kinetic-marquee';
 import { TicketDivider } from '@/components/motion/ticket-divider';
 import { useSession } from '@/lib/auth/session-provider';
@@ -21,9 +21,9 @@ import { navigationAudiencesFor } from '@/lib/navigation/destinations';
  * Inicio público con progresión narrativa al hacer scroll:
  * 1) Hero dual con ganadores abiertos por tipo de comercio (portada real o banner propio).
  * 2) Cinta horizontal de tipos de comercio reales desde la BD.
- * 3) Centro de descubrimiento unificado (Comercios Lista/Mapa ↔ Platos) con filtros estandarizados.
+ * 3) Los 10 comercios y los 10 platos destacados, con acceso a los catálogos (RN-47).
  * 4) Cómo funcionan los sellos y canjes + diferenciales (sin cards).
- * 5) Simulador interactivo de cartón + podio Top 3 real con sellos canjeados y reseñas positivas.
+ * 5) Simulador interactivo de cartón.
  * 6) Dos roles, una misma mesa (Cliente vs Dueño).
  * 7) Banda arquitectónica «¿Tenés un comercio gastronómico?».
  */
@@ -38,14 +38,13 @@ export function HomeLanding() {
       ? categoryLeadersQuery.data.categories
       : DEFAULT_MERCHANT_CATEGORIES;
   const categoryMarqueeItems = categories.map((category) => category.name);
-  const stampsPodium = categoryLeadersQuery.data?.stampsPodium ?? [];
 
   if (status !== 'visitor') {
     const audiences = navigationAudiencesFor(status, user.data?.role);
     return (
       <div className="flex w-full flex-col">
         <AuthenticatedWelcomeStrip userName={user.data?.name} audiences={audiences} />
-        <DiscoveryHubSection />
+        <HomeHighlightsSection />
       </div>
     );
   }
@@ -56,18 +55,13 @@ export function HomeLanding() {
 
       <KineticMarquee items={categoryMarqueeItems} tone="ink" />
 
-      <DiscoveryHubSection />
+      <HomeHighlightsSection />
 
       <TicketDivider variant="checker-orange" />
 
       <StampsAndRedemptionsSection />
 
-      <StampAndPodiumBand
-        topMerchants={stampsPodium}
-        isLoadingMerchants={categoryLeadersQuery.isPending}
-        isError={categoryLeadersQuery.isError}
-        onRetry={() => void categoryLeadersQuery.refetch()}
-      />
+      <StampBand />
 
       <RolesComparisonSection />
 

@@ -114,7 +114,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Dado un cliente sin verificar, cuando intenta sumar un sello, canjear, reseñar, denunciar o usar el asistente, entonces ve "Verificá tu email para continuar" (RN-22).
 
 **HU-02 — Listado con filtros**
-- Dado un visitante, cuando abre la app, entonces ve los comercios activos ordenados por **Puntaje ajustado** (RN-15), sin necesidad de iniciar sesión.
+- Dado un visitante, cuando abre `/comercios`, entonces ve los comercios activos ordenados por **Puntaje ajustado** (RN-15), sin necesidad de iniciar sesión.
 - Cuando toca "Cerca tuyo" y da permiso de ubicación, entonces el listado se ordena por distancia y cada tarjeta muestra los metros o kilómetros. La ubicación viaja en el cuerpo de la búsqueda, redondeada a unos 100 m, nunca en la URL; la respuesta no se cachea.
 - Si no da permiso, el orden por cercanía no aparece y el listado sigue ordenado por Puntaje ajustado.
 - Puede combinar los filtros de tipo, "abierto ahora" (RN-41), Puntuación mínima (que excluye a los "Nuevo", RN-14), rango de precio ($ a $$$$) y etiquetas de producto (sin TACC, vegano, vegetariano, picante, sin lactosa).

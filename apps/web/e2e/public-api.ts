@@ -1,4 +1,5 @@
 import {
+  homeHighlightsResponseSchema,
   menuResponseSchema,
   merchantCategoryLeadersResponseSchema,
   merchantListResponseSchema,
@@ -31,7 +32,7 @@ function buildMerchant(index: number) {
   };
 }
 
-const merchants = Array.from({ length: 6 }, (_, index) => buildMerchant(index + 1));
+const merchants = Array.from({ length: 10 }, (_, index) => buildMerchant(index + 1));
 
 const menuItems = merchants.map((merchant, index) => ({
   id: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
@@ -117,6 +118,10 @@ const menu = menuResponseSchema.parse({
 
 /** Respuestas de la API pública, validadas con los esquemas de `packages/shared`. */
 const responses: Record<string, unknown> = {
+  '/api/v1/home/highlights': homeHighlightsResponseSchema.parse({
+    merchants,
+    menuItems,
+  }),
   '/api/v1/merchants/category-leaders': merchantCategoryLeadersResponseSchema.parse({
     categories: leaders.map((category) => ({ ...category, activeCount: 3, openCount: 2 })),
     leaders: leaders.map((category, index) => ({ category, merchant: merchants[index] })),

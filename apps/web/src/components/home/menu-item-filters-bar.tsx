@@ -1,5 +1,6 @@
 'use client';
 
+import { CATALOG_SEARCH_MAX_LENGTH } from '@cartio/shared';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
@@ -13,7 +14,8 @@ import {
   type MerchantTypeOption,
   type MerchantType,
 } from '@/lib/merchant-labels';
-import type { MenuItemCatalogFilters } from '@/lib/menu/use-menu-items-catalog';
+import { useDebouncedSearch } from '@/lib/use-debounced-search';
+import type { MenuItemCatalogFilters } from '@/lib/menu/filters';
 
 import {
   formatMenuItemMaxPrice,
@@ -48,6 +50,9 @@ export function MenuItemFiltersBar({
   categories = DEFAULT_MERCHANT_CATEGORIES,
 }: MenuItemFiltersBarProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { searchText, changeSearch, commitSearch } = useDebouncedSearch(filters.q ?? '', (query) =>
+    onChange({ ...filters, q: query || undefined }),
+  );
   const activeCount = countActiveMenuItemFilters(filters);
   const sortLabel =
     filters.sort && filters.sort !== 'score'
@@ -84,9 +89,16 @@ export function MenuItemFiltersBar({
         />
         <input
           type="search"
+          maxLength={CATALOG_SEARCH_MAX_LENGTH}
           aria-label="Filtrar platos por nombre o categoría"
-          value={filters.q ?? ''}
-          onChange={(event) => onChange({ ...filters, q: event.target.value || undefined })}
+          value={searchText}
+          onChange={(event) => changeSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              commitSearch(searchText);
+            }
+          }}
           placeholder="Buscar plato o categoría (ej. milanesa, café, sin TACC)…"
           className="min-h-11 w-full rounded-md border-2 border-ink bg-paper py-2 pr-3 pl-10 text-base text-ink shadow-sm placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
         />

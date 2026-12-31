@@ -35,8 +35,10 @@ test.beforeEach(async ({ page }) => mockPublicApi(page));
 test('rnf05 la portada no se desborda a lo ancho en ningún tamaño', async ({ page }) => {
   await page.goto('/');
   // Con los datos cargados: el desborde aparecía recién con los comercios destacados.
-  await expect(page.getByRole('heading', { level: 3, name: merchantName })).toBeVisible();
-  await expect(page.locator('#mejor-puntuados ol > li')).toHaveCount(3);
+  await expect(
+    page.getByRole('heading', { level: 4, name: merchantName, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver todos los platos' })).toBeVisible();
   await expect(page.locator('section[aria-labelledby="landing-hero-heading"]')).toContainText(
     merchantName,
   );
@@ -46,7 +48,9 @@ test('rnf05 la portada no se desborda a lo ancho en ningún tamaño', async ({ p
 
 test('las secciones de la portada arrancan en el mismo margen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 3, name: merchantName })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 4, name: merchantName, exact: true }),
+  ).toBeVisible();
   const headings = [
     page.getByRole('heading', { level: 1 }),
     page.getByRole('heading', { level: 2, name: 'Explorá tu zona' }),
@@ -65,9 +69,9 @@ test('las secciones de la portada arrancan en el mismo margen', async ({ page })
 test('rnf05 en 320 px los títulos de la portada no se recortan a lo ancho', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
-  const names = page.locator('#mejor-puntuados ol > li').getByText(merchantName);
-  await expect(names).toBeVisible();
-  for (const text of [page.getByRole('heading', { level: 1 }), names]) {
+  const name = page.getByRole('heading', { level: 4, name: merchantName, exact: true });
+  await expect(name).toBeVisible();
+  for (const text of [page.getByRole('heading', { level: 1 }), name]) {
     const [content, visible] = await text.evaluate(
       (element) => [element.scrollWidth, element.clientWidth] as const,
     );
@@ -75,15 +79,33 @@ test('rnf05 en 320 px los títulos de la portada no se recortan a lo ancho', asy
   }
 });
 
+test('rnf05 el catálogo de comercios no se desborda a lo ancho en ningún tamaño', async ({
+  page,
+}) => {
+  await page.goto('/comercios');
+  await expect(
+    page.getByRole('heading', { level: 2, name: merchantName, exact: true }),
+  ).toBeVisible();
+  expect(await overflowingWidths(page)).toEqual([]);
+});
+
 test('rnf05 el catálogo de platos no se desborda a lo ancho en ningún tamaño', async ({ page }) => {
-  await page.goto('/?mode=platos');
+  await page.goto('/platos');
   await expect(page.getByText(menuItemName).first()).toBeVisible();
   expect(await overflowingWidths(page)).toEqual([]);
 });
 
+test('una URL vieja de la portada lleva al catálogo y conserva el filtro', async ({ page }) => {
+  await page.goto('/?mode=platos&openNow=true');
+  await expect(page).toHaveURL(/\/platos\?openNow=true$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Platos' })).toBeVisible();
+});
+
 test('rnf05 la ficha del comercio no se desborda a lo ancho en ningún tamaño', async ({ page }) => {
   await page.goto('/comercios/comercio-1');
-  await expect(page.getByRole('heading', { level: 1, name: merchantName })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: merchantName, exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(menuItemName).first()).toBeVisible();
   expect(await overflowingWidths(page)).toEqual([]);
 });

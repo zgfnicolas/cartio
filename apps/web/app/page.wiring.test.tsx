@@ -1,16 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { MerchantsPrefetch } from '@/components/merchants/merchants-prefetch';
+import { HomePrefetch } from '@/components/home/home-prefetch';
 
 import { findElement } from '../test/find-element';
 import HomePage from './page';
 
-describe('inicio: cableado del prefetch (#302)', () => {
-  it('le pasa los searchParams de la página a MerchantsPrefetch', () => {
-    const searchParams = Promise.resolve({ type: 'cafe' });
+const redirectMock = vi.fn((url: string): never => {
+  throw new Error(`redirect:${url}`);
+});
 
-    const element = findElement(HomePage({ searchParams }), MerchantsPrefetch);
+vi.mock('next/navigation', () => ({ redirect: (url: string) => redirectMock(url) }));
 
-    expect(element?.props.searchParams).toBe(searchParams);
+describe('inicio (#446)', () => {
+  it('muestra los destacados que precarga el servidor', async () => {
+    const element = await HomePage({ searchParams: Promise.resolve({}) });
+
+    expect(findElement(element, HomePrefetch)).not.toBeNull();
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it('manda una URL vieja de la portada al catálogo y conserva los filtros', async () => {
+    await expect(
+      HomePage({ searchParams: Promise.resolve({ view: 'map', type: 'cafe' }) }),
+    ).rejects.toThrow('redirect:/comercios?type=cafe&view=map');
   });
 });

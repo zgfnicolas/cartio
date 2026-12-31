@@ -480,7 +480,9 @@ describe('AssistantPanel · conversación', () => {
     await ask(user, '¿Hay sushi?');
 
     expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Buscar con filtros' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Buscar con filtros' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     await expectNoAxeViolations(baseElement);
   });
 
@@ -599,7 +601,9 @@ describe('AssistantPanel · conversación', () => {
     await openPanel();
 
     expect(await screen.findByText('El asistente es para Clientes.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     expect(screen.queryByRole('textbox', { name: /Tu pregunta/ })).toBeNull();
     expect(handler).not.toHaveBeenCalled();
   });

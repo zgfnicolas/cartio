@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -71,6 +72,7 @@ it('reintenta el cursor fallido y distingue una reseña borrada aunque tenga den
 }, 15000);
 
 it('acepta todas las denuncias de una reseña y solo permite restaurarla si la visita es válida', async () => {
+  const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
   let status = 'open';
   const blocked = {
     ...review,
@@ -139,6 +141,11 @@ it('acepta todas las denuncias de una reseña y solo permite restaurarla si la v
   await user.click(within(row).getByRole('button', { name: /^Restaurar/ }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }));
   expect(await screen.findByText('Reseña restaurada.')).toBeTruthy();
+  // Al moderar, la portada y el catálogo de platos vuelven a pedir sus puntajes.
+  const invalidated = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+  expect(invalidated).toContainEqual(['home', 'highlights']);
+  expect(invalidated).toContainEqual(['menu-items-catalog']);
+  invalidate.mockRestore();
 }, 15000);
 
 it('informa el conflicto cuando otro administrador ya resolvió la denuncia y refresca la cola', async () => {

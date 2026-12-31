@@ -45,7 +45,7 @@ describe('UnverifiedEmailResult', { timeout: 15_000 }, () => {
     screen.getByText('Podés pedirlo hasta 3 veces por hora.');
     screen.getByRole('button', { name: 'Reenviar el enlace' });
     expect(screen.getByRole('link', { name: 'Seguir viendo el menú' }).getAttribute('href')).toBe(
-      '/',
+      '/comercios',
     );
     await expectNoAxeViolations(container);
   });

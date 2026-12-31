@@ -22,7 +22,7 @@ paths:
 - La cámara y la ubicación se piden solo después de explicar para qué; la app funciona si el usuario dice que no.
 - Next.js App Router solo como frontend (ADR 0013): nada de la base, de reglas de negocio ni de `apps/api`.
   - Sin Route Handlers con lógica y Server Actions solo en formularios públicos sin sesión (`/sumar-comercio` y los de contraseña, ADR 0014): cada uno valida con Zod de `packages/shared` y decide en el servidor a qué ruta de la API llama; los archivos `'use server'` solo exportan funciones async; sin `next/og` y con `images.unoptimized: true`.
-  - El servidor de Next solo pide datos públicos y anónimos con `src/lib/api/server-api.ts` (`generateMetadata` de la ficha y el prefetch de `/` y `/comercios/[slug]`), con 2 s de tope y respaldo en el navegador (ADR 0014). Ningún archivo `'use client'` lo importa.
+  - El servidor de Next solo pide datos públicos y anónimos con `src/lib/api/server-api.ts` (`generateMetadata` de la ficha y el prefetch de `/`, `/comercios`, `/platos` y `/comercios/[slug]`), con 2 s de tope y respaldo en el navegador (ADR 0014). Ningún archivo `'use client'` lo importa.
   - Pantallas con sesión, mapa, lector de QR, cámara y GPS: Client Components (`'use client'`). El mapa y el lector, con `next/dynamic` y `ssr: false`.
   - La sesión vive solo en el navegador (ADR 0004): `proxy.ts` solo hace un chequeo optimista con la cookie indicadora `__Host-cartio-session` (ADR 0014); `RequireSession` y la API deciden.
   - Las carpetas de `app/` que forman la URL van en español (`verificar-email`, `comercios/[slug]`); los grupos de rutas, en inglés.

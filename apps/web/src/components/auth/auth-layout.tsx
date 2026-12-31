@@ -146,7 +146,7 @@ export function AuthFooter({
     <footer className="flex flex-col gap-1 border-t border-line-muted pt-4">
       {showMenuLink && (
         <Link
-          href={routes.home}
+          href={routes.merchants}
           className="inline-flex min-h-11 items-center self-start font-sans text-sm font-semibold text-blue underline underline-offset-4"
         >
           Ver el menú sin cuenta

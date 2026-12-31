@@ -67,7 +67,7 @@ Next.js (App Router) usado solo como frontend (ADR 0013). No accede a la base, n
 
 | Dónde corre | Qué |
 |---|---|
-| Servidor de Next (Vercel) | El HTML de cada pantalla. Pide a la API solo datos públicos y anónimos, con 2 s de tope y respaldo en el navegador (`src/lib/api/server-api.ts`, ADR 0014): la primera página del listado de `/`, el perfil, el menú y las reseñas de la ficha (`/comercios/[slug]`), y `generateMetadata` de la ficha para el título, la descripción y la imagen al compartirla (US 16), con caché de 1 h y un título genérico si la API no responde. Llama a Render directo con `API_ORIGIN` y `X-Proxy-Secret`, variables solo de servidor |
+| Servidor de Next (Vercel) | El HTML de cada pantalla. Pide a la API solo datos públicos y anónimos, con 2 s de tope y respaldo en el navegador (`src/lib/api/server-api.ts`, ADR 0014): los destacados de `/`, la primera página de `/comercios` y la de `/platos`, el perfil, el menú y las reseñas de la ficha (`/comercios/[slug]`), y `generateMetadata` de la ficha para el título, la descripción y la imagen al compartirla (US 16), con caché de 1 h y un título genérico si la API no responde. Llama a Render directo con `API_ORIGIN` y `X-Proxy-Secret`, variables solo de servidor |
 | Navegador | Todos los datos que el servidor no precargó y todo lo que depende de la sesión, la ubicación o los filtros, con TanStack Query y el cliente tipado de `packages/shared` (ADR 0011). Las pantallas con sesión, el mapa, el lector de QR, la cámara y el GPS son Client Components |
 
 - **Por qué el servidor solo precarga datos públicos, con respaldo (ADR 0014):** con Render dormida la página quedaría en blanco hasta un minuto, sin el aviso de RNF-10, así que el pedido del servidor corta a los 2 s y, si falla, el navegador pide los datos como siempre. Lo que depende de la sesión, la ubicación o los filtros no se pide en el servidor. Los límites por IP verían la IP de Vercel, así que los Server Actions públicos (`/sumar-comercio` y los de contraseña, #310) reenvían la IP del cliente en `X-Forwarded-For`.
@@ -264,6 +264,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 
 ### Líderes abiertos por categoría y podio de sellos (rediseño UI/UX)
 
+- **En la web:** usa `categories` y `leaders`; `stampsPodium` quedó sin pantalla desde `#446`.
 - **Ruta:** `GET /api/v1/merchants/category-leaders`, pública (`security: []`), montada en `app.ts` antes de `GET /api/v1/merchants/:slug` para evitar colisión de ruta. Rechaza cualquier query param arbitrario (`emptyCategoryLeadersQuerySchema = z.strictObject({})`) con `400 validation_failed` para proteger la caché contra *cache-busting*. Límite de 60 pedidos por minuto por IP (`RateLimitError(60)`).
 - **Qué devuelve:** `categories` (`merchant_types` con `activeCount` y `openCount`), `leaders` (el mejor comercio activo abierto ahora de cada categoría según la excepción editorial de `RN-15`, con `coverUrl` real o `null`) y `stampsPodium` (hasta 3 comercios activos con sellos efectivamente canjeados y no anulados). Nunca expone conteos internos de desempate (`staffCount`, `positiveReviewCount`, sellos ni canjes).
 - **Caché:** `public, max-age=60` solo en respuestas `200` sin `Authorization` ni cookie; con sesión y errores, `no-store`. Lleva `Vary: Authorization, Cookie`.

@@ -70,11 +70,17 @@ const aboutLinks = [
 ] as const satisfies readonly FooterLinkDefinition[];
 
 const discoverBaseLinks = [
-  { id: 'home', label: 'Comercios', href: routes.home, mailto: false, audiences: allAudiences },
+  {
+    id: 'merchants',
+    label: 'Comercios',
+    href: routes.merchants,
+    mailto: false,
+    audiences: allAudiences,
+  },
   {
     id: 'menu-items',
     label: 'Platos',
-    href: `${routes.home}?mode=platos#explorar`,
+    href: routes.menuItems,
     mailto: false,
     audiences: allAudiences,
   },
