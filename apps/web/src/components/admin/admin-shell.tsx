@@ -20,13 +20,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (user.isError)
     return (
       <main role="alert" className="mx-auto max-w-2xl p-6">
+        <h1 className="mb-4 font-display text-2xl font-extrabold">Administración</h1>
         <Banner tone="error" title="No pudimos cargar tu sesión." announce={false} />
       </main>
     );
   if (!user.data)
     return (
       <main role="status" aria-busy="true" className="mx-auto max-w-4xl p-6">
-        <span className="sr-only">Cargando…</span>
+        <h1 className="sr-only">Cargando…</h1>
         <Skeleton className="h-12 w-48" />
         <Skeleton className="mt-4 h-64 w-full" />
       </main>
@@ -35,6 +36,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (user.data.role !== 'admin')
     return (
       <main className="mx-auto max-w-2xl p-6">
+        <h1 className="mb-4 font-display text-2xl font-extrabold">Administración</h1>
         <Banner tone="warning" title="No tenés acceso a la administración." announce={false} />
       </main>
     );

@@ -163,6 +163,13 @@ describe('AssistantPanel · apertura', () => {
     expect(panel.classList).not.toContain('overflow-hidden');
   });
 
+  it('el título del panel no suma un segundo encabezado de página', async () => {
+    installProfile();
+    await openPanel();
+
+    expect(screen.getByRole('dialog').querySelector('header')).toBeNull();
+  });
+
   it('cierra con Escape', async () => {
     installProfile();
     const { user } = await openPanel();

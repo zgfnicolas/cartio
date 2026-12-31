@@ -6,7 +6,7 @@ import {
   type OwnReviewResponse,
 } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -72,10 +72,13 @@ function defaults(review?: OwnReviewResponse): CreateReviewRequest {
 }
 
 export function ReviewForm({
+  intro,
   visitId,
   review,
   menuItems = [],
 }: {
+  /** Datos de la visita, arriba del título y dentro del `main`. */
+  intro?: ReactNode;
   visitId?: string;
   review?: OwnReviewResponse;
   menuItems?: Array<{ id: string; name: string }>;
@@ -151,6 +154,7 @@ export function ReviewForm({
   const pending = publish.isPending || update.isPending || removePhoto.isPending;
   return (
     <main className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-5 px-4 py-6 sm:py-8">
+      {intro}
       <ScreenHeading>{review ? 'Editar reseña' : 'Contanos cómo te fue'}</ScreenHeading>
       <ol
         aria-label="Pasos de la reseña"

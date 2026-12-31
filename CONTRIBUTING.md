@@ -161,7 +161,7 @@ Las mismas reglas se aplican en cinco momentos:
 
 - `npm test` corre los tests de `scripts/` (el guardia, el sync de los agentes, `run-changed` y los scripts del tablero) y los de cada workspace: unitarios e integración. Los de integración usan un PostgreSQL real con Testcontainers. Para iterar rápido sin Docker: `npm run test:api:unit` y `npm run test:web:changed`. Para ver los mails sin enviarlos: `npm run mail:preview -w apps/api`.
 - Todo PR con lógica nueva incluye tests **en el mismo ticket**: unitarios y de servicio siempre, y de integración con Testcontainers cuando la regla la garantiza la base. El título de cada test va en español, y los de reglas de negocio citan el ID: `rn02 rechaza la segunda visita del día`.
-- `npm run test:e2e -w apps/web` corre los tests de Playwright: verifican, de 320 a 1440 px, que las pantallas públicas no se desborden a lo ancho. Compila la web, usa el Chrome instalado y simula la API, sin Docker. Correlo si el ticket toca el layout de esas pantallas; todavía no corre en CI (#105).
+- `npm run test:e2e -w apps/web` corre los tests de Playwright: verifican, de 320 a 1440 px, que las pantallas públicas no se desborden a lo ancho, y que las públicas y con sesión sean accesibles (axe, un `h1`, 44 px). Compila la web, usa el Chrome instalado y simula la API, sin Docker. Correlo si el ticket toca el layout o el marcado de alguna pantalla; todavía no corre en CI (#105).
 - Pendiente (#107): un único E2E que recorra el guion de `docs/demo-script.md`.
 
 ## Documentación

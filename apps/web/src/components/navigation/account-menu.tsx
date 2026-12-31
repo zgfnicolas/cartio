@@ -163,7 +163,6 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`Cuenta de ${user.name}`}
         onClick={() => setOpenPath((prev) => (prev === pathname ? null : pathname))}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
@@ -173,7 +172,10 @@ export function AccountMenu({ user, current, sessionRole }: AccountMenuProps) {
         )}
       >
         <UserAvatar name={user.name} photoUrl={user.photoUrl} alt="" size="sm" />
-        <span className="truncate">{user.name}</span>
+        {/* El nombre accesible incluye el texto visible (WCAG 2.5.3): la inicial del avatar es decorativa. */}
+        <span className="truncate">
+          <span className="sr-only">Cuenta de</span> {user.name}
+        </span>
         <ChevronDown
           aria-hidden="true"
           className={cn('size-4 shrink-0 transition-transform duration-150', open && 'rotate-180')}

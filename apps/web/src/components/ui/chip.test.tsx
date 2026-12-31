@@ -33,7 +33,7 @@ describe('Chip', () => {
   it('es una pieza redonda con borde de tinta y sombra chica', () => {
     render(<Chip selected={false}>Abierto ahora</Chip>);
     expect([...screen.getByRole('button').classList]).toEqual(
-      expect.arrayContaining(['rounded-full', 'border-2', 'border-ink', 'shadow-sm', 'min-h-9']),
+      expect.arrayContaining(['rounded-full', 'border-2', 'border-ink', 'shadow-sm', 'min-h-11']),
     );
   });
 

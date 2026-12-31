@@ -118,7 +118,8 @@ export function AssistantPanel() {
             aria-hidden="true"
             className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-cream/60 md:hidden"
           />
-          <header className="flex shrink-0 items-start gap-3 border-b-2 border-ink bg-ink px-4 pt-2 pb-3 text-cream md:pt-3">
+          {/* `div` y no `header`: dentro del diálogo contaría como un segundo encabezado de página. */}
+          <div className="flex shrink-0 items-start gap-3 border-b-2 border-ink bg-ink px-4 pt-2 pb-3 text-cream md:pt-3">
             <div className="min-w-0 flex-1">
               <DialogPrimitive.Title className="flex items-center gap-2 font-display text-2xl font-bold text-cream">
                 <Sparkles aria-hidden="true" className="size-6 shrink-0 text-lime" />
@@ -137,7 +138,7 @@ export function AssistantPanel() {
                 <X aria-hidden="true" className="size-5" />
               </button>
             </DialogPrimitive.Close>
-          </header>
+          </div>
 
           {visitor ? (
             <VisitorInvite onNavigate={() => setOpen(false)} />

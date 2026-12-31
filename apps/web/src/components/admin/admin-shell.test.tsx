@@ -27,6 +27,7 @@ it('rn27 restringe el panel a administradores, quita la cabecera repetida y alin
   );
   expect(screen.queryByText('Datos administrativos')).toBeNull();
   expect(screen.getByText('No tenés acceso a la administración.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
   state.role = 'admin';
   state.name = 'Ana';
   view.rerender(

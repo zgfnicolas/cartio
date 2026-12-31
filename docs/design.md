@@ -148,13 +148,21 @@ El botón de Cartio es una pieza de cartón: borde de tinta, sombra dura, sube a
 - Ícono de lucide a 20px a la izquierda del texto, separado `space-2`. Nunca un botón solo con ícono sin `aria-label`.
 - En shadcn/ui: variante `default` = Primario, `secondary` = Secundario, `destructive` = Destructivo; agregar la variante `blue`.
 
+### Accesibilidad (RNF-05)
+
+- El primer Tab de la app es "Saltar al contenido" (`SkipLink`, en `AppShell`): solo se ve con foco y lleva al `main`.
+- Cada pantalla tiene un solo `h1`, también cargando y con error, sin saltos de nivel; cada `nav` tiene un nombre distinto.
+- Todo control mide 44 px o más. Se exceptúan los enlaces dentro de un texto y los créditos del mapa (WCAG 2.5.8).
+- El nombre accesible de un botón incluye su texto visible (WCAG 2.5.3): sin `aria-label` que repita o recorte una tarjeta con título y descripción.
+- `npm run test:e2e -w apps/web` lo revisa en Chrome con axe. No reemplaza probar con un lector de pantalla.
+
 ### Badges y chips
 
 Badges y chips marcan tipo de comercio, estado, etiquetas de productos y filtros; siempre con borde de tinta y texto corto.
 
 - **Badge** (`caption`, radio `radius-sm`): tipo de comercio en `paper`, etiquetas de producto (SIN TACC, vegano) en `sunken`. "Abierto" lleva un punto `success`; "Cerrado" va en `ink-muted` con el candado `Lock`, que la variante `closed` rinde sola como la variante `open` rinde su punto.
 - **Íconos de badges y chips**: todo ícono es decorativo (`aria-hidden`) y va a la izquierda del texto; nunca reemplaza al texto. En chips miden **16px** (lo impone `Chip` con `[&_svg]:size-4`) y en badges **14px** (`size-3.5`, lo impone `Badge`): el texto del badge es `caption` de 12px y un ícono más grande lo desproporciona. Los íconos de tipo de comercio salen de un único mapa `MERCHANT_TYPE_ICONS` en `src/lib/merchant-labels.ts`, `satisfies Record<MerchantType, LucideIcon>` para que un tipo nuevo sin ícono no compile: `restaurant` → `UtensilsCrossed`, `cafe` → `Coffee`, `ice_cream_shop` → `IceCreamCone`, `fast_food` → `Hamburger`, `bakery` → `Croissant`. "Nuevo" (del comercio y del producto público, RN-14) lleva `BadgePlus`; en el editor de menú del dueño, el badge temporal `"Nuevo"` (`bg-blue-soft`, sin ícono) marca únicamente el producto recién creado en sesión. El texto "Tipo · distancia" y el renglón del precio de la tarjeta no llevan ícono porque no son chip ni badge. En la ficha, el estado cerrado de la línea de horarios lleva el candado en lugar de un punto gris; el abierto conserva el punto `success`.
-- **Chip de filtro** (`label`, radio `radius-full`, `shadow-sm`): `paper` sin seleccionar, `blue-soft` seleccionado. Toda el área es tocable, mínimo 36px de alto con 8px de margen alrededor.
+- **Chip de filtro** (`label`, radio `radius-full`, `shadow-sm`): `paper` sin seleccionar, `blue-soft` seleccionado. Toda el área es tocable, mínimo 44px de alto (RNF-05) con 8px de margen alrededor.
 - **Chip quitable**: un filtro ya aplicado, en `blue-soft` con "✕" al final ("Heladería ✕"). Tocarlo lo quita.
 - **Recompensa**: la variante `reward` usa `lime` para la recompensa destacada activa de una tarjeta y para "Recompensa lista" cuando el cliente ya puede canjear. La recompensa destacada no significa que el cliente tenga sellos suficientes.
 - Máximo tres badges por tarjeta; si hay más, se muestran en la ficha.

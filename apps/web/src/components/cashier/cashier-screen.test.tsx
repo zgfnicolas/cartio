@@ -129,17 +129,17 @@ it('muestra cabecera operativa y 3 tarjetas táctiles para empleado sin Ir al pa
   expect(screen.getByRole('link', { name: 'Cambiar de comercio' }).getAttribute('href')).toBe(
     '/caja',
   );
-  const charge = screen.getByRole('button', { name: 'Cobrar con sello' });
-  const scan = screen.getByRole('button', { name: 'Escanear QR del cliente' });
-  const redeem = screen.getByRole('button', { name: 'Entregar canje con código' });
+  const charge = screen.getByRole('button', { name: /^Cobrar con sello/ });
+  const scan = screen.getByRole('button', { name: /^Escanear QR del cliente/ });
+  const redeem = screen.getByRole('button', { name: /^Entregar canje con código/ });
   expect(charge.classList).toContain('bg-orange');
   expect(scan.classList).toContain('bg-paper');
   expect(redeem.classList).toContain('bg-paper');
+  // WCAG 2.5.3: el nombre accesible es el texto visible, así que incluye la descripción.
   for (const btn of [charge, scan, redeem]) {
-    const descId = btn.getAttribute('aria-describedby');
-    expect(descId).toBeTruthy();
-    expect(document.getElementById(descId!)?.textContent?.trim()).toBeTruthy();
+    expect(btn.getAttribute('aria-label')).toBeNull();
   }
+  expect(charge.textContent).toContain('QR rotativo');
   await expectNoAxeViolations(container);
 });
 
@@ -164,7 +164,8 @@ it('muestra Ir al panel en mostrador activo cuando el usuario es dueño (#423)',
 it('rn24 bloquea el escaneo al entrar directamente en un comercio desactivado', async () => {
   setup(inactiveId);
   expect(await screen.findByText('Este comercio está desactivado.')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Escanear QR del cliente' })).toBeNull();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Escanear QR del cliente/ })).toBeNull();
 });
 
 it('rn22 pide verificar el email sin consultar ni abrir la cámara', async () => {
@@ -190,7 +191,7 @@ it('rn01 previsualiza una sola vez, muestra el nombre de pila y confirma con ide
   });
   server.use(http.post(apiUrl(`${visits}/preview`), preview), http.post(apiUrl(visits), confirm));
   const { user, container } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   expect(await screen.findByRole('heading', { name: 'Ana' })).toBeTruthy();
   expect(container.querySelector('[data-slot="avatar-initial"]')?.textContent).toBe('A');
@@ -212,7 +213,7 @@ it.each([
 ] as const)('muestra el mensaje de caja para %s %s', async (status, code, title) => {
   server.use(http.post(apiUrl(`${visits}/preview`), () => problem(status, code)));
   const { user } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
 });
@@ -230,7 +231,7 @@ it.each([
     }),
   );
   const { user } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   await user.click(await screen.findByRole('button', { name: 'Confirmar visita' }));
   await screen.findByText('No pudimos comprobar el resultado. Reintentá la confirmación.');
@@ -244,7 +245,7 @@ it('mantiene la confirmación en curso si fallan los refrescos de perfil y membr
   server.use(http.post(apiUrl(`${visits}/preview`), () => HttpResponse.json({ firstName: 'Ana' })));
   const confirm = heldPost(visits, () => HttpResponse.json(savedVisit, { status: 201 }));
   const { user, tab } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   await user.click(await screen.findByRole('button', { name: 'Confirmar visita' }));
   await waitFor(() => expect(confirm.handler).toHaveBeenCalledOnce());
@@ -271,7 +272,7 @@ it.each([
     http.post(apiUrl(visits), () => problem(404, 'not_found')),
   );
   const { user } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   const confirm = await screen.findByRole('button', { name: 'Confirmar visita' });
   const updatedMemberships = vi.fn(() => HttpResponse.json({ items }));
@@ -279,7 +280,7 @@ it.each([
   await user.click(confirm);
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(updatedMemberships).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('button', { name: 'Escanear QR del cliente' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Escanear QR del cliente/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Escanear otra vez' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Confirmar visita' })).toBeNull();
 });
@@ -291,7 +292,7 @@ it('no encola una confirmación sin conexión y vuelve a pedir confirmación al 
     http.post(apiUrl(visits), confirm),
   );
   const { user, tab } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Leer QR de prueba' }));
   const confirmButton = await screen.findByRole('button', { name: 'Confirmar visita' });
   act(() => onlineManager.setOnline(false));
@@ -312,11 +313,11 @@ it('no encola una confirmación sin conexión y vuelve a pedir confirmación al 
 
 it('permite volver al inicio cuando se deniega el permiso de cámara', async () => {
   const { user } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Escanear QR del cliente' }));
+  await user.click(await screen.findByRole('button', { name: /^Escanear QR del cliente/ }));
   await user.click(screen.getByRole('button', { name: 'Simular cámara denegada' }));
   await screen.findByRole('heading', { name: 'No pudimos abrir la cámara' });
   await user.click(screen.getByRole('button', { name: 'Volver al inicio' }));
-  expect(screen.getByRole('button', { name: 'Escanear QR del cliente' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Escanear QR del cliente/ })).toBeTruthy();
 });
 
 it('no emite el QR del comercio hasta tocar "Cobrar con sello"', async () => {
@@ -328,7 +329,7 @@ it('no emite el QR del comercio hasta tocar "Cobrar con sello"', async () => {
   );
   server.use(http.post(apiUrl(merchantQrPath), issueQr));
   setup(merchantId);
-  expect(await screen.findByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /^Cobrar con sello/ })).toBeTruthy();
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
   expect(issueQr).not.toHaveBeenCalled();
 });
@@ -359,7 +360,7 @@ it('rn03 muestra el QR del comercio, cuenta regresiva, renueva a los 30 s y pasa
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
 
-  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(await screen.findByRole('button', { name: /^Cobrar con sello/ }));
   const heading = await screen.findByRole('heading', { name: 'Que el cliente escanee este QR' });
   expect(document.activeElement).toBe(heading);
   const firstSvg = await screen.findByLabelText('QR del comercio, de un solo uso');
@@ -405,7 +406,7 @@ it('rn01 y rn03 pasa a "Sello sumado" cuando el cliente escanea, detiene el poll
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
 
-  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(await screen.findByRole('button', { name: /^Cobrar con sello/ }));
   await screen.findByLabelText('QR del comercio, de un solo uso');
 
   await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_POLL_MS));
@@ -417,7 +418,7 @@ it('rn01 y rn03 pasa a "Sello sumado" cuando el cliente escanea, detiene el poll
   expect(polls).toBe(pollsAtUsed);
 
   await user.click(screen.getByRole('button', { name: 'Listo, siguiente cliente' }));
-  expect(screen.getByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Cobrar con sello/ })).toBeTruthy();
 
   vi.useRealTimers();
   await expectNoAxeViolations(container);
@@ -447,10 +448,10 @@ it('permite cancelar "Cobrar con sello" y detiene el polling', async () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
 
-  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(await screen.findByRole('button', { name: /^Cobrar con sello/ }));
   await screen.findByLabelText('QR del comercio, de un solo uso');
   await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-  expect(screen.getByRole('button', { name: 'Cobrar con sello' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Cobrar con sello/ })).toBeTruthy();
 
   const pollsAtCancel = polls;
   await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_POLL_MS * 3));
@@ -477,7 +478,7 @@ it('rn03 maneja error 503 al emitir y estado expired ocultando el QR hasta regen
     ),
   );
   const { user } = setup(merchantId);
-  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(await screen.findByRole('button', { name: /^Cobrar con sello/ }));
   expect(await screen.findByText('No pudimos generar el QR')).toBeTruthy();
   expect(screen.getByText('El servicio de QR no está disponible')).toBeTruthy();
 
@@ -517,7 +518,7 @@ it('rn03 ante fallo de renovación a los 30 s avisa y a los 60 s oculta el QR ve
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
 
-  await user.click(await screen.findByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(await screen.findByRole('button', { name: /^Cobrar con sello/ }));
   await screen.findByLabelText('QR del comercio, de un solo uso');
 
   await act(() => vi.advanceTimersByTimeAsync(MERCHANT_QR_REFRESH_MS));
@@ -541,7 +542,7 @@ it('rn03 ante fallo de renovación a los 30 s avisa y a los 60 s oculta el QR ve
 
 it('muestra aviso sin conexión al emitir y aviso si falla el polling con QR activo', async () => {
   const { user } = setup(merchantId);
-  const chargeButton = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  const chargeButton = await screen.findByRole('button', { name: /^Cobrar con sello/ });
   act(() => onlineManager.setOnline(false));
   await user.click(chargeButton);
   expect(
@@ -559,7 +560,7 @@ it('muestra aviso sin conexión al emitir y aviso si falla el polling con QR act
     ),
     http.get(apiUrl(`${merchantQrPath}/:jti`), () => problem(500, 'internal_error')),
   );
-  await user.click(screen.getByRole('button', { name: 'Cobrar con sello' }));
+  await user.click(screen.getByRole('button', { name: /^Cobrar con sello/ }));
   expect(await screen.findByLabelText('QR del comercio, de un solo uso')).toBeTruthy();
   expect(
     await screen.findByText('No pudimos comprobar si ya escanearon. Seguimos intentando…'),
@@ -569,7 +570,7 @@ it('muestra aviso sin conexión al emitir y aviso si falla el polling con QR act
 it('rn21 y rn24 bloquea la caja si pierde acceso al emitir o durante el polling', async () => {
   server.use(http.post(apiUrl(merchantQrPath), () => problem(404, 'not_found')));
   const first = setup(merchantId);
-  const chargeButton = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  const chargeButton = await screen.findByRole('button', { name: /^Cobrar con sello/ });
   const updatedMemberships = vi.fn(() => HttpResponse.json({ items: [inactive] }));
   server.use(http.get(apiUrl(membershipsPath), updatedMemberships));
   await first.user.click(chargeButton);
@@ -587,7 +588,7 @@ it('rn21 y rn24 bloquea la caja si pierde acceso al emitir o durante el polling'
     http.get(apiUrl(`${merchantQrPath}/:jti`), () => problem(403, 'forbidden')),
   );
   const second = setup(merchantId);
-  const secondCharge = await screen.findByRole('button', { name: 'Cobrar con sello' });
+  const secondCharge = await screen.findByRole('button', { name: /^Cobrar con sello/ });
   const secondMemberships = vi.fn(() => HttpResponse.json({ items: [inactive] }));
   server.use(http.get(apiUrl(membershipsPath), secondMemberships));
   await second.user.click(secondCharge);

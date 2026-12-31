@@ -16,7 +16,7 @@ npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto 
 npm run test:api:unit   # unitarios de apps/api sin Docker
 npm run mail:preview -w apps/api   # escribe cada plantilla de mail en una carpeta temporal para verla en el navegador
 npm run test:web:changed # tests de apps/web afectados por cambios respecto a origin/develop
-npm run test:e2e -w apps/web   # Playwright con el Chrome instalado y la API simulada; correlo si tocás el layout de pantallas públicas
+npm run test:e2e -w apps/web   # Playwright con el Chrome instalado y la API simulada; correlo si tocás el layout o el marcado de una pantalla, pública o con sesión
 npm run typecheck       # tipos
 npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)
 npm run format:changed  # Prettier solo en archivos cambiados respecto a origin/develop

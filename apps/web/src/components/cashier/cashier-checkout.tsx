@@ -4,7 +4,7 @@ import { checkoutQrRequestSchema } from '@cartio/shared';
 import { onlineManager } from '@tanstack/react-query';
 import { Check, Gift, QrCode, ScanLine } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { UserAvatar } from '@/components/profile/user-avatar';
 import { ResultScreen } from '@/components/result-screen';
 import { CameraViewport } from '@/components/stamps/camera-viewport';
@@ -110,9 +110,6 @@ export function CashierCheckout({
   onOpenRedemptions,
 }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'start' });
-  const chargeDescId = useId();
-  const scanDescId = useId();
-  const redeemDescId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const operation = useRef<AbortController | null>(null);
   const acceptedScan = useRef(false);
@@ -231,8 +228,6 @@ export function CashierCheckout({
           {/* RN-03: QR rotativo de un solo uso con vencimiento a los 60 s. */}
           <button
             type="button"
-            aria-label="Cobrar con sello"
-            aria-describedby={chargeDescId}
             onClick={() => setStep({ kind: 'charge' })}
             className="flex min-h-28 w-full items-start gap-4 rounded-md border-2 border-ink bg-orange p-5 text-left text-ink shadow-md motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
           >
@@ -241,7 +236,7 @@ export function CashierCheckout({
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="font-display text-xl font-extrabold">Cobrar con sello</span>
-              <span id={chargeDescId} className="font-sans text-sm text-ink">
+              <span className="font-sans text-sm text-ink">
                 Mostrá el QR rotativo (60 s) para que el cliente lo escanee desde su celular.
               </span>
             </span>
@@ -251,8 +246,6 @@ export function CashierCheckout({
             {/* RN-01: la visita se valida en el servidor antes de sumar el sello. */}
             <button
               type="button"
-              aria-label="Escanear QR del cliente"
-              aria-describedby={scanDescId}
               onClick={openCamera}
               className="flex min-h-32 w-full flex-col items-start gap-3 rounded-md border-2 border-ink bg-paper p-4 text-left text-ink shadow-md motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
@@ -261,7 +254,7 @@ export function CashierCheckout({
               </span>
               <span className="flex flex-col gap-1">
                 <span className="font-display text-lg font-extrabold">Escanear QR del cliente</span>
-                <span id={scanDescId} className="font-sans text-sm text-ink-muted">
+                <span className="font-sans text-sm text-ink-muted">
                   Abrí la cámara para validar el QR del cliente y confirmar su visita.
                 </span>
               </span>
@@ -270,8 +263,6 @@ export function CashierCheckout({
             {/* RN-07: entrega de canje en dos pasos con código de 6 dígitos y pendientes solo lectura. */}
             <button
               type="button"
-              aria-label="Entregar canje con código"
-              aria-describedby={redeemDescId}
               onClick={onOpenRedemptions}
               className="flex min-h-32 w-full flex-col items-start gap-3 rounded-md border-2 border-ink bg-paper p-4 text-left text-ink shadow-md motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-y-0.5 hover:shadow-lg active:translate-x-0.5 active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
@@ -282,7 +273,7 @@ export function CashierCheckout({
                 <span className="font-display text-lg font-extrabold">
                   Entregar canje con código
                 </span>
-                <span id={redeemDescId} className="font-sans text-sm text-ink-muted">
+                <span className="font-sans text-sm text-ink-muted">
                   Ingresá el código de 6 dígitos o revisá los canjes pendientes.
                 </span>
               </span>

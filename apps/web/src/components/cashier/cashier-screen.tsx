@@ -73,6 +73,7 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
       >
         {user.isError && (!profile || accessDenied(user.error)) ? (
           <>
+            <h1 className="font-display text-2xl font-extrabold">Modo caja</h1>
             <Banner tone="error" title="No pudimos cargar tu sesión." />
             <Button size="cashier" onClick={() => void user.refetch()}>
               Reintentar
@@ -80,20 +81,24 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
           </>
         ) : !profile || (canOperate && memberships.isPending) ? (
           <div role="status" aria-busy="true">
-            <span className="sr-only">Cargando Modo caja…</span>
+            <h1 className="sr-only">Cargando Modo caja…</h1>
             <Skeleton className="h-24 w-full" />
           </div>
         ) : !canOperate ? (
-          <Banner
-            tone="warning"
-            title={
-              profile.role === 'admin'
-                ? 'Esta cuenta no puede operar en caja.'
-                : 'Verificá tu email para usar el Modo caja.'
-            }
-          />
+          <>
+            <h1 className="font-display text-2xl font-extrabold">Modo caja</h1>
+            <Banner
+              tone="warning"
+              title={
+                profile.role === 'admin'
+                  ? 'Esta cuenta no puede operar en caja.'
+                  : 'Verificá tu email para usar el Modo caja.'
+              }
+            />
+          </>
         ) : memberships.isError && (!memberships.data || accessDenied(memberships.error)) ? (
           <>
+            <h1 className="font-display text-2xl font-extrabold">Modo caja</h1>
             <Banner tone="error" title="No pudimos cargar tus comercios." />
             <Button size="cashier" onClick={() => void memberships.refetch()}>
               Reintentar
@@ -102,6 +107,7 @@ export function CashierScreen({ merchantId, Scanner }: Props) {
         ) : merchantId !== undefined ? (
           !selected?.active ? (
             <>
+              <h1 className="font-display text-2xl font-extrabold">Modo caja</h1>
               <Banner
                 tone="warning"
                 title={

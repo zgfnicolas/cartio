@@ -83,7 +83,7 @@ export function StampsAndRedemptionsSection() {
           {STAMP_STEPS.map(({ number, title, description, icon: Icon }) => (
             <li key={number} className="flex flex-col gap-3 md:px-6 md:first:pl-0 md:last:pr-0">
               <div className="flex items-center gap-3">
-                <span className="font-mono text-4xl leading-none font-extrabold text-orange tabular-nums">
+                <span className="font-mono text-4xl leading-none font-extrabold text-ink tabular-nums">
                   {number}
                 </span>
                 <span

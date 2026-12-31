@@ -41,7 +41,7 @@ describe('RequireSession', () => {
     await waitFor(() => expect(handler).toHaveBeenCalled());
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    screen.getByText('Cargando…');
+    screen.getByRole('heading', { level: 1, name: 'Cargando…' });
     expect(screen.queryByText('datos del usuario')).toBeNull();
     await expectNoAxeViolations(container);
     expect(router.replace).not.toHaveBeenCalled();

@@ -16,7 +16,7 @@ export type AppFooterProps = {
 };
 
 const baseLinkClass =
-  'inline-flex min-h-11 items-center font-sans font-medium transition-colors hover:text-lime hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime';
+  'inline-flex min-h-11 min-w-11 items-center font-sans font-medium transition-colors hover:text-lime hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime';
 
 function FooterLinkItem({ link, compact = false }: { link: FooterLink; compact?: boolean }) {
   const sizeClass = compact ? 'text-xs' : 'text-sm';
