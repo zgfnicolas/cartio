@@ -79,6 +79,7 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
     requestGpsLocation,
     clearArea,
     restoreAreaDialogFocus,
+    notifyAreaApplied,
   } = useSharedUserLocation();
 
   const defaultCenter = useMemo(
@@ -106,9 +107,10 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!awaitingGps) return;
     if (gps.state.status === 'ready') {
+      notifyAreaApplied();
       onClose();
     }
-  }, [awaitingGps, gps.state.status, onClose]);
+  }, [awaitingGps, gps.state.status, notifyAreaApplied, onClose]);
 
   const previewSummary = useMemo(
     () =>
@@ -160,6 +162,7 @@ function AreaSelectorDialogBody({ onClose }: { onClose: () => void }) {
     } else {
       selectMapArea(draftCenter, draftRadius);
     }
+    notifyAreaApplied();
     onClose();
   };
 

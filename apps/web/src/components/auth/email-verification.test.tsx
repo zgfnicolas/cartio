@@ -113,7 +113,9 @@ describe('/verificar-email', screenTimeout, () => {
     expect(bodies).toEqual([{ token: validToken, newPassword: 'una-clave-larga' }]);
     expect(logins).toEqual([{ email: 'juan@example.test', password: 'una-clave-larga' }]);
     expect(document.activeElement).toBe(heading);
-    expect(screen.getByRole('link', { name: 'Ir a los comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Ir a los comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     expect(tab.session.getAccessToken()).not.toBe('token-viejo');
     expect(tab.session.getAccessToken()).not.toBeNull();
     await expectNoAxeViolations(container);

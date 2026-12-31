@@ -153,11 +153,11 @@ describe('MerchantCard', () => {
     const { container, rerender } = render(
       <MerchantCard
         merchant={{ ...baseMerchant, featuredReward: { name: 'Espresso', stampCost: 1 } }}
-        titleAs="h3"
+        titleAs="h4"
       />,
     );
 
-    screen.getByRole('heading', { level: 3, name: 'Café Sur' });
+    screen.getByRole('heading', { level: 4, name: 'Café Sur' });
     const singularBadge = screen.getByText('1 sello · Espresso').closest('[data-slot="badge"]');
     expect(singularBadge?.className).toContain('bg-lime');
     expect(singularBadge?.querySelector('svg.lucide-gift')).not.toBeNull();

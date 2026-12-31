@@ -69,13 +69,13 @@ export const clientDestinations = [
   {
     id: 'merchants',
     label: 'Comercios',
-    href: routes.home,
+    href: routes.merchants,
     icon: Store,
     placement: 'both',
     // El admin también ve el listado: es el directorio público (RN-27 no lo excluye).
     audience: ['visitor', 'customer', 'admin'],
     ready: true,
-    prefixes: ['/comercios'],
+    prefixes: [routes.menuItems],
   },
   {
     id: 'stamp-cards',
@@ -209,16 +209,16 @@ export type TopNavItem = {
 export const VISITOR_LANDING_SECTIONS = [
   { id: 'section-explore', label: 'Explorar', href: '/#explorar', sectionId: 'explorar' },
   {
-    id: 'section-how-it-works',
-    label: 'Sellos y canjes',
-    href: '/#como-funciona',
-    sectionId: 'como-funciona',
-  },
-  {
     id: 'section-top-rated',
     label: 'Mejor puntuados',
     href: '/#mejor-puntuados',
     sectionId: 'mejor-puntuados',
+  },
+  {
+    id: 'section-how-it-works',
+    label: 'Sellos y canjes',
+    href: '/#como-funciona',
+    sectionId: 'como-funciona',
   },
   { id: 'section-roles', label: 'Roles', href: '/#roles', sectionId: 'roles' },
 ] as const;
@@ -247,9 +247,9 @@ export function topNavigationFor({
   const merchantsItem: TopNavItem = {
     id: 'merchants',
     label: 'Comercios',
-    href: routes.home,
+    href: routes.merchants,
     icon: Store,
-    current: isCurrent(pathname, { href: routes.home, prefixes: ['/comercios'] }),
+    current: isCurrent(pathname, { href: routes.merchants, prefixes: [routes.menuItems] }),
     kind: 'primary',
   };
 

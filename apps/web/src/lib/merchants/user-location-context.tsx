@@ -42,7 +42,12 @@ export type SharedUserLocationValue = {
   areaSummary: ApproximateAreaSummary;
   areaDialogOpen: boolean;
   setAreaDialogOpen: (open: boolean) => void;
-  openAreaSelector: (options?: { onClosed?: (() => void) | undefined }) => void;
+  openAreaSelector: (options?: {
+    onClosed?: (() => void) | undefined;
+    /** Se llama cuando la persona confirma un área (zona, mapa o GPS), no al descartar. */
+    onApplied?: (() => void) | undefined;
+  }) => void;
+  notifyAreaApplied: () => void;
   restoreAreaDialogFocus: () => void;
   requestGpsLocation: (radiusOverride?: number) => void;
   selectZone: (zoneSlug: string, radiusMeters?: number) => void;
@@ -81,6 +86,7 @@ export function UserLocationProvider({
   const [areaDialogOpen, setAreaDialogOpen] = useState(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const onDialogClosedRef = useRef<(() => void) | undefined>(undefined);
+  const onAreaAppliedRef = useRef<(() => void) | undefined>(undefined);
 
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [sessionTracker, setSessionTracker] = useState<{
@@ -138,6 +144,7 @@ export function UserLocationProvider({
     prevEpochRef.current = sessionEpoch;
     returnFocusRef.current = null;
     onDialogClosedRef.current = undefined;
+    onAreaAppliedRef.current = undefined;
     gpsClearLocation();
   }, [sessionEpoch, gpsClearLocation]);
 
@@ -199,11 +206,18 @@ export function UserLocationProvider({
     setCustomRadiusMeters(radiusMeters);
   }, []);
 
-  const openAreaSelector = useCallback((options?: { onClosed?: (() => void) | undefined }) => {
+  const openAreaSelector = useCallback<SharedUserLocationValue['openAreaSelector']>((options) => {
     returnFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     onDialogClosedRef.current = options?.onClosed;
+    onAreaAppliedRef.current = options?.onApplied;
     setAreaDialogOpen(true);
+  }, []);
+
+  const notifyAreaApplied = useCallback(() => {
+    const onApplied = onAreaAppliedRef.current;
+    onAreaAppliedRef.current = undefined;
+    onApplied?.();
   }, []);
 
   const restoreAreaDialogFocus = useCallback(() => {
@@ -264,6 +278,7 @@ export function UserLocationProvider({
       setAreaDialogOpen,
       openAreaSelector,
       restoreAreaDialogFocus,
+      notifyAreaApplied,
       requestGpsLocation,
       selectZone,
       selectMapArea,
@@ -281,6 +296,7 @@ export function UserLocationProvider({
       setAreaDialogOpen,
       openAreaSelector,
       restoreAreaDialogFocus,
+      notifyAreaApplied,
       requestGpsLocation,
       selectZone,
       selectMapArea,

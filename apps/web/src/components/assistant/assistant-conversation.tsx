@@ -347,7 +347,7 @@ function TurnView({
               <>
                 <p>No te voy a recomendar lugares que no están en el sistema.</p>
                 <StarterQuestions onUse={onUseQuestion} />
-                <Link href={routes.home} className={textLink} onClick={onNavigate}>
+                <Link href={routes.merchants} className={textLink} onClick={onNavigate}>
                   Buscar con filtros
                 </Link>
               </>
@@ -368,7 +368,7 @@ function TurnView({
                 </Button>
               )}
               <Button asChild variant="secondary">
-                <Link href={routes.home} onClick={onNavigate}>
+                <Link href={routes.merchants} onClick={onNavigate}>
                   Ver comercios
                 </Link>
               </Button>
@@ -554,7 +554,7 @@ export function AssistantConversation({
 
         {profile && profile.role !== 'customer' && (
           <Banner tone="neutral" announce={false} title="El asistente es para Clientes.">
-            <Link href={routes.home} className={textLink} onClick={onNavigate}>
+            <Link href={routes.merchants} className={textLink} onClick={onNavigate}>
               Ver comercios
             </Link>
           </Banner>

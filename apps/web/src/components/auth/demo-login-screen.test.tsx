@@ -64,7 +64,9 @@ describe('/demo', screenTimeout, () => {
     expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
       '/ingresar',
     );
-    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     await expectNoAxeViolations(container);
 
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'false');

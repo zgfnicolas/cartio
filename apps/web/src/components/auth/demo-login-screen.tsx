@@ -102,7 +102,7 @@ export function DemoLoginScreen() {
               <Link href={routes.login}>Iniciar sesión</Link>
             </Button>
             <Button asChild variant="secondary" className="flex-1">
-              <Link href={routes.home}>Ver comercios</Link>
+              <Link href={routes.merchants}>Ver comercios</Link>
             </Button>
           </div>
         </Card>

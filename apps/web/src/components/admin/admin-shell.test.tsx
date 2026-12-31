@@ -5,7 +5,10 @@ import { expectNoAxeViolations } from '../../../test/axe';
 import { AdminShell } from './admin-shell';
 
 const state = vi.hoisted(() => ({ role: 'customer', name: 'Ana' }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/admin/comercios' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/admin/comercios',
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock('@/lib/auth/use-current-user', () => ({
   useCurrentUser: () => ({ isError: false, data: { role: state.role, name: state.name } }),
 }));

@@ -129,7 +129,8 @@ describe('navigationFor', () => {
   });
 
   it.each([
-    ['/', 'merchants'],
+    ['/comercios', 'merchants'],
+    ['/platos', 'merchants'],
     ['/comercios/cafe-anden', 'merchants'],
     ['/mis-sellos', 'stamp-cards'],
   ])('en %s marca %s como actual', (pathname, id) => {
@@ -222,8 +223,8 @@ describe('topNavigationFor', () => {
     const items = topNavigationFor({ status: 'visitor', role: undefined, pathname: '/' });
     expect(items.map((item) => [item.href, item.sectionId])).toEqual([
       ['/#explorar', 'explorar'],
-      ['/#como-funciona', 'como-funciona'],
       ['/#mejor-puntuados', 'mejor-puntuados'],
+      ['/#como-funciona', 'como-funciona'],
       ['/#roles', 'roles'],
     ]);
   });

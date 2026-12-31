@@ -13,7 +13,10 @@ import { AppShell } from '@/components/navigation/app-shell';
 
 import { resendCooldownMs } from '@/lib/auth/use-resend-verification';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 beforeEach(() => {
   server.use(

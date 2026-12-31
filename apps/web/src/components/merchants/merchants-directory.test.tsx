@@ -100,7 +100,6 @@ function renderDirectory(tab: Tab = createTab()) {
   };
 }
 
-const originalObserver = globalThis.IntersectionObserver;
 const originalGeolocationDescriptor = Object.getOwnPropertyDescriptor(
   Navigator.prototype,
   'geolocation',
@@ -165,7 +164,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  globalThis.IntersectionObserver = originalObserver;
   if (originalGeolocationDescriptor) {
     Object.defineProperty(navigator, 'geolocation', originalGeolocationDescriptor);
   } else {
@@ -204,30 +202,9 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await screen.findByText('Café Sur');
   });
 
-  it('restaura los filtros desde la URL, pagina al llegar al final y pasa axe', async () => {
+  it('restaura los filtros desde la URL, pagina con "Cargar más" y pasa axe', async () => {
     currentSearch = 'type=cafe&openNow=true';
     const seenQueries: string[] = [];
-    let triggerIntersect: (() => void) | undefined;
-
-    globalThis.IntersectionObserver = class {
-      private callback: IntersectionObserverCallback;
-      constructor(callback: IntersectionObserverCallback) {
-        this.callback = callback;
-      }
-      observe() {
-        triggerIntersect = () =>
-          this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this);
-      }
-      disconnect() {}
-      unobserve() {}
-      takeRecords() {
-        return [];
-      }
-      root = null;
-      rootMargin = '';
-      scrollMargin = '';
-      thresholds = [];
-    };
 
     server.use(
       http.get('*/api/v1/merchants', ({ request }) => {
@@ -250,9 +227,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     // La API no da el total: con más páginas, el resumen dice "Más de N".
     screen.getByText('Más de 1 comercio · ordenados por puntuación');
 
-    act(() => {
-      triggerIntersect?.();
-    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cargar más' }));
 
     await screen.findByText('Panadería Sol');
     screen.getByText('Café Sur');
@@ -281,7 +256,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await screen.findByText('Panadería Sol');
     await user.click(screen.getByRole('button', { name: 'Abierto ahora' }));
 
-    expect(pushMock).toHaveBeenCalledWith('/?openNow=true', { scroll: false });
+    expect(pushMock).toHaveBeenCalledWith('/comercios?openNow=true', { scroll: false });
     rerenderDirectory();
 
     await waitFor(() => expect(seenQueries).toEqual(['', '?openNow=true']));
@@ -304,7 +279,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     screen.getByText(/La puntuación mínima deja afuera a los comercios "Nuevo"/);
     const clearButtons = screen.getAllByRole('button', { name: 'Limpiar filtros' });
     await user.click(clearButtons[clearButtons.length - 1]!);
-    expect(pushMock).toHaveBeenCalledWith('/', { scroll: false });
+    expect(pushMock).toHaveBeenCalledWith('/comercios', { scroll: false });
 
     await expectNoAxeViolations(container);
   });
@@ -760,7 +735,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(listTab.getAttribute('aria-selected')).toBe('true');
 
     await user.click(mapTab);
-    expect(pushMock).toHaveBeenCalledWith('/?type=cafe&view=map', { scroll: false });
+    expect(pushMock).toHaveBeenCalledWith('/comercios?type=cafe&view=map', { scroll: false });
     rerenderDirectory();
 
     const mapSection = await screen.findByRole('region', { name: 'Mapa de comercios' });
@@ -768,7 +743,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await expectNoAxeViolations(container);
 
     await user.click(screen.getByRole('tab', { name: 'Lista' }));
-    expect(pushMock).toHaveBeenCalledWith('/?type=cafe', { scroll: false });
+    expect(pushMock).toHaveBeenCalledWith('/comercios?type=cafe', { scroll: false });
     rerenderDirectory();
     await screen.findByText('Café Sur');
   });
@@ -799,7 +774,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     await user.click(screen.getByRole('button', { name: 'Activar ubicación' }));
 
     await user.click(screen.getByRole('tab', { name: 'Lista' }));
-    expect(pushMock).toHaveBeenLastCalledWith('/?type=cafe', { scroll: false });
+    expect(pushMock).toHaveBeenLastCalledWith('/comercios?type=cafe', { scroll: false });
   });
 
   it('hu03 ofrece el selector Lista | Mapa en el encabezado sin partir la pantalla y cambia de vista limpiamente', async () => {
@@ -813,7 +788,7 @@ describe('MerchantsDirectory', screenTimeout, () => {
     expect(screen.queryByRole('region', { name: 'Mapa de comercios' })).toBeNull();
 
     await user.click(screen.getByRole('tab', { name: 'Mapa' }));
-    expect(pushMock).toHaveBeenCalledWith('/?view=map', { scroll: false });
+    expect(pushMock).toHaveBeenCalledWith('/comercios?view=map', { scroll: false });
     rerenderDirectory();
 
     await screen.findByRole('region', { name: 'Mapa de comercios' });

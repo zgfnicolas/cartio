@@ -10,10 +10,11 @@ import { routes } from '@/lib/routes';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { TopNav } from './top-nav';
 
-const navigation = vi.hoisted(() => ({ pathname: '/' }));
+const navigation = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({ push: navigation.push }),
 }));
 
 vi.mock('./area-picker-canvas', () => ({
@@ -173,6 +174,81 @@ describe('TopNav', () => {
       name: 'Zona de búsqueda: Costanera Norte · 2 km. Cambiar zona',
     });
     expect(updatedPill.classList).toContain('bg-orange-soft');
+    // RN-47: la portada no ordena por zona, así que elegirla lleva al catálogo.
+    expect(navigation.push).toHaveBeenCalledWith('/comercios');
+  });
+
+  it('en la portada, ubicarse por GPS también lleva al catálogo', async () => {
+    navigation.push.mockClear();
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) =>
+          success({ coords: { longitude: -58.83, latitude: -27.47 } } as GeolocationPosition),
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <UserLocationProvider>
+        <TopNav
+          items={baseItems}
+          account={{ kind: 'visitor', href: routes.login }}
+          user={undefined}
+        />
+      </UserLocationProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Zona de búsqueda/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Usar mi ubicación aproximada' }));
+
+    expect(navigation.push).toHaveBeenCalledWith('/comercios');
+    if (original) Object.defineProperty(navigator, 'geolocation', original);
+    else Reflect.deleteProperty(navigator, 'geolocation');
+  });
+
+  it('en la portada, cerrar el selector sin aplicar no cambia de pantalla', async () => {
+    navigation.push.mockClear();
+    const user = userEvent.setup();
+    render(
+      <UserLocationProvider>
+        <TopNav
+          items={baseItems}
+          account={{ kind: 'visitor', href: routes.login }}
+          user={undefined}
+        />
+      </UserLocationProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Zona de búsqueda/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Costanera Norte' }));
+    await user.keyboard('{Escape}');
+
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('fuera de la portada, elegir una zona no cambia de pantalla', async () => {
+    navigation.pathname = '/comercios';
+    navigation.push.mockClear();
+    const user = userEvent.setup();
+    render(
+      <UserLocationProvider>
+        <TopNav
+          items={baseItems}
+          account={{ kind: 'visitor', href: routes.login }}
+          user={undefined}
+        />
+      </UserLocationProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Zona de búsqueda/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Costanera Norte' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Aplicar zona' }));
+
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('scroll-spy marca aria-current="location" en /, limpia al salir al hero y usa Link fuera de /', () => {

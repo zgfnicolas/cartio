@@ -7,6 +7,8 @@ export { loginPath } from './auth/route-protection';
 // los mails (las arma la API); acá se reexportan junto con las demás.
 export const routes = {
   home: '/',
+  merchants: '/comercios',
+  menuItems: '/platos',
   about: '/quienes-somos',
   assistant: '/asistente',
   demo: '/demo',
