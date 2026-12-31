@@ -157,7 +157,8 @@ export function createAuthService({
         await tx.changePassword(userId, passwordHash, changedAt);
         await tx.invalidatePasswordRecoveries(userId, changedAt);
         await tx.revokeSessions(userId, changedAt);
-        return { email: account.email, name: account.name, changedAt };
+        // RN-22: la recuperación cierra todas las sesiones (`revokeSessions`, arriba).
+        return { email: account.email, name: account.name, changedAt, sessionsClosed: 'all' };
       });
     },
 
@@ -194,6 +195,11 @@ export function createAuthService({
 }
 
 /** Datos para avisar por mail que la contraseña cambió (`password_changed`, #433). */
-export type PasswordChangedRecipient = { email: string; name: string; changedAt: Date };
+export type PasswordChangedRecipient = {
+  email: string;
+  name: string;
+  changedAt: Date;
+  sessionsClosed: 'all' | 'others' | 'none';
+};
 
 export type AuthService = ReturnType<typeof createAuthService>;

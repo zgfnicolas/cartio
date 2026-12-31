@@ -10,7 +10,7 @@ import type { Mailer } from '../../lib/mail/mailer.ts';
 import { renderMail } from '../../lib/mail/templates.ts';
 import { ApiError } from '../../middlewares/problem.ts';
 import { clearSessionCookies } from './auth-cookie.ts';
-import { describeUserAgent } from './auth-user-agent.ts';
+import { describeDevice } from './auth-user-agent.ts';
 import {
   InvalidEmailVerificationError,
   InvalidPasswordRecoveryError,
@@ -61,7 +61,6 @@ export function createAuthController({
       clearSessionCookies(res);
       res.status(204).end();
       // RN-22: el aviso sale después de responder y solo si el cambio se confirmó.
-      const { browser, os } = describeUserAgent(userAgent);
       mailer.sendInBackground(
         renderMail(
           {
@@ -69,8 +68,8 @@ export function createAuthController({
             to: recipient.email,
             name: recipient.name,
             changedAt: recipient.changedAt,
-            device: browser && os ? `${browser} en ${os}` : (browser ?? os),
-            sessionsClosed: 'all',
+            device: describeDevice(userAgent),
+            sessionsClosed: recipient.sessionsClosed,
           },
           webOrigin,
           businessTimeZone ? { timeZone: businessTimeZone } : {},

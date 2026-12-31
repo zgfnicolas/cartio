@@ -14,6 +14,7 @@ npm test                # tests de scripts/ y de los workspaces; falla si no cor
 npm run lint            # ESLint + Prettier en todo el repo
 npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto a origin/develop
 npm run test:api:unit   # unitarios de apps/api sin Docker
+npm run mail:preview -w apps/api   # escribe cada plantilla de mail en una carpeta temporal para verla en el navegador
 npm run test:web:changed # tests de apps/web afectados por cambios respecto a origin/develop
 npm run typecheck       # tipos
 npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { createMailer, type MailLogger } from './mailer.ts';
+import { createMailer, DAILY_MAIL_LIMIT, HARD_MAIL_LIMIT, type MailLogger } from './mailer.ts';
 import type { Mail } from './templates.ts';
 import { MailDeliveryError, type MailMessage, type MailTransport } from './transports.ts';
 
@@ -112,11 +112,40 @@ describe('createMailer', () => {
         'email_verification',
       ],
     );
-    assert.deepEqual(logger.entries.find((entry) => entry.level === 'warn')?.fields, {
-      event: 'mail.skipped_daily_limit',
-      kind: 'registration_attempt',
-      transport: 'smtp',
-    });
+    assert.deepEqual(
+      logger.entries.filter((entry) => entry.level === 'warn').map((entry) => entry.fields),
+      [{ event: 'mail.skipped_daily_limit', kind: 'registration_attempt', transport: 'smtp' }],
+    );
+  });
+
+  it('rnf08 el tope duro corta también los mails de seguridad y deja margen sobre el plan de Mailjet', async () => {
+    const transport = fakeTransport();
+    const logger = fakeLogger();
+    const mailer = createMailer({ transport, logger, dailyLimit: 1, hardLimit: 3 });
+
+    for (const kind of [
+      'registration_attempt',
+      'password_reset',
+      'email_verification',
+      'password_changed',
+      'password_reset',
+    ] as const) {
+      mailer.sendInBackground(mail(kind));
+    }
+    await mailer.drain();
+
+    assert.deepEqual(
+      transport.sent.map((message) => message.subject),
+      ['registration_attempt', 'password_reset', 'email_verification'],
+    );
+    assert.deepEqual(
+      logger.entries.filter((entry) => entry.level === 'warn').map((entry) => entry.fields),
+      [
+        { event: 'mail.skipped_hard_limit', kind: 'password_changed', transport: 'smtp' },
+        { event: 'mail.skipped_hard_limit', kind: 'password_reset', transport: 'smtp' },
+      ],
+    );
+    assert.ok(HARD_MAIL_LIMIT > DAILY_MAIL_LIMIT && HARD_MAIL_LIMIT < 200);
   });
 
   it('drain también espera los envíos encolados mientras drena', async () => {

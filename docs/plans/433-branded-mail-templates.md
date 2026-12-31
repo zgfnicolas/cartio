@@ -47,11 +47,11 @@ Mismo orden: título, saludo, párrafos, detalles (`Etiqueta: valor`), `label: u
 | `kind` | Asunto | Texto de vista previa | Título | Contenido personalizado | Botón | Vence |
 |---|---|---|---|---|---|---|
 | `email_verification` | "Verificá tu email en Cartio" (pasa a "Te damos la bienvenida a Cartio: creá tu contraseña" en `#434`) | "Confirmá tu email para empezar a sumar sellos." | "Te damos la bienvenida a Cartio" | Nombre de pila; qué se hace con la cuenta: sumar sellos, canjear recompensas y dejar reseñas verificadas | "Verificar mi email" | 24 h |
-| `owner_welcome` | "{Comercio} ya está en Cartio" | "Creá tu contraseña para entrar al panel." | "{Comercio} ya está en Cartio" | Comercio; quedaste como dueño; próximos pasos: cargar el menú, el programa de sellos y los empleados | "Crear mi contraseña" | 24 h |
+| `owner_welcome` | "{Comercio} ya está en Cartio" | "Definí tu contraseña para entrar al panel." | "{Comercio} ya está en Cartio" | Comercio; quedaste como dueño; próximos pasos: cargar el menú, el programa de sellos y el equipo | "Definir mi contraseña" (el texto actual; pasa a "Crear mi contraseña" si se unifica con `#434`) | 24 h |
 | `password_reset` | "Elegí una contraseña nueva para Cartio" | "Pediste cambiar tu contraseña." | "Elegí una contraseña nueva" | Nombre de pila; "Si no lo pediste, ignorá este mail: tu contraseña no cambia" | "Elegir contraseña nueva" | 1 h |
-| `password_changed` (nuevo) | "Cambiaste tu contraseña de Cartio" | "Tu contraseña se cambió el {fecha}." | "Cambiaste tu contraseña" | `details`: Fecha ("31/12/2026 14:05 (hora de Argentina)"), Dispositivo ("Chrome en Android" o "Un dispositivo desconocido") y Sesiones ("Cerramos todas tus sesiones"); nota "Si no fuiste vos, recuperá tu cuenta ahora" | "Recuperar mi cuenta" (a `/recuperar-contrasena`) | — |
+| `password_changed` (nuevo) | "Cambiaste tu contraseña de Cartio" | "Tu contraseña de Cartio se cambió hace un momento." | "Cambiaste tu contraseña" | `details`: Fecha ("31/12/2026 14:05 (hora de Argentina)"), Dispositivo ("Chrome en Android" o "Un dispositivo desconocido") y Sesiones ("Cerramos todas tus sesiones"); nota "Si no fuiste vos, recuperá tu cuenta ahora" | "Recuperar mi cuenta" (a `/recuperar-contrasena`) | — |
 | `registration_attempt` | "Alguien intentó registrarse con tu email" (se mantiene el asunto actual: un test de integración de HU-01 lo exige) | "Tu cuenta sigue igual." | "Alguien intentó registrarse con tu email" | Que la cuenta sigue igual; si fuiste vos, ingresá o recuperá la contraseña | "Ingresar" (a `/ingresar`) | — |
-| `merchant_onboarding_request` | "Nueva solicitud de comercio: {Comercio}" (sin saltos de línea) | "{Comercio} quiere sumarse a Cartio." | "Nueva solicitud de comercio" | `details` con comercio, tipo, dirección, contacto, teléfono y notas | "Cargar en el panel" | — |
+| `merchant_onboarding_request` | "Nueva solicitud de comercio: {Comercio}" (sin saltos de línea) | "{Comercio} quiere sumarse a Cartio." | "Nueva solicitud de comercio" | párrafos `Etiqueta: valor` con comercio, tipo, dirección, contacto, teléfono y notas (no usa el bloque `details`, para conservar el texto que ya probaban los tests de #291) | "Cargar en el panel" | — |
 
 El texto de `email_verification` en este ticket sigue diciendo "verificar", porque el flujo todavía pide la contraseña en el enlace. El cambio de texto a "creá tu contraseña" va con `#434`.
 
@@ -65,7 +65,12 @@ El texto de `email_verification` en este ticket sigue diciendo "verificar", porq
 
 ### Tope diario (`mailer.ts`, D11)
 
-`if (sentToday >= dailyLimit && !PRIORITY_KINDS.has(mail.kind))`, con `PRIORITY_KINDS = new Set(['email_verification', 'password_reset', 'password_changed'])`. Actualizar el test del tope.
+Dos topes en `mailer.ts`:
+
+- **Tope diario (150):** `if (sentToday >= dailyLimit && !PRIORITY_KINDS.has(mail.kind))`, con `PRIORITY_KINDS = new Set(['email_verification', 'password_reset', 'password_changed'])`.
+- **Tope duro (190, agregado tras `/evaluate`):** `if (sentToday >= hardLimit)` corta todos los tipos y registra `mail.skipped_hard_limit`. Sin él, la recuperación y el aviso (que ahora pasan el tope de 150) permitirían agotar los 200 mails de Mailjet con muchas IP y emails, y la verificación de personas reales fallaría. Deja 10 mails de margen.
+
+`POST /auth/reset-password` no tiene límite de intentos a propósito: lo protege el token de un solo uso y de 256 bits, y cada envío de aviso cuenta contra el tope duro.
 
 ### Vista previa en local
 

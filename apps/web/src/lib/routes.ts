@@ -1,7 +1,5 @@
 import { webPaths } from '@cartio/shared';
 
-import { loginRoute } from './auth/route-protection';
-
 // `loginPath` vive en `route-protection.ts` para que `proxy.ts` lo use sin arrastrar `@cartio/shared`.
 export { loginPath } from './auth/route-protection';
 
@@ -11,7 +9,6 @@ export const routes = {
   home: '/',
   about: '/quienes-somos',
   assistant: '/asistente',
-  login: loginRoute,
   demo: '/demo',
   favorites: '/favoritos',
   register: '/registrarse',
@@ -28,7 +25,6 @@ export const routes = {
   ownerPanel: '/panel',
   adminMerchants: '/admin/comercios',
   adminFlags: '/admin/denuncias',
-  adminNewMerchant: '/admin/comercios/nuevo',
   merchantOnboarding: '/sumar-comercio',
   ...webPaths,
 } as const;

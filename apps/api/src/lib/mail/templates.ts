@@ -1,7 +1,5 @@
 import { webPaths, type MerchantOnboardingRequest } from '@cartio/shared';
-import { escapeHtml, renderLayout, type MailContent } from './layout.ts';
-
-export { escapeHtml };
+import { renderLayout, type MailContent } from './layout.ts';
 
 type OnboardingMerchantType = MerchantOnboardingRequest['typeSlug'];
 
@@ -111,7 +109,7 @@ export function renderMail(
         ...(input.phone ? [`Teléfono: ${input.phone}`] : []),
         ...(input.notes ? [`Notas: ${input.notes}`] : []),
       ],
-      action: { label: 'Cargar en el panel', url: `${webOrigin}/admin/comercios/nuevo` },
+      action: { label: 'Cargar en el panel', url: `${webOrigin}${webPaths.adminNewMerchant}` },
       securityNote: 'Revisá los datos antes de darlo de alta desde el panel de administración.',
       reason: 'Recibiste este mail porque sos el contacto de administración de Cartio.',
     });
@@ -205,7 +203,7 @@ export function renderMail(
           'Alguien intentó crear una cuenta de Cartio con tu email, que ya está registrado. Tu cuenta sigue igual.',
           'Si fuiste vos, ingresá o recuperá tu contraseña desde la app. Si no, no hace falta que hagas nada.',
         ],
-        action: { label: 'Ingresar', url: `${webOrigin}/ingresar` },
+        action: { label: 'Ingresar', url: `${webOrigin}${webPaths.login}` },
         reason: 'Recibiste este mail porque alguien usó tu dirección para registrarse en Cartio.',
       });
   }

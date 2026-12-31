@@ -200,6 +200,7 @@ describe('recuperación de contraseña y bienvenida', () => {
       email: registration.email,
       name: registration.name,
       changedAt: now,
+      sessionsClosed: 'all',
     });
 
     transaction.consumePasswordRecovery.mockResolvedValueOnce(false);

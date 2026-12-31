@@ -106,7 +106,7 @@ export function renderLayout(content: MailContent): { html: string; text: string
           <tr><td style="padding:0 0 16px;font:800 28px/32px ${FONT};color:${COLORS.ink}">
             <span style="color:${COLORS.orange}">&#9632;</span> cartio
           </td></tr>
-          <tr><td bgcolor="${COLORS.paper}" style="background:${COLORS.paper};border:2px solid ${COLORS.ink};border-radius:12px;padding:28px 24px">
+          <tr><td bgcolor="${COLORS.paper}" style="background:${COLORS.paper};border:2px solid ${COLORS.ink};border-radius:12px;box-shadow:4px 4px 0 ${COLORS.ink};padding:28px 24px">
         <h1 style="margin:0;font:800 24px/30px ${FONT};color:${COLORS.ink}">${escapeHtml(title)}</h1>
         <p style="margin:16px 0 0;font:400 16px/24px ${FONT};color:${COLORS.ink}">${escapeHtml(greeting)}</p>
         ${paragraphsHtml}
