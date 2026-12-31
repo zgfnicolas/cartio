@@ -43,6 +43,7 @@ import {
   redemptionIdempotencyKeySchema,
   redemptionItemParamsSchema,
   redemptionResponseSchema,
+  changePasswordRequestSchema,
   confirmPhotoRequestSchema,
   deactivateAccountRequestSchema,
   demoLoginRequestSchema,
@@ -150,6 +151,7 @@ import {
   customerRedemptionPaths,
   emptyRedemptionQuerySchema,
 } from './modules/redemptions/redemptions.routes.ts';
+import { passwordPaths } from './modules/auth/auth-password.routes.ts';
 import { deactivateAccountPath } from './modules/auth/auth-deactivation.routes.ts';
 import { accountSessionPaths } from './modules/auth/auth-account-sessions.routes.ts';
 import { authPaths } from './modules/auth/auth.routes.ts';
@@ -791,6 +793,31 @@ registry.registerPath({
     401: profileUnauthorized,
     403: { description: 'La contraseña es incorrecta o el rol no permite la baja' },
     409: { description: 'Primero tienen que transferir tu comercio' },
+    503: sessionsUnavailable,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: `${profilePaths.base}${passwordPaths.change}`,
+  description:
+    'Cambia la contraseña con la actual como prueba, para todos los roles con sesión (RN-46). Puede cerrar las otras sesiones y manda un aviso por mail.',
+  security: [{ bearerToken: [] }],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: changePasswordRequestSchema } },
+    },
+  },
+  responses: {
+    204: { description: 'Contraseña cambiada' },
+    400: { description: 'Revisá los datos o elegí una contraseña distinta de la actual' },
+    401: profileUnauthorized,
+    403: {
+      description:
+        'La contraseña actual es incorrecta o es una cuenta de demo (`demo_account_locked`)',
+    },
+    429: rateLimitResponse,
     503: sessionsUnavailable,
   },
 });

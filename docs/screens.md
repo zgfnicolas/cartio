@@ -20,7 +20,7 @@ Este documento describe, pantalla por pantalla, el diseño del MVP de Cartio tal
 - [Esqueletos y patrones comunes](#esqueletos-y-patrones-comunes)
 - [Navegación por rol y tamaño de pantalla](#navegación-por-rol-y-tamaño-de-pantalla)
 - [Decisiones de diseño](#decisiones-de-diseño)
-- [Pantallas por historia de usuario](#pantallas-por-historia-de-usuario) (HU-01 a HU-27 y HU-30)
+- [Pantallas por historia de usuario](#pantallas-por-historia-de-usuario) (HU-01 a HU-27, HU-30 y HU-31)
 - [Inconsistencias dentro del artefacto](#inconsistencias-dentro-del-artefacto)
 - [Diferencias con lo implementado](#diferencias-con-lo-implementado)
 - [Tableros por historia](#tableros-por-historia)
@@ -817,6 +817,8 @@ Diálogo "Anular la visita de Sofía R. de las 09:41":
 
 **Acceso.** En `/perfil`, para todos los roles, la fila "Sesiones" arriba de "Cerrar sesión".
 
+**`/perfil/seguridad`.** "← Contraseña", y el formulario "Contraseña actual", "Contraseña nueva" (10 caracteres o más), "Repetí la contraseña nueva", la casilla "Cerrar sesión en los otros dispositivos" (marcada) y el botón "Guardar contraseña". Un error de la actual o de "es igual a la actual" va en su campo; el resto, arriba. Al guardar, el formulario se vacía y un banner de éxito toma el foco: "Cambiaste tu contraseña. Te mandamos un aviso por mail." Cuentas de demo: banner "Las cuentas de demo no pueden cambiar la contraseña." sin formulario. El destino "Contraseña" va en el grupo Seguridad, antes de "Sesiones", para todos los roles.
+
 **`/perfil/sesiones`.** "← Sesiones" y dos listas de tarjetas: "Activas" y "Cerradas y vencidas". Cada tarjeta lleva el dispositivo ("Chrome en Windows" o "Dispositivo sin identificar"), "Abierta el", "Última actividad" y, si está activa, "Vence el", en hora de Argentina (RN-40). La actual va primera con el badge "Este dispositivo"; las otras, "Cerrada" o "Vencida". Cada activa tiene el Secundario "Cerrar" y, si hay más de una, abajo va "Cerrar las demás". Las dos acciones piden confirmación en un diálogo; cerrar la actual lleva a ingresar. Cuentas de demo: banner informativo "Esta cuenta de demo la comparten varias personas" y solo la propia. Estados: carga (esqueleto) y error con "Reintentar".
 
 ## Inconsistencias dentro del artefacto
@@ -989,3 +991,4 @@ Resumen para buscar rápido. Es el índice del artefacto (`00-indice`).
 | HU-26 | administrador | `15a-admin-comercios-desktop`, `15d-admin-dialogos-desktop` | #92 |
 | HU-27 | dueño | `14a-panel-perfil-desktop` | #88 |
 | HU-30 | todos los roles con sesión | sin tablero | #382 |
+| HU-31 | todos los roles con sesión | sin tablero | #435 |

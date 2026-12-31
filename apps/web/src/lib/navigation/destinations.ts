@@ -5,6 +5,7 @@ import {
   Flag,
   Heart,
   House,
+  KeyRound,
   LayoutDashboard,
   MessageSquareText,
   MonitorSmartphone,
@@ -511,6 +512,15 @@ export function accountAccessItemsFor({
     }
   }
 
+  // RN-46: todos los roles con sesión cambian su contraseña, también sin el email verificado.
+  items.push({
+    id: 'password',
+    label: 'Contraseña',
+    href: routes.security,
+    icon: KeyRound,
+    current: isCurrent(pathname, { href: routes.security }),
+    section: 'security',
+  });
   items.push({
     id: 'sessions',
     label: 'Sesiones',

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { userNameSchema } from './profile.ts';
 
-const passwordSchema = z
+export const passwordSchema = z
   .string()
   .min(10, 'Usá al menos 10 caracteres')
   .refine((password) => [...password].length >= 10, 'Usá al menos 10 caracteres');
@@ -36,6 +36,13 @@ export const verifyEmailRequestSchema = z.strictObject({
 // RN-22: la web inicia sesión con este email y la contraseña recién elegida.
 export const verifyEmailResponseSchema = z.strictObject({ email: emailSchema });
 
+// RN-46: cambio de contraseña con la sesión iniciada. La confirmación de la nueva existe solo en la web.
+export const changePasswordRequestSchema = z.strictObject({
+  currentPassword: z.string().min(1),
+  newPassword: passwordSchema,
+  signOutOtherSessions: z.boolean(),
+});
+
 export const forgotPasswordRequestSchema = z.strictObject({ email: emailSchema });
 export const resetPasswordRequestSchema = z.strictObject({
   token: opaqueAuthTokenSchema,
@@ -64,6 +71,7 @@ export const demoLoginRequestSchema = z.strictObject({
 export type DemoLoginRequest = z.infer<typeof demoLoginRequestSchema>;
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export type VerifyEmailResponse = z.infer<typeof verifyEmailResponseSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;

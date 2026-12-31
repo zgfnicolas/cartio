@@ -199,6 +199,7 @@ describe('/sumar-comercio (#291, #302)', screenTimeout, () => {
           email: 'ana@cartio-demo.invalid',
           role: 'customer',
           emailVerified: true,
+          sharedAccount: false,
           photoUrl: null,
         });
       }),
@@ -247,6 +248,7 @@ describe('/sumar-comercio (#291, #302)', screenTimeout, () => {
           email: 'admin@cartio-demo.invalid',
           role: 'admin',
           emailVerified: true,
+          sharedAccount: false,
           photoUrl: null,
         }),
       ),

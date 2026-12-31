@@ -228,6 +228,15 @@ Solo el admin desactiva o reactiva un comercio. Mientras está desactivado:
 ### RN-27 — Roles excluyentes
 Un usuario es **Cliente** o **Administrador**, nunca las dos cosas. El administrador modera y da de alta comercios, pero no suma sellos, no canjea, no reseña, no denuncia ni usa el asistente. **Tampoco puede ser dueño ni empleado** de un comercio: el alta, la transferencia y la búsqueda de empleados rechazan a un administrador. Un cliente puede ser, además, dueño o empleado de comercios. El administrador tampoco tiene acceso rápido de demo: entra solo con su contraseña (#368).
 
+### RN-46 — Cambiar la contraseña con la sesión iniciada
+Un Usuario con sesión cambia su contraseña desde `/perfil/seguridad` (`#435`, `HU-31`):
+- **Quién:** cualquier Usuario activo con sesión, de cualquier rol y con el email verificado o no.
+- **Qué pide:** la contraseña actual, una nueva de 10 caracteres o más y distinta de la actual, y la opción "Cerrar sesión en los otros dispositivos", marcada por defecto.
+- **Efectos, en una sola transacción:** cambia el hash, anula los enlaces de recuperación pendientes y, si se eligió, revoca las otras sesiones (`RN-22`). La sesión desde la que se cambia sigue abierta. Si la contraseña cambió entre la verificación y la transacción, o la sesión actual se cerró mientras tanto, no cambia nada.
+- **Aviso:** después de confirmar, se manda `password_changed` con la fecha en horario de Argentina (`RN-40`), el dispositivo y si se cerraron las otras sesiones. Un fallo del mail no deshace el cambio.
+- **Límite (`RNF-08`):** 5 intentos cada 15 minutos por Usuario; cada intento cuenta, salga bien o mal.
+- **Cuentas de demo:** con `DEMO_MODE`, las tres cuentas del acceso rápido no pueden cambiar la contraseña (`403 demo_account_locked`); `GET /me` las marca con `sharedAccount: true` para que la web oculte el formulario.
+
 ## Asistente de IA
 
 ### RN-30 — Solo datos del sistema

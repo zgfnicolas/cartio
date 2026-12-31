@@ -78,6 +78,18 @@ describe('límites de la cuenta', () => {
     expect(limits.tryConsumeResendEmail(email)).toBe(true);
   });
 
+  it('rn46 limita el cambio de contraseña a cinco intentos cada 15 minutos por usuario', () => {
+    const { limits, advance } = setup();
+    const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';
+    for (let count = 0; count < 5; count += 1) limits.consumePasswordChange(userId);
+    expect(() => limits.consumePasswordChange(userId)).toThrow(tooMany(900));
+    expect(() =>
+      limits.consumePasswordChange('0f3c2a1e-0000-4000-8000-000000000001'),
+    ).not.toThrow();
+    advance(900_000);
+    expect(() => limits.consumePasswordChange(userId)).not.toThrow();
+  });
+
   it('rnf08 limita las fotos a veinte por usuario en un día', () => {
     const { limits, advance } = setup();
     const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';

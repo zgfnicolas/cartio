@@ -26,6 +26,7 @@
 | Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
 | Ver sus sesiones y cerrarlas (HU-30; no exige el email verificado) | | ✓ | ✓ | ✓ | ✓ |
+| Cambiar mi contraseña con la actual (RN-46, HU-31; no exige el email verificado; no en las cuentas de demo) | | ✓ | ✓ | ✓ | ✓ |
 | Verificar el email con el enlace de registro, elegir su contraseña y quedar con la sesión iniciada (RN-22) | ✓ | ✓ | ✓ | ✓ | |
 | Pedir el enlace de recuperación y elegir una contraseña con el enlace propio (RN-22) | ✓ | | | | |
 | Definir la contraseña y verificar el email con el enlace de bienvenida del dueño (RN-20) | ✓ | | | | |
