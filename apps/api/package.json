@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "mail:preview": "node --conditions=@cartio/source scripts/preview-mails.ts",
     "eval:search": "vitest run --config vitest.eval.config.ts",
     "eval:assistant": "vitest run --config vitest.eval-assistant.config.ts",
     "eval:coverage": "vitest run --config vitest.eval-coverage.config.ts",

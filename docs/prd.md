@@ -100,15 +100,16 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | HU-26 | administrador | desactivar o reactivar un comercio y transferir su dueño | mantener la plataforma al día | Media |
 | HU-27 | dueño | cargar el perfil, las imágenes y los horarios de mi comercio | que la ficha esté completa | Alta |
 | HU-30 | usuario con sesión | ver dónde está abierta mi cuenta y cerrar esas sesiones | cortar un acceso que no reconozco | Media |
+| HU-31 | usuario con sesión | cambiar mi contraseña desde el perfil | mantener mi cuenta segura sin pasar por el mail de recuperación | Media |
 
 ### Criterios de aceptación
 
 **HU-01 — Registro y verificación**
-- Dado un visitante, cuando se registra con nombre, email, una contraseña de **10 caracteres o más** y la aceptación de los términos, entonces se crea su cuenta y recibe un mail con un enlace de verificación que vence a las 24 h (RN-22).
+- Dado un visitante, cuando se registra con nombre, email y la aceptación de los términos (sin contraseña), entonces se crea su cuenta y recibe un mail con un enlace para crear su contraseña, que vence a las 24 h (RN-22).
 - Dado un email ya registrado, cuando intenta registrarse, entonces ve el mismo mensaje que un registro exitoso, en el mismo tiempo de respuesta: el mail se envía después de responder. La dueña de ese email recibe un aviso de que alguien intentó registrarse con él.
-- Dada una persona con un enlace vigente de verificación, puede abrirlo desde otro dispositivo y elegir su contraseña. Al confirmar se verifica la cuenta y se cierran las sesiones anteriores (RN-22).
+- Dada una persona con un enlace vigente de verificación, puede abrirlo desde otro dispositivo y elegir su contraseña de **10 caracteres o más**. Al confirmar se verifica la cuenta, se cierran las sesiones anteriores y la persona queda con la sesión iniciada (RN-22).
 - Dado un login fallido, por contraseña incorrecta, email inexistente o usuario dado de baja, entonces el mensaje es siempre "Email o contraseña incorrectos".
-- Dado un cliente sin verificar, cuando pide reenviar el enlace, entonces se reenvía, hasta 3 veces por hora.
+- Dada una persona con la cuenta sin verificar, cuando pide reenviar el enlace con su email (con o sin sesión) o se registra de nuevo con él, entonces se reenvía, hasta 3 veces por hora, y la respuesta es la misma exista o no la cuenta.
 - Dado un cliente sin verificar, cuando intenta sumar un sello, canjear, reseñar, denunciar o usar el asistente, entonces ve "Verificá tu email para continuar" (RN-22).
 
 **HU-02 — Listado con filtros**
@@ -241,7 +242,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 
 **HU-23 — Recuperar la contraseña**
 - Dado un email, cuando se pide recuperar la contraseña, entonces siempre se ve el mismo mensaje, en el mismo tiempo de respuesta. Si la cuenta existe, se manda un enlace que vence a 1 h.
-- Al definir la contraseña nueva, se cierran todas las sesiones del usuario.
+- Al definir la contraseña nueva, se cierran todas las sesiones del usuario y, si su email estaba sin verificar, queda verificado (RN-22).
 
 **HU-24 — Baja**
 - El cliente pide la baja desde su perfil y la confirma con su contraseña. Elige si sus reseñas quedan firmadas como "Usuario dado de baja" o se borran. Se aplican los efectos de RN-23 y se cierra su sesión.
@@ -286,6 +287,12 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - En las tres cuentas del acceso rápido de demo (cliente, dueño y empleado), que comparten varias personas, veo y cierro solo mi sesión. Las demás cuentas del seed se tratan como cualquiera.
 - No se muestra ni se guarda la dirección IP o la ubicación de cada sesión.
 
+**HU-31 — Cambiar mi contraseña**
+- Como usuario con sesión (cualquier rol, con el email verificado o no), desde `/perfil/seguridad` confirmo mi contraseña actual, elijo una nueva de 10 caracteres o más, distinta de la actual, y la repito.
+- Puedo cerrar las sesiones de los otros dispositivos (marcado por defecto). La de este dispositivo sigue abierta.
+- Recibo un mail "Cambiaste tu contraseña de Cartio" con la fecha, el dispositivo y si se cerraron las otras sesiones.
+- Con 5 intentos en 15 minutos, la API pide esperar. Las cuentas de demo no pueden cambiarla (`RN-46`).
+
 ## 7. Requisitos no funcionales
 
 | ID | Categoría | Requisito |
@@ -297,7 +304,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | RNF-05 | Accesibilidad | WCAG 2.2 AA; además, áreas táctiles de 44 px o más como regla propia |
 | RNF-06 | Compatibilidad | Funciona como PWA instalable en Chrome para Android y Safari para iOS de los últimos 2 años |
 | RNF-07 | Costo | Todo el despliegue funciona en planes gratuitos |
-| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; acceso rápido de demo, 20 cada 15 min por IP (si está activo, #290); registro, 5 por hora por IP; solicitud para sumar comercio, 3 por hora por IP (#291); recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto, una consulta por vez por cliente y 40 pedidos por día (RN-31); mails, 150 por día en total (al llegar, solo salen las verificaciones); cuerpo JSON, 100 kB como máximo |
+| RNF-08 | Abuso | Límites por cuenta y por IP, más un límite global de mails (detalle en `docs/sad.md` › Abuso y red). Los límites son: login, 5 fallidos cada 15 min por cuenta y por IP; acceso rápido de demo, 20 cada 15 min por IP (si está activo, #290); registro, 5 por hora por IP; solicitud para sumar comercio, 3 por hora por IP (#291); recuperación de contraseña y reenvío de verificación, 3 por hora por email y 10 por hora por IP; cambio de contraseña con sesión, 5 cada 15 min por usuario (RN-46); escaneo del QR del comercio, 10 por minuto; pedido de canje, 5 por hora; denuncias, 10 por día; subida de fotos, 20 por día; búsqueda de empleados, 20 por hora por dueño; asistente, 3 por minuto, una consulta por vez por cliente y 40 pedidos por día (RN-31); mails, 150 por día en total (al llegar, solo salen los de seguridad de la cuenta: verificación, recuperación y aviso de contraseña cambiada, hasta un tope duro de 190 por día); cuerpo JSON, 100 kB como máximo |
 | RNF-09 | Privacidad | Términos y política de privacidad aceptados al registrarse. La política informa, según la Ley 25.326: qué datos se tratan y para qué; los destinatarios y la transferencia internacional (Supabase, Render, Vercel, Groq, Mailjet); cómo pedir acceso, rectificación y supresión; y que la AAIP es la autoridad de control. La ubicación del cliente no se guarda ni viaja en las URL; las consultas al asistente se borran a los 30 días; la baja anonimiza la cuenta y deja elegir si se borran las reseñas (RN-23) |
 | RNF-10 | Disponibilidad | Si la API tarda en despertar, la web muestra "Estamos despertando el servidor…" a los 3 s y reintenta hasta 90 s para cubrir un arranque en frío de más de un minuto; nada del dominio funciona sin conexión |
 

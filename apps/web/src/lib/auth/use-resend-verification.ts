@@ -1,6 +1,6 @@
 'use client';
 
-import { registerResponseSchema } from '@cartio/shared';
+import { registerResponseSchema, resendVerificationRequestSchema } from '@cartio/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -10,17 +10,22 @@ import { useSessionApiClient } from '@/lib/auth/session-provider';
 export const resendCooldownMs = 60_000;
 
 /**
- * Reenvío del enlace de verificación del email (`POST /auth/resend-verification`, RN-22), con el
- * enfriamiento de 60 s de la interfaz (plan #72, decisión 8). Lo comparten el aviso de la
- * navegación y la pantalla de "sin verificar" de Escanear (#208). `resend` no hace nada mientras
+ * Reenvío del enlace de verificación del email (`POST /auth/resend-verification`, RN-22, #434),
+ * con el enfriamiento de 60 s de la interfaz (plan #72, decisión 8). Es público y va por email:
+ * lo comparten "Revisá tu email" del registro, el aviso de la navegación y la pantalla de "sin
+ * verificar" de Escanear (#208). `resend(email)` no hace nada mientras
  * `coolingDown` es verdadero: el botón se traba con `aria-disabled` y no pierde el foco.
  */
 export function useResendVerification() {
   const client = useSessionApiClient();
   const [coolingDown, setCoolingDown] = useState(false);
   const mutation = useMutation({
-    mutationFn: () =>
-      client.post('/auth/resend-verification', { auth: true, response: registerResponseSchema }),
+    mutationFn: (email: string) =>
+      client.post('/auth/resend-verification', {
+        request: resendVerificationRequestSchema,
+        body: { email },
+        response: registerResponseSchema,
+      }),
     onSuccess: () => setCoolingDown(true),
   });
 
@@ -33,8 +38,8 @@ export function useResendVerification() {
   const { mutate } = mutation;
 
   return {
-    resend: () => {
-      if (!coolingDown) mutate();
+    resend: (email: string) => {
+      if (!coolingDown) mutate(email);
     },
     isPending: mutation.isPending,
     isSuccess: mutation.isSuccess,

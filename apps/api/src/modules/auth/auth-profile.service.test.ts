@@ -73,6 +73,7 @@ describe('servicio de perfil', () => {
       email: 'ana@example.test',
       role: 'customer',
       emailVerified: true,
+      sharedAccount: false,
       photoUrl: `https://storage.example.test/public/${oldPhoto}`,
     });
   });

@@ -24,7 +24,7 @@ function setup(
   active = true,
   logoUrl: string | null = null,
   profileStatus = 200,
-  openNow = false,
+  openNow = true,
 ) {
   serveProfile(buildProfile({ emailVerified: true }));
   const onOwnerProfile = vi.fn(() => {
@@ -98,10 +98,10 @@ it('rn41 muestra al dueño el panel lateral colapsable sin cabecera repetida, co
   const activeMerchant = within(main).getByRole('region', { name: 'Comercio activo' });
   expect(main.firstElementChild).toBe(activeMerchant);
   expect(within(activeMerchant).getByText('Café Sur')).toBeTruthy();
-  await within(activeMerchant).findByText('Cerrado');
-  expect(within(sidebar).queryByText('Cerrado')).toBeNull();
-
   const publicLink = await within(sidebar).findByRole('link', { name: 'Ver ficha pública' });
+  // #431: el estado de apertura (RN-41) vive en la tarjeta "Estado de la ficha", no en la franja.
+  // Con `openNow: true` el badge habría dicho "Abierto ahora".
+  expect(within(activeMerchant).queryByText('Abierto ahora')).toBeNull();
   expect(publicLink.getAttribute('href')).toBe('/comercios/cafe-sur');
   const switchLink = within(sidebar).getByRole('link', { name: 'Cambiar de comercio' });
   const profileLink = within(sidebar).getByRole('link', { name: 'Volver a mi perfil' });
@@ -138,16 +138,19 @@ it('rn41 muestra al dueño el panel lateral colapsable sin cabecera repetida, co
   expect(localStorage.getItem('cartio:workspace-sidebar-collapsed')).toBe('false');
 });
 
-it('rn41 muestra Abierto ahora en Comercio activo y arranca contraído desde localStorage', async () => {
+it('rn41 no repite el estado de apertura en Comercio activo y arranca contraído desde localStorage', async () => {
   localStorage.setItem('cartio:workspace-sidebar-collapsed', 'true');
-  setup('owner', true, null, 200, true);
+  setup('owner', true, null, 200, false);
   const user = userEvent.setup();
   const nav = await screen.findByRole('navigation', { name: 'Panel del dueño' });
   const sidebar = nav.closest('aside')!;
   const activeMerchant = screen.getByRole('region', { name: 'Comercio activo' });
   expect(sidebar.getAttribute('data-collapsed')).toBe('true');
-  await within(activeMerchant).findByText('Abierto ahora');
-  expect(within(sidebar).queryByText('Abierto ahora')).toBeNull();
+  // Espera a que llegue owner-profile (trae el slug) antes de afirmar que no hay badge: con
+  // `openNow: false` habría dicho "Cerrado".
+  await within(sidebar).findByRole('link', { name: 'Ver ficha pública' });
+  expect(within(activeMerchant).queryByText('Cerrado')).toBeNull();
+  expect(within(sidebar).queryByText('Cerrado')).toBeNull();
   await user.click(within(sidebar).getByRole('button', { name: 'Expandir barra lateral' }));
   expect(within(sidebar).getAllByText('Gestión')).toHaveLength(1);
 });

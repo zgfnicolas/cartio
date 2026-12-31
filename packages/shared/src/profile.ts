@@ -37,6 +37,8 @@ export const profileResponseSchema = z.strictObject({
   email: z.string(),
   role: z.enum(['customer', 'admin']),
   emailVerified: z.boolean(),
+  // RN-46: cuenta de demo con el modo demo activo; la comparten varias personas.
+  sharedAccount: z.boolean(),
   photoUrl: z.url().nullable(),
 });
 

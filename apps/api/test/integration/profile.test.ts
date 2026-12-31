@@ -193,6 +193,7 @@ describe('perfil del usuario', () => {
       email: user.email,
       role: 'customer',
       emailVerified: false,
+      sharedAccount: false,
       photoUrl: null,
     });
     expect(seen.headers['cache-control']).toBe('no-store');

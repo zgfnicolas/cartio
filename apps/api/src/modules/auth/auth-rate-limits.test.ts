@@ -68,6 +68,28 @@ describe('límites de la cuenta', () => {
     expect(() => limits.consumeResend(ip, email)).not.toThrow();
   });
 
+  it('rn22 el registro repetido comparte el cupo de reenvío por email y no lanza el 429', () => {
+    const { limits, advance } = setup();
+    expect([1, 2, 3].map(() => limits.tryConsumeResendEmail(email))).toEqual([true, true, true]);
+    expect(limits.tryConsumeResendEmail(' CLIENTE@example.test ')).toBe(false);
+    expect(() => limits.consumeResend(ip, email)).toThrow(tooMany(3600));
+    expect(limits.tryConsumeResendEmail('otro@example.test')).toBe(true);
+    advance(3_600_000);
+    expect(limits.tryConsumeResendEmail(email)).toBe(true);
+  });
+
+  it('rn46 limita el cambio de contraseña a cinco intentos cada 15 minutos por usuario', () => {
+    const { limits, advance } = setup();
+    const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';
+    for (let count = 0; count < 5; count += 1) limits.consumePasswordChange(userId);
+    expect(() => limits.consumePasswordChange(userId)).toThrow(tooMany(900));
+    expect(() =>
+      limits.consumePasswordChange('0f3c2a1e-0000-4000-8000-000000000001'),
+    ).not.toThrow();
+    advance(900_000);
+    expect(() => limits.consumePasswordChange(userId)).not.toThrow();
+  });
+
   it('rnf08 limita las fotos a veinte por usuario en un día', () => {
     const { limits, advance } = setup();
     const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';

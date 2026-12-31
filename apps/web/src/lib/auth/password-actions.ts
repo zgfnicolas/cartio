@@ -12,6 +12,7 @@ import {
   forgotPasswordResponseSchema,
   resetPasswordRequestSchema,
   verifyEmailRequestSchema,
+  verifyEmailResponseSchema,
 } from '@cartio/shared';
 
 import { cookies } from 'next/headers';
@@ -41,7 +42,7 @@ const setPasswordPaths: Record<SetPasswordKind, string> = {
 const isSetPasswordKind = (value: string): value is SetPasswordKind =>
   Object.hasOwn(setPasswordPaths, value);
 
-/** `reset-password` y `verify-email` contestan 204 sin cuerpo. */
+/** `reset-password` contesta 204 sin cuerpo. */
 const noContent: ServerApiParser<undefined> = {
   safeParse: () => ({ success: true, data: undefined }),
 };
@@ -129,10 +130,21 @@ export async function setPassword(
   const parsed = schema.safeParse({ token: read(formData, 'token'), newPassword });
   if (!parsed.success) return invalid;
 
-  const result = await serverApiPost(setPasswordPaths[kind], parsed.data, noContent, {
-    forwardedFor: await clientIp(),
-    timeoutMs: SERVER_API_WRITE_TIMEOUT_MS,
-  });
+  const options = { forwardedFor: await clientIp(), timeoutMs: SERVER_API_WRITE_TIMEOUT_MS };
+  if (kind === 'email_verification') {
+    // RN-22, #434: verificar devuelve el email para que el navegador inicie sesión con él.
+    const verified = await serverApiPost(
+      setPasswordPaths[kind],
+      parsed.data,
+      verifyEmailResponseSchema,
+      options,
+    );
+    if (verified.status !== 'ok') return failure(verified);
+    await clearSessionCookies();
+    return { status: 'done', email: verified.data.email };
+  }
+
+  const result = await serverApiPost(setPasswordPaths[kind], parsed.data, noContent, options);
   if (result.status !== 'ok') return failure(result);
 
   await clearSessionCookies();

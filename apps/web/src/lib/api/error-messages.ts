@@ -20,6 +20,9 @@ type ServerErrorCode =
   | 'invalid_email_verification'
   | 'invalid_password_recovery'
   | 'incorrect_password'
+  | 'invalid_password'
+  | 'password_unchanged'
+  | 'demo_account_locked'
   | 'merchant_owner'
   | 'invalid_image'
   | 'unsupported_image_type'
@@ -84,6 +87,9 @@ const messagesByCode = {
   invalid_email_verification: 'El enlace de verificación no es válido o venció',
   invalid_password_recovery: 'El enlace para definir la contraseña no es válido o venció',
   incorrect_password: 'La contraseña no es correcta',
+  invalid_password: 'La contraseña actual no es correcta',
+  password_unchanged: 'Elegí una contraseña distinta de la actual',
+  demo_account_locked: 'Las cuentas de demo no pueden cambiar la contraseña',
   merchant_owner: 'No podés darte de baja mientras tu comercio no se transfiera a otra persona',
   invalid_image: 'La imagen tiene que ser JPG, PNG o WebP de 2 MB como máximo',
   unsupported_image_type: 'La imagen tiene que ser JPG, PNG o WebP',

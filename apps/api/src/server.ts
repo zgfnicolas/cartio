@@ -53,6 +53,9 @@ import {
   createDeactivationRepository,
   createDeactivationTransaction,
 } from './modules/auth/auth-deactivation.repository.ts';
+import { createPasswordRepository } from './modules/auth/auth-password.repository.ts';
+import { createPasswordRouter } from './modules/auth/auth-password.routes.ts';
+import { createPasswordService } from './modules/auth/auth-password.service.ts';
 import { createDeactivationRouter } from './modules/auth/auth-deactivation.routes.ts';
 import { createAccountSessionsRepository } from './modules/auth/auth-account-sessions.repository.ts';
 import { createAccountSessionsRouter } from './modules/auth/auth-account-sessions.routes.ts';
@@ -212,8 +215,8 @@ const auth = createAuthRouter({
   service: createAuthService({ repository: authRepository }),
   mailer,
   webOrigin: mailConfig.webOrigin,
+  businessTimeZone: env.BUSINESS_TZ,
   rateLimits,
-  ...(authenticate && { authenticate }),
 });
 auth.use(
   createAuthSessionsRouter({
@@ -431,6 +434,7 @@ const profile = createProfileRouter({
     storage,
     consumePhotoQuota: (userId) => rateLimits.consumePhotoUpload(userId),
     logger,
+    demoMode: env.DEMO_MODE,
   }),
   ...(authenticate && { authenticate }),
 });
@@ -442,6 +446,19 @@ profile.use(
     }),
     authenticate,
   ),
+);
+profile.use(
+  createPasswordRouter({
+    service: createPasswordService({
+      repository: createPasswordRepository(db),
+      demoMode: env.DEMO_MODE,
+    }),
+    mailer,
+    webOrigin: mailConfig.webOrigin,
+    businessTimeZone: env.BUSINESS_TZ,
+    rateLimits,
+    authenticate,
+  }),
 );
 profile.use(
   createDeactivationRouter(

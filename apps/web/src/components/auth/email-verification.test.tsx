@@ -7,7 +7,13 @@ import EmailVerificationPage, { metadata } from '../../../app/verificar-email/pa
 import { problem } from '../../../test/api-responses';
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
-import { apiUrl, createTab, renderWithSession } from '../../../test/session';
+import {
+  apiUrl,
+  createTab,
+  fakeAccessToken,
+  renderWithSession,
+  sessionResponse,
+} from '../../../test/session';
 import { stubServerActionApi } from '../../../test/server-actions';
 
 const setCookie = vi.fn();
@@ -19,7 +25,7 @@ vi.mock('next/headers', () => ({
 stubServerActionApi();
 
 const validToken = 'Ab3_-'.repeat(8) + 'xyz';
-const expiredHeading = 'El enlace de verificación no es válido o venció';
+const expiredHeading = 'Este enlace venció o ya se usó';
 
 afterEach(() => {
   localStorage.clear();
@@ -40,7 +46,7 @@ async function choosePassword(newPassword: string, confirmation: string) {
     await user.clear(field);
     if (value) await user.type(field, value);
   }
-  await user.click(screen.getByRole('button', { name: 'Verificar mi email' }));
+  await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }));
 }
 
 const errorOf = (field: HTMLElement) =>
@@ -62,8 +68,8 @@ describe('/verificar-email', screenTimeout, () => {
     // Sin handler de verify-email: si saliera el pedido, el test falla.
     openLink();
     const { container } = renderWithSession(<EmailVerificationPage />);
-    await screen.findByRole('heading', { level: 1, name: 'Verificá tu email' });
-    screen.getByText(/Puede ser la misma que usaste al registrarte/);
+    await screen.findByRole('heading', { level: 1, name: 'Creá tu contraseña' });
+    screen.getByText(/Es la que vas a usar para ingresar a Cartio/);
     await expectNoAxeViolations(container);
     const newPassword = screen.getByLabelText('Contraseña nueva');
     const confirmation = screen.getByLabelText('Repetí la contraseña');
@@ -78,13 +84,18 @@ describe('/verificar-email', screenTimeout, () => {
     expect(errorOf(confirmation)).toBe('Las contraseñas no coinciden');
   });
 
-  it('rn22 verifica con la contraseña elegida, limpia la sesión local y ofrece ingresar', async () => {
+  it('rn22 verifica con la contraseña elegida, inicia sesión con el email devuelto y deja la cuenta lista', async () => {
     openLink();
     const bodies: unknown[] = [];
+    const logins: unknown[] = [];
     server.use(
       http.post(apiUrl('/auth/verify-email'), async ({ request }) => {
         bodies.push(await request.json());
-        return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json({ email: 'juan@example.test' });
+      }),
+      http.post(apiUrl('/auth/login'), async ({ request }) => {
+        logins.push(await request.json());
+        return sessionResponse(fakeAccessToken('usuario-nuevo'));
       }),
     );
     const tab = createTab();
@@ -93,26 +104,60 @@ describe('/verificar-email', screenTimeout, () => {
     const { container } = renderWithSession(<EmailVerificationPage />, tab);
     await screen.findByLabelText('Contraseña nueva');
     expect(location.hash).toBe('');
+    // Una cuenta nueva no tiene sesiones que cerrar: el aviso no aplica.
+    expect(screen.queryByText(/se cierran todas tus sesiones/)).toBeNull();
 
     await choosePassword('una-clave-larga', 'una-clave-larga');
 
-    const heading = await screen.findByRole('heading', {
-      level: 1,
-      name: 'Listo, tu email está verificado',
-    });
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Tu cuenta está lista' });
     expect(bodies).toEqual([{ token: validToken, newPassword: 'una-clave-larga' }]);
+    expect(logins).toEqual([{ email: 'juan@example.test', password: 'una-clave-larga' }]);
     expect(document.activeElement).toBe(heading);
-    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/ingresar');
-    expect(tab.session.getAccessToken()).toBeNull();
-    expect(tab.hint.has()).toBe(false);
-    expect(tab.posted).toEqual(['logout']);
+    expect(screen.getByRole('link', { name: 'Ir a los comercios' }).getAttribute('href')).toBe('/');
+    expect(tab.session.getAccessToken()).not.toBe('token-viejo');
+    expect(tab.session.getAccessToken()).not.toBeNull();
     await expectNoAxeViolations(container);
   });
 
-  it('rn22 con un enlace vencido o usado (400) explica cómo pedir otro', async () => {
+  it('rn22 si falla el ingreso la cuenta igual quedó lista y se ingresa a mano', async () => {
     openLink();
     server.use(
+      http.post(apiUrl('/auth/verify-email'), () =>
+        HttpResponse.json({ email: 'juan@example.test' }),
+      ),
+      http.post(apiUrl('/auth/login'), () => problem(503, 'service_unavailable')),
+    );
+    renderWithSession(<EmailVerificationPage />);
+    await screen.findByLabelText('Contraseña nueva');
+
+    await choosePassword('una-clave-larga', 'una-clave-larga');
+
+    await screen.findByRole('heading', { level: 1, name: 'Tu cuenta está lista' });
+    screen.getByText(/Ingresá con tu email y la contraseña que elegiste/);
+    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/ingresar');
+  });
+
+  it('rn22 si la API devuelve un cuerpo sin email lo trata como un error y deja reintentar', async () => {
+    openLink();
+    server.use(http.post(apiUrl('/auth/verify-email'), () => HttpResponse.json({})));
+    renderWithSession(<EmailVerificationPage />);
+    await screen.findByLabelText('Contraseña nueva');
+
+    await choosePassword('una-clave-larga', 'una-clave-larga');
+
+    await screen.findByRole('alert');
+    screen.getByRole('button', { name: 'Crear mi cuenta' });
+  });
+
+  it('rn22 con un enlace vencido o usado (400) deja pedir otro enlace por email', async () => {
+    openLink();
+    const resent: unknown[] = [];
+    server.use(
       http.post(apiUrl('/auth/verify-email'), () => problem(400, 'invalid_email_verification')),
+      http.post(apiUrl('/auth/resend-verification'), async ({ request }) => {
+        resent.push(await request.json());
+        return HttpResponse.json({ message: 'Revisá tu email para continuar' }, { status: 202 });
+      }),
     );
     const { container } = renderWithSession(<EmailVerificationPage />);
     await screen.findByLabelText('Contraseña nueva');
@@ -121,9 +166,17 @@ describe('/verificar-email', screenTimeout, () => {
 
     const heading = await screen.findByRole('heading', { level: 1, name: expiredHeading });
     expect(document.activeElement).toBe(heading);
-    screen.getByText(/pedí otro desde el aviso de verificación/);
-    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/ingresar');
     await expectNoAxeViolations(container);
+
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Mandar un enlace nuevo' }));
+    expect(resent).toEqual([]);
+    screen.getByText('Ingresá un email válido, como nombre@ejemplo.com');
+
+    await user.type(screen.getByLabelText('Email'), 'Juan@Example.test');
+    await user.click(screen.getByRole('button', { name: 'Mandar un enlace nuevo' }));
+    await screen.findByText('Si el email es correcto, te mandamos un enlace nuevo.');
+    expect(resent).toEqual([{ email: 'juan@example.test' }]);
   });
 
   it('con otro error lo muestra arriba del formulario y deja reintentar', async () => {
@@ -137,7 +190,7 @@ describe('/verificar-email', screenTimeout, () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'El servicio no está disponible. Probá de nuevo en un momento',
     );
-    screen.getByRole('button', { name: 'Verificar mi email' });
+    screen.getByRole('button', { name: 'Crear mi cuenta' });
   });
 
   it.each([
@@ -150,7 +203,7 @@ describe('/verificar-email', screenTimeout, () => {
 
     await screen.findByRole('heading', { level: 1, name: expiredHeading });
     expect(screen.queryByLabelText('Contraseña nueva')).toBeNull();
-    screen.getByRole('link', { name: 'Ingresar' });
+    screen.getByRole('button', { name: 'Mandar un enlace nuevo' });
     expect(location.hash).toBe('');
     await expectNoAxeViolations(container);
   });

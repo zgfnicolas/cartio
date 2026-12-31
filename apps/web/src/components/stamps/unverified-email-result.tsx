@@ -32,7 +32,7 @@ export function UnverifiedEmailResult({ email }: { email: string }) {
           <Button
             loading={resend.isPending}
             aria-disabled={resend.coolingDown || undefined}
-            onClick={resend.resend}
+            onClick={() => resend.resend(email)}
           >
             Reenviar el enlace
           </Button>

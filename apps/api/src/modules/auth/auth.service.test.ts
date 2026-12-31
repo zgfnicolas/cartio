@@ -5,7 +5,6 @@ import {
   createAuthService,
   InvalidEmailVerificationError,
   InvalidPasswordRecoveryError,
-  InvalidVerificationRequesterError,
 } from './auth.service.ts';
 
 const now = new Date('2026-12-04T14:00:00.000Z');
@@ -13,7 +12,6 @@ const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';
 const registration = {
   name: 'Juan Pérez',
   email: 'juan@example.test',
-  password: 'frase de registro',
   termsAccepted: true,
 } as const;
 
@@ -22,11 +20,19 @@ function setup() {
   type Transaction = Parameters<Parameters<AuthRepository['transaction']>[0]>[0];
   const transaction = {
     insertCustomer: vi.fn<Transaction['insertCustomer']>().mockResolvedValue({ id: userId }),
-    findRegisteredName: vi.fn<Transaction['findRegisteredName']>().mockResolvedValue('Juan'),
+    findRegisteredAccount: vi
+      .fn<Transaction['findRegisteredAccount']>()
+      .mockResolvedValue({ id: userId, name: 'Juan', unverified: false }),
     insertEmailVerification: vi
       .fn<Transaction['insertEmailVerification']>()
       .mockResolvedValue(true),
-    lockUnverifiedCustomer: vi.fn<Transaction['lockUnverifiedCustomer']>().mockResolvedValue(true),
+    lockUnverifiedCustomer: vi
+      .fn<Transaction['lockUnverifiedCustomer']>()
+      .mockResolvedValue({ id: userId, email: registration.email }),
+    lockUnverifiedCustomerByEmail: vi
+      .fn<Transaction['lockUnverifiedCustomerByEmail']>()
+      .mockResolvedValue({ id: userId, name: registration.name, email: registration.email }),
+    verifyIfUnverified: vi.fn<Transaction['verifyIfUnverified']>().mockResolvedValue(),
     lockCustomerForResend: vi.fn<Transaction['lockCustomerForResend']>().mockResolvedValue({
       id: userId,
       name: registration.name,
@@ -40,7 +46,9 @@ function setup() {
     insertPasswordRecovery: vi
       .fn<Transaction['insertPasswordRecovery']>()
       .mockResolvedValue({ name: registration.name }),
-    lockActiveCustomer: vi.fn<Transaction['lockActiveCustomer']>().mockResolvedValue(true),
+    lockActiveCustomer: vi
+      .fn<Transaction['lockActiveCustomer']>()
+      .mockResolvedValue({ email: registration.email, name: registration.name }),
     consumePasswordRecovery: vi
       .fn<Transaction['consumePasswordRecovery']>()
       .mockResolvedValue(true),
@@ -64,12 +72,13 @@ function setup() {
 }
 
 describe('servicio de registro y verificación', () => {
-  it('rn22 reenvía al email del usuario vigente después de consumir su cupo', async () => {
+  it('rn22 el reenvío público manda un enlace de 24 horas a la cuenta sin verificar', async () => {
     const { service, transaction } = setup();
-    const consumeQuota = vi.fn();
-    const mail = await service.resendVerification(userId, consumeQuota);
+    const mail = await service.resendVerification(registration.email);
 
-    expect(consumeQuota).toHaveBeenCalledExactlyOnceWith(registration.email);
+    expect(transaction.lockUnverifiedCustomerByEmail).toHaveBeenCalledExactlyOnceWith(
+      registration.email,
+    );
     expect(mail).toMatchObject({ kind: 'email_verification', to: registration.email });
     expect(transaction.insertEmailVerification).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -80,37 +89,27 @@ describe('servicio de registro y verificación', () => {
     );
   });
 
-  it('rn22 un usuario ya verificado no recibe otro token de verificación', async () => {
+  it('rn22 el reenvío público no manda nada si la cuenta no existe o ya verificó', async () => {
     const { service, transaction } = setup();
-    transaction.insertEmailVerification.mockResolvedValueOnce(false);
-    const consumeQuota = vi.fn();
-
-    await expect(service.resendVerification(userId, consumeQuota)).resolves.toBeNull();
-    expect(consumeQuota).toHaveBeenCalledExactlyOnceWith(registration.email);
-    expect(transaction.insertEmailVerification).toHaveBeenCalledOnce();
-  });
-
-  it('rn23 rechaza el reenvío si el usuario deja de estar activo antes del bloqueo', async () => {
-    const { service, transaction } = setup();
-    transaction.lockCustomerForResend.mockResolvedValueOnce(undefined);
-    const consumeQuota = vi.fn();
-
-    await expect(service.resendVerification(userId, consumeQuota)).rejects.toBeInstanceOf(
-      InvalidVerificationRequesterError,
-    );
-    expect(consumeQuota).not.toHaveBeenCalled();
+    transaction.lockUnverifiedCustomerByEmail.mockResolvedValueOnce(undefined);
+    await expect(service.resendVerification('ausente@example.test')).resolves.toBeNull();
     expect(transaction.insertEmailVerification).not.toHaveBeenCalled();
+
+    transaction.insertEmailVerification.mockResolvedValueOnce(false);
+    await expect(service.resendVerification(registration.email)).resolves.toBeNull();
   });
 
-  it('hu01 guarda los términos y el hash del enlace, con un vencimiento de 24 horas', async () => {
-    const { service, transaction } = setup();
-    const mail = await service.register(registration);
-    if (mail.kind !== 'email_verification') throw new Error('Falta el enlace de verificación');
+  it('rn22 el registro crea la cuenta con el hash de un secreto que nadie conoce y manda la bienvenida', async () => {
+    const { service, transaction, hashPassword } = setup();
+    const mail = await service.register(registration, true);
+    if (mail?.kind !== 'email_verification') throw new Error('Falta el enlace de verificación');
 
+    const [secret] = hashPassword.mock.calls[0] ?? [];
+    expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(transaction.insertCustomer).toHaveBeenCalledWith({
       name: registration.name,
       email: registration.email,
-      passwordHash: `hash:${registration.password}`,
+      passwordHash: `hash:${secret}`,
       registeredAt: now,
     });
     expect(transaction.insertEmailVerification).toHaveBeenCalledWith({
@@ -121,23 +120,74 @@ describe('servicio de registro y verificación', () => {
     });
   });
 
-  it('hu01 hashea también si el email está registrado y usa el nombre de la cuenta existente', async () => {
+  it('hu01 hashea también si el email está registrado y avisa a la cuenta activa existente', async () => {
     const { service, transaction, hashPassword } = setup();
     transaction.insertCustomer.mockResolvedValueOnce(undefined);
 
-    await expect(service.register(registration)).resolves.toEqual({
+    await expect(service.register(registration, true)).resolves.toEqual({
       kind: 'registration_attempt',
       to: registration.email,
       name: 'Juan',
     });
-    expect(hashPassword).toHaveBeenCalledExactlyOnceWith(registration.password);
+    expect(hashPassword).toHaveBeenCalledOnce();
+    expect(transaction.insertEmailVerification).not.toHaveBeenCalled();
+  });
+
+  it('rn22 registrarse con un email sin verificar reenvía el enlace dentro del cupo', async () => {
+    const { service, transaction } = setup();
+    transaction.insertCustomer.mockResolvedValueOnce(undefined);
+    transaction.findRegisteredAccount.mockResolvedValueOnce({
+      id: userId,
+      name: 'Nombre guardado',
+      unverified: true,
+    });
+
+    await expect(service.register(registration, true)).resolves.toMatchObject({
+      kind: 'email_verification',
+      to: registration.email,
+      name: 'Nombre guardado',
+    });
+    expect(transaction.insertEmailVerification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        userId,
+        createdAt: now,
+        expiresAt: new Date('2026-12-05T14:00:00.000Z'),
+      }),
+    );
+  });
+
+  it('rn22 registrarse con un email sin verificar no reenvía si la cuenta dejó de estar pendiente', async () => {
+    const { service, transaction } = setup();
+    transaction.insertCustomer.mockResolvedValueOnce(undefined);
+    transaction.findRegisteredAccount.mockResolvedValueOnce({
+      id: userId,
+      name: 'Juan',
+      unverified: true,
+    });
+    transaction.insertEmailVerification.mockResolvedValueOnce(false);
+
+    await expect(service.register(registration, true)).resolves.toBeNull();
+  });
+
+  it('rn22 registrarse con un email sin verificar y sin cupo no manda ningún mail', async () => {
+    const { service, transaction } = setup();
+    transaction.insertCustomer.mockResolvedValueOnce(undefined);
+    transaction.findRegisteredAccount.mockResolvedValueOnce({
+      id: userId,
+      name: 'Juan',
+      unverified: true,
+    });
+
+    await expect(service.register(registration, false)).resolves.toBeNull();
     expect(transaction.insertEmailVerification).not.toHaveBeenCalled();
   });
 
   it('rn22 cambia la contraseña y revoca las sesiones al consumir el enlace', async () => {
     const { service, transaction } = setup();
     const newPassword = 'frase elegida al confirmar';
-    await service.verifyEmail({ token: 'a'.repeat(43), newPassword });
+    await expect(service.verifyEmail({ token: 'a'.repeat(43), newPassword })).resolves.toEqual({
+      email: registration.email,
+    });
 
     expect(transaction.verifyCustomer).toHaveBeenCalledExactlyOnceWith({
       userId,
@@ -186,9 +236,26 @@ describe('recuperación de contraseña y bienvenida', () => {
     expect(transaction.invalidatePasswordRecoveries).toHaveBeenCalledExactlyOnceWith(userId, now);
     expect(transaction.revokeSessions).toHaveBeenCalledExactlyOnceWith(userId, now);
     expect(transaction.verifyCustomer).not.toHaveBeenCalled();
+    expect(transaction.verifyIfUnverified).toHaveBeenCalledExactlyOnceWith(userId, now);
     transaction.consumePasswordRecovery.mockResolvedValueOnce(false);
     await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
     expect(transaction.changePassword).toHaveBeenCalledOnce();
+  });
+
+  it('rn22 resetPassword devuelve a quién avisar del cambio solo después de consumir el enlace', async () => {
+    const { service, transaction } = setup();
+    const input = { token: 'a'.repeat(43), newPassword: 'frase recuperada de prueba' };
+    await expect(service.resetPassword(input)).resolves.toEqual({
+      email: registration.email,
+      name: registration.name,
+      changedAt: now,
+      sessionsClosed: 'all',
+    });
+
+    transaction.consumePasswordRecovery.mockResolvedValueOnce(false);
+    await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
+    transaction.lockActiveCustomer.mockResolvedValueOnce(undefined);
+    await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
   });
 
   it('rn20 entrega un enlace de verificación de 24 horas solo al dueño sin verificar', async () => {

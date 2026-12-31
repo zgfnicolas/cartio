@@ -4,6 +4,18 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.21] - 2026-12-31
+
+### Agregado
+- Aviso por mail "Cambiaste tu contraseña de Cartio" al recuperar la contraseña, con fecha en horario de Argentina, dispositivo y sesiones cerradas (`RN-22`, `#433`).
+- `npm run mail:preview -w apps/api` para ver las plantillas en el navegador (`#433`).
+- Cambiar la contraseña desde `/perfil/seguridad`: `POST /api/v1/me/password` pide la actual, anula las recuperaciones pendientes, cierra las otras sesiones si se elige, avisa por mail y limita a 5 intentos cada 15 minutos. `GET /me` suma `sharedAccount` y las cuentas de demo no pueden cambiarla (`RN-46`, `HU-31`, `#435`).
+
+### Cambiado
+- El registro ya no pide contraseña: se elige una sola vez desde el enlace del mail, que además verifica el email y deja la sesión iniciada. El reenvío del enlace es público y por email (con 60 s de espera en la web), registrarse de nuevo con un email sin verificar reenvía el enlace y recuperar la contraseña también verifica una cuenta pendiente. `POST /auth/verify-email` ahora responde `200 {email}` (`RN-22`, `HU-01`, `#434`).
+- Todos los mails comparten un diseño de marca (wordmark, tarjeta, botón, enlace en texto, vencimiento y pie) con su versión en texto plano, sin imágenes ni rastreo; la recuperación y el aviso de cambio pasan el tope diario de mails junto con la verificación, con un tope duro de 190 por día para todos (`#433`).
+- Quita el badge `Abierto ahora`/`Cerrado` de la franja "Comercio activo" del panel del dueño: repetía el estado de la tarjeta "Estado de la ficha" (`RN-41`), que no cambia (`#431`).
+
 ## [0.2.0-beta.20] - 2026-12-30
 
 ### Cambiado

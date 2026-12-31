@@ -1,5 +1,6 @@
 import type { ImageContentType, ProfileResponse } from '@cartio/shared';
 import { isImagePath, type ImageStorage, type SignedUpload } from '../../lib/storage/storage.ts';
+import { isDemoAccountEmail } from './auth-sessions.service.ts';
 import type { ProfileRecord, ProfileRepository } from './auth-profile.repository.ts';
 
 type ProfileErrorCode = 'profile_not_found' | 'invalid_photo_path';
@@ -27,6 +28,7 @@ type ProfileServiceDeps = {
     ): void;
   };
   now?: () => Date;
+  demoMode?: boolean;
 };
 
 export function createProfileService({
@@ -35,6 +37,7 @@ export function createProfileService({
   consumePhotoQuota,
   logger,
   now = () => new Date(),
+  demoMode = false,
 }: ProfileServiceDeps) {
   function toProfile(user: ProfileRecord | undefined): ProfileResponse {
     if (!user) throw new ProfileError('profile_not_found');
@@ -44,6 +47,8 @@ export function createProfileService({
       email: user.email,
       role: user.role,
       emailVerified: user.emailVerifiedAt !== null,
+      // RN-46: las cuentas de demo con el modo demo activo las comparten varias personas.
+      sharedAccount: demoMode && isDemoAccountEmail(user.email),
       photoUrl: user.photoPath === null ? null : publicUrlOrNull(user.photoPath),
     };
   }

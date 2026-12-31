@@ -26,10 +26,11 @@
 | Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |
 | Ver sus sesiones y cerrarlas (HU-30; no exige el email verificado) | | ✓ | ✓ | ✓ | ✓ |
-| Verificar el email con el enlace de registro y elegir su contraseña (RN-22) | ✓ | ✓ | ✓ | ✓ | |
+| Cambiar mi contraseña con la actual (RN-46, HU-31; no exige el email verificado; no en las cuentas de demo) | | ✓ | ✓ | ✓ | ✓ |
+| Verificar el email con el enlace de registro, elegir su contraseña y quedar con la sesión iniciada (RN-22) | ✓ | ✓ | ✓ | ✓ | |
 | Pedir el enlace de recuperación y elegir una contraseña con el enlace propio (RN-22) | ✓ | | | | |
 | Definir la contraseña y verificar el email con el enlace de bienvenida del dueño (RN-20) | ✓ | | | | |
-| Pedir el reenvío del enlace de verificación (RN-22) | | ✓ | ✓ | ✓ | |
+| Pedir el reenvío del enlace de verificación con el email, sin sesión (RN-22) | ✓ | ✓ | ✓ | ✓ | |
 | Ver y editar su perfil (salvo el email) | | ✓ | ✓ | ✓ | ✓ |
 | Darse de baja (RN-23; el dueño, solo después de que transfieran su comercio) | | ✓ | ✓ | ✓* | |
 | Ver, marcar y quitar favoritos | | ✓ | | | |
@@ -73,7 +74,7 @@
 - La renovación y el cierre usan la cookie de refresh del dispositivo y validan el origen. Cerrar sesión sin una cookie devuelve `204` y limpia las cookies de sesión del navegador (la de refresh y la indicadora). Una cookie de refresh inválida en la renovación o el cierre devuelve `401` y también las limpia.
 - Las sesiones se filtran por el usuario y la familia del access token: cerrar la de otra persona responde `404`. En las tres cuentas del acceso rápido de demo (con `DEMO_MODE`; las demás del seed no) se ve y se cierra solo la propia, y "cerrar las demás" responde `403` `shared_account`.
 - En la verificación desde el enlace de registro, el token del correo identifica y autoriza la cuenta. La operación se puede completar desde otro dispositivo, sin iniciar sesión.
-- El reenvío de verificación requiere una sesión de cliente. El destinatario sale de la cuenta autenticada.
+- El reenvío de verificación es público (RN-22, #434): recibe `{email}`, gasta el cupo antes de consultar la cuenta y responde siempre el mismo `202`, exista o no la cuenta. Solo manda mail a un cliente activo sin verificar.
 - Un cliente solo ve y opera sus propios sellos, canjes, visitas, favoritos y reseñas: se filtra por el usuario del token, nunca por un id enviado por el cliente.
 - En el **Modo caja**, el comercio sale de la ruta y se valida contra la membresía del usuario en cada pedido, nunca contra el cuerpo del pedido. Cada miembro entra con su propia sesión, y sus acciones quedan a su nombre.
 - Un miembro del comercio no suma sellos, no canjea ni reseña en su propio comercio (RN-08).
