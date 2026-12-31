@@ -119,22 +119,27 @@ export function renderMail(
   const greeting = name ? `Hola, ${name}:` : 'Hola:';
   switch (input.kind) {
     case 'email_verification':
-      return composeMail(input.kind, input.to, 'Verificá tu email en Cartio', {
-        preheader: 'Confirmá tu email para empezar a sumar sellos.',
-        title: 'Te damos la bienvenida a Cartio',
-        greeting,
-        paragraphs: [
-          'Gracias por registrarte. Con tu cuenta vas a poder sumar sellos, canjear recompensas y dejar reseñas verificadas.',
-          'Confirmá tu email para empezar.',
-        ],
-        action: {
-          label: 'Verificar mi email',
-          url: buildTokenLink(webOrigin, webPaths.verifyEmail, input.token),
+      return composeMail(
+        input.kind,
+        input.to,
+        'Te damos la bienvenida a Cartio: creá tu contraseña',
+        {
+          preheader: 'Elegí tu contraseña para terminar de crear tu cuenta.',
+          title: 'Te damos la bienvenida a Cartio',
+          greeting,
+          paragraphs: [
+            'Gracias por registrarte. Con tu cuenta vas a poder sumar sellos, canjear recompensas y dejar reseñas verificadas.',
+            'Para terminar, elegí tu contraseña. Con ese paso también confirmamos tu email.',
+          ],
+          action: {
+            label: 'Crear mi contraseña',
+            url: buildTokenLink(webOrigin, webPaths.verifyEmail, input.token),
+          },
+          expires: 'El enlace vence en 24 horas.', // RN-22
+          securityNote: 'Si no creaste una cuenta en Cartio, podés ignorar este mail.',
+          reason: 'Recibiste este mail porque alguien se registró en Cartio con esta dirección.',
         },
-        expires: 'El enlace vence en 24 horas.', // RN-22
-        securityNote: 'Si no creaste una cuenta en Cartio, podés ignorar este mail.',
-        reason: 'Recibiste este mail porque alguien se registró en Cartio con esta dirección.',
-      });
+      );
     case 'password_reset':
       return composeMail(input.kind, input.to, 'Elegí una contraseña nueva para Cartio', {
         preheader: 'Pediste cambiar tu contraseña.',

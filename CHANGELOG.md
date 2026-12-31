@@ -9,6 +9,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - `npm run mail:preview -w apps/api` para ver las plantillas en el navegador (`#433`).
 
 ### Cambiado
+- El registro ya no pide contraseña: se elige una sola vez desde el enlace del mail, que además verifica el email y deja la sesión iniciada. El reenvío del enlace es público y por email (con 60 s de espera en la web), registrarse de nuevo con un email sin verificar reenvía el enlace y recuperar la contraseña también verifica una cuenta pendiente. `POST /auth/verify-email` ahora responde `200 {email}` (`RN-22`, `HU-01`, `#434`).
 - Todos los mails comparten un diseño de marca (wordmark, tarjeta, botón, enlace en texto, vencimiento y pie) con su versión en texto plano, sin imágenes ni rastreo; la recuperación y el aviso de cambio pasan el tope diario de mails junto con la verificación, con un tope duro de 190 por día para todos (`#433`).
 - Quita el badge `Abierto ahora`/`Cerrado` de la franja "Comercio activo" del panel del dueño: repetía el estado de la tarjeta "Estado de la ficha" (`RN-41`), que no cambia (`#431`).
 

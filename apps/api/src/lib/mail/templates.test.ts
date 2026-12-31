@@ -90,7 +90,7 @@ describe('renderMail', () => {
 
   it('rn22 el enlace de verificación lleva el token en el fragmento y vence en 24 horas', () => {
     const mail = renderMail(byKind('email_verification'), ORIGIN);
-    assert.equal(mail.subject, 'Verificá tu email en Cartio');
+    assert.equal(mail.subject, 'Te damos la bienvenida a Cartio: creá tu contraseña');
     assert.ok(mail.text.includes(`${ORIGIN}/verificar-email#token=${TOKEN}`));
     assert.ok(mail.html.includes(`${ORIGIN}/verificar-email#token=${TOKEN}`));
     assert.match(mail.text, /24 horas/);

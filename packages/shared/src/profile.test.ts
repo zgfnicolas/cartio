@@ -35,7 +35,7 @@ describe('updateProfileRequestSchema', () => {
   });
 
   it('valida el nombre igual que el registro', () => {
-    const registration = { email: 'a@example.test', password: 'frase larga', termsAccepted: true };
+    const registration = { email: 'a@example.test', termsAccepted: true };
     for (const name of ['', 'a'.repeat(81), 'con\0nulo', 'Ana']) {
       assert.equal(
         registerRequestSchema.safeParse({ ...registration, name }).success,

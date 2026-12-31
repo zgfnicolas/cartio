@@ -60,13 +60,12 @@ function describedBy(element: HTMLElement): string {
 
 const terms = () => screen.getByRole('checkbox', { name: /Acepto los términos/ });
 
-type Values = { name?: string; email?: string; password?: string; accept?: boolean };
+type Values = { name?: string; email?: string; accept?: boolean };
 
-async function fillAndSubmit({ name = '', email = '', password = '', accept = false }: Values) {
+async function fillAndSubmit({ name = '', email = '', accept = false }: Values) {
   const user = userEvent.setup({ delay: null });
   if (name) await user.type(screen.getByLabelText('Nombre'), name);
   if (email) await user.type(screen.getByLabelText('Email'), email);
-  if (password) await user.type(screen.getByLabelText('Contraseña'), password);
   if (accept) await user.click(terms());
   await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
   return user;
@@ -75,7 +74,6 @@ async function fillAndSubmit({ name = '', email = '', password = '', accept = fa
 const valid = {
   name: 'Ana Pérez',
   email: '  Ana@Example.COM ',
-  password: 'secreta-123',
   accept: true,
 } satisfies Values;
 
@@ -95,35 +93,79 @@ describe('/registrarse', screenTimeout, () => {
       {
         name: 'Ana Pérez',
         email: 'ana@example.com',
-        password: 'secreta-123',
         termsAccepted: true,
       },
     ]);
     expect(document.activeElement).toBe(heading);
     screen.getByText('ana@example.com');
+    screen.getByText(/para crear tu contraseña/);
     screen.getByText(/revisá la carpeta de spam o correo no deseado/);
     screen.getByText(/vence en 24 horas/);
-    expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/ingresar');
-    screen.getByRole('button', { name: 'Usar otro email' });
+    screen.getByRole('button', { name: 'Reenviar el enlace' });
+    screen.getByRole('button', { name: '¿Te equivocaste de email? Volver' });
     // El registro no inicia sesión.
     expect(tab.session.getAccessToken()).toBeNull();
     expect(navigation.replace).not.toHaveBeenCalled();
     await expectNoAxeViolations(container);
   });
 
-  it('"Usar otro email" vuelve al formulario vacío con el foco en el título', async () => {
+  it('rn22 "Reenviar el enlace" pide otro por email sin ingresar y se traba después de pedirlo', async () => {
+    serveRegister(accepted);
+    const resent: unknown[] = [];
+    server.use(
+      http.post(apiUrl('/auth/resend-verification'), async ({ request }) => {
+        resent.push(await request.json());
+        return accepted();
+      }),
+    );
+    renderWithSession(<RegisterPage />);
+    const user = await fillAndSubmit(valid);
+    await screen.findByRole('heading', { name: 'Revisá tu email' });
+
+    await user.click(screen.getByRole('button', { name: 'Reenviar el enlace' }));
+    await screen.findByText(
+      'Si el email es correcto, te mandamos un enlace nuevo a ana@example.com.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Reenviar el enlace' }));
+    await flushSession();
+
+    expect(resent).toEqual([{ email: 'ana@example.com' }]);
+    expect(
+      screen.getByRole('button', { name: 'Reenviar el enlace' }).getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('rnf08 si el reenvío da 429 lo muestra arriba', async () => {
+    serveRegister(accepted);
+    server.use(
+      http.post(apiUrl('/auth/resend-verification'), () =>
+        problem(429, 'rate_limited', { headers: { 'Retry-After': '3600' } }),
+      ),
+    );
+    renderWithSession(<RegisterPage />);
+    const user = await fillAndSubmit(valid);
+    await screen.findByRole('heading', { name: 'Revisá tu email' });
+
+    await user.click(screen.getByRole('button', { name: 'Reenviar el enlace' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Hiciste demasiados intentos. Esperá un momento y probá de nuevo',
+    );
+  });
+
+  it('"Volver" vuelve al formulario vacío con el foco en el título', async () => {
     serveRegister(accepted);
     renderWithSession(<RegisterPage />);
 
     const user = await fillAndSubmit(valid);
     await screen.findByRole('heading', { name: 'Revisá tu email' });
-    await user.click(screen.getByRole('button', { name: 'Usar otro email' }));
+    await user.click(screen.getByRole('button', { name: '¿Te equivocaste de email? Volver' }));
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Crear cuenta' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('');
-    expect(screen.getByLabelText<HTMLInputElement>('Contraseña').value).toBe('');
+    expect(screen.queryByLabelText('Contraseña')).toBeNull();
     expect((terms() as HTMLInputElement).checked).toBe(false);
   });
 
@@ -143,18 +185,15 @@ describe('/registrarse', screenTimeout, () => {
   it('valida en el navegador: anuncia cada campo, lleva el foco al primero y no va a la red', async () => {
     const { container } = renderWithSession(<RegisterPage />);
 
-    await fillAndSubmit({ name: '   ', email: 'ana@', password: 'corta', accept: true });
+    await fillAndSubmit({ name: '   ', email: 'ana@', accept: true });
 
     const name = screen.getByLabelText('Nombre');
     const email = screen.getByLabelText('Email');
-    const password = screen.getByLabelText('Contraseña');
     await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
     expect(email.getAttribute('aria-invalid')).toBe('true');
-    expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(terms().getAttribute('aria-invalid')).toBeNull();
     expect(describedBy(name)).toBe('Escribí tu nombre');
     expect(describedBy(email)).toBe('Ingresá un email válido, como nombre@ejemplo.com');
-    expect(describedBy(password)).toBe('Al menos 10 caracteres. Usá al menos 10 caracteres');
     expect(document.activeElement).toBe(name);
     expect(screen.queryByRole('alert')).toBeNull();
     await expectNoAxeViolations(container);
@@ -189,7 +228,6 @@ describe('/registrarse', screenTimeout, () => {
     expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ana Pérez');
     // `type="email"` saca los espacios de los bordes del valor; lo demás queda como se escribió.
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('Ana@Example.COM');
-    expect(screen.getByLabelText<HTMLInputElement>('Contraseña').value).toBe('secreta-123');
     expect((terms() as HTMLInputElement).checked).toBe(true);
     screen.getByRole('button', { name: 'Crear cuenta' });
   });
@@ -215,16 +253,15 @@ describe('/registrarse', screenTimeout, () => {
     await flushSession();
   });
 
-  it('los campos piden lo que esperan los gestores de contraseñas y enlaza al login', async () => {
+  it('los campos piden lo que espera el navegador, no piden contraseña y enlaza al login', async () => {
     renderWithSession(<RegisterPage />);
 
     expect(screen.getByLabelText('Nombre').getAttribute('autocomplete')).toBe('name');
     const email = screen.getByLabelText('Email');
     expect(email.getAttribute('type')).toBe('email');
     expect(email.getAttribute('autocomplete')).toBe('email');
-    const password = screen.getByLabelText('Contraseña');
-    expect(password.getAttribute('type')).toBe('password');
-    expect(password.getAttribute('autocomplete')).toBe('new-password');
+    // RN-22, #434: la contraseña se elige desde el enlace del mail, no acá.
+    expect(screen.queryByLabelText('Contraseña')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Cuenta' });
     const login = within(nav).getByRole('link', { name: 'Iniciar sesión' });
     expect(login.getAttribute('href')).toBe('/ingresar');

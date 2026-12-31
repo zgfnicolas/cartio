@@ -119,7 +119,6 @@ function setup(options: { failBeforeCommit?: boolean; failMail?: boolean } = {})
     service: createAuthService({ repository: authRepository, now }),
     mailer,
     webOrigin,
-    authenticate,
   });
   const merchantRepository = createMerchantRepository(db);
   const merchantsRouter = createMerchantRouter(
@@ -230,7 +229,7 @@ describe('alta administrativa de comercios', () => {
       },
     ]);
     const newPassword = 'contraseña nueva de prueba';
-    await context.http.post('/api/v1/auth/verify-email').send({ token, newPassword }).expect(204);
+    await context.http.post('/api/v1/auth/verify-email').send({ token, newPassword }).expect(200);
     const [verified] = await db.select().from(users).where(eq(users.id, created.ownerId));
     expect(verified?.emailVerifiedAt).toEqual(context.clock.now());
     if (!verified) throw new Error('Falta el dueño verificado');

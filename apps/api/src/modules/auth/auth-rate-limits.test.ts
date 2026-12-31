@@ -68,6 +68,16 @@ describe('límites de la cuenta', () => {
     expect(() => limits.consumeResend(ip, email)).not.toThrow();
   });
 
+  it('rn22 el registro repetido comparte el cupo de reenvío por email y no lanza el 429', () => {
+    const { limits, advance } = setup();
+    expect([1, 2, 3].map(() => limits.tryConsumeResendEmail(email))).toEqual([true, true, true]);
+    expect(limits.tryConsumeResendEmail(' CLIENTE@example.test ')).toBe(false);
+    expect(() => limits.consumeResend(ip, email)).toThrow(tooMany(3600));
+    expect(limits.tryConsumeResendEmail('otro@example.test')).toBe(true);
+    advance(3_600_000);
+    expect(limits.tryConsumeResendEmail(email)).toBe(true);
+  });
+
   it('rnf08 limita las fotos a veinte por usuario en un día', () => {
     const { limits, advance } = setup();
     const userId = '5acf62c6-bad3-4b52-88d1-50214def5e54';

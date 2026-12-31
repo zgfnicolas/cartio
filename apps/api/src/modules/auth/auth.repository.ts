@@ -51,12 +51,16 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
       return customer;
     },
 
-    async findRegisteredName(email: string) {
+    async findRegisteredAccount(email: string) {
       const [user] = await db
-        .select({ name: users.name })
+        .select({
+          id: users.id,
+          name: users.name,
+          unverified: sql<boolean>`${unverifiedCustomer}`,
+        })
         .from(users)
         .where(eq(users.email, email));
-      return user?.name;
+      return user;
     },
 
     async insertEmailVerification(
@@ -76,11 +80,20 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
 
     async lockUnverifiedCustomer(userId: string) {
       const [customer] = await db
-        .select({ id: users.id })
+        .select({ id: users.id, email: users.email })
         .from(users)
         .where(and(eq(users.id, userId), unverifiedCustomer))
         .for('update');
-      return customer !== undefined;
+      return customer;
+    },
+
+    async lockUnverifiedCustomerByEmail(email: string) {
+      const [customer] = await db
+        .select({ id: users.id, email: users.email, name: users.name })
+        .from(users)
+        .where(and(eq(users.email, email), unverifiedCustomer))
+        .for('update');
+      return customer;
     },
 
     async lockCustomerForResend(userId: string) {
@@ -165,6 +178,14 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
         .where(and(eq(verificationTokens.userId, userId), availableToken(tokenHash, now)))
         .returning({ id: verificationTokens.id });
       return token !== undefined;
+    },
+
+    // RN-22: abrir el enlace de recuperación también prueba que el email es de la persona.
+    async verifyIfUnverified(userId: string, verifiedAt: Date) {
+      await db
+        .update(users)
+        .set({ emailVerifiedAt: verifiedAt })
+        .where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)));
     },
 
     async verifyCustomer({ userId, passwordHash, verifiedAt }: VerifiedCustomer) {

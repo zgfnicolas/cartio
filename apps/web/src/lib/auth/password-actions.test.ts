@@ -112,20 +112,29 @@ describe('requestPasswordRecovery (#310)', () => {
 
 describe('setPassword (#310)', () => {
   it.each([
-    ['password_recovery', '/auth/reset-password'],
-    ['email_verification', '/auth/verify-email'],
+    [
+      'password_recovery',
+      '/auth/reset-password',
+      () => new HttpResponse(null, { status: 204 }),
+      {},
+    ],
+    [
+      'email_verification',
+      '/auth/verify-email',
+      () => HttpResponse.json({ email: 'ana@example.com' }),
+      { email: 'ana@example.com' },
+    ],
   ])(
     'rn20 rn22 con %s llama a %s sin la confirmación y borra las cookies de sesión',
-    async (kind, path) => {
+    async (kind, path, respond, extra) => {
       requestHeaders.set('x-forwarded-for', '190.1.2.3, 76.76.21.21');
-      const handler = vi.fn<(info: { request: Request }) => Response>(
-        () => new HttpResponse(null, { status: 204 }),
-      );
+      const handler = vi.fn<(info: { request: Request }) => Response>(respond);
       server.use(http.post(apiUrl(path), handler));
 
       const state = await submitPassword({ ...validPassword, kind });
 
-      expect(state).toEqual({ status: 'done' });
+      // RN-22, #434: verificar devuelve el email para que la web inicie sesión.
+      expect(state).toEqual({ status: 'done', ...extra });
       const request = handler.mock.calls[0]![0].request;
       expect(request.headers.get('X-Proxy-Secret')).toBe('secreto-de-prueba');
       expect(request.headers.get('X-Forwarded-For')).toBe('190.1.2.3');

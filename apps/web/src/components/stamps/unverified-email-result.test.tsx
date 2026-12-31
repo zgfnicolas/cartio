@@ -50,7 +50,7 @@ describe('UnverifiedEmailResult', { timeout: 15_000 }, () => {
     await expectNoAxeViolations(container);
   });
 
-  it('rn22 reenvía el enlace con el access token, lo confirma y traba el botón sin perder el foco', async () => {
+  it('rn22 reenvía el enlace por email y sin credenciales, lo confirma y traba el botón sin perder el foco', async () => {
     const authorizations: (string | null)[] = [];
     server.use(
       http.post(apiUrl('/auth/resend-verification'), ({ request }) => {
@@ -69,7 +69,7 @@ describe('UnverifiedEmailResult', { timeout: 15_000 }, () => {
         'Te mandamos un enlace nuevo a ana@example.com. Revisá también el spam.',
       ),
     );
-    expect(authorizations).toEqual(['Bearer token-actual']);
+    expect(authorizations).toEqual([null]);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
 

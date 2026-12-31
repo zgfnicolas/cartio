@@ -65,8 +65,14 @@ export type SetPasswordFormProps = {
   token: string;
   endpoint: SetPasswordEndpoint;
   submitLabel: string;
-  /** La API guardó la contraseña y cerró todas las sesiones; la local ya se limpió. */
-  onSuccess: () => void;
+  /**
+   * La API guardó la contraseña y cerró todas las sesiones; la local ya se limpió. `email` viene
+   * al verificar una cuenta nueva (RN-22, #434) y `password` es la que se acaba de elegir: con las
+   * dos la pantalla inicia sesión.
+   */
+  onSuccess: (result: { email?: string; password: string }) => void;
+  /** Muestra el aviso de que se cierran las sesiones. Una cuenta nueva no tiene ninguna (#434). */
+  sessionNotice?: boolean;
   /** El enlace venció o ya se usó: la pantalla explica qué hacer. */
   onInvalidLink: () => void;
 };
@@ -81,19 +87,22 @@ export function SetPasswordForm({
   submitLabel,
   onSuccess,
   onInvalidLink,
+  sessionNotice = true,
 }: SetPasswordFormProps) {
   const { clearLocalSession } = useSession();
   const [state, formAction, pending] = useActionState(setPassword, initialSetPasswordState);
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors },
   } = useForm({ resolver, defaultValues: { newPassword: '', confirmation: '' } });
 
   // Los callbacks del padre cambian en cada render: el efecto solo reacciona a un estado nuevo.
-  const latest = useRef({ clearLocalSession, onSuccess, onInvalidLink, endpoint });
+  const password = () => getValues('newPassword');
+  const latest = useRef({ clearLocalSession, onSuccess, onInvalidLink, endpoint, password });
   useEffect(() => {
-    latest.current = { clearLocalSession, onSuccess, onInvalidLink, endpoint };
+    latest.current = { clearLocalSession, onSuccess, onInvalidLink, endpoint, password };
   });
   useEffect(() => {
     const current = latest.current;
@@ -101,7 +110,10 @@ export function SetPasswordForm({
       // RN-20, RN-22: la API cerró todas las sesiones y el Server Action borró las cookies; falta
       // la de esta pestaña. No hay login automático (decisión 5).
       current.clearLocalSession();
-      current.onSuccess();
+      current.onSuccess({
+        ...(state.email !== undefined && { email: state.email }),
+        password: current.password(),
+      });
     } else if (state.status === 'error' && state.code === current.endpoint.invalidLinkCode) {
       current.onInvalidLink();
     }
@@ -144,9 +156,11 @@ export function SetPasswordForm({
         <FieldError />
       </Field>
 
-      <p className="rounded-md bg-sunken p-3 font-sans text-sm text-ink">
-        Al guardarla se cierran todas tus sesiones abiertas, en todos los dispositivos.
-      </p>
+      {sessionNotice && (
+        <p className="rounded-md bg-sunken p-3 font-sans text-sm text-ink">
+          Al guardarla se cierran todas tus sesiones abiertas, en todos los dispositivos.
+        </p>
+      )}
 
       <Button type="submit" loading={pending} className="w-full">
         {submitLabel}

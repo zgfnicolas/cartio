@@ -12,19 +12,12 @@ import type { ComponentProps } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  useFieldControl,
-} from '@/components/ui/field';
+import { Field, FieldError, FieldLabel, useFieldControl } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { routes } from '@/lib/routes';
 
 import { FormAlert } from './form-alert';
-import { PasswordInput } from './password-input';
 
 // El esquema compartido no trae todos los mensajes en español: los que faltan los pone el
 // formulario al validar (plan #72, decisión 2). Los que sí trae ("Usá al menos 10 caracteres",
@@ -32,7 +25,6 @@ import { PasswordInput } from './password-input';
 const fieldMessages: Record<string, string> = {
   name: 'Escribí tu nombre',
   email: 'Ingresá un email válido, como nombre@ejemplo.com',
-  password: 'Usá al menos 10 caracteres',
   termsAccepted: 'Tenés que aceptar los términos para registrarte',
 };
 
@@ -81,7 +73,7 @@ export function RegisterForm({ onRegistered }: RegisterFormProps) {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({ resolver, defaultValues: { name: '', email: '', password: '' } });
+  } = useForm({ resolver, defaultValues: { name: '', email: '' } });
   const mutation = useMutation({
     mutationFn: (body: RegisterRequest) =>
       client.post('/auth/register', {
@@ -117,13 +109,6 @@ export function RegisterForm({ onRegistered }: RegisterFormProps) {
           spellCheck={false}
           {...register('email')}
         />
-        <FieldError />
-      </Field>
-
-      <Field error={errors.password?.message}>
-        <FieldLabel>Contraseña</FieldLabel>
-        <PasswordInput autoComplete="new-password" {...register('password')} />
-        <FieldDescription>Al menos 10 caracteres.</FieldDescription>
         <FieldError />
       </Field>
 

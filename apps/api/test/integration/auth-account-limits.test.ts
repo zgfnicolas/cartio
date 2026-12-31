@@ -1,6 +1,7 @@
 import {
   forgotPasswordResponseSchema,
   registerResponseSchema,
+  verifyEmailResponseSchema,
   sessionResponseSchema,
 } from '@cartio/shared';
 import { eq, sql } from 'drizzle-orm';
@@ -32,7 +33,7 @@ const otherIp = '192.0.2.2';
 const email = 'cliente@example.test';
 const unknownEmail = 'desconocido@example.test';
 const password = 'una frase segura de prueba';
-const registration = { name: 'Cliente de prueba', email, password, termsAccepted: true };
+const registration = { name: 'Cliente de prueba', email, termsAccepted: true };
 const hourMs = 3_600_000;
 let passwordHash: string;
 
@@ -73,10 +74,6 @@ function setup(comparePassword?: typeof verifyPassword) {
     mailer,
     webOrigin,
     rateLimits,
-    authenticate: requireAuth({
-      verifyAccessToken: (token) => tokens.verify(token),
-      findActivePrincipal: (userId, claims) => repository.findActivePrincipal(userId, claims),
-    }),
   });
   auth.use(
     createAuthSessionsRouter({
@@ -93,6 +90,17 @@ function setup(comparePassword?: typeof verifyPassword) {
       now,
     }),
   );
+  // Ruta autenticada de prueba: comprueba que un access token anterior deja de servir (RN-22).
+  auth.get(
+    '/principal-probe',
+    requireAuth({
+      verifyAccessToken: (token) => tokens.verify(token),
+      findActivePrincipal: (userId, claims) => repository.findActivePrincipal(userId, claims),
+    }),
+    (_req, res) => {
+      res.status(204).end();
+    },
+  );
   const http = request(
     createApp({
       // Simula una conexión que llega al servidor desde un proxy de confianza.
@@ -106,22 +114,17 @@ function setup(comparePassword?: typeof verifyPassword) {
 
   return {
     authService,
+    post,
+    probe: (accessToken: string) =>
+      http.get('/api/v1/auth/principal-probe').set('Authorization', `Bearer ${accessToken}`),
     clock,
     deliveries,
     mailer,
-    tokenFor: (user: Pick<typeof users.$inferSelect, 'id' | 'role' | 'emailVerifiedAt'>) =>
-      tokens.sign({
-        userId: user.id,
-        role: user.role,
-        emailVerified: user.emailVerifiedAt !== null,
-      }),
     register: (input = registration, address = ip) => post('register', address).send(input),
     login: (input: { email: string; password: string }, address = ip) =>
       post('login', address).send(input),
-    resend: (accessToken?: string, address = ip) => {
-      const attempt = post('resend-verification', address);
-      return accessToken ? attempt.set('Authorization', `Bearer ${accessToken}`) : attempt;
-    },
+    resend: (addressedEmail: string, address = ip) =>
+      post('resend-verification', address).send({ email: addressedEmail }),
     verify: (token: string) =>
       post('verify-email').send({ token, newPassword: 'nueva frase elegida' }),
     forgot: (addressedEmail: string, address = ip) =>
@@ -165,8 +168,7 @@ describe('recuperación y bienvenida del dueño', () => {
 
   it('rn22 consume un solo enlace vigente y corta refresh y JWT anteriores', async () => {
     const context = setup();
-    const user = await createUser(db, { email, passwordHash });
-    const legacyToken = await context.tokenFor(user);
+    await createUser(db, { email, passwordHash });
     const login = await context.login({ email, password }).expect(200);
     const cookieHeader: unknown = login.headers['set-cookie'];
     if (!Array.isArray(cookieHeader) || typeof cookieHeader[0] !== 'string') {
@@ -175,7 +177,7 @@ describe('recuperación y bienvenida del dueño', () => {
     const [cookie] = cookieHeader[0].split(';');
     if (!cookie) throw new Error('La cookie de sesión está vacía');
     const { accessToken } = sessionResponseSchema.parse(login.body);
-    await context.resend(accessToken).expect(202);
+    await context.probe(accessToken).expect(204);
     await context.forgot(email).expect(202);
     await context.forgot(email).expect(202);
     await context.mailer.drain();
@@ -196,11 +198,9 @@ describe('recuperación y bienvenida del dueño', () => {
     expect(notices[0]?.text).toContain('Sesiones: Cerramos todas tus sesiones');
     expect(notices[0]?.text).not.toContain('#token=');
     await context.refresh(cookie).expect(401);
-    await context.resend(accessToken).expect(401);
-    await context.resend(legacyToken).expect(401);
+    await context.probe(accessToken).expect(401);
     await context.login({ email, password }).expect(401);
-    const renewed = await context.login({ email, password: newPassword }).expect(200);
-    await context.resend(sessionResponseSchema.parse(renewed.body).accessToken).expect(202);
+    await context.login({ email, password: newPassword }).expect(200);
   });
 
   it('rn20 y rn22 distinguen bienvenida de recuperación y respetan ambos vencimientos', async () => {
@@ -219,7 +219,7 @@ describe('recuperación y bienvenida del dueño', () => {
     if (olderWelcome?.kind !== 'owner_welcome') throw new Error('Falta el segundo enlace');
     context.clock.advance(23 * hourMs);
     await context.verify(welcome.token).expect(400);
-    await context.verify(olderWelcome.token).expect(204);
+    await context.verify(olderWelcome.token).expect(200);
     await context.verify(olderWelcome.token).expect(400);
     await expect(
       context.authService.prepareOwnerWelcome(user.id, 'Café Cartio'),
@@ -266,7 +266,8 @@ describe('límites y anti-enumeración de la cuenta', () => {
       3600,
     );
     await context.mailer.drain();
-    expect(context.deliveries).toHaveLength(5);
+    // Todo registro gasta el cupo por email (3/h): el alta y dos reenvíos; el resto no manda nada.
+    expect(context.deliveries).toHaveLength(3);
     expect(await db.select().from(users)).toHaveLength(1);
 
     context.clock.advance(hourMs);
@@ -326,36 +327,34 @@ describe('límites y anti-enumeración de la cuenta', () => {
     expectRateProblem(await context.login(input).expect(429), 900);
   });
 
-  it('rn22 reenvía solo al usuario autenticado y devuelve el mismo 202 si ya verificó', async () => {
+  it('rn22 el reenvío es público, devuelve el mismo 202 exista o no la cuenta y solo manda a la pendiente', async () => {
     const context = setup();
-    const customer = await createUser(db, { email, passwordHash });
+    const customer = await createUser(db, { email, passwordHash, emailVerifiedAt: null });
     const verified = await createUser(db, { emailVerifiedAt: context.clock.now() });
-    const admin = await createUser(db, { role: 'admin' });
-    const token = await context.tokenFor(customer);
+    const admin = await createUser(db, { role: 'admin', emailVerifiedAt: null });
 
     await context
-      .resend()
-      .expect(401)
+      .post('resend-verification')
+      .send({})
+      .expect(400)
       .expect('Content-Type', /problem\+json/);
     await context
-      .resend(await context.tokenFor(admin))
-      .expect(403)
-      .expect('Content-Type', /problem\+json/);
-    await context
-      .resend(token)
-      .send({ email: verified.email })
+      .post('resend-verification')
+      .send({ email: 'sin-arroba' })
       .expect(400)
       .expect('Content-Type', /problem\+json/);
 
-    const eligible = await context.resend(token).expect(202);
-    const noMail = await context.resend(await context.tokenFor(verified)).expect(202);
-    expect(registerResponseSchema.parse(eligible.body)).toEqual(
-      registerResponseSchema.parse(noMail.body),
-    );
+    const eligible = await context.resend(` ${email.toUpperCase()} `).expect(202);
+    const noMails = [verified.email, admin.email, unknownEmail];
+    for (const addressed of noMails) {
+      const response = await context.resend(addressed).expect(202);
+      expect(registerResponseSchema.parse(response.body)).toEqual(
+        registerResponseSchema.parse(eligible.body),
+      );
+    }
     await context.mailer.drain();
     expect(context.deliveries.map((mail) => mail.to)).toEqual([email]);
-    const sentToken = context.deliveries[0]?.text.match(/#token=([A-Za-z0-9_-]+)/)?.[1];
-    if (!sentToken) throw new Error('Falta el enlace de verificación');
+    const sentToken = tokenFromMail(context.deliveries[0]);
     expect(
       await db.select().from(verificationTokens).where(eq(verificationTokens.userId, customer.id)),
     ).toMatchObject([
@@ -366,34 +365,129 @@ describe('límites y anti-enumeración de la cuenta', () => {
         usedAt: null,
       },
     ]);
-    await context.verify(sentToken).expect(204);
-    await context.resend(token).expect(401);
+    const verification = await context.verify(sentToken).expect(200);
+    expect(verifyEmailResponseSchema.parse(verification.body)).toEqual({ email });
+    await context.resend(email).expect(202);
+    await context.mailer.drain();
+    expect(context.deliveries).toHaveLength(1);
   });
 
-  it('rnf08 limita el reenvío por email aunque cambie la IP', async () => {
+  it('rnf08 limita el reenvío por email aunque cambie la IP y aunque la cuenta no exista', async () => {
     const context = setup();
-    const customer = await createUser(db);
-    const token = await context.tokenFor(customer);
-    for (let count = 0; count < 3; count += 1) await context.resend(token).expect(202);
-    expectRateProblem(await context.resend(token, otherIp).expect(429), 3600);
+    await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    for (let count = 0; count < 3; count += 1) await context.resend(email).expect(202);
+    expectRateProblem(await context.resend(email, otherIp).expect(429), 3600);
+    for (let count = 0; count < 3; count += 1) await context.resend(unknownEmail).expect(202);
+    expectRateProblem(await context.resend(unknownEmail).expect(429), 3600);
     await context.mailer.drain();
     expect(context.deliveries).toHaveLength(3);
 
     context.clock.advance(hourMs);
-    await context.resend(await context.tokenFor(customer)).expect(202);
+    await context.resend(email).expect(202);
     await context.mailer.drain();
   });
 
-  it('rnf08 limita el reenvío a diez por IP aunque cambie el usuario', async () => {
+  it('rnf08 limita el reenvío a diez por IP aunque cambie el email', async () => {
     const context = setup();
     for (let count = 0; count < 10; count += 1) {
-      await context.resend(await context.tokenFor(await createUser(db))).expect(202);
+      await context.resend(`otro${count}@example.test`).expect(202);
     }
-    const otherToken = await context.tokenFor(await createUser(db));
-    expectRateProblem(await context.resend(otherToken).expect(429), 3600);
-    await context.resend(otherToken, otherIp).expect(202);
+    expectRateProblem(await context.resend('otro10@example.test').expect(429), 3600);
+    await context.resend('otro10@example.test', otherIp).expect(202);
+  });
+
+  it('rnf08 y hu01 el registro gasta el cupo de reenvío igual para un email nuevo que para uno pendiente', async () => {
+    const context = setup();
+    await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    for (let count = 0; count < 3; count += 1) {
+      await context.register().expect(202);
+      await context.register({ ...registration, email: unknownEmail }, otherIp).expect(202);
+    }
+    // Después de tres registros, el reenvío da 429 para los dos emails: no revela cuál existe.
+    expectRateProblem(await context.resend(email).expect(429), 3600);
+    expectRateProblem(await context.resend(unknownEmail).expect(429), 3600);
+  });
+
+  it('rn23 una cuenta pendiente dada de baja no recibe reenvíos ni se reenvía al registrarse', async () => {
+    const context = setup();
+    const user = await createUser(db, {
+      email,
+      passwordHash,
+      emailVerifiedAt: null,
+      deactivatedAt: context.clock.now(),
+    });
+
+    await context.resend(email).expect(202);
+    await context.register().expect(202);
     await context.mailer.drain();
-    expect(context.deliveries).toHaveLength(11);
+
+    // Solo el aviso de intento de la cuenta existente: nunca un enlace para crear la contraseña.
+    expect(context.deliveries.map((mail) => mail.subject)).toEqual([
+      'Alguien intentó registrarse con tu email',
+    ]);
+    expect(
+      await db.select().from(verificationTokens).where(eq(verificationTokens.userId, user.id)),
+    ).toHaveLength(0);
+  });
+
+  it('rn22 una cuenta pendiente con contraseña anterior al cambio entra y verifica con el flujo nuevo', async () => {
+    const context = setup();
+    await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    await context.login({ email, password }).expect(200);
+    await context.resend(email).expect(202);
+    await context.mailer.drain();
+
+    await context.verify(tokenFromMail(context.deliveries[0])).expect(200);
+
+    await context.login({ email, password: 'nueva frase elegida' }).expect(200);
+    await context.login({ email, password }).expect(401);
+  });
+
+  it('rn22 verificar y reenviar a la vez dejan la cuenta verificada y sin un enlace nuevo vigente', async () => {
+    const context = setup();
+    const user = await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    await context.resend(email).expect(202);
+    await context.mailer.drain();
+    const token = tokenFromMail(context.deliveries[0]);
+
+    const [verification] = await Promise.all([
+      context.verify(token),
+      context.resend(email, otherIp),
+    ]);
+    await context.mailer.drain();
+
+    expect(verification.status).toBe(200);
+    const [account] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(account?.emailVerifiedAt).not.toBeNull();
+    // Si el reenvío ganó la carrera, su enlace se creó antes de verificar; después ya no hay otro.
+    await context.resend(email).expect(202);
+    await context.mailer.drain();
+    expect(context.deliveries.length).toBeLessThanOrEqual(2);
+  });
+
+  it('rnf08 varios registros simultáneos de un email pendiente mandan como máximo tres mails', async () => {
+    const context = setup();
+    await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        context.register(registration, index % 2 === 0 ? ip : otherIp).expect(202),
+      ),
+    );
+    await context.mailer.drain();
+    expect(context.deliveries.length).toBeLessThanOrEqual(3);
+    expect(context.deliveries.length).toBeGreaterThan(0);
+  });
+
+  it('rn22 la recuperación verifica una cuenta pendiente y deja entrar con la contraseña nueva', async () => {
+    const context = setup();
+    const user = await createUser(db, { email, passwordHash, emailVerifiedAt: null });
+    await context.forgot(email).expect(202);
+    await context.mailer.drain();
+    const newPassword = 'contraseña recuperada de prueba';
+    await context.reset(tokenFromMail(context.deliveries[0]), newPassword).expect(204);
+    const [account] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(account?.emailVerifiedAt).toEqual(context.clock.now());
+    await context.login({ email, password: newPassword }).expect(200);
   });
 });
 
@@ -401,14 +495,12 @@ it.runIf(process.env.CARTIO_AUTH_TIMING_SAMPLE === '1')(
   'mide percentiles de latencia de los casos de anti-enumeración',
   async () => {
     const context = setup();
-    const customer = await createUser(db, { email, passwordHash });
+    await createUser(db, { email, passwordHash, emailVerifiedAt: null });
     const verified = await createUser(db, { emailVerifiedAt: context.clock.now() });
     const samples = new Map<string, number[]>();
 
     for (let round = 0; round < 26; round += 1) {
       context.clock.advance(hourMs);
-      const customerToken = await context.tokenFor(customer);
-      const verifiedToken = await context.tokenFor(verified);
       const cases: [string, () => PromiseLike<Response>][] = [
         [
           'registroNuevo',
@@ -421,8 +513,8 @@ it.runIf(process.env.CARTIO_AUTH_TIMING_SAMPLE === '1')(
           () => context.login({ email: unknownEmail, password: 'incorrecta' }).expect(401),
         ],
         ['loginIncorrecto', () => context.login({ email, password: 'incorrecta' }).expect(401)],
-        ['reenvioSinVerificar', () => context.resend(customerToken).expect(202)],
-        ['reenvioVerificado', () => context.resend(verifiedToken).expect(202)],
+        ['reenvioSinVerificar', () => context.resend(email).expect(202)],
+        ['reenvioVerificado', () => context.resend(verified.email).expect(202)],
       ];
       if (round % 2 === 1) cases.reverse();
       for (const [label, run] of cases) {

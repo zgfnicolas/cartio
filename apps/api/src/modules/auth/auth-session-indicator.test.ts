@@ -80,7 +80,7 @@ function setupSessions() {
 
 function setupAccount() {
   const resetPassword = vi.fn().mockResolvedValue(undefined);
-  const verifyEmail = vi.fn().mockResolvedValue(undefined);
+  const verifyEmail = vi.fn().mockResolvedValue({ email: 'juan@example.test' });
   const service = { resetPassword, verifyEmail } as unknown as AuthService;
   const app = createApp({
     env,
@@ -215,16 +215,16 @@ describe('cookie indicadora de sesión: se borra', () => {
   });
 
   it.each([
-    ['reset-password', authPaths.resetPassword],
-    ['verify-email', authPaths.verifyEmail],
-  ])('%s borra las dos cookies del navegador (#301, RN-22)', async (_name, path) => {
+    ['reset-password', authPaths.resetPassword, 204],
+    ['verify-email', authPaths.verifyEmail, 200],
+  ])('%s borra las dos cookies del navegador (#301, RN-22)', async (_name, path, status) => {
     const { http } = setupAccount();
 
     const response = await http
       .post(endpoint(path))
       .send({ token: 'c'.repeat(43), newPassword: 'Una-clave-larga-2026' });
 
-    expect(response.status).toBe(204);
+    expect(response.status).toBe(status);
     expectCleared(cookieNamed(response, REFRESH_COOKIE_NAME));
     expectCleared(cookieNamed(response, SESSION_INDICATOR_COOKIE_NAME));
   });

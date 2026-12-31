@@ -373,7 +373,7 @@ describe('login, refresh y logout', () => {
       context.http
         .post('/api/v1/auth/verify-email')
         .send({ token, newPassword: 'nueva frase elegida' })
-        .expect(204),
+        .expect(200),
     ]);
     expect([200, 401]).toContain(refresh.status);
     if (refresh.status === 200) await context.refresh(issuedSession(refresh).cookie).expect(401);

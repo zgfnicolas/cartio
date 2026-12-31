@@ -14,7 +14,6 @@ import { describeDevice } from './auth-user-agent.ts';
 import {
   InvalidEmailVerificationError,
   InvalidPasswordRecoveryError,
-  InvalidVerificationRequesterError,
   type AuthService,
 } from './auth.service.ts';
 
@@ -32,7 +31,6 @@ const registrationAccepted = registerResponseSchema.parse({
 const recoveryAccepted = forgotPasswordResponseSchema.parse({
   message: 'Si el email corresponde a una cuenta, te vamos a enviar un enlace',
 });
-const unauthenticated = () => new ApiError(401, 'unauthenticated', 'Iniciá sesión para continuar');
 
 export function createAuthController({
   service,
@@ -76,31 +74,22 @@ export function createAuthController({
         ),
       );
     },
-    async register(input: RegisterRequest, res: Response) {
-      const mail = await service.register(input);
+    async register(input: RegisterRequest, resendAllowed: boolean, res: Response) {
+      const mail = await service.register(input, resendAllowed);
       res.status(202).json(registrationAccepted);
-      mailer.sendInBackground(renderMail(mail, webOrigin));
+      if (mail) mailer.sendInBackground(renderMail(mail, webOrigin));
     },
 
-    async resendVerification(
-      userId: string | undefined,
-      consumeQuota: (email: string) => void,
-      res: Response,
-    ) {
-      if (!userId) throw unauthenticated();
-      const mail = await service
-        .resendVerification(userId, consumeQuota)
-        .catch((error: unknown) => {
-          if (error instanceof InvalidVerificationRequesterError) throw unauthenticated();
-          throw error;
-        });
+    async resendVerification(email: string, res: Response) {
+      const mail = await service.resendVerification(email);
       res.status(202).json(registrationAccepted);
       if (mail) mailer.sendInBackground(renderMail(mail, webOrigin));
     },
 
     async verifyEmail(input: VerifyEmailRequest, res: Response) {
+      let result;
       try {
-        await service.verifyEmail(input);
+        result = await service.verifyEmail(input);
       } catch (error) {
         if (error instanceof InvalidEmailVerificationError) {
           throw new ApiError(400, 'invalid_email_verification', 'El enlace no es válido o venció');
@@ -109,7 +98,7 @@ export function createAuthController({
       }
       // El servicio revocó todas las sesiones de la cuenta (RN-22): se limpian las de este navegador.
       clearSessionCookies(res);
-      res.status(204).end();
+      res.status(200).json(result);
     },
   };
 }

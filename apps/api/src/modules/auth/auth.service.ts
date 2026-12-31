@@ -1,4 +1,9 @@
-import type { RegisterRequest, ResetPasswordRequest, VerifyEmailRequest } from '@cartio/shared';
+import type {
+  RegisterRequest,
+  ResetPasswordRequest,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
+} from '@cartio/shared';
 import type { MailTemplateInput } from '../../lib/mail/templates.ts';
 import { hashPassword as defaultHashPassword } from '../../lib/password-hasher.ts';
 import type { AuthRepository, createOwnerAccountTransaction } from './auth.repository.ts';
@@ -20,7 +25,6 @@ function createEmailVerification(createdAt: Date, ttlMs = EMAIL_VERIFICATION_TTL
 }
 
 export class InvalidEmailVerificationError extends Error {}
-export class InvalidVerificationRequesterError extends Error {}
 export class InvalidPasswordRecoveryError extends Error {}
 
 type OwnerAccountErrorCode = 'admin_cannot_own_merchant' | 'owner_unavailable';
@@ -92,37 +96,49 @@ export function createAuthService({
   hashPassword = defaultHashPassword,
 }: AuthServiceDeps) {
   return {
-    async register({ name, email, password }: RegisterRequest): Promise<MailTemplateInput> {
+    /**
+     * RN-22, HU-01: el registro no pide contraseña. La cuenta nace con el hash de un secreto que
+     * nadie conoce y la persona elige la suya desde el enlace del mail, así nadie puede ocupar un
+     * email ajeno. Devuelve el mail a mandar, o `null` si no corresponde ninguno.
+     */
+    async register(
+      { name, email }: RegisterRequest,
+      resendAllowed: boolean,
+    ): Promise<MailTemplateInput | null> {
       // HU-01: el trabajo de Argon2id se hace antes de saber si el email ya existe.
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(createOpaqueAuthToken());
       const registeredAt = now();
       const { token, record } = createEmailVerification(registeredAt);
 
       return repository.transaction(async (tx) => {
         const customer = await tx.insertCustomer({ name, email, passwordHash, registeredAt });
-        if (!customer) {
-          const registeredName = await tx.findRegisteredName(email);
-          if (registeredName === undefined) throw new Error('La cuenta cambió durante el registro');
-          return { kind: 'registration_attempt', to: email, name: registeredName };
+        if (customer) {
+          // RN-22: la base guarda solo el hash y el enlace vence a las 24 h.
+          if (!(await tx.insertEmailVerification({ userId: customer.id, ...record }))) {
+            throw new Error('No se pudo crear el enlace de verificación del registro');
+          }
+          return { kind: 'email_verification', to: email, name, token };
         }
 
-        // RN-22: la base guarda solo el hash y el enlace vence a las 24 h.
-        if (!(await tx.insertEmailVerification({ userId: customer.id, ...record }))) {
-          throw new Error('No se pudo crear el enlace de verificación del registro');
+        const existing = await tx.findRegisteredAccount(email);
+        if (!existing) throw new Error('La cuenta cambió durante el registro');
+        if (!existing.unverified) {
+          return { kind: 'registration_attempt', to: email, name: existing.name };
         }
-        return { kind: 'email_verification', to: email, name, token };
+        // Cuenta pendiente: registrarse de nuevo reenvía el enlace, dentro del cupo por email. La
+        // ruta ya gastó el cupo para cualquier email (RNF-08), así el cupo no delata la cuenta. Si
+        // la transacción falla, el cupo queda gastado: se pierde a lo sumo un reenvío.
+        if (!resendAllowed) return null;
+        if (!(await tx.insertEmailVerification({ userId: existing.id, ...record }))) return null;
+        return { kind: 'email_verification', to: email, name: existing.name, token };
       });
     },
 
-    async resendVerification(
-      userId: string,
-      consumeQuota: (email: string) => void,
-    ): Promise<MailTemplateInput | null> {
+    /** RN-22: reenvío público por email. No revela si la cuenta existe ni si ya verificó. */
+    async resendVerification(email: string): Promise<MailTemplateInput | null> {
       return repository.transaction(async (tx) => {
-        // RN-22: el reenvío comparte el bloqueo del usuario con la verificación.
-        const customer = await tx.lockCustomerForResend(userId);
-        if (!customer) throw new InvalidVerificationRequesterError();
-        consumeQuota(customer.email);
+        const customer = await tx.lockUnverifiedCustomerByEmail(email);
+        if (!customer) return null;
         const { token, record } = createEmailVerification(now());
         if (!(await tx.insertEmailVerification({ userId: customer.id, ...record }))) return null;
         return { kind: 'email_verification', to: customer.email, name: customer.name, token };
@@ -155,6 +171,8 @@ export function createAuthService({
           throw new InvalidPasswordRecoveryError();
         }
         await tx.changePassword(userId, passwordHash, changedAt);
+        // RN-22: abrir el enlace de recuperación también verifica un email pendiente.
+        await tx.verifyIfUnverified(userId, changedAt);
         await tx.invalidatePasswordRecoveries(userId, changedAt);
         await tx.revokeSessions(userId, changedAt);
         // RN-22: la recuperación cierra todas las sesiones (`revokeSessions`, arriba).
@@ -173,15 +191,17 @@ export function createAuthService({
       });
     },
 
-    async verifyEmail({ token, newPassword }: VerifyEmailRequest): Promise<void> {
+    /** RN-22: devuelve el email para que la web inicie sesión con la contraseña recién elegida. */
+    async verifyEmail({ token, newPassword }: VerifyEmailRequest): Promise<VerifyEmailResponse> {
       const tokenHash = hashOpaqueAuthToken(token);
       const userId = await repository.findEmailVerificationUser(tokenHash, now());
       if (!userId) throw new InvalidEmailVerificationError();
       const passwordHash = await hashPassword(newPassword);
 
-      await repository.transaction(async (tx) => {
+      return repository.transaction(async (tx) => {
         // RN-22: una sola transición por cuenta, incluso si dos enlaces vigentes compiten.
-        if (!(await tx.lockUnverifiedCustomer(userId))) throw new InvalidEmailVerificationError();
+        const account = await tx.lockUnverifiedCustomer(userId);
+        if (!account) throw new InvalidEmailVerificationError();
         const verifiedAt = now();
         if (!(await tx.consumeEmailVerification(userId, tokenHash, verifiedAt))) {
           throw new InvalidEmailVerificationError();
@@ -189,6 +209,7 @@ export function createAuthService({
         await tx.verifyCustomer({ userId, passwordHash, verifiedAt });
         await tx.invalidatePasswordRecoveries(userId, verifiedAt);
         await tx.revokeSessions(userId, verifiedAt);
+        return { email: account.email };
       });
     },
   };

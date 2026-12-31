@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { registerResponseSchema } from '@cartio/shared';
+import { registerResponseSchema, verifyEmailResponseSchema } from '@cartio/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
@@ -26,9 +26,9 @@ const email = 'juan@example.test';
 const registration = {
   name: ' Juan Pérez ',
   email: ' JUAN@EXAMPLE.TEST ',
-  password: 'primera frase elegida',
   termsAccepted: true,
 };
+const welcomeSubject = 'Te damos la bienvenida a Cartio: creá tu contraseña';
 const accepted = { message: 'Revisá tu email para continuar' };
 const newPassword = 'frase nueva del titular';
 const verificationTtlMs = 24 * 60 * 60 * 1000;
@@ -116,8 +116,9 @@ describe('registro y verificación de email', () => {
       role: 'customer',
       termsAcceptedAt: context.clock.now(),
     });
+    // RN-22: el registro no pide contraseña; la cuenta nace con el hash de un secreto descartado.
     expect(user.passwordHash).toMatch(/^\$argon2id\$/);
-    await expect(verifyPassword(user.passwordHash, registration.password)).resolves.toBe(true);
+    await expect(verifyPassword(user.passwordHash, newPassword)).resolves.toBe(false);
 
     const rows = await db.select().from(verificationTokens);
     expect(rows).toMatchObject([
@@ -136,7 +137,7 @@ describe('registro y verificación de email', () => {
 
   it.each([
     { termsAccepted: false },
-    { password: 'corta' },
+    { password: 'una frase larga de prueba' },
     { email: 'sin-arroba' },
     { name: 'Nombre\0inválido' },
     { role: 'admin' },
@@ -157,22 +158,39 @@ describe('registro y verificación de email', () => {
       context.register({ ...registration, email }).expect(202, accepted),
     ]);
     const user = await findRegisteredUser();
-    await context
-      .register({ ...registration, password: 'otra frase diferente' })
-      .expect(202, accepted);
+    await context.register({ ...registration, name: 'Otro nombre' }).expect(202, accepted);
     await context.mailer.drain();
 
+    // RN-22: la cuenta pendiente se conserva, y cada registro repetido le reenvía el enlace.
     expect(await db.select().from(users)).toEqual([user]);
-    expect(await db.select().from(verificationTokens)).toHaveLength(1);
+    expect(await db.select().from(verificationTokens)).toHaveLength(3);
     expect(context.deliveries.map((mail) => mail.to)).toEqual([email, email, email]);
-    expect(
-      context.deliveries.filter((mail) => mail.subject === 'Verificá tu email en Cartio'),
-    ).toHaveLength(1);
-    expect(
-      context.deliveries.filter(
-        (mail) => mail.subject === 'Alguien intentó registrarse con tu email',
-      ),
-    ).toHaveLength(2);
+    expect(context.deliveries.map((mail) => mail.subject)).toEqual(Array(3).fill(welcomeSubject));
+    expect(context.deliveries.every((mail) => !mail.text.includes('Otro nombre'))).toBe(true);
+  });
+
+  it('hu01 avisa a la dueña de una cuenta ya verificada y no toca la cuenta', async () => {
+    const context = setup();
+    const token = await registerAndGetToken(context);
+    await context.verify(token).expect(200);
+    const user = await findRegisteredUser();
+
+    await context.register().expect(202, accepted);
+    await context.mailer.drain();
+
+    await expect(findRegisteredUser()).resolves.toEqual(user);
+    expect(context.deliveries.map((mail) => mail.subject)).toEqual([
+      welcomeSubject,
+      'Alguien intentó registrarse con tu email',
+    ]);
+  });
+
+  it('rnf08 un registro repetido de una cuenta pendiente sin cupo responde igual y no manda mail', async () => {
+    const context = setup();
+    for (let count = 0; count < 5; count += 1) await context.register().expect(202, accepted);
+    await context.mailer.drain();
+    // El alta y dos reenvíos gastan el cupo por email (3/h); los otros dos registros no mandan nada.
+    expect(context.deliveries).toHaveLength(3);
   });
 
   it('hu01 conserva el 202 y la cuenta cuando falla el transporte de mail', async () => {
@@ -236,14 +254,14 @@ describe('registro y verificación de email', () => {
       .verify(token, 'corta')
       .expect(400)
       .expect('Content-Type', /problem\+json/);
-    await context.verify(token).expect(204);
+    const verification = await context.verify(token).expect(200);
+    expect(verifyEmailResponseSchema.parse(verification.body)).toEqual({ email });
     await useOldAccessToken()
       .expect(401)
       .expect('Content-Type', /problem\+json/);
     const verified = await findRegisteredUser();
     expect(verified.emailVerifiedAt).toEqual(context.clock.now());
     await expect(verifyPassword(verified.passwordHash, newPassword)).resolves.toBe(true);
-    await expect(verifyPassword(verified.passwordHash, registration.password)).resolves.toBe(false);
     expect(await db.select().from(verificationTokens)).toMatchObject([
       { usedAt: context.clock.now() },
     ]);
@@ -260,7 +278,7 @@ describe('registro y verificación de email', () => {
     const context = setup();
     const token = await registerAndGetToken(context);
     const responses = await Promise.all([context.verify(token), context.verify(token)]);
-    expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
     await context
       .verify(token)
       .expect(400)
