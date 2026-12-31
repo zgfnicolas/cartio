@@ -4,6 +4,9 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Cambiado
+- Quita el badge `Abierto ahora`/`Cerrado` de la franja "Comercio activo" del panel del dueño: repetía el estado de la tarjeta "Estado de la ficha" (`RN-41`), que no cambia (`#431`).
+
 ## [0.2.0-beta.20] - 2026-12-30
 
 ### Cambiado
