@@ -315,4 +315,160 @@ describe('líderes abiertos por categoría y podio de sellos', () => {
     const payload = merchantCategoryLeadersResponseSchema.parse(response.body);
     expect(payload.stampsPodium.map((item) => item.slug)).toEqual(['podio-uno', 'podio-dos']);
   });
+
+  const winnerOf = async (context: ReturnType<typeof setup>) => {
+    const response = await context.http.get(endpoint).expect(200);
+    return merchantCategoryLeadersResponseSchema.parse(response.body).leaders[0]?.merchant.slug;
+  };
+
+  const openCafe = async (slug: string, overrides: Parameters<typeof createMerchant>[1] = {}) => {
+    const merchant = await createMerchant(db, {
+      slug,
+      name: slug,
+      typeSlug: 'cafe',
+      scoreSum: 46,
+      reviewCount: 10,
+      createdAt: new Date('2025-06-01T12:00:00.000Z'),
+      ...overrides,
+    });
+    await openThursdayLate(merchant.id);
+    return merchant;
+  };
+
+  it('rn14 rn15 prioriza el promedio positivo visible, con el redondeo de 3,45', async () => {
+    await openCafe('sin-resenas', { scoreSum: 0, reviewCount: 0 });
+    await openCafe('bajo-umbral', { scoreSum: 344, reviewCount: 100 }); // 3,4
+    const fewPositive = await openCafe('nuevo-positivo', { scoreSum: 10, reviewCount: 2 });
+    const context = setup();
+    expect(await winnerOf(context)).toBe(fewPositive.slug);
+
+    await openCafe('en-umbral', { scoreSum: 345, reviewCount: 100 }); // 3,5
+    expect(await winnerOf(context)).toBe('en-umbral');
+  });
+
+  it('rn15 desempata por Puntuación y por cantidad de reseñas', async () => {
+    // Ids fijos: sin el criterio de cantidad de reseñas ganaría `base`.
+    await openCafe('base', { id: '00000000-0000-4000-8000-00000000000a' });
+    await openCafe('mas-resenas', {
+      id: '00000000-0000-4000-8000-00000000000b',
+      scoreSum: 92,
+      reviewCount: 20,
+    });
+    const context = setup();
+    expect(await winnerOf(context)).toBe('mas-resenas');
+
+    await openCafe('mejor-puntuado', { scoreSum: 47, reviewCount: 10 });
+    expect(await winnerOf(context)).toBe('mejor-puntuado');
+  });
+
+  it('rn06 rn07 rn15 desempata por empleados, sellos, canjes, antigüedad e id', async () => {
+    const context = setup();
+    const first = await openCafe('primero', { id: '00000000-0000-4000-8000-00000000000a' });
+    const second = await openCafe('segundo', { id: '00000000-0000-4000-8000-00000000000b' });
+    expect(await winnerOf(context)).toBe(first.slug);
+
+    const older = await openCafe('antiguo', { createdAt: new Date('2024-01-01T00:00:00.000Z') });
+    expect(await winnerOf(context)).toBe(older.slug);
+
+    const customer = await createUser(db);
+    const staff = await createUser(db);
+    const item = await createMenuItem(db, second.id);
+    const [reward] = await db
+      .insert(rewards)
+      .values({ merchantId: second.id, menuItemId: item.id, name: 'Premio', stampCost: 1 })
+      .returning();
+    await db.insert(redemptions).values({
+      customerId: customer.id,
+      merchantId: second.id,
+      rewardId: reward!.id,
+      stampCost: 1,
+      code: '444444',
+      expiresAt: new Date(context.clock.now().getTime() + 15 * 60_000),
+    });
+    expect(await winnerOf(context)).toBe(second.slug);
+
+    const visit = await createVisit(db, {
+      customerId: customer.id,
+      merchantId: first.id,
+      staffId: staff.id,
+      businessDate: '2026-12-01',
+      clock: context.clock,
+    });
+    await createStamp(db, visit, context.clock);
+    expect(await winnerOf(context)).toBe(first.slug);
+
+    await createMerchantMember(db, older.id, { role: 'staff' });
+    expect(await winnerOf(context)).toBe(older.slug);
+  });
+
+  it('rn15 las reseñas positivas pesan más que los empleados', async () => {
+    const context = setup();
+    const staffed = await openCafe('con-empleados', { id: '00000000-0000-4000-8000-00000000000a' });
+    const praised = await openCafe('con-positivas', { id: '00000000-0000-4000-8000-00000000000b' });
+    await createMerchantMember(db, staffed.id, { role: 'staff' });
+    await seedReview(praised.id, 5, { clock: context.clock, businessDate: '2026-12-01' });
+
+    expect(await winnerOf(context)).toBe(praised.slug);
+  });
+
+  it('rn06 rn07 no cuenta sellos ni canjes vencidos', async () => {
+    const context = setup();
+    const first = await openCafe('primero', { id: '00000000-0000-4000-8000-00000000000a' });
+    const second = await openCafe('segundo', { id: '00000000-0000-4000-8000-00000000000b' });
+    const longAgo = new TestClock(new Date('2025-01-05T12:00:00.000Z'));
+    const customer = await createUser(db);
+    const staff = await createUser(db);
+    const visit = await createVisit(db, {
+      customerId: customer.id,
+      merchantId: second.id,
+      staffId: staff.id,
+      businessDate: '2025-01-05',
+      clock: longAgo,
+    });
+    await createStamp(db, visit, longAgo);
+    const item = await createMenuItem(db, second.id);
+    const [reward] = await db
+      .insert(rewards)
+      .values({ merchantId: second.id, menuItemId: item.id, name: 'Premio', stampCost: 1 })
+      .returning();
+    await db.insert(redemptions).values({
+      customerId: customer.id,
+      merchantId: second.id,
+      rewardId: reward!.id,
+      stampCost: 1,
+      code: '555555',
+      expiresAt: new Date(context.clock.now().getTime() - 60_000),
+    });
+
+    expect(await winnerOf(context)).toBe(first.slug);
+  });
+
+  it('rn06 rn15 ordena el podio por canjes y antigüedad, y lo limita a 3', async () => {
+    const context = setup();
+    const entries = [
+      { slug: 'cuarto', scoreSum: 40, redeemed: 1, createdAt: '2025-01-01' },
+      { slug: 'tercero', scoreSum: 46, redeemed: 1, createdAt: '2026-08-01' },
+      { slug: 'segundo', scoreSum: 46, redeemed: 1, createdAt: '2025-02-01' },
+      { slug: 'primero', scoreSum: 46, redeemed: 2, createdAt: '2026-09-01' },
+    ];
+    let code = 500000;
+    for (const entry of entries) {
+      const merchant = await openCafe(entry.slug, {
+        scoreSum: entry.scoreSum,
+        createdAt: new Date(`${entry.createdAt}T00:00:00.000Z`),
+      });
+      for (let index = 0; index < entry.redeemed; index += 1) {
+        code += 1;
+        await seedRedeemedStamp(merchant.id, String(code), context.clock, '2026-12-01');
+      }
+    }
+
+    const response = await context.http.get(endpoint).expect(200);
+    const payload = merchantCategoryLeadersResponseSchema.parse(response.body);
+    expect(payload.stampsPodium.map((item) => item.slug)).toEqual([
+      'primero',
+      'segundo',
+      'tercero',
+    ]);
+  });
 });

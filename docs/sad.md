@@ -57,7 +57,7 @@ flowchart LR
 
 ### Estructura de la API
 
-Cada módulo (`auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`; los nombres salen de GLOSSARY.md) tiene rutas, controlador, servicio y repositorio. Las dependencias van solo hacia abajo y los módulos se comunican por sus servicios. Los servicios reciben sus dependencias por funciones fábrica, así se testean con repositorios falsos y un reloj controlado.
+Cada módulo (`auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`, `home`; los nombres salen de GLOSSARY.md) tiene rutas, controlador, servicio y repositorio, salvo `home`, que junta datos de otros módulos y no tiene repositorio. Las dependencias van solo hacia abajo y los módulos se comunican por sus servicios. Los servicios reciben sus dependencias por funciones fábrica, así se testean con repositorios falsos y un reloj controlado.
 
 La API compila para producción con `tsc -b tsconfig.build.json` (que construye primero `packages/shared` y emite JavaScript plano a `dist/`; arranque `node apps/api/dist/server.js`, ADR 0012). En desarrollo y tests, la API corre los `.ts` directo con Node 26 y `--conditions=@cartio/source`.
 
@@ -252,7 +252,15 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - las etiquetas piden un mismo producto no archivado con todas (aunque esté agotado).
 - **Paginación:** keyset sobre `(puntaje, id)` con un cursor opaco en base64url. Si se publica una reseña entre páginas, el orden puede correrse un poco.
 - **Caché:** `public, max-age=60` solo en respuestas `200` a pedidos sin `Authorization` ni cookie; con sesión y en los errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
-- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía, el mapa y `category-leaders`, incluido `openAt` y `loadFeaturedRewardsByMerchant` para resolver en lote sin N+1 la recompensa activa destacada de menor `stampCost` cuyo producto no está archivado según `RN-26`, #296) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+- **Código:** dentro del módulo `merchants`, en `merchants-listing.{rules,repository,service,controller,routes}.ts`, `merchants-listing-filters.repository.ts` (compartido con cercanía, el mapa, `category-leaders` y los destacados, incluido `openAt` y `loadFeaturedRewardsByMerchant` para resolver en lote sin N+1 la recompensa activa destacada de menor `stampCost` cuyo producto no está archivado según `RN-26`, #296) y `merchants-score.rules.ts` (re-export de `packages/shared/src/score.ts`), que comparte con favoritos la tarjeta (`merchantCardSchema`) y `toScoreSummary`.
+
+### Destacados de la portada
+
+- **Ruta:** `GET /api/v1/home/highlights`, pública (`security: []`). No admite parámetros (`400 validation_failed`). Límite de 60 pedidos por minuto por IP. Caché `public, max-age=60` sin sesión y `no-store` con sesión, con `Vary: Authorization, Cookie`.
+- **Qué devuelve:** `merchants` y `menuItems`, hasta 10 de cada uno (`RN-47`), con las mismas tarjetas que el listado y el catálogo.
+- **Código:** el módulo `home` (rutas, controlador y servicio, sin repositorio porque no tiene tablas) junta `merchants-highlights` y `menu-highlights`, cada uno con su repositorio y servicio. El tope de 2 platos por comercio usa `ROW_NUMBER` en la base.
+- **Excepción acotada de lectura entre módulos (ADR 0008):** `menu-highlights.repository.ts` lee `merchants`, `opening_hours` y `rewards` junto a `menu_items` y `menu_categories`, en consultas de solo lectura.
+- **Rendimiento (`#445`):** con 5.000 comercios y 50.000 platos no hizo falta ningún índice nuevo.
 
 ### Líderes abiertos por categoría y podio de sellos (rediseño UI/UX)
 
@@ -260,7 +268,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Qué devuelve:** `categories` (`merchant_types` con `activeCount` y `openCount`), `leaders` (el mejor comercio activo abierto ahora de cada categoría según la excepción editorial de `RN-15`, con `coverUrl` real o `null`) y `stampsPodium` (hasta 3 comercios activos con sellos efectivamente canjeados y no anulados). Nunca expone conteos internos de desempate (`staffCount`, `positiveReviewCount`, sellos ni canjes).
 - **Caché:** `public, max-age=60` solo en respuestas `200` sin `Authorization` ni cookie; con sesión y errores, `no-store`. Lleva `Vary: Authorization, Cookie`.
 - **Excepción acotada de lectura entre módulos (ADR 0008):** `merchants-category-leaders.repository.ts` lee `reviews`, `stamps` y `redemptions` en consultas de agregación de solo lectura junto a `merchants`, `merchant_types`, `merchant_members` y `opening_hours`.
-- **Código:** `merchants-category-leaders.{rules,repository,service,controller,routes}.ts`.
+- **Código:** `merchants-category-leaders.{rules,repository,service,controller,routes}.ts`. PostgreSQL elige los ganadores y el podio (`RANK` por los criterios de la fila y conteos solo para los empatados); los horarios y las recompensas se cargan únicamente para ellos (`#445`).
 
 ### Catálogo público de platos (rediseño UI/UX)
 

@@ -40,7 +40,7 @@ const productAverage = sql`(
   FROM menu_items AS mi2
 )`;
 
-const adjustedProductScore = sql<number>`(
+export const adjustedProductScore = sql<number>`(
   (${menuItems.scoreSum} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int * ${productAverage})
   / (${menuItems.reviewCount} + ${ADJUSTED_SCORE_PRIOR_WEIGHT}::int)
 )::float8`;
@@ -52,6 +52,85 @@ function openAt(weekMinute: number): SQL {
   const now = sql`${weekMinute}::int`;
   const nextWeek = sql`${weekMinute + MINUTES_PER_WEEK}::int`;
   return sql`((${now} >= ${start} AND ${now} < ${end}) OR (${nextWeek} >= ${start} AND ${nextWeek} < ${end}))`;
+}
+
+export const catalogColumns = {
+  id: menuItems.id,
+  name: menuItems.name,
+  description: menuItems.description,
+  priceCents: menuItems.priceCents,
+  photoPath: menuItems.photoUrl,
+  tags: menuItems.tags,
+  categoryName: menuCategories.name,
+  scoreSum: menuItems.scoreSum,
+  reviewCount: menuItems.reviewCount,
+  merchantId: merchants.id,
+  merchantSlug: merchants.slug,
+  merchantName: merchants.name,
+  merchantTypeSlug: merchants.typeSlug,
+  merchantAddress: merchants.address,
+  merchantPriceRange: merchants.priceRange,
+  merchantLogoPath: merchants.logoUrl,
+};
+
+/** Suma a cada plato los horarios y la recompensa de su comercio. */
+export async function withMerchantDetails<Row extends { merchantId: string }>(
+  db: Pick<Db, 'select'>,
+  rows: Row[],
+) {
+  if (rows.length === 0) return [];
+
+  const merchantIds = [...new Set(rows.map((row) => row.merchantId))];
+  const [hoursRows, rewardRows] = await Promise.all([
+    db
+      .select({
+        merchantId: openingHours.merchantId,
+        dayOfWeek: openingHours.dayOfWeek,
+        opensAt: openingHours.opensAt,
+        closesAt: openingHours.closesAt,
+      })
+      .from(openingHours)
+      .where(inArray(openingHours.merchantId, merchantIds)),
+    db
+      .select({
+        merchantId: rewards.merchantId,
+        name: rewards.name,
+        stampCost: rewards.stampCost,
+      })
+      .from(rewards)
+      .innerJoin(
+        menuItems,
+        and(eq(menuItems.id, rewards.menuItemId), eq(menuItems.merchantId, rewards.merchantId)),
+      )
+      .where(
+        and(
+          inArray(rewards.merchantId, merchantIds),
+          eq(rewards.active, true),
+          isNull(menuItems.archivedAt),
+        ),
+      )
+      .orderBy(asc(rewards.stampCost), asc(rewards.createdAt), asc(rewards.id)),
+  ]);
+
+  const hoursByMerchant = new Map<string, OpeningHourRange[]>();
+  for (const { merchantId, ...range } of hoursRows) {
+    const list = hoursByMerchant.get(merchantId);
+    if (list) list.push(range);
+    else hoursByMerchant.set(merchantId, [range]);
+  }
+
+  const rewardsByMerchant = new Map<string, MerchantFeaturedReward>();
+  for (const { merchantId, name, stampCost } of rewardRows) {
+    if (!rewardsByMerchant.has(merchantId)) {
+      rewardsByMerchant.set(merchantId, { name, stampCost });
+    }
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    openingHours: hoursByMerchant.get(row.merchantId) ?? [],
+    featuredReward: rewardsByMerchant.get(row.merchantId) ?? null,
+  }));
 }
 
 export type MenuCatalogFilters = {
@@ -157,23 +236,8 @@ export function createMenuCatalogRepository(db: Pick<Db, 'select'>) {
 
       const rows = await db
         .select({
-          id: menuItems.id,
-          name: menuItems.name,
-          description: menuItems.description,
-          priceCents: menuItems.priceCents,
-          photoPath: menuItems.photoUrl,
-          tags: menuItems.tags,
-          categoryName: menuCategories.name,
-          scoreSum: menuItems.scoreSum,
-          reviewCount: menuItems.reviewCount,
+          ...catalogColumns,
           adjustedScore: adjustedProductScore.mapWith(Number),
-          merchantId: merchants.id,
-          merchantSlug: merchants.slug,
-          merchantName: merchants.name,
-          merchantTypeSlug: merchants.typeSlug,
-          merchantAddress: merchants.address,
-          merchantPriceRange: merchants.priceRange,
-          merchantLogoPath: merchants.logoUrl,
         })
         .from(menuItems)
         .innerJoin(merchants, eq(merchants.id, menuItems.merchantId))
@@ -182,59 +246,7 @@ export function createMenuCatalogRepository(db: Pick<Db, 'select'>) {
         .orderBy(...orderBy)
         .limit(filters.limit + 1);
 
-      if (rows.length === 0) return [];
-
-      const merchantIds = [...new Set(rows.map((row) => row.merchantId))];
-      const [hoursRows, rewardRows] = await Promise.all([
-        db
-          .select({
-            merchantId: openingHours.merchantId,
-            dayOfWeek: openingHours.dayOfWeek,
-            opensAt: openingHours.opensAt,
-            closesAt: openingHours.closesAt,
-          })
-          .from(openingHours)
-          .where(inArray(openingHours.merchantId, merchantIds)),
-        db
-          .select({
-            merchantId: rewards.merchantId,
-            name: rewards.name,
-            stampCost: rewards.stampCost,
-          })
-          .from(rewards)
-          .innerJoin(
-            menuItems,
-            and(eq(menuItems.id, rewards.menuItemId), eq(menuItems.merchantId, rewards.merchantId)),
-          )
-          .where(
-            and(
-              inArray(rewards.merchantId, merchantIds),
-              eq(rewards.active, true),
-              isNull(menuItems.archivedAt),
-            ),
-          )
-          .orderBy(asc(rewards.stampCost), asc(rewards.createdAt), asc(rewards.id)),
-      ]);
-
-      const hoursByMerchant = new Map<string, OpeningHourRange[]>();
-      for (const { merchantId, ...range } of hoursRows) {
-        const list = hoursByMerchant.get(merchantId);
-        if (list) list.push(range);
-        else hoursByMerchant.set(merchantId, [range]);
-      }
-
-      const rewardsByMerchant = new Map<string, MerchantFeaturedReward>();
-      for (const { merchantId, name, stampCost } of rewardRows) {
-        if (!rewardsByMerchant.has(merchantId)) {
-          rewardsByMerchant.set(merchantId, { name, stampCost });
-        }
-      }
-
-      return rows.map((row) => ({
-        ...row,
-        openingHours: hoursByMerchant.get(row.merchantId) ?? [],
-        featuredReward: rewardsByMerchant.get(row.merchantId) ?? null,
-      }));
+      return withMerchantDetails(db, rows);
     },
   };
 }

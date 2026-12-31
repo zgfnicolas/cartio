@@ -39,7 +39,7 @@ Si un comando todavía no existe, el proyecto está en armado: revisá el plan a
 - Documentación en `docs/`; decisiones técnicas en `docs/adr/`; librerías y versiones en `docs/stack.md`.
 
 ## Arquitectura de la API: capas por módulo
-Cada módulo vive en `apps/api/src/modules/<module>/`: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`. Cada uno con estos archivos:
+Cada módulo vive en `apps/api/src/modules/<module>/`: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`, `home`. Cada uno con estos archivos (`home` junta datos de otros módulos y no tiene repositorio):
 1. `<module>.routes.ts` — método, ruta, política de permisos y esquema Zod. Sin lógica.
 2. `<module>.controller.ts` — traduce HTTP ↔ servicio. Sin acceso a la base.
 3. `<module>.service.ts` — reglas de negocio y transacciones. No conoce `req` ni `res`.

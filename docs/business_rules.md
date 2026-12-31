@@ -237,6 +237,12 @@ Un Usuario con sesión cambia su contraseña desde `/perfil/seguridad` (`#435`, 
 - **Límite (`RNF-08`):** 5 intentos cada 15 minutos por Usuario; cada intento cuenta, salga bien o mal.
 - **Cuentas de demo:** con `DEMO_MODE`, las tres cuentas del acceso rápido no pueden cambiar la contraseña (`403 demo_account_locked`); `GET /me` las marca con `sharedAccount: true` para que la web oculte el formulario.
 
+### RN-47 — Destacados de la portada
+Los **Destacados** son hasta 10 **Comercios** y hasta 10 **Productos** (`GET /api/v1/home/highlights`, `#445`, `HU-32`):
+- **Quiénes entran:** comercios activos (`RN-24`) y productos disponibles y sin archivar. Un comercio cerrado también entra, con su estado "abierto ahora" (`RN-41`).
+- **Orden:** primero los que tienen Puntuación visible (`RN-14`), por Puntaje ajustado (`RN-15`). Los "Nuevo" van después, por el mismo puntaje, y solo completan la lista si faltan. Los empates se ordenan por `id`.
+- **Tope:** un comercio aporta 2 productos como máximo, así que con pocos comercios la lista puede traer menos de 10.
+
 ## Asistente de IA
 
 ### RN-30 — Solo datos del sistema

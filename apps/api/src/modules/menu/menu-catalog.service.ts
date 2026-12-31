@@ -4,10 +4,15 @@ import {
   merchantTypeSchema,
   toScoreSummary,
   type MenuItemCatalogQuery,
+  type PublicMenuItemCard,
   type PublicMenuItemCatalogResponse,
 } from '@cartio/shared';
 import type { ImageStorage } from '../../lib/storage/storage.ts';
-import { isOpenNow, wallClockAt } from '../merchants/merchants-hours.rules.ts';
+import {
+  isOpenNow,
+  wallClockAt,
+  type BusinessWallClock,
+} from '../merchants/merchants-hours.rules.ts';
 import type { MenuCatalogRepository } from './menu-catalog.repository.ts';
 import { decodeMenuCatalogCursor, encodeMenuCatalogCursor } from './menu-catalog.rules.ts';
 
@@ -18,6 +23,51 @@ function toPublicUrl(path: string | null, storage: Pick<ImageStorage, 'publicUrl
   } catch {
     return null;
   }
+}
+
+export type CatalogCardRow = Omit<
+  Awaited<ReturnType<MenuCatalogRepository['listAvailable']>>[number],
+  'adjustedScore'
+>;
+
+/** Arma la tarjeta pública de un plato; `null` si el comercio tiene datos fuera de catálogo. */
+export function toCatalogCard(
+  row: CatalogCardRow,
+  storage: Pick<ImageStorage, 'publicUrl'>,
+  clock: BusinessWallClock,
+): PublicMenuItemCard | null {
+  const parsedType = merchantTypeSchema.safeParse(row.merchantTypeSlug);
+  const parsedPriceRange = merchantPriceRangeSchema.safeParse(row.merchantPriceRange);
+  if (!parsedType.success || !parsedPriceRange.success) return null;
+
+  const tags = row.tags.flatMap((tag) => {
+    const parsedTag = menuItemTagSchema.safeParse(tag);
+    return parsedTag.success ? [parsedTag.data] : [];
+  });
+
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    priceCents: row.priceCents,
+    photoUrl: toPublicUrl(row.photoPath, storage),
+    tags,
+    categoryName: row.categoryName,
+    // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
+    ...toScoreSummary(row.scoreSum, row.reviewCount),
+    merchant: {
+      id: row.merchantId,
+      slug: row.merchantSlug,
+      name: row.merchantName,
+      typeSlug: parsedType.data,
+      address: row.merchantAddress,
+      priceRange: parsedPriceRange.data,
+      logoUrl: toPublicUrl(row.merchantLogoPath, storage),
+      // RN-41: cálculo unificado con el filtro SQL de horarios.
+      openNow: isOpenNow(row.openingHours, clock),
+      featuredReward: row.featuredReward,
+    },
+  };
 }
 
 export type MenuCatalogServiceDeps = {
@@ -54,41 +104,7 @@ export function createMenuCatalogService({
       const page = hasMore ? rows.slice(0, query.limit) : rows;
       const last = page.at(-1);
 
-      const items: PublicMenuItemCatalogResponse['items'] = [];
-      for (const row of page) {
-        const parsedType = merchantTypeSchema.safeParse(row.merchantTypeSlug);
-        const parsedPriceRange = merchantPriceRangeSchema.safeParse(row.merchantPriceRange);
-        if (!parsedType.success || !parsedPriceRange.success) continue;
-
-        const tags = row.tags.flatMap((tag) => {
-          const parsedTag = menuItemTagSchema.safeParse(tag);
-          return parsedTag.success ? [parsedTag.data] : [];
-        });
-
-        items.push({
-          id: row.id,
-          name: row.name,
-          description: row.description,
-          priceCents: row.priceCents,
-          photoUrl: toPublicUrl(row.photoPath, storage),
-          tags,
-          categoryName: row.categoryName,
-          // RN-14: la Puntuación es visible desde 3 reseñas; antes figura como "Nuevo".
-          ...toScoreSummary(row.scoreSum, row.reviewCount),
-          merchant: {
-            id: row.merchantId,
-            slug: row.merchantSlug,
-            name: row.merchantName,
-            typeSlug: parsedType.data,
-            address: row.merchantAddress,
-            priceRange: parsedPriceRange.data,
-            logoUrl: toPublicUrl(row.merchantLogoPath, storage),
-            // RN-41: cálculo unificado con el filtro SQL de horarios.
-            openNow: isOpenNow(row.openingHours, clock),
-            featuredReward: row.featuredReward,
-          },
-        });
-      }
+      const items = page.flatMap((row) => toCatalogCard(row, storage, clock) ?? []);
 
       return {
         items,
