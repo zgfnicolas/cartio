@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeUserAgent } from './auth-user-agent.ts';
+import { describeDevice, describeUserAgent } from './auth-user-agent.ts';
 
 const WEBKIT = 'AppleWebKit/537.36 (KHTML, like Gecko)';
 
@@ -42,5 +42,27 @@ describe('describeUserAgent', () => {
 
   it.each([null, '', 'curl/8.9.1'])('deja sin identificar %j', (userAgent) => {
     expect(describeUserAgent(userAgent)).toEqual({ browser: null, os: null });
+  });
+});
+
+describe('describeDevice', () => {
+  it.each([
+    [
+      `Mozilla/5.0 (Linux; Android 15) ${WEBKIT} Chrome/140.0 Mobile Safari/537.36`,
+      'Chrome en Android',
+    ],
+    ['Mozilla/5.0 Firefox/140.0', 'Firefox'],
+    ['Mozilla/5.0 (Windows NT 10.0)', 'Windows'],
+    ['curl/8.0', null],
+    [null, null],
+  ])('arma "%s" como %s', (userAgent, expected) => {
+    expect(describeDevice(userAgent)).toBe(expected);
+  });
+
+  it('no refleja el texto del user-agent: solo devuelve etiquetas fijas', () => {
+    const hostile = '<script>alert(1)</script>\r\nChrome/1 (Windows) <img src=x>';
+    const device = describeDevice(hostile);
+    expect(device).toBe('Chrome en Windows');
+    expect(device).not.toMatch(/[<>\r\n]/);
   });
 });

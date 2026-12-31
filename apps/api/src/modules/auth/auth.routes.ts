@@ -63,7 +63,11 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     await controller.forgotPassword(email, res);
   });
   router.post(authPaths.resetPassword, async (req, res) => {
-    await controller.resetPassword(resetPasswordRequestSchema.parse(req.body), res);
+    await controller.resetPassword(
+      resetPasswordRequestSchema.parse(req.body),
+      req.get('user-agent') ?? null,
+      res,
+    );
   });
 
   router.post(

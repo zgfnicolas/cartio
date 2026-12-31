@@ -126,8 +126,8 @@ function setup(comparePassword?: typeof verifyPassword) {
       post('verify-email').send({ token, newPassword: 'nueva frase elegida' }),
     forgot: (addressedEmail: string, address = ip) =>
       post('forgot-password', address).send({ email: addressedEmail }),
-    reset: (token: string, newPassword: string) =>
-      post('reset-password').send({ token, newPassword }),
+    reset: (token: string, newPassword: string, userAgent = 'curl/8.0') =>
+      post('reset-password').set('User-Agent', userAgent).send({ token, newPassword }),
     refresh: (cookie: string) => post('refresh').set('Origin', webOrigin).set('Cookie', cookie),
   };
 }
@@ -137,6 +137,9 @@ function tokenFromMail(mail: MailMessage | undefined): string {
   if (!token) throw new Error('Falta el token en el correo de prueba');
   return token;
 }
+
+const chromeAndroid =
+  'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36';
 
 describe('recuperación y bienvenida del dueño', () => {
   it('rnf08 no distingue cuentas y aplica los límites propios por email e IP', async () => {
@@ -178,8 +181,20 @@ describe('recuperación y bienvenida del dueño', () => {
     await context.mailer.drain();
     const recoveries = context.deliveries.slice(-2).map(tokenFromMail);
     const newPassword = 'contraseña recuperada de prueba';
-    const results = await Promise.all(recoveries.map((token) => context.reset(token, newPassword)));
+    const results = await Promise.all(
+      recoveries.map((token) => context.reset(token, newPassword, chromeAndroid)),
+    );
     expect(results.map((result) => result.status).sort()).toEqual([204, 400]);
+    // #433: un solo cambio confirmado, un solo aviso, sin token ni enlace de recuperación.
+    await context.mailer.drain();
+    const notices = context.deliveries.filter(
+      (delivery) => delivery.subject === 'Cambiaste tu contraseña de Cartio',
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.to).toBe(email);
+    expect(notices[0]?.text).toContain('Dispositivo: Chrome en Android');
+    expect(notices[0]?.text).toContain('Sesiones: Cerramos todas tus sesiones');
+    expect(notices[0]?.text).not.toContain('#token=');
     await context.refresh(cookie).expect(401);
     await context.resend(accessToken).expect(401);
     await context.resend(legacyToken).expect(401);

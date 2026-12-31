@@ -33,3 +33,9 @@ export function describeUserAgent(userAgent: string | null): {
   if (!userAgent) return { browser: null, os: null };
   return { browser: match(BROWSERS, userAgent), os: match(SYSTEMS, userAgent) };
 }
+
+/** "Chrome en Android", solo el navegador, solo el sistema o `null` si no se reconoce nada (#433). */
+export function describeDevice(userAgent: string | null): string | null {
+  const { browser, os } = describeUserAgent(userAgent);
+  return browser && os ? `${browser} en ${os}` : (browser ?? os);
+}

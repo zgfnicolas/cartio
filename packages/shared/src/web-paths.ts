@@ -6,6 +6,8 @@ export const webPaths = {
   verifyEmail: '/verificar-email',
   resetPassword: '/recuperar-contrasena',
   setPassword: '/definir-contrasena',
+  login: '/ingresar',
+  adminNewMerchant: '/admin/comercios/nuevo',
 } as const;
 
 export type WebPath = (typeof webPaths)[keyof typeof webPaths];

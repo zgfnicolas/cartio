@@ -1,9 +1,18 @@
-import type { Mail } from './templates.ts';
+import type { Mail, MailKind } from './templates.ts';
 import { MailDeliveryError, type MailTransport } from './transports.ts';
 
 // RNF-08: 150 mails por día en total (de los 200 del plan gratuito de Mailjet). Al llegar, solo
-// salen las verificaciones.
+// salen los mails de seguridad de la cuenta (#433): verificación, recuperación y aviso de cambio.
 export const DAILY_MAIL_LIMIT = 150;
+// Tope duro, para todos los tipos: deja 10 mails de margen sobre los 200 de Mailjet, así quien
+// pida muchas recuperaciones desde muchas IP no deja sin verificación a las personas reales.
+export const HARD_MAIL_LIMIT = 190;
+
+const PRIORITY_KINDS: ReadonlySet<MailKind> = new Set<MailKind>([
+  'email_verification',
+  'password_reset',
+  'password_changed',
+]);
 
 export type MailLogger = {
   info(fields: object, message: string): void;
@@ -22,6 +31,7 @@ export type MailerDeps = {
   logger: MailLogger;
   now?: () => Date;
   dailyLimit?: number;
+  hardLimit?: number;
 };
 
 // Día UTC, como el cupo de Mailjet. El contador vive en memoria: se pierde si Render reinicia o
@@ -32,6 +42,7 @@ export function createMailer(deps: MailerDeps): Mailer {
   const { transport, logger } = deps;
   const now = deps.now ?? (() => new Date());
   const dailyLimit = deps.dailyLimit ?? DAILY_MAIL_LIMIT;
+  const hardLimit = deps.hardLimit ?? HARD_MAIL_LIMIT;
   const pending = new Set<Promise<void>>();
   let day = utcDay(now());
   let sentToday = 0;
@@ -44,7 +55,11 @@ export function createMailer(deps: MailerDeps): Mailer {
         sentToday = 0;
       }
       const fields = { kind: mail.kind, transport: transport.name };
-      if (sentToday >= dailyLimit && mail.kind !== 'email_verification') {
+      if (sentToday >= hardLimit) {
+        logger.warn({ event: 'mail.skipped_hard_limit', ...fields }, 'Tope duro de mails');
+        return;
+      }
+      if (sentToday >= dailyLimit && !PRIORITY_KINDS.has(mail.kind)) {
         logger.warn({ event: 'mail.skipped_daily_limit', ...fields }, 'Tope diario de mails');
         return;
       }

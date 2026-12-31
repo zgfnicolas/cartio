@@ -4,7 +4,12 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+### Agregado
+- Aviso por mail "Cambiaste tu contraseña de Cartio" al recuperar la contraseña, con fecha en horario de Argentina, dispositivo y sesiones cerradas (`RN-22`, `#433`).
+- `npm run mail:preview -w apps/api` para ver las plantillas en el navegador (`#433`).
+
 ### Cambiado
+- Todos los mails comparten un diseño de marca (wordmark, tarjeta, botón, enlace en texto, vencimiento y pie) con su versión en texto plano, sin imágenes ni rastreo; la recuperación y el aviso de cambio pasan el tope diario de mails junto con la verificación, con un tope duro de 190 por día para todos (`#433`).
 - Quita el badge `Abierto ahora`/`Cerrado` de la franja "Comercio activo" del panel del dueño: repetía el estado de la tarjeta "Estado de la ficha" (`RN-41`), que no cambia (`#431`).
 
 ## [0.2.0-beta.20] - 2026-12-30

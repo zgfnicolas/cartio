@@ -170,7 +170,7 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - búsqueda de empleados (#50): 20 por hora por dueño, compartidas entre sus comercios. El alta consume el cupo antes de buscar el email, incluso si la cuenta no es elegible;
   - lectura de analítica del comercio: 60 por minuto por dueño; actualización de metas OKR: 20 por minuto por dueño; exportación de métricas: 10 cada 5 minutos por dueño (`RateLimitError` con `Retry-After`);
   - asistente: 3 por minuto y una consulta por vez por cliente, además de las 20 por día (RN-31);
-  - mails: 150 por día en total, de los 200 del plan gratuito; al llegar al tope solo salen las verificaciones;
+  - mails: 150 por día en total, de los 200 del plan gratuito; al llegar al tope solo salen los mails de seguridad de la cuenta (verificación, recuperación y aviso de contraseña cambiada), hasta un tope duro de 190 por día;
   - cuerpo JSON: 100 kB como máximo (413);
   - `/api/health/ready`: 30 por minuto por IP, sin detalles del error en la respuesta.
   - El límite de login por cuenta se aplica también a emails inexistentes.
@@ -378,8 +378,10 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
 - **Envío:** el mail se envía después de responder, con los errores capturados y logueados. Así el tiempo de respuesta no revela si un email existe.
   - **Adaptador:** `src/lib/mail/` (#34). `sendInBackground` no se espera: arranca con `setImmediate`, después de la respuesta. Sin reintentos: un fallo se loguea y el usuario puede pedir el reenvío.
   - **Logs:** `mail.sent`, `mail.failed` y `mail.skipped_daily_limit`, con el tipo de mail y el transporte; nunca el email, el token ni el mensaje de un error de SMTP, que puede traer la dirección.
-- **Tope diario (RNF-08):** 150 por día UTC, como el cupo de Mailjet; al llegar, solo salen las verificaciones. El contador vive en memoria y se pierde si Render duerme o reinicia; el respaldo es el tope propio de Mailjet (200 por día). Si los mails del día se acercan a 150, el contador pasa a la base.
-- **Plantillas:** todos los datos ingresados por personas se escapan en el HTML del mail. Hay cinco: verificación (24 h), recuperación (1 h), bienvenida del dueño (24 h), aviso de intento de registro con un email que ya existe (HU-01) y solicitud para sumar un comercio enviada a `ADMIN_CONTACT_EMAIL` (#291).
+- **Tope diario (RNF-08):** 150 por día UTC, como el cupo de Mailjet; al llegar, solo salen los mails de seguridad de la cuenta: verificación, recuperación y aviso de contraseña cambiada (#433). Por encima de **190 por día** no sale ninguno (`mail.skipped_hard_limit`): deja 10 de margen sobre los 200 de Mailjet, así quien pida muchas recuperaciones desde muchas IP no deja sin verificación a las personas reales. El contador vive en memoria y se pierde si Render duerme o reinicia; el respaldo es el tope propio de Mailjet (200 por día). Si los mails del día se acercan a 150, el contador pasa a la base.
+- **Plantillas (#433):** todos los datos ingresados por personas se escapan en el HTML del mail. Hay seis: verificación (24 h), recuperación (1 h), aviso de contraseña cambiada (después de recuperarla; lleva fecha en horario de Argentina, dispositivo y alcance del cierre de sesiones), bienvenida del dueño (24 h), aviso de intento de registro con un email que ya existe (HU-01) y solicitud para sumar un comercio enviada a `ADMIN_CONTACT_EMAIL` (#291).
+  - **Diseño común** (`apps/api/src/lib/mail/layout.ts`): tablas con estilos inline, colores de `docs/design.md`, texto de vista previa, botón, enlace en texto, vencimiento, nota de seguridad y pie con el motivo del envío, más su versión en texto plano. Sin imágenes, píxeles de rastreo ni parámetros de seguimiento, y los enlaces apuntan solo a la web de Cartio.
+  - **Vista previa en local:** `npm run mail:preview -w apps/api` escribe cada plantilla en `os.tmpdir()/cartio-mail-preview/`; con `docker compose up -d` también se ven en Mailpit.
 - **Spam:** la interfaz avisa "Si no te llega, revisá spam".
 
 ### Logs y observabilidad
