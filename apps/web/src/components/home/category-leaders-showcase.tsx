@@ -130,7 +130,7 @@ export function CategoryLeadersShowcase({
           <button
             type="button"
             onClick={() => setPausedByUser((prev) => !prev)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-sm border-2 border-cream/40 bg-transparent px-2.5 font-sans text-xs font-semibold text-cream transition-colors hover:border-cream hover:bg-cream/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+            className="inline-flex min-h-11 items-center gap-1 rounded-sm border-2 border-cream/40 bg-transparent px-2.5 font-sans text-xs font-semibold text-cream transition-colors hover:border-cream hover:bg-cream/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
           >
             {pausedByUser ? (
               <>
@@ -227,7 +227,7 @@ export function CategoryLeadersShowcase({
             )}
             <Link
               href={merchantPath(merchant.slug)}
-              className="inline-flex min-h-9 items-center gap-1 font-sans text-xs font-bold text-blue underline underline-offset-4"
+              className="inline-flex min-h-11 items-center gap-1 font-sans text-xs font-bold text-blue underline underline-offset-4"
             >
               Ver menú
               <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -253,7 +253,7 @@ export function CategoryLeadersShowcase({
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => setActiveIndex(index)}
                 className={cn(
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-sm border-2 px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime',
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-sm border-2 px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime',
                   selected
                     ? 'border-cream bg-orange text-ink'
                     : 'border-cream/35 bg-cream/10 text-cream hover:border-cream hover:bg-cream/20',

@@ -33,7 +33,7 @@ function ReviewCreateContent({ visitId }: { visitId: string }) {
         aria-busy="true"
         className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-4 px-4 py-6"
       >
-        <span className="sr-only">Cargando la visita</span>
+        <h1 className="sr-only">Cargando la visita</h1>
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-72 w-full" />
       </main>
@@ -49,15 +49,16 @@ function ReviewCreateContent({ visitId }: { visitId: string }) {
       </main>
     );
   return (
-    <>
-      <div className="mx-auto w-full max-w-120 px-4 pt-6">
+    <ReviewForm
+      visitId={visitId}
+      menuItems={context.data.menuItems}
+      intro={
         <p className="text-sm text-ink-muted">
           Tu visita a <strong className="text-ink">{context.data.merchantName}</strong> ·{' '}
           {context.data.businessDate} · quedan {context.data.daysRemaining}{' '}
           {context.data.daysRemaining === 1 ? 'día' : 'días'} para reseñar
         </p>
-      </div>
-      <ReviewForm visitId={visitId} menuItems={context.data.menuItems} />
-    </>
+      }
+    />
   );
 }

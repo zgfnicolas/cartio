@@ -45,7 +45,7 @@ function OrderButtons({
     <div className="flex gap-1">
       <Button
         variant="secondary"
-        className="px-2"
+        className="min-w-11 px-2"
         aria-label={`Subir ${name}`}
         disabled={busy || index === 0}
         onClick={() => onMove(index - 1)}
@@ -54,7 +54,7 @@ function OrderButtons({
       </Button>
       <Button
         variant="secondary"
-        className="px-2"
+        className="min-w-11 px-2"
         aria-label={`Bajar ${name}`}
         disabled={busy || index === count - 1}
         onClick={() => onMove(index + 1)}
@@ -168,23 +168,31 @@ export function OwnerMenuScreen({ merchantId, slug }: { merchantId: string; slug
 
   if (api.menu.isPending)
     return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-4">
-        <span className="sr-only">Cargando menú…</span>
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-11 w-96 max-w-full" />
-        <Skeleton className="h-52 w-full rounded-md" />
-      </div>
+      <>
+        <PageHeader title="Menú" />
+        <div role="status" aria-busy="true" className="flex flex-col gap-4">
+          <span className="sr-only">Cargando menú…</span>
+          <Skeleton className="h-11 w-96 max-w-full" />
+          <Skeleton className="h-52 w-full rounded-md" />
+        </div>
+      </>
     );
   if (
     api.menu.isError &&
     api.menu.error instanceof ApiError &&
     [401, 403, 404].includes(api.menu.error.status)
   ) {
-    return <Banner tone="error" title="Ya no tenés acceso a este comercio." />;
+    return (
+      <>
+        <PageHeader title="Menú" />
+        <Banner tone="error" title="Ya no tenés acceso a este comercio." />
+      </>
+    );
   }
   if (!api.menu.data)
     return (
       <div className="flex flex-col items-start gap-3">
+        <PageHeader title="Menú" />
         <Banner tone="error" title="No pudimos cargar el menú." />
         <Button variant="secondary" onClick={() => void api.menu.refetch()}>
           Reintentar

@@ -168,7 +168,10 @@ function MyReviewsContent() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <Link href={routes.profile} className="self-start font-semibold text-blue underline">
+        <Link
+          href={routes.profile}
+          className="inline-flex min-h-11 items-center self-start font-semibold text-blue underline"
+        >
           Volver al perfil
         </Link>
       </div>

@@ -121,7 +121,7 @@ export function EmailVerification() {
   if (fragment.status === 'reading') {
     return (
       <div aria-busy="true" className="flex flex-col gap-4">
-        <span className="sr-only">Cargando…</span>
+        <h1 className="sr-only">Cargando…</h1>
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-48 w-full" />
       </div>

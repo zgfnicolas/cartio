@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 export const chipVariants = cva(
   [
-    'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border-2 border-ink px-3',
+    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-ink px-3',
     'font-sans text-sm font-semibold whitespace-nowrap text-ink shadow-sm',
     'motion-safe:transition-[transform,box-shadow] motion-safe:duration-120',
     'active:translate-x-0.5 active:translate-y-0.5 active:shadow-none',

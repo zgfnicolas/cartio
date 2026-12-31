@@ -59,7 +59,7 @@ src/
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
-e2e/                 # tests de Playwright y la API simulada (public-api.ts); se configuran en playwright.config.ts
+e2e/                 # tests de Playwright, la API simulada (public-api.ts) y la sesión simulada (session-api.ts); se configuran en playwright.config.ts
 ```
 
 - **Servidor y navegador:** lo que no necesita sesión se resuelve en el servidor (listado, ficha, redirect de las rutas con sesión y los formularios públicos); las pantallas con sesión, el mapa y el lector de QR corren en el navegador. Ver [Qué corre en el servidor y qué en el navegador](#qué-corre-en-el-servidor-y-qué-en-el-navegador).
@@ -104,7 +104,7 @@ Los números (medidos en `develop` el 2026-12-20):
 | `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
 | `npm test -w apps/web` | Vitest en dos proyectos: `node` (`vmThreads`, tests sin navegador) y `jsdom` (`forks`, componentes, hooks y DOM); MSW hace fallar cualquier pedido sin handler. Para iterar rápido desde la raíz: `npm run test:web:changed` |
-| `npm run test:e2e -w apps/web` | Playwright: compila la web, la levanta en `:5174` y verifica en el Chrome instalado que las pantallas públicas no se desborden a lo ancho. Simula la API, sin Docker |
+| `npm run test:e2e -w apps/web` | Playwright: compila la web, la levanta en `:5174` y verifica en el Chrome instalado que las pantallas públicas no se desborden a lo ancho y que las públicas y con sesión sean accesibles (axe, un `h1`, 44 px). Simula la API, sin Docker |
 
 ## Componentes base
 
@@ -129,7 +129,7 @@ it('no tiene violaciones de accesibilidad', async () => {
 });
 ```
 
-jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chromium (E2E con `@axe-core/playwright`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
+jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chrome (`e2e/accessibility.spec.ts`, que inyecta `axe-core`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
 
 ## Cliente HTTP
 

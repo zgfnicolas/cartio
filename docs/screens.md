@@ -31,6 +31,8 @@ Estos esqueletos y patrones se repiten en muchas pantallas. Cada pantalla de aba
 
 ### Marco de la pantalla
 
+El primer Tab de cualquier pantalla muestra "Saltar al contenido" arriba a la izquierda (sin tablero, [#447](https://github.com/zgfnicolas/cartio/issues/447)).
+
 | | Celular | Escritorio |
 | --- | --- | --- |
 | Ancho | 390 px de tablero; el contenido usa márgenes de 16 px (`space-4`) | 1280 px de tablero; el contenido del cliente va en una **columna de 480 px centrada** |
@@ -607,7 +609,7 @@ La lista de pendientes es solo de consulta y muestra hasta 50 resultados, sin c�
 - **Reglas:** RN-26 (un producto archivado desactiva su recompensa). Que un producto con reseñas o recompensas se archive en lugar de borrarse lo dice el tablero de escritorio.
 - **Ticket:** [#89](https://github.com/zgfnicolas/cartio/issues/89) (11.5).
 
-**`07-menu-editor-mobile` — Lista.** Encabezado del panel. `h1` "Menú" con el enlace "Ordenar" a la derecha; Primario a todo el ancho "+ Agregar producto"; secciones por categoría ("Cafetería · 4") con filas `paper` que tienen la foto chica, el nombre, el precio en `mono-sm` y dos botones de 32 px "↑" y "↓" (`aria-label` "Subir <producto>" / "Bajar <producto>"). Un producto agotado va en fondo `sunken`, tachado y con el badge "Agotado". Barra inferior del panel con "Menú" activa.
+**`07-menu-editor-mobile` — Lista.** Encabezado del panel. `h1` "Menú" con el enlace "Ordenar" a la derecha; Primario a todo el ancho "+ Agregar producto"; secciones por categoría ("Cafetería · 4") con filas `paper` que tienen la foto chica, el nombre, el precio en `mono-sm` y dos botones "↑" y "↓" (32 px en el tablero; la web usa 44, RNF-05) (`aria-label` "Subir <producto>" / "Bajar <producto>"). Un producto agotado va en fondo `sunken`, tachado y con el badge "Agotado". Barra inferior del panel con "Menú" activa.
 
 **`07b-producto-form-mobile` — Formulario con errores.** Encabezado "Cancelar · Nuevo producto". Banner "Revisá 2 campos antes de guardar."; campos "Nombre", "Descripción (opcional)", "Precio" y "Categoría" (selector), con errores "Escribí el nombre del producto." e "Ingresá el precio, por ejemplo 4200."; la foto (cuadro "Sin foto" punteado, Secundario "Subir foto" y "JPG, PNG o WebP, hasta 2 MB"); interruptor "Disponible" con "Apagado = "Agotado"" (encendido en `blue`); Primario fijo al pie "Guardar producto".
 

@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { AppFooter } from './app-footer';
 import { AreaSelectorDialog } from './area-selector-dialog';
 import { BottomNav, bottomNavOffsetClass } from './bottom-nav';
+import { CONTENT_ID, SkipLink } from './skip-link';
 import { TopNav } from './top-nav';
 
 /**
@@ -152,6 +153,7 @@ function Shell({
     // Columna de alto completo: las pantallas que viven acá ocupan el resto con `flex-1`, no con
     // `min-h-dvh`, que sumaría el alto del encabezado y haría scroll de más.
     <div className="flex min-h-dvh flex-col">
+      <SkipLink />
       {/* En un flujo la barra superior es solo de escritorio: en el celular manda el `FlowHeader`.
           Se monta directo en el flex columna para que `sticky top-0` no quede encerrado en un wrapper (#423). */}
       {!(inCashier && navigationLocked) && (
@@ -179,7 +181,9 @@ function Shell({
         </div>
       )}
       <div className={cn('flex flex-1 flex-col', reserveBottomNavOffset && bottomNavOffsetClass)}>
-        <div className="flex flex-1 flex-col">{children}</div>
+        <div id={CONTENT_ID} className="flex flex-1 flex-col">
+          {children}
+        </div>
         {showFooter && <AppFooter pathname={pathname} audiences={footerAudiences} />}
       </div>
       {showClientBottomNav && <BottomNav items={bottom} account={account} />}

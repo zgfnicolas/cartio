@@ -26,7 +26,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   return (
     <div aria-busy="true" className="mx-auto flex w-full max-w-120 flex-col gap-4 px-4 py-12">
-      <span className="sr-only">Cargando…</span>
+      <h1 className="sr-only">Cargando…</h1>
       <Skeleton className="h-9 w-2/3" />
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-5/6" />

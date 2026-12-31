@@ -185,7 +185,7 @@ it('rn07 muestra la barra compacta de entrega en curso sin Salir ni Ir al panel 
   tab.hint.set();
   const user = userEvent.setup();
   const { container } = renderWithSession(<CashierScreen merchantId={merchantId} />, tab);
-  await user.click(await screen.findByRole('button', { name: 'Entregar canje con código' }));
+  await user.click(await screen.findByRole('button', { name: /^Entregar canje con código/ }));
   expect(screen.queryByText(/Entrega de canje en curso/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Cambiar de comercio' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Ir al panel' })).toBeTruthy();

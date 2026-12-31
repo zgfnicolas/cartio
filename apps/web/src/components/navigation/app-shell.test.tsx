@@ -90,6 +90,15 @@ describe('AppShell', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('rnf05 ofrece saltar al contenido antes que cualquier otro control', async () => {
+    const { container } = renderAt('/favoritos');
+    await flushSession();
+
+    const skip = screen.getByRole('link', { name: 'Saltar al contenido' });
+    expect(container.querySelector('a, button')).toBe(skip);
+    expect(container.querySelector(skip.getAttribute('href')!)).not.toBeNull();
+  });
+
   it('con sesión de cliente ve sus destinos y Perfil, y no ve destinos del admin', async () => {
     const { container } = renderSignedInAt('/comercios/cafe-anden');
 

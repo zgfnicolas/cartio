@@ -83,7 +83,7 @@ export function KineticMarquee({
           type="button"
           onClick={() => setPaused((prev) => !prev)}
           className={cn(
-            'inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-sm border-2 px-2.5 font-mono text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+            'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-sm border-2 px-2.5 font-mono text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
             styles.button,
           )}
         >
