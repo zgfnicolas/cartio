@@ -101,6 +101,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | HU-27 | dueño | cargar el perfil, las imágenes y los horarios de mi comercio | que la ficha esté completa | Alta |
 | HU-30 | usuario con sesión | ver dónde está abierta mi cuenta y cerrar esas sesiones | cortar un acceso que no reconozco | Media |
 | HU-31 | usuario con sesión | cambiar mi contraseña desde el perfil | mantener mi cuenta segura sin pasar por el mail de recuperación | Media |
+| HU-32 | visitante o cliente | ver en la portada los mejores comercios y platos | decidir rápido sin recorrer todo el catálogo | Media |
 
 ### Criterios de aceptación
 
@@ -292,6 +293,11 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Puedo cerrar las sesiones de los otros dispositivos (marcado por defecto). La de este dispositivo sigue abierta.
 - Recibo un mail "Cambiaste tu contraseña de Cartio" con la fecha, el dispositivo y si se cerraron las otras sesiones.
 - Con 5 intentos en 15 minutos, la API pide esperar. Las cuentas de demo no pueden cambiarla (`RN-46`).
+
+**HU-32 — Destacados de la portada**
+- Como visitante o cliente, la portada me ofrece hasta 10 comercios y 10 platos, los mejor puntuados (`RN-47`).
+- Primero van los que tienen 3 reseñas o más; los "Nuevo" solo completan si faltan.
+- Un mismo comercio no ocupa más de 2 de los 10 platos.
 
 ## 7. Requisitos no funcionales
 

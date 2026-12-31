@@ -12,7 +12,7 @@ Adaptada a Cartio. La estructura ya está decidida en `AGENTS.md`, `docs/sad.md`
 **Prioridades:** correctitud → cohesión → límites verificables → testeabilidad → simplicidad.
 
 ## 0. La forma fija de un módulo
-Módulos: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin` (`apps/api/src/modules/<module>/`).
+Módulos: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`, `home` (`apps/api/src/modules/<module>/`). `home` junta datos de otros módulos y no tiene repositorio.
 
 | Archivo | Hace | Puede importar | No puede |
 |---|---|---|---|

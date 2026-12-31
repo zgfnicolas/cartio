@@ -189,6 +189,10 @@ _Evitar_: reseña borrada, censurada
 El puntaje de un **Comercio** o un **Producto** corregido por la cantidad de **Reseñas**, para comparar con justicia.
 _Evitar_: rating, promedio, score
 
+**Destacados** (`highlights`):
+Los **Comercios** y **Productos** con mejor **Puntaje ajustado** que la portada muestra primero.
+_Evitar_: ranking, top, recomendados
+
 ## Asistente
 
 **Asistente** (`Assistant`):

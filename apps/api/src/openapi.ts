@@ -68,6 +68,8 @@ import {
   merchantAnalyticsOperationsResponseSchema,
   merchantAnalyticsOverviewResponseSchema,
   merchantAnalyticsQuerySchema,
+  homeHighlightsQuerySchema,
+  homeHighlightsResponseSchema,
   merchantCategoryLeadersResponseSchema,
   merchantMetricsParamsSchema,
   merchantMetricsResponseSchema,
@@ -172,6 +174,7 @@ import { checkoutPaths } from './modules/stamps/stamps-checkout.routes.ts';
 import { visitHistoryPaths } from './modules/stamps/stamps-history.routes.ts';
 import { visitVoidPath } from './modules/stamps/stamps-void.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
+import { homePaths } from './modules/home/home.routes.ts';
 import { menuCatalogPaths } from './modules/menu/menu-catalog.routes.ts';
 import {
   rewardItemParamsSchema,
@@ -2585,6 +2588,23 @@ registry.registerPath({
     200: {
       description: 'Categorías activas y un comercio ganador abierto por categoría',
       content: { 'application/json': { schema: merchantCategoryLeadersResponseSchema } },
+    },
+    400: { description: 'Este endpoint no admite parámetros de consulta' },
+    429: rateLimitResponse,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: `${homePaths.base}${homePaths.highlights}`,
+  description:
+    'Destacados de la portada: hasta 10 comercios y 10 platos por Puntaje ajustado, con 2 platos por comercio como máximo (RN-14, RN-15, RN-24, RN-26, RN-41, RN-47).',
+  security: [],
+  request: { query: homeHighlightsQuerySchema },
+  responses: {
+    200: {
+      description: 'Comercios y platos destacados',
+      content: { 'application/json': { schema: homeHighlightsResponseSchema } },
     },
     400: { description: 'Este endpoint no admite parámetros de consulta' },
     429: rateLimitResponse,

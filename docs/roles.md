@@ -21,7 +21,7 @@
 
 | Acción | Visitante | Cliente | Empleado | Dueño | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Ver comercios activos, menús, reseñas publicadas y el mapa | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Ver comercios activos, menús, reseñas publicadas, el mapa y los destacados de la portada (RN-47) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Enviar solicitud para sumar un comercio (`/sumar-comercio`, #291) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Registrarse e iniciar sesión | ✓ | | | | |
 | Renovar o cerrar la sesión del dispositivo | | ✓ | ✓ | ✓ | ✓ |

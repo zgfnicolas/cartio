@@ -7,13 +7,12 @@ import {
 } from '@cartio/shared';
 import type { ImageStorage } from '../../lib/storage/storage.ts';
 import type { MerchantCategoryLeadersRepository } from './merchants-category-leaders.repository.ts';
-import { pickCategoryLeader, pickStampsPodium } from './merchants-category-leaders.rules.ts';
 import { isOpenNow, wallClockAt } from './merchants-hours.rules.ts';
 import { toScoreSummary } from './merchants-score.rules.ts';
 import { toMerchantImages } from './merchants.service.ts';
 
 export type MerchantCategoryLeadersServiceDeps = {
-  repository: Pick<MerchantCategoryLeadersRepository, 'listCategoriesAndOpenCandidates'>;
+  repository: Pick<MerchantCategoryLeadersRepository, 'listCategoriesAndWinners'>;
   storage: Pick<ImageStorage, 'publicUrl'>;
   now?: () => Date;
   // El composition root pasa env.BUSINESS_TZ; el default simplifica los tests (RN-40).
@@ -32,17 +31,12 @@ export function createMerchantCategoryLeadersService({
       const clock = wallClockAt(currentInstant, timeZone);
       const weekMinute = clock.dayOfWeek * 24 * 60 + clock.minutes;
 
-      const { categories, openCandidates, stampsPodiumCandidates } =
-        await repository.listCategoriesAndOpenCandidates(weekMinute, currentInstant);
-
-      // Agrupa únicamente candidatos efectivamente abiertos en el mismo instante (RN-40, RN-41).
-      const openByType = new Map<string, typeof openCandidates>();
-      for (const candidate of openCandidates) {
-        if (!isOpenNow(candidate.openingHours, clock)) continue;
-        const list = openByType.get(candidate.typeSlug);
-        if (list) list.push(candidate);
-        else openByType.set(candidate.typeSlug, [candidate]);
-      }
+      const {
+        categories,
+        leaders: winners,
+        stampsPodium: podium,
+      } = await repository.listCategoriesAndWinners(weekMinute, currentInstant);
+      const winnerByType = new Map(winners.map((winner) => [winner.typeSlug, winner]));
 
       const categorySummaries: MerchantCategorySummary[] = [];
       const leaders: MerchantCategoryLeader[] = [];
@@ -51,16 +45,15 @@ export function createMerchantCategoryLeadersService({
         const parsedSlug = merchantTypeSchema.safeParse(category.slug);
         if (!parsedSlug.success) continue;
         const slug = parsedSlug.data;
-        const openInCategory = openByType.get(slug) ?? [];
+        const winner = winnerByType.get(slug);
 
         categorySummaries.push({
           slug,
           name: category.name,
           activeCount: category.activeCount,
-          openCount: openInCategory.length,
+          openCount: winner?.openCount ?? 0,
         });
 
-        const winner = pickCategoryLeader(openInCategory);
         if (!winner) continue;
 
         // Nunca se exponen conteos internos de desempate (empleados, sellos, canjes).
@@ -85,7 +78,7 @@ export function createMerchantCategoryLeadersService({
       }
 
       const stampsPodium: MerchantCard[] = [];
-      for (const candidate of pickStampsPodium(stampsPodiumCandidates, 3)) {
+      for (const candidate of podium) {
         const parsedSlug = merchantTypeSchema.safeParse(candidate.typeSlug);
         if (!parsedSlug.success) continue;
         stampsPodium.push({
