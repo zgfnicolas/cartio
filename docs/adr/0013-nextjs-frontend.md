@@ -67,7 +67,7 @@ Las carpetas de `app/` que forman la URL van en español (`app/verificar-email`,
 - **Desarrollo:** web en `:5173` (`next dev -p 5173`); `npm run dev:https` (`next dev --experimental-https`, con mkcert) para probar cámara y GPS desde el celular.
 - **Variables públicas:** `NEXT_PUBLIC_*`, horneadas en el build. Sin URL de API configurable: `/api/v1` es una constante.
 - **ESLint:** `@next/eslint-plugin-next` sumado a la configuración de la raíz.
-- **Tests:** Vitest para Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata`; los Server Components no tienen lógica y los cubre Playwright con `next build && next start -p 5173`.
+- **Tests:** Vitest para Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata`; los Server Components no tienen lógica y los cubre Playwright con `next build && next start -p 5174`.
 - **Versiones:** la vigente de cada librería está en `docs/stack.md` › Web (next 16.4.6 al 2026-12-04).
 
 ## Motivos

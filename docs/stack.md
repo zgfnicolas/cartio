@@ -133,7 +133,8 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |
 | concurrently | 10.0.7 | — | `npm run dev` de API y web | Se instaló la 10.0.6 por tener la 10.0.7 solo 25 días (#28); Dependabot la actualizó a la 10.0.7 |
 | @types/node | 26.6.6 | — | Tipos de Node 26 | — |
-| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Pendientes: todavía no están instalados (no hay E2E ni axe sobre el navegador). La accesibilidad hoy se prueba con axe-core en Vitest |
+| @playwright/test | 1.65.1 | — | Tests en un navegador real: hoy, que las pantallas públicas no se desborden a lo ancho (RNF-05, #444) | `npm run test:e2e -w apps/web`: compila la web, la levanta en el puerto 5174 y simula la API, sin Docker. Usa el Chrome instalado (`channel: 'chrome'`), sin descargar navegadores. Es la última versión con más de un mes; todavía no corre en CI (#105) ni cubre el guion de la demo (#107) |
+| @axe-core/playwright | 4.14.1 | — | Accesibilidad sobre el navegador (RNF-05) | Pendiente (#447). La accesibilidad hoy se prueba con axe-core en Vitest |
 
 ## Servicios externos (planes gratuitos, relevado el 2026-11-30)
 

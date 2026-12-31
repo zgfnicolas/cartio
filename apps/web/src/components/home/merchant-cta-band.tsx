@@ -21,9 +21,9 @@ export function MerchantCtaBand() {
     <section
       id="sumar-comercio"
       aria-labelledby="merchant-cta-heading"
-      className="grid w-full border-t-2 border-ink bg-cream lg:grid-cols-2"
+      className="@container grid w-full grid-cols-1 border-t-2 border-ink bg-cream lg:grid-cols-2"
     >
-      <div className="flex flex-col justify-center bg-sunken px-5 py-12 sm:px-8 lg:px-12 lg:py-16 xl:pl-[max(3rem,calc((100vw-72rem)/2+1rem))]">
+      <div className="flex flex-col justify-center bg-sunken px-4 py-12 lg:py-16 lg:pr-12 lg:pl-[max(1rem,calc((100cqw-72rem)/2+1rem))]">
         <ScrollReveal className="flex max-w-xl flex-col gap-6">
           <h2
             id="merchant-cta-heading"

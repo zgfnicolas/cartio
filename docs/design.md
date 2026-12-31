@@ -97,6 +97,8 @@ Radios: `radius-sm` (6px) en chips e inputs, `radius-md` (12px) en botones y tar
 Grilla de 4px: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-6` 24 · `space-8` 32 · `space-12` 48. Coinciden con la escala de Tailwind: `space-4` es `p-4`, `gap-4`, `m-4` (16px).
 
 - Pantallas del cliente: márgenes laterales de `space-4`, ancho máximo de contenido de 480px centrado en escritorio. Los textos largos de lectura (términos y privacidad) llegan a 720px (`max-w-180`), para un largo de línea cómodo; en el celular ocupan el ancho como las demás.
+- **Sin scroll horizontal de la página** entre 320 y 1440 px (`#444`). Toda grilla que define columnas desde un breakpoint las define también para el celular (`grid grid-cols-1 lg:grid-cols-2`): sin columna base, la implícita es `auto` y crece con su contenido. `test/responsive-grids.test.ts` verifica las clases y `e2e/responsive.spec.ts`, el ancho real de las pantallas públicas. No se tapa con `overflow-x` en `body`.
+- **Bandas a sangre de la portada:** mismo margen que `SectionBand` (`px-4` y contenido de `max-w-6xl`). Las de dos mitades calculan el margen con `100cqw` sobre un `@container`, no con `100vw`, que cuenta la barra de scroll.
 - Panel del comercio: grilla de 12 columnas desde 1024px; en la caja (tablet), botones de al menos `space-12` (48px) de alto.
 - Tarjetas: padding `space-4`, separación `space-6`.
 

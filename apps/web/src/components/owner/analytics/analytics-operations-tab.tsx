@@ -37,7 +37,7 @@ export function AnalyticsOperationsTab({ data }: { data: MerchantAnalyticsOperat
         <WeeklyHeatmapChart cells={data.heatmap} />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Franjas pico</h3>
           {data.peakSlots.length === 0 ? (
@@ -75,7 +75,7 @@ export function AnalyticsOperationsTab({ data }: { data: MerchantAnalyticsOperat
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Distribución por día de la semana</h3>
           <HorizontalBarChart
@@ -110,7 +110,7 @@ export function AnalyticsOperationsTab({ data }: { data: MerchantAnalyticsOperat
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Actividad por integrante de caja</h3>
           <HorizontalBarChart

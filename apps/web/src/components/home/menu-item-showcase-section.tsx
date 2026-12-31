@@ -263,7 +263,11 @@ export function MenuItemShowcaseSection({
       </div>
 
       {query.isPending ? (
-        <div role="status" aria-busy="true" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          role="status"
+          aria-busy="true"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
           <span className="sr-only">Cargando platos…</span>
           <Skeleton className="h-56 sm:col-span-2 lg:col-span-1 lg:row-span-2 lg:h-72" />
           <Skeleton className="h-24" />
