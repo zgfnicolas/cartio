@@ -39,12 +39,14 @@ export {
   resendVerificationRequestSchema,
   sessionResponseSchema,
   verifyEmailRequestSchema,
+  verifyEmailResponseSchema,
   type DemoLoginRequest,
   type DemoRole,
   type LoginRequest,
   type RegisterRequest,
   type ResetPasswordRequest,
   type VerifyEmailRequest,
+  type VerifyEmailResponse,
 } from './auth.ts';
 export {
   favoriteListResponseSchema,

@@ -49,7 +49,7 @@ export function EmailVerificationNotice() {
             variant="secondary"
             loading={resend.isPending}
             aria-disabled={resend.coolingDown || undefined}
-            onClick={resend.resend}
+            onClick={() => resend.resend(profile.email)}
           >
             Reenviar el enlace
           </Button>

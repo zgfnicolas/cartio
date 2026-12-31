@@ -8,7 +8,6 @@ import {
   verifyEmailRequestSchema,
 } from '@cartio/shared';
 import { Router, type Request, type RequestHandler } from 'express';
-import { requireRole } from '../../middlewares/authorization.ts';
 import { ApiError } from '../../middlewares/problem.ts';
 import { AUTH_PATH, readRefreshCookieOrClear, requireSessionOrigin } from './auth-cookie.ts';
 import { createAccountRateLimits, type AccountRateLimits } from './auth-rate-limits.ts';
@@ -33,7 +32,6 @@ export const authPaths = {
 
 type AuthRouterDeps = AuthControllerDeps & {
   rateLimits?: AccountRateLimits;
-  authenticate?: RequestHandler;
 };
 
 export const authUnavailable: RequestHandler = (_req, _res, next) =>
@@ -49,7 +47,10 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   // HU-01: el registro es público detrás del proxy de la API.
   router.post(authPaths.register, async (req, res) => {
     rateLimits.consumeRegistration(clientIp(req));
-    await controller.register(registerRequestSchema.parse(req.body), res);
+    const input = registerRequestSchema.parse(req.body);
+    // RNF-08: el cupo de reenvío por email se gasta en todo registro, exista o no la cuenta, para
+    // que un 429 posterior en `resend-verification` no revele si el email estaba pendiente.
+    await controller.register(input, rateLimits.tryConsumeResendEmail(input.email), res);
   });
 
   // RN-22: el token de email autoriza la operación sin una sesión de inicio de sesión.
@@ -70,20 +71,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     );
   });
 
-  router.post(
-    authPaths.resendVerification,
-    deps.authenticate ?? authUnavailable,
-    requireRole('customer'),
-    async (req, res) => {
-      resendVerificationRequestSchema.parse(req.body);
-      const ip = clientIp(req);
-      await controller.resendVerification(
-        req.user?.id,
-        (email) => rateLimits.consumeResend(ip, email),
-        res,
-      );
-    },
-  );
+  // RN-22: el reenvío es público por email, como la recuperación. El cupo se gasta antes de
+  // consultar la cuenta, así el 429 sale exista o no.
+  router.post(authPaths.resendVerification, async (req, res) => {
+    const { email } = resendVerificationRequestSchema.parse(req.body);
+    rateLimits.consumeResend(clientIp(req), email);
+    await controller.resendVerification(email, res);
+  });
 
   return router;
 }

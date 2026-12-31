@@ -18,7 +18,6 @@ export const opaqueAuthTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const registerRequestSchema = z.strictObject({
   name: userNameSchema,
   email: emailSchema,
-  password: passwordSchema,
   termsAccepted: z.literal(true),
 });
 
@@ -26,15 +25,22 @@ export const registerResponseSchema = z.strictObject({
   message: z.literal('Revisá tu email para continuar'),
 });
 
-export const resendVerificationRequestSchema = z.strictObject({}).optional();
+// RN-22: el reenvío es público y va por email, como la recuperación.
+export const resendVerificationRequestSchema = z.strictObject({ email: emailSchema });
 
 export const verifyEmailRequestSchema = z.strictObject({
   token: opaqueAuthTokenSchema,
   newPassword: passwordSchema,
 });
 
+// RN-22: la web inicia sesión con este email y la contraseña recién elegida.
+export const verifyEmailResponseSchema = z.strictObject({ email: emailSchema });
+
 export const forgotPasswordRequestSchema = z.strictObject({ email: emailSchema });
-export const resetPasswordRequestSchema = verifyEmailRequestSchema;
+export const resetPasswordRequestSchema = z.strictObject({
+  token: opaqueAuthTokenSchema,
+  newPassword: passwordSchema,
+});
 export const forgotPasswordResponseSchema = z.strictObject({
   message: z.literal('Si el email corresponde a una cuenta, te vamos a enviar un enlace'),
 });
@@ -59,4 +65,5 @@ export type DemoLoginRequest = z.infer<typeof demoLoginRequestSchema>;
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
+export type VerifyEmailResponse = z.infer<typeof verifyEmailResponseSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;

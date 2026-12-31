@@ -113,7 +113,7 @@ describe('aviso de verificación del email en la navegación', screenTimeout, ()
     expect(screen.queryByText(noticeText)).toBeNull();
   });
 
-  it('rn22 con 202 confirma el envío y traba el botón; el pedido lleva el access token', async () => {
+  it('rn22 con 202 confirma el envío y traba el botón; el pedido es público y lleva el email', async () => {
     serveProfile(buildProfile({ emailVerified: false }));
     const authorizations = serveResend(accepted);
     const user = userEvent.setup({ delay: null });
@@ -133,7 +133,7 @@ describe('aviso de verificación del email en la navegación', screenTimeout, ()
         'Te mandamos un enlace nuevo a ana@example.com. Revisá también el spam.',
       ),
     );
-    expect(authorizations).toEqual(['Bearer token-actual']);
+    expect(authorizations).toEqual([null]);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
 

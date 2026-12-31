@@ -43,6 +43,8 @@ Se suman dos Server Actions públicos, en `src/lib/auth/password-actions.ts`, co
 - **`requestPasswordRecovery`:** pide el enlace (`POST /auth/forgot-password`) y reenvía la IP del cliente para el límite de 10 pedidos por hora por IP (RNF-08).
 - **`setPassword`:** define la contraseña con el token del mail. Lo usan la recuperación (`/auth/reset-password`), la bienvenida del dueño y la verificación del email (`/auth/verify-email`). El navegador manda un `kind` cerrado (`password_recovery` o `email_verification`) y el servidor elige la ruta: nunca recibe una ruta de la API.
 
+- **`setPassword` y la verificación del registro (#434):** para `email_verification`, la API responde `200 {email}` (RN-22) y el Server Action devuelve ese email al formulario. El navegador inicia sesión con `session.login` y la contraseña recién elegida, así la sesión sigue viviendo solo en el navegador (ADR 0004) y el servidor de Next nunca guarda un token. La recuperación sigue respondiendo `204` y sin login automático.
+
 Siguen sin sesión: los autoriza el token del mail, así que el servidor de Next no necesita el access token y el ADR 0004 no cambia. Las diferencias con `/sumar-comercio`:
 
 - **React Hook Form valida primero** en el navegador (mismos mensajes y foco) y, si pasa, envía con `useActionState`. El Server Action vuelve a validar con los esquemas de `@cartio/shared` y no llama a la API si algo no cumple.

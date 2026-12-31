@@ -214,7 +214,6 @@ const auth = createAuthRouter({
   webOrigin: mailConfig.webOrigin,
   businessTimeZone: env.BUSINESS_TZ,
   rateLimits,
-  ...(authenticate && { authenticate }),
 });
 auth.use(
   createAuthSessionsRouter({

@@ -94,6 +94,18 @@ export function createAccountRateLimits({ now = Date.now }: { now?: () => number
       ]);
     },
 
+    // RN-22, HU-01, RNF-08: cada registro gasta el cupo de reenvío por email (3 por hora) sin
+    // lanzar el 429: la respuesta del registro no puede distinguir cuentas.
+    tryConsumeResendEmail(email: string): boolean {
+      try {
+        consume([{ key: `resend:email:${emailKey(email)}`, limit: 3, windowMs: HOUR_WINDOW_MS }]);
+        return true;
+      } catch (error) {
+        if (error instanceof RateLimitError) return false;
+        throw error;
+      }
+    },
+
     // RNF-08: 20 fotos por día y por usuario, contadas al firmar la subida.
     consumePhotoUpload(userId: string) {
       consume([{ key: `photo:user:${userId}`, limit: 20, windowMs: PHOTO_WINDOW_MS }]);

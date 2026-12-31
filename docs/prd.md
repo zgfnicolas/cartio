@@ -104,11 +104,11 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 ### Criterios de aceptación
 
 **HU-01 — Registro y verificación**
-- Dado un visitante, cuando se registra con nombre, email, una contraseña de **10 caracteres o más** y la aceptación de los términos, entonces se crea su cuenta y recibe un mail con un enlace de verificación que vence a las 24 h (RN-22).
+- Dado un visitante, cuando se registra con nombre, email y la aceptación de los términos (sin contraseña), entonces se crea su cuenta y recibe un mail con un enlace para crear su contraseña, que vence a las 24 h (RN-22).
 - Dado un email ya registrado, cuando intenta registrarse, entonces ve el mismo mensaje que un registro exitoso, en el mismo tiempo de respuesta: el mail se envía después de responder. La dueña de ese email recibe un aviso de que alguien intentó registrarse con él.
-- Dada una persona con un enlace vigente de verificación, puede abrirlo desde otro dispositivo y elegir su contraseña. Al confirmar se verifica la cuenta y se cierran las sesiones anteriores (RN-22).
+- Dada una persona con un enlace vigente de verificación, puede abrirlo desde otro dispositivo y elegir su contraseña de **10 caracteres o más**. Al confirmar se verifica la cuenta, se cierran las sesiones anteriores y la persona queda con la sesión iniciada (RN-22).
 - Dado un login fallido, por contraseña incorrecta, email inexistente o usuario dado de baja, entonces el mensaje es siempre "Email o contraseña incorrectos".
-- Dado un cliente sin verificar, cuando pide reenviar el enlace, entonces se reenvía, hasta 3 veces por hora.
+- Dada una persona con la cuenta sin verificar, cuando pide reenviar el enlace con su email (con o sin sesión) o se registra de nuevo con él, entonces se reenvía, hasta 3 veces por hora, y la respuesta es la misma exista o no la cuenta.
 - Dado un cliente sin verificar, cuando intenta sumar un sello, canjear, reseñar, denunciar o usar el asistente, entonces ve "Verificá tu email para continuar" (RN-22).
 
 **HU-02 — Listado con filtros**
@@ -241,7 +241,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 
 **HU-23 — Recuperar la contraseña**
 - Dado un email, cuando se pide recuperar la contraseña, entonces siempre se ve el mismo mensaje, en el mismo tiempo de respuesta. Si la cuenta existe, se manda un enlace que vence a 1 h.
-- Al definir la contraseña nueva, se cierran todas las sesiones del usuario.
+- Al definir la contraseña nueva, se cierran todas las sesiones del usuario y, si su email estaba sin verificar, queda verificado (RN-22).
 
 **HU-24 — Baja**
 - El cliente pide la baja desde su perfil y la confirma con su contraseña. Elige si sus reseñas quedan firmadas como "Usuario dado de baja" o se borran. Se aplican los efectos de RN-23 y se cierra su sesión.

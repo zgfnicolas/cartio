@@ -10,7 +10,11 @@ export type ForgotPasswordState =
   | { status: 'sent'; message: string }
   | PasswordActionFailure;
 
-export type SetPasswordState = { status: 'idle' } | { status: 'done' } | PasswordActionFailure;
+export type SetPasswordState =
+  | { status: 'idle' }
+  /** `email` solo viene al verificar una cuenta nueva (RN-22, #434): la web inicia sesión con él. */
+  | { status: 'done'; email?: string }
+  | PasswordActionFailure;
 
 /**
  * Qué enlace del mail se está usando. El servidor elige la ruta de la API a partir de este valor

@@ -48,7 +48,7 @@ describe('/definir-contrasena (bienvenida del Dueño)', screenTimeout, () => {
     server.use(
       http.post(apiUrl('/auth/verify-email'), async ({ request }) => {
         bodies.push(await request.json());
-        return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json({ email: 'duena@example.test' });
       }),
     );
     const tab = createTab();

@@ -137,6 +137,7 @@ import {
   updateMenuCategoryRequestSchema,
   updateMenuItemRequestSchema,
   verifyEmailRequestSchema,
+  verifyEmailResponseSchema,
   userSessionListResponseSchema,
   userSessionParamsSchema,
 } from '@cartio/shared';
@@ -406,7 +407,11 @@ registry.registerPath({
     },
   },
   responses: {
-    204: { description: 'Email verificado y sesiones anteriores revocadas' },
+    200: {
+      description:
+        'Contraseña definida, email verificado y sesiones anteriores revocadas. Devuelve el email para iniciar sesión.',
+      content: { 'application/json': { schema: verifyEmailResponseSchema } },
+    },
     400: { description: 'Revisá los datos enviados o el enlace de verificación' },
   },
 });
@@ -414,11 +419,12 @@ registry.registerPath({
 registry.registerPath({
   method: 'post',
   path: `${authPaths.base}${authPaths.resendVerification}`,
-  description: 'Pide el enlace para el email del usuario con sesión si aún no está verificado.',
-  security: [{ bearerToken: [] }],
+  description:
+    'Pide otro enlace para un email sin verificar. Responde igual exista o no la cuenta.',
+  security: [],
   request: {
     body: {
-      required: false,
+      required: true,
       content: { 'application/json': { schema: resendVerificationRequestSchema } },
     },
   },
@@ -428,10 +434,7 @@ registry.registerPath({
       content: { 'application/json': { schema: registerResponseSchema } },
     },
     400: { description: 'Revisá los datos enviados' },
-    401: { description: 'Iniciá sesión para continuar' },
-    403: { description: 'El rol no permite el reenvío' },
     429: rateLimitResponse,
-    503: { description: 'El servicio de sesión no está disponible' },
   },
 });
 

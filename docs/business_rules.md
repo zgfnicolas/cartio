@@ -190,7 +190,10 @@ El dueño **agrega** como empleado a una persona que ya tiene cuenta con el emai
 ### RN-22 — Email verificado
 - **Plazos.** El enlace de verificación vence a las **24 h** y se puede reenviar hasta 3 veces por hora. El de recuperación de contraseña vence a **1 h**.
 - **Sin verificar**, un usuario solo puede navegar, editar su perfil, marcar **Favoritos**, ver y cerrar sus sesiones (HU-30) y darse de baja. No puede sumar sellos, canjear, reseñar, denunciar ni usar el asistente.
-- **Al verificar el email desde el enlace de registro**, la persona elige su contraseña. En una sola operación se consume el enlace, se verifica la cuenta, se guarda el nuevo hash y se cierran todas las sesiones previas. Los access tokens emitidos antes de verificar también dejan de servir.
+- **El registro no pide contraseña (#434).** Pide nombre, email y términos. La cuenta nace sin contraseña conocida (el hash de un secreto aleatorio), así nadie puede ocupar un email ajeno, y la persona la elige desde el enlace del mail.
+- **Al verificar el email desde el enlace de registro**, la persona elige su contraseña. En una sola operación se consume el enlace, se verifica la cuenta, se guarda el nuevo hash y se cierran todas las sesiones previas. Los access tokens emitidos antes de verificar también dejan de servir. La web inicia sesión sola con la contraseña elegida.
+- **Reenvío público.** El reenvío del enlace se pide por email, sin sesión, y responde igual exista o no la cuenta. Registrarse de nuevo con un email sin verificar también reenvía el enlace, dentro del mismo cupo (3 por hora por email). Las cuentas sin verificar que ya tenían contraseña siguen funcionando.
+- **Recuperar la contraseña también verifica** una cuenta sin verificar: abrir ese enlace prueba que el email es de la persona.
 - **Aviso de cambio (#433).** Cuando la contraseña cambia con el enlace de recuperación, se manda un mail con la fecha (hora de Argentina), el dispositivo y el alcance del cierre de sesiones. Sale después de confirmar el cambio y solo si se confirmó. Pasa por encima del tope diario de 150 mails, pero no del tope duro de 190 (RNF-08).
 - **Email fijo.** El email no se puede cambiar en el MVP.
 
