@@ -89,20 +89,28 @@ describe('createMailer', () => {
     assert.ok(!JSON.stringify(logger.entries).includes('persona@example.test'));
   });
 
-  it('rnf08 al llegar al tope diario solo deja pasar las verificaciones', async () => {
+  it('rnf08 al llegar al tope diario solo dejan pasar los mails de seguridad de la cuenta', async () => {
     const transport = fakeTransport();
     const logger = fakeLogger();
     const mailer = createMailer({ transport, logger, dailyLimit: 2 });
 
-    mailer.sendInBackground(mail('password_reset'));
     mailer.sendInBackground(mail('owner_welcome'));
+    mailer.sendInBackground(mail('merchant_onboarding_request'));
     mailer.sendInBackground(mail('registration_attempt'));
+    mailer.sendInBackground(mail('password_reset'));
+    mailer.sendInBackground(mail('password_changed'));
     mailer.sendInBackground(mail('email_verification'));
     await mailer.drain();
 
     assert.deepEqual(
       transport.sent.map((message) => message.subject),
-      ['password_reset', 'owner_welcome', 'email_verification'],
+      [
+        'owner_welcome',
+        'merchant_onboarding_request',
+        'password_reset',
+        'password_changed',
+        'email_verification',
+      ],
     );
     assert.deepEqual(logger.entries.find((entry) => entry.level === 'warn')?.fields, {
       event: 'mail.skipped_daily_limit',
@@ -128,10 +136,10 @@ describe('createMailer', () => {
     let now = new Date('2026-12-03T23:59:00Z');
     const mailer = createMailer({ transport, logger: fakeLogger(), dailyLimit: 1, now: () => now });
 
-    mailer.sendInBackground(mail());
-    mailer.sendInBackground(mail());
+    mailer.sendInBackground(mail('registration_attempt'));
+    mailer.sendInBackground(mail('registration_attempt'));
     now = new Date('2026-12-04T00:00:30Z');
-    mailer.sendInBackground(mail());
+    mailer.sendInBackground(mail('registration_attempt'));
     await mailer.drain();
 
     assert.equal(transport.sent.length, 2);

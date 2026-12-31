@@ -16,6 +16,14 @@ const inputs: Array<Exclude<MailTemplateInput, { kind: 'merchant_onboarding_requ
     token: TOKEN,
   },
   { kind: 'registration_attempt', to: 'a@example.test', name: 'Ana Pérez' },
+  {
+    kind: 'password_changed',
+    to: 'a@example.test',
+    name: 'Ana Pérez',
+    changedAt: new Date('2026-12-31T17:05:00Z'),
+    device: 'Chrome en Android',
+    sessionsClosed: 'all',
+  },
 ];
 
 describe('escapeHtml', () => {
@@ -46,7 +54,7 @@ describe('renderMail', () => {
 
   it('saluda con el nombre de pila', () => {
     const mail = renderMail(inputs[0] as MailTemplateInput, ORIGIN);
-    assert.match(mail.text, /^Hola, Ana:/);
+    assert.match(mail.text, /^Hola, Ana:$/m);
   });
 
   it('sin nombre saluda solo con "Hola:"', () => {
@@ -54,7 +62,7 @@ describe('renderMail', () => {
       { kind: 'email_verification', to: 'a@example.test', name: '   ', token: TOKEN },
       ORIGIN,
     );
-    assert.match(mail.text, /^Hola:\n/);
+    assert.match(mail.text, /^Hola:$/m);
   });
 
   it('rn22 el enlace de verificación lleva el token en el fragmento y vence en 24 horas', () => {
@@ -83,6 +91,85 @@ describe('renderMail', () => {
     const mail = renderMail(inputs[3] as MailTemplateInput, ORIGIN);
     assert.ok(!mail.text.includes('#token='));
     assert.ok(!mail.html.includes('#token='));
+  });
+
+  it('todas las plantillas comparten el diseño de marca, con texto de vista previa y versión en texto plano (#433)', () => {
+    for (const input of inputs) {
+      const mail = renderMail(input, ORIGIN);
+      assert.match(mail.html, /^<!doctype html>\n<html lang="es">/, input.kind);
+      assert.ok(mail.html.includes('name="color-scheme" content="light"'), input.kind);
+      assert.ok(mail.html.includes('max-width:560px'), input.kind);
+      assert.ok(mail.html.includes('role="presentation"'), input.kind);
+      assert.ok(mail.html.includes('<h1 '), input.kind);
+      assert.ok(mail.html.includes('Cartio · Corrientes, Argentina'), input.kind);
+      assert.ok(mail.text.includes('Cartio · Corrientes, Argentina'), input.kind);
+      assert.ok(mail.subject.length > 0 && !/[\r\n]/.test(mail.subject), input.kind);
+    }
+  });
+
+  it('ninguna plantilla lleva imágenes, rastreo ni enlaces fuera de la web (#433, RNF-09)', () => {
+    for (const input of inputs) {
+      const mail = renderMail(input, ORIGIN);
+      assert.ok(!mail.html.includes('<img'), input.kind);
+      assert.ok(!/utm_/.test(mail.html + mail.text), input.kind);
+      const hrefs = [...mail.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+      for (const href of hrefs) assert.ok(href?.startsWith(ORIGIN), `${input.kind}: ${href}`);
+    }
+  });
+
+  it('el botón y el enlace en texto apuntan a la misma URL, y el botón lleva texto ink sobre naranja', () => {
+    for (const input of inputs) {
+      const mail = renderMail(input, ORIGIN);
+      const hrefs = [...mail.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+      assert.equal(hrefs.length, 2, input.kind);
+      assert.equal(hrefs[0], hrefs[1], input.kind);
+      assert.ok(mail.text.includes(String(hrefs[0])), input.kind);
+      assert.ok(mail.html.includes('background:#ff6125'), input.kind);
+      assert.ok(!/color:#ffffff;text-decoration:none/.test(mail.html), input.kind);
+    }
+  });
+
+  it('rn22 el aviso de contraseña cambiada muestra fecha en horario de Argentina, dispositivo y sesiones', () => {
+    const mail = renderMail(inputs[4] as MailTemplateInput, ORIGIN);
+    assert.equal(mail.kind, 'password_changed');
+    assert.equal(mail.subject, 'Cambiaste tu contraseña de Cartio');
+    assert.ok(mail.text.includes('Fecha: 31/12/2026 14:05 (hora de Argentina)'));
+    assert.ok(mail.text.includes('Dispositivo: Chrome en Android'));
+    assert.ok(mail.text.includes('Sesiones: Cerramos todas tus sesiones'));
+    assert.ok(mail.text.includes(`Recuperar mi cuenta: ${ORIGIN}/recuperar-contrasena`));
+    assert.ok(!mail.text.includes('#token='));
+    assert.ok(!mail.html.includes('#token='));
+  });
+
+  it('rn22 el aviso de contraseña cambiada sin dispositivo conocido lo dice y cubre los tres alcances', () => {
+    const base = inputs[4] as Extract<MailTemplateInput, { kind: 'password_changed' }>;
+    const unknown = renderMail({ ...base, device: null }, ORIGIN);
+    assert.ok(unknown.text.includes('Dispositivo: Un dispositivo desconocido'));
+    const others = renderMail({ ...base, sessionsClosed: 'others' }, ORIGIN);
+    assert.ok(others.text.includes('Sesiones: Cerramos tus otras sesiones'));
+    const none = renderMail({ ...base, sessionsClosed: 'none' }, ORIGIN);
+    assert.ok(none.text.includes('Sesiones: Tus otras sesiones siguen abiertas'));
+  });
+
+  it('el aviso de contraseña cambiada respeta la zona horaria que recibe', () => {
+    const base = inputs[4] as MailTemplateInput;
+    const mail = renderMail(base, ORIGIN, { timeZone: 'UTC' });
+    assert.ok(mail.text.includes('Fecha: 31/12/2026 17:05'));
+    assert.ok(!mail.text.includes('hora de Argentina'));
+  });
+
+  it('rn20 el asunto de la bienvenida del dueño no admite saltos de línea', () => {
+    const mail = renderMail(
+      {
+        kind: 'owner_welcome',
+        to: 'a@example.test',
+        name: 'Ana',
+        merchantName: 'Café\r\nCentro',
+        token: TOKEN,
+      },
+      ORIGIN,
+    );
+    assert.equal(mail.subject, 'Café Centro ya está en Cartio');
   });
 
   it('arma la solicitud de comercio escapando HTML, sanitizando el asunto y enlazando al panel admin (#291)', () => {

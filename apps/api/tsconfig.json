@@ -15,6 +15,7 @@
   "include": [
     "src",
     "test",
+    "scripts/preview-mails.ts",
     "vitest.config.ts",
     "vitest.eval.config.ts",
     "vitest.eval-assistant.config.ts",

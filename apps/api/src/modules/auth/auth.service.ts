@@ -137,14 +137,19 @@ export function createAuthService({
       return account ? { kind: 'password_reset', to: email, name: account.name, token } : null;
     },
 
-    async resetPassword({ token, newPassword }: ResetPasswordRequest): Promise<void> {
+    /** Devuelve a quién avisar del cambio (RN-22). Solo se arma si la transacción terminó bien. */
+    async resetPassword({
+      token,
+      newPassword,
+    }: ResetPasswordRequest): Promise<PasswordChangedRecipient> {
       const tokenHash = hashOpaqueAuthToken(token);
       const userId = await repository.findPasswordRecoveryUser(tokenHash, now());
       if (!userId) throw new InvalidPasswordRecoveryError();
       const passwordHash = await hashPassword(newPassword);
 
-      await repository.transaction(async (tx) => {
-        if (!(await tx.lockActiveCustomer(userId))) throw new InvalidPasswordRecoveryError();
+      return repository.transaction(async (tx) => {
+        const account = await tx.lockActiveCustomer(userId);
+        if (!account) throw new InvalidPasswordRecoveryError();
         const changedAt = now();
         if (!(await tx.consumePasswordRecovery(userId, tokenHash, changedAt))) {
           throw new InvalidPasswordRecoveryError();
@@ -152,6 +157,7 @@ export function createAuthService({
         await tx.changePassword(userId, passwordHash, changedAt);
         await tx.invalidatePasswordRecoveries(userId, changedAt);
         await tx.revokeSessions(userId, changedAt);
+        return { email: account.email, name: account.name, changedAt };
       });
     },
 
@@ -186,5 +192,8 @@ export function createAuthService({
     },
   };
 }
+
+/** Datos para avisar por mail que la contraseña cambió (`password_changed`, #433). */
+export type PasswordChangedRecipient = { email: string; name: string; changedAt: Date };
 
 export type AuthService = ReturnType<typeof createAuthService>;

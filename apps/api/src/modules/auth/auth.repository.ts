@@ -120,11 +120,11 @@ function createAuthTransaction(db: Pick<Db, 'insert' | 'select' | 'update' | 'ex
 
     async lockActiveCustomer(userId: string) {
       const [user] = await db
-        .select({ id: users.id })
+        .select({ email: users.email, name: users.name })
         .from(users)
         .where(and(eq(users.id, userId), activeCustomer))
         .for('update');
-      return user !== undefined;
+      return user;
     },
 
     async consumePasswordRecovery(userId: string, tokenHash: string, now: Date) {

@@ -180,6 +180,15 @@ describe('recuperación y bienvenida del dueño', () => {
     const newPassword = 'contraseña recuperada de prueba';
     const results = await Promise.all(recoveries.map((token) => context.reset(token, newPassword)));
     expect(results.map((result) => result.status).sort()).toEqual([204, 400]);
+    // #433: un solo cambio confirmado, un solo aviso, sin token ni enlace de recuperación.
+    await context.mailer.drain();
+    const notices = context.deliveries.filter(
+      (delivery) => delivery.subject === 'Cambiaste tu contraseña de Cartio',
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.to).toBe(email);
+    expect(notices[0]?.text).toContain('Sesiones: Cerramos todas tus sesiones');
+    expect(notices[0]?.text).not.toContain('#token=');
     await context.refresh(cookie).expect(401);
     await context.resend(accessToken).expect(401);
     await context.resend(legacyToken).expect(401);

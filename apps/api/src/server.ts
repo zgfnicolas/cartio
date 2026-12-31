@@ -212,6 +212,7 @@ const auth = createAuthRouter({
   service: createAuthService({ repository: authRepository }),
   mailer,
   webOrigin: mailConfig.webOrigin,
+  businessTimeZone: env.BUSINESS_TZ,
   rateLimits,
   ...(authenticate && { authenticate }),
 });

@@ -40,7 +40,9 @@ function setup() {
     insertPasswordRecovery: vi
       .fn<Transaction['insertPasswordRecovery']>()
       .mockResolvedValue({ name: registration.name }),
-    lockActiveCustomer: vi.fn<Transaction['lockActiveCustomer']>().mockResolvedValue(true),
+    lockActiveCustomer: vi
+      .fn<Transaction['lockActiveCustomer']>()
+      .mockResolvedValue({ email: registration.email, name: registration.name }),
     consumePasswordRecovery: vi
       .fn<Transaction['consumePasswordRecovery']>()
       .mockResolvedValue(true),
@@ -189,6 +191,21 @@ describe('recuperación de contraseña y bienvenida', () => {
     transaction.consumePasswordRecovery.mockResolvedValueOnce(false);
     await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
     expect(transaction.changePassword).toHaveBeenCalledOnce();
+  });
+
+  it('rn22 resetPassword devuelve a quién avisar del cambio solo después de consumir el enlace', async () => {
+    const { service, transaction } = setup();
+    const input = { token: 'a'.repeat(43), newPassword: 'frase recuperada de prueba' };
+    await expect(service.resetPassword(input)).resolves.toEqual({
+      email: registration.email,
+      name: registration.name,
+      changedAt: now,
+    });
+
+    transaction.consumePasswordRecovery.mockResolvedValueOnce(false);
+    await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
+    transaction.lockActiveCustomer.mockResolvedValueOnce(undefined);
+    await expect(service.resetPassword(input)).rejects.toBeInstanceOf(InvalidPasswordRecoveryError);
   });
 
   it('rn20 entrega un enlace de verificación de 24 horas solo al dueño sin verificar', async () => {

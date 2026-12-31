@@ -1,9 +1,15 @@
-import type { Mail } from './templates.ts';
+import type { Mail, MailKind } from './templates.ts';
 import { MailDeliveryError, type MailTransport } from './transports.ts';
 
 // RNF-08: 150 mails por día en total (de los 200 del plan gratuito de Mailjet). Al llegar, solo
-// salen las verificaciones.
+// salen los mails de seguridad de la cuenta (#433): verificación, recuperación y aviso de cambio.
 export const DAILY_MAIL_LIMIT = 150;
+
+const PRIORITY_KINDS: ReadonlySet<MailKind> = new Set<MailKind>([
+  'email_verification',
+  'password_reset',
+  'password_changed',
+]);
 
 export type MailLogger = {
   info(fields: object, message: string): void;
@@ -44,7 +50,7 @@ export function createMailer(deps: MailerDeps): Mailer {
         sentToday = 0;
       }
       const fields = { kind: mail.kind, transport: transport.name };
-      if (sentToday >= dailyLimit && mail.kind !== 'email_verification') {
+      if (sentToday >= dailyLimit && !PRIORITY_KINDS.has(mail.kind)) {
         logger.warn({ event: 'mail.skipped_daily_limit', ...fields }, 'Tope diario de mails');
         return;
       }
