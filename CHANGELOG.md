@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.21] - 2026-12-31
+
 ### Agregado
 - Aviso por mail "Cambiaste tu contraseña de Cartio" al recuperar la contraseña, con fecha en horario de Argentina, dispositivo y sesiones cerradas (`RN-22`, `#433`).
 - `npm run mail:preview -w apps/api` para ver las plantillas en el navegador (`#433`).
