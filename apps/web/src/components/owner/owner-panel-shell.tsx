@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 
 import { MerchantLogo } from '@/components/merchants/merchant-logo';
 import { SideNav } from '@/components/navigation/side-nav';
-import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { ownerPanelDestinations, panelItems } from '@/lib/navigation/destinations';
@@ -90,7 +89,6 @@ function OwnerMerchantWorkspace({
   const { profile } = useOwnerProfile(merchantId);
   const logoUrl = profile.data?.logoUrl ?? null;
   const slug = profile.data?.slug;
-  const openNow = profile.data?.openNow;
   const items = panelItems(ownerPanelDestinations(merchantId), pathname);
 
   return (
@@ -178,12 +176,6 @@ function OwnerMerchantWorkspace({
           <p className="min-w-0 truncate font-display text-base font-extrabold text-ink">
             {merchantName}
           </p>
-          {/* RN-41: estado abierto/cerrado calculado por el servidor con los horarios del comercio. */}
-          {openNow !== undefined && (
-            <Badge variant={openNow ? 'open' : 'closed'}>
-              {openNow ? 'Abierto ahora' : 'Cerrado'}
-            </Badge>
-          )}
         </div>
         {children}
       </main>
