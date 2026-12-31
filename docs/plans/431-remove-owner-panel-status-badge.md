@@ -19,7 +19,7 @@ El `#427` sumó, al inicio de `<main>` de `OwnerPanelShell`, una franja "Comerci
 2. **`apps/web/src/components/owner/owner-panel-shell.test.tsx`:**
    - ajusta el test que espera `Cerrado` en la franja (línea 101 aprox.) para que verifique que la franja **no** muestra estado;
    - renombra el test `rn41 muestra Abierto ahora en Comercio activo…` a uno que verifique la franja sin badge, conservando la verificación del sidebar contraído desde `localStorage`;
-   - quita el parámetro `openNow` del fixture si deja de usarse.
+   - conserva el parámetro `openNow` del fixture, porque arma la respuesta simulada de `owner-profile`: cada test usa el valor que haría aparecer el badge (`true` → "Abierto ahora", `false` → "Cerrado") y verifica que no está.
 3. **`owner-profile-screen.tsx`:** sin cambios. Si hay un test que cubra la tarjeta "Estado de la ficha" (`rn41 …`), se confirma que sigue pasando.
 4. **`docs/screens.md`:** en la tabla de navegación (fila del dueño) y en la sección "Panel del dueño", la franja queda descripta como "`MerchantLogo` y nombre del comercio", sin `Abierto ahora`/`Cerrado`, citando `#431`.
 5. **`CHANGELOG.md`:** en `[Sin publicar]` › Cambiado: "Quita el badge de estado repetido de la franja Comercio activo del panel del dueño; el estado queda en la tarjeta Estado de la ficha (`#431`)".

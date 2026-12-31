@@ -100,8 +100,8 @@ it('rn41 muestra al dueño el panel lateral colapsable sin cabecera repetida, co
   expect(within(activeMerchant).getByText('Café Sur')).toBeTruthy();
   const publicLink = await within(sidebar).findByRole('link', { name: 'Ver ficha pública' });
   // #431: el estado de apertura (RN-41) vive en la tarjeta "Estado de la ficha", no en la franja.
+  // Con `openNow: true` el badge habría dicho "Abierto ahora".
   expect(within(activeMerchant).queryByText('Abierto ahora')).toBeNull();
-  expect(within(activeMerchant).queryByText('Cerrado')).toBeNull();
   expect(publicLink.getAttribute('href')).toBe('/comercios/cafe-sur');
   const switchLink = within(sidebar).getByRole('link', { name: 'Cambiar de comercio' });
   const profileLink = within(sidebar).getByRole('link', { name: 'Volver a mi perfil' });
@@ -146,7 +146,8 @@ it('rn41 no repite el estado de apertura en Comercio activo y arranca contraído
   const sidebar = nav.closest('aside')!;
   const activeMerchant = screen.getByRole('region', { name: 'Comercio activo' });
   expect(sidebar.getAttribute('data-collapsed')).toBe('true');
-  // Espera a que llegue owner-profile (trae el slug) antes de afirmar que no hay badge.
+  // Espera a que llegue owner-profile (trae el slug) antes de afirmar que no hay badge: con
+  // `openNow: false` habría dicho "Cerrado".
   await within(sidebar).findByRole('link', { name: 'Ver ficha pública' });
   expect(within(activeMerchant).queryByText('Cerrado')).toBeNull();
   expect(within(sidebar).queryByText('Cerrado')).toBeNull();
