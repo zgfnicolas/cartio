@@ -28,6 +28,7 @@ for (const [path, type] of [
     expect(html).toContain('rel="canonical"');
     expect(html).toContain('property="og:image"');
     expect(html).toContain('name="twitter:card"');
+    expect(html).toContain('type="application/ld+json"');
 
     const violations: string[] = [];
     page.on('console', (message) => {

@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe('MerchantProfilePrefetch (#302, ADR 0014)', () => {
-  it('rn14 emite los datos estructurados del comercio que leyó', async () => {
+  it('#449 emite los datos estructurados del comercio que leyó', async () => {
     serveOn(base);
     serveOn(apiUrl('/merchants/cafe-sur'));
 
@@ -81,7 +81,7 @@ describe('MerchantProfilePrefetch (#302, ADR 0014)', () => {
     await flushSession();
   });
 
-  it('rn24 sin perfil del servidor no emite datos estructurados', async () => {
+  it('#449 sin perfil del servidor no emite datos estructurados', async () => {
     server.use(
       http.get(base, () => new HttpResponse('', { status: 503 })),
       http.get(`${base}/menu`, () => HttpResponse.json(menu)),

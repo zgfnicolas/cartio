@@ -7,7 +7,7 @@ import sitemap from '../../../app/sitemap';
 import { protectedPathPrefixes } from '../auth/route-protection';
 import { faqJsonLd, merchantJsonLd } from './json-ld';
 import { listMerchantSlugs } from './list-merchant-slugs';
-import { indexablePaths, siteUrl } from './site';
+import { absoluteUrl, indexablePaths, siteUrl } from './site';
 
 const merchant = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -79,6 +79,12 @@ describe('SEO y AEO (#449)', () => {
     expect(siteUrl('')).toBe('http://localhost:5173');
   });
 
+  it('arma las URL con el host de producción que define Vercel', () => {
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'cartio-ar.vercel.app');
+
+    expect(absoluteUrl('/platos')).toBe('https://cartio-ar.vercel.app/platos');
+  });
+
   it('robots excluye las pantallas privadas sin tapar ninguna página pública', () => {
     const { rules, sitemap: sitemapUrl } = robots();
     const disallow = (rules as { disallow: string[] }).disallow;
@@ -100,6 +106,10 @@ describe('SEO y AEO (#449)', () => {
     expect(fetchFn.mock.calls[1]![0]).toBe(
       'https://api.cartio.test/api/v1/merchants?limit=50&cursor=siguiente',
     );
+    // El listado del sitemap se guarda 1 h.
+    const init = fetchFn.mock.calls[0]![1];
+    expect(init?.next).toEqual({ revalidate: 3600 });
+    expect(init?.cache).toBeUndefined();
   });
 
   it('si una página del listado falla, no devuelve comercios', async () => {
@@ -122,7 +132,7 @@ describe('SEO y AEO (#449)', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('rn24 fuera del modo demo el sitemap lista las fichas del listado público', async () => {
+  it('#449 fuera del modo demo el sitemap lista las fichas del listado público', async () => {
     stubApi();
 
     const urls = (await sitemap()).map(({ url }) => url);
@@ -180,6 +190,19 @@ describe('SEO y AEO (#449)', () => {
         closes: '23:59',
       },
     ]);
+  });
+
+  it('un horario común conserva la apertura y el cierre', () => {
+    const data = merchantJsonLd({
+      ...merchant,
+      openingHours: [{ dayOfWeek: 1, opensAt: '08:00', closesAt: '20:00' }],
+    });
+
+    expect(data.openingHoursSpecification[0]).toMatchObject({
+      dayOfWeek: 'https://schema.org/Monday',
+      opens: '08:00',
+      closes: '20:00',
+    });
   });
 
   it('arma las preguntas frecuentes', () => {

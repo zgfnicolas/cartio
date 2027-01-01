@@ -44,6 +44,21 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     expect(metadata).toEqual(GENERIC_MERCHANT_METADATA);
   });
 
+  it('fuera del modo demo la ficha se indexa, también si la API no responde', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', '');
+
+    for (const response of [
+      new Response(JSON.stringify(validProfile)),
+      new Response('', { status: 500 }),
+    ]) {
+      const metadata = await buildMerchantMetadata('cafe-sur', {
+        apiOrigin: 'https://api.cartio.test',
+        fetchFn: vi.fn<typeof fetch>().mockResolvedValue(response),
+      });
+      expect(metadata.robots).toBeUndefined();
+    }
+  });
+
   it('pide el perfil con tope de 2 s, X-Proxy-Secret, sin caché (rn24) y devuelve Open Graph con portada', async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(

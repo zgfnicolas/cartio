@@ -67,7 +67,7 @@ Next.js (App Router) usado solo como frontend (ADR 0013). No accede a la base, n
 
 | Dónde corre | Qué |
 |---|---|
-| Servidor de Next (Vercel) | El HTML de cada pantalla. Pide a la API solo datos públicos y anónimos, con 2 s de tope y respaldo en el navegador (`src/lib/api/server-api.ts`, ADR 0014): los destacados de `/`, la primera página de `/comercios` y la de `/platos`, el perfil, el menú y las reseñas de la ficha (`/comercios/[slug]`), y `generateMetadata` de la ficha para el título, la descripción y la imagen al compartirla (US 16), con caché de 1 h y un título genérico si la API no responde. Llama a Render directo con `API_ORIGIN` y `X-Proxy-Secret`, variables solo de servidor Desde #449 también lee el listado público para `sitemap.xml` (caché de 1 h) y arma el JSON-LD de la ficha con el perfil leído sin caché. |
+| Servidor de Next (Vercel) | El HTML de cada pantalla. Pide a la API solo datos públicos y anónimos, con 2 s de tope y respaldo en el navegador (`src/lib/api/server-api.ts`, ADR 0014): los destacados de `/`, la primera página de `/comercios` y la de `/platos`, el perfil, el menú y las reseñas de la ficha (`/comercios/[slug]`), y `generateMetadata` de la ficha para el título, la descripción y la imagen al compartirla (US 16), sin caché desde #449 (RN-24) y con un título genérico si la API no responde. Llama a Render directo con `API_ORIGIN` y `X-Proxy-Secret`, variables solo de servidor. Desde #449 también lee el listado público para `sitemap.xml` (caché de 1 h) y arma el JSON-LD de la ficha con el perfil leído sin caché. |
 | Navegador | Todos los datos que el servidor no precargó y todo lo que depende de la sesión, la ubicación o los filtros, con TanStack Query y el cliente tipado de `packages/shared` (ADR 0011). Las pantallas con sesión, el mapa, el lector de QR, la cámara y el GPS son Client Components |
 
 - **Por qué el servidor solo precarga datos públicos, con respaldo (ADR 0014):** con Render dormida la página quedaría en blanco hasta un minuto, sin el aviso de RNF-10, así que el pedido del servidor corta a los 2 s y, si falla, el navegador pide los datos como siempre. Lo que depende de la sesión, la ubicación o los filtros no se pide en el servidor. Los límites por IP verían la IP de Vercel, así que los Server Actions públicos (`/sumar-comercio` y los de contraseña, #310) reenvían la IP del cliente en `X-Forwarded-For`.
@@ -115,8 +115,8 @@ Detalle, variables y migraciones: [deployment.md](deployment.md). Estrategia de 
   - la misma clave con otro cuerpo responde 422.
 
 ### Buscadores y asistentes de IA (#449)
-- **Metadatos:** cada página pública usa `pageMetadata` (`apps/web/src/lib/seo/`): canonical, Open Graph y tarjeta de Twitter, con `public/og.jpg` como imagen. La dirección sale de `VERCEL_PROJECT_PRODUCTION_URL`.
-- **Archivos:** `robots.txt` excluye `/api/` y `protectedPathPrefixes`; `sitemap.xml` suma los comercios activos (`RN-24`) con caché de 1 h, y si la API no responde lista solo las páginas fijas; `llms.txt` describe el sitio sin listar comercios.
+- **Metadatos:** cada página pública indexable usa `pageMetadata` (`apps/web/src/lib/seo/`): canonical, Open Graph y tarjeta de Twitter, con `public/og.jpg` como imagen. La dirección sale de `VERCEL_PROJECT_PRODUCTION_URL`.
+- **Archivos:** `robots.txt` excluye `/api/` y `protectedPathPrefixes`; `sitemap.xml` suma los comercios activos (`RN-24`) con caché de 1 h, y si la API no responde lista solo las páginas fijas (un comercio desactivado puede tardar alrededor de una hora en salir; su ficha deja de publicarse enseguida); `llms.txt` describe el sitio sin listar comercios.
 - **JSON-LD:** sitio y organización en la portada, comercio en la ficha (Puntuación desde 3 reseñas, `RN-14`) y preguntas frecuentes en Quiénes somos.
 - **Modo demo:** con `NEXT_PUBLIC_DEMO_MODE=true` las fichas llevan `noindex` y no entran al sitemap, porque los comercios son ficticios.
 
