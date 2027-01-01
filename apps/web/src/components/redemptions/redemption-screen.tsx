@@ -49,7 +49,7 @@ const cancelRaceCodes = new Set([
 function RedemptionSkeleton() {
   return (
     <div role="status" aria-busy="true" className="flex flex-col items-center gap-5">
-      <span className="sr-only">Cargando tu canje…</span>
+      <h1 className="sr-only">Cargando tu canje…</h1>
       <Skeleton className="h-4 w-36" />
       <Skeleton className="h-9 w-64" />
       <Skeleton className="h-36 w-full rounded-lg" />

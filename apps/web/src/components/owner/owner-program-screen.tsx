@@ -94,7 +94,7 @@ function RewardForm({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card>
         <h2 className="font-display text-xl font-bold">
           {reward ? 'Editar recompensa' : 'Nueva recompensa'}
@@ -342,7 +342,13 @@ export function OwnerProgramScreen({ merchantId }: { merchantId: string }) {
   const denied = [menu, rewards, program].some(
     (query) => query.isError && accessDenied(query.error),
   );
-  if (denied) return <Banner tone="error" title="Ya no tenés acceso a este comercio." />;
+  if (denied)
+    return (
+      <>
+        <PageHeader title="Programa de sellos" />
+        <Banner tone="error" title="Ya no tenés acceso a este comercio." />
+      </>
+    );
   const products = menu.data?.categories.flatMap((category) => category.items);
   const canCreate = products?.some((item) => !item.archivedAt);
   const items = rewards.data?.items;

@@ -25,7 +25,7 @@ describe('/asistente', () => {
     expect(metadata.robots).toEqual({ index: false });
   });
 
-  it('abre el panel del asistente sobre el listado de comercios (#269)', async () => {
+  it('abre el panel del asistente sobre la portada (#269)', async () => {
     renderWithSession(
       <AssistantProvider>
         <AssistantPage />

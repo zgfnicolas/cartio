@@ -1,11 +1,10 @@
 import {
   favoriteListResponseSchema,
   merchantCategoryLeadersResponseSchema,
-  merchantListResponseSchema,
+  homeHighlightsResponseSchema,
   profileResponseSchema,
-  publicMenuItemCatalogResponseSchema,
 } from '@cartio/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,15 +25,11 @@ import {
 import { HomeLanding } from './home-landing';
 
 const pushMock = vi.fn();
-let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => currentSearchParams,
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
   useRouter: () => ({ push: pushMock }),
-}));
-
-vi.mock('./merchant-map', () => ({
-  MerchantMap: () => <section aria-label="Mapa de comercios" />,
 }));
 
 const sampleMerchant = {
@@ -77,12 +72,13 @@ const sampleMenuItem = {
   },
 };
 
-function renderLanding(tab: Tab = createTab()) {
-  return render(<HomeLanding />, { wrapper: sessionWrapper(tab) });
+function renderLanding(tab: Tab = createTab(), hasSessionCookie = false) {
+  return render(<HomeLanding hasSessionCookie={hasSessionCookie} />, {
+    wrapper: sessionWrapper(tab),
+  });
 }
 
 beforeEach(() => {
-  currentSearchParams = new URLSearchParams();
   pushMock.mockReset();
   server.use(
     http.get(apiUrl('/merchants/category-leaders'), () =>
@@ -99,14 +95,12 @@ beforeEach(() => {
         }),
       ),
     ),
-    http.get(apiUrl('/merchants'), () =>
+    http.get(apiUrl('/home/highlights'), () =>
       HttpResponse.json(
-        merchantListResponseSchema.parse({ items: [sampleMerchant], nextCursor: null }),
-      ),
-    ),
-    http.get(apiUrl('/menu-items'), () =>
-      HttpResponse.json(
-        publicMenuItemCatalogResponseSchema.parse({ items: [sampleMenuItem], nextCursor: null }),
+        homeHighlightsResponseSchema.parse({
+          merchants: [sampleMerchant],
+          menuItems: [sampleMenuItem],
+        }),
       ),
     ),
     http.get(apiUrl('/me/favorites'), () =>
@@ -134,7 +128,7 @@ afterEach(() => {
 });
 
 describe('HomeLanding', () => {
-  it('para visitantes muestra hero por categoría, cinta de categorías, hub unificado, explicación, simulador, roles y CTA único y pasa axe', async () => {
+  it('rn47 para visitantes muestra hero por categoría, cinta de categorías, destacados, explicación, simulador, roles y CTA único y pasa axe', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     const user = userEvent.setup();
     const { container } = renderLanding();
@@ -146,21 +140,16 @@ describe('HomeLanding', () => {
     screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
     screen.getByRole('heading', { level: 2, name: 'Cómo funcionan los sellos y canjes' });
     screen.getByRole('heading', { level: 2, name: 'Juntá sellos en cada visita' });
-    screen.getByRole('heading', { level: 2, name: 'Mejor puntuados' });
     screen.getByRole('heading', { level: 2, name: 'Dos roles, una misma mesa' });
     screen.getByRole('heading', { level: 2, name: '¿Tenés un comercio gastronómico?' });
 
-    const modeGroup = screen.getByRole('group', { name: 'Tipo de búsqueda' });
-    within(modeGroup).getByRole('button', { name: /Comercios · Lista/ });
-    within(modeGroup).getByRole('button', { name: 'Platos', pressed: false });
-    expect(screen.queryByRole('tablist', { name: 'Vista de comercios' })).toBeNull();
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: 'Ver todos' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Crear cuenta gratis' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Conocé cómo sumar tu comercio' })).toBeNull();
 
     expect(screen.getByRole('link', { name: 'Explorar platos' }).getAttribute('href')).toBe(
-      '/?mode=platos#explorar',
+      '/platos',
     );
     expect(screen.getByRole('link', { name: 'Probar demo' }).getAttribute('href')).toBe('/demo');
     expect(screen.queryByRole('link', { name: 'Explorar ahora' })).toBeNull();
@@ -173,9 +162,17 @@ describe('HomeLanding', () => {
     expect(onboardingLinks).toHaveLength(1);
 
     expect(screen.queryByText('Sin hardware extra · Desde cualquier navegador')).toBeNull();
-    await screen.findByRole('heading', { level: 3, name: 'Café Sur' });
+    await screen.findByRole('heading', { level: 4, name: 'Café Sur' });
+    screen.getByRole('heading', { level: 4, name: 'Chipá relleno' });
+    expect(screen.getByRole('link', { name: 'Ver todos los comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
+    expect(screen.getByRole('link', { name: 'Ver todos los platos' }).getAttribute('href')).toBe(
+      '/platos',
+    );
+    expect(screen.queryByRole('button', { name: /Cargar más|Ver más platos/ })).toBeNull();
 
-    const stampBtn = screen.getByRole('button', { name: 'Estampar sello de prueba' });
+    const stampBtn = await screen.findByRole('button', { name: 'Estampar sello de prueba' });
     await user.click(stampBtn);
     await user.click(stampBtn);
     screen.getByText('Recompensa lista · Café gratis');
@@ -184,14 +181,48 @@ describe('HomeLanding', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('cuando la URL tiene ?mode=platos abre el modo Platos con filtros estandarizados', async () => {
-    currentSearchParams = new URLSearchParams('mode=platos');
+  it('rn47 el buscador de la portada lleva al catálogo de comercios con la búsqueda', async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await screen.findByRole('heading', { level: 4, name: 'Café Sur' });
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Buscar comercio o dirección' }),
+      '  parrilla  {Enter}',
+    );
+
+    expect(pushMock).toHaveBeenCalledWith('/comercios?q=parrilla');
+  });
+
+  it('rn47 sin comercios ni platos publicados lo dice en cada lista', async () => {
+    server.use(
+      http.get(apiUrl('/home/highlights'), () =>
+        HttpResponse.json({ merchants: [], menuItems: [] }),
+      ),
+    );
     renderLanding();
 
-    const modeGroup = screen.getByRole('group', { name: 'Tipo de búsqueda' });
-    within(modeGroup).getByRole('button', { name: 'Platos', pressed: true });
-    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
-    await screen.findByRole('heading', { level: 3, name: 'Chipá relleno' });
+    await screen.findByText('Todavía no hay comercios publicados');
+    screen.getByText('Todavía no hay platos publicados');
+  });
+
+  it('rn47 si fallan los destacados avisa y permite reintentar', async () => {
+    let fail = true;
+    server.use(
+      http.get(apiUrl('/home/highlights'), () =>
+        fail
+          ? new HttpResponse('', { status: 500 })
+          : HttpResponse.json({ merchants: [sampleMerchant], menuItems: [] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderLanding();
+
+    await screen.findByText('No pudimos cargar los destacados', undefined, { timeout: 5000 });
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await screen.findByRole('heading', { level: 4, name: 'Café Sur' });
   });
 
   it('para visitantes sin demo reemplaza el CTA por Ver mapa', async () => {
@@ -204,7 +235,7 @@ describe('HomeLanding', () => {
     });
     expect(screen.queryByRole('link', { name: 'Probar demo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ver mapa' }).getAttribute('href')).toBe(
-      '/?view=map#explorar',
+      '/comercios?view=map',
     );
     screen.getByRole('button', { name: 'Preguntar a la IA' });
   });
@@ -213,7 +244,7 @@ describe('HomeLanding', () => {
     const refresh = heldPost('/auth/refresh', () => sessionResponse(fakeAccessToken('u1')));
     const tab = createTab();
     tab.hint.set();
-    renderLanding(tab);
+    renderLanding(tab, true);
 
     screen.getByRole('heading', { level: 1, name: '¿Qué comemos hoy?' });
     screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
@@ -225,7 +256,20 @@ describe('HomeLanding', () => {
     refresh.release();
   });
 
-  it('con sesión iniciada muestra cabecera compacta sin accesos duplicados y el hub unificado y pasa axe', async () => {
+  it('rnf03 sin la cookie de sesión arma la portada del visitante sin esperar a la sesión', () => {
+    const refresh = heldPost('/auth/refresh', () => sessionResponse(fakeAccessToken('u1')));
+    const tab = createTab();
+    tab.hint.set();
+    renderLanding(tab);
+
+    screen.getByRole('heading', {
+      level: 1,
+      name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
+    });
+    refresh.release();
+  });
+
+  it('con sesión iniciada muestra cabecera compacta sin accesos duplicados y los destacados y pasa axe', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     server.use(
       http.post(apiUrl('/auth/refresh'), () => sessionResponse(fakeAccessToken('u1'))),
@@ -258,7 +302,15 @@ describe('HomeLanding', () => {
       'Explorá comercios abiertos, platos mejor puntuados y tus sellos en un solo lugar.',
     );
     expect(screen.queryByText('Sin hardware extra · Desde cualquier navegador')).toBeNull();
-    await screen.findByRole('heading', { level: 3, name: 'Café Sur' });
+    await screen.findByRole('heading', { level: 4, name: 'Café Sur' });
+    screen.getByRole('heading', { level: 4, name: 'Chipá relleno' });
+    expect(screen.getByRole('link', { name: 'Ver todos los comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
+    expect(screen.getByRole('link', { name: 'Ver todos los platos' }).getAttribute('href')).toBe(
+      '/platos',
+    );
+    expect(screen.queryByRole('button', { name: /Cargar más|Ver más platos/ })).toBeNull();
     await expectNoAxeViolations(container);
   });
 
@@ -298,7 +350,7 @@ describe('HomeLanding', () => {
     const tab = createTab();
     render(
       <AssistantProvider>
-        <HomeLanding />
+        <HomeLanding hasSessionCookie={false} />
         <AssistantPanel />
       </AssistantProvider>,
       { wrapper: sessionWrapper(tab) },
@@ -309,16 +361,5 @@ describe('HomeLanding', () => {
     expect(pushMock).not.toHaveBeenCalled();
     await screen.findByRole('heading', { name: 'Preguntale a Cartio dónde comer' });
     expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('si falla category-leaders muestra error con Reintentar en el podio', async () => {
-    server.use(
-      http.get(apiUrl('/merchants/category-leaders'), () =>
-        HttpResponse.json({ title: 'error' }, { status: 500 }),
-      ),
-    );
-    renderLanding();
-    await screen.findByText('No pudimos cargar los comercios destacados');
-    screen.getByRole('button', { name: 'Reintentar' });
   });
 });

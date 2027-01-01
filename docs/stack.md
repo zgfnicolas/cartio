@@ -107,7 +107,7 @@ Next.js (App Router) como frontend puro (ADR 0013). **Relevado el 2026-12-04 (#1
 | write-excel-file | 4.1.23 | — | Exportar informes `.xlsx` multi-hoja en el navegador | Sin install scripts; se importa de forma diferida (`write-excel-file/browser`) solo al descargar Excel, sin sumar memoria en Render |
 | @testing-library/react, @testing-library/dom | 16.3.3, 10.4.2 | — | Tests de componentes | `dom` es peer obligatorio |
 | @testing-library/user-event | 14.6.13 | — | Interacciones en tests | — |
-| axe-core | 4.14.1 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | Cuando se instale `@axe-core/playwright` (pendiente), tiene que traer esta misma versión: una sola en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
+| axe-core | 4.14.1 | — | Accesibilidad en los tests de componentes (RNF-05, #70) | Playwright inyecta este mismo `axe-core` en Chrome (#447), así que hay una sola versión en el monorepo. Descartado: `vitest-axe`, sin releases desde enero de 2025 y en `0.1.0` |
 | msw | 3.0.7 | — | Mocks de la API en tests | 2.15.0 si se prefiere una línea con más tiempo |
 | jsdom | 30.1.3 | — | DOM en Vitest | happy-dom, con avisos graves recientes; jsdom 31 es demasiado nueva |
 | vitest | 5.1.1 | 5.0.5 | Tests de Client Components, hooks, el cliente HTTP, el parser del SSE y `generateMetadata` | La misma versión que la API: una sola en el monorepo |
@@ -133,7 +133,7 @@ Fuentes: `next/font/google` (parte de `next`), sin paquetes de Fontsource (`docs
 | @commitlint/cli, @commitlint/config-conventional | 21.2.4 | — | Validar Conventional Commits | Los dos en la misma versión |
 | concurrently | 10.0.7 | — | `npm run dev` de API y web | Se instaló la 10.0.6 por tener la 10.0.7 solo 25 días (#28); Dependabot la actualizó a la 10.0.7 |
 | @types/node | 26.6.6 | — | Tipos de Node 26 | — |
-| @playwright/test, @axe-core/playwright | 1.65.0, 4.14.0 | — | E2E del guion de la demo y accesibilidad (RNF-05) | Pendientes: todavía no están instalados (no hay E2E ni axe sobre el navegador). La accesibilidad hoy se prueba con axe-core en Vitest |
+| @playwright/test | 1.65.1 | — | Tests en un navegador real: desborde horizontal (#444) y accesibilidad de las pantallas públicas y con sesión (#447), RNF-05 | `npm run test:e2e -w apps/web`: compila la web, la levanta en el puerto 5174 y simula la API, sin Docker. Usa el Chrome instalado (`channel: 'chrome'`), sin descargar navegadores. Es la última versión con más de un mes; todavía no corre en CI (#105) ni cubre el guion de la demo (#107) |
 
 ## Servicios externos (planes gratuitos, relevado el 2026-11-30)
 

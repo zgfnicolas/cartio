@@ -1,14 +1,13 @@
 'use client';
 
 import { Pause, Play } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
 export type KineticMarqueeProps = {
   items: readonly string[];
   tone?: 'orange' | 'ink' | 'lime';
-  durationSeconds?: number;
   className?: string;
 };
 
@@ -38,12 +37,7 @@ const toneStyles = {
  * (WCAG 2.2.2). Cuando el texto alterna entre "Pausar cinta" y "Reanudar cinta", no usa
  * `aria-pressed` para evitar anuncios contradictorios en lectores de pantalla.
  */
-export function KineticMarquee({
-  items,
-  tone = 'ink',
-  durationSeconds = 30,
-  className,
-}: KineticMarqueeProps) {
+export function KineticMarquee({ items, tone = 'ink', className }: KineticMarqueeProps) {
   const [paused, setPaused] = useState(false);
   const styles = toneStyles[tone];
 
@@ -68,11 +62,7 @@ export function KineticMarquee({
       className={cn('relative flex items-center overflow-hidden border-y-2', styles.bar, className)}
     >
       <div className="min-w-0 flex-1 overflow-hidden py-3">
-        <div
-          className="cartio-marquee-track"
-          data-paused={paused ? 'true' : 'false'}
-          style={{ '--marquee-duration': `${durationSeconds}s` } as CSSProperties}
-        >
+        <div className="cartio-marquee-track" data-paused={paused ? 'true' : 'false'}>
           {renderGroup(false)}
           {renderGroup(true)}
         </div>
@@ -83,7 +73,7 @@ export function KineticMarquee({
           type="button"
           onClick={() => setPaused((prev) => !prev)}
           className={cn(
-            'inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-sm border-2 px-2.5 font-mono text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+            'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-sm border-2 px-2.5 font-mono text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
             styles.button,
           )}
         >

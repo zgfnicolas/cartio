@@ -49,11 +49,17 @@ describe('footerSectionsFor, footerLegalLinksFor y footerLinksFor', () => {
         id: 'discover',
         title: 'Descubrí',
         links: [
-          { id: 'home', label: 'Comercios', href: routes.home, mailto: false, current: true },
+          {
+            id: 'merchants',
+            label: 'Comercios',
+            href: routes.merchants,
+            mailto: false,
+            current: false,
+          },
           {
             id: 'menu-items',
             label: 'Platos',
-            href: '/?mode=platos#explorar',
+            href: routes.menuItems,
             mailto: false,
             current: false,
           },
@@ -122,17 +128,23 @@ describe('footerSectionsFor, footerLegalLinksFor y footerLinksFor', () => {
 
     const onTerms = footerLinksFor(routes.terms, { demoMode: false });
     expect(onTerms.find((link) => link.id === 'terms')?.current).toBe(true);
-    expect(onTerms.find((link) => link.id === 'home')?.current).toBe(false);
+    expect(onTerms.find((link) => link.id === 'merchants')?.current).toBe(false);
     expect(onTerms.find((link) => link.id === 'privacy-contact')?.current).toBe(false);
 
     const onAbout = footerLinksFor(routes.about, { demoMode: false });
     expect(onAbout.find((link) => link.id === 'about')?.current).toBe(true);
     expect(onAbout.find((link) => link.id === 'faq')?.current).toBe(false);
 
-    for (const pathname of ['/perfil', '/comercios/cafe-anden', '/terminos']) {
+    for (const pathname of ['/perfil', '/comercio', '/terminos']) {
       const links = footerLinksFor(pathname, { demoMode: false });
       expect(links.every((link) => !link.current)).toBe(true);
     }
+  });
+
+  it('en la ficha de un comercio marca "Comercios", como la barra superior', () => {
+    const links = footerLinksFor('/comercios/cafe-anden', { demoMode: false });
+
+    expect(links.filter((link) => link.current).map((link) => link.id)).toEqual(['merchants']);
   });
 
   it('incluye "Probar demo" en Descubrí solo cuando demoMode está habilitado (#290, #296)', () => {
@@ -155,20 +167,38 @@ describe('footerSectionsFor, footerLegalLinksFor y footerLinksFor', () => {
     ).toEqual(['about', 'discover', 'contact']);
     expect(
       footerLinksFor('/', { demoMode: true, audiences: ['admin'] }).map((link) => link.id),
-    ).toEqual(['about', 'faq', 'home', 'menu-items', 'privacy-contact', 'terms', 'rights', 'data']);
+    ).toEqual([
+      'about',
+      'faq',
+      'merchants',
+      'menu-items',
+      'privacy-contact',
+      'terms',
+      'rights',
+      'data',
+    ]);
     expect(
       footerLinksFor('/', {
         demoMode: true,
         audiences: ['visitor', 'customer', 'admin'],
       }).map((link) => link.id),
-    ).toEqual(['about', 'faq', 'home', 'menu-items', 'privacy-contact', 'terms', 'rights', 'data']);
+    ).toEqual([
+      'about',
+      'faq',
+      'merchants',
+      'menu-items',
+      'privacy-contact',
+      'terms',
+      'rights',
+      'data',
+    ]);
     expect(
       footerLinksFor('/', { demoMode: true, audiences: ['customer'] }).map((link) => link.id),
     ).toEqual([
       'about',
       'faq',
       'merchant-onboarding',
-      'home',
+      'merchants',
       'menu-items',
       'assistant',
       'privacy-contact',

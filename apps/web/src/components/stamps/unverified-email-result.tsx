@@ -40,7 +40,7 @@ export function UnverifiedEmailResult({ email }: { email: string }) {
         </>
       }
       secondaryAction={
-        <Link href={routes.home} className={resultLinkClassName}>
+        <Link href={routes.merchants} className={resultLinkClassName}>
           Seguir viendo el menú
         </Link>
       }

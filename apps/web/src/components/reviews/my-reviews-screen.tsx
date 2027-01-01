@@ -49,14 +49,14 @@ function MyReviewsContent() {
       <div className="flex max-w-3xl flex-col gap-5">
         <ScreenHeading>Mis reseñas</ScreenHeading>
         {query.isPending ? (
-          <div aria-busy="true" className="grid gap-3">
+          <div aria-busy="true" className="grid grid-cols-1 gap-3">
             <span className="sr-only">Cargando tus reseñas</span>
             <Skeleton className="h-36 w-full" />
             <Skeleton className="h-36 w-full" />
           </div>
         ) : null}
         {query.isError && (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <FormAlert error={query.error} />
             <Button variant="secondary" onClick={() => void query.refetch()} className="self-start">
               Reintentar
@@ -68,7 +68,7 @@ function MyReviewsContent() {
             Después de una visita confirmada, podés contarle a otras personas cómo te fue.
           </EmptyState>
         )}
-        <ul className="grid gap-4">
+        <ul className="grid grid-cols-1 gap-4">
           {reviews.map((review) => {
             const expiresAt = new Date(review.createdAt).getTime() + 48 * 60 * 60 * 1000;
             const editable = review.status === 'published' && now !== undefined && now < expiresAt;
@@ -168,7 +168,10 @@ function MyReviewsContent() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <Link href={routes.profile} className="self-start font-semibold text-blue underline">
+        <Link
+          href={routes.profile}
+          className="inline-flex min-h-11 items-center self-start font-semibold text-blue underline"
+        >
           Volver al perfil
         </Link>
       </div>

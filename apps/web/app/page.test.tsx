@@ -1,7 +1,3 @@
-import {
-  merchantCategoryLeadersResponseSchema,
-  publicMenuItemCatalogResponseSchema,
-} from '@cartio/shared';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,33 +8,26 @@ import HomePage from './page';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
   useRouter: () => ({ push: vi.fn() }),
+  redirect: vi.fn(),
 }));
 
-// `MerchantsPrefetch` es un Server Component async: jsdom no lo puede renderizar. Se prueba aparte
-// (`merchants-prefetch.test.tsx`); acá se reemplaza por el cliente al que le pasa los datos.
-vi.mock('@/components/merchants/merchants-prefetch', async () => {
-  const { HomeLanding } = await import('@/components/merchants/home-landing');
-  return { MerchantsPrefetch: () => <HomeLanding /> };
-});
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(new Set<string>()) }));
 
-const searchParams = Promise.resolve({});
+// `HomePrefetch` es un Server Component async: jsdom no lo puede renderizar. Se prueba aparte
+// (`home-prefetch.test.tsx`); acá se reemplaza por el cliente al que le pasa los datos.
+vi.mock('@/components/home/home-prefetch', async () => {
+  const { HomeLanding } = await import('@/components/merchants/home-landing');
+  return { HomePrefetch: () => <HomeLanding hasSessionCookie={false} /> };
+});
 
 beforeEach(() => {
   server.use(
     http.get('*/api/v1/merchants/category-leaders', () =>
-      HttpResponse.json(
-        merchantCategoryLeadersResponseSchema.parse({
-          categories: [],
-          leaders: [],
-          stampsPodium: [],
-        }),
-      ),
+      HttpResponse.json({ categories: [], leaders: [], stampsPodium: [] }),
     ),
-    http.get('*/api/v1/merchants', () => HttpResponse.json({ items: [], nextCursor: null })),
-    http.get('*/api/v1/menu-items', () =>
-      HttpResponse.json(publicMenuItemCatalogResponseSchema.parse({ items: [], nextCursor: null })),
-    ),
+    http.get('*/api/v1/home/highlights', () => HttpResponse.json({ merchants: [], menuItems: [] })),
   );
 });
 
@@ -46,9 +35,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
+async function renderHome() {
+  renderWithSession(await HomePage({ searchParams: Promise.resolve({}) }));
+}
+
 describe('inicio', () => {
-  it('renderiza el titular principal y el centro de exploración unificado', async () => {
-    renderWithSession(<HomePage searchParams={searchParams} />);
+  it('renderiza el titular principal y los destacados', async () => {
+    await renderHome();
     await screen.findByRole('heading', {
       level: 1,
       name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
@@ -59,7 +52,7 @@ describe('inicio', () => {
   });
 
   it('no tiene pie propio: el footer lo pone AppShell', async () => {
-    renderWithSession(<HomePage searchParams={searchParams} />);
+    await renderHome();
 
     expect(screen.queryByRole('contentinfo')).toBeNull();
     await screen.findByText('Todavía no hay comercios publicados');

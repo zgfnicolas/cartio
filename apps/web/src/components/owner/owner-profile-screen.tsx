@@ -64,18 +64,18 @@ type OwnerFormValues = {
 
 function OwnerProfileSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="flex flex-col gap-5">
-      <span className="sr-only">Cargando perfil…</span>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-56" />
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Perfil y horarios" />
+      <div role="status" aria-busy="true" className="flex flex-col gap-5">
+        <span className="sr-only">Cargando perfil…</span>
         <Skeleton className="h-5 w-80 max-w-full" />
-      </div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
-          <Skeleton className="h-64 w-full rounded-md" />
-          <Skeleton className="h-96 w-full rounded-md" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="flex flex-col gap-5">
+            <Skeleton className="h-64 w-full rounded-md" />
+            <Skeleton className="h-96 w-full rounded-md" />
+          </div>
+          <Skeleton className="h-152 w-full rounded-md" />
         </div>
-        <Skeleton className="h-152 w-full rounded-md" />
       </div>
     </div>
   );
@@ -229,6 +229,7 @@ function OwnerProfileLoader({ merchantId }: { merchantId: string }) {
   if (owner.profile.isError && (!owner.profile.data || accessDenied(owner.profile.error)))
     return (
       <div className="flex flex-col items-start gap-3">
+        <PageHeader title="Perfil y horarios" />
         <Banner tone="error" title="No pudimos cargar el perfil." />
         <Button variant="secondary" onClick={() => void owner.profile.refetch()}>
           Reintentar
@@ -406,6 +407,7 @@ function OwnerProfileForm({
   if (accessRevoked) {
     return (
       <div className="flex flex-col items-start gap-3">
+        <PageHeader title="Perfil y horarios" />
         <Banner tone="error" title="Ya no tenés acceso a este comercio." />
         <Button asChild variant="secondary">
           <Link href={routes.ownerPanel}>Ver mis comercios</Link>

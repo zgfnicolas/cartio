@@ -24,8 +24,8 @@ export type MerchantCardProps = {
   distanceMeters?: number | undefined;
   /** Resalta la tarjeta cuando el comercio está elegido en el mapa (`09-descubrir-desktop`). */
   selected?: boolean | undefined;
-  /** Nivel del título dentro del contexto de la página (en la landing va debajo de `h2`). */
-  titleAs?: 'h2' | 'h3';
+  /** Nivel del título dentro del contexto de la página (en la portada va debajo de un `h3`). */
+  titleAs?: 'h2' | 'h4';
 };
 
 /** Separador "·" entre datos de una misma línea; decorativo. */

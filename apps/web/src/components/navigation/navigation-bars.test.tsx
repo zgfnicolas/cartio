@@ -19,6 +19,7 @@ const mockNav = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => mockNav.pathname,
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const customerAt = (pathname: string) =>
@@ -129,8 +130,8 @@ describe('topNavigationFor', () => {
   it('devuelve anclas de portada para visitante y destinos acordes a cada rol (RN-27)', () => {
     expect(visitorTopAt('/').map((item) => item.href)).toEqual([
       '/#explorar',
-      '/#como-funciona',
       '/#mejor-puntuados',
+      '/#como-funciona',
       '/#roles',
     ]);
 
@@ -192,8 +193,8 @@ describe('topNavigationFor', () => {
 
 describe('TopNav', () => {
   it('muestra el logo, la píldora de zona, los destinos con el actual subrayado en orange y la cuenta', async () => {
-    const { account } = customerAt('/');
-    const top = customerTopAt('/');
+    const { account } = customerAt('/comercios');
+    const top = customerTopAt('/comercios');
     const { container } = render(<TopNav items={top} account={account} user={ana} />);
 
     screen.getByRole('link', { name: 'Cartio, inicio' });

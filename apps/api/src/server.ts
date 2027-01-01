@@ -134,6 +134,12 @@ import { createStampProgramService } from './modules/stamps/stamps-program.servi
 import { createMenuRepository } from './modules/menu/menu.repository.ts';
 import { createMenuRouter } from './modules/menu/menu.routes.ts';
 import { createMenuService } from './modules/menu/menu.service.ts';
+import { createHomeRouter } from './modules/home/home.routes.ts';
+import { createHomeService } from './modules/home/home.service.ts';
+import { createMenuHighlightsRepository } from './modules/menu/menu-highlights.repository.ts';
+import { createMenuHighlightsService } from './modules/menu/menu-highlights.service.ts';
+import { createMerchantHighlightsRepository } from './modules/merchants/merchants-highlights.repository.ts';
+import { createMerchantHighlightsService } from './modules/merchants/merchants-highlights.service.ts';
 import { createMenuCatalogRepository } from './modules/menu/menu-catalog.repository.ts';
 import { createMenuCatalogRouter } from './modules/menu/menu-catalog.routes.ts';
 import { createMenuCatalogService } from './modules/menu/menu-catalog.service.ts';
@@ -536,6 +542,19 @@ const app = createApp({
     createMerchantListingService({
       repository: createMerchantListingRepository(db),
       storage,
+      timeZone: env.BUSINESS_TZ,
+    }),
+  ),
+  home: createHomeRouter(
+    createHomeService({
+      merchants: createMerchantHighlightsService({
+        repository: createMerchantHighlightsRepository(db),
+        storage,
+      }),
+      menu: createMenuHighlightsService({
+        repository: createMenuHighlightsRepository(db),
+        storage,
+      }),
       timeZone: env.BUSINESS_TZ,
     }),
   ),

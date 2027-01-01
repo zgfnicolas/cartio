@@ -247,7 +247,7 @@ export function MerchantProfileScreen({ slug }: MerchantProfileScreenProps) {
       <div className="flex min-w-0 flex-1 flex-col px-4 py-6 lg:px-8 lg:py-8">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           <div className="flex items-center justify-between gap-3">
-            <BackLink href={routes.home} />
+            <BackLink href={routes.merchants} />
             <FavoriteButton merchant={merchant} appearance="labeled" />
           </div>
 

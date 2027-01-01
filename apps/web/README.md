@@ -9,7 +9,9 @@ La base y la PWA las armó #69 (docs/plans/69-web-base-and-pwa.md).
 ```
 app/                 # rutas: las carpetas que forman la URL van en español (verificar-email, comercios/[slug]);
                      # los grupos, en inglés: (public), (customer), (merchant), (admin). También manifest.ts e icon.svg
-├── page.tsx             # listado y mapa de comercios con filtros en URL, orden "Cerca tuyo" y ?view=map (#75, #95, #97)
+├── page.tsx             # portada: 10 comercios y 10 platos destacados (RN-47, #446); redirige las URL viejas
+├── comercios/page.tsx   # listado y mapa de comercios con filtros en URL, "Cerca tuyo" y ?view=map (#75, #95, #97)
+├── platos/page.tsx      # catálogo de platos con filtros en URL (#446)
 ├── comercios/[slug]/    # ficha pública con menú, horarios, reseñas y generateMetadata (#76, #77)
 ├── ingresar/            # login con la barra "Iniciar sesión | Crear cuenta" (#73, #198)
 ├── registrarse/         # registro con aceptación de términos y "Revisá tu email" (#72, #198)
@@ -57,6 +59,7 @@ src/
 └── styles/          # globals.css con los tokens (@theme)
 public/              # sw.js (service worker propio), offline.html, icons/ y zxing_reader.wasm (copiado por copy:wasm en dev, dev:https y build)
 test/                # setup de Vitest, el servidor de MSW, el helper de axe (axe.ts) y los de sesión (session.tsx, profile.ts) y el de imágenes (images.ts)
+e2e/                 # tests de Playwright, la API simulada (public-api.ts) y la sesión simulada (session-api.ts); se configuran en playwright.config.ts
 ```
 
 - **Servidor y navegador:** lo que no necesita sesión se resuelve en el servidor (listado, ficha, redirect de las rutas con sesión y los formularios públicos); las pantallas con sesión, el mapa y el lector de QR corren en el navegador. Ver [Qué corre en el servidor y qué en el navegador](#qué-corre-en-el-servidor-y-qué-en-el-navegador).
@@ -73,7 +76,8 @@ La web es solo frontend (ADR 0013). Todo lo que no necesita sesión se resuelve 
 
 | Qué | Dónde corre | Cómo | Archivos |
 |---|---|---|---|
-| Listado de comercios (`/`) | Servidor | Server Component que pide la primera página con un tope de 2 s y la hidrata en TanStack Query; si la API no contesta a tiempo, el navegador la pide con el aviso de servidor dormido (RNF-10) | `app/page.tsx`, `src/components/merchants/merchants-prefetch.tsx` |
+| Portada (`/`) | Servidor | Server Component que pide los destacados con un tope de 2 s y los hidrata en TanStack Query; si la API no contesta a tiempo, el navegador los pide | `app/page.tsx`, `src/components/home/home-prefetch.tsx` |
+| Catálogos (`/comercios` y `/platos`) | Servidor | Igual, con la primera página de cada listado y los filtros de la URL; el aviso de servidor dormido es el de siempre (RNF-10) | `app/comercios/page.tsx`, `app/platos/page.tsx`, `src/components/merchants/merchants-prefetch.tsx`, `src/components/menu-catalog/menu-items-prefetch.tsx` |
 | Ficha del comercio (`/comercios/[slug]`) | Servidor | Igual, con el perfil, el menú y las reseñas; además `generateMetadata` | `app/comercios/[slug]/page.tsx`, `src/components/merchant-profile/merchant-profile-prefetch.tsx` |
 | Rutas con sesión (`/mis-sellos`, `/panel`, `/caja`…) | Servidor | `proxy.ts` redirige con `307` al login si falta la cookie indicadora, antes de renderizar; `RequireSession` y la API siguen decidiendo | `proxy.ts`, `src/lib/auth/route-protection.ts` |
 | Alta de comercio (`/sumar-comercio`) | Servidor | Server Action con `useActionState`; funciona sin JavaScript | `app/sumar-comercio/actions.ts` |
@@ -100,6 +104,7 @@ Los números (medidos en `develop` el 2026-12-20):
 | `npm run build -w apps/web` | Copia `zxing_reader.wasm` (`scripts/copy-qr-wasm.mjs` vía `copy:wasm`), compila `packages/shared` y corre `next build` (lo mismo que corre Vercel) |
 | `npm run start -w apps/web` | Sirve el build en `:5173`, sin rewrite de `/api` |
 | `npm test -w apps/web` | Vitest en dos proyectos: `node` (`vmThreads`, tests sin navegador) y `jsdom` (`forks`, componentes, hooks y DOM); MSW hace fallar cualquier pedido sin handler. Para iterar rápido desde la raíz: `npm run test:web:changed` |
+| `npm run test:e2e -w apps/web` | Playwright: compila la web, la levanta en `:5174` y verifica en el Chrome instalado que las pantallas públicas no se desborden a lo ancho y que las públicas y con sesión sean accesibles (axe, un `h1`, 44 px). Simula la API, sin Docker |
 
 ## Componentes base
 
@@ -124,7 +129,7 @@ it('no tiene violaciones de accesibilidad', async () => {
 });
 ```
 
-jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chromium (E2E con `@axe-core/playwright`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
+jsdom no calcula colores ni tamaños, así que `color-contrast` y `target-size` están apagadas en ese helper: se miden en Chrome (`e2e/accessibility.spec.ts`, que inyecta `axe-core`). Para un diálogo abierto, pasá `document.body`, porque Radix lo monta en un portal.
 
 ## Cliente HTTP
 

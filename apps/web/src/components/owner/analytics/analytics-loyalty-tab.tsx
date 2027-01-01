@@ -21,7 +21,7 @@ export function AnalyticsLoyaltyTab({ data }: { data: MerchantAnalyticsLoyaltyRe
 
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="gap-1">
           <dt className="text-xs font-semibold text-ink-muted">Vencimiento configurado</dt>
           <dd className="font-mono text-2xl font-bold">{program.expirationDays} días</dd>
@@ -47,7 +47,7 @@ export function AnalyticsLoyaltyTab({ data }: { data: MerchantAnalyticsLoyaltyRe
         </Card>
       </dl>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <div>
             <h3 className="font-display text-lg font-bold">Flujo de sellos en el período</h3>
@@ -144,7 +144,7 @@ export function AnalyticsLoyaltyTab({ data }: { data: MerchantAnalyticsLoyaltyRe
         {rewardsRanking.length === 0 ? (
           <p className="text-sm text-ink-muted">Todavía no creaste recompensas en este comercio.</p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <HorizontalBarChart
               accent="lime"
               items={rewardsRanking.map((r) => ({

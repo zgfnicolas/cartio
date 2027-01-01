@@ -101,6 +101,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 | HU-27 | dueño | cargar el perfil, las imágenes y los horarios de mi comercio | que la ficha esté completa | Alta |
 | HU-30 | usuario con sesión | ver dónde está abierta mi cuenta y cerrar esas sesiones | cortar un acceso que no reconozco | Media |
 | HU-31 | usuario con sesión | cambiar mi contraseña desde el perfil | mantener mi cuenta segura sin pasar por el mail de recuperación | Media |
+| HU-32 | visitante o cliente | ver en la portada los mejores comercios y platos | decidir rápido sin recorrer todo el catálogo | Media |
 
 ### Criterios de aceptación
 
@@ -113,7 +114,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Dado un cliente sin verificar, cuando intenta sumar un sello, canjear, reseñar, denunciar o usar el asistente, entonces ve "Verificá tu email para continuar" (RN-22).
 
 **HU-02 — Listado con filtros**
-- Dado un visitante, cuando abre la app, entonces ve los comercios activos ordenados por **Puntaje ajustado** (RN-15), sin necesidad de iniciar sesión.
+- Dado un visitante, cuando abre `/comercios`, entonces ve los comercios activos ordenados por **Puntaje ajustado** (RN-15), sin necesidad de iniciar sesión.
 - Cuando toca "Cerca tuyo" y da permiso de ubicación, entonces el listado se ordena por distancia y cada tarjeta muestra los metros o kilómetros. La ubicación viaja en el cuerpo de la búsqueda, redondeada a unos 100 m, nunca en la URL; la respuesta no se cachea.
 - Si no da permiso, el orden por cercanía no aparece y el listado sigue ordenado por Puntaje ajustado.
 - Puede combinar los filtros de tipo, "abierto ahora" (RN-41), Puntuación mínima (que excluye a los "Nuevo", RN-14), rango de precio ($ a $$$$) y etiquetas de producto (sin TACC, vegano, vegetariano, picante, sin lactosa).
@@ -293,13 +294,18 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 - Recibo un mail "Cambiaste tu contraseña de Cartio" con la fecha, el dispositivo y si se cerraron las otras sesiones.
 - Con 5 intentos en 15 minutos, la API pide esperar. Las cuentas de demo no pueden cambiarla (`RN-46`).
 
+**HU-32 — Destacados de la portada**
+- Como visitante o cliente, la portada me ofrece hasta 10 comercios y 10 platos, los mejor puntuados (`RN-47`).
+- Primero van los que tienen 3 reseñas o más; los "Nuevo" solo completan si faltan.
+- Un mismo comercio no ocupa más de 2 de los 10 platos.
+
 ## 7. Requisitos no funcionales
 
 | ID | Categoría | Requisito |
 |---|---|---|
 | RNF-01 | Seguridad | Contraseñas con argon2id; access token de 15 min; refresh token rotativo en cookie `HttpOnly` |
 | RNF-02 | Seguridad | Toda ruta declara su política de permisos; lo no permitido se niega |
-| RNF-03 | Rendimiento | Con la API despierta, el LCP de las pantallas principales es menor a 2,5 s en Lighthouse móvil con red "Slow 4G" y un celular de gama media emulado |
+| RNF-03 | Rendimiento | Con la API despierta, el LCP de las pantallas principales es menor a 2,5 s en Lighthouse móvil con red "Slow 4G" y un celular de gama media emulado, con la limitación aplicada de verdad (`--throttling-method=devtools`, #448) |
 | RNF-04 | Rendimiento | El asistente muestra el primer fragmento de la respuesta en menos de 3 s en 9 de cada 10 preguntas de una lista fija de 20 |
 | RNF-05 | Accesibilidad | WCAG 2.2 AA; además, áreas táctiles de 44 px o más como regla propia |
 | RNF-06 | Compatibilidad | Funciona como PWA instalable en Chrome para Android y Safari para iOS de los últimos 2 años |

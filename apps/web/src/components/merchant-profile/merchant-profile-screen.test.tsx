@@ -248,7 +248,9 @@ describe('MerchantProfileScreen', screenTimeout, () => {
     vi.useRealTimers();
 
     // Encabezado: "←" y "Favorito" (P1). Ya no está "Volver a comercios".
-    expect(within(article).getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe('/');
+    expect(within(article).getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     expect(screen.queryByText('Volver a comercios')).toBeNull();
 
     // Nombre, tipo, precio y Puntuación (P3).

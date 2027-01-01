@@ -66,6 +66,35 @@ afterEach(() => {
 });
 
 describe('MerchantProfilePrefetch (#302, ADR 0014)', () => {
+  it('#449 emite los datos estructurados del comercio que leyó', async () => {
+    serveOn(base);
+    serveOn(apiUrl('/merchants/cafe-sur'));
+
+    const { container } = renderWithSession(await MerchantProfilePrefetch({ slug: 'cafe-sur' }));
+
+    const block = container.querySelector('script[type="application/ld+json"]')!;
+    expect(JSON.parse(block.innerHTML)).toMatchObject({
+      '@type': 'CafeOrCoffeeShop',
+      name: 'Café Sur',
+      aggregateRating: { ratingValue: 4.7, reviewCount: 18 },
+    });
+    await flushSession();
+  });
+
+  it('#449 sin perfil del servidor no emite datos estructurados', async () => {
+    server.use(
+      http.get(base, () => new HttpResponse('', { status: 503 })),
+      http.get(`${base}/menu`, () => HttpResponse.json(menu)),
+      http.get(`${base}/reviews`, () => HttpResponse.json(reviews)),
+    );
+    serveOn(apiUrl('/merchants/cafe-sur'));
+
+    const { container } = renderWithSession(await MerchantProfilePrefetch({ slug: 'cafe-sur' }));
+
+    expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+    await flushSession();
+  });
+
   it('con la API despierta, la ficha ya está en el primer render', async () => {
     serveOn(base);
     // El navegador revalida al hidratar, por el mismo origen.

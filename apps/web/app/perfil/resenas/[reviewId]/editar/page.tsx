@@ -32,7 +32,7 @@ function EditReviewContent() {
         aria-busy="true"
         className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-4 px-4 py-6"
       >
-        <span className="sr-only">Cargando tu reseña</span>
+        <h1 className="sr-only">Cargando tu reseña</h1>
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-72 w-full" />
       </main>

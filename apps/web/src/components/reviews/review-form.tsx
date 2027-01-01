@@ -6,7 +6,7 @@ import {
   type OwnReviewResponse,
 } from '@cartio/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -72,10 +72,13 @@ function defaults(review?: OwnReviewResponse): CreateReviewRequest {
 }
 
 export function ReviewForm({
+  intro,
   visitId,
   review,
   menuItems = [],
 }: {
+  /** Datos de la visita, arriba del título y dentro del `main`. */
+  intro?: ReactNode;
   visitId?: string;
   review?: OwnReviewResponse;
   menuItems?: Array<{ id: string; name: string }>;
@@ -151,6 +154,7 @@ export function ReviewForm({
   const pending = publish.isPending || update.isPending || removePhoto.isPending;
   return (
     <main className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-5 px-4 py-6 sm:py-8">
+      {intro}
       <ScreenHeading>{review ? 'Editar reseña' : 'Contanos cómo te fue'}</ScreenHeading>
       <ol
         aria-label="Pasos de la reseña"
@@ -245,7 +249,7 @@ export function ReviewForm({
           <section
             hidden={step !== 1}
             aria-label="Detalles opcionales"
-            className="grid gap-4 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           >
             {(
               [
@@ -256,7 +260,7 @@ export function ReviewForm({
                 ['valueForMoney', 'Relación precio-calidad'],
               ] as const
             ).map(([name, label]) => (
-              <label key={name} className="grid gap-1 text-sm font-semibold">
+              <label key={name} className="grid grid-cols-1 gap-1 text-sm font-semibold">
                 {label}
                 <select
                   value={currentValues[name] ?? ''}
@@ -277,7 +281,7 @@ export function ReviewForm({
                 </select>
               </label>
             ))}
-            <label className="grid gap-1 text-sm font-semibold">
+            <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
               ¿Volverías?
               <select
                 value={String(currentValues.wouldReturn ?? '')}
@@ -339,7 +343,7 @@ export function ReviewForm({
                 ],
               ] as const
             ).map(([name, label, options]) => (
-              <label key={name} className="grid gap-1 text-sm font-semibold">
+              <label key={name} className="grid grid-cols-1 gap-1 text-sm font-semibold">
                 {label}
                 <select
                   value={currentValues[name] ?? ''}
@@ -360,7 +364,7 @@ export function ReviewForm({
                 </select>
               </label>
             ))}
-            <label className="grid gap-1 text-sm font-semibold">
+            <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
               Gasto por persona (opcional)
               <Input
                 type="number"
@@ -380,7 +384,11 @@ export function ReviewForm({
               />
             </label>
           </section>
-          <section hidden={step !== 2} aria-label="Texto y fotos" className="grid gap-4">
+          <section
+            hidden={step !== 2}
+            aria-label="Texto y fotos"
+            className="grid grid-cols-1 gap-4"
+          >
             <Field error={form.formState.errors.title?.message}>
               <FieldLabel>Título (opcional)</FieldLabel>
               <Input maxLength={80} {...form.register('title')} />
@@ -428,7 +436,7 @@ export function ReviewForm({
                 })}
               </div>
             </fieldset>
-            <label className="grid gap-2 text-sm font-semibold">
+            <label className="grid grid-cols-1 gap-2 text-sm font-semibold">
               Fotos (hasta 3, JPG, PNG o WebP)
               <input
                 type="file"

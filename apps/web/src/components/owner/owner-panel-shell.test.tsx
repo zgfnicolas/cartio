@@ -222,6 +222,7 @@ it('no tiene violaciones de accesibilidad, tampoco con "Más" abierto', async ()
 it('rn21 no muestra al empleado el panel ni las pantallas del dueño ni pide owner-profile', async () => {
   const { onOwnerProfile } = setup('staff');
   expect(await screen.findByText('No tenés acceso a este comercio.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Pantalla del dueño' })).toBeNull();
   expect(onOwnerProfile).not.toHaveBeenCalled();
@@ -230,6 +231,7 @@ it('rn21 no muestra al empleado el panel ni las pantallas del dueño ni pide own
 it('rn24 muestra el aviso en lugar del panel si el comercio está desactivado sin pedir owner-profile', async () => {
   const { onOwnerProfile } = setup('owner', false);
   expect(await screen.findByText('Este comercio está desactivado.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(onOwnerProfile).not.toHaveBeenCalled();
 });

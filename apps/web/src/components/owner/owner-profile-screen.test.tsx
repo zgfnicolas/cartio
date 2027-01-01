@@ -487,6 +487,7 @@ it('rn22 el empleado no puede cargar las secciones de menú ni programa', async 
   server.use(http.get(apiUrl(`${menuPath}/management`), getMenu));
   setup('staff', 'program');
   expect(await screen.findByText('No tenés acceso a este comercio.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
   expect(getMenu).not.toHaveBeenCalled();
 });
 
@@ -529,6 +530,7 @@ it('hu27 muestra el rango de precio legible en pesos y guarda los cambios de per
 it('rn21 rechaza el acceso al empleado', async () => {
   setup('staff');
   expect(await screen.findByText('No tenés acceso a este comercio.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
 });
 
 it('rn41 rechaza franjas superpuestas antes de guardar', async () => {
@@ -669,6 +671,7 @@ it('bloquea el panel cuando la lectura confirma pérdida de acceso', async () =>
   await user.type(screen.getByLabelText('Dirección'), 'Nueva dirección');
   await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
   expect(await screen.findByText('Ya no tenés acceso a este comercio.')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
 });
 
@@ -1056,4 +1059,29 @@ it('muestra Imagen publicada y Cambiar imagen cuando owner-profile tiene logoUrl
   expect(screen.getAllByRole('button', { name: 'Cambiar imagen' })).toHaveLength(2);
   expect(screen.queryByText('Sin logo')).toBeNull();
   expect(screen.queryByText('Sin portada publicada')).toBeNull();
+});
+
+it.each([
+  ['menu', 'Menú'],
+  ['program', 'Programa de sellos'],
+] as const)('rnf05 la sección %s sin acceso conserva su h1', async (section, title) => {
+  server.use(
+    http.get(apiUrl(`${menuPath}/management`), () => problem(404, 'not_found')),
+    http.get(apiUrl(`${path}/rewards`), () => problem(404, 'not_found')),
+    http.get(apiUrl(`${path}/stamp-program`), () => problem(404, 'not_found')),
+  );
+  setup('owner', section);
+
+  await screen.findByText('Ya no tenés acceso a este comercio.');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
+});
+
+it.each([
+  ['menu', 'Menú'],
+  ['profile', 'Perfil y horarios'],
+] as const)('rnf05 la sección %s cargando ya tiene su h1', async (section, title) => {
+  setup('owner', section);
+  server.use(http.get(apiUrl(`${path}/owner-profile`), () => new Promise<never>(() => undefined)));
+
+  expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
 });

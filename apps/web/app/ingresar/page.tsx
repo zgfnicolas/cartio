@@ -4,11 +4,14 @@ import { Suspense } from 'react';
 import { AuthCard, AuthShell, AuthTabs } from '@/components/auth/auth-layout';
 import { LoginForm } from '@/components/auth/login-form';
 import { Skeleton } from '@/components/ui/skeleton';
+import { routes } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Ingresar · Cartio',
   description: 'Ingresá a Cartio para sumar sellos y dejar reseñas.',
-};
+  path: routes.login,
+});
 
 /** Lo que se ve mientras el formulario lee `next` de la URL (`useSearchParams` pide Suspense). */
 function LoginFormFallback() {

@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { MenuItemCatalogFilters } from '@/lib/menu/use-menu-items-catalog';
+import type { MenuItemCatalogFilters } from '@/lib/menu/filters';
 
 import { expectNoAxeViolations } from '../../../test/axe';
 import { server } from '../../../test/msw-server';
@@ -39,7 +39,7 @@ const sampleItem = {
 
 function Harness() {
   const [filters, setFilters] = useState<MenuItemCatalogFilters>({ sort: 'score' });
-  return <MenuItemShowcaseSection embedded filters={filters} onFiltersChange={setFilters} />;
+  return <MenuItemShowcaseSection filters={filters} onFiltersChange={setFilters} />;
 }
 
 function renderWithQuery(ui: ReactNode) {
@@ -70,7 +70,7 @@ describe('MenuItemShowcaseSection', () => {
     const user = userEvent.setup();
     const { container } = renderWithQuery(<Harness />);
 
-    const heading = await screen.findByRole('heading', { level: 3, name: 'Milanesa napolitana' });
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Milanesa napolitana' });
     expect(heading.closest('a')?.getAttribute('href')).toBe(
       `/comercios/bodegon-centro#plato-${sampleItem.id}`,
     );
@@ -93,7 +93,7 @@ describe('MenuItemShowcaseSection', () => {
     // Quita los filtros: vuelve el plato cacheado sin filtros y el contador del botón se limpia.
     screen.getByRole('button', { name: 'Filtros · 2' });
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    await screen.findByRole('heading', { level: 3, name: 'Milanesa napolitana' });
+    await screen.findByRole('heading', { level: 2, name: 'Milanesa napolitana' });
     screen.getByRole('button', { name: 'Filtros' });
     expect(screen.queryByRole('button', { name: 'Filtros · 2' })).toBeNull();
   });

@@ -23,6 +23,7 @@ import { merchantNearbyPaths } from './modules/merchants/merchants-nearby.routes
 import { merchantOnboardingPaths } from './modules/merchants/merchants-onboarding.routes.ts';
 import { merchantPaths } from './modules/merchants/merchants.routes.ts';
 import { menuPaths } from './modules/menu/menu.paths.ts';
+import { homePaths } from './modules/home/home.routes.ts';
 import { menuCatalogPaths } from './modules/menu/menu-catalog.routes.ts';
 import { publicReviewPaths } from './modules/reviews/reviews-public.routes.ts';
 import { reviewPhotoPaths } from './modules/reviews/reviews-photos.routes.ts';
@@ -42,6 +43,7 @@ export type AppDeps = {
   profile?: Router;
   favorites?: Router;
   admin?: Router;
+  home?: Router;
   merchantCategoryLeaders?: Router;
   merchantListing?: Router;
   merchantMap?: Router;
@@ -168,6 +170,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.stampProgram) app.use(stampProgramPaths.base, deps.stampProgram);
   if (deps.merchants) app.use(merchantPaths.base, deps.merchants);
   if (deps.menu) app.use(menuPaths.base, deps.menu);
+  if (deps.home) app.use(homePaths.base, deps.home);
   if (deps.menuCatalog) app.use(menuCatalogPaths.base, deps.menuCatalog);
   if (deps.publicReviews) app.use(publicReviewPaths.base, deps.publicReviews);
   if (deps.reviews) app.use(reviewPaths.base, deps.reviews);

@@ -1,7 +1,9 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import { notFound } from 'next/navigation';
 
+import { JsonLd } from '@/components/seo/json-ld';
 import { prefetchMerchantProfile } from '@/lib/merchant-profile/prefetch-merchant-profile';
+import { merchantJsonLd } from '@/lib/seo/json-ld';
 
 import { MerchantProfileScreen } from './merchant-profile-screen';
 
@@ -12,11 +14,13 @@ import { MerchantProfileScreen } from './merchant-profile-screen';
  * pida los datos, con el aviso de RNF-10.
  */
 export async function MerchantProfilePrefetch({ slug }: { slug: string }) {
-  const { state, notFound: isNotFound } = await prefetchMerchantProfile(slug);
+  const { state, notFound: isNotFound, profile } = await prefetchMerchantProfile(slug);
   if (isNotFound) notFound();
 
   return (
     <HydrationBoundary state={state}>
+      {/* #449, RN-24: de la lectura sin caché, para no publicar un comercio desactivado. */}
+      {profile && <JsonLd data={merchantJsonLd(profile)} />}
       <MerchantProfileScreen slug={slug} />
     </HydrationBoundary>
   );

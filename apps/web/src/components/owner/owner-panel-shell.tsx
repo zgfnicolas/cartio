@@ -43,6 +43,7 @@ export function OwnerPanelShell({
         if (!merchant?.active) {
           return (
             <main className="mx-auto flex flex-1 w-full max-w-2xl flex-col items-start gap-4 px-4 py-8">
+              <h1 className="font-display text-2xl font-extrabold">Panel del comercio</h1>
               <Banner
                 tone="warning"
                 announce={false}

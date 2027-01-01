@@ -16,6 +16,7 @@ npm run lint:changed    # ESLint + Prettier solo en archivos cambiados respecto 
 npm run test:api:unit   # unitarios de apps/api sin Docker
 npm run mail:preview -w apps/api   # escribe cada plantilla de mail en una carpeta temporal para verla en el navegador
 npm run test:web:changed # tests de apps/web afectados por cambios respecto a origin/develop
+npm run test:e2e -w apps/web   # Playwright con el Chrome instalado y la API simulada; correlo si tocás el layout o el marcado de una pantalla, pública o con sesión
 npm run typecheck       # tipos
 npm run format          # formatea con Prettier (el Markdown no: lo cubre .editorconfig)
 npm run format:changed  # Prettier solo en archivos cambiados respecto a origin/develop
@@ -38,7 +39,7 @@ Si un comando todavía no existe, el proyecto está en armado: revisá el plan a
 - Documentación en `docs/`; decisiones técnicas en `docs/adr/`; librerías y versiones en `docs/stack.md`.
 
 ## Arquitectura de la API: capas por módulo
-Cada módulo vive en `apps/api/src/modules/<module>/`: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`. Cada uno con estos archivos:
+Cada módulo vive en `apps/api/src/modules/<module>/`: `auth`, `merchants`, `menu`, `stamps`, `redemptions`, `reviews`, `assistant`, `admin`, `home`. Cada uno con estos archivos (`home` junta datos de otros módulos y no tiene repositorio):
 1. `<module>.routes.ts` — método, ruta, política de permisos y esquema Zod. Sin lógica.
 2. `<module>.controller.ts` — traduce HTTP ↔ servicio. Sin acceso a la base.
 3. `<module>.service.ts` — reglas de negocio y transacciones. No conoce `req` ni `res`.

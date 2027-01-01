@@ -19,6 +19,8 @@ import {
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionApiClient } from '@/lib/auth/session-provider';
 import { merchantProfileKeys } from '@/lib/merchant-profile/use-merchant-profile';
+import { homeKeys } from '@/lib/home/home-keys';
+import { menuItemCatalogKeys } from '@/lib/menu/menu-item-keys';
 import { merchantKeys } from '@/lib/merchants/use-merchants-list';
 
 export const moderationKey = ['admin-review-moderation'] as const;
@@ -73,6 +75,9 @@ export function ReviewModerationAction({
       cache.invalidateQueries({ queryKey: moderationKey }),
       cache.invalidateQueries({ queryKey: merchantProfileKeys.all }),
       cache.invalidateQueries({ queryKey: merchantKeys.all }),
+      // Un puntaje moderado también cambia los destacados de la portada y el catálogo de platos.
+      cache.invalidateQueries({ queryKey: homeKeys.highlights }),
+      cache.invalidateQueries({ queryKey: menuItemCatalogKeys.all }),
     ]);
   };
   const mutation = useMutation({

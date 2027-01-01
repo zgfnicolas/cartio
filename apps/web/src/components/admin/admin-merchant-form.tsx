@@ -88,7 +88,7 @@ export function AdminMerchantForm({ merchantId }: { merchantId?: string }) {
   if (merchantId && detail.isPending)
     return (
       <div role="status" aria-busy="true" className="flex max-w-2xl flex-col gap-4">
-        <span className="sr-only">Cargando comercio…</span>
+        <h1 className="sr-only">Cargando comercio…</h1>
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
@@ -98,6 +98,7 @@ export function AdminMerchantForm({ merchantId }: { merchantId?: string }) {
   if (merchantId && (!detail.data || (detail.isError && accessDenied(detail.error))))
     return (
       <div className="flex flex-col items-start gap-3">
+        <h1 className="font-display text-2xl font-extrabold">Editar comercio</h1>
         <Banner tone="error" title="No pudimos cargar el comercio." />
         <Button variant="secondary" onClick={() => void detail.refetch()}>
           Reintentar

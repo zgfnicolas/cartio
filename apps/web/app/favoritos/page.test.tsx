@@ -72,7 +72,9 @@ describe('/favoritos', () => {
     screen.getByRole('heading', { level: 2, name: 'Todavía no guardaste comercios' });
     screen.getByText('Tocá el corazón en un comercio para tenerlo a mano acá.');
     expect(screen.getByRole('link', { name: 'Volver' }).getAttribute('href')).toBe('/');
-    expect(screen.getByRole('link', { name: 'Explorar comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Explorar comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     await expectNoAxeViolations(container);
   });
 

@@ -12,11 +12,12 @@ import { formatScore } from '@/lib/merchant-profile/format';
 import { useMerchantCategoryLeaders } from '@/lib/merchants/use-merchant-category-leaders';
 import { merchantPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { editorialImage, type EditorialImageName } from '@/lib/images/editorial';
 
 const ROTATION_INTERVAL_MS = 5500;
 
 export type CategoryLeadersShowcaseProps = {
-  fallbackImage?: string | undefined;
+  fallbackImage?: EditorialImageName | undefined;
   fallbackCaption?: string | undefined;
   fallbackDetail?: string | undefined;
   compact?: boolean | undefined;
@@ -35,7 +36,7 @@ function prefersReducedMotion(): boolean {
  * Muestra la portada real (`merchant.coverUrl`) y permite alternar por categoría o pausar.
  */
 export function CategoryLeadersShowcase({
-  fallbackImage = '/images/editorial/hero-feast.jpg',
+  fallbackImage = 'hero-feast',
   fallbackCaption = 'Menús y sellos en un solo lugar',
   fallbackDetail = 'Explorá comercios abiertos, portadas reales y recompensas con QR.',
   compact = false,
@@ -82,7 +83,8 @@ export function CategoryLeadersShowcase({
           <ParallaxFrame strength={8} className="aspect-[4/3] rounded-md border-2 border-ink">
             {/* eslint-disable-next-line @next/next/no-img-element -- Imagen editorial estática de respaldo */}
             <img
-              src={fallbackImage}
+              {...editorialImage(fallbackImage)}
+              sizes="(min-width: 1024px) 560px, 100vw"
               alt=""
               loading="eager"
               decoding="sync"
@@ -130,7 +132,7 @@ export function CategoryLeadersShowcase({
           <button
             type="button"
             onClick={() => setPausedByUser((prev) => !prev)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-sm border-2 border-cream/40 bg-transparent px-2.5 font-sans text-xs font-semibold text-cream transition-colors hover:border-cream hover:bg-cream/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+            className="inline-flex min-h-11 items-center gap-1 rounded-sm border-2 border-cream/40 bg-transparent px-2.5 font-sans text-xs font-semibold text-cream transition-colors hover:border-cream hover:bg-cream/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
           >
             {pausedByUser ? (
               <>
@@ -227,7 +229,7 @@ export function CategoryLeadersShowcase({
             )}
             <Link
               href={merchantPath(merchant.slug)}
-              className="inline-flex min-h-9 items-center gap-1 font-sans text-xs font-bold text-blue underline underline-offset-4"
+              className="inline-flex min-h-11 items-center gap-1 font-sans text-xs font-bold text-blue underline underline-offset-4"
             >
               Ver menú
               <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -253,7 +255,7 @@ export function CategoryLeadersShowcase({
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => setActiveIndex(index)}
                 className={cn(
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-sm border-2 px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime',
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-sm border-2 px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime',
                   selected
                     ? 'border-cream bg-orange text-ink'
                     : 'border-cream/35 bg-cream/10 text-cream hover:border-cream hover:bg-cream/20',

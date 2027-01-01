@@ -6,11 +6,13 @@ import { MerchantOnboardingScreen } from '@/components/auth/merchant-onboarding-
 import { routes } from '@/lib/routes';
 
 import { submitMerchantOnboarding } from './actions';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Sumar mi comercio · Cartio',
   description: 'Solicitá el alta de tu comercio gastronómico en Cartio.',
-};
+  path: routes.merchantOnboarding,
+});
 
 export default function MerchantOnboardingPage() {
   return (

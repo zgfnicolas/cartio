@@ -14,6 +14,7 @@ const nav = vi.hoisted(() => ({ pathname: '/perfil' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 beforeEach(() => {

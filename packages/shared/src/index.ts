@@ -173,6 +173,13 @@ export {
   type PublicMenuItemMerchant,
 } from './menu-catalog.ts';
 export {
+  HOME_HIGHLIGHTS_ITEMS_PER_MERCHANT,
+  HOME_HIGHLIGHTS_LIMIT,
+  homeHighlightsQuerySchema,
+  homeHighlightsResponseSchema,
+  type HomeHighlightsResponse,
+} from './home-highlights.ts';
+export {
   ANALYTICS_MAX_RANGE_DAYS,
   businessDateSchema,
   kpiComparisonSchema,

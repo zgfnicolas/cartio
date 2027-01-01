@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ArrowDown,
+  ArrowRight,
   Map as MapIcon,
   Play,
   QrCode,
@@ -41,10 +41,10 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
   return (
     <section
       aria-labelledby="landing-hero-heading"
-      className="grid w-full border-b-2 border-ink lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]"
+      className="@container grid w-full grid-cols-1 border-b-2 border-ink lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]"
     >
       {/* Mitad izquierda: Naranja editorial con textura SVG de cocina y texto tinta (6,3:1 AA). */}
-      <div className="relative flex flex-col justify-center overflow-hidden bg-orange px-5 py-10 text-ink sm:px-8 lg:px-12 lg:py-14 xl:pl-[max(3rem,calc((100vw-72rem)/2+1rem))]">
+      <div className="relative flex flex-col justify-center overflow-hidden bg-orange px-4 py-10 text-ink lg:py-14 lg:pr-12 lg:pl-[max(1rem,calc((100cqw-72rem)/2+1rem))]">
         <HeroKitchenBackdrop />
 
         <div className="relative z-10 flex max-w-2xl flex-col gap-5">
@@ -62,11 +62,11 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
-              href={`${routes.home}?mode=platos#explorar`}
+              href={routes.menuItems}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-ink bg-ink px-5 font-sans text-sm font-bold text-cream shadow-[4px_4px_0_0_var(--color-cream)] motion-safe:transition-[transform,box-shadow] motion-safe:duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0"
             >
               <span>Explorar platos</span>
-              <ArrowDown aria-hidden="true" className="size-5 shrink-0" />
+              <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
             </Link>
             {demoEnabled ? (
               <Button
@@ -85,7 +85,7 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
                 variant="secondary"
                 className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                <Link href={`${routes.home}?view=map#explorar`}>
+                <Link href={`${routes.merchants}?view=map`}>
                   <MapIcon aria-hidden="true" />
                   <span>Ver mapa</span>
                 </Link>
@@ -126,8 +126,8 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
       </div>
 
       {/* Mitad derecha: Ganador abierto ahora por cada tipo de comercio de la BD. */}
-      <div className="relative flex items-center justify-center bg-ink px-5 pt-8 pb-14 text-cream sm:px-8 lg:px-10 lg:pt-10 lg:pb-12 xl:pr-[max(2.5rem,calc((100vw-72rem)/2+1rem))]">
-        <CategoryLeadersShowcase fallbackImage="/images/editorial/hero-feast.jpg" />
+      <div className="relative flex items-center justify-center bg-ink px-4 pt-8 pb-14 text-cream lg:pt-10 lg:pb-12 lg:pr-[max(1rem,calc((100cqw-72rem)/2+1rem))] lg:pl-10">
+        <CategoryLeadersShowcase fallbackImage="hero-feast" />
       </div>
     </section>
   );

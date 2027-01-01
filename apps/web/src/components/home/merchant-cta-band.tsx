@@ -5,6 +5,7 @@ import { ParallaxFrame } from '@/components/motion/parallax-frame';
 import { ScrollReveal } from '@/components/motion/scroll-reveal';
 import { Button } from '@/components/ui/button';
 import { routes } from '@/lib/routes';
+import { editorialImage } from '@/lib/images/editorial';
 
 const MERCHANT_HIGHLIGHTS = [
   { id: 'menu', label: 'Carta en vivo', detail: 'Precios, fotos y horarios' },
@@ -21,9 +22,9 @@ export function MerchantCtaBand() {
     <section
       id="sumar-comercio"
       aria-labelledby="merchant-cta-heading"
-      className="grid w-full border-t-2 border-ink bg-cream lg:grid-cols-2"
+      className="@container grid w-full grid-cols-1 border-t-2 border-ink bg-cream lg:grid-cols-2"
     >
-      <div className="flex flex-col justify-center bg-sunken px-5 py-12 sm:px-8 lg:px-12 lg:py-16 xl:pl-[max(3rem,calc((100vw-72rem)/2+1rem))]">
+      <div className="flex flex-col justify-center bg-sunken px-4 py-12 lg:py-16 lg:pr-12 lg:pl-[max(1rem,calc((100cqw-72rem)/2+1rem))]">
         <ScrollReveal className="flex max-w-xl flex-col gap-6">
           <h2
             id="merchant-cta-heading"
@@ -62,10 +63,13 @@ export function MerchantCtaBand() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- Fotografía editorial en public/images/editorial */}
         <img
-          src="/images/editorial/merchant-kitchen.jpg"
+          {...editorialImage('merchant-kitchen')}
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          width={1344}
+          height={756}
           alt="Barra de cafetería y bistró de barrio con café recién servido y medialunas"
-          loading="eager"
-          decoding="sync"
+          loading="lazy"
+          decoding="async"
           className="size-full object-cover"
         />
       </ParallaxFrame>

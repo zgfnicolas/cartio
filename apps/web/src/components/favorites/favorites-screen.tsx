@@ -70,7 +70,7 @@ export function FavoritesScreen() {
           title="Todavía no guardaste comercios"
           action={
             <Button asChild>
-              <Link ref={emptyActionRef} href={routes.home}>
+              <Link ref={emptyActionRef} href={routes.merchants}>
                 Explorar comercios
               </Link>
             </Button>

@@ -657,7 +657,7 @@ export function RadarAspectsChart({
     .join(' ');
 
   return (
-    <div className="grid items-center gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-2">
       <svg
         viewBox="0 0 320 280"
         role="img"

@@ -27,6 +27,7 @@ const validProfile = {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('buildMerchantMetadata (ADR 0013)', () => {
@@ -43,7 +44,22 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     expect(metadata).toEqual(GENERIC_MERCHANT_METADATA);
   });
 
-  it('pide el perfil con tope de 2 s, X-Proxy-Secret, 1 h de caché y devuelve Open Graph con portada', async () => {
+  it('fuera del modo demo la ficha se indexa, también si la API no responde', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', '');
+
+    for (const response of [
+      new Response(JSON.stringify(validProfile)),
+      new Response('', { status: 500 }),
+    ]) {
+      const metadata = await buildMerchantMetadata('cafe-sur', {
+        apiOrigin: 'https://api.cartio.test',
+        fetchFn: vi.fn<typeof fetch>().mockResolvedValue(response),
+      });
+      expect(metadata.robots).toBeUndefined();
+    }
+  });
+
+  it('pide el perfil con tope de 2 s, X-Proxy-Secret, sin caché (rn24) y devuelve Open Graph con portada', async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify(validProfile), {
@@ -66,7 +82,8 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
       Accept: 'application/json',
       'X-Proxy-Secret': 'mi-secreto',
     });
-    expect(init?.next).toEqual({ revalidate: 3600 });
+    expect(init?.cache).toBe('no-store');
+    expect(init?.next).toBeUndefined();
     expect(init?.signal).toBeInstanceOf(AbortSignal);
 
     expect(metadata.title).toBe('Café Sur · Cartio');
@@ -77,7 +94,7 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     });
   });
 
-  it('arma descripción por defecto y omite images cuando faltan description y coverUrl', async () => {
+  it('sin description ni coverUrl arma la descripción y usa la imagen por defecto', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ ...validProfile, description: null, coverUrl: null }), {
         status: 200,
@@ -91,52 +108,51 @@ describe('buildMerchantMetadata (ADR 0013)', () => {
     });
 
     expect(metadata.description).toContain('Cafetería en Av. Corrientes 1234');
-    expect(metadata.openGraph).not.toHaveProperty('images');
+    expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: '/og.jpg' })]);
+    expect(metadata.alternates?.canonical).toBe('/comercios/cafe-sur');
   });
 
-  it('devuelve respaldo genérico ante 404, 500, JSON inválido, timeout o falta de API_ORIGIN', async () => {
-    const notFoundFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(new Response(null, { status: 404 }));
-    expect(
-      await buildMerchantMetadata('no-existe', {
-        apiOrigin: 'https://api.cartio.test',
-        fetchFn: notFoundFetch,
-      }),
-    ).toEqual(GENERIC_MERCHANT_METADATA);
+  it('rn24 un comercio inexistente o desactivado no se indexa ni lleva canonical', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
 
-    const serverErrorFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(new Response(null, { status: 500 }));
-    expect(
-      await buildMerchantMetadata('cafe-sur', {
-        apiOrigin: 'https://api.cartio.test',
-        fetchFn: serverErrorFetch,
-      }),
-    ).toEqual(GENERIC_MERCHANT_METADATA);
+    const metadata = await buildMerchantMetadata('no-existe', {
+      apiOrigin: 'https://api.cartio.test',
+      fetchFn,
+    });
 
-    const invalidPayloadFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(new Response(JSON.stringify({ invalid: true }), { status: 200 }));
-    expect(
-      await buildMerchantMetadata('cafe-sur', {
-        apiOrigin: 'https://api.cartio.test',
-        fetchFn: invalidPayloadFetch,
-      }),
-    ).toEqual(GENERIC_MERCHANT_METADATA);
+    expect(metadata).toEqual({ ...GENERIC_MERCHANT_METADATA, robots: { index: false } });
+  });
 
-    const timeoutFetch = vi
-      .fn<typeof fetch>()
-      .mockRejectedValue(new DOMException('Timeout', 'TimeoutError'));
-    expect(
-      await buildMerchantMetadata('cafe-sur', {
-        apiOrigin: 'https://api.cartio.test',
-        fetchFn: timeoutFetch,
-      }),
-    ).toEqual(GENERIC_MERCHANT_METADATA);
+  it.each([
+    ['un 500', () => Promise.resolve(new Response(null, { status: 500 }))],
+    ['un JSON que no cumple el esquema', () => Promise.resolve(new Response('{}'))],
+    ['un timeout', () => Promise.reject(new DOMException('Timeout', 'TimeoutError'))],
+  ])('ante %s usa el respaldo genérico con su canonical', async (_label, response) => {
+    const metadata = await buildMerchantMetadata('cafe-sur', {
+      apiOrigin: 'https://api.cartio.test',
+      fetchFn: vi.fn<typeof fetch>().mockImplementation(response),
+    });
 
-    expect(await buildMerchantMetadata('cafe-sur', { apiOrigin: '' })).toEqual(
-      GENERIC_MERCHANT_METADATA,
-    );
+    expect(metadata).toMatchObject({
+      ...GENERIC_MERCHANT_METADATA,
+      alternates: { canonical: '/comercios/cafe-sur' },
+      openGraph: { url: '/comercios/cafe-sur' },
+      twitter: { card: 'summary_large_image' },
+    });
+  });
+
+  it('en modo demo la ficha no se indexa', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify(validProfile)));
+
+    const metadata = await buildMerchantMetadata('cafe-sur', {
+      apiOrigin: 'https://api.cartio.test',
+      fetchFn,
+    });
+
+    expect(metadata.title).toBe('Café Sur · Cartio');
+    expect(metadata.robots).toEqual({ index: false });
   });
 });

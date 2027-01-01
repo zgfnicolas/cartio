@@ -26,6 +26,8 @@ export type ServerApiDeps = {
   proxySecret?: string | undefined;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
+  /** Segundos de caché de Next. Sin esto, la lectura no se cachea. */
+  revalidateSeconds?: number;
 };
 
 /** Tope de los pedidos de lectura: pasado esto la pantalla sigue desde el navegador. */
@@ -72,8 +74,11 @@ export async function serverApiGet<T>(
     const response = await fetchFn(`${origin}/api/v1${path}`, {
       headers: baseHeaders(deps),
       signal: AbortSignal.timeout(deps.timeoutMs ?? SERVER_API_READ_TIMEOUT_MS),
-      // Lo público cambia (precios, reseñas): el navegador revalida igual al hidratar.
-      cache: 'no-store',
+      // Lo público cambia (precios, reseñas): sin caché salvo que se pida. El sitemap (#449) tolera
+      // datos de hace un rato; la ficha no, porque Next no reemplaza lo guardado por un 404 (RN-24).
+      ...(deps.revalidateSeconds
+        ? { next: { revalidate: deps.revalidateSeconds } }
+        : { cache: 'no-store' as const }),
     });
     if (response.status === 404) return { status: 'not_found' };
     if (!response.ok) return unavailable;

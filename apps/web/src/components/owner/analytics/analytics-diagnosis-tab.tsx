@@ -32,7 +32,7 @@ const decFmt = new Intl.NumberFormat('es-AR', {
 export function AnalyticsDiagnosisTab({ data }: { data: MerchantAnalyticsDiagnosisResponse }) {
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="gap-1">
           <dt className="text-xs font-semibold text-ink-muted">Reseñas en el período</dt>
           <dd className="font-mono text-2xl font-bold">{intFmt.format(data.reviewCount)}</dd>
@@ -69,7 +69,7 @@ export function AnalyticsDiagnosisTab({ data }: { data: MerchantAnalyticsDiagnos
         </Card>
       </dl>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Distribución de estrellas</h3>
           <HorizontalBarChart
@@ -131,7 +131,7 @@ export function AnalyticsDiagnosisTab({ data }: { data: MerchantAnalyticsDiagnos
         <BoxPlotSpendChart {...data.spendDistribution} />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Por momento</h3>
           <StackedDonutChart
@@ -186,7 +186,7 @@ export function AnalyticsDiagnosisTab({ data }: { data: MerchantAnalyticsDiagnos
         />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="gap-3">
           <h3 className="font-display text-lg font-bold">Platos mejor puntuados</h3>
           <HorizontalBarChart

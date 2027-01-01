@@ -3,7 +3,7 @@
 import type { MerchantCard as MerchantCardData, NearbyMerchantCard } from '@cartio/shared';
 import { List, Map as MapIcon, Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { FavoritesReadError } from '@/components/favorites/favorites-read-error';
@@ -88,12 +88,6 @@ function getEmptyStateCopy(isNearbyActive: boolean, anyActive: boolean, hasMinSc
 }
 
 export type MerchantsDirectoryProps = {
-  /** Nivel del título del directorio: `2` cuando vive debajo del Hero de visitantes. */
-  headingLevel?: 1 | 2;
-  /** Ancla para enlazar directo al catálogo desde el Hero. */
-  id?: string;
-  /** Cuando vive dentro de `DiscoveryHubSection`, omite el encabezado principal duplicado. */
-  embedded?: boolean;
   /** Categorías de comercios desde la BD (con fallback estático). */
   categories?: readonly MerchantTypeOption[] | undefined;
 };
@@ -106,17 +100,9 @@ export function MerchantsDirectory(props: MerchantsDirectoryProps = {}) {
   );
 }
 
-function MerchantsDirectoryContent({
-  headingLevel = 1,
-  id,
-  embedded = false,
-  categories,
-}: MerchantsDirectoryProps) {
-  const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
-  const cardTitleAs = headingLevel === 2 ? 'h3' : 'h2';
+function MerchantsDirectoryContent({ categories }: MerchantsDirectoryProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const filters = useMemo(() => parseMerchantFilters(searchParams), [searchParams]);
   const anyActive = hasActiveFilters(filters);
@@ -151,7 +137,7 @@ function MerchantsDirectoryContent({
       const params = serializeMerchantFilters(nextFilters);
       if (nextView === 'map') params.set('view', 'map');
       const serialized = params.toString();
-      const target = serialized ? `${routes.home}?${serialized}` : routes.home;
+      const target = serialized ? `${routes.merchants}?${serialized}` : routes.merchants;
       router.push(target, { scroll: false });
     },
     [router],
@@ -172,24 +158,6 @@ function MerchantsDirectoryContent({
     },
     [filters, pushDirectoryUrl, view],
   );
-
-  // Carga la siguiente página al acercarse al final de la lista.
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: '200px' },
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   const handleNearbyRequest = () => {
     if (location.hasGrantedPermission) {
@@ -315,7 +283,6 @@ function MerchantsDirectoryContent({
               priority={index < 2}
               selected={merchant.id === selectedMerchantId}
               distanceMeters={'distanceMeters' in merchant ? merchant.distanceMeters : undefined}
-              titleAs={cardTitleAs}
               favoriteAction={<FavoriteButton merchant={merchant} />}
             />
           </li>
@@ -336,7 +303,7 @@ function MerchantsDirectoryContent({
       )}
 
       {hasNextPage && !activeQuery.isFetchNextPageError && (
-        <div ref={sentinelRef} className="flex justify-center pt-2">
+        <div className="flex justify-center pt-2">
           <Button
             variant="secondary"
             loading={isFetchingNextPage}
@@ -402,52 +369,39 @@ function MerchantsDirectoryContent({
   );
 
   return (
-    <div id={id} className="flex scroll-mt-20 flex-col gap-6">
-      {embedded ? (
-        <div className="flex flex-col gap-5">
-          {sharedHeaderAndNotices}
-          {view === 'list'
-            ? listSection
-            : mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
-        </div>
-      ) : (
-        <SegmentedTabs
-          value={view}
-          onValueChange={handleViewChange}
-          className="flex flex-col gap-5"
-        >
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex flex-col gap-1">
-              <HeadingTag className="font-display text-3xl font-extrabold tracking-tight text-balance">
-                Comercios
-              </HeadingTag>
-              <p className="text-sm text-ink-muted">
-                Menús, sellos y reseñas de los comercios de tu zona.
-              </p>
-            </div>
-            <SegmentedTabsList
-              aria-label="Vista de comercios"
-              className="w-full sm:w-auto sm:min-w-52"
-            >
-              <SegmentedTabsTrigger value="list">
-                <List aria-hidden="true" className="size-4" />
-                Lista
-              </SegmentedTabsTrigger>
-              <SegmentedTabsTrigger value="map">
-                <MapIcon aria-hidden="true" className="size-4" />
-                Mapa
-              </SegmentedTabsTrigger>
-            </SegmentedTabsList>
-          </header>
+    <div className="flex flex-col gap-6">
+      <SegmentedTabs value={view} onValueChange={handleViewChange} className="flex flex-col gap-5">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance">
+              Comercios
+            </h1>
+            <p className="text-sm text-ink-muted">
+              Menús, sellos y reseñas de los comercios de tu zona.
+            </p>
+          </div>
+          <SegmentedTabsList
+            aria-label="Vista de comercios"
+            className="w-full sm:w-auto sm:min-w-52"
+          >
+            <SegmentedTabsTrigger value="list">
+              <List aria-hidden="true" className="size-4" />
+              Lista
+            </SegmentedTabsTrigger>
+            <SegmentedTabsTrigger value="map">
+              <MapIcon aria-hidden="true" className="size-4" />
+              Mapa
+            </SegmentedTabsTrigger>
+          </SegmentedTabsList>
+        </header>
 
-          {sharedHeaderAndNotices}
+        {sharedHeaderAndNotices}
 
-          <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
-          <SegmentedTabsContent value="map">
-            {mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
-          </SegmentedTabsContent>
-        </SegmentedTabs>
-      )}
+        <SegmentedTabsContent value="list">{listSection}</SegmentedTabsContent>
+        <SegmentedTabsContent value="map">
+          {mapElement('h-[calc(100dvh-14rem)] min-h-104 lg:h-[calc(100dvh-13rem)]')}
+        </SegmentedTabsContent>
+      </SegmentedTabs>
 
       <LocationPermissionDialog
         open={permissionDialogOpen}

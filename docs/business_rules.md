@@ -144,7 +144,7 @@ puntaje = v/(v+m)·R + m/(v+m)·C
 - **En la búsqueda del asistente** sin preferencias explícitas manda la relevancia híbrida y el ranking multicriterio del servidor (`#275`, `#332`: relevancia, Puntaje ajustado, aspectos, cercanía, precio, popularidad y novedad); el Puntaje ajustado desempata entre candidatos equivalentes y "El mejor" sigue ordenando directamente por este puntaje entre los candidatos relevantes.
 - **Excepción editorial de portada (`GET /api/v1/merchants/category-leaders`):** las vitrinas públicas de portada usan un ordenamiento editorial determinístico documentado:
   - **Líder abierto por categoría (`leaders`):** agrupa comercios activos abiertos ahora (`RN-24`, `RN-40`, `RN-41`) por tipo (`merchant_types`) y prioriza promedio positivo visible (`≥ 3,5` con `≥ 3` reseñas, luego positivo con `< 3` reseñas, luego el resto), Puntuación redondeada a 1 decimal (`RN-14`), cantidad de reseñas publicadas, reseñas positivas (`overall ≥ 4`, publicadas y no borradas), personal (`role = 'staff'`), sellos activos vigentes (`RN-06`), canjes pendientes vigentes (`RN-07`), antigüedad (`created_at` ascendente) e `id` ascendente.
-  - **Podio de sellos canjeados (`stampsPodium`):** hasta 3 comercios activos con al menos un sello efectivamente canjeado y no anulado (`redemption_id IS NOT NULL AND voided_at IS NULL`), ordenados por el mismo criterio de reseñas positivas, Puntuación, cantidad de reseñas, reseñas positivas, sellos canjeados, antigüedad e `id`. Ningún conteo interno de desempate se expone en el JSON público.
+  - **Podio de sellos canjeados (`stampsPodium`):** la API lo sigue devolviendo, aunque la portada dejó de mostrarlo (`#446`). Son hasta 3 comercios activos con al menos un sello efectivamente canjeado y no anulado (`redemption_id IS NOT NULL AND voided_at IS NULL`), ordenados por el mismo criterio de reseñas positivas, Puntuación, cantidad de reseñas, reseñas positivas, sellos canjeados, antigüedad e `id`. Ningún conteo interno de desempate se expone en el JSON público.
 
 ### RN-16 — Denuncias y moderación
 - **Quién denuncia.** Un cliente, empleado o dueño con el email verificado, incluido el dueño sobre reseñas de su propio comercio. El admin no denuncia: modera. Una denuncia por persona y reseña, con un motivo. La anulación de una visita con reseña crea una denuncia automática (RN-25).
@@ -236,6 +236,12 @@ Un Usuario con sesión cambia su contraseña desde `/perfil/seguridad` (`#435`, 
 - **Aviso:** después de confirmar, se manda `password_changed` con la fecha en horario de Argentina (`RN-40`), el dispositivo y si se cerraron las otras sesiones. Un fallo del mail no deshace el cambio.
 - **Límite (`RNF-08`):** 5 intentos cada 15 minutos por Usuario; cada intento cuenta, salga bien o mal.
 - **Cuentas de demo:** con `DEMO_MODE`, las tres cuentas del acceso rápido no pueden cambiar la contraseña (`403 demo_account_locked`); `GET /me` las marca con `sharedAccount: true` para que la web oculte el formulario.
+
+### RN-47 — Destacados de la portada
+Los **Destacados** son hasta 10 **Comercios** y hasta 10 **Productos** (`GET /api/v1/home/highlights`, `#445`, `HU-32`):
+- **Quiénes entran:** comercios activos (`RN-24`) y productos disponibles y sin archivar. Un comercio cerrado también entra, con su estado "abierto ahora" (`RN-41`).
+- **Orden:** primero los que tienen Puntuación visible (`RN-14`), por Puntaje ajustado (`RN-15`). Los "Nuevo" van después, por el mismo puntaje, y solo completan la lista si faltan. Los empates se ordenan por `id`.
+- **Tope:** un comercio aporta 2 productos como máximo, así que con pocos comercios la lista puede traer menos de 10.
 
 ## Asistente de IA
 

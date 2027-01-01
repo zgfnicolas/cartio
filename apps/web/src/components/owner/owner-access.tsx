@@ -56,5 +56,11 @@ export function OwnerAccess({
 }
 
 function notice(content: ReactNode) {
-  return <main className="flex flex-col items-start gap-3 p-6">{content}</main>;
+  // Cargando y error también son la pantalla: llevan su `h1`.
+  return (
+    <main className="flex flex-col items-start gap-3 p-6">
+      <h1 className="font-display text-2xl font-extrabold">Panel del comercio</h1>
+      {content}
+    </main>
+  );
 }

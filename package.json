@@ -17,7 +17,7 @@
     "test": "npm run test:scripts && node scripts/run-workspaces.mjs test",
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "test:api:unit": "npm test -w apps/api -- --project unit",
-    "test:web:changed": "npm test -w apps/web -- --changed origin/develop --passWithNoTests",
+    "test:web:changed": "npm test -w apps/web -- test/responsive-grids.test.ts && npm test -w apps/web -- --changed origin/develop --passWithNoTests",
     "lint": "eslint . && npm run format:check",
     "lint:changed": "node scripts/run-changed.mjs lint",
     "typecheck": "node scripts/run-workspaces.mjs typecheck",

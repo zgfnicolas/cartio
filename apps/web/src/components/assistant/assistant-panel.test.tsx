@@ -144,7 +144,8 @@ describe('AssistantPanel · apertura', () => {
     installProfile();
     const { user } = await openPanel();
 
-    expect(screen.getByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
+    // La conversación se baja al abrir el panel (#448): hay que esperarla.
+    expect(await screen.findByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cerrar el asistente' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -161,6 +162,13 @@ describe('AssistantPanel · apertura', () => {
     const panel = screen.getByRole('dialog', { name: 'Asistente de IA' });
     expect(panel.classList).toContain('overflow-clip');
     expect(panel.classList).not.toContain('overflow-hidden');
+  });
+
+  it('el título del panel no suma un segundo encabezado de página', async () => {
+    installProfile();
+    await openPanel();
+
+    expect(screen.getByRole('dialog').querySelector('header')).toBeNull();
   });
 
   it('cierra con Escape', async () => {
@@ -480,7 +488,9 @@ describe('AssistantPanel · conversación', () => {
     await ask(user, '¿Hay sushi?');
 
     expect(await screen.findAllByText('No encontré eso en Cartio')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Buscar con filtros' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Buscar con filtros' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     await expectNoAxeViolations(baseElement);
   });
 
@@ -599,7 +609,9 @@ describe('AssistantPanel · conversación', () => {
     await openPanel();
 
     expect(await screen.findByText('El asistente es para Clientes.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Ver comercios' }).getAttribute('href')).toBe(
+      '/comercios',
+    );
     expect(screen.queryByRole('textbox', { name: /Tu pregunta/ })).toBeNull();
     expect(handler).not.toHaveBeenCalled();
   });
