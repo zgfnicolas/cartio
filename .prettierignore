@@ -56,6 +56,9 @@ apps/api/drizzle/
 .agents/skills/writing-guidelines/
 .agents/skills/wizard/
 .agents/skills/writing-for-agents/
+.agents/skills/ai-cli/
+.agents/skills/ai-sdk/
+.agents/skills/react-email/
 # impeccable no está en skills-lock.json: se instala con su propio instalador (ver .impeccable/)
 .agents/skills/impeccable/
 

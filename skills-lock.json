@@ -1,6 +1,19 @@
 {
-  "version": 2,
   "skills": {
+    "ai-cli": {
+      "commit": "fcdf85bd778e914a1860edb0914b4554113049d9",
+      "computedHash": "ff14be94c9e0df4ec9225cbe7117183141ef679af3e6ea64d5be7625979c7a2f",
+      "skillPath": "skills/ai-cli/SKILL.md",
+      "source": "vercel-labs/ai-cli",
+      "sourceType": "github"
+    },
+    "ai-sdk": {
+      "commit": "71cac9f3874b3fcd0082a3f3db7ce63db87feafd",
+      "computedHash": "931d01afad474c3e753c7c8daa506918dd07dacf2ffdeceaa342334a5e3d79fc",
+      "skillPath": ".agents/skills/ai-sdk/SKILL.md",
+      "source": "vercel-labs/open-agents",
+      "sourceType": "github"
+    },
     "ask-matt": {
       "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
       "computedHash": "7ff2383b40fe9d8f3e753d267d964fb2b44d120a948fd2a57c3b26ddfc318370",
@@ -104,6 +117,13 @@
       "computedHash": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca",
       "skillPath": "skills/engineering/prototype/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "react-email": {
+      "commit": "6907fa9944d22878bb3b62eb36b4dc1963d45f0b",
+      "computedHash": "b2bb537509738690f2f7a2dacd8825e94f88697e48f62875d53fea8111909b72",
+      "skillPath": "skills/react-email/SKILL.md",
+      "source": "vercel-labs/json-render",
       "sourceType": "github"
     },
     "research": {
@@ -267,5 +287,6 @@
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
