@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { AppShell } from '@/components/navigation/app-shell';
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration';
 import { StyleNonce } from '@/components/style-nonce';
+import { siteUrl } from '@/lib/seo/site';
 
 import { Providers } from './providers';
 
@@ -28,6 +29,7 @@ const mono = Space_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: 'Cartio',
   description: 'Menús, sellos por visita y reseñas verificadas de comercios gastronómicos.',
   applicationName: 'Cartio',
