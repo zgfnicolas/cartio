@@ -144,7 +144,8 @@ describe('AssistantPanel · apertura', () => {
     installProfile();
     const { user } = await openPanel();
 
-    expect(screen.getByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
+    // La conversación se baja al abrir el panel (#448): hay que esperarla.
+    expect(await screen.findByRole('heading', { name: '¿Qué querés encontrar?' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cerrar el asistente' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
