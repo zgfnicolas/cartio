@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 
 ## [Sin publicar]
 
+## [0.2.0-beta.22] - 2027-01-01
+
 ### Corregido
 - En la portada sin sesión, los dibujos del hero y la cinta de categorías perdían su inclinación y sus ritmos: la CSP bloqueaba los atributos `style` que mandaba el servidor (`#448`).
 - Accesibilidad (`RNF-05`, `#447`): los chips y los controles chicos miden 44 px, los números de "Cómo funcionan los sellos" tienen contraste suficiente, los botones de la caja y el de la cuenta se nombran con su texto visible, el asistente no suma un segundo encabezado de página, las flechas para ordenar el menú y el índice de los términos miden 44 px, las pantallas con sesión conservan su título cargando, con error o sin acceso, y las pantallas de administración y de editar reseña tienen título propio.
