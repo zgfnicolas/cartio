@@ -13,11 +13,13 @@ vi.mock('next/navigation', () => ({
   redirect: vi.fn(),
 }));
 
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(new Set<string>()) }));
+
 // `HomePrefetch` es un Server Component async: jsdom no lo puede renderizar. Se prueba aparte
 // (`home-prefetch.test.tsx`); acá se reemplaza por el cliente al que le pasa los datos.
 vi.mock('@/components/home/home-prefetch', async () => {
   const { HomeLanding } = await import('@/components/merchants/home-landing');
-  return { HomePrefetch: () => <HomeLanding /> };
+  return { HomePrefetch: () => <HomeLanding hasSessionCookie={false} /> };
 });
 
 beforeEach(() => {

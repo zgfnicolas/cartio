@@ -1,34 +1,52 @@
 'use client';
 
-import { Gift, RotateCcw, Stamp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ScrollReveal } from '@/components/motion/scroll-reveal';
-import { Badge } from '@/components/ui/badge';
 import { SectionBand } from '@/components/ui/section-band';
-import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { observeNear } from '@/lib/observe-near';
+import { useLazyComponent } from '@/lib/use-lazy-component';
 
-const TOTAL_SLOTS = 5;
+const loadStampCardDemo = () => import('./stamp-card-demo').then((module) => module.StampCardDemo);
+
+/** Mismo tamaño que el cartón, para que nada salte al llegar (#448). */
+function StampCardPlaceholder() {
+  return (
+    // Sin `aria-busy`: hasta acercarse no se está cargando nada.
+    <div
+      aria-hidden="true"
+      className="flex flex-col gap-4 rounded-lg border-3 border-cream bg-cream p-5"
+    >
+      <Skeleton className="h-13 w-full" />
+      <div className="grid grid-cols-5 gap-2.5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Skeleton key={index} className="aspect-square" />
+        ))}
+      </div>
+      {/* Mismos anchos que la insignia y el botón, para que bajen de línea igual que ellos. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-11 w-56" />
+      </div>
+    </div>
+  );
+}
 
 /**
  * Banda oscura editorial (`ink`) con el simulador táctil "Estampá tu cartón", claramente rotulado
  * como ejemplo.
  */
 export function StampBand() {
-  const [stamps, setStamps] = useState(3);
-  const [lastStampedIndex, setLastStampedIndex] = useState<number | null>(null);
-  const complete = stamps >= TOTAL_SLOTS;
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  // Si la descarga falla queda el espacio reservado: es un ejemplo, no hace falta avisar.
+  const { Component: StampCardDemo } = useLazyComponent(loadStampCardDemo, near);
 
-  const handleStamp = () => {
-    if (complete) {
-      setStamps(0);
-      setLastStampedIndex(null);
-      return;
-    }
-    const next = stamps + 1;
-    setStamps(next);
-    setLastStampedIndex(next - 1);
-  };
+  useEffect(() => {
+    if (!slotRef.current) return;
+    return observeNear(slotRef.current, '300px', () => setNear(true));
+  }, []);
 
   return (
     <SectionBand tone="ink" className="border-b-2 border-ink">
@@ -44,87 +62,8 @@ export function StampBand() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-4 rounded-lg border-3 border-cream bg-cream p-5 text-ink shadow-[6px_6px_0_0_var(--color-lime)]">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-display text-lg font-extrabold">Café de barrio</span>
-                <span className="font-mono text-xs font-semibold text-ink-muted">
-                  Ejemplo interactivo
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element -- Ilustración editorial en public/images/editorial */}
-                <img
-                  src="/images/editorial/stamp-craft.jpg"
-                  alt=""
-                  width={52}
-                  height={52}
-                  loading="eager"
-                  decoding="sync"
-                  className="size-13 rounded-md border-2 border-ink object-cover"
-                />
-                <span className="font-mono text-lg font-bold tabular-nums">
-                  {stamps}/{TOTAL_SLOTS}
-                </span>
-              </div>
-            </div>
-
-            <div
-              role="img"
-              aria-label={`Cartón interactivo de ejemplo: ${stamps} de ${TOTAL_SLOTS} sellos`}
-              className="grid grid-cols-5 gap-2.5"
-            >
-              {Array.from({ length: TOTAL_SLOTS }, (_, index) => {
-                const filled = index < stamps;
-                const isGift = index === TOTAL_SLOTS - 1;
-                const animate = lastStampedIndex === index;
-                return (
-                  <div
-                    key={index}
-                    className={cn(
-                      'flex aspect-square items-center justify-center rounded-md border-2 transition-colors',
-                      filled
-                        ? 'border-ink bg-lime text-ink shadow-sm'
-                        : 'border-dashed border-ink bg-sunken text-ink-muted',
-                      animate && 'cartio-stamp-pop',
-                    )}
-                  >
-                    {isGift ? (
-                      <Gift aria-hidden="true" className="size-6" />
-                    ) : (
-                      <Stamp aria-hidden="true" className="size-6" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <Badge variant={complete ? 'reward' : 'tag'}>
-                <Gift aria-hidden="true" />
-                {complete
-                  ? 'Recompensa lista · Café gratis'
-                  : `${TOTAL_SLOTS} sellos · Café gratis`}
-              </Badge>
-
-              <button
-                type="button"
-                onClick={handleStamp}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border-2 border-ink bg-ink px-4 font-sans text-sm font-bold text-cream shadow-sm transition-[transform,box-shadow] duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
-              >
-                {complete ? (
-                  <>
-                    <RotateCcw aria-hidden="true" className="size-4" />
-                    Reiniciar ejemplo
-                  </>
-                ) : (
-                  <>
-                    <Stamp aria-hidden="true" className="size-4" />
-                    Estampar sello de prueba
-                  </>
-                )}
-              </button>
-            </div>
+          <div ref={slotRef} data-testid="stamp-card-slot">
+            {StampCardDemo ? <StampCardDemo /> : <StampCardPlaceholder />}
           </div>
         </ScrollReveal>
       </div>

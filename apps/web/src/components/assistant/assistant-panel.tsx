@@ -3,16 +3,46 @@
 import { MessageCircle, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
+import type { ComponentProps } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth/session-provider';
 import { loginPath, routes } from '@/lib/routes';
+import { useLazyComponent } from '@/lib/use-lazy-component';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
 
-import { AssistantConversation } from './assistant-conversation';
+import type { AssistantConversation } from './assistant-conversation';
 import { useAssistant } from './assistant-provider';
+
+// La conversación es lo pesado del panel: se baja al abrirlo (#448). El estado vive en
+// `AssistantProvider`, así que no se pierde.
+const loadConversation = () =>
+  import('./assistant-conversation').then((module) => module.AssistantConversation);
+
+function LazyConversation(props: ComponentProps<typeof AssistantConversation>) {
+  const { Component, failed, retry } = useLazyComponent(loadConversation);
+  if (Component) return <Component {...props} />;
+  if (failed) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 p-4">
+        <p className="text-sm">No pudimos cargar el asistente. Revisá tu conexión.</p>
+        <Button type="button" onClick={retry}>
+          Reintentar
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3 p-4">
+      <span className="sr-only">Cargando el asistente…</span>
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  );
+}
 
 /**
  * Desde `md` el panel flota y deja usar la página; antes es una hoja inferior modal. Es el mismo
@@ -143,7 +173,7 @@ export function AssistantPanel() {
           {visitor ? (
             <VisitorInvite onNavigate={() => setOpen(false)} />
           ) : (
-            <AssistantConversation
+            <LazyConversation
               onNavigate={closeOnMobile}
               onOpenAreaSelector={handleOpenAreaSelector}
             />

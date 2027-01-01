@@ -5,23 +5,27 @@ import { CategoryLeadersShowcase } from '@/components/home/category-leaders-show
 import { SegmentedNav, SegmentedNavLink } from '@/components/ui/segmented-control';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { editorialImage, type EditorialImageName } from '@/lib/images/editorial';
 
 export type AuthArtwork = 'stamp' | 'feast' | 'kitchen';
 
-const artworkConfig: Record<AuthArtwork, { src: string; caption: string; detail: string }> = {
+const artworkConfig: Record<
+  AuthArtwork,
+  { image: EditorialImageName; caption: string; detail: string }
+> = {
   stamp: {
-    src: '/images/editorial/stamp-craft.jpg',
+    image: 'stamp-craft',
     caption: 'Tus sellos, en una sola cuenta',
     detail: 'Mostrá tu QR en la caja o escaneá el del comercio y juntá recompensas sin papeles.',
   },
   feast: {
-    src: '/images/editorial/hero-feast.jpg',
+    image: 'hero-feast',
     caption: 'Explorá todo el recorrido en vivo',
     detail:
       'Probá Cartio como cliente, dueño de comercio o empleado en Modo caja con datos de demo.',
   },
   kitchen: {
-    src: '/images/editorial/merchant-kitchen.jpg',
+    image: 'merchant-kitchen',
     caption: 'Llevá tu menú y tus sellos a la web',
     detail:
       'Publicá precios reales, otorgá sellos desde cualquier navegador y leé reseñas verificadas.',
@@ -59,7 +63,7 @@ export function AuthShell({
           <div className="flex flex-1 flex-col items-center justify-center px-8 py-10 xl:px-12">
             <CategoryLeadersShowcase
               compact
-              fallbackImage={art.src}
+              fallbackImage={art.image}
               fallbackCaption={art.caption}
               fallbackDetail={art.detail}
             />
@@ -75,7 +79,8 @@ export function AuthShell({
               <div className="aspect-4/3 overflow-hidden rounded-md border-2 border-ink bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element -- Asset editorial estático en public/images/editorial */}
                 <img
-                  src={art.src}
+                  {...editorialImage(art.image)}
+                  sizes="448px"
                   alt=""
                   loading="eager"
                   decoding="sync"

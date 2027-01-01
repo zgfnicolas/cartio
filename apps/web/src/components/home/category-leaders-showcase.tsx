@@ -12,11 +12,12 @@ import { formatScore } from '@/lib/merchant-profile/format';
 import { useMerchantCategoryLeaders } from '@/lib/merchants/use-merchant-category-leaders';
 import { merchantPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { editorialImage, type EditorialImageName } from '@/lib/images/editorial';
 
 const ROTATION_INTERVAL_MS = 5500;
 
 export type CategoryLeadersShowcaseProps = {
-  fallbackImage?: string | undefined;
+  fallbackImage?: EditorialImageName | undefined;
   fallbackCaption?: string | undefined;
   fallbackDetail?: string | undefined;
   compact?: boolean | undefined;
@@ -35,7 +36,7 @@ function prefersReducedMotion(): boolean {
  * Muestra la portada real (`merchant.coverUrl`) y permite alternar por categoría o pausar.
  */
 export function CategoryLeadersShowcase({
-  fallbackImage = '/images/editorial/hero-feast.jpg',
+  fallbackImage = 'hero-feast',
   fallbackCaption = 'Menús y sellos en un solo lugar',
   fallbackDetail = 'Explorá comercios abiertos, portadas reales y recompensas con QR.',
   compact = false,
@@ -82,7 +83,8 @@ export function CategoryLeadersShowcase({
           <ParallaxFrame strength={8} className="aspect-[4/3] rounded-md border-2 border-ink">
             {/* eslint-disable-next-line @next/next/no-img-element -- Imagen editorial estática de respaldo */}
             <img
-              src={fallbackImage}
+              {...editorialImage(fallbackImage)}
+              sizes="(min-width: 1024px) 560px, 100vw"
               alt=""
               loading="eager"
               decoding="sync"

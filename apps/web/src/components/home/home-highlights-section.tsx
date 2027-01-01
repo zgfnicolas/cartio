@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SectionBand } from '@/components/ui/section-band';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/api-error';
 import { errorMessage } from '@/lib/api/error-messages';
 import { useHomeHighlights } from '@/lib/home/use-home-highlights';
@@ -92,6 +93,29 @@ function HighlightBlock({
   );
 }
 
+function MenuItemListSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    >
+      <span className="sr-only">Cargando platos…</span>
+      {Array.from({ length: 10 }, (_, index) => (
+        <Card key={index} className="flex-row items-start gap-3 p-3.5">
+          <Skeleton className="size-20 shrink-0 rounded-sm sm:size-22" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Los 10 comercios y los 10 platos destacados (RN-47), sin filtros ni paginación: todo lo demás
  * está en `/comercios` y `/platos`.
@@ -103,7 +127,25 @@ export function HomeHighlightsSection() {
 
   let lists: ReactNode;
   if (query.isPending) {
-    lists = <MerchantListSkeleton />;
+    // Mismos títulos, botones y cantidad que los destacados: al llegar nada se corre (#448).
+    lists = (
+      <>
+        <HighlightBlock
+          title="Comercios mejor puntuados"
+          linkHref={routes.merchants}
+          linkLabel="Ver todos los comercios"
+        >
+          <MerchantListSkeleton count={10} />
+        </HighlightBlock>
+        <HighlightBlock
+          title="Platos mejor puntuados"
+          linkHref={routes.menuItems}
+          linkLabel="Ver todos los platos"
+        >
+          <MenuItemListSkeleton />
+        </HighlightBlock>
+      </>
+    );
   } else if (query.isError && !query.data) {
     lists = (
       <Card role="alert" className="items-start gap-3">

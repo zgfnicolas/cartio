@@ -127,7 +127,7 @@ export function HomeHeroStage({ demoEnabled }: HomeHeroStageProps) {
 
       {/* Mitad derecha: Ganador abierto ahora por cada tipo de comercio de la BD. */}
       <div className="relative flex items-center justify-center bg-ink px-4 pt-8 pb-14 text-cream lg:pt-10 lg:pb-12 lg:pr-[max(1rem,calc((100cqw-72rem)/2+1rem))] lg:pl-10">
-        <CategoryLeadersShowcase fallbackImage="/images/editorial/hero-feast.jpg" />
+        <CategoryLeadersShowcase fallbackImage="hero-feast" />
       </div>
     </section>
   );

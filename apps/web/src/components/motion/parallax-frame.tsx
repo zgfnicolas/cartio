@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-import { ensureGsapScrollTrigger, gsap } from './gsap-client';
+import { onScrollNear } from './on-scroll-near';
 
 export type ParallaxFrameProps = {
   children: ReactNode;
@@ -30,28 +30,40 @@ export function ParallaxFrame({
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const inner = innerRef.current;
-    if (!wrapper || !inner || !ensureGsapScrollTrigger()) return;
+    if (!wrapper || !inner) return;
 
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo(
-        inner,
-        { yPercent: -strength / 2, scale: 1.06 },
-        {
-          yPercent: strength / 2,
-          scale: 1.06,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: wrapper,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: 0.6,
-          },
-        },
-      );
+    let cancelled = false;
+    let revert: (() => void) | undefined;
+    const stop = onScrollNear(wrapper, () => {
+      void import('./gsap-client').then(({ ensureGsapScrollTrigger, gsap }) => {
+        if (cancelled || !ensureGsapScrollTrigger()) return;
+        const mm = gsap.matchMedia();
+        revert = () => mm.revert();
+        mm.add('(prefers-reduced-motion: no-preference)', () => {
+          gsap.fromTo(
+            inner,
+            { yPercent: -strength / 2, scale: 1.06 },
+            {
+              yPercent: strength / 2,
+              scale: 1.06,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: wrapper,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.6,
+              },
+            },
+          );
+        });
+      });
     });
 
-    return () => mm.revert();
+    return () => {
+      cancelled = true;
+      stop();
+      revert?.();
+    };
   }, [strength]);
 
   return (

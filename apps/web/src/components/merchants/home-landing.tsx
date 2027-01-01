@@ -27,7 +27,12 @@ import { navigationAudiencesFor } from '@/lib/navigation/destinations';
  * 6) Dos roles, una misma mesa (Cliente vs Dueño).
  * 7) Banda arquitectónica «¿Tenés un comercio gastronómico?».
  */
-export function HomeLanding() {
+export function HomeLanding({
+  hasSessionCookie,
+}: {
+  /** El pedido trajo la cookie indicadora: mientras se recupera la sesión, va el saludo. */
+  hasSessionCookie: boolean;
+}) {
   const { status } = useSession();
   const user = useCurrentUser();
   const demoEnabled = isDemoModeEnabled();
@@ -39,7 +44,7 @@ export function HomeLanding() {
       : DEFAULT_MERCHANT_CATEGORIES;
   const categoryMarqueeItems = categories.map((category) => category.name);
 
-  if (status !== 'visitor') {
+  if (status === 'authenticated' || (status === 'checking' && hasSessionCookie)) {
     const audiences = navigationAudiencesFor(status, user.data?.role);
     return (
       <div className="flex w-full flex-col">
