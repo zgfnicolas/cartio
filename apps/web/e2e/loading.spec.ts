@@ -48,6 +48,16 @@ test('rnf03 sin sesión, el HTML del servidor ya trae el título del hero', asyn
   expect(html).not.toContain('¿Qué comemos hoy');
 });
 
+// La CSP bloquea los atributos `style` que llegan en el HTML: lo que dependa de ellos se pierde.
+// `/comercios` queda afuera: las pestañas de Radix mandan dos que no cambian nada a la vista.
+for (const path of ['/', '/platos', '/quienes-somos']) {
+  test(`${path} no manda atributos style desde el servidor`, async ({ request }) => {
+    const html = await (await request.get(path)).text();
+
+    expect(html).not.toContain(' style="');
+  });
+}
+
 test('rnf03 lo de abajo se pide recién al acercarse', async ({ page }) => {
   const requests = watchRequests(page);
   await page.goto('/', { waitUntil: 'networkidle' });

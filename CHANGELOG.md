@@ -5,6 +5,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 ## [Sin publicar]
 
 ### Corregido
+- En la portada sin sesión, los dibujos del hero y la cinta de categorías perdían su inclinación y sus ritmos: la CSP bloqueaba los atributos `style` que mandaba el servidor (`#448`).
 - Accesibilidad (`RNF-05`, `#447`): los chips y los controles chicos miden 44 px, los números de "Cómo funcionan los sellos" tienen contraste suficiente, los botones de la caja y el de la cuenta se nombran con su texto visible, el asistente no suma un segundo encabezado de página, las flechas para ordenar el menú y el índice de los términos miden 44 px, las pantallas con sesión conservan su título cargando, con error o sin acceso, y las pantallas de administración y de editar reseña tienen título propio.
 - La portada ya no se desborda a lo ancho en celulares: las grillas del hero y de "Mejor puntuados" crecían con su contenido. Las grillas que definen columnas desde un breakpoint las definen también para el celular, y las secciones de la portada comparten el mismo margen. En "Mejor puntuados", el celular oculta el logo para que el nombre no quede cortado (`#444`).
 
