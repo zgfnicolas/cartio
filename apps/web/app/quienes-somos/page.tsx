@@ -3,16 +3,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { JsonLd } from '@/components/seo/json-ld';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { privacyContactEmail } from '@/lib/contact';
 import { routes } from '@/lib/routes';
+import { faqJsonLd } from '@/lib/seo/json-ld';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Quiénes somos · Cartio',
   description:
     'Conocé qué es Cartio, cómo garantizamos reseñas verificadas y sellos seguros, y las preguntas frecuentes.',
-};
+  path: routes.about,
+});
 
 const PRINCIPLES = [
   {
@@ -76,6 +80,7 @@ const FAQS = [
 export default function AboutPage() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-4 py-12">
+      <JsonLd data={faqJsonLd(FAQS)} />
       <PageHeader
         headingLevel={1}
         title="Quiénes somos"

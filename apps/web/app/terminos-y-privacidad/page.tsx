@@ -4,15 +4,18 @@ import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { privacyContactEmail } from '@/lib/contact';
 import { cn } from '@/lib/utils';
+import { routes } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
 // Términos de uso y política de privacidad (plan #72, decisión 11; RNF-09). Página estática e
 // indexable: no lee nada de la API. Si cambia lo que la app guarda o con quién lo comparte, se
 // actualiza este texto y la fecha.
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Términos y privacidad · Cartio',
   description:
     'Qué datos trata Cartio, para qué, con quién los comparte, cómo ejercer tus derechos y las reglas de uso.',
-};
+  path: routes.terms,
+});
 
 const lastUpdated = { iso: '2026-12-26', label: '26 de diciembre de 2026' };
 

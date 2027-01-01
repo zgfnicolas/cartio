@@ -16,6 +16,7 @@ const serverOnlyModules = [
   'prefetch-merchant-profile',
   'merchants-prefetch',
   'merchant-profile-prefetch',
+  'list-merchant-slugs',
 ];
 
 function sourceFiles(dir: string): string[] {

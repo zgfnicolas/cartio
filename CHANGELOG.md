@@ -14,6 +14,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - `category-leaders` elige los ganadores y el podio en la base, en lugar de traer todos los comercios abiertos. La respuesta no cambia (`#445`).
 
 ### Agregado
+- Buscadores y asistentes de IA (`#449`): `robots.txt`, `sitemap.xml`, `llms.txt`, canonical, Open Graph, tarjeta de Twitter y datos estructurados. En modo demo las fichas de comercios no se indexan.
 - "Saltar al contenido" como primer Tab de la app, y tests de accesibilidad en Chrome para las pantallas públicas y con sesión (`#447`).
 - `GET /api/v1/home/highlights`: los 10 comercios y los 10 platos destacados de la portada en un pedido (`RN-47`, `#445`).
 - `npm run test:e2e -w apps/web`: tests con Playwright en Chrome que verifican, de 320 a 1440 px, que las pantallas públicas no tengan scroll horizontal (`#444`).

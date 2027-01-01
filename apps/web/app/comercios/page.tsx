@@ -4,11 +4,14 @@ import { Suspense } from 'react';
 import { MerchantListSkeleton } from '@/components/merchants/merchant-list-skeleton';
 import { MerchantsPrefetch } from '@/components/merchants/merchants-prefetch';
 import type { PageSearchParams } from '@/lib/merchants/prefetch-merchants';
+import { routes } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Comercios · Cartio',
   description: 'Comercios gastronómicos de Corrientes con menú, sellos y reseñas verificadas.',
-};
+  path: routes.merchants,
+});
 
 function CatalogFallback() {
   return (

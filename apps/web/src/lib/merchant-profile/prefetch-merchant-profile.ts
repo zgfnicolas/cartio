@@ -6,6 +6,7 @@ import {
   menuResponseSchema,
   merchantProfileResponseSchema,
   publicReviewListResponseSchema,
+  type MerchantProfileResponse,
   type PublicReviewListResponse,
 } from '@cartio/shared';
 import { dehydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
@@ -17,6 +18,8 @@ export type MerchantProfilePrefetch = {
   state: DehydratedState | null;
   /** RN-24: la API contestó 404 (perfil, menú o reseñas): el comercio no existe o está desactivado. */
   notFound: boolean;
+  /** El perfil recién leído, para los datos estructurados (#449). */
+  profile?: MerchantProfileResponse;
 };
 
 export async function prefetchMerchantProfile(
@@ -26,6 +29,7 @@ export async function prefetchMerchantProfile(
   const queryClient = new QueryClient();
   const base = `/merchants/${encodeURIComponent(slug)}`;
   let notFound = false;
+  let profile: MerchantProfileResponse | undefined;
 
   async function fetchOrThrow<T>(path: string, schema: ServerApiParser<T>): Promise<T> {
     const result = await serverApiGet(path, schema, deps);
@@ -38,7 +42,7 @@ export async function prefetchMerchantProfile(
   await Promise.all([
     queryClient.prefetchQuery({
       queryKey: merchantProfileKeys.detail(slug),
-      queryFn: () => fetchOrThrow(base, merchantProfileResponseSchema),
+      queryFn: async () => (profile = await fetchOrThrow(base, merchantProfileResponseSchema)),
     }),
     queryClient.prefetchQuery({
       queryKey: merchantProfileKeys.menu(slug),
@@ -60,5 +64,9 @@ export async function prefetchMerchantProfile(
   ]);
 
   const state = dehydrate(queryClient);
-  return { state: state.queries.length > 0 ? state : null, notFound };
+  return {
+    state: state.queries.length > 0 ? state : null,
+    notFound,
+    ...(profile ? { profile } : {}),
+  };
 }

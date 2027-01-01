@@ -4,12 +4,15 @@ import { Suspense } from 'react';
 import { MenuItemsPrefetch } from '@/components/menu-catalog/menu-items-prefetch';
 import { MerchantListSkeleton } from '@/components/merchants/merchant-list-skeleton';
 import type { PageSearchParams } from '@/lib/merchants/prefetch-merchants';
+import { routes } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo/page-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Platos · Cartio',
   description:
     'Platos de comercios de Corrientes con precio real y puntaje de reseñas verificadas.',
-};
+  path: routes.menuItems,
+});
 
 function CatalogFallback() {
   return (
