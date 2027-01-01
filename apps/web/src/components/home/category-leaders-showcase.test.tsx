@@ -74,9 +74,7 @@ describe('CategoryLeadersShowcase', () => {
     );
 
     const user = userEvent.setup();
-    const { container } = renderWithQuery(
-      <CategoryLeadersShowcase fallbackImage="/images/editorial/hero-feast.jpg" />,
-    );
+    const { container } = renderWithQuery(<CategoryLeadersShowcase fallbackImage="hero-feast" />);
 
     await screen.findByText('Parrilla Uno');
     screen.getByText('Mejor en Restaurante');
@@ -104,9 +102,7 @@ describe('CategoryLeadersShowcase', () => {
     );
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    const { unmount } = renderWithQuery(
-      <CategoryLeadersShowcase fallbackImage="/images/editorial/hero-feast.jpg" />,
-    );
+    const { unmount } = renderWithQuery(<CategoryLeadersShowcase fallbackImage="hero-feast" />);
     await screen.findByText('Mejor en Restaurante');
     act(() => {
       vi.advanceTimersByTime(5600);
@@ -120,10 +116,7 @@ describe('CategoryLeadersShowcase', () => {
       ),
     );
     renderWithQuery(
-      <CategoryLeadersShowcase
-        fallbackImage="/images/editorial/hero-feast.jpg"
-        fallbackCaption="Sin abiertos ahora"
-      />,
+      <CategoryLeadersShowcase fallbackImage="hero-feast" fallbackCaption="Sin abiertos ahora" />,
     );
     await screen.findByText('Sin abiertos ahora');
   });

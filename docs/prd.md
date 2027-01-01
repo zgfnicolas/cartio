@@ -305,7 +305,7 @@ Que cualquier persona encuentre dónde comer en su ciudad, junte beneficios en t
 |---|---|---|
 | RNF-01 | Seguridad | Contraseñas con argon2id; access token de 15 min; refresh token rotativo en cookie `HttpOnly` |
 | RNF-02 | Seguridad | Toda ruta declara su política de permisos; lo no permitido se niega |
-| RNF-03 | Rendimiento | Con la API despierta, el LCP de las pantallas principales es menor a 2,5 s en Lighthouse móvil con red "Slow 4G" y un celular de gama media emulado |
+| RNF-03 | Rendimiento | Con la API despierta, el LCP de las pantallas principales es menor a 2,5 s en Lighthouse móvil con red "Slow 4G" y un celular de gama media emulado, con la limitación aplicada de verdad (`--throttling-method=devtools`, #448) |
 | RNF-04 | Rendimiento | El asistente muestra el primer fragmento de la respuesta en menos de 3 s en 9 de cada 10 preguntas de una lista fija de 20 |
 | RNF-05 | Accesibilidad | WCAG 2.2 AA; además, áreas táctiles de 44 px o más como regla propia |
 | RNF-06 | Compatibilidad | Funciona como PWA instalable en Chrome para Android y Safari para iOS de los últimos 2 años |

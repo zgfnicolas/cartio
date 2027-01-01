@@ -1,9 +1,11 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { HomePrefetch } from '@/components/home/home-prefetch';
 import { MerchantListSkeleton } from '@/components/merchants/merchant-list-skeleton';
 import { searchParamsReader, type PageSearchParams } from '@/lib/merchants/prefetch-merchants';
+import { sessionIndicatorCookieName } from '@/lib/auth/route-protection';
 import { legacyCatalogUrl } from '@/lib/navigation/legacy-catalog-url';
 
 // Server Component (#446, ADR 0014): `HomePrefetch` pide en el servidor los destacados con un tope
@@ -15,18 +17,21 @@ export default async function HomePage({
 }) {
   const catalogUrl = legacyCatalogUrl(searchParamsReader(await searchParams));
   if (catalogUrl) redirect(catalogUrl);
+  // #448: sin la cookie indicadora se arma la portada del visitante ya en el servidor. Es el mismo
+  // chequeo optimista de `proxy.ts` (ADR 0014): no lee ningún dato de la sesión.
+  const hasSessionCookie = (await cookies()).has(sessionIndicatorCookieName);
 
   return (
     <div className="flex flex-1 flex-col">
       <main className="flex w-full flex-1 flex-col">
         <Suspense
           fallback={
-            <div className="mx-auto w-full max-w-6xl px-4 py-8">
+            <div className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-8">
               <MerchantListSkeleton />
             </div>
           }
         >
-          <HomePrefetch />
+          <HomePrefetch hasSessionCookie={hasSessionCookie} />
         </Suspense>
       </main>
     </div>

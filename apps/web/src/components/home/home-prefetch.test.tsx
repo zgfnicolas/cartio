@@ -55,7 +55,7 @@ describe('HomePrefetch (#446, ADR 0014)', () => {
       http.get(`${apiOrigin}/api/v1/home/highlights`, () => HttpResponse.json(highlights)),
     );
 
-    renderWithSession(await HomePrefetch());
+    renderWithSession(await HomePrefetch({ hasSessionCookie: false }));
 
     // Síncrono: si los datos vinieran del navegador, esto todavía sería el esqueleto.
     screen.getByText('Café Sur');
@@ -67,7 +67,7 @@ describe('HomePrefetch (#446, ADR 0014)', () => {
       http.get(`${apiOrigin}/api/v1/home/highlights`, () => new HttpResponse('', { status: 503 })),
     );
 
-    renderWithSession(await HomePrefetch());
+    renderWithSession(await HomePrefetch({ hasSessionCookie: false }));
 
     expect(screen.queryByText('Café Sur')).toBeNull();
     await screen.findByText('Café Sur');

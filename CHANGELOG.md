@@ -9,6 +9,7 @@ Todos los cambios importantes del proyecto se registran acá. El formato sigue [
 - La portada ya no se desborda a lo ancho en celulares: las grillas del hero y de "Mejor puntuados" crecían con su contenido. Las grillas que definen columnas desde un breakpoint las definen también para el celular, y las secciones de la portada comparten el mismo margen. En "Mejor puntuados", el celular oculta el logo para que el nombre no quede cortado (`#444`).
 
 ### Cambiado
+- La portada carga primero lo que se ve (`RNF-03`, `#448`): sin sesión, el servidor ya manda la portada del visitante; las fotos pasan a WebP de menos de 150 kB y las de abajo cargan al acercarse, igual que las animaciones, el cartón de ejemplo y la conversación del asistente.
 - La portada muestra los 10 comercios y los 10 platos destacados, sin filtros ni scroll infinito. La lista y el mapa pasan a `/comercios` y los platos a `/platos`, con los filtros en la URL; las URL viejas redirigen. Se quitó el podio de 3 comercios (`RN-47`, `#446`).
 - `category-leaders` elige los ganadores y el podio en la base, en lugar de traer todos los comercios abiertos. La respuesta no cambia (`#445`).
 

@@ -72,8 +72,10 @@ const sampleMenuItem = {
   },
 };
 
-function renderLanding(tab: Tab = createTab()) {
-  return render(<HomeLanding />, { wrapper: sessionWrapper(tab) });
+function renderLanding(tab: Tab = createTab(), hasSessionCookie = false) {
+  return render(<HomeLanding hasSessionCookie={hasSessionCookie} />, {
+    wrapper: sessionWrapper(tab),
+  });
 }
 
 beforeEach(() => {
@@ -170,7 +172,7 @@ describe('HomeLanding', () => {
     );
     expect(screen.queryByRole('button', { name: /Cargar más|Ver más platos/ })).toBeNull();
 
-    const stampBtn = screen.getByRole('button', { name: 'Estampar sello de prueba' });
+    const stampBtn = await screen.findByRole('button', { name: 'Estampar sello de prueba' });
     await user.click(stampBtn);
     await user.click(stampBtn);
     screen.getByText('Recompensa lista · Café gratis');
@@ -242,7 +244,7 @@ describe('HomeLanding', () => {
     const refresh = heldPost('/auth/refresh', () => sessionResponse(fakeAccessToken('u1')));
     const tab = createTab();
     tab.hint.set();
-    renderLanding(tab);
+    renderLanding(tab, true);
 
     screen.getByRole('heading', { level: 1, name: '¿Qué comemos hoy?' });
     screen.getByRole('heading', { level: 2, name: 'Explorá tu zona' });
@@ -251,6 +253,19 @@ describe('HomeLanding', () => {
       screen.queryByRole('heading', { name: 'Cómo funcionan los sellos y canjes' }),
     ).toBeNull();
     expect(screen.queryByRole('heading', { name: '¿Tenés un comercio gastronómico?' })).toBeNull();
+    refresh.release();
+  });
+
+  it('rnf03 sin la cookie de sesión arma la portada del visitante sin esperar a la sesión', () => {
+    const refresh = heldPost('/auth/refresh', () => sessionResponse(fakeAccessToken('u1')));
+    const tab = createTab();
+    tab.hint.set();
+    renderLanding(tab);
+
+    screen.getByRole('heading', {
+      level: 1,
+      name: 'Elegí qué comer hoy, sumá sellos y canjeá recompensas',
+    });
     refresh.release();
   });
 
@@ -335,7 +350,7 @@ describe('HomeLanding', () => {
     const tab = createTab();
     render(
       <AssistantProvider>
-        <HomeLanding />
+        <HomeLanding hasSessionCookie={false} />
         <AssistantPanel />
       </AssistantProvider>,
       { wrapper: sessionWrapper(tab) },

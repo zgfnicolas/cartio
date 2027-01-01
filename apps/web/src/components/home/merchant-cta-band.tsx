@@ -5,6 +5,7 @@ import { ParallaxFrame } from '@/components/motion/parallax-frame';
 import { ScrollReveal } from '@/components/motion/scroll-reveal';
 import { Button } from '@/components/ui/button';
 import { routes } from '@/lib/routes';
+import { editorialImage } from '@/lib/images/editorial';
 
 const MERCHANT_HIGHLIGHTS = [
   { id: 'menu', label: 'Carta en vivo', detail: 'Precios, fotos y horarios' },
@@ -62,10 +63,13 @@ export function MerchantCtaBand() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- Fotografía editorial en public/images/editorial */}
         <img
-          src="/images/editorial/merchant-kitchen.jpg"
+          {...editorialImage('merchant-kitchen')}
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          width={1344}
+          height={756}
           alt="Barra de cafetería y bistró de barrio con café recién servido y medialunas"
-          loading="eager"
-          decoding="sync"
+          loading="lazy"
+          decoding="async"
           className="size-full object-cover"
         />
       </ParallaxFrame>

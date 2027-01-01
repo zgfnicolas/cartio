@@ -25,6 +25,7 @@ Opción 3.
   - `SameSite=Lax` y no `Strict`: un enlace externo (un mail, WhatsApp) a una pantalla con sesión tiene que abrirla. La de refresh sigue en `Strict`.
 - **El chequeo:** `proxy.ts` redirige con `307` a `/ingresar?next=<ruta>` si el pedido es a una ruta de `protectedPathPrefixes` (`apps/web/src/lib/auth/route-protection.ts`) y falta la cookie. La respuesta lleva la CSP y `Cache-Control: no-store`. Los prefetch de `next/link` no pasan por el `proxy` (su `matcher` los excluye); el pedido real de la navegación sí.
 - **Es optimista:** la cookie solo dice que en ese navegador hubo un login. Puede estar vencida o ser falsa. Quien la fabrica a mano llega a una pantalla vacía: `RequireSession` lo manda al login (o muestra el esqueleto) y la API le devuelve `401` en cada pedido. No obtiene ningún dato.
+- **La portada (#448):** `app/page.tsx` mira la misma cookie para armar en el servidor la portada del visitante (sin cookie) o el saludo (con cookie). No lee datos de la sesión; con una cookie vencida se ve el saludo hasta que el navegador confirma que no hay sesión.
 - **Lo que no cambia:** `RequireSession` se queda (recupera el token al cargar, resuelve la sesión vencida y el rol), el access token sigue en memoria, la cookie de refresh sigue con `Path=/api/v1/auth` y `SameSite=Strict`, y no se agregan Route Handlers.
 - **Una pantalla con sesión nueva:** se suma a `protectedPathPrefixes`. `route-protection.test.ts` recorre `app/` y falla si una pantalla que monta `RequireSession` queda afuera.
 
